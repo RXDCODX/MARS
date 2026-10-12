@@ -1,4 +1,6 @@
+using System.IO;
 using System.Text.Encodings.Web;
+using System.Threading.Tasks;
 using MARS.Shared.Authentication;
 using MARS.Shared.Configuration;
 using Microsoft.AspNetCore.Authentication;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.Shared.Tests.Security;
 

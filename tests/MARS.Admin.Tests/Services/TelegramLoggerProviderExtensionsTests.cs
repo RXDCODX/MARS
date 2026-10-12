@@ -1,6 +1,7 @@
 using MARS.Admin.CustomLoggers.TelegramLogger;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xunit;
 
 namespace MARS.Admin.Tests.Services;
 

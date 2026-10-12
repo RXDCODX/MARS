@@ -1,3 +1,4 @@
+using System;
 using MARS.MediaStorage.Entities;
 using MARS.Shared.Models.Media;
 

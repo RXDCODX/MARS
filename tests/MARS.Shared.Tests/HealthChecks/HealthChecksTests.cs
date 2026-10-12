@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Configuration;
 using MARS.Shared.Extensions;
 using MARS.Shared.HealthChecks;
@@ -6,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using Xunit;
 
 namespace MARS.Shared.Tests.HealthChecks;
 

@@ -1,10 +1,15 @@
+using System;
 using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Models;
 using MARS.Telegram.Configuration;
 using MARS.Telegram.Entities;
 using MARS.Telegram.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Xunit;
 
 namespace MARS.Telegram.Tests.Services;
 

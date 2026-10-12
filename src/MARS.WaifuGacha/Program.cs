@@ -3,6 +3,8 @@ using MARS.Shared.Concurrency;
 using MARS.Shared.Extensions;
 using MARS.WaifuGacha.Data;
 using MARS.WaifuGacha.Services;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MARS.WaifuGacha;

@@ -1,3 +1,6 @@
+using System;
+using System.Net.Http;
+using System.Threading.Tasks;
 using MARS.Shared.Models;
 using MARS.SoundRequest.Controllers;
 using MARS.SoundRequest.Entities;
@@ -9,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Xunit;
 
 namespace MARS.SoundRequest.Tests.Controllers;
 

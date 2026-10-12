@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.TwitchCore.Entities.Subs;
 
 public class StaticContent

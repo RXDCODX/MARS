@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Clients;
 using MARS.Shared.Messaging;
 using MARS.Shared.Models.Media;
@@ -11,6 +15,7 @@ using Moq;
 using TwitchLib.EventSub.Core.EventArgs.Channel;
 using TwitchLib.EventSub.Core.Models;
 using TwitchLib.EventSub.Core.SubscriptionTypes.Channel;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

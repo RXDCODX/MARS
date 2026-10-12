@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
 using MARS.MediaStorage.Entities;
 using MARS.MediaStorage.Extensions;
 using MARS.Shared.Models.Media;

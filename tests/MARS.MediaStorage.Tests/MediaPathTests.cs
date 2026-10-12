@@ -1,4 +1,5 @@
 using MARS.MediaStorage.Services.Media;
+using Xunit;
 
 namespace MARS.MediaStorage.Tests;
 

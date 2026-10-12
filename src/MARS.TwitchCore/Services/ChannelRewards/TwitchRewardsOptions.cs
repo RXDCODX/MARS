@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace MARS.TwitchCore.Services.ChannelRewards;
 
 public class TwitchRewardsOptions

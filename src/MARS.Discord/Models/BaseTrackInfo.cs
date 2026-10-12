@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Discord.Models;
 
 public class BaseTrackInfo

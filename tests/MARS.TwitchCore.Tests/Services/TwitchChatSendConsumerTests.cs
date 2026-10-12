@@ -1,5 +1,8 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
+using System.Threading.Tasks;
 using MARS.Shared.Configuration;
 using MARS.Shared.Messaging;
 using MARS.TwitchCore.Services.Chat;
@@ -7,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using TwitchLib.Client.Interfaces;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

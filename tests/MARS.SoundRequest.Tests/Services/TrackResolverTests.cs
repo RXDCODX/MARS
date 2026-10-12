@@ -1,4 +1,7 @@
 using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.SoundRequest.Configuration;
 using MARS.SoundRequest.Services;
 using MARS.SoundRequest.Services.SoundCloud;
@@ -7,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.SoundRequest.Tests.Services;
 

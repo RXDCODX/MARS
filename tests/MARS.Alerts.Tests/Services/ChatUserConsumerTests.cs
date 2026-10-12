@@ -1,11 +1,13 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Threading;
 using MARS.Alerts.Services.Twitch.Rewards;
 using MARS.Shared.Configuration;
 using MARS.Shared.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Services;
 

@@ -4,6 +4,8 @@ using MARS.Scoreboard.Hubs;
 using MARS.Scoreboard.Services;
 using MARS.Shared.Extensions;
 using MARS.Shared.Grpc.Scoreboard;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using ScoreboardService = MARS.Scoreboard.Services.ScoreboardService;
 
 namespace MARS.Scoreboard;

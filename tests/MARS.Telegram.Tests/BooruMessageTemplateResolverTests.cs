@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using MARS.Telegram.Services.Booru;
+using Xunit;
 
 namespace MARS.Telegram.Tests;
 

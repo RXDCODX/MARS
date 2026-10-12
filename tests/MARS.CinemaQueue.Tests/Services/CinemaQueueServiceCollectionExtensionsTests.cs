@@ -2,6 +2,7 @@ using MARS.CinemaQueue.Interfaces;
 using MARS.CinemaQueue.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Xunit;
 
 namespace MARS.CinemaQueue.Tests.Services;
 

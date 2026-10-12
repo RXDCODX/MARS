@@ -1,4 +1,7 @@
+using System;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Entities;
 using MARS.TwitchCore.Extensions;
 using MARS.TwitchCore.Services;
@@ -10,6 +13,7 @@ using TwitchLib.Api.Interfaces;
 using TwitchLib.EventSub.Core.EventArgs.Channel;
 using TwitchLib.EventSub.Core.Models;
 using TwitchLib.EventSub.Core.SubscriptionTypes.Channel;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

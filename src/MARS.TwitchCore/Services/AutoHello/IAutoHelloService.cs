@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace MARS.TwitchCore.Services.AutoHello;
 
 /// <summary>

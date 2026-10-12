@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Alerts.Services.Twitch.Rewards;
 using MARS.Shared.Configuration;
 using MARS.Shared.Messaging;
@@ -7,6 +9,7 @@ using MARS.Shared.Models;
 using MARS.Shared.Models.Media;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Services;
 

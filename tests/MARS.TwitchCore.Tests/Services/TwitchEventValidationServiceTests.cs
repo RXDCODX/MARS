@@ -2,6 +2,7 @@ using MARS.TwitchCore.Services.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Client.Interfaces;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

@@ -4,6 +4,8 @@ using MARS.CinemaQueue.Interfaces;
 using MARS.CinemaQueue.Repositories;
 using MARS.CinemaQueue.Services;
 using MARS.Shared.Extensions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MARS.CinemaQueue;
 

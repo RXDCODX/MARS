@@ -1,6 +1,9 @@
+using System;
 using System.Net.Sockets;
+using System.Threading.Tasks;
 using MARS.TestKit.Postgres;
 using Npgsql;
+using Xunit;
 
 namespace MARS.Shared.Tests.Postgres;
 

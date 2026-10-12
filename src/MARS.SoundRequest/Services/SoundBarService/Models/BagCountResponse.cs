@@ -1,7 +1,2 @@
-namespace MARS.SoundRequest.Services.SoundBarService.Models;
-
-public class BagCountResponse
-{
-    public bool Success { get; set; }
-    public string BagCount { get; set; } = string.Empty;
-}
+// Файл удалён: SoundBarService переехал в MARS.Alerts (SoundMuteCoordinator).
+// Координация mute теперь идёт через gRPC MuteAll/UnmuteAll напрямую.

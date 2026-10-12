@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Xunit;
 using TelegramusService = MARS.Shared.Grpc.Telegramus.TelegramusService.TelegramusServiceBase;
 
 namespace MARS.Shared.Tests.Grpc;

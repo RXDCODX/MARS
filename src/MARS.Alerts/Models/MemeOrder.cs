@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Alerts.Models;
 
 public class MemeOrder

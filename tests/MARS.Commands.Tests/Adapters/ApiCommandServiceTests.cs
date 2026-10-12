@@ -2,6 +2,7 @@ using MARS.Commands.Services;
 using MARS.Commands.Services.Adapters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
 
 namespace MARS.Commands.Tests.Adapters;
 

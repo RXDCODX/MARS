@@ -1,6 +1,9 @@
+using System;
+using System.Linq;
 using MARS.Telegram.Data;
 using MARS.Telegram.Entities;
 using Microsoft.EntityFrameworkCore;
+using Xunit;
 
 namespace MARS.Telegram.Tests;
 

@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Threading.Tasks;
 using MARS.Shared.Clients;
 using MARS.Shared.Models;
 using MARS.TwitchCore.Services.MiniGamesStats;

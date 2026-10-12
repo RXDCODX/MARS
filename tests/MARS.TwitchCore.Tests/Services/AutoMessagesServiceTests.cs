@@ -1,9 +1,14 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Data;
 using MARS.TwitchCore.DTOs;
 using MARS.TwitchCore.Entities;
 using MARS.TwitchCore.Services.AutoMessages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

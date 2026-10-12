@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace MARS.TwitchCore.Services.Validation;
 
 public sealed class ValidationResult

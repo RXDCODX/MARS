@@ -1,4 +1,5 @@
 using MARS.TwitchCore.Entities.Subs;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Entities;
 

@@ -1,5 +1,7 @@
+using System;
 using MARS.Shared.Grpc;
 using MARS.Shared.Models.Media;
+using Xunit;
 using MediaAlertPriorityKind = MARS.Shared.Grpc.Media.MediaAlertPriorityKind;
 using MediaTypeKind = MARS.Shared.Grpc.Media.MediaTypeKind;
 

@@ -1,5 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using MARS.Shared.Telemetry;
+using Xunit;
 
 namespace MARS.Shared.Tests.Telemetry;
 

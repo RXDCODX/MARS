@@ -1,4 +1,5 @@
 using MARS.TwitchCore.Services.TekkenStreams;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.TekkenStreams;
 

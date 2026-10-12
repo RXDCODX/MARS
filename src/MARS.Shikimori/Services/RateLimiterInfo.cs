@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Shikimori.Services;
 
 public record RateLimiterInfo

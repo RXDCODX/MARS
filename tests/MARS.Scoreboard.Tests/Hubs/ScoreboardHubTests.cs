@@ -1,9 +1,11 @@
+using System.Threading.Tasks;
 using MARS.Scoreboard.Data;
 using MARS.Scoreboard.Hubs;
 using MARS.Shared.Grpc.Scoreboard;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xunit;
 using ScoreboardService = MARS.Scoreboard.Services.ScoreboardService;
 using TestDbContextFactory = MARS.Scoreboard.Tests.Grpc.TestDbContextFactory;
 

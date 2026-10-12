@@ -1,3 +1,5 @@
+using System.IO;
+using System.Threading.Tasks;
 using MARS.MediaStorage.Services;
 using MARS.MediaStorage.Services.Media;
 using MARS.MediaStorage.Services.Telegram;
@@ -10,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.MediaStorage.Tests;
 

@@ -1,6 +1,8 @@
+using System.Threading.Tasks;
 using Google.Protobuf;
 using Grpc.Core;
 using MARS.Shared.Grpc;
+using MARS.Shared.Grpc.Notifications;
 using MARS.Shared.Grpc.Telegramus;
 using Microsoft.Extensions.Logging;
 

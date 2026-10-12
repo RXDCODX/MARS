@@ -1,5 +1,8 @@
+using System;
+using System.IO;
 using MARS.Alerts.Extensions;
 using Microsoft.Extensions.Logging;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Extensions;
 

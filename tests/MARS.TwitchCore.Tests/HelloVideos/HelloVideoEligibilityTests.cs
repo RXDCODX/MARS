@@ -1,4 +1,6 @@
+using System;
 using MARS.TwitchCore.Services.HelloVideos;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.HelloVideos;
 

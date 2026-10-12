@@ -1,4 +1,6 @@
+using System;
 using MARS.TwitchCore.Services.ChannelRewards;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

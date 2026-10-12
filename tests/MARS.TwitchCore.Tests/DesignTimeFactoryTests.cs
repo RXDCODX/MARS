@@ -1,4 +1,5 @@
 using MARS.TestKit;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests;
 

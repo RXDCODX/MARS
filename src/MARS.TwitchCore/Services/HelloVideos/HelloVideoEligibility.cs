@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.TwitchCore.Services.HelloVideos;
 
 /// <summary>

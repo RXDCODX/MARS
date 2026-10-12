@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MARS.Scoreboard.Grpc;
 using MARS.Scoreboard.Hubs.Interfaces;
 using MARS.Scoreboard.Services;

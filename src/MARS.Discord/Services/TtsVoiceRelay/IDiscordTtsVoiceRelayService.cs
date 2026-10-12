@@ -1,3 +1,6 @@
+using System.Threading;
+using System.Threading.Tasks;
+
 namespace MARS.Discord.Services.TtsVoiceRelay;
 
 public interface IDiscordTtsVoiceRelayService

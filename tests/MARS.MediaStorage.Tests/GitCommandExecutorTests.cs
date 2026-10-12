@@ -1,4 +1,8 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
 using MARS.MediaStorage.Services.Git;
+using Xunit;
 
 namespace MARS.MediaStorage.Tests;
 

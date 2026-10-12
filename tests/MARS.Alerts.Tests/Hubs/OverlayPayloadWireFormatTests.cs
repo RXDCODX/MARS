@@ -1,6 +1,8 @@
+using System.Linq;
 using System.Text.Json;
 using MARS.Shared.Grpc;
 using MARS.Shared.Grpc.Telegramus;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Hubs;
 

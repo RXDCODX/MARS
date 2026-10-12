@@ -1,9 +1,12 @@
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Services.AutoHello;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

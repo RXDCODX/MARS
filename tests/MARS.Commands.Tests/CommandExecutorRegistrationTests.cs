@@ -3,6 +3,7 @@ using MARS.Commands.Services.Adapters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Xunit;
 
 namespace MARS.Commands.Tests;
 

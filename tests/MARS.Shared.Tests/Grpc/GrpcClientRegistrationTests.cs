@@ -1,8 +1,10 @@
+using System;
 using MARS.Shared.Configuration;
 using MARS.Shared.Extensions;
 using MARS.Shared.Grpc.Telegramus;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Xunit;
 using TelegramusServiceClient = MARS.Shared.Grpc.Telegramus.TelegramusService.TelegramusServiceClient;
 
 namespace MARS.Shared.Tests.Grpc;

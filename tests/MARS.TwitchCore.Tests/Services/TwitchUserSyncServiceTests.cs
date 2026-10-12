@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Entities;
 using MARS.TwitchCore.Services;
 using MARS.TwitchCore.Services.UserSync;
@@ -9,6 +11,7 @@ using TwitchLib.Client.Enums;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
+using Xunit;
 using ChatMessage = TwitchLib.Client.Models.ChatMessage;
 
 namespace MARS.TwitchCore.Tests.Services;

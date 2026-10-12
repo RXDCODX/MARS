@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
 using MARS.Alerts.Services.PyroAlerts;
 using MARS.Alerts.Services.Twitch.Rewards;
 using Microsoft.AspNetCore.Hosting;
@@ -7,6 +10,7 @@ using Moq;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Services;
 

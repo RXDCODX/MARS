@@ -1,3 +1,6 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Grpc.Core;
 using Grpc.Net.Client;
 using MARS.Scoreboard.Data;
@@ -9,6 +12,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xunit;
 using ScoreboardService = MARS.Scoreboard.Services.ScoreboardService;
 using ScoreboardServiceClient = MARS.Shared.Grpc.Scoreboard.ScoreboardService.ScoreboardServiceClient;
 

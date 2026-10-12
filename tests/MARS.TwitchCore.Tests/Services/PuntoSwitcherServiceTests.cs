@@ -1,8 +1,10 @@
 using System.Reflection;
+using System.Threading.Tasks;
 using MARS.Shared.Models;
 using MARS.TwitchCore.Services.PuntoSwitcher;
 using TwitchLib.Client.Enums;
 using TwitchLib.Client.Models;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

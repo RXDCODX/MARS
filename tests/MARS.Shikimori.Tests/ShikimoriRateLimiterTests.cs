@@ -1,4 +1,7 @@
+using System;
+using System.Threading.Tasks;
 using MARS.Shikimori.Services;
+using Xunit;
 
 namespace MARS.Shikimori.Tests;
 

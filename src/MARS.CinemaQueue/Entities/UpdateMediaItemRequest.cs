@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.CinemaQueue.Entities;
 
 public class UpdateMediaItemRequest

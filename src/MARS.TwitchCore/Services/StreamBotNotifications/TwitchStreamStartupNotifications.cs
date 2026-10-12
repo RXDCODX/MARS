@@ -1,4 +1,7 @@
+using System;
 using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Configuration;
 using MARS.TwitchCore.Extensions;
 using Microsoft.Extensions.Hosting;

@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+
 namespace MARS.MediaStorage.Services.Storage;
 
 /// <summary>

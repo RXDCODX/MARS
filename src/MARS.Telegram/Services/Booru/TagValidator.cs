@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Telegram.Services.Booru;
 
 /// <summary>

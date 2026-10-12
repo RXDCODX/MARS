@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using MARS.Shared.Models;
 using MARS.TwitchCore.Controllers;
 using MARS.TwitchCore.DTOs;
@@ -9,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Api.Interfaces;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Controllers;
 

@@ -1,5 +1,6 @@
 using MARS.Gateway.Swagger;
 using MARS.Shared.Configuration;
+using Xunit;
 
 namespace MARS.Gateway.Tests;
 

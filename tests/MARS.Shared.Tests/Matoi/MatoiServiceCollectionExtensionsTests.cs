@@ -1,7 +1,11 @@
+using System;
+using System.IO;
+using System.Net.Http;
 using MARS.Shared.Matoi;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Xunit;
 
 namespace MARS.Shared.Tests.Matoi;
 

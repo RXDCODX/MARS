@@ -1,8 +1,13 @@
+using System.Linq;
 using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.CinemaQueue.Configuration;
 using MARS.CinemaQueue.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Xunit;
 
 namespace MARS.CinemaQueue.Tests.Services;
 

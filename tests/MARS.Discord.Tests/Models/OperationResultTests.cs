@@ -1,4 +1,5 @@
 using MARS.Discord.Models;
+using Xunit;
 
 namespace MARS.Discord.Tests.Models;
 

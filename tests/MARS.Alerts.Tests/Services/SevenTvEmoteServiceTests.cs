@@ -1,5 +1,6 @@
 using MARS.Alerts.Services.Synthesizer;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Services;
 

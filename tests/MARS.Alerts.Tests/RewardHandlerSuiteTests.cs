@@ -1,7 +1,11 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using MARS.Alerts.Services.Twitch.Rewards;
 using MARS.Shared.Messaging;
 using MARS.TestKit;
+using Xunit;
 
 namespace MARS.Alerts.Tests;
 

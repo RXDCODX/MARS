@@ -1,4 +1,5 @@
 using MARS.Discord.Services.Media;
+using Xunit;
 
 namespace MARS.Discord.Tests;
 

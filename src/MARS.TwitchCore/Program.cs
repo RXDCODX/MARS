@@ -1,3 +1,4 @@
+using System;
 using MARS.Shared.Clients;
 using MARS.Shared.Configuration;
 using MARS.Shared.Extensions;
@@ -28,6 +29,9 @@ using MARS.TwitchCore.Services.UserSync;
 using MARS.TwitchCore.Services.Validation;
 using MARS.TwitchCore.Services.WeddingAnniversary;
 using MARS.TwitchCore.Services.YouTube;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using TwitchLib.Api;
 using TwitchLib.Api.Interfaces;
 using TwitchLib.Client.Interfaces;

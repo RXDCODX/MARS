@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Extensions;
 using MARS.TwitchCore.Services.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,6 +9,7 @@ using TwitchLib.EventSub.Core.EventArgs.Channel;
 using TwitchLib.EventSub.Core.Models;
 using TwitchLib.EventSub.Core.Models.ChannelPoints;
 using TwitchLib.EventSub.Core.SubscriptionTypes.Channel;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

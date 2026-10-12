@@ -1,3 +1,6 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Clients;
 using MARS.Shared.Messaging;
 using MARS.Shared.Models;
@@ -5,6 +8,7 @@ using MARS.Shared.Models.Media;
 using MARS.TwitchCore.Services.HelloVideos;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

@@ -1,3 +1,4 @@
+using System;
 using MARS.Shared.Extensions;
 using MARS.Telegram.Configuration;
 using MARS.Telegram.Data;
@@ -6,6 +7,8 @@ using MARS.Telegram.Services.Booru;
 using MARS.Telegram.Services.BotService;
 using MARS.Telegram.Services.GooglePhotos;
 using MARS.Telegram.Services.PrivateChannelsResender;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot;
 
 namespace MARS.Telegram;

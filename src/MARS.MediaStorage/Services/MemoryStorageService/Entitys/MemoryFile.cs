@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using MARS.MediaStorage.Entities;
 using MARS.MediaStorage.Extensions;

@@ -1,5 +1,7 @@
+using System.Linq;
 using System.Reflection;
 using MARS.TwitchCore.Entities.Subs;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Entities;
 

@@ -1,4 +1,6 @@
+using System;
 using MARS.MediaStorage.Services.Git;
+using Xunit;
 
 namespace MARS.MediaStorage.Tests;
 

@@ -1,5 +1,8 @@
+using System.Collections.Generic;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Json;
+using System.Threading.Tasks;
 using MARS.Commands.Controllers;
 using MARS.Commands.Services;
 using MARS.Commands.Services.Adapters;
@@ -12,6 +15,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Xunit;
 
 namespace MARS.Commands.Tests.Controllers;
 

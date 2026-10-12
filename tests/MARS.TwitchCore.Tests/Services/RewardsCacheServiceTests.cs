@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Data;
 using MARS.TwitchCore.DTOs;
 using MARS.TwitchCore.Services;
@@ -8,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using TwitchLib.Api.Interfaces;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

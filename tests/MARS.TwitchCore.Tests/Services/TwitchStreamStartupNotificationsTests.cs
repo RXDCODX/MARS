@@ -1,4 +1,8 @@
+using System;
 using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Configuration;
 using MARS.TwitchCore.Services.StreamBotNotifications;
 using Microsoft.Extensions.Hosting;
@@ -6,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

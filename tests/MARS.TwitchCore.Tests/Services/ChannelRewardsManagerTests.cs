@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using MARS.TwitchCore.DTOs;
 using MARS.TwitchCore.Entities;
 using MARS.TwitchCore.Services;
@@ -8,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Api.Helix.Models.ChannelPoints;
 using TwitchLib.Api.Interfaces;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

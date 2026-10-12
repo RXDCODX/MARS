@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Shared.Models.Media;
 
 public class MediaPositionInfo

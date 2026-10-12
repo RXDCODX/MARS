@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Telegram;
 
 namespace MARS.MediaStorage.Services.Telegram;

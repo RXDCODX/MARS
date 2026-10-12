@@ -1,3 +1,4 @@
+using System;
 using MARS.TwitchCore.Entities;
 using MARS.TwitchCore.Extensions;
 using TwitchLib.Client.Enums;
@@ -5,6 +6,7 @@ using TwitchLib.Client.Events;
 using TwitchLib.EventSub.Core.EventArgs.Channel;
 using TwitchLib.EventSub.Core.Models;
 using TwitchLib.EventSub.Core.SubscriptionTypes.Channel;
+using Xunit;
 using ChatMessage = TwitchLib.Client.Models.ChatMessage;
 using GetChannelVIPs = TwitchLib.Api.Helix.Models.Channels.GetChannelVIPs;
 using GetModerators = TwitchLib.Api.Helix.Models.Moderation.GetModerators;

@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using MARS.CinemaQueue.Data;
 using MARS.CinemaQueue.Entities;
 using MARS.CinemaQueue.Interfaces;
@@ -5,6 +8,7 @@ using MARS.CinemaQueue.Repositories;
 using MARS.CinemaQueue.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
 
 namespace MARS.CinemaQueue.Tests;
 

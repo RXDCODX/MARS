@@ -1,9 +1,13 @@
 using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.SoundRequest.Entities;
 using MARS.SoundRequest.Services;
 using MARS.SoundRequest.Services.YouTube;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Xunit;
 
 namespace MARS.SoundRequest.Tests.Services;
 

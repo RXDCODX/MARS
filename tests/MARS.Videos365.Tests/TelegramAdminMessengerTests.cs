@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Threading.Tasks;
 using MARS.Shared.Telegram;
 using MARS.Videos365.Services;
 using Moq;
@@ -5,6 +7,7 @@ using Telegram.Bot;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Xunit;
 
 namespace MARS.Videos365.Tests;
 

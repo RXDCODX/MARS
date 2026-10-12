@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.SoundRequest.Entities;
 
 public class SpotifyAuthCredentials

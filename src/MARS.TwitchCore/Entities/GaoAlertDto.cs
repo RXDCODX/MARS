@@ -1,3 +1,4 @@
+using System;
 using User = TwitchLib.Api.Helix.Models.Users.GetUsers.User;
 
 namespace MARS.TwitchCore.Entities;

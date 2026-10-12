@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Reflection;
 using MARS.MediaStorage.Controllers;
 using MARS.MediaStorage.Entities;
@@ -9,6 +11,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Xunit;
 
 namespace MARS.MediaStorage.Tests.Controllers;
 

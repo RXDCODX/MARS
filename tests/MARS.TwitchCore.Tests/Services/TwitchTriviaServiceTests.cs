@@ -1,7 +1,11 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Services.Rewards;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

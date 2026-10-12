@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace MARS.Discord.Services.Media;
 
 /// <summary>

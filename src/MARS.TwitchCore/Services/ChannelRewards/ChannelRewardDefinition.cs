@@ -1,3 +1,4 @@
+using System;
 using TwitchLib.Api.Helix.Models.ChannelPoints.CreateCustomReward;
 
 namespace MARS.TwitchCore.Services.ChannelRewards;

@@ -1,4 +1,10 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Alerts.Configuration;
 using MARS.Alerts.Services.PyroAlerts;
 using MARS.Alerts.Services.Twitch.Rewards;
@@ -9,6 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using TL;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Services;
 

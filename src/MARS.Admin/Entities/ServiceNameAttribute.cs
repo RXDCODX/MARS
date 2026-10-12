@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Admin.Entities;
 
 [AttributeUsage(AttributeTargets.Class)]

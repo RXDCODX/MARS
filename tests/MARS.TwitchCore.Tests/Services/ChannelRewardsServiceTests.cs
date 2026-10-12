@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Entities;
 using MARS.TwitchCore.Services;
 using MARS.TwitchCore.Services.ChannelRewards;
@@ -7,6 +9,7 @@ using Moq;
 using TwitchLib.Api.Helix.Models.ChannelPoints.CreateCustomReward;
 using TwitchLib.Api.Helix.Models.ChannelPoints.UpdateCustomReward;
 using TwitchLib.Api.Interfaces;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

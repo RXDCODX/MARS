@@ -1,5 +1,7 @@
 using MARS.OBS.Services;
 using MARS.Shared.Extensions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 
 // Хаб оверлея и broadcaster TelegramusEvent из MARS.OBS убраны вместе с
 // TestAlertsController. Сервис держал свой экземпляр GrpcEventBroadcaster, и

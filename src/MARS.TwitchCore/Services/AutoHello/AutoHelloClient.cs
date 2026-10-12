@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MARS.Shared.Clients;
 using MARS.TwitchCore.Services.AutoHello;
 

@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Configuration;
 using MARS.TwitchCore.Services.Management;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -12,6 +16,7 @@ using Telegram.Bot.Requests.Abstractions;
 using Telegram.Bot.Types;
 using TwitchLib.Api.Core;
 using TwitchLib.Api.Interfaces;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

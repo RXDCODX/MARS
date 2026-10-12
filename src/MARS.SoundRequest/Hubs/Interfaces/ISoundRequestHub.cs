@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MARS.Shared.Grpc.SoundRequest;
 
 namespace MARS.SoundRequest.Hubs.Interfaces;

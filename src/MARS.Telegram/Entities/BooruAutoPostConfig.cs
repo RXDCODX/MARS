@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Telegram.Entities;
 
 /// <summary>

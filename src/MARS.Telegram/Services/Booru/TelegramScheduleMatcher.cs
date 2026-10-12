@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using MARS.Telegram.Models;
 
 namespace MARS.Telegram.Services.Booru;

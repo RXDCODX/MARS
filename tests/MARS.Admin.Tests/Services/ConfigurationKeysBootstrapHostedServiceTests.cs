@@ -1,9 +1,14 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Admin.Data;
 using MARS.Admin.Entities;
 using MARS.Admin.Services.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Xunit;
 
 namespace MARS.Admin.Tests.Services;
 
@@ -86,7 +91,7 @@ public class ConfigurationKeysBootstrapHostedServiceTests
 
     /// <summary>
     /// Имена ключей известны заранее, и их набор должен совпадать с
-    /// <see cref="Shared.Security.RootStateKeys"/>: расхождение означало бы, что
+    /// <see cref="RootStateKeys"/>: расхождение означало бы, что
     /// ключ читается в коде, но не создаётся при старте.
     /// </summary>
     [Fact]

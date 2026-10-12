@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json;
 using MARS.Shared.Extensions;
 using Microsoft.AspNetCore.SignalR;

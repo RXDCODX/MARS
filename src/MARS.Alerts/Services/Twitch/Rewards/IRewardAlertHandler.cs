@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Messaging;
 
 namespace MARS.Alerts.Services.Twitch.Rewards;

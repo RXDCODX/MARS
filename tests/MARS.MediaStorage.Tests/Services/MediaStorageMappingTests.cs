@@ -1,7 +1,10 @@
+using System;
+using System.IO;
 using MARS.MediaStorage.Entities;
 using MARS.MediaStorage.Entities.DTOs;
 using MARS.MediaStorage.Services.Storage;
 using MARS.Shared.Models.Media;
+using Xunit;
 
 namespace MARS.MediaStorage.Tests.Services;
 

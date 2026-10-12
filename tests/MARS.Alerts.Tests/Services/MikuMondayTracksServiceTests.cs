@@ -1,6 +1,10 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using MARS.Alerts.Models;
 using MARS.Alerts.Services.Twitch.Rewards;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Services;
 

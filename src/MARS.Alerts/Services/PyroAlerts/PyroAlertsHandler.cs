@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MARS.Alerts.Extensions;
 using MARS.Shared.Grpc.Models;
 using MARS.Shared.Grpc.Notifications;

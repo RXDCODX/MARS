@@ -1,4 +1,7 @@
+using System;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Alerts.Services.Alerts;
 using MARS.Alerts.Services.RewardInput;
 using MARS.Alerts.Services.Twitch.Rewards;
@@ -10,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.Alerts.Tests;
 

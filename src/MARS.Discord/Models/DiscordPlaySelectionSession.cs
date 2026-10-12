@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace MARS.Discord.Models;
 
 public class DiscordPlaySelectionSession

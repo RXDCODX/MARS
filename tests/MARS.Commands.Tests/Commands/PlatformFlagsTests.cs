@@ -1,5 +1,6 @@
 using MARS.Commands.Services.Entitys;
 using MARS.Commands.Services.Entitys.Commands;
+using Xunit;
 
 namespace MARS.Commands.Tests.Commands;
 

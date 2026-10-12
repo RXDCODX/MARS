@@ -1,5 +1,6 @@
 using MARS.TwitchCore.Extensions;
 using MARS.TwitchCore.Services.Commands;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Commands;
 

@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Alerts.Services.Alerts;
 using MARS.Alerts.Services.TriggerWords;
 using MARS.Shared.Configuration;
@@ -9,6 +13,7 @@ using MARS.Shared.Models.Media;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.Alerts.Tests;
 

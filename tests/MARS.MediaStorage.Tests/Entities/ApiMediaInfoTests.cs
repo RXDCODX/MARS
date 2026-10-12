@@ -1,5 +1,6 @@
 using MARS.MediaStorage.Entities;
 using MARS.Shared.Models.Media;
+using Xunit;
 
 namespace MARS.MediaStorage.Tests.Entities;
 

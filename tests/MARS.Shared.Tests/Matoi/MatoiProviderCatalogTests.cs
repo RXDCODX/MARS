@@ -1,4 +1,6 @@
+using System;
 using MARS.Shared.Matoi;
+using Xunit;
 
 namespace MARS.Shared.Tests.Matoi;
 

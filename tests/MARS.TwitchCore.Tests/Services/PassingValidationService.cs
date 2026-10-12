@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Services.Validation;
 using TwitchLib.Client.Enums;
 using TwitchLib.Client.Events;

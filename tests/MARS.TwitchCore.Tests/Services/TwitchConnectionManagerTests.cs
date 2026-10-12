@@ -1,8 +1,12 @@
+using System;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Configuration;
 using MARS.TwitchCore.Services.Connection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

@@ -1,3 +1,6 @@
+using System.Threading;
+using System.Threading.Tasks;
+
 namespace MARS.Shikimori.Services;
 
 public interface IShikimoriRateLimiter

@@ -1,4 +1,7 @@
+using System;
 using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
 using MARS.SoundRequest.Configuration;
 using MARS.SoundRequest.Data;
 using MARS.SoundRequest.Entities;
@@ -10,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.SoundRequest.Tests.Services;
 

@@ -1,5 +1,7 @@
+using System;
 using System.Text.Json;
 using MARS.Telegram.Entities;
+using Xunit;
 
 namespace MARS.Telegram.Tests;
 

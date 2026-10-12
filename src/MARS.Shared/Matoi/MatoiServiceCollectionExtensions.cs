@@ -1,3 +1,5 @@
+using System;
+using System.Net.Http;
 using MARS.Shared.Matoi;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

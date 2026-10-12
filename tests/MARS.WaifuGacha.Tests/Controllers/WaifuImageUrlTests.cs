@@ -1,5 +1,6 @@
 using System.Reflection;
 using MARS.WaifuGacha.Controllers;
+using Xunit;
 
 namespace MARS.WaifuGacha.Tests.Controllers;
 

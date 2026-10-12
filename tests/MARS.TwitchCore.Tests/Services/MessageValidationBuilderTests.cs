@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Extensions;
 using MARS.TwitchCore.Services.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,6 +10,7 @@ using TwitchLib.Client.Enums;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

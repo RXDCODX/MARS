@@ -5,6 +5,8 @@ using MARS.Discord.Services.PlayRequest;
 using MARS.Discord.Services.TtsVoiceRelay;
 using MARS.Discord.Services.YouTube;
 using MARS.Shared.Extensions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MARS.Discord;
 

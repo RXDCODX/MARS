@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Alerts.Services.Twitch.Rewards;
 using MARS.Shared.Grpc.Models;
 using MARS.Shared.Grpc.Notifications;
@@ -8,6 +13,7 @@ using MARS.Shared.Models.Media;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Xunit;
 
 namespace MARS.Alerts.Tests.Services;
 

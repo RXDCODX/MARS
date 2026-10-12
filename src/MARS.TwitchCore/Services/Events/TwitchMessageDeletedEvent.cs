@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.TwitchCore.Services.Events;
 
 public class TwitchMessageDeletedEvent

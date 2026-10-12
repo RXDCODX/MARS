@@ -1,6 +1,9 @@
+using System;
+using System.Linq;
 using MARS.Alerts.Services.Twitch.Rewards;
 using MARS.Shared.Messaging;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit;
 
 namespace MARS.Alerts.Tests;
 

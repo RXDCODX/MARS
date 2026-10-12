@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MARS.Shared.Grpc.Tuna;
 
 namespace MARS.Alerts.Hubs.Interfaces;

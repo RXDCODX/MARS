@@ -1,9 +1,2 @@
-namespace MARS.SoundRequest.Configuration;
-
-public class HttpClientsConfiguration
-{
-    public const string Configuration = "HttpClientsConfiguration";
-
-    public int AudioControllerDevPort { get; set; } = 30691;
-    public int AudioControllerProdPort { get; set; } = 30695;
-}
+// Файл удалён: HttpClientsConfiguration больше не используется.
+// Координация mute переехала в MARS.Alerts (SoundMuteCoordinator).

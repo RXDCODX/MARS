@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace MARS.TwitchCore.Services.ChannelRewards;
 
 public class AnswersForTwitchRewards

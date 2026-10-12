@@ -1,6 +1,8 @@
+using System.Threading.Tasks;
 using MARS.Shared.Clients;
 using MARS.TwitchCore.Services.AutoHello;
 using Moq;
+using Xunit;
 
 namespace MARS.TwitchCore.Tests.Services;
 

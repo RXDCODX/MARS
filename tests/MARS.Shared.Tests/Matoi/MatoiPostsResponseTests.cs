@@ -1,5 +1,7 @@
+using System;
 using System.Text.Json;
 using MARS.Shared.Matoi;
+using Xunit;
 
 namespace MARS.Shared.Tests.Matoi;
 

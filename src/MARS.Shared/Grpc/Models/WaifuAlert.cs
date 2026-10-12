@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Shared.Grpc.Models;
 
 public class WaifuAlert

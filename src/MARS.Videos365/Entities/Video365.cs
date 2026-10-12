@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Videos365.Entities;
 
 /// <summary>

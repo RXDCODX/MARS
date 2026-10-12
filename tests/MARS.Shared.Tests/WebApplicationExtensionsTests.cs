@@ -1,4 +1,8 @@
+using System;
+using System.Linq;
 using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
 using MARS.Shared.Extensions;
 using MARS.Shared.Telemetry;
 using Microsoft.AspNetCore.Authentication;
@@ -6,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit;
 
 namespace MARS.Shared.Tests;
 

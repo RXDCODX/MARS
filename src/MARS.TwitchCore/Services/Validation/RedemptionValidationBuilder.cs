@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Extensions;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Client.Interfaces;

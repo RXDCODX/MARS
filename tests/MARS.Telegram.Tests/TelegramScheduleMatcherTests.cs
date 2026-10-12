@@ -1,5 +1,7 @@
+using System;
 using MARS.Telegram.Models;
 using MARS.Telegram.Services.Booru;
+using Xunit;
 
 namespace MARS.Telegram.Tests;
 

@@ -1,5 +1,6 @@
 using MARS.Shared.Media;
 using MARS.Shared.Models.Media;
+using Xunit;
 
 namespace MARS.Shared.Tests.Media;
 

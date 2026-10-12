@@ -1,8 +1,12 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Alerts.Extensions;
 using MARS.Shared.Grpc.Notifications;
 using MARS.Shared.Matoi;
 using MARS.Shared.Messaging;
 using MARS.Shared.Models.Media;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Alerts.Services.Twitch.Rewards;

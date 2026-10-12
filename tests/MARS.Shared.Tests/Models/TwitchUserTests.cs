@@ -1,4 +1,6 @@
+using System;
 using MARS.Shared.Models;
+using Xunit;
 
 namespace MARS.Shared.Tests.Models;
 

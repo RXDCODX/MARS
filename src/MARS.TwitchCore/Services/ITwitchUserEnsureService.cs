@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Entities;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Models;

@@ -1,9 +1,14 @@
+using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Models;
 using MARS.Telegram.Services;
 using MARS.Telegram.Services.GooglePhotos;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Xunit;
 
 namespace MARS.Telegram.Tests.Services;
 

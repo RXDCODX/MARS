@@ -1,4 +1,7 @@
+using System.Linq;
 using MARS.Shared.Data;
+using Xunit;
+using StringComparison = System.StringComparison;
 
 namespace MARS.Shared.Tests.Data;
 

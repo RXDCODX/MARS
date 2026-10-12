@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Shared.Extensions;
 using MARS.SoundRequest.Configuration;
 using MARS.SoundRequest.Data;
@@ -6,6 +11,7 @@ using MARS.SoundRequest.Services.Interfaces;
 using MARS.SoundRequest.Services.Spotify;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace MARS.SoundRequest.Services;

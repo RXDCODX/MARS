@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MARS.Shared.Grpc.Telegramus;
 
 namespace MARS.Alerts.Hubs.Interfaces;

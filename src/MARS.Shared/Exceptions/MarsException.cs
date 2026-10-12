@@ -1,3 +1,5 @@
+using System;
+
 namespace MARS.Shared.Exceptions;
 
 public class MarsException : Exception

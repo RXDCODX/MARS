@@ -1,3 +1,7 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.SoundRequest.Configuration;
 using MARS.SoundRequest.Data;
 using MARS.SoundRequest.Entities;
@@ -6,6 +10,11 @@ using MARS.SoundRequest.Services.Spotify;
 using MARS.SoundRequest.Services.YouTube;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using DateTime = System.DateTime;
+using Math = System.Math;
+using TimeSpan = System.TimeSpan;
+using Uri = System.Uri;
+using UriKind = System.UriKind;
 
 namespace MARS.SoundRequest.Services;
 

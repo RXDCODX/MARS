@@ -1,5 +1,6 @@
 using MARS.Scoreboard.Entities;
 using MARS.Scoreboard.Grpc;
+using Xunit;
 
 namespace MARS.Scoreboard.Tests;
 

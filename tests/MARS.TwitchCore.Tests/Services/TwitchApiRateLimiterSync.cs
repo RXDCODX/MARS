@@ -1,3 +1,6 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.TwitchCore.Services.Client;
 
 namespace MARS.TwitchCore.Tests.Services;

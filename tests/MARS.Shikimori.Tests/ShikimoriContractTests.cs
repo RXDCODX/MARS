@@ -1,4 +1,5 @@
 using MARS.Shared.Clients;
+using Xunit;
 
 namespace MARS.Shikimori.Tests;
 

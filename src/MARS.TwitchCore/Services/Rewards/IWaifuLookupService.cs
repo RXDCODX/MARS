@@ -1,3 +1,6 @@
+using System.Threading;
+using System.Threading.Tasks;
+
 namespace MARS.TwitchCore.Services.Rewards;
 
 /// <summary>

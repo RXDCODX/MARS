@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MARS.Telegram.Configuration;
 using MARS.Telegram.Data;
 using MARS.Telegram.Services;
@@ -13,6 +18,7 @@ using Telegram.Bot.Polling;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Xunit;
 
 namespace MARS.Telegram.Tests.Services;
 

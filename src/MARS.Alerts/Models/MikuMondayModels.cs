@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using MARS.Shared.Models;
 
 namespace MARS.Alerts.Models;
