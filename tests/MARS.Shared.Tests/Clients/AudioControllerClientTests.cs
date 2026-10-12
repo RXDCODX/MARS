@@ -28,9 +28,8 @@ public class AudioControllerClientTests
             new MuteMixerResponse { MutedSessionCount = 3, MutedProcessNames = ["steam"] }
         );
 
-        var response = await Create(handler).MuteAsync(
-            cancellationToken: TestContext.Current.CancellationToken
-        );
+        var response = await Create(handler)
+            .MuteAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotNull(response);
         Assert.Equal(3, response!.MutedSessionCount);
@@ -44,10 +43,8 @@ public class AudioControllerClientTests
     {
         var handler = Stub(new MuteMixerResponse());
 
-        await Create(handler).MuteAsync(
-            ["obs64", "obs-browser-page"],
-            TestContext.Current.CancellationToken
-        );
+        await Create(handler)
+            .MuteAsync(["obs64", "obs-browser-page"], TestContext.Current.CancellationToken);
 
         Assert.Contains("obs64", Body(handler));
         Assert.Contains("obs-browser-page", Body(handler));
@@ -74,7 +71,8 @@ public class AudioControllerClientTests
             }
         );
 
-        var response = await Create(handler).GetMutedSessionsAsync(TestContext.Current.CancellationToken);
+        var response = await Create(handler)
+            .GetMutedSessionsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("steam", response!.Sessions[0].ProcessName);
         Assert.Equal("/api/Mixer/muted", handler.LastRequest.RequestUri?.AbsolutePath);
@@ -86,7 +84,8 @@ public class AudioControllerClientTests
     {
         var handler = Stub(new MicrophoneVolumeResponse { Volume = 0.7f, IsMuted = false });
 
-        var response = await Create(handler).GetMicrophoneVolumeAsync(TestContext.Current.CancellationToken);
+        var response = await Create(handler)
+            .GetMicrophoneVolumeAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0.7f, response!.Volume);
         Assert.Equal("/api/Microphone/volume", handler.LastRequest.RequestUri?.AbsolutePath);
@@ -106,7 +105,8 @@ public class AudioControllerClientTests
     {
         var handler = Stub(new MicrophoneVolumeSetResponse { CurrentVolume = volume });
 
-        await Create(handler).SetMicrophoneVolumeAsync(volume, TestContext.Current.CancellationToken);
+        await Create(handler)
+            .SetMicrophoneVolumeAsync(volume, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             $"/api/Microphone/volume/{expectedSegment}",
@@ -119,7 +119,8 @@ public class AudioControllerClientTests
     {
         var handler = Stub(new MicrophoneVolumeSetResponse { CurrentVolume = 1f });
 
-        var response = await Create(handler).SetMicrophoneVolumeToMaxAsync(TestContext.Current.CancellationToken);
+        var response = await Create(handler)
+            .SetMicrophoneVolumeToMaxAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1f, response!.CurrentVolume);
         Assert.Equal("/api/Microphone/volume/max", handler.LastRequest.RequestUri?.AbsolutePath);
@@ -141,9 +142,8 @@ public class AudioControllerClientTests
     {
         var handler = Stub(new MuteMixerResponse(), success: false);
 
-        var response = await Create(handler).MuteAsync(
-            cancellationToken: TestContext.Current.CancellationToken
-        );
+        var response = await Create(handler)
+            .MuteAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(response);
     }
@@ -153,9 +153,8 @@ public class AudioControllerClientTests
     {
         var handler = Stub(HttpStatusCode.InternalServerError, "{}");
 
-        var response = await Create(handler).MuteAsync(
-            cancellationToken: TestContext.Current.CancellationToken
-        );
+        var response = await Create(handler)
+            .MuteAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(response);
     }
@@ -165,9 +164,8 @@ public class AudioControllerClientTests
     {
         var handler = new ThrowingHandler(new HttpRequestException("сервис недоступен"));
 
-        var response = await Create(handler).MuteAsync(
-            cancellationToken: TestContext.Current.CancellationToken
-        );
+        var response = await Create(handler)
+            .MuteAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(response);
     }
@@ -204,7 +202,10 @@ public class AudioControllerClientTests
             },
             Options.Create(new ServiceAuthOptions { ApiKey = apiKey }),
             Options.Create(
-                new AudioControllerConfiguration { BaseUrl = baseUrl ?? "http://audio-controller:30695" }
+                new AudioControllerConfiguration
+                {
+                    BaseUrl = baseUrl ?? "http://audio-controller:30695",
+                }
             ),
             NullLogger<AudioControllerClient>.Instance
         );
@@ -221,7 +222,8 @@ public class AudioControllerClientTests
             new JsonSerializerOptions(JsonSerializerDefaults.Web)
         );
 
-    private static StubHandler Stub<T>(T result, bool success = true) => new(Envelope(result, success));
+    private static StubHandler Stub<T>(T result, bool success = true) =>
+        new(Envelope(result, success));
 
     private static StubHandler Stub(HttpStatusCode status, string body) => new(body, status);
 

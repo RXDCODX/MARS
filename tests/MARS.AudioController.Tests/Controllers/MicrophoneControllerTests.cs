@@ -39,7 +39,7 @@ public class MicrophoneControllerTests
             .ReturnsAsync(false);
 
         var controller = CreateController();
-        var result = await controller.GetVolume();
+        var result = await controller.GetVolume(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MicrophoneVolumeResponse>>(okResult.Value);
@@ -66,7 +66,7 @@ public class MicrophoneControllerTests
             .ReturnsAsync(false);
 
         var controller = CreateController();
-        var result = await controller.GetVolume();
+        var result = await controller.GetVolume(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MicrophoneVolumeResponse>>(okResult.Value);
@@ -85,7 +85,7 @@ public class MicrophoneControllerTests
             .Returns(Task.CompletedTask);
 
         var controller = CreateController();
-        var result = await controller.SetVolume(0.7f);
+        var result = await controller.SetVolume(0.7f, TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MicrophoneVolumeSetResponse>>(okResult.Value);
@@ -100,7 +100,7 @@ public class MicrophoneControllerTests
     public async Task SetVolume_OutOfRange_ReturnsFail()
     {
         var controller = CreateController();
-        var result = await controller.SetVolume(1.5f);
+        var result = await controller.SetVolume(1.5f, TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MicrophoneVolumeSetResponse>>(okResult.Value);
@@ -113,7 +113,7 @@ public class MicrophoneControllerTests
     public async Task SetVolume_Negative_ReturnsFail()
     {
         var controller = CreateController();
-        var result = await controller.SetVolume(-0.1f);
+        var result = await controller.SetVolume(-0.1f, TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MicrophoneVolumeSetResponse>>(okResult.Value);
@@ -132,7 +132,7 @@ public class MicrophoneControllerTests
             .Returns(Task.CompletedTask);
 
         var controller = CreateController();
-        var result = await controller.SetVolumeToMax();
+        var result = await controller.SetVolumeToMax(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MicrophoneVolumeSetResponse>>(okResult.Value);
@@ -151,7 +151,7 @@ public class MicrophoneControllerTests
             .ThrowsAsync(new InvalidOperationException("No device"));
 
         var controller = CreateController();
-        var result = await controller.GetVolume();
+        var result = await controller.GetVolume(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MicrophoneVolumeResponse>>(okResult.Value);

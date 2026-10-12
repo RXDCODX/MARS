@@ -77,9 +77,11 @@ public static class ServiceClientExtensions
             );
 
         var audioControllerUrl =
-            configuration.GetSection(AudioControllerConfiguration.SectionName)
+            configuration
+                .GetSection(AudioControllerConfiguration.SectionName)
                 .Get<AudioControllerConfiguration>()
-                ?.BaseUrl ?? "http://localhost:30695";
+                ?.BaseUrl
+            ?? "http://localhost:30695";
 
         services
             .AddHttpClient(
@@ -109,9 +111,7 @@ public static class ServiceClientExtensions
         return services;
     }
 
-    public static IServiceCollection AddMarsAudioControllerClient(
-        this IServiceCollection services
-    )
+    public static IServiceCollection AddMarsAudioControllerClient(this IServiceCollection services)
     {
         services
             .AddHttpClient<IAudioControllerClient, AudioControllerClient>(

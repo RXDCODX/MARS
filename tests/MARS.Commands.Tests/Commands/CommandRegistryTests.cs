@@ -90,6 +90,10 @@ public sealed class CommandRegistryTests
         services.AddSingleton(Mock.Of<ILeaderboardClient>());
         services.AddSingleton(Mock.Of<IWaifuGachaClient>());
         services.AddSingleton(Mock.Of<ITwitchUserClient>());
+        // mutesound/unmutesound ходят в MARS.AudioController через
+        // IAudioControllerClient: без регистрации CommandFactory бросает на
+        // неразрешённом параметре, и обе команды выпали бы из реестра.
+        services.AddSingleton(Mock.Of<IAudioControllerClient>());
 
         var factory = new CommandFactory(
             services.BuildServiceProvider(),

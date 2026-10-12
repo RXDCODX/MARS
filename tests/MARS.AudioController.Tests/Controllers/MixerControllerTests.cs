@@ -32,13 +32,14 @@ public class MixerControllerTests
         var excluded = new List<string> { "obs64" };
 
         _audioMixerServiceMock
-            .Setup(
-                service => service.MuteAsync(excluded, It.IsAny<CancellationToken>())
-            )
+            .Setup(service => service.MuteAsync(excluded, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<string> { "chrome", "spotify" });
 
         var controller = CreateController();
-        var result = await controller.Mute(new MuteMixerRequest { ExcludedProcessNames = excluded });
+        var result = await controller.Mute(
+            new MuteMixerRequest { ExcludedProcessNames = excluded },
+            TestContext.Current.CancellationToken
+        );
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MuteMixerResponse>>(okResult.Value);
@@ -55,13 +56,11 @@ public class MixerControllerTests
         var defaultExclusions = new List<string>(_configuration.DefaultExcludedProcessNames);
 
         _audioMixerServiceMock
-            .Setup(
-                service => service.MuteAsync(defaultExclusions, It.IsAny<CancellationToken>())
-            )
+            .Setup(service => service.MuteAsync(defaultExclusions, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<string> { "discord" });
 
         var controller = CreateController();
-        var result = await controller.Mute(null);
+        var result = await controller.Mute(null, TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MuteMixerResponse>>(okResult.Value);
@@ -74,16 +73,13 @@ public class MixerControllerTests
     public async Task Mute_ServiceThrows_ReturnsFail()
     {
         _audioMixerServiceMock
-            .Setup(
-                service => service.MuteAsync(
-                    It.IsAny<IReadOnlyList<string>>(),
-                    It.IsAny<CancellationToken>()
-                )
+            .Setup(service =>
+                service.MuteAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())
             )
             .ThrowsAsync(new InvalidOperationException("Audio session manager unavailable"));
 
         var controller = CreateController();
-        var result = await controller.Mute(null);
+        var result = await controller.Mute(null, TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MuteMixerResponse>>(okResult.Value);
@@ -100,7 +96,7 @@ public class MixerControllerTests
             .ReturnsAsync(3);
 
         var controller = CreateController();
-        var result = await controller.Unmute();
+        var result = await controller.Unmute(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<UnmuteMixerResponse>>(okResult.Value);
@@ -117,7 +113,7 @@ public class MixerControllerTests
             .ThrowsAsync(new InvalidOperationException("No sessions"));
 
         var controller = CreateController();
-        var result = await controller.Unmute();
+        var result = await controller.Unmute(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<UnmuteMixerResponse>>(okResult.Value);
@@ -139,7 +135,7 @@ public class MixerControllerTests
             .ReturnsAsync(sessions);
 
         var controller = CreateController();
-        var result = await controller.GetMutedSessions();
+        var result = await controller.GetMutedSessions(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MutedSessionsResponse>>(okResult.Value);
@@ -158,7 +154,7 @@ public class MixerControllerTests
             .ReturnsAsync(new List<MutedSessionInfo>());
 
         var controller = CreateController();
-        var result = await controller.GetMutedSessions();
+        var result = await controller.GetMutedSessions(TestContext.Current.CancellationToken);
 
         var okResult = Assert.IsType<OkObjectResult>(result.Result);
         var envelope = Assert.IsType<OperationResult<MutedSessionsResponse>>(okResult.Value);

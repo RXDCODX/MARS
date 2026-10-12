@@ -192,6 +192,29 @@ public class VoiceRecognitionGrpcServiceTests : IAsyncLifetime
         Assert.NotNull(failed);
     }
 
+    [Fact]
+    public async Task SetMuteState_BroadcastsMutedStateToSubscribers()
+    {
+        using var call = _client.Subscribe(
+            new SubscribeRequest(),
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        await WaitForSubscriberAsync();
+
+        var response = await _client.SetMuteStateAsync(
+            new SetMuteStateRequest { IsMuted = true, Volume = 0.0f },
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        Assert.NotNull(response);
+
+        Assert.True(await MoveNextAsync(call));
+
+        var state = call.ResponseStream.Current.UpdateTtsState;
+        Assert.True(state.IsStopped);
+        Assert.Equal(0.0, state.Volume);
+    }
+
     private static async Task<bool> MoveNextAsync(AsyncServerStreamingCall<VoiceEvent> call)
     {
         using var timeout = new CancellationTokenSource(StreamReadTimeout);

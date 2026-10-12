@@ -88,6 +88,38 @@ public class ServiceRegistrationTests
     }
 
     [Fact]
+    public void AudioControllerClientIsRegisteredAsTypedClient()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddOptions<ServiceAuthOptions>();
+        services.Configure<AudioControllerConfiguration>(config =>
+            config.BaseUrl = "http://localhost:30695"
+        );
+        services.AddMarsAudioControllerClient();
+
+        var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IAudioControllerClient>();
+
+        Assert.IsType<AudioControllerClient>(client);
+        Assert.Equal("http://localhost:30695", ((AudioControllerClient)client).ServiceEndpoint);
+    }
+
+    [Fact]
+    public void MarsHttpClientIsRegisteredWithConfiguredClient()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddMarsHttpClient<ProbeMarsHttpClient>("probe", "http://probe:8080");
+
+        var provider = services.BuildServiceProvider();
+        var probe = provider.GetRequiredService<ProbeMarsHttpClient>();
+
+        Assert.Equal("http://probe:8080/", probe.HttpClient.BaseAddress?.ToString());
+        Assert.Contains("MARS/probe", probe.HttpClient.DefaultRequestHeaders.UserAgent.ToString());
+    }
+
+    [Fact]
     public void SchemaMigrationIsRegisteredWithMigrator()
     {
         var services = new ServiceCollection();
@@ -344,6 +376,11 @@ public class ServiceRegistrationTests
             Exception? exception,
             Func<TState, Exception?, string> formatter
         ) => Messages.Add(formatter(state, exception));
+    }
+
+    private sealed class ProbeMarsHttpClient(HttpClient httpClient)
+    {
+        public HttpClient HttpClient { get; } = httpClient;
     }
 }
 

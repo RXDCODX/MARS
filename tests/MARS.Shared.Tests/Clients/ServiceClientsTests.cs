@@ -219,6 +219,7 @@ public class ServiceClientsTests
 
         Assert.Equal("123456789", id);
         Assert.Equal("/api/TwitchUsers/by-login/pyro", handler.LastPath);
+        Assert.Equal("http://twitch-core:8080", client.ServiceEndpoint);
     }
 
     [Fact]

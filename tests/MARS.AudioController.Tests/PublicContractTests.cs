@@ -10,9 +10,7 @@ public class PublicContractTests
     {
         var options = new ContractOptions();
 
-        options.IgnoredTypes.Add(
-            "MARS.AudioController.Services.Naaudio.NaaudioAudioDeviceService"
-        );
+        options.IgnoredTypes.Add("MARS.AudioController.Services.Naaudio.NaaudioAudioDeviceService");
         options.IgnoredTypes.Add("MARS.AudioController.Services.Naaudio.NaaudioAudioMixerService");
 
         var result = PublicContractVerifier.VerifyAssembly("MARS.AudioController", options);

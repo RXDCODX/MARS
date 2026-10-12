@@ -65,8 +65,7 @@ public class AudioControllerClient(
     )
     {
         return PostAsync<EmptyRequest, MicrophoneVolumeSetResponse>(
-            "api/Microphone/volume/"
-                + volume.ToString(CultureInfo.InvariantCulture),
+            "api/Microphone/volume/" + volume.ToString(CultureInfo.InvariantCulture),
             new EmptyRequest(),
             cancellationToken
         );

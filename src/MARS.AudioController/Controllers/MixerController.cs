@@ -86,14 +86,12 @@ public class MixerController(
             var response = new MutedSessionsResponse
             {
                 Sessions = sessions
-                    .Select(
-                        session => new MutedSessionDto
-                        {
-                            ProcessId = session.ProcessId,
-                            ProcessName = session.ProcessName,
-                            DisplayName = session.DisplayName,
-                        }
-                    )
+                    .Select(session => new MutedSessionDto
+                    {
+                        ProcessId = session.ProcessId,
+                        ProcessName = session.ProcessName,
+                        DisplayName = session.DisplayName,
+                    })
                     .ToList(),
             };
 

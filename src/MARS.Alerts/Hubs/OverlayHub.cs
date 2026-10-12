@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MARS.Alerts.Hubs.Interfaces;
 using MARS.Alerts.Services.Audio;
 using Microsoft.AspNetCore.SignalR;
@@ -28,10 +29,7 @@ namespace MARS.Alerts.Hubs;
 /// контракт <c>oneof</c>.
 /// </para>
 /// </remarks>
-public class OverlayHub(
-    SoundMuteCoordinator soundMuteCoordinator,
-    ILogger<OverlayHub> logger
-) : Hub<IOverlayHub>
+public class OverlayHub(SoundMuteCoordinator soundMuteCoordinator) : Hub<IOverlayHub>
 {
     /// <summary>
     /// Глушит звук на всех подписанных сервисах одновременно: микшер приложений

@@ -176,7 +176,7 @@ public class TelegramusNotifierTests
             string Name,
             Func<Task> Invoke,
             TelegramusEvent.EventOneofCase Expected
-            )>
+        )>
         {
             ("Alert", () => notifier.Alert(media), TelegramusEvent.EventOneofCase.Alert),
             ("Alerts", () => notifier.Alerts([media]), TelegramusEvent.EventOneofCase.Alerts),

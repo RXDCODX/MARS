@@ -98,7 +98,6 @@ public class PlayerInternalsProbeTests
     /// (IsRunningAsWindowsService), а перезапуск звукового сервиса в контейнере
     /// обеспечивает restart: unless-stopped.
     /// </summary>
-
     private static Task<T> InvokeAsync<T>(object target, string name, object?[] arguments)
     {
         var method = target

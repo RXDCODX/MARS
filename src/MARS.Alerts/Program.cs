@@ -64,7 +64,9 @@ public class Program
         builder.Services.AddMarsAudioControllerClient();
         var serviceEndpoints = new ServiceEndpoints();
         builder.Configuration.GetSection(ServiceEndpoints.SectionName).Bind(serviceEndpoints);
-        builder.Services.AddMarsGrpcClient<VoiceRecognitionService.VoiceRecognitionServiceClient>(serviceEndpoints.TTS);
+        builder.Services.AddMarsGrpcClient<VoiceRecognitionService.VoiceRecognitionServiceClient>(
+            serviceEndpoints.TTS
+        );
         builder.Services.AddMarsGrpcClient<SoundRequestService.SoundRequestServiceClient>(
             serviceEndpoints.SoundRequest
         );

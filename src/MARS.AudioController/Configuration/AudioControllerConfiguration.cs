@@ -20,5 +20,5 @@ public class AudioControllerConfiguration
     /// слышимым, чтобы алерт не заглушил сам себя.
     /// </summary>
     public IReadOnlyList<string> DefaultExcludedProcessNames { get; set; } =
-        ["obs64", "obs32", "obs-browser-page"];
+    ["obs64", "obs32", "obs-browser-page"];
 }

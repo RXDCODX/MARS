@@ -36,8 +36,8 @@ public sealed class NaaudioAudioMixerService : IAudioMixerService
                 try
                 {
                     var processName = GetProcessName(session);
-                    var isExcluded = excludedProcessNames.Any(
-                        excluded => processName.Contains(excluded, StringComparison.OrdinalIgnoreCase)
+                    var isExcluded = excludedProcessNames.Any(excluded =>
+                        processName.Contains(excluded, StringComparison.OrdinalIgnoreCase)
                     );
 
                     if (!isExcluded && !session.SimpleAudioVolume.Mute)
