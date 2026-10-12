@@ -29,6 +29,7 @@ Frontend (mars.client) → Gateway (YARP) → 14 микросервисов
 | CinemaQueue | 5011 | Очередь просмотра видео |
 | MediaStorage | 5012 | Хранение медиафайлов |
 | Admin | 5013 | Логирование, ServiceManager, конфигурация |
+| AudioController | 30695 | Управление громкостью микрофона и микшером (Windows-хост, вне Docker) |
 
 ## Быстрый старт
 
