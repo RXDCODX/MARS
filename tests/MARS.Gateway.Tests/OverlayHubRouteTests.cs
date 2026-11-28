@@ -39,6 +39,9 @@ public class OverlayHubRouteTests
         "/storage-ui",
         "/memory",
         "/Alerts",
+        "/miku_monday",
+        "/fumos",
+        "/frogs",
         "/egress",
     ];
 
