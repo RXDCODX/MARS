@@ -1,8 +1,7 @@
-# Клиент MARS: production SPA image and Vite development server.
+# Клиент MARS: production SPA image, served by nginx.
 #
-# Dependencies are installed once in the shared stage. The dev target keeps
-# node_modules in the image so docker-compose can mount the source tree without
-# hiding installed packages. Production still ships only nginx + built assets.
+# Dependencies are installed once in the shared stage; production ships only
+# nginx + built assets. Development uses the same static image.
 
 FROM node:24-alpine AS dependencies
 WORKDIR /ui/ClientApp
@@ -16,13 +15,6 @@ RUN if ! command -v corepack >/dev/null 2>&1; then \
     fi \
     && corepack enable \
     && corepack yarn install --immutable
-
-# Dev-only target. docker-compose.dev.yml bind-mounts the source directory and
-# mounts a named volume over node_modules to keep Linux dependencies isolated
-# from the host OS (especially Windows).
-FROM dependencies AS dev
-EXPOSE 80
-CMD ["corepack", "yarn", "dev", "--host", "0.0.0.0", "--port", "80", "--strictPort"]
 
 FROM dependencies AS build
 COPY ["src/MARS.ClientUi/", "./"]

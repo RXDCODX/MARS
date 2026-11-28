@@ -141,27 +141,30 @@ public partial class DevComposeTests
     /// на Vite с bind-mount исходников и отдельным томом node_modules. Оба блока
     /// поэтому не относятся к сервисам, которые только публикуют порты.
     /// </remarks>
-    private static readonly HashSet<string> DevSpecificBlocks = ["prometheus", "client-ui"];
+    private static readonly HashSet<string> DevSpecificBlocks = ["prometheus"];
 
     [Fact]
-    public void ClientUiDevRunsViteThroughTheGateway()
+    public void ClientUiDevInheritsStaticNginxImage()
     {
-        var block = AllServices().Single(entry => entry.Name == "client-ui").Block;
+        var devText = File.ReadAllText(ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.dev.yml"));
 
-        Assert.Contains("target: dev", block, StringComparison.Ordinal);
-        Assert.Contains("./src/MARS.ClientUi:/ui/ClientApp", block, StringComparison.Ordinal);
-        Assert.Contains(
-            "dev-client-ui-node-modules:/ui/ClientApp/node_modules",
-            block,
-            StringComparison.Ordinal
+        Assert.DoesNotContain(
+            "client-ui",
+            AllServices().Select(entry => entry.Name),
+            StringComparer.Ordinal
         );
-        Assert.Contains("VITE_HMR_CLIENT_PORT", block, StringComparison.Ordinal);
-        Assert.Contains("corepack yarn install --immutable", block, StringComparison.Ordinal);
-        Assert.Contains(
-            "exec corepack yarn dev --host 0.0.0.0 --port 80 --strictPort",
-            block,
-            StringComparison.Ordinal
-        );
+        Assert.DoesNotContain("dev-client-ui-node-modules", devText, StringComparison.Ordinal);
+        Assert.DoesNotContain("/ui/ClientApp", devText, StringComparison.Ordinal);
+        Assert.DoesNotContain("VITE_HMR_CLIENT_PORT", devText, StringComparison.Ordinal);
+        Assert.DoesNotContain("yarn dev", devText, StringComparison.Ordinal);
+
+        var baseBlock = ComposeFile.Block("client-ui");
+
+        Assert.Contains("dockerfile: src/MARS.ClientUi/Dockerfile", baseBlock, StringComparison.Ordinal);
+        Assert.Contains("expose: [\"80\"]", baseBlock, StringComparison.Ordinal);
+        Assert.Contains("healthz", baseBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("volumes:", baseBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("depends_on:", baseBlock, StringComparison.Ordinal);
     }
 
     /// <summary>

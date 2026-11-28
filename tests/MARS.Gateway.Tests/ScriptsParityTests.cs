@@ -66,6 +66,20 @@ public partial class ScriptsParityTests
         Assert.Equal(2, Regex.Matches(unix, Regex.Escape(unixUp)).Count);
     }
 
+    [Fact]
+    public void DevStackПересобираетClientUiДляСтатическойПубликации()
+    {
+        var windows = Read("windows", "stack");
+        var unix = Read("unix", "stack");
+
+        Assert.Contains("build\", \"client-ui\"", windows, StringComparison.Ordinal);
+        Assert.Contains("build client-ui", unix, StringComparison.Ordinal);
+        Assert.Contains("$Dev", windows, StringComparison.Ordinal);
+        Assert.Contains("dev", unix, StringComparison.Ordinal);
+        Assert.Contains("client-ui", windows, StringComparison.Ordinal);
+        Assert.Contains("client-ui", unix, StringComparison.Ordinal);
+    }
+
     /// <summary>Каталоги скриптов: имя — платформа.</summary>
     private static readonly string[] Platforms = ["windows", "unix"];
 
