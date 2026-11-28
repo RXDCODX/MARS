@@ -137,17 +137,11 @@ public class RussianRouletteHandler(
             await grpcClient.Twitch.SendChatMessageAsync(
                 new MARS.Shared.Contracts.Twitch.Control.TwitchChatSendRequest
                 {
-                    Message = $"💥 {_playerNames[solo]} выбыл! (таймаут 10 мин)",
+                    Message = $"💥 {_playerNames[solo]} выбыл! (таймаут 1 мин)",
                 },
                 ct
             );
-            await grpcClient.Twitch.SendChatMessageAsync(
-                new MARS.Shared.Contracts.Twitch.Control.TwitchChatSendRequest
-                {
-                    Message = $"/timeout {_playerNames[solo]} 600",
-                },
-                ct
-            );
+            await grpcClient.Twitch.TimeoutUserAsync(solo, ct);
 
             lock (_stateLock)
             {

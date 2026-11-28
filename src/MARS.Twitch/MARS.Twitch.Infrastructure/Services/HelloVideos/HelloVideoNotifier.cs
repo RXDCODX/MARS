@@ -64,10 +64,12 @@ public class HelloVideoNotifier(
             RewardTitle = "hello-video",
             Cost = 0,
             UserName = alert.DisplayName,
+            UserId = alert.TwitchId,
+            BroadcasterUserId = string.Empty,
             UserInput = alert.Message,
             User = new MARS.Shared.Kernel.TwitchUser
             {
-                TwitchId = string.Empty,
+                TwitchId = alert.TwitchId,
                 UserLogin = alert.DisplayName,
                 DisplayName = alert.DisplayName,
                 ChatColor = alert.ChatColor,
