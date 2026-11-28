@@ -371,6 +371,10 @@ services:
       - dev-commands-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
       - dev-commands-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
       - dev-commands-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
+      - dev-commands-MARS.Commands.Infrastructure.Postgres-obj:/src/src/MARS.Commands/MARS.Commands.Infrastructure.Postgres/obj
+      - dev-commands-MARS.Commands.Infrastructure.Postgres-bin:/src/src/MARS.Commands/MARS.Commands.Infrastructure.Postgres/bin
+      - dev-commands-MARS.Commands.Domain-obj:/src/src/MARS.Commands/MARS.Commands.Domain/obj
+      - dev-commands-MARS.Commands.Domain-bin:/src/src/MARS.Commands/MARS.Commands.Domain/bin
       - /src/src/MARS.Commands/MARS.Commands.Host/Properties
       - dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
       - dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
@@ -613,6 +617,14 @@ services:
       - dev-alerts-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
       - dev-alerts-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
       - dev-alerts-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
+      - dev-alerts-MARS.Twitch.Infrastructure-obj:/src/src/MARS.Twitch/MARS.Twitch.Infrastructure/obj
+      - dev-alerts-MARS.Twitch.Infrastructure-bin:/src/src/MARS.Twitch/MARS.Twitch.Infrastructure/bin
+      - dev-alerts-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
+      - dev-alerts-MARS.Platform.Infrastructure.YouTube-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/bin
+      - dev-alerts-MARS.Twitch.Domain-obj:/src/src/MARS.Twitch/MARS.Twitch.Domain/obj
+      - dev-alerts-MARS.Twitch.Domain-bin:/src/src/MARS.Twitch/MARS.Twitch.Domain/bin
+      - dev-alerts-MARS.Twitch.Application-obj:/src/src/MARS.Twitch/MARS.Twitch.Application/obj
+      - dev-alerts-MARS.Twitch.Application-bin:/src/src/MARS.Twitch/MARS.Twitch.Application/bin
       - /src/src/MARS.Alerts/MARS.Alerts.Api/Properties
       - dev-alerts-MARS.Alerts.Models.Overlay-obj:/src/src/MARS.Alerts/MARS.Alerts.Models.Overlay/obj
       - dev-alerts-MARS.Alerts.Models.Overlay-bin:/src/src/MARS.Alerts/MARS.Alerts.Models.Overlay/bin
@@ -800,6 +812,10 @@ services:
       - dev-media-storage-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
       - dev-media-storage-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
       - dev-media-storage-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
+      - dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.SoundCloud/obj
+      - dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.SoundCloud/bin
+      - dev-media-storage-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
+      - dev-media-storage-MARS.Platform.Infrastructure.YouTube-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/bin
       - /src/src/MARS.MediaStorage/MARS.MediaStorage.Host/Properties
     build:
       context: .
@@ -999,6 +1015,22 @@ services:
       - "${MARS_PORT_EGRESS_PROXY}:7890"
 
 volumes:
+  dev-alerts-MARS.Twitch.Infrastructure-obj:
+  dev-alerts-MARS.Twitch.Infrastructure-bin:
+  dev-alerts-MARS.Platform.Infrastructure.YouTube-obj:
+  dev-alerts-MARS.Platform.Infrastructure.YouTube-bin:
+  dev-alerts-MARS.Twitch.Domain-obj:
+  dev-alerts-MARS.Twitch.Domain-bin:
+  dev-alerts-MARS.Twitch.Application-obj:
+  dev-alerts-MARS.Twitch.Application-bin:
+  dev-commands-MARS.Commands.Infrastructure.Postgres-obj:
+  dev-commands-MARS.Commands.Infrastructure.Postgres-bin:
+  dev-commands-MARS.Commands.Domain-obj:
+  dev-commands-MARS.Commands.Domain-bin:
+  dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-obj:
+  dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-bin:
+  dev-media-storage-MARS.Platform.Infrastructure.YouTube-obj:
+  dev-media-storage-MARS.Platform.Infrastructure.YouTube-bin:
   dev-client-ui-node-modules:
   nuget-packages:
   dev-gateway-obj:
