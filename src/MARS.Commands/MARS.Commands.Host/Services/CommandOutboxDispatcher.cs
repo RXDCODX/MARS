@@ -21,7 +21,6 @@ namespace MARS.Commands.Host.Services;
 public sealed class CommandOutboxDispatcher(
     IServiceScopeFactory scopeFactory,
     ICommandService commandService,
-    IMessageBus messageBus,
     ILogger<CommandOutboxDispatcher> logger
 ) : BackgroundService
 {
@@ -183,6 +182,7 @@ public sealed class CommandOutboxDispatcher(
     {
         using var scope = scopeFactory.CreateScope();
         var outboxRepository = scope.ServiceProvider.GetRequiredService<ICommandOutboxRepository>();
+        var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         var executionRepository =
             scope.ServiceProvider.GetRequiredService<ICommandExecutionRepository>();
         var responseSender = scope.ServiceProvider.GetRequiredService<ICommandResponseSender>();
