@@ -23,7 +23,9 @@ using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Http.MediaArtifact;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
+using MARS.Platform.Infrastructure.SoundCloud;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Telegram;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -102,6 +104,8 @@ public class Program
         builder.Services.AddMediaArtifactDownloader();
         builder.Services.AddScoped<IMediaDownloadJobRepository, MediaDownloadJobRepository>();
         builder.Services.AddScoped<IMediaDownloadJobService, MediaDownloadJobService>();
+        builder.Services.AddSingleton<IYouTubeApi, YoutubeExplodeApi>();
+        builder.Services.AddSingleton<ISoundCloudApi, SoundCloudApi>();
         builder.Services.AddSingleton<IMediaDownloadJobProcessor, MediaDownloadJobProcessor>();
         builder.Services.AddHttpClient<
             DirectHttpMediaSourceDownloader,

@@ -41,6 +41,11 @@ COPY ["src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/MARS.Shared.Contracts.
 COPY ["src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/MARS.Shared.Contracts.Twitch.Rest.csproj", "MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/"]
 COPY ["src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/MARS.Shared.Contracts.WaifuGacha.Rest.csproj", "MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/"]
 COPY ["src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/MARS.WaifuGacha.Domain.csproj", "MARS.WaifuGacha/MARS.WaifuGacha.Domain/"]
+COPY ["src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/MARS.Platform.Infrastructure.YouTube.csproj", "MARS.Platform/MARS.Platform.Infrastructure.YouTube/"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Application/MARS.Twitch.Application.csproj", "MARS.Twitch/MARS.Twitch.Application/"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Domain/MARS.Twitch.Domain.csproj", "MARS.Twitch/MARS.Twitch.Domain/"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Infrastructure/MARS.Twitch.Infrastructure.csproj", "MARS.Twitch/MARS.Twitch.Infrastructure/"]
+COPY ["nuget.config", "./"]
 RUN dotnet restore "MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj"
 
 COPY ["src/MARS.Alerts/MARS.Alerts.Api/", "MARS.Alerts/MARS.Alerts.Api/"]
@@ -70,6 +75,10 @@ COPY ["src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/", "MARS.Shared/MARS.S
 COPY ["src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/", "MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/"]
 COPY ["src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/", "MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/"]
 COPY ["src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/", "MARS.WaifuGacha/MARS.WaifuGacha.Domain/"]
+COPY ["src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/", "MARS.Platform/MARS.Platform.Infrastructure.YouTube/"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Application/", "MARS.Twitch/MARS.Twitch.Application/"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Domain/", "MARS.Twitch/MARS.Twitch.Domain/"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Infrastructure/", "MARS.Twitch/MARS.Twitch.Infrastructure/"]
 WORKDIR "/src/MARS.Alerts/MARS.Alerts.Api"
 RUN dotnet build -c Release -o /app/build
 
