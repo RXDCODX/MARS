@@ -53,6 +53,90 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         }
     }
 
+    public async Task<MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel?> GetFullUserByIdAsync(
+        string twitchId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            return null;
+        }
+
+        try
+        {
+            var response = await clientFactory
+                .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>(
+                    "TwitchCore"
+                )
+                .GetFullUserByIdAsync(
+                    new ProtoTwitch.GetUserByIdRequest { TwitchId = twitchId },
+                    cancellationToken: cancellationToken
+                );
+
+            return new MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel
+            {
+                TwitchId = response.TwitchId,
+                UserLogin = response.UserLogin,
+                DisplayName = response.DisplayName,
+                ProfileImageUrl = string.IsNullOrWhiteSpace(response.ProfileImageUrl)
+                    ? null
+                    : response.ProfileImageUrl,
+                ChatColor = string.IsNullOrWhiteSpace(response.ChatColor)
+                    ? null
+                    : response.ChatColor,
+                IsModerator = response.IsModerator,
+                IsVip = response.IsVip,
+            };
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public async Task<MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel?> EnsureUserByLoginAsync(
+        string login,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(login))
+        {
+            return null;
+        }
+
+        try
+        {
+            var response = await clientFactory
+                .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>(
+                    "TwitchCore"
+                )
+                .EnsureUserByLoginAsync(
+                    new ProtoTwitch.GetUserByLoginRequest { Login = login },
+                    cancellationToken: cancellationToken
+                );
+
+            return new MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel
+            {
+                TwitchId = response.TwitchId,
+                UserLogin = response.UserLogin,
+                DisplayName = response.DisplayName,
+                ProfileImageUrl = string.IsNullOrWhiteSpace(response.ProfileImageUrl)
+                    ? null
+                    : response.ProfileImageUrl,
+                ChatColor = string.IsNullOrWhiteSpace(response.ChatColor)
+                    ? null
+                    : response.ChatColor,
+                IsModerator = response.IsModerator,
+                IsVip = response.IsVip,
+            };
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     public async Task<bool> SendChatMessageAsync(
         ProtoTwitch.TwitchChatSendRequest request,
         CancellationToken cancellationToken = default

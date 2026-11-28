@@ -8,6 +8,8 @@ import "google/protobuf/empty.proto";
 
 service TwitchControlService {
   rpc GetFullUserByLogin (GetUserByLoginRequest) returns (TwitchUser);
+  rpc GetFullUserById (GetUserByIdRequest) returns (TwitchUser);
+  rpc EnsureUserByLogin (GetUserByLoginRequest) returns (TwitchUser);
   rpc SendChatMessage (TwitchChatSendRequest) returns (BoolResult);
   rpc GrantVip (TwitchVipGrantRequest) returns (BoolResult);
   rpc RefundReward (RewardRefundRequest) returns (BoolResult);
@@ -33,6 +35,10 @@ service TwitchControlService {
 
 message GetUserByLoginRequest {
   string login = 1;
+}
+
+message GetUserByIdRequest {
+  string twitch_id = 1;
 }
 
 message TwitchUser {

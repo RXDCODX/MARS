@@ -54,16 +54,40 @@ public class FumoCommand(IMarsGrpcClient grpcClient) : BaseCommand
             );
         }
 
-        var displayName = displayNameObj?.ToString()?.Trim() ?? string.Empty;
-        displayName = displayName.StartsWith('@') ? displayName[1..] : displayName;
-        var color = parameters.TryGetValue("color", out var colorObj) ? colorObj?.ToString() : null;
+        var displayName = (displayNameObj as string ?? "").Trim().TrimStart('@');
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            return CommandResult.Fail(
+                "Необходимо указать имя пользователя",
+                CommandErrorCode.BadArguments
+            );
+        }
+
+        var color = parameters.TryGetValue("color", out var colorObj)
+            ? (colorObj as string)?.Trim()
+            : null;
+
+        var user = await grpcClient.Twitch.EnsureUserByLoginAsync(displayName, cancellationToken);
+        var twitchId = user?.TwitchId ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            return CommandResult.Fail(
+                "Не удалось определить Twitch ID пользователя",
+                CommandErrorCode.BadArguments
+            );
+        }
 
         try
         {
             var response = await grpcClient.Alerts.InvokeCommandAsync(
                 new InvokeAlertCommandRequest
                 {
-                    Fumo = new FumoAlertCommandPayload { DisplayName = displayName, Color = color },
+                    Fumo = new FumoAlertCommandPayload
+                    {
+                        TwitchId = twitchId,
+                        DisplayName = user?.DisplayName ?? user?.UserLogin ?? displayName,
+                        Color = color ?? user?.ChatColor,
+                    },
                 },
                 cancellationToken
             );

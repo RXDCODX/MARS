@@ -51,6 +51,78 @@ public class FumoFridayRollHandler(
         return Task.CompletedTask;
     }
 
+    public override Type? CommandPayloadType => typeof(FumoRollAlertCommandPayload);
+
+    public override async Task<string> InvokeFromCommandAsync(
+        AlertCommandPayload payload,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (payload is not FumoRollAlertCommandPayload rollPayload)
+        {
+            return "Неверный тип параметров для fumo roll.";
+        }
+
+        var twitchId = (rollPayload.TwitchId ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            var ensured = await grpcClient.Twitch.EnsureUserByLoginAsync(
+                rollPayload.Login,
+                cancellationToken
+            );
+            twitchId = ensured?.TwitchId ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            return "Не удалось определить Twitch ID пользователя.";
+        }
+
+        var login = string.IsNullOrWhiteSpace(rollPayload.Login)
+            ? twitchId
+            : rollPayload.Login.Trim().TrimStart('@');
+
+        var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(twitchId, cancellationToken);
+        var user = new TwitchUser
+        {
+            TwitchId = twitchId,
+            UserLogin = restUser?.UserLogin ?? login,
+            DisplayName = restUser?.DisplayName ?? login,
+            ProfileImageUrl = restUser?.ProfileImageUrl,
+            ChatColor = rollPayload.Color ?? restUser?.ChatColor,
+            IsModerator = restUser?.IsModerator ?? false,
+            IsVip = restUser?.IsVip ?? false,
+        };
+
+        MARS.Shared.Contracts.WaifuGacha.Rest.FumoRollResultDto? result = null;
+        try
+        {
+            result = await grpcClient.WaifuGacha.RollFumoManualAsync(twitchId, cancellationToken);
+        }
+        catch (RpcException)
+        {
+            result = null;
+        }
+
+        if (result?.Fumo is null)
+        {
+            logger.LogWarning("FumoRoll manual: no fumo for {TwitchId}", twitchId);
+            return "Не удалось выполнить fumo roll.";
+        }
+
+        await hubContext.Clients.All.FumoRoll(
+            new FumoRollEvent
+            {
+                Fumo = result.Fumo,
+                User = user,
+                CollectedCount = result.CollectedCount,
+                TotalCount = result.TotalCount,
+            }
+        );
+
+        return "Fumo roll выполнен.";
+    }
+
     protected override async Task OnRewardRedeemedAsync(
         RewardRedeemedEvent rewardEvent,
         CancellationToken ct

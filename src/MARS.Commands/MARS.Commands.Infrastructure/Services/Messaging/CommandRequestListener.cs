@@ -180,8 +180,11 @@ public sealed class CommandRequestListener(
         {
             var parameters = commandService.ParseParameters(commandName, message.Input);
             parameters["userId"] = message.UserId;
-            parameters["username"] = message.UserName;
-            parameters["displayName"] = message.DisplayName;
+            parameters["callerUserId"] = message.UserId;
+            parameters.TryAdd("username", message.UserName);
+            parameters.TryAdd("callerUsername", message.UserName);
+            parameters.TryAdd("displayName", message.DisplayName);
+            parameters.TryAdd("callerDisplayName", message.DisplayName);
             parameters["platform"] = platform;
             parameters["isModerator"] = message.IsModerator;
             parameters["isVip"] = message.IsVip;

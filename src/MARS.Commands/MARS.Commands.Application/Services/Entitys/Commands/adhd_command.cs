@@ -39,15 +39,17 @@ public class AdhdCommand(IMarsGrpcClient grpcClient) : BaseCommand
         CancellationToken cancellationToken = default
     )
     {
+        var hasSeconds = parameters.TryGetValue("seconds", out var secondsObj);
         var seconds = 0;
-        if (parameters.TryGetValue("seconds", out var secondsObj))
+        if (hasSeconds)
         {
-            int.TryParse(secondsObj?.ToString(), out seconds);
-        }
-
-        if (seconds < 0)
-        {
-            seconds = 0;
+            if (!int.TryParse(secondsObj?.ToString(), out seconds) || seconds <= 0)
+            {
+                return CommandResult.Fail(
+                    "Количество секунд должно быть положительным числом",
+                    CommandErrorCode.BadArguments
+                );
+            }
         }
 
         string result;

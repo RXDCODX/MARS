@@ -463,12 +463,19 @@ public sealed class WaifuGachaGrpcService(
         ServerCallContext context
     )
     {
-        if (string.IsNullOrWhiteSpace(request.HostName))
+        var twitchId = string.IsNullOrWhiteSpace(request.TwitchUserId)
+            ? null
+            : request.TwitchUserId.Trim();
+        var hostName = string.IsNullOrWhiteSpace(request.HostName) ? null : request.HostName.Trim();
+
+        if (twitchId is null && hostName is null)
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Имя хоста не передано"));
         }
 
-        var result = await waifuRollService.TelegramRollWaifu(request.HostName);
+        var result = twitchId is not null
+            ? await waifuRollService.TelegramRollWaifu(twitchId, false, true)
+            : await waifuRollService.TelegramRollWaifu(hostName!, false, true);
         if (!result.Success || result.Result?.Waifu is null)
         {
             var host = result.Result?.Host;
@@ -508,7 +515,7 @@ public sealed class WaifuGachaGrpcService(
         var r = result.Result!;
         if (r.Host is not null && r.Host.TwitchUser is null)
         {
-            var restUser = await grpcClient.Twitch.GetFullUserByLoginAsync(
+            var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(
                 r.Host.TwitchId,
                 context.CancellationToken
             );
@@ -549,6 +556,167 @@ public sealed class WaifuGachaGrpcService(
         };
     }
 
+    public override async Task<WaifuRollResult> RollWaifuManualFull(
+        RollWaifuFullRequest request,
+        ServerCallContext context
+    )
+    {
+        var twitchId = string.IsNullOrWhiteSpace(request.TwitchUserId)
+            ? null
+            : request.TwitchUserId.Trim();
+        var hostName = string.IsNullOrWhiteSpace(request.HostName) ? null : request.HostName.Trim();
+
+        if (twitchId is null && hostName is null)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Имя хоста не передано"));
+        }
+
+        var result = twitchId is not null
+            ? await waifuRollService.TelegramRollWaifu(twitchId, true, false)
+            : await waifuRollService.TelegramRollWaifu(hostName!, true, false);
+
+        if (!result.Success || result.Result?.Waifu is null)
+        {
+            var host = result.Result?.Host;
+            var cooldownTime = host?.HusbandCoolDown?.Time;
+            var remaining = TimeSpan.Zero;
+            if (cooldownTime.HasValue && cooldownTime.Value != default)
+            {
+                var cooldownDuration = await waifuRollService.GetWaifuRollCoolDownAsync(
+                    context.CancellationToken
+                );
+                var elapsed = DateTime.UtcNow - cooldownTime.Value;
+                if (elapsed < cooldownDuration)
+                {
+                    remaining = cooldownDuration - elapsed;
+                }
+            }
+
+            if (remaining > TimeSpan.Zero)
+            {
+                return new WaifuRollResult
+                {
+                    Waifu = null,
+                    Host = ToProto(host),
+                    IsCooldown = true,
+                    RemainingSeconds = (int)remaining.TotalSeconds,
+                };
+            }
+
+            throw new RpcException(
+                new Status(
+                    StatusCode.Internal,
+                    result.ErrorMessage ?? "Не удалось выполнить вайфу-ролл"
+                )
+            );
+        }
+
+        var r = result.Result!;
+        if (r.Host is not null && r.Host.TwitchUser is null)
+        {
+            var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(
+                r.Host.TwitchId,
+                context.CancellationToken
+            );
+            if (restUser is not null)
+            {
+                r.Host.TwitchUser = new MARS.Shared.Kernel.TwitchUser
+                {
+                    TwitchId = restUser.TwitchId,
+                    UserLogin = restUser.UserLogin,
+                    DisplayName = restUser.DisplayName,
+                    ProfileImageUrl = restUser.ProfileImageUrl,
+                    ChatColor = restUser.ChatColor,
+                    IsModerator = restUser.IsModerator,
+                    IsVip = restUser.IsVip,
+                };
+            }
+        }
+
+        return new WaifuRollResult
+        {
+            Waifu = ToProto(r.Waifu),
+            Host = ToProto(r.Host),
+            IsCooldown = false,
+            RemainingSeconds = 0,
+        };
+    }
+
+    public override async Task<FumoRollResult> RollFumoManual(
+        RollFumoFullRequest request,
+        ServerCallContext context
+    )
+    {
+        if (string.IsNullOrWhiteSpace(request.TwitchUserId))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Twitch ID не передан"));
+        }
+
+        var fumo = await fumoRollService.RollTheFumo();
+        if (fumo is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Fumo не найден"));
+        }
+
+        var stats = await fumoCollectionService.RecordRollAsync(request.TwitchUserId, fumo.MfcId);
+
+        return new FumoRollResult
+        {
+            Fumo = ToProto(fumo),
+            CollectedCount = stats.CollectedCount,
+            TotalCount = stats.TotalCount,
+            IsCooldown = false,
+            RemainingSeconds = 0,
+        };
+    }
+
+    public override async Task<FrogRollResult> RollFrogManual(
+        RollFrogFullRequest request,
+        ServerCallContext context
+    )
+    {
+        var frog = await frogRollService.RollTheFrog();
+        if (frog is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Frog не найден"));
+        }
+
+        return new FrogRollResult
+        {
+            Frog = ToProto(frog),
+            IsCooldown = false,
+            RemainingSeconds = 0,
+        };
+    }
+
+    public override async Task<MikuRollResult> RollMikuManual(
+        RollMikuFullRequest request,
+        ServerCallContext context
+    )
+    {
+        if (string.IsNullOrWhiteSpace(request.TwitchUserId))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Twitch ID не передан"));
+        }
+
+        var module = await mikuRollService.GetNextMikuModuleAsync(context.CancellationToken);
+        if (module is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Miku module не найден"));
+        }
+
+        var stats = await mikuCollectionService.GetUserCollectionStatsAsync(request.TwitchUserId);
+
+        return new MikuRollResult
+        {
+            Module = ToProto(module),
+            CollectedCount = stats.collected,
+            TotalCount = stats.total,
+            IsCooldown = false,
+            RemainingSeconds = 0,
+        };
+    }
+
     public override async Task<ProtoMergeWaifuResult> MergeHusbandFull(
         MergeHusbandFullRequest request,
         ServerCallContext context
@@ -565,7 +733,7 @@ public sealed class WaifuGachaGrpcService(
         var r = result.Result;
         if (r.Host is not null && r.Host.TwitchUser is null)
         {
-            var restUser = await grpcClient.Twitch.GetFullUserByLoginAsync(
+            var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(
                 r.Host.TwitchId,
                 context.CancellationToken
             );

@@ -12,6 +12,16 @@ public interface ITwitchApi
         CancellationToken cancellationToken = default
     );
 
+    Task<TwitchUserRestModel?> GetFullUserByIdAsync(
+        string twitchId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<TwitchUserRestModel?> EnsureUserByLoginAsync(
+        string login,
+        CancellationToken cancellationToken = default
+    );
+
     Task<bool> SendChatMessageAsync(
         TwitchChatSendRequest request,
         CancellationToken cancellationToken = default

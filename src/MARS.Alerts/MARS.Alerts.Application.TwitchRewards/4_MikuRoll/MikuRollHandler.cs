@@ -52,6 +52,78 @@ public class MikuRollHandler(
         return Task.CompletedTask;
     }
 
+    public override Type? CommandPayloadType => typeof(MikuRollAlertCommandPayload);
+
+    public override async Task<string> InvokeFromCommandAsync(
+        AlertCommandPayload payload,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (payload is not MikuRollAlertCommandPayload rollPayload)
+        {
+            return "Неверный тип параметров для miku roll.";
+        }
+
+        var twitchId = (rollPayload.TwitchId ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            var ensured = await grpcClient.Twitch.EnsureUserByLoginAsync(
+                rollPayload.Login,
+                cancellationToken
+            );
+            twitchId = ensured?.TwitchId ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            return "Не удалось определить Twitch ID пользователя.";
+        }
+
+        var login = string.IsNullOrWhiteSpace(rollPayload.Login)
+            ? twitchId
+            : rollPayload.Login.Trim().TrimStart('@');
+
+        var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(twitchId, cancellationToken);
+        var user = new TwitchUser
+        {
+            TwitchId = twitchId,
+            UserLogin = restUser?.UserLogin ?? login,
+            DisplayName = restUser?.DisplayName ?? login,
+            ProfileImageUrl = restUser?.ProfileImageUrl,
+            ChatColor = rollPayload.Color ?? restUser?.ChatColor,
+            IsModerator = restUser?.IsModerator ?? false,
+            IsVip = restUser?.IsVip ?? false,
+        };
+
+        MARS.Shared.Contracts.WaifuGacha.Rest.MikuRollResultDto? result = null;
+        try
+        {
+            result = await grpcClient.WaifuGacha.RollMikuManualAsync(twitchId, cancellationToken);
+        }
+        catch (RpcException)
+        {
+            result = null;
+        }
+
+        if (result?.Module is null)
+        {
+            logger.LogWarning("MikuRoll manual: no module for {TwitchId}", twitchId);
+            return "Не удалось выполнить miku roll.";
+        }
+
+        await hubContext.Clients.All.MikuRoll(
+            new MikuRollEvent
+            {
+                Module = result.Module,
+                User = user,
+                CollectedCount = result.CollectedCount,
+                TotalCount = result.TotalCount,
+            }
+        );
+
+        return "Miku roll выполнен.";
+    }
+
     protected override async Task OnRewardRedeemedAsync(
         RewardRedeemedEvent rewardEvent,
         CancellationToken ct

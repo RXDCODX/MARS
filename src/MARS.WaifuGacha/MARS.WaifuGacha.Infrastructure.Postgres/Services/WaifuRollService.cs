@@ -167,7 +167,14 @@ public class WaifuRollService(
         return result;
     }
 
-    public async Task<OperationResult<TelegramRollWaifuResponse>> TelegramRollWaifu(string name)
+    public async Task<OperationResult<TelegramRollWaifuResponse>> TelegramRollWaifu(string name) =>
+        await TelegramRollWaifu(name, true, false);
+
+    public async Task<OperationResult<TelegramRollWaifuResponse>> TelegramRollWaifu(
+        string name,
+        bool forcePass,
+        bool createIfMissing = false
+    )
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -180,14 +187,25 @@ public class WaifuRollService(
         {
             await using var dbContext = await factory.CreateDbContextAsync();
 
-            var host = await dbContext.Husbands.FirstOrDefaultAsync(e => e.TwitchId.Contains(name));
+            var host = await dbContext.Husbands.FirstOrDefaultAsync(e => e.TwitchId == name);
+
+            if (host is null && !createIfMissing)
+            {
+                return OperationResult<TelegramRollWaifuResponse>.Fail("Хост не найден");
+            }
+
+            var waifu = await RollTheWaifu(name, name, forcePass);
+
+            host = await dbContext
+                .Husbands.AsNoTracking()
+                .Include(e => e.HusbandCoolDown)
+                .Include(e => e.HusbandGreetings)
+                .FirstOrDefaultAsync(e => e.TwitchId == name);
 
             if (host is null)
             {
                 return OperationResult<TelegramRollWaifuResponse>.Fail("Хост не найден");
             }
-
-            var waifu = await RollTheWaifu(host.TwitchId, host.TwitchId, true);
 
             var response = new TelegramRollWaifuResponse
             {

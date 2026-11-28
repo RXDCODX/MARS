@@ -6,6 +6,7 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Contracts.Alerts.Control;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -23,10 +24,17 @@ public class RollWaifuCommand(IMarsGrpcClient grpcClient) : BaseCommand
         [
             new()
             {
-                Name = "username",
-                Description = "Имя пользователя",
+                Name = "targetLogin",
+                Description = "Логин пользователя",
                 Type = CommandParameterType.String,
                 Required = true,
+            },
+            new()
+            {
+                Name = "color",
+                Description = "Цвет пользователя",
+                Type = CommandParameterType.String,
+                Required = false,
             },
         ];
 
@@ -36,7 +44,7 @@ public class RollWaifuCommand(IMarsGrpcClient grpcClient) : BaseCommand
         CancellationToken cancellationToken = default
     )
     {
-        if (!parameters.TryGetValue("username", out var usernameObj))
+        if (!parameters.TryGetValue("targetLogin", out var loginObj))
         {
             return CommandResult.Fail(
                 "Необходимо указать имя пользователя",
@@ -44,9 +52,8 @@ public class RollWaifuCommand(IMarsGrpcClient grpcClient) : BaseCommand
             );
         }
 
-        var username = (usernameObj as string ?? "").TrimStart('@');
-
-        if (string.IsNullOrWhiteSpace(username))
+        var login = (loginObj as string ?? "").Trim().TrimStart('@');
+        if (string.IsNullOrWhiteSpace(login))
         {
             return CommandResult.Fail(
                 "Необходимо указать имя пользователя",
@@ -54,23 +61,50 @@ public class RollWaifuCommand(IMarsGrpcClient grpcClient) : BaseCommand
             );
         }
 
-        string? message;
+        var color = parameters.TryGetValue("color", out var colorObj)
+            ? (colorObj as string)?.Trim()
+            : null;
+
+        var user = await grpcClient.Twitch.EnsureUserByLoginAsync(login, cancellationToken);
+        if (user is null || string.IsNullOrWhiteSpace(user.TwitchId))
+        {
+            return CommandResult.Fail(
+                "Не удалось определить Twitch ID пользователя",
+                CommandErrorCode.BadArguments
+            );
+        }
+
         try
         {
-            message = await grpcClient.WaifuGacha.RollWaifuAsync(username, cancellationToken);
+            var response = await grpcClient.Alerts.InvokeCommandAsync(
+                new InvokeAlertCommandRequest
+                {
+                    WaifuRoll = new WaifuRollAlertCommandPayload
+                    {
+                        TwitchId = user.TwitchId,
+                        HostName = user.DisplayName ?? user.UserLogin ?? login,
+                        Color = color ?? user.ChatColor,
+                    },
+                },
+                cancellationToken
+            );
+
+            if (string.IsNullOrWhiteSpace(response.Result))
+            {
+                return CommandResult.Fail(
+                    "Не удалось выполнить вайфу-ролл",
+                    CommandErrorCode.TargetUnreachable
+                );
+            }
+
+            return CommandResult.Ok(response.Result);
         }
         catch (RpcException)
-        {
-            message = null;
-        }
-        if (string.IsNullOrWhiteSpace(message))
         {
             return CommandResult.Fail(
                 "Не удалось выполнить вайфу-ролл",
                 CommandErrorCode.TargetUnreachable
             );
         }
-
-        return CommandResult.Ok(message);
     }
 }

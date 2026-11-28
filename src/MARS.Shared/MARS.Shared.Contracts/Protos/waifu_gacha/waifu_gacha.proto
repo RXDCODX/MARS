@@ -28,6 +28,10 @@ service WaifuGachaService {
   rpc RollFumoFull (RollFumoFullRequest) returns (FumoRollResult);
   rpc RollMikuFull (RollMikuFullRequest) returns (MikuRollResult);
   rpc RollWaifuFull (RollWaifuFullRequest) returns (WaifuRollResult);
+  rpc RollWaifuManualFull (RollWaifuFullRequest) returns (WaifuRollResult);
+  rpc RollMikuManual (RollMikuFullRequest) returns (MikuRollResult);
+  rpc RollFumoManual (RollFumoFullRequest) returns (FumoRollResult);
+  rpc RollFrogManual (RollFrogFullRequest) returns (FrogRollResult);
   rpc MergeHusbandFull (MergeHusbandFullRequest) returns (MergeWaifuResult);
   rpc AddNewWaifuFull (AddNewWaifuFullRequest) returns (AddNewWaifuResult);
   rpc UnmergeHusband (UnmergeHusbandRequest) returns (StringResult);
@@ -105,6 +109,8 @@ message RollMikuFullRequest {
 
 message RollWaifuFullRequest {
   string host_name = 1;
+  string twitch_user_id = 2;
+  bool create_host = 3;
 }
 
 message MergeHusbandFullRequest {

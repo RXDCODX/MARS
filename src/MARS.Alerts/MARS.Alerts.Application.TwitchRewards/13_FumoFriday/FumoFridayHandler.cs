@@ -52,10 +52,21 @@ public class FumoFridayHandler(
             return "Неверный тип параметров для fumo.";
         }
 
-        var displayName = fumoPayload.DisplayName.TrimStart('@');
+        var twitchId = (fumoPayload.TwitchId ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            return "Не удалось определить Twitch ID пользователя.";
+        }
+
+        var displayName = (fumoPayload.DisplayName ?? string.Empty).Trim().TrimStart('@');
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            displayName = twitchId;
+        }
+
         var twitchUser = new MARS.Shared.Kernel.TwitchUser
         {
-            TwitchId = string.Empty,
+            TwitchId = twitchId,
             UserLogin = displayName,
             DisplayName = displayName,
             ChatColor = fumoPayload.Color,

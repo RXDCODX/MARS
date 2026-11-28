@@ -33,6 +33,16 @@ public class WaifuDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("waifu");
 
+        modelBuilder
+            .Entity<MikuMondayActivation>()
+            .HasIndex(e => new
+            {
+                e.TwitchUserId,
+                e.Year,
+                e.WeekOfYear,
+            })
+            .IsUnique();
+
         modelBuilder.Entity<AutoHelloMessage>().HasData(AutoHelloMessageSeed.Build());
     }
 

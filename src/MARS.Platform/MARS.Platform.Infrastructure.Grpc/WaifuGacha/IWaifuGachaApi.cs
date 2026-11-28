@@ -63,10 +63,22 @@ public interface IWaifuGachaApi
 
     Task<WaifuRollResultDto?> RollWaifuFullAsync(
         string hostName,
+        string? twitchUserId = null,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<WaifuRollResultDto?> RollWaifuManualFullAsync(
+        string twitchUserId,
+        string? hostName = null,
         CancellationToken cancellationToken = default
     );
 
     Task<FumoRollResultDto?> RollFumoFullAsync(
+        string? twitchUserId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<FumoRollResultDto?> RollFumoManualAsync(
         string? twitchUserId,
         CancellationToken cancellationToken = default
     );
@@ -76,7 +88,17 @@ public interface IWaifuGachaApi
         CancellationToken cancellationToken = default
     );
 
+    Task<MikuRollResultDto?> RollMikuManualAsync(
+        string? twitchUserId,
+        CancellationToken cancellationToken = default
+    );
+
     Task<FrogRollResultDto?> RollFrogFullAsync(
+        string? twitchUserId = null,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<FrogRollResultDto?> RollFrogManualAsync(
         string? twitchUserId = null,
         CancellationToken cancellationToken = default
     );
