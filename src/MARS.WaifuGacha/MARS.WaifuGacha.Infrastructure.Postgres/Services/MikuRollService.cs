@@ -58,17 +58,19 @@ public class MikuRollService(IDbContextFactory<WaifuDbContext> factory)
         }
     }
 
-    public async Task<OperationResult<ICollection<MikuPrizeType>>> GetMikuPrizesAsync()
+    public async Task<OperationResult<ICollection<MikuPrizeType>>> GetMikuPrizesAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            await using var dbContext = await factory.CreateDbContextAsync();
+            await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
             var prizes = new List<MikuPrizeType>();
 
             var modules = await dbContext
                 .MikuModules.AsNoTracking()
                 .OrderBy(e => e.PageId)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             foreach (var module in modules)
             {

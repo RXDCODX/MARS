@@ -63,10 +63,11 @@ export default function WaifuRoulette({
   const rouletteDiv = useRef<HTMLDivElement>(null);
   const heightDiv = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
   const [trueColor] = useState<string>(
     twitchUser.chatColor || getRandomColor()
   );
-  const [baseStyle, setBaseStyle] = useState<CSSProperties>({
+  const [baseStyle] = useState<CSSProperties>({
     width: "100%",
     height: "100%",
     display: "flex",
@@ -100,12 +101,24 @@ export default function WaifuRoulette({
   return (
     <div
       ref={rouletteDiv}
-      className={" " + animate.animated + " " + animate.fadeIn}
-      onAnimationEnd={() => {
-        setRouletteStart(true);
-        setVisible(true);
+      className={
+        " " + animate.animated + " " + (isExiting ? animate.fadeOut : animate.fadeIn)
+      }
+      onAnimationEnd={event => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+
+        if (!rouletteStart && event.animationName === "fadeIn") {
+          setRouletteStart(true);
+          setVisible(true);
+        }
+
+        if (isExiting && event.animationName === "fadeOut") {
+          callback();
+        }
       }}
-      style={baseStyle}
+      style={{ ...baseStyle, animationDuration: isExiting ? "1.5s" : "2.2s" }}
       data-testid="waifu-roulette"
     >
       <div
@@ -135,7 +148,6 @@ export default function WaifuRoulette({
           ></div>
         )}
         <RoulettePro
-          key={rouletteIndex}
           start={rouletteStart}
           prizes={prizes}
           prizeIndex={rouletteIndex}
@@ -154,15 +166,7 @@ export default function WaifuRoulette({
           )}
           onPrizeDefined={() => {
             setVisible(false);
-            const div = rouletteDiv.current!;
-            div.addEventListener("animationend", () => {
-              callback();
-            });
-            setBaseStyle(previous => ({
-              ...previous,
-              animationDuration: "1.5s",
-            }));
-            div.className = " " + animate.animated + " " + animate.fadeOut;
+            setIsExiting(true);
           }}
         />
       </div>

@@ -16,7 +16,7 @@ interface RouletteStageProperties {
   onComplete: () => void;
 }
 
-const FADE_OUT_DURATION = 600;
+const FADE_OUT_DURATION = 1500;
 
 export default function RouletteStage({
   rouletteGroups,
@@ -59,7 +59,7 @@ export default function RouletteStage({
         isFadingOut ? animate.fadeOut : animate.fadeIn
       }`}
       onAnimationEnd={handleContainerAnimationEnd}
-      style={baseStyle}
+      style={{ ...baseStyle, animationDuration: isFadingOut ? "1.5s" : "2.2s" }}
     >
       <CustomRouletteGroupList
         ref={groupsRef}

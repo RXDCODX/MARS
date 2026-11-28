@@ -106,7 +106,7 @@ public class FumoRollServiceTests
     {
         await SeedAsync((102, DateTime.MinValue), (101, DateTime.MinValue.AddDays(1)));
 
-        var prizes = await _service.GetFumoPrizesAsync();
+        var prizes = await _service.GetFumoPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(prizes.Success);
         Assert.Equal(2, prizes.Result!.Count);
@@ -121,7 +121,7 @@ public class FumoRollServiceTests
     {
         await SeedAsync((102, DateTime.MinValue), (101, DateTime.MinValue.AddDays(1)));
 
-        var prizes = await _service.GetFumoPrizesAsync();
+        var prizes = await _service.GetFumoPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["101", "102"], prizes.Result!.Select(prize => prize.Id));
     }
@@ -129,7 +129,7 @@ public class FumoRollServiceTests
     [Fact]
     public async Task NoPrizesYieldsEmptyList()
     {
-        var prizes = await _service.GetFumoPrizesAsync();
+        var prizes = await _service.GetFumoPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(prizes.Success);
         Assert.Empty(prizes.Result!);

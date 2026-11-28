@@ -6,6 +6,7 @@ import type { HubAdapter } from "@/shared/api/realtime/hubAdapter";
 import { readBranch } from "@/shared/api/realtime/overlayPayload";
 import { subscribeToOverlayEvent } from "@/shared/api/realtime/overlayEventBus";
 import { useOverlayHubStore } from "@/shared/stores/overlayHubStore";
+import { fetchRouletteImageDataUrl, ROULETTE_PLACEHOLDER_IMAGE } from "@/shared/utils/rouletteImageCache";
 
 import type { QueuedMikuMondayAlert } from "../types";
 
@@ -47,7 +48,7 @@ interface MikuMondayActions {
   fetchAvailableTracks: () => Promise<void>;
   decrementAvailableTrack: () => Promise<void>;
 
-  handleIncomingAlert: (dto: MikuMondayDto) => void;
+  handleIncomingAlert: (dto: MikuMondayDto) => void | Promise<void>;
   dequeueCurrent: () => void;
   clearQueue: () => void;
   reset: () => void;
@@ -167,9 +168,24 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
             .getState()
             .invoke("MikuMondayTracks")) as unknown as MikuTrackDto[];
 
+          const hydratedTracks = await Promise.all(
+            (tracks ?? []).map(async track => {
+              if (!track?.thumbnailUrl) {
+                return track;
+              }
+              try {
+                return {
+                  ...track,
+                  thumbnailUrl: await fetchRouletteImageDataUrl(track.thumbnailUrl),
+                };
+              } catch {
+                return { ...track, thumbnailUrl: ROULETTE_PLACEHOLDER_IMAGE };
+              }
+            })
+          );
           set({
-            availableTracks: tracks ?? [],
-            availableTracksCount: (tracks ?? []).length,
+            availableTracks: hydratedTracks,
+            availableTracksCount: hydratedTracks.length,
           });
         } catch (error) {
           const message =
@@ -207,9 +223,19 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         }
       },
 
-      handleIncomingAlert: (dto: MikuMondayDto) => {
+      handleIncomingAlert: async (dto: MikuMondayDto) => {
+        const selectedTrack = dto.selectedTrack?.thumbnailUrl
+          ? {
+              ...dto.selectedTrack,
+              thumbnailUrl: await fetchRouletteImageDataUrl(
+                dto.selectedTrack.thumbnailUrl
+              ).catch(() => ROULETTE_PLACEHOLDER_IMAGE),
+            }
+          : dto.selectedTrack;
+
+        const hydratedDto = { ...dto, selectedTrack };
         const alert: QueuedMikuMondayAlert = {
-          ...dto,
+          ...hydratedDto,
           queueId:
             dto.id ||
             (typeof crypto !== "undefined" && "randomUUID" in crypto

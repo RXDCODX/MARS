@@ -42,14 +42,19 @@ public class FumoRollService(IDbContextFactory<WaifuDbContext> factory)
         return result;
     }
 
-    public async Task<OperationResult<ICollection<FumoPrizeType>>> GetFumoPrizesAsync()
+    public async Task<OperationResult<ICollection<FumoPrizeType>>> GetFumoPrizesAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            await using var dbContext = await factory.CreateDbContextAsync();
+            await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
             var prizes = new List<FumoPrizeType>();
 
-            var fumos = await dbContext.Fumos.AsNoTracking().OrderBy(e => e.MfcId).ToListAsync();
+            var fumos = await dbContext
+                .Fumos.AsNoTracking()
+                .OrderBy(e => e.MfcId)
+                .ToListAsync(cancellationToken);
 
             foreach (var fumo in fumos)
             {
