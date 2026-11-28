@@ -2,11 +2,7 @@ import { PrizeType } from "react-roulette-pro";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-import {
-  fetchRoulettePrizeCatalog,
-  hydrateRoulettePrizeImages,
-  type PrizeLoadStatus,
-} from "@/shared/utils/rouletteImageCache";
+import { PrizeLoadStatus, fetchRoulettePrizeCatalog } from "@/shared/utils/roulettePrizeCatalog";
 
 interface Actions {
   addPrizes: (prizes: PrizeType[]) => void;
@@ -50,8 +46,7 @@ export const useFrogPrizesStore = create<State & Actions>()(
         set({ status: "loading", error: null });
         try {
           const prizes = await fetchRoulettePrizeCatalog("/api/WaifuRoll/prizes/frogs");
-          const hydratedPrizes = await hydrateRoulettePrizeImages(prizes);
-          set({ prizes: hydratedPrizes, status: "ready", error: null });
+          set({ prizes, status: "ready", error: null });
         } catch (error) {
           set({
             prizes: [],

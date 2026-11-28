@@ -1,6 +1,5 @@
 using MARS.Shared.Contracts.WaifuGacha.Rest;
 using MARS.Shared.Kernel;
-using MARS.WaifuGacha.Host.Services;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,9 +11,7 @@ public sealed class WaifuRollCatalogController(
     WaifuPrizesService waifuPrizesService,
     MikuRollService mikuRollService,
     FumoRollService fumoRollService,
-    FrogRollService frogRollService,
-    RouletteImageProxyService imageProxyService,
-    ILogger<WaifuRollCatalogController> logger
+    FrogRollService frogRollService
 ) : ControllerBase
 {
     [HttpGet("waifus")]
@@ -63,24 +60,6 @@ public sealed class WaifuRollCatalogController(
             result,
             static prize => new RoulettePrizeDto(prize.Id, prize.Image, prize.Text)
         );
-    }
-
-    [HttpGet("images/proxy")]
-    public async Task<IActionResult> ProxyImage(
-        [FromQuery] string? url,
-        CancellationToken cancellationToken = default
-    )
-    {
-        try
-        {
-            var result = await imageProxyService.ProxyAsync(url, cancellationToken);
-            return File(result.Bytes, result.ContentType);
-        }
-        catch (ImageProxyException ex)
-        {
-            logger.LogWarning(ex, "Roulette image proxy rejected request");
-            return StatusCode(ex.StatusCode, ex.Message);
-        }
     }
 
     private ActionResult<OperationResult<ICollection<RoulettePrizeDto>>> ToPrizeResult<TPrize>(

@@ -1,10 +1,4 @@
-export interface RoulettePrize {
-  id: string;
-  image: string;
-  text: string;
-}
-
-export type PrizeLoadStatus = "idle" | "loading" | "ready" | "error";
+import type { RoulettePrize } from "@/shared/utils/roulettePrizeCatalog";
 
 export const ROULETTE_PLACEHOLDER_IMAGE =
   "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiPjwvc3ZnPg==";
@@ -98,27 +92,4 @@ export async function hydrateRoulettePrizeImages(
       }
     })
   );
-}
-
-export interface OperationResult<T> {
-  success: boolean;
-  result?: T;
-  errorMessage?: string;
-}
-
-export async function fetchRoulettePrizeCatalog(
-  endpoint: string
-): Promise<RoulettePrize[]> {
-  const response = await fetch(endpoint);
-  const payload = (await response.json()) as OperationResult<RoulettePrize[]>;
-
-  if (!response.ok || !payload.success || !payload.result) {
-    throw new Error(payload.errorMessage || "Prize catalog could not be loaded.");
-  }
-
-  return payload.result.map(prize => ({
-    id: String(prize.id),
-    image: prize.image,
-    text: prize.text ?? "",
-  }));
 }

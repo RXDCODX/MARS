@@ -1,14 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
-using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
-using Microsoft.Extensions.Options;
 
 namespace MARS.WaifuGacha.Host.Services;
 
-public sealed class RouletteImageProxyService(
-    IHttpClientFactory httpClientFactory,
-    IOptions<ServiceEndpoints> serviceEndpoints
-)
+public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFactory)
 {
     public const string HttpClientName = "roulette-image-proxy";
 
@@ -22,14 +17,6 @@ public sealed class RouletteImageProxyService(
         "shikimori.one",
         "shikimori.io",
     };
-
-    private static readonly string[] AllowedLocalPrefixes =
-    [
-        "/system/characters/",
-        "/miku_monday/",
-        "/fumos/",
-        "/frogs/",
-    ];
 
     private static readonly HashSet<string> AllowedContentTypes = new(
         StringComparer.OrdinalIgnoreCase
@@ -65,6 +52,14 @@ public sealed class RouletteImageProxyService(
             );
         }
 
+        if (requestedUrl.StartsWith("/", StringComparison.Ordinal))
+        {
+            throw new ImageProxyException(
+                StatusCodes.Status400BadRequest,
+                "Local image paths are not proxied."
+            );
+        }
+
         await _concurrency.WaitAsync(cancellationToken);
         try
         {
@@ -73,46 +68,13 @@ public sealed class RouletteImageProxyService(
             );
             timeoutCts.CancelAfter(Timeout);
 
-            Uri targetUri;
-            if (requestedUrl.StartsWith("/", StringComparison.Ordinal))
-            {
-                targetUri = BuildLocalTarget(requestedUrl);
-            }
-            else
-            {
-                targetUri = await BuildExternalTargetAsync(requestedUrl, timeoutCts.Token);
-            }
-
+            var targetUri = await BuildExternalTargetAsync(requestedUrl, timeoutCts.Token);
             return await DownloadAsync(targetUri, timeoutCts.Token);
         }
         finally
         {
             _concurrency.Release();
         }
-    }
-
-    private Uri BuildLocalTarget(string path)
-    {
-        if (path.Contains('\\') || path.Contains("..", StringComparison.Ordinal))
-        {
-            throw new ImageProxyException(StatusCodes.Status400BadRequest, "Invalid image path.");
-        }
-
-        var normalized = path;
-        if (
-            !AllowedLocalPrefixes.Any(prefix =>
-                normalized.StartsWith(prefix, StringComparison.Ordinal)
-            )
-        )
-        {
-            throw new ImageProxyException(
-                StatusCodes.Status403Forbidden,
-                "Image path is not allowed."
-            );
-        }
-
-        var mediaStorageBase = serviceEndpoints.Value.MediaStorage.TrimEnd('/');
-        return new Uri($"{mediaStorageBase}{normalized}", UriKind.Absolute);
     }
 
     private async Task<Uri> BuildExternalTargetAsync(
@@ -157,7 +119,7 @@ public sealed class RouletteImageProxyService(
             );
         }
 
-        if (!uri.AbsolutePath.StartsWith("/system/", StringComparison.Ordinal))
+        if (!uri.AbsolutePath.StartsWith("/system/characters/", StringComparison.Ordinal))
         {
             throw new ImageProxyException(
                 StatusCodes.Status403Forbidden,
@@ -286,18 +248,27 @@ public sealed class RouletteImageProxyService(
                     ? response.Headers.Location
                     : new Uri(currentUri, response.Headers.Location);
 
-                currentUri =
-                    redirectUri.Scheme.Equals(
+                if (
+                    !string.Equals(
+                        redirectUri.Scheme,
                         Uri.UriSchemeHttps,
                         StringComparison.OrdinalIgnoreCase
-                    ) && AllowedExternalHosts.Contains(redirectUri.Host)
-                        ? redirectUri
-                        : throw new ImageProxyException(
-                            StatusCodes.Status403Forbidden,
-                            "Image redirect is not allowed."
-                        );
+                    )
+                    || !AllowedExternalHosts.Contains(redirectUri.Host)
+                    || !redirectUri.AbsolutePath.StartsWith(
+                        "/system/characters/",
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    throw new ImageProxyException(
+                        StatusCodes.Status403Forbidden,
+                        "Image redirect is not allowed."
+                    );
+                }
 
-                await ValidateResolvedAddressesAsync(currentUri.Host, cancellationToken);
+                await ValidateResolvedAddressesAsync(redirectUri.Host, cancellationToken);
+                currentUri = redirectUri;
                 continue;
             }
 
