@@ -23,6 +23,7 @@ export default function WaifuAlerts() {
   const sendMessage = useTwitchStore(state => state.sendMsgToPyrokxnezxz);
 
   const prizes = useWaifuPrizesStore(useShallow(state => state.prizes));
+  const prizeStatus = useWaifuPrizesStore(state => state.status);
   const shufflePrizes = useWaifuPrizesStore(state => state.shuffle);
 
   const preparedPrizes = useMemo(
@@ -37,7 +38,7 @@ export default function WaifuAlerts() {
 
   const rouletteIndex =
     currentMessage && prizes.length > 0
-      ? prizes.findIndex(prize => prize.id === currentMessage.waifu.shikiId)
+      ? prizes.findIndex(prize => String(prize.id) === String(currentMessage.waifu.shikiId))
       : -1;
 
   const handleRemoveEvent = useCallback(() => {
@@ -45,23 +46,44 @@ export default function WaifuAlerts() {
     setIsRouletted(false);
   }, [dequeueCurrent]);
 
+useEffect(() => {
+    void useWaifuPrizesStore.getState().loadPrizes();
+  }, []);
+
   useEffect(() => {
-    if (!currentMessage) {
+    if (!currentMessage || isRouletted) {
+      return;
+    }
+
+    if (
+      currentMessage.waifu.isMerged ||
+      currentMessage.waifu.isAdded ||
+      currentMessage.isReminder
+    ) {
+      queueMicrotask(() => {
+        setIsRouletted(true);
+      });
       return;
     }
 
     if (prizes.length > 0 && rouletteIndex === -1) {
-      setIsRouletted(true);
-      return;
-    }
-
-    if (prizes.length === 0) {
       const timeout = setTimeout(() => {
         setIsRouletted(true);
       }, 5000);
       return () => clearTimeout(timeout);
     }
-  }, [currentMessage, prizes, rouletteIndex]);
+
+    if (prizes.length === 0) {
+      if (prizeStatus === "loading" || prizeStatus === "idle") {
+        return;
+      }
+
+      const timeout = setTimeout(() => {
+        setIsRouletted(true);
+      }, 5000);
+      return () => clearTimeout(timeout);
+    }
+  }, [currentMessage, isRouletted, prizes, prizeStatus, rouletteIndex]);
 
   useEffect(() => {
     if (
@@ -112,8 +134,7 @@ export default function WaifuAlerts() {
         !isRouletted &&
         !currentMessage.waifu.isMerged &&
         rouletteIndex !== -1 &&
-        prizes.length > 0 &&
-        currentMessage.waifuHusband?.twitchUser && (
+        prizes.length > 0 && (
           <WaifuRoulette
             key={"roulette-" + currentMessage.waifu.shikiId}
             shuffle={shufflePrizes}
@@ -122,7 +143,13 @@ export default function WaifuAlerts() {
             }}
             rouletteIndex={rouletteIndex}
             prizes={preparedPrizes}
-            twitchUser={currentMessage.waifuHusband.twitchUser}
+            twitchUser={
+              currentMessage.waifuHusband?.twitchUser ??
+              ({
+                displayName: currentMessage.displayName,
+                chatColor: "white",
+              } as never)
+            }
             size="fill"
           />
         )}
@@ -136,7 +163,11 @@ export default function WaifuAlerts() {
             className={styles["roulette-name-text"]}
             data-testid="status-loading-roulette"
           >
-            <span>Загрузка рулетки...</span>
+<span>
+              {prizeStatus === "error"
+                ? "Ошибка загрузки рулетки..."
+                : "Загрузка рулетки..."}
+            </span>
           </div>
         )}
       {currentMessage &&

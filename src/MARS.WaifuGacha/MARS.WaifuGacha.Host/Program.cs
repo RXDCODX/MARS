@@ -4,6 +4,7 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Kernel.Concurrency;
+using MARS.WaifuGacha.Host.Services;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
@@ -59,6 +60,14 @@ public class Program
         builder.Services.AddSingleton<WaifuRollEnsurenceService>();
         builder.Services.AddSingleton<WaifuRollService>();
         builder.Services.AddScoped<WaifuPrizesService>();
+        builder.Services.AddSingleton<RouletteImageProxyService>();
+        builder.Services.AddHttpClient(
+            RouletteImageProxyService.HttpClientName,
+            client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(5);
+            }
+        );
         builder.Services.AddScoped<WaifuRollGuaranteeService>();
         builder.Services.AddScoped<MergeWaifuService>();
         builder.Services.AddScoped<AddNewWaifuService>();

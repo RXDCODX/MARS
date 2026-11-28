@@ -37,14 +37,19 @@ public class FrogRollService(IDbContextFactory<WaifuDbContext> factory)
         return result;
     }
 
-    public async Task<OperationResult<ICollection<FrogPrizeType>>> GetFrogPrizesAsync()
+    public async Task<OperationResult<ICollection<FrogPrizeType>>> GetFrogPrizesAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            await using var dbContext = await factory.CreateDbContextAsync();
+            await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
             var prizes = new List<FrogPrizeType>();
 
-            var frogs = await dbContext.Frogs.AsNoTracking().OrderBy(e => e.Pid).ToListAsync();
+            var frogs = await dbContext
+                .Frogs.AsNoTracking()
+                .OrderBy(e => e.Pid)
+                .ToListAsync(cancellationToken);
 
             foreach (var frog in frogs)
             {

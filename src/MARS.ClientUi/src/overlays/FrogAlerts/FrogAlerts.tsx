@@ -28,11 +28,12 @@ export default function FrogAlerts() {
   const imageLoadTimeoutReference = useRef<NodeJS.Timeout | null>(null);
 
   const prizes = useFrogPrizesStore(useShallow(state => state.prizes));
+  const prizeStatus = useFrogPrizesStore(state => state.status);
   const shufflePrizes = useFrogPrizesStore(state => state.shuffle);
 
   const rouletteIndex =
     currentFrogMessage && prizes.length > 0
-      ? prizes.findIndex(prize => prize.id === currentFrogMessage.frog.pid)
+      ? prizes.findIndex(prize => String(prize.id) === String(currentFrogMessage.frog.pid))
       : -1;
 
   const handleRemoveEvent = useCallback(() => {
@@ -40,22 +41,32 @@ export default function FrogAlerts() {
   }, [dequeueFrogCurrent]);
 
   useEffect(() => {
-    if (!currentFrogMessage) {
+    void useFrogPrizesStore.getState().loadPrizes();
+  }, []);
+
+  useEffect(() => {
+    if (!currentFrogMessage || isRouletted) {
       return;
     }
 
     if (prizes.length > 0 && rouletteIndex === -1) {
-      setIsRouletted(true);
-      return;
-    }
-
-    if (prizes.length === 0) {
       const timeout = setTimeout(() => {
         setIsRouletted(true);
       }, 5000);
       return () => clearTimeout(timeout);
     }
-  }, [currentFrogMessage, prizes, rouletteIndex]);
+
+    if (prizes.length === 0) {
+      if (prizeStatus === "loading" || prizeStatus === "idle") {
+        return;
+      }
+
+      const timeout = setTimeout(() => {
+        setIsRouletted(true);
+      }, 5000);
+      return () => clearTimeout(timeout);
+    }
+  }, [currentFrogMessage, isRouletted, prizes, prizeStatus, rouletteIndex]);
 
   useEffect(() => {
     if (!(currentFrogMessage && isRouletted)) {
@@ -121,7 +132,11 @@ export default function FrogAlerts() {
         rouletteIndex === -1 &&
         prizes.length === 0 && (
           <div className={styles["roulette-name-text"]}>
-            <span>Загрузка рулетки Frog...</span>
+            <span>
+              {prizeStatus === "error"
+                ? "Ошибка загрузки рулетки Frog..."
+                : "Загрузка рулетки Frog..."}
+            </span>
           </div>
         )}
       {currentFrogMessage && isRouletted && (

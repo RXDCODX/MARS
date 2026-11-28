@@ -19,11 +19,13 @@ public class WaifuPrizesService(
             ? shikimoriSiteOptions.Value.ShikimoriSite[..^1]
             : shikimoriSiteOptions.Value.ShikimoriSite;
 
-    public async Task<OperationResult<ICollection<PrizeType>>> GetWaifuPrizesAsync()
+    public async Task<OperationResult<ICollection<PrizeType>>> GetWaifuPrizesAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            await using var dbContext = await factory.CreateDbContextAsync();
+            await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
             var prizes = new List<PrizeType>();
 
             const int batchSize = 50;
@@ -36,7 +38,7 @@ public class WaifuPrizesService(
                     .OrderBy(e => e.ShikiId)
                     .Skip(offset)
                     .Take(batchSize)
-                    .ToListAsync();
+                    .ToListAsync(cancellationToken);
 
                 if (waifusBatch.Count == 0)
                 {

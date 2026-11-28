@@ -75,11 +75,7 @@ const CustomRouletteGroupList = forwardRef<
         {pointer}
         {groups.map((group, index) => {
           // Для невыигрышных рулеток добавляем случайную вариативность
-          const getSpinningTime = () => {
-            if (group.hasWinner) return 23;
-            // Разное время для каждой невыигрышной рулетки (18-22 сек)
-            return 18 + ((index * 1.7) % 4);
-          };
+          const getSpinningTime = () => 20;
 
           // Случайное направление для невыигрышных рулеток
           const getDirection = () => {
