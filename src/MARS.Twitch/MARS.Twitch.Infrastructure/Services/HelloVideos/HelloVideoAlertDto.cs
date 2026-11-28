@@ -5,6 +5,7 @@ namespace MARS.Twitch.Infrastructure.Services.HelloVideos;
 /// </summary>
 public class HelloVideoAlertDto
 {
+    public required string TwitchId { get; init; }
     public required string DisplayName { get; init; }
     public required string Message { get; init; }
     public string? ChatColor { get; init; }

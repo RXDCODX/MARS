@@ -16,6 +16,11 @@ message InvokeAlertCommandRequest {
     AdhdAlertCommandPayload adhd = 1;
     MikubeamAlertCommandPayload mikubeam = 2;
     FumoAlertCommandPayload fumo = 3;
+    WaifuRollAlertCommandPayload waifu_roll = 4;
+    FumoRollAlertCommandPayload fumo_roll = 5;
+    FrogRollAlertCommandPayload frog_roll = 6;
+    MikuRollAlertCommandPayload miku_roll = 7;
+    MikuMondayAlertCommandPayload miku_monday = 8;
   }
 }
 
@@ -27,8 +32,39 @@ message MikubeamAlertCommandPayload {
 }
 
 message FumoAlertCommandPayload {
-  string display_name = 1;
-  string color = 2;
+  string twitch_id = 1;
+  string display_name = 2;
+  string color = 3;
+}
+
+message WaifuRollAlertCommandPayload {
+  string twitch_id = 1;
+  string host_name = 2;
+  string color = 3;
+}
+
+message FumoRollAlertCommandPayload {
+  string twitch_id = 1;
+  string login = 2;
+  string color = 3;
+}
+
+message FrogRollAlertCommandPayload {
+  string twitch_id = 1;
+  string login = 2;
+  string color = 3;
+}
+
+message MikuRollAlertCommandPayload {
+  string twitch_id = 1;
+  string login = 2;
+  string color = 3;
+}
+
+message MikuMondayAlertCommandPayload {
+  string twitch_id = 1;
+  string display_name = 2;
+  bool is_streamer = 3;
 }
 
 message InvokeAlertCommandResponse {

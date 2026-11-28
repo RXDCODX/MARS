@@ -113,6 +113,7 @@ public class AddWifeHandler(
                     new AddNewWaifuEvent
                     {
                         Waifu = waifuInfo,
+                        User = user,
                         DisplayName = result.DisplayName,
                         Color = color,
                     }

@@ -220,6 +220,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
 
     public async Task<WaifuRest.WaifuRollResultDto?> RollWaifuFullAsync(
         string hostName,
+        string? twitchUserId = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -228,6 +229,36 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                 new global::MARS.Shared.Contracts.WaifuGacha.Control.RollWaifuFullRequest
                 {
                     HostName = hostName,
+                    TwitchUserId = twitchUserId ?? string.Empty,
+                    CreateHost = true,
+                },
+                cancellationToken: cancellationToken
+            );
+        if (response.Waifu is null && response.Host is null && !response.IsCooldown)
+        {
+            return null;
+        }
+
+        return new WaifuRest.WaifuRollResultDto(
+            ToModel(response.Waifu),
+            ToModel(response.Host),
+            response.IsCooldown,
+            response.RemainingSeconds
+        );
+    }
+
+    public async Task<WaifuRest.WaifuRollResultDto?> RollWaifuManualFullAsync(
+        string twitchUserId,
+        string? hostName = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await Client()
+            .RollWaifuManualFullAsync(
+                new global::MARS.Shared.Contracts.WaifuGacha.Control.RollWaifuFullRequest
+                {
+                    HostName = hostName ?? string.Empty,
+                    TwitchUserId = twitchUserId,
                 },
                 cancellationToken: cancellationToken
             );
@@ -251,6 +282,33 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
     {
         var response = await Client()
             .RollFumoFullAsync(
+                new global::MARS.Shared.Contracts.WaifuGacha.Control.RollFumoFullRequest
+                {
+                    TwitchUserId = twitchUserId ?? string.Empty,
+                },
+                cancellationToken: cancellationToken
+            );
+        if (response.Fumo is null && !response.IsCooldown)
+        {
+            return null;
+        }
+
+        return new WaifuRest.FumoRollResultDto(
+            ToModel(response.Fumo),
+            response.CollectedCount,
+            response.TotalCount,
+            response.IsCooldown,
+            response.RemainingSeconds
+        );
+    }
+
+    public async Task<WaifuRest.FumoRollResultDto?> RollFumoManualAsync(
+        string? twitchUserId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await Client()
+            .RollFumoManualAsync(
                 new global::MARS.Shared.Contracts.WaifuGacha.Control.RollFumoFullRequest
                 {
                     TwitchUserId = twitchUserId ?? string.Empty,
@@ -298,6 +356,33 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
         );
     }
 
+    public async Task<WaifuRest.MikuRollResultDto?> RollMikuManualAsync(
+        string? twitchUserId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await Client()
+            .RollMikuManualAsync(
+                new global::MARS.Shared.Contracts.WaifuGacha.Control.RollMikuFullRequest
+                {
+                    TwitchUserId = twitchUserId ?? string.Empty,
+                },
+                cancellationToken: cancellationToken
+            );
+        if (response.Module is null && !response.IsCooldown)
+        {
+            return null;
+        }
+
+        return new WaifuRest.MikuRollResultDto(
+            ToModel(response.Module),
+            response.CollectedCount,
+            response.TotalCount,
+            response.IsCooldown,
+            response.RemainingSeconds
+        );
+    }
+
     public async Task<WaifuRest.FrogRollResultDto?> RollFrogFullAsync(
         string? twitchUserId = null,
         CancellationToken cancellationToken = default
@@ -305,6 +390,31 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
     {
         var response = await Client()
             .RollFrogFullAsync(
+                new global::MARS.Shared.Contracts.WaifuGacha.Control.RollFrogFullRequest
+                {
+                    TwitchUserId = twitchUserId ?? string.Empty,
+                },
+                cancellationToken: cancellationToken
+            );
+        if (response.Frog is null && !response.IsCooldown)
+        {
+            return null;
+        }
+
+        return new WaifuRest.FrogRollResultDto(
+            ToModel(response.Frog),
+            response.IsCooldown,
+            response.RemainingSeconds
+        );
+    }
+
+    public async Task<WaifuRest.FrogRollResultDto?> RollFrogManualAsync(
+        string? twitchUserId = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await Client()
+            .RollFrogManualAsync(
                 new global::MARS.Shared.Contracts.WaifuGacha.Control.RollFrogFullRequest
                 {
                     TwitchUserId = twitchUserId ?? string.Empty,

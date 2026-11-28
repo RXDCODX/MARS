@@ -37,6 +37,7 @@ public sealed class TwitchControlGrpcService(
     MiniGamesManager? miniGamesManager = null,
     PuntoSwitcherService? puntoSwitcherService = null,
     ITwitchAuthNotifier? twitchAuthNotifier = null,
+    ITwitchUserEnsureService? twitchUserEnsureService = null,
     ILogger<TwitchControlGrpcService> logger = null!
 ) : ProtoTwitch.TwitchControlService.TwitchControlServiceBase
 {
@@ -69,6 +70,75 @@ public sealed class TwitchControlGrpcService(
             ChatColor = string.Empty,
             IsModerator = false,
             IsVip = false,
+        };
+    }
+
+    public override async Task<ProtoTwitch.TwitchUser> GetFullUserById(
+        ProtoTwitch.GetUserByIdRequest request,
+        ServerCallContext context
+    )
+    {
+        var twitchId = (request.TwitchId ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Twitch ID не передан"));
+        }
+
+        var response = await api.Helix.Users.GetUsersAsync(new List<string> { twitchId }, null);
+        var user = response?.Users?.FirstOrDefault();
+        if (user is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Пользователь не найден"));
+        }
+
+        return new ProtoTwitch.TwitchUser
+        {
+            TwitchId = user.Id,
+            UserLogin = user.Login,
+            DisplayName = user.DisplayName,
+            ProfileImageUrl = user.ProfileImageUrl ?? string.Empty,
+            ChatColor = string.Empty,
+            IsModerator = false,
+            IsVip = false,
+        };
+    }
+
+    public override async Task<ProtoTwitch.TwitchUser> EnsureUserByLogin(
+        ProtoTwitch.GetUserByLoginRequest request,
+        ServerCallContext context
+    )
+    {
+        var normalized = (request.Login ?? string.Empty).Trim().TrimStart('@');
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Логин не передан"));
+        }
+
+        if (twitchUserEnsureService is null)
+        {
+            throw new RpcException(
+                new Status(StatusCode.Unavailable, "Twitch user ensure service unavailable")
+            );
+        }
+
+        var user = await twitchUserEnsureService.EnsureUserExistsByLoginAsync(
+            normalized,
+            context.CancellationToken
+        );
+        if (user is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Пользователь не найден"));
+        }
+
+        return new ProtoTwitch.TwitchUser
+        {
+            TwitchId = user.TwitchId,
+            UserLogin = user.UserLogin,
+            DisplayName = user.DisplayName,
+            ProfileImageUrl = user.ProfileImageUrl ?? string.Empty,
+            ChatColor = user.ChatColor ?? string.Empty,
+            IsModerator = user.IsModerator,
+            IsVip = user.IsVip,
         };
     }
 

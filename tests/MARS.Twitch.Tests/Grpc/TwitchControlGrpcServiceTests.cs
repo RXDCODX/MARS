@@ -52,6 +52,7 @@ public class TwitchControlGrpcServiceTests
             null, // MiniGamesManager
             null, // PuntoSwitcherService
             null, // ITwitchAuthNotifier
+            null, // ITwitchUserEnsureService
             NullLogger<TwitchControlGrpcService>.Instance
         );
 

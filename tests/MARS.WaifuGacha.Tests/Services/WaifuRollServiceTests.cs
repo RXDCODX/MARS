@@ -309,7 +309,34 @@ public class WaifuRollServiceTests
     }
 
     [Fact]
-    public async Task TelegramRollFindsHostByNickname()
+    public async Task TelegramRollFindsHostByExactTwitchId()
+    {
+        await SeedWaifusAsync(("waifu-1", DateTime.MinValue));
+        await using (
+            var db = await _factory.CreateDbContextAsync(TestContext.Current.CancellationToken)
+        )
+        {
+            db.Husbands.Add(
+                new Husband
+                {
+                    TwitchId = "pyro",
+                    HusbandGreetings = new HusbandAutoHello { HusbandId = "pyro" },
+                    HusbandCoolDown = new HusbandCoolDown { HusbandId = "pyro" },
+                }
+            );
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var result = await _service.TelegramRollWaifu("pyro");
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.Result);
+        Assert.Equal("pyro", result.Result!.Host!.TwitchId);
+        Assert.NotNull(result.Result.Waifu);
+    }
+
+    [Fact]
+    public async Task TelegramRollDoesNotFindHostByPartialTwitchId()
     {
         await SeedWaifusAsync(("waifu-1", DateTime.MinValue));
         await using (
@@ -329,10 +356,7 @@ public class WaifuRollServiceTests
 
         var result = await _service.TelegramRollWaifu("pyr");
 
-        Assert.True(result.Success);
-        Assert.NotNull(result.Result);
-        Assert.Equal("pyro", result.Result!.Host!.TwitchId);
-        Assert.NotNull(result.Result.Waifu);
+        Assert.False(result.Success);
     }
 
     [Fact]

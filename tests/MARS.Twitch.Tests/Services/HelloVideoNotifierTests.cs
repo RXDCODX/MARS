@@ -142,6 +142,7 @@ public class HelloVideoNotifierTests
     ) =>
         new()
         {
+            TwitchId = "pyro-id",
             MediaInfoId = mediaInfoId,
             DisplayName = displayName,
             ChatColor = chatColor,

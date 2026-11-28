@@ -119,6 +119,7 @@ public class HelloVideoWorker(
 
                             var alert = new HelloVideoAlertDto
                             {
+                                TwitchId = args.ChatMessage.UserId,
                                 DisplayName = args.ChatMessage.DisplayName,
                                 Message = args.ChatMessage.Message,
                                 ChatColor = TwitchUser.FromOnMessageReceivedArgs(args)?.ChatColor,
@@ -164,6 +165,7 @@ public class HelloVideoWorker(
 
         var alert = new HelloVideoAlertDto
         {
+            TwitchId = user.TwitchId,
             DisplayName = name,
             Message = string.Empty,
             ChatColor = color,

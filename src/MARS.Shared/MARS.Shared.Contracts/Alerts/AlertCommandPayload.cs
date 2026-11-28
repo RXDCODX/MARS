@@ -12,4 +12,10 @@ namespace MARS.Shared.Contracts.Alerts;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(AdhdAlertCommandPayload), "adhd")]
 [JsonDerivedType(typeof(MikubeamAlertCommandPayload), "mikubeam")]
+[JsonDerivedType(typeof(FumoAlertCommandPayload), "fumo")]
+[JsonDerivedType(typeof(WaifuRollAlertCommandPayload), "waifu_roll")]
+[JsonDerivedType(typeof(FumoRollAlertCommandPayload), "fumo_roll")]
+[JsonDerivedType(typeof(FrogRollAlertCommandPayload), "frog_roll")]
+[JsonDerivedType(typeof(MikuRollAlertCommandPayload), "miku_roll")]
+[JsonDerivedType(typeof(MikuMondayAlertCommandPayload), "miku_monday")]
 public abstract record AlertCommandPayload;

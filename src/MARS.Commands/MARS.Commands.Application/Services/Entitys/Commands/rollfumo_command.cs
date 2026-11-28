@@ -6,6 +6,7 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Contracts.Alerts.Control;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -13,11 +14,29 @@ namespace MARS.Commands.Application.Services.Entitys.Commands;
 public class RollFumoCommand(IMarsGrpcClient grpcClient) : BaseCommand
 {
     public override string CommandName => "rollfumo";
-    public override string Description => "Выполняет ролл фумо";
+    public override string Description => "Выполняет Fumo roll для пользователя";
     public override bool IsAdminCommand => true;
     public override string[] Aliases => ["fumoroll"];
     public override Platform[] AvailablePlatforms =>
         [Platform.Telegram, Platform.Api, Platform.Twitch];
+
+    public override CommandParameterInfo[] Parameters =>
+        [
+            new()
+            {
+                Name = "targetLogin",
+                Description = "Логин пользователя",
+                Type = CommandParameterType.String,
+                Required = true,
+            },
+            new()
+            {
+                Name = "color",
+                Description = "Цвет пользователя",
+                Type = CommandParameterType.String,
+                Required = false,
+            },
+        ];
 
     public override async Task<CommandResult> ExecuteAsync(
         Dictionary<string, object> parameters,
@@ -25,23 +44,67 @@ public class RollFumoCommand(IMarsGrpcClient grpcClient) : BaseCommand
         CancellationToken cancellationToken = default
     )
     {
-        string? message;
-        try
-        {
-            message = await grpcClient.WaifuGacha.RollFumoAsync(cancellationToken);
-        }
-        catch (RpcException)
-        {
-            message = null;
-        }
-        if (string.IsNullOrWhiteSpace(message))
+        if (!parameters.TryGetValue("targetLogin", out var loginObj))
         {
             return CommandResult.Fail(
-                "Не удалось выполнить Fumo roll",
-                CommandErrorCode.TargetUnreachable
+                "Необходимо указать имя пользователя",
+                CommandErrorCode.BadArguments
             );
         }
 
-        return CommandResult.Ok(message);
+        var login = (loginObj as string ?? "").Trim().TrimStart('@');
+        if (string.IsNullOrWhiteSpace(login))
+        {
+            return CommandResult.Fail(
+                "Необходимо указать имя пользователя",
+                CommandErrorCode.BadArguments
+            );
+        }
+
+        var color = parameters.TryGetValue("color", out var colorObj)
+            ? (colorObj as string)?.Trim()
+            : null;
+
+        var user = await grpcClient.Twitch.EnsureUserByLoginAsync(login, cancellationToken);
+        if (user is null || string.IsNullOrWhiteSpace(user.TwitchId))
+        {
+            return CommandResult.Fail(
+                "Не удалось определить Twitch ID пользователя",
+                CommandErrorCode.BadArguments
+            );
+        }
+
+        try
+        {
+            var response = await grpcClient.Alerts.InvokeCommandAsync(
+                new InvokeAlertCommandRequest
+                {
+                    FumoRoll = new FumoRollAlertCommandPayload
+                    {
+                        TwitchId = user.TwitchId,
+                        Login = user.UserLogin ?? login,
+                        Color = color ?? user.ChatColor,
+                    },
+                },
+                cancellationToken
+            );
+
+            if (string.IsNullOrWhiteSpace(response.Result))
+            {
+                return CommandResult.Fail(
+                    "Не удалось выполнить fumo roll",
+                    CommandErrorCode.TargetUnreachable
+                );
+            }
+
+            return CommandResult.Ok(response.Result);
+        }
+        catch (RpcException)
+        {
+            return CommandResult.Fail(
+                "Не удалось выполнить fumo roll",
+                CommandErrorCode.TargetUnreachable
+            );
+        }
     }
 }

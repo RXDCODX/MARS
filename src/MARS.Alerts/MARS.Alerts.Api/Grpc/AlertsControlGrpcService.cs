@@ -29,8 +29,39 @@ public sealed class AlertsControlGrpcService(
                 new DomainAlerts.MikubeamAlertCommandPayload(),
             InvokeAlertCommandRequest.PayloadOneofCase.Fumo =>
                 new DomainAlerts.FumoAlertCommandPayload(
+                    request.Fumo.TwitchId,
                     request.Fumo.DisplayName,
                     request.Fumo.Color
+                ),
+            InvokeAlertCommandRequest.PayloadOneofCase.WaifuRoll =>
+                new DomainAlerts.WaifuRollAlertCommandPayload(
+                    request.WaifuRoll.TwitchId,
+                    request.WaifuRoll.HostName,
+                    request.WaifuRoll.Color
+                ),
+            InvokeAlertCommandRequest.PayloadOneofCase.FumoRoll =>
+                new DomainAlerts.FumoRollAlertCommandPayload(
+                    request.FumoRoll.TwitchId,
+                    request.FumoRoll.Login,
+                    request.FumoRoll.Color
+                ),
+            InvokeAlertCommandRequest.PayloadOneofCase.FrogRoll =>
+                new DomainAlerts.FrogRollAlertCommandPayload(
+                    request.FrogRoll.TwitchId,
+                    request.FrogRoll.Login,
+                    request.FrogRoll.Color
+                ),
+            InvokeAlertCommandRequest.PayloadOneofCase.MikuRoll =>
+                new DomainAlerts.MikuRollAlertCommandPayload(
+                    request.MikuRoll.TwitchId,
+                    request.MikuRoll.Login,
+                    request.MikuRoll.Color
+                ),
+            InvokeAlertCommandRequest.PayloadOneofCase.MikuMonday =>
+                new DomainAlerts.MikuMondayAlertCommandPayload(
+                    request.MikuMonday.TwitchId,
+                    request.MikuMonday.DisplayName,
+                    request.MikuMonday.IsStreamer
                 ),
             _ => null,
         };

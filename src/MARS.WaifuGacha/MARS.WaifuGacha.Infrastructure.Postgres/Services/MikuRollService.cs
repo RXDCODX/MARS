@@ -39,6 +39,25 @@ public class MikuRollService(IDbContextFactory<WaifuDbContext> factory)
         return result;
     }
 
+    public async Task<MikuModule?> GetNextMikuModuleAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+
+            return await dbContext
+                .MikuModules.AsNoTracking()
+                .OrderBy(e => e.LastOrder)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public async Task<OperationResult<ICollection<MikuPrizeType>>> GetMikuPrizesAsync()
     {
         try

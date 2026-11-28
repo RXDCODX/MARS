@@ -58,6 +58,97 @@ public class SearchWifeHandler(
     public override IRewardActivationPolicy Activation =>
         new NotDaysPolicy([DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday]);
 
+    public override Type? CommandPayloadType => typeof(WaifuRollAlertCommandPayload);
+
+    public override async Task<string> InvokeFromCommandAsync(
+        AlertCommandPayload payload,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (payload is not WaifuRollAlertCommandPayload waifuPayload)
+        {
+            return "Неверный тип параметров для поиска супруга.";
+        }
+
+        var twitchId = (waifuPayload.TwitchId ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(twitchId))
+        {
+            return "Не удалось определить Twitch ID пользователя.";
+        }
+
+        var hostName = string.IsNullOrWhiteSpace(waifuPayload.HostName)
+            ? twitchId
+            : waifuPayload.HostName.Trim();
+
+        MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto? result = null;
+        try
+        {
+            result = await grpcClient.WaifuGacha.RollWaifuManualFullAsync(
+                twitchId,
+                hostName,
+                cancellationToken
+            );
+        }
+        catch (RpcException)
+        {
+            result = null;
+        }
+
+        if (result?.Waifu is null)
+        {
+            if (result is { IsCooldown: true, RemainingSeconds: > 0 })
+            {
+                var minutes = Math.Max(1, (result.RemainingSeconds + 59) / 60);
+                await grpcClient.Twitch.SendChatMessageAsync(
+                    new MARS.Shared.Contracts.Twitch.Control.TwitchChatSendRequest
+                    {
+                        Message =
+                            $"@{waifuPayload.HostName}, кулдаун поиска супруга! Подожди ещё {minutes} мин.",
+                    },
+                    cancellationToken
+                );
+            }
+
+            logger.LogWarning("SearchWife manual: no waifu for {TwitchId}", twitchId);
+            return "Не удалось выполнить поиск супруга.";
+        }
+
+        var user = new TwitchUser
+        {
+            TwitchId = twitchId,
+            UserLogin = waifuPayload.HostName ?? twitchId,
+            DisplayName = waifuPayload.HostName ?? twitchId,
+            ChatColor = waifuPayload.Color,
+        };
+
+        await hubContext.Clients.All.WaifuRoll(ToWaifuRollEvent(result, user));
+        return "Поиск супруга выполнен.";
+    }
+
+    private static WaifuRollEvent ToWaifuRollEvent(
+        MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto result,
+        TwitchUser user
+    )
+    {
+        if (result.Husband is not null && result.Husband.TwitchUser is null)
+        {
+            result.Husband.TwitchUser = user;
+        }
+
+        return new WaifuRollEvent
+        {
+            Waifu = new Waifu
+            {
+                ShikiId = result.Waifu!.ShikiId,
+                Name = result.Waifu.Name,
+                ImageUrl = result.Waifu.ImageUrl,
+                Anime = result.Waifu.Anime ?? string.Empty,
+                Manga = result.Waifu.Manga ?? string.Empty,
+            },
+            Husband = result.Husband,
+        };
+    }
+
     protected override async Task OnRewardRedeemedAsync(
         RewardRedeemedEvent rewardEvent,
         CancellationToken ct
@@ -72,7 +163,11 @@ public class SearchWifeHandler(
                 MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto? result = null;
                 try
                 {
-                    result = await grpcClient.WaifuGacha.RollWaifuFullAsync(user.DisplayName, ct);
+                    result = await grpcClient.WaifuGacha.RollWaifuFullAsync(
+                        user.DisplayName,
+                        user.TwitchId,
+                        ct
+                    );
                 }
                 catch (RpcException)
                 {
@@ -97,17 +192,7 @@ public class SearchWifeHandler(
                     return;
                 }
 
-                var waifuRoll = new WaifuRollEvent
-                {
-                    Waifu = new Waifu
-                    {
-                        ShikiId = result.Waifu.ShikiId,
-                        Name = result.Waifu.Name,
-                        ImageUrl = result.Waifu.ImageUrl,
-                        Anime = result.Waifu.Anime ?? string.Empty,
-                    },
-                    Husband = result.Husband,
-                };
+                var waifuRoll = ToWaifuRollEvent(result, user);
 
                 await hubContext.Clients.All.WaifuRoll(waifuRoll);
             }

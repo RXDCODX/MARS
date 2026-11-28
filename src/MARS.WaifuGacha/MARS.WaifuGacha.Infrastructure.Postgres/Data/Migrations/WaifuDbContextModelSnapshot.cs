@@ -926,6 +926,9 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Data.Migrations
 
                     b.HasIndex("MikuMondayTrackId");
 
+                    b.HasIndex("TwitchUserId", "Year", "WeekOfYear")
+                        .IsUnique();
+
                     b.ToTable("MikuMondayActivations", "waifu");
                 });
 

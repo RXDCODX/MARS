@@ -1,14 +1,16 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
-using MARS.Shared.Contracts.WaifuGacha.Rest;
+using MARS.Shared.Contracts.Alerts.Control;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
+[ExcludeFromCodeCoverage]
 public class MikuMondayRewardCommand(IMarsGrpcClient grpcClient) : BaseCommand
 {
     public override string CommandName => "mikumonday";
@@ -37,35 +39,61 @@ public class MikuMondayRewardCommand(IMarsGrpcClient grpcClient) : BaseCommand
     {
         var nickname = parameters.TryGetValue("nickname", out var n) ? n as string : null;
         var isStreamer = string.IsNullOrWhiteSpace(nickname);
-        var twitchId = isStreamer
-            ? (TwitchCaller.ResolveId(parameters) ?? "streamer")
-            : nickname!.TrimStart('@');
 
-        MARS.Shared.Contracts.Clients.MikuMondayResult? result;
+        string twitchId;
+        string displayName;
+        if (isStreamer)
+        {
+            twitchId = TwitchCaller.ResolveId(parameters) ?? "streamer";
+            displayName = TwitchCaller.ResolveLogin(parameters) ?? "streamer";
+        }
+        else
+        {
+            var login = nickname!.Trim().TrimStart('@');
+            var user = await grpcClient.Twitch.EnsureUserByLoginAsync(login, cancellationToken);
+            if (user is null || string.IsNullOrWhiteSpace(user.TwitchId))
+            {
+                return CommandResult.Fail(
+                    "Не удалось определить Twitch ID пользователя",
+                    CommandErrorCode.BadArguments
+                );
+            }
+
+            twitchId = user.TwitchId;
+            displayName = user.DisplayName ?? user.UserLogin ?? login;
+        }
+
         try
         {
-            result = await grpcClient.WaifuGacha.PickMikuMondayTrackAsync(
-                twitchId,
-                twitchId,
-                isStreamer,
+            var response = await grpcClient.Alerts.InvokeCommandAsync(
+                new InvokeAlertCommandRequest
+                {
+                    MikuMonday = new MikuMondayAlertCommandPayload
+                    {
+                        TwitchId = twitchId,
+                        DisplayName = displayName,
+                        IsStreamer = isStreamer,
+                    },
+                },
                 cancellationToken
             );
+
+            if (string.IsNullOrWhiteSpace(response.Result))
+            {
+                return CommandResult.Fail(
+                    "Не удалось выполнить Miku Monday.",
+                    CommandErrorCode.TargetUnreachable
+                );
+            }
+
+            return CommandResult.Ok(response.Result);
         }
         catch (RpcException)
         {
-            result = null;
-        }
-
-        if (result is null || result.Track is null)
-        {
             return CommandResult.Fail(
-                result?.Error ?? "Не удалось выполнить Miku Monday.",
+                "Не удалось выполнить Miku Monday.",
                 CommandErrorCode.TargetUnreachable
             );
         }
-
-        return CommandResult.Ok(
-            $"Miku Monday: трек #{result.Track.Number} — {result.Track.Artist} - {result.Track.Title}"
-        );
     }
 }
