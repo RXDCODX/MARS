@@ -107,7 +107,7 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     port: 44478,
-    allowedHosts: ["client-ui", "localhost", "127.0.0.1", "localhost:6001"],
+    allowedHosts: ["client-ui"],
     hmr,
   },
   optimizeDeps: {
