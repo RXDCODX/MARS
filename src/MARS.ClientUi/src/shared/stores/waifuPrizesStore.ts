@@ -2,11 +2,8 @@ import { PrizeType } from "react-roulette-pro";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-import {
-  fetchRoulettePrizeCatalog,
-  hydrateRoulettePrizeImages,
-  type PrizeLoadStatus,
-} from "@/shared/utils/rouletteImageCache";
+import { PrizeLoadStatus, fetchRoulettePrizeCatalog } from "@/shared/utils/roulettePrizeCatalog";
+import { hydrateRoulettePrizeImages } from "@/shared/utils/waifuRouletteImageCache";
 
 interface Actions {
   addPrizes: (prizes: PrizeType[]) => void;
