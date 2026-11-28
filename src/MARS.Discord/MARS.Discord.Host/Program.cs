@@ -56,8 +56,7 @@ public class Program
         builder.Services.AddHostedService(sp =>
             (DiscordTtsVoiceRelayService)sp.GetRequiredService<IDiscordTtsVoiceRelayService>()
         );
-        builder.Services.AddHostedService<DiscordPlayRequestService>();
-        builder.Services.AddHostedService<DiscordCommandForwarderService>();
+        builder.Services.AddDiscordCommandServices();
 
         builder.Services.AddControllers();
 
