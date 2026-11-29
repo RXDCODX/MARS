@@ -138,9 +138,10 @@ public class ChannelRewardsSyncService(
                 ))
                 .ToList();
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            result.Errors.Add("Не удалось получить определения наград MARS.Alerts");
+            logger.LogWarning(ex, "Не удалось получить определения наград из MARS.Alerts по gRPC");
+            result.Errors.Add(RewardSyncErrorMessages.ForRewardDefinitions(ex));
             await NotifyIssuesAsync(result, cancellationToken);
             return result;
         }
