@@ -1,4 +1,4 @@
-import "./Announce.module.scss";
+import "./Announce.scss";
 
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { Textfit } from "react-textfit";
