@@ -7,7 +7,7 @@ using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 
@@ -58,7 +58,7 @@ public class RickRollerService(
         }
     }
 
-    public async Task<bool> TryRickRollAsync(TwitchUser user, Func<Task> whenNotRickRolled)
+    public async Task<bool> TryRickRollAsync(TwitchUserDto user, Func<Task> whenNotRickRolled)
     {
         var roll = _rnd.NextDouble();
         if (roll < RickRollChance)

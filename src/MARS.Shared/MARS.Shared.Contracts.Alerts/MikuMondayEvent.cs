@@ -6,12 +6,12 @@ namespace MARS.Shared.Contracts.Alerts;
 
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 public class MikuMondayEvent : OverlayEventAbstract
 {
     public Guid Id { get; set; }
-    public TwitchUser? TwitchUser { get; set; }
+    public TwitchUserDto? TwitchUser { get; set; }
     public MikuTrackDto? SelectedTrack { get; set; }
     public List<MikuTrackDto>? AvailableTracks { get; set; }
     public bool SkipAvailableTracksUpdate { get; set; }

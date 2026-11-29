@@ -19,7 +19,7 @@ using SevenTV.Types.Rest;
 using TwitchLib.EventSub.Core.EventArgs.Channel;
 using TwitchLib.EventSub.Websockets;
 using Wolverine;
-using SharedTwitchUser = MARS.Shared.Kernel.TwitchUser;
+using SharedTwitchUser = MARS.Twitch.Models.TwitchUserDto;
 
 namespace MARS.Twitch.Infrastructure.Services.Rewards;
 

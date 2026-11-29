@@ -1,6 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 namespace MARS.Shared.Contracts.Messaging;
 
@@ -31,7 +31,7 @@ public sealed class RewardRedeemedEvent : IMarsEventMessage
     public string? UserInput { get; set; }
     public DateTime RedeemedAt { get; set; } = DateTime.UtcNow;
     public string? MessageId { get; set; }
-    public TwitchUser? User { get; set; }
+    public TwitchUserDto? User { get; set; }
 
     /// <summary>
     /// Медиа-контент награды, если награда привязана к файлу.

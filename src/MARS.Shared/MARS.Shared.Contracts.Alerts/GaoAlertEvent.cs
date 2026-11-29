@@ -6,12 +6,12 @@ namespace MARS.Shared.Contracts.Alerts;
 
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 public class GaoAlertEvent : OverlayEventAbstract
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public TwitchUser? TwitchUser { get; set; }
+    public TwitchUserDto? TwitchUser { get; set; }
     public bool IsJustText { get; set; }
     public string? JustText { get; set; }
 }

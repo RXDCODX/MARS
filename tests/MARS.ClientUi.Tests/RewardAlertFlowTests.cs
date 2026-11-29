@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.Playwright;
 
 namespace MARS.ClientUi.Tests;
@@ -44,7 +44,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
             UserName = "Pyro",
             UserInput = marker,
             RedeemedAt = DateTime.UtcNow,
-            User = new TwitchUser
+            User = new TwitchUserDto
             {
                 TwitchId = "123456789",
                 UserLogin = "pyro",
@@ -525,7 +525,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
                         UserName = "Pyro",
                         UserInput = "e2e-файл",
                         RedeemedAt = DateTime.UtcNow,
-                        User = new TwitchUser
+                        User = new TwitchUserDto
                         {
                             TwitchId = "123456789",
                             UserLogin = "pyro",
@@ -602,7 +602,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
                         UserId = "123456789",
                         UserName = "Pyro",
                         RedeemedAt = DateTime.UtcNow,
-                        User = new TwitchUser
+                        User = new TwitchUserDto
                         {
                             TwitchId = "123456789",
                             UserLogin = "pyro",

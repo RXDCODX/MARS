@@ -12,7 +12,7 @@ using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using MARS.WaifuGacha.Domain.Entities;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
@@ -113,7 +113,7 @@ public class SearchWifeHandler(
             return "Не удалось выполнить поиск супруга.";
         }
 
-        var user = new TwitchUser
+        var user = new TwitchUserDto
         {
             TwitchId = twitchId,
             UserLogin = waifuPayload.HostName ?? twitchId,
@@ -127,21 +127,9 @@ public class SearchWifeHandler(
 
     private static WaifuRollEvent ToWaifuRollEvent(
         MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto result,
-        TwitchUser user
+        TwitchUserDto user
     )
     {
-        if (result.Husband is not null && result.Husband.TwitchUser is null)
-        {
-            result.Husband.TwitchUser = user;
-        }
-        else if (
-            result.Husband?.TwitchUser is not null
-            && string.IsNullOrWhiteSpace(result.Husband.TwitchUser.ChatColor)
-        )
-        {
-            result.Husband.TwitchUser.ChatColor = user.ChatColor;
-        }
-
         return new WaifuRollEvent
         {
             Waifu = new Waifu

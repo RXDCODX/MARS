@@ -1,8 +1,8 @@
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Twitch.Rest;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TwitchLib.Api.Interfaces;
@@ -119,7 +119,7 @@ public class TwitchUsersController(
     /// логики монолита (GaoAlert и подобные), где нужен полный TwitchUser.
     /// </summary>
     [HttpGet("by-login-full/{login}")]
-    public async Task<ActionResult<OperationResult<TwitchUserRestModel?>>> GetFullUserByLogin(
+    public async Task<ActionResult<OperationResult<TwitchUserDto?>>> GetFullUserByLogin(
         [FromRoute] string login,
         CancellationToken cancellationToken = default
     )
@@ -129,7 +129,7 @@ public class TwitchUsersController(
             var normalized = login.Trim().TrimStart('@');
             if (string.IsNullOrWhiteSpace(normalized))
             {
-                return Ok(OperationResult<TwitchUserRestModel?>.Fail("Логин не передан"));
+                return Ok(OperationResult<TwitchUserDto?>.Fail("Логин не передан"));
             }
 
             var response = await twitchApi.Helix.Users.GetUsersAsync(
@@ -140,12 +140,12 @@ public class TwitchUsersController(
             var user = response?.Users?.FirstOrDefault();
             if (user is null)
             {
-                return Ok(OperationResult<TwitchUserRestModel?>.Ok(null));
+                return Ok(OperationResult<TwitchUserDto?>.Ok(null));
             }
 
             return Ok(
-                OperationResult<TwitchUserRestModel?>.Ok(
-                    new TwitchUserRestModel
+                OperationResult<TwitchUserDto?>.Ok(
+                    new TwitchUserDto
                     {
                         TwitchId = user.Id,
                         UserLogin = user.Login,
@@ -161,9 +161,7 @@ public class TwitchUsersController(
         catch (Exception ex)
         {
             logger.LogException(ex);
-            return Ok(
-                OperationResult<TwitchUserRestModel?>.Fail("Ошибка при получении пользователя")
-            );
+            return Ok(OperationResult<TwitchUserDto?>.Fail("Ошибка при получении пользователя"));
         }
     }
 
