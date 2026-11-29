@@ -405,10 +405,3 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
         };
     }
 }
-
-public sealed record ImageProxyResult(byte[] Bytes, string ContentType);
-
-public sealed class ImageProxyException(int statusCode, string message) : Exception(message)
-{
-    public int StatusCode { get; } = statusCode;
-}
