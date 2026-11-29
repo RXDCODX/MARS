@@ -1,5 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Twitch.Models;
+using MARS.Alerts.Models;
 
 namespace MARS.Alerts.Application.TwitchRewards.Models;
 

@@ -1,4 +1,5 @@
-namespace MARS.Shared.Contracts.Alerts;
+using MARS.Alerts.Models;
+namespace MARS.Alerts.Models;
 
 /// <summary>
 /// Снапшот определения награды из MARS.Alerts для синхронизации в MARS.Twitch.

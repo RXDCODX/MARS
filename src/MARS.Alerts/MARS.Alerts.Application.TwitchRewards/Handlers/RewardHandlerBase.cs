@@ -8,6 +8,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using Microsoft.Extensions.Hosting;
 using TwitchLib.Api.Helix.Models.ChannelPoints.CreateCustomReward;
+using MARS.Alerts.Models;
 
 namespace MARS.Alerts.Application.TwitchRewards.Handlers;
 

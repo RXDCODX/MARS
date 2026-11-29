@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Api.Helix.Models.ChannelPoints;
+using MARS.Alerts.Models;
 
 namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 

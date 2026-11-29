@@ -16,6 +16,7 @@ using Microsoft.Extensions.Options;
 using TwitchLib.Api.Helix.Models.ChannelPoints;
 using TwitchLib.Api.Helix.Models.ChannelPoints.CreateCustomReward;
 using TwitchLib.Api.Helix.Models.ChannelPoints.UpdateCustomReward;
+using MARS.Alerts.Models;
 
 namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 

@@ -7,6 +7,7 @@ using MARS.Shared.Contracts.Alerts.Control;
 using Microsoft.Extensions.Logging;
 using DomainAlerts = MARS.Shared.Contracts.Alerts;
 using ProtoAlerts = MARS.Shared.Contracts.Alerts.Control;
+using MARS.Alerts.Models;
 
 namespace MARS.Alerts.Api.Grpc;
 
@@ -109,7 +110,7 @@ public sealed class AlertsControlGrpcService(
 
             var definition = handler is IRewardDefinitionProvider provider
                 ? provider.CreateDefinitionSnapshot(isActive)
-                : new MARS.Shared.Contracts.Alerts.RewardDefinitionSnapshot(
+                : new MARS.Alerts.Models.RewardDefinitionSnapshot(
                     handler.RewardCost,
                     handler.AlertDisplayName,
                     handler.AlertDescription,

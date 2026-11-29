@@ -8,7 +8,7 @@
     <Project Path="src/MARS.Admin/MARS.Admin.Infrastructure.Postgres/MARS.Admin.Infrastructure.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Alerts/">
-    <Project Path="src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj" />
+    <Project Path="src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj" />\n    <Project Path="src/MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj" />
     <Project Path="src/MARS.Alerts/MARS.Alerts.Api.Specs/MARS.Alerts.Api.Specs.csproj" />
     <Project Path="src/MARS.Alerts/MARS.Alerts.Application.TwitchMessages/MARS.Alerts.Application.TwitchMessages.csproj" />
     <Project Path="src/MARS.Alerts/MARS.Alerts.Application.TwitchRewards/MARS.Alerts.Application.TwitchRewards.csproj" />
