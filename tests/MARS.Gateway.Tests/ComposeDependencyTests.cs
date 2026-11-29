@@ -65,7 +65,6 @@ public class ComposeDependencyTests
         }
     }
 
-
     private static HashSet<string> Dependencies(string block)
     {
         var lines = block.Split('\n');
