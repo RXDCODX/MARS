@@ -1,5 +1,5 @@
+using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
-using MARS.Shared.Contracts.Models.Media;
 using MARS.Shared.Contracts.Telegram;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;

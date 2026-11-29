@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
-namespace MARS.Shared.Contracts.Models.Media;
+namespace MARS.MediaStorage.Models;
 
 /// <summary>
 /// Контракт медиа-алерта. Единственное определение на все микросервисы:

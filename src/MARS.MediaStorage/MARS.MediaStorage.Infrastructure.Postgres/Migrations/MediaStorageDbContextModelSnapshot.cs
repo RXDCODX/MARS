@@ -258,7 +258,7 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations
                         });
                 });
 
-            modelBuilder.Entity("MARS.Shared.Contracts.Models.Media.MediaInfo", b =>
+            modelBuilder.Entity("MARS.MediaStorage.Models.MediaInfo", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -278,9 +278,9 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations
                     b.Navigation("Type");
                 });
 
-            modelBuilder.Entity("MARS.Shared.Contracts.Models.Media.MediaInfo", b =>
+            modelBuilder.Entity("MARS.MediaStorage.Models.MediaInfo", b =>
                 {
-                    b.OwnsOne("MARS.Shared.Contracts.Models.Media.MediaFileInfo", "FileInfo", b1 =>
+                    b.OwnsOne("MARS.MediaStorage.Models.MediaFileInfo", "FileInfo", b1 =>
                         {
                             b1.Property<Guid>("MediaInfoId")
                                 .HasColumnType("uuid");
@@ -321,7 +321,7 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations
                                 .HasForeignKey("MediaInfoId");
                         });
 
-                    b.OwnsOne("MARS.Shared.Contracts.Models.Media.MediaMetaInfo", "MetaInfo", b1 =>
+                    b.OwnsOne("MARS.MediaStorage.Models.MediaMetaInfo", "MetaInfo", b1 =>
                         {
                             b1.Property<Guid>("MediaInfoId")
                                 .HasColumnType("uuid");
@@ -371,7 +371,7 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations
                                 .HasForeignKey("MediaInfoId");
                         });
 
-                    b.OwnsOne("MARS.Shared.Contracts.Models.Media.MediaPositionInfo", "PositionInfo", b1 =>
+                    b.OwnsOne("MARS.MediaStorage.Models.MediaPositionInfo", "PositionInfo", b1 =>
                         {
                             b1.Property<Guid>("MediaInfoId")
                                 .HasColumnType("uuid");
@@ -431,7 +431,7 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations
                                 .HasForeignKey("MediaInfoId");
                         });
 
-                    b.OwnsOne("MARS.Shared.Contracts.Models.Media.MediaStylesInfo", "StylesInfo", b1 =>
+                    b.OwnsOne("MARS.MediaStorage.Models.MediaStylesInfo", "StylesInfo", b1 =>
                         {
                             b1.Property<Guid>("MediaInfoId")
                                 .HasColumnType("uuid");
@@ -452,7 +452,7 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations
                                 .HasForeignKey("MediaInfoId");
                         });
 
-                    b.OwnsOne("MARS.Shared.Contracts.Models.Media.MediaTextInfo", "TextInfo", b1 =>
+                    b.OwnsOne("MARS.MediaStorage.Models.MediaTextInfo", "TextInfo", b1 =>
                         {
                             b1.Property<Guid>("MediaInfoId")
                                 .HasColumnType("uuid");

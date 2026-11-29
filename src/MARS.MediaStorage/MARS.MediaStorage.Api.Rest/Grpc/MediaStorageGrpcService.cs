@@ -9,7 +9,7 @@ using MARS.MediaStorage.Application.RandomMemes;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.Shared.Contracts.MediaStorage;
 using Microsoft.Extensions.Logging;
-using MediaModel = MARS.Shared.Contracts.Models.Media;
+using MediaModel = MARS.MediaStorage.Models;
 using ProtoMedia = MARS.Shared.Contracts.MediaStorage;
 
 namespace MARS.MediaStorage.Api.Rest.Grpc;

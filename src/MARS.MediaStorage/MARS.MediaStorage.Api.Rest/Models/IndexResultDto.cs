@@ -1,6 +1,6 @@
 using MARS.MediaStorage.Application.Storage;
 using MARS.MediaStorage.Domain.Entities;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Api.Rest.Models;
 

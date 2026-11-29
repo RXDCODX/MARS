@@ -1,8 +1,8 @@
 using System.Text;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
+using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
-using MARS.Shared.Contracts.Models.Media;
 using MARS.Shared.Contracts.Telegram;
 using Microsoft.Extensions.Options;
 

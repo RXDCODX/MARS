@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="../MARS.MediaStorage.Application/MARS.MediaStorage.Application.csproj" />
     <ProjectReference Include="../MARS.MediaStorage.Domain/MARS.MediaStorage.Domain.csproj" />
+    <ProjectReference Include="../MARS.MediaStorage.Models/MARS.MediaStorage.Models.csproj" />
   </ItemGroup>
 </Project>

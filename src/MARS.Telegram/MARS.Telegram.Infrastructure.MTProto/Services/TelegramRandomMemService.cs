@@ -1,8 +1,8 @@
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
+using MARS.MediaStorage.Models;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Models.Media;
 using MARS.Shared.Kernel;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Services;

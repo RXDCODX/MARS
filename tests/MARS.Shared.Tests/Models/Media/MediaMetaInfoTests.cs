@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.Shared.Tests.Models.Media;
 

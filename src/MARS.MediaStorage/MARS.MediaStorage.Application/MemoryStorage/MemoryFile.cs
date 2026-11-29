@@ -1,7 +1,7 @@
 using System.IO;
 using MARS.MediaStorage.Application.Extensions;
 using MARS.MediaStorage.Domain.Entities;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Application.MemoryStorage;
 

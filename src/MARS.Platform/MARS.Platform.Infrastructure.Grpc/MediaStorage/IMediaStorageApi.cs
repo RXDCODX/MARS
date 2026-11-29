@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using MediaModel = MARS.Shared.Contracts.Models.Media;
+using MediaModel = MARS.MediaStorage.Models;
 using ProtoMedia = MARS.Shared.Contracts.MediaStorage;
 
 namespace MARS.Platform.Infrastructure.Grpc.MediaStorage;

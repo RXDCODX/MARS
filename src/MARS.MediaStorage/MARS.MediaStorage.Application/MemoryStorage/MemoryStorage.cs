@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using MARS.MediaStorage.Application.Extensions;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Application.MemoryStorage;
 
