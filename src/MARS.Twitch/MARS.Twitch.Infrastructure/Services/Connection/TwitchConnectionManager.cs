@@ -29,8 +29,8 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
     private TwitchClient _client;
     private IClient _transport;
     private ConnectionCredentials? _credentials;
-    private string _currentOAuth = string.Empty;
-    private string _botName = string.Empty;
+    private string _currentOAuth;
+    private string _botName;
     private string _initializedWithToken = string.Empty;
     private readonly IDisposable? _changeToken;
     private bool _initialized;
