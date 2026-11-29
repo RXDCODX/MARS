@@ -3,11 +3,37 @@ import type { RoulettePrize } from "@/shared/utils/roulettePrizeCatalog";
 export const ROULETTE_PLACEHOLDER_IMAGE =
   "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiPjwvc3ZnPg==";
 
+function buildProxyUrl(url: string): string {
+  return `/api/WaifuRoll/images/proxy?url=${encodeURIComponent(url)}`;
+}
+
 const dataUrlCache = new Map<string, string>();
 const inFlightCache = new Map<string, Promise<string>>();
 
-function buildProxyUrl(url: string): string {
-  return `/api/WaifuRoll/images/proxy?url=${encodeURIComponent(url)}`;
+const MAX_CONCURRENT_IMAGE_FETCHES = 4;
+let activeImageFetches = 0;
+const imageFetchQueue: Array<() => void> = [];
+
+function acquireImageFetchSlot(): Promise<void> {
+  if (activeImageFetches < MAX_CONCURRENT_IMAGE_FETCHES) {
+    activeImageFetches += 1;
+    return Promise.resolve();
+  }
+
+  return new Promise(resolve => {
+    imageFetchQueue.push(() => {
+      activeImageFetches += 1;
+      resolve();
+    });
+  });
+}
+
+function releaseImageFetchSlot(): void {
+  activeImageFetches = Math.max(0, activeImageFetches - 1);
+  const next = imageFetchQueue.shift();
+  if (next) {
+    next();
+  }
 }
 
 function readFileAsDataUrl(blob: Blob): Promise<string> {
@@ -45,8 +71,10 @@ export async function fetchRouletteImageDataUrl(url: string): Promise<string> {
   }
 
   const promise = (async () => {
+    await acquireImageFetchSlot();
+
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    const timeout = window.setTimeout(() => controller.abort(), 30000);
 
     try {
       const response = await fetch(buildProxyUrl(url), {
@@ -67,6 +95,7 @@ export async function fetchRouletteImageDataUrl(url: string): Promise<string> {
       return dataUrl;
     } finally {
       window.clearTimeout(timeout);
+      releaseImageFetchSlot();
       inFlightCache.delete(url);
     }
   })();
