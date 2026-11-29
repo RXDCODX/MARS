@@ -86,8 +86,6 @@ public sealed class MikuMondayHandler(
             try
             {
                 var fullUser = await grpcClient.Twitch.GetFullUserByIdAsync(user.TwitchId, ct);
-                chatColor ??= fullUser?.ChatColor;
-                profileImageUrl ??= fullUser?.ProfileImageUrl;
             }
             catch (RpcException)
             {
@@ -99,7 +97,7 @@ public sealed class MikuMondayHandler(
             user,
             async () =>
             {
-                MARS.Shared.Contracts.Clients.MikuMondayResult? result = null;
+                MikuMondayResult? result = null;
                 try
                 {
                     result = await grpcClient.WaifuGacha.PickMikuMondayTrackAsync(
@@ -165,24 +163,22 @@ public sealed class MikuMondayHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (payload is not MikuMondayAlertCommandPayload commandPayload)
+        if (payload is not MikuMondayAlertCommandPayload(var s, var displayName1, var isStreamer))
         {
             return "Неверный тип параметров для Miku Monday.";
         }
 
-        var twitchId = (commandPayload.TwitchId ?? string.Empty).Trim();
+        var twitchId = (s ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(twitchId))
         {
             return "Не удалось определить Twitch ID пользователя.";
         }
 
-        var displayName = string.IsNullOrWhiteSpace(commandPayload.DisplayName)
+        var displayName = string.IsNullOrWhiteSpace(displayName1)
             ? twitchId
-            : commandPayload.DisplayName.Trim().TrimStart('@');
+            : displayName1.Trim().TrimStart('@');
 
-        var isStreamer = commandPayload.IsStreamer;
-
-        MARS.Shared.Contracts.Clients.MikuMondayResult? result = null;
+        MikuMondayResult? result = null;
         try
         {
             result = await grpcClient.WaifuGacha.PickMikuMondayTrackAsync(
@@ -197,23 +193,18 @@ public sealed class MikuMondayHandler(
             result = null;
         }
 
-        if (result is null || result.Track is null)
+        if (result?.Track is null)
         {
             return result?.Error ?? "Не удалось выполнить Miku Monday.";
         }
+
+        var twitchUser = await grpcClient.Twitch.GetFullUserByLoginAsync(displayName, cancellationToken);
 
         await hubContext.Clients.All.MikuMonday(
             new MikuMondayEvent
             {
                 Id = Guid.NewGuid(),
-                TwitchUser = new TwitchUser
-                {
-                    TwitchId = twitchId,
-                    UserLogin = displayName,
-                    DisplayName = displayName,
-                    ProfileImageUrl = profileImageUrl,
-                    ChatColor = chatColor,
-                },
+                TwitchUser = twitchUser,
                 SelectedTrack = new MARS.Shared.Contracts.Models.MikuTrackDto
                 {
                     Id = result.Track.Id,
