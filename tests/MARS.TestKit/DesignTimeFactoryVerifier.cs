@@ -1,5 +1,5 @@
 using System.Reflection;
-using MARS.Build.EfCoreDesignTime;
+using MARS.Twitch.Infrastructure.Data.DesignTime;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Migrations.Design;

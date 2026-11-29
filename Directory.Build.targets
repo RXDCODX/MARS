@@ -10,11 +10,17 @@
     Condition="'@(PackageReference->WithMetadataValue('Identity', 'Microsoft.EntityFrameworkCore.Design'))' != ''"
   >
     <Compile
-      Include="$(MSBuildThisFileDirectory)build/efcore/FileScopedMigrationsDesignTimeServices.cs"
+      Include="$(MSBuildThisFileDirectory)src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/FileScopedMigrationsDesignTimeServices.cs"
+      Condition="'$(MSBuildProjectName)' != 'MARS.Twitch.Infrastructure'"
       Link="Data/DesignTime/FileScopedMigrationsDesignTimeServices.cs"
     />
+    <Compile
+      Include="$(MSBuildThisFileDirectory)src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/FileScopedCSharpMigrationsGenerator.cs"
+      Condition="'$(MSBuildProjectName)' != 'MARS.Twitch.Infrastructure'"
+      Link="Data/DesignTime/FileScopedCSharpMigrationsGenerator.cs"
+    />
     <AssemblyAttribute Include="Microsoft.EntityFrameworkCore.Design.DesignTimeServicesReferenceAttribute">
-      <_Parameter1>MARS.Build.EfCoreDesignTime.FileScopedMigrationsDesignTimeServices, $(AssemblyName)</_Parameter1>
+      <_Parameter1>MARS.Twitch.Infrastructure.Data.DesignTime.FileScopedMigrationsDesignTimeServices, $(AssemblyName)</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
 </Project>
