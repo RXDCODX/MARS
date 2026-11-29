@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using DSharpPlus;
 using DSharpPlus.EventArgs;
+using MARS.Commands.Models;
 using MARS.Discord.Application.Configuration;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.PlayRequest;

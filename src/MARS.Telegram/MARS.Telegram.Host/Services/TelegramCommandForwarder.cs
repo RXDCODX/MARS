@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using MARS.Commands.Models;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Infrastructure.MTProto.BotService;

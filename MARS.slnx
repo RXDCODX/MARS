@@ -32,7 +32,7 @@
     <Project Path="src/MARS.CinemaQueue/MARS.CinemaQueue.Infrastructure.Postgres/MARS.CinemaQueue.Infrastructure.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Commands/">
-    <Project Path="src/MARS.Commands/MARS.Commands.Api/MARS.Commands.Api.csproj" />
+    <Project Path="src/MARS.Commands/MARS.Commands.Api/MARS.Commands.Api.csproj" />\n    <Project Path="src/MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj" />
     <Project Path="src/MARS.Commands/MARS.Commands.Application/MARS.Commands.Application.csproj" />
     <Project Path="src/MARS.Commands/MARS.Commands.Domain/MARS.Commands.Domain.csproj" />
     <Project Path="src/MARS.Commands/MARS.Commands.Host/MARS.Commands.Host.csproj" />
