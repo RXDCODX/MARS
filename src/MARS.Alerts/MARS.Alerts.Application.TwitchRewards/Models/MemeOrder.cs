@@ -1,5 +1,6 @@
 namespace MARS.Alerts.Application.TwitchRewards.Models;
 
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.MediaStorage.Domain.Entities.MemeOrder"/>.
 public class MemeOrder
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

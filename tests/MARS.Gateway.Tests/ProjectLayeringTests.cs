@@ -1,5 +1,9 @@
 namespace MARS.Gateway.Tests;
 
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+
 /// <summary>
 /// Имя проекта, папка и namespace — одно и то же; логическое разделение следует за владельцем.
 /// </summary>
@@ -175,6 +179,84 @@ public class ProjectLayeringTests
         );
     }
 
+    [Fact]
+    public void ПредупрежденияОСоседнихInfrastructure()
+    {
+        foreach (var sourceProject in Projects().Where(project => !project.IsTest))
+        {
+            if (ClassifyProject(sourceProject.Name!) != "Infrastructure")
+            {
+                continue;
+            }
+
+            XDocument document;
+            try
+            {
+                document = XDocument.Load(sourceProject.Path);
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var reference in document.Descendants("ProjectReference"))
+            {
+                var include = (reference.Attribute("Include")?.Value ?? string.Empty).Replace(
+                    '\\',
+                    '/'
+                );
+                var targetName = Path.GetFileNameWithoutExtension(include);
+                if (ClassifyProject(targetName) != "Infrastructure")
+                {
+                    continue;
+                }
+
+                Console.WriteLine(
+                    $"WARNING: sibling Infrastructure reference: {sourceProject.Name} -> {targetName}"
+                );
+            }
+        }
+
+        Assert.True(true);
+    }
+
+    [Fact]
+    public void ЗапрещённыеНаправленияProjectReference()
+    {
+        var actual = CollectProjectReferenceViolations();
+        var baseline = LoadProjectDependencyBaseline();
+
+        if (
+            string.Equals(
+                Environment.GetEnvironmentVariable("UPDATE_PROJECT_DEPENDENCY_BASELINE"),
+                "1",
+                StringComparison.Ordinal
+            )
+        )
+        {
+            WriteProjectDependencyBaseline(baselinePath: null, actual);
+            return;
+        }
+
+        var actualKeys = actual.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+        var baselineKeys = baseline.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+
+        var newViolations = actual.Where(item => !baselineKeys.Contains(item.Key)).ToList();
+        var staleEntries = baseline.Where(item => !actualKeys.Contains(item.Key)).ToList();
+
+        Assert.True(
+            newViolations.Count == 0,
+            "Новые запрещённые ProjectReference: "
+                + string.Join("; ", newViolations.Select(item => item.Describe()))
+        );
+
+        Assert.True(
+            staleEntries.Count == 0,
+            "Устаревшие baseline-записи ProjectReference: "
+                + string.Join("; ", staleEntries.Select(item => item.Key))
+        );
+    }
+
     /// <summary>Проверка имени по грамматике логических разделений.</summary>
     /// <remarks>
     /// <c>MARS.&lt;Project&gt;.&lt;LogicalDivision&gt;[.&lt;Submodule&gt;]</c>.
@@ -297,6 +379,301 @@ public class ProjectLayeringTests
             ?? throw new InvalidOperationException("Не удалось определить корень репозитория.");
     }
 
+    private static List<ProjectDependencyViolation> CollectProjectReferenceViolations()
+    {
+        var result = new List<ProjectDependencyViolation>();
+
+        foreach (var sourceProject in Projects().Where(project => !project.IsTest))
+        {
+            var sourceClass = ClassifyProject(sourceProject.Name!);
+            if (sourceClass is null)
+            {
+                continue;
+            }
+
+            XDocument document;
+            try
+            {
+                document = XDocument.Load(sourceProject.Path);
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var reference in document.Descendants("ProjectReference"))
+            {
+                var include = reference.Attribute("Include")?.Value;
+                if (string.IsNullOrWhiteSpace(include))
+                {
+                    continue;
+                }
+
+                var targetName = Path.GetFileNameWithoutExtension(include.Replace('\\', '/'));
+                if (string.IsNullOrWhiteSpace(targetName))
+                {
+                    continue;
+                }
+
+                var targetClass = ClassifyProject(targetName);
+                if (targetClass is null)
+                {
+                    continue;
+                }
+
+                var rule = ForbiddenProjectReferenceRule(
+                    sourceProject.Name!,
+                    sourceClass,
+                    targetName,
+                    targetClass
+                );
+                if (rule is null)
+                {
+                    continue;
+                }
+
+                result.Add(new ProjectDependencyViolation(rule, sourceProject.Name!, targetName));
+            }
+        }
+
+        return result
+            .DistinctBy(item => item.Key, StringComparer.Ordinal)
+            .OrderBy(item => item.Key, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static string? ForbiddenProjectReferenceRule(
+        string sourceName,
+        string sourceClass,
+        string targetName,
+        string targetClass
+    )
+    {
+        if (string.Equals(sourceClass, "SharedKernel", StringComparison.Ordinal))
+        {
+            return "SharedKernel->Any";
+        }
+
+        if (
+            string.Equals(sourceClass, "Models", StringComparison.Ordinal)
+            && System.Text.RegularExpressions.Regex.IsMatch(
+                sourceName,
+                @"^MARS\..+\.Models$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            )
+        )
+        {
+            if (targetClass is "Models" or "SharedKernel")
+            {
+                return null;
+            }
+
+            return "Models->Any";
+        }
+
+        if (string.Equals(sourceClass, "Domain", StringComparison.Ordinal))
+        {
+            if (string.Equals(targetClass, "SharedContracts", StringComparison.Ordinal))
+            {
+                return "Domain->SharedContracts";
+            }
+
+            if (string.Equals(targetClass, "Models", StringComparison.Ordinal))
+            {
+                return "Domain->Models";
+            }
+
+            if (
+                targetClass
+                is "Application"
+                    or "Infrastructure"
+                    or "Api"
+                    or "Presentation"
+                    or "Host"
+                    or "Extensions"
+                    or "Models"
+            )
+            {
+                return "Domain->Outer";
+            }
+        }
+
+        if (string.Equals(sourceClass, "Application", StringComparison.Ordinal))
+        {
+            if (targetClass is "Infrastructure" or "Presentation" or "Api" or "Host")
+            {
+                return $"Application->{targetClass}";
+            }
+        }
+
+        if (string.Equals(sourceClass, "Api", StringComparison.Ordinal))
+        {
+            if (string.Equals(targetClass, "Infrastructure", StringComparison.Ordinal))
+            {
+                return "Api->Infrastructure";
+            }
+
+            if (string.Equals(targetClass, "Presentation", StringComparison.Ordinal))
+            {
+                return "Api->Presentation";
+            }
+
+            if (string.Equals(targetClass, "Host", StringComparison.Ordinal))
+            {
+                return "Api->Host";
+            }
+        }
+
+        if (string.Equals(sourceClass, "Presentation", StringComparison.Ordinal))
+        {
+            if (string.Equals(targetClass, "Infrastructure", StringComparison.Ordinal))
+            {
+                return "Presentation->Infrastructure";
+            }
+
+            if (targetClass is "Api" or "Host")
+            {
+                return $"Presentation->{targetClass}";
+            }
+        }
+
+        if (string.Equals(sourceClass, "Infrastructure", StringComparison.Ordinal))
+        {
+            if (targetClass is "Api" or "Presentation" or "Host")
+            {
+                return $"Infrastructure->{targetClass}";
+            }
+        }
+
+        if (string.Equals(sourceClass, "SharedContracts", StringComparison.Ordinal))
+        {
+            if (
+                targetClass
+                is "Application"
+                    or "Api"
+                    or "Infrastructure"
+                    or "Presentation"
+                    or "Host"
+                    or "Extensions"
+            )
+            {
+                return $"SharedContracts->{targetClass}";
+            }
+        }
+
+        return null;
+    }
+
+    private static string? ClassifyProject(string name)
+    {
+        if (string.Equals(name, "MARS.Gateway", StringComparison.Ordinal))
+        {
+            return "Host";
+        }
+
+        if (name.EndsWith(".Tests", StringComparison.Ordinal))
+        {
+            return "Test";
+        }
+
+        if (string.Equals(name, "MARS.TestKit", StringComparison.Ordinal))
+        {
+            return "TestKit";
+        }
+
+        if (string.Equals(name, "MARS.Shared.Kernel", StringComparison.Ordinal))
+        {
+            return "SharedKernel";
+        }
+
+        if (name.StartsWith("MARS.Shared.Contracts", StringComparison.Ordinal))
+        {
+            return "SharedContracts";
+        }
+
+        var parts = name.Split('.');
+        if (parts.Length < 3 || parts[0] != "MARS")
+        {
+            return null;
+        }
+
+        var hasModuleScope =
+            parts.Length > 3 && string.Equals(parts[1], "Modules", StringComparison.Ordinal);
+        var divisionIndex = hasModuleScope ? 3 : 2;
+        if (parts.Length <= divisionIndex)
+        {
+            return null;
+        }
+
+        var division = parts[divisionIndex];
+        return division switch
+        {
+            "Domain" => "Domain",
+            "Api" => "Api",
+            "Models" => "Models",
+            "Application" => "Application",
+            "Infrastructure" => "Infrastructure",
+            "Presentation" => "Presentation",
+            "Extensions" => "Extensions",
+            "Host" => "Host",
+            _ => null,
+        };
+    }
+
+    private static string GetProjectDependencyBaselinePath() =>
+        Path.Combine(
+            RepositoryRoot(),
+            "tests",
+            "MARS.Gateway.Tests",
+            "ProjectDependencyBaseline.json"
+        );
+
+    private static List<ProjectDependencyBaselineEntry> LoadProjectDependencyBaseline()
+    {
+        var path = GetProjectDependencyBaselinePath();
+        if (!File.Exists(path))
+        {
+            return new List<ProjectDependencyBaselineEntry>();
+        }
+
+        var json = File.ReadAllText(path, Encoding.UTF8);
+        return JsonSerializer.Deserialize<List<ProjectDependencyBaselineEntry>>(
+                json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            ) ?? new List<ProjectDependencyBaselineEntry>();
+    }
+
+    private static void WriteProjectDependencyBaseline(
+        string? baselinePath,
+        List<ProjectDependencyViolation> violations
+    )
+    {
+        var path = baselinePath ?? GetProjectDependencyBaselinePath();
+        var entries = violations
+            .Select(item => new ProjectDependencyBaselineEntry(item.Rule, item.Source, item.Target))
+            .Distinct()
+            .OrderBy(item => item.Key, StringComparer.Ordinal)
+            .ToList();
+        File.WriteAllText(
+            path,
+            JsonSerializer.Serialize(entries, new JsonSerializerOptions { WriteIndented = true })
+                + Environment.NewLine,
+            new UTF8Encoding(false)
+        );
+    }
+
     /// <summary>Найденный файл проекта и его положение в дереве.</summary>
     private sealed record ProjectFile(string Name, string Path, string DisplayPath, bool IsTest);
+
+    private sealed record ProjectDependencyViolation(string Rule, string Source, string Target)
+    {
+        public string Key => $"{Rule}|{Source}|{Target}";
+
+        public string Describe() => $"{Rule}: {Source} -> {Target}";
+    }
+
+    private sealed record ProjectDependencyBaselineEntry(string Rule, string Source, string Target)
+    {
+        public string Key => $"{Rule}|{Source}|{Target}";
+    }
 }

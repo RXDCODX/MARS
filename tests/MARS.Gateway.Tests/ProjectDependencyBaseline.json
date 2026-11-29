@@ -1,0 +1,332 @@
+[
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Admin.Infrastructure.Postgres",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Admin.Infrastructure.Postgres"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Admin.Infrastructure.Shikimori",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Admin.Infrastructure.Shikimori"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.Development",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.Development"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.Grpc",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.Grpc"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.Hosting",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.Hosting"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.Observability.Logging",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.Observability.Logging"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.Observability.Telemetry",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.Observability.Telemetry"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.Postgres",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.Postgres"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.RabbitMq",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.RabbitMq"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Admin.Api",
+    "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
+    "Key": "Api-\u003EInfrastructure|MARS.Admin.Api|MARS.Platform.Infrastructure.Web.AspNetCore"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Alerts.Infrastructure",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Alerts.Infrastructure"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Modules.Alerts.Infrastructure.Postgres",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Modules.Alerts.Infrastructure.Postgres"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Development",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Development"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Grpc",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Grpc"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Hosting",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Hosting"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Http",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Http"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Observability.Logging",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Observability.Logging"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Observability.Telemetry",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Observability.Telemetry"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Postgres",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Postgres"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.RabbitMq",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.RabbitMq"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
+    "Key": "Api-\u003EInfrastructure|MARS.Alerts.Api|MARS.Platform.Infrastructure.Web.AspNetCore"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Discord.Api",
+    "Target": "MARS.Discord.Infrastructure",
+    "Key": "Api-\u003EInfrastructure|MARS.Discord.Api|MARS.Discord.Infrastructure"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Discord.Api",
+    "Target": "MARS.Platform.Infrastructure.Http",
+    "Key": "Api-\u003EInfrastructure|MARS.Discord.Api|MARS.Platform.Infrastructure.Http"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Scoreboard.Api",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Api-\u003EInfrastructure|MARS.Scoreboard.Api|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.SoundRequest.Api",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Api-\u003EInfrastructure|MARS.SoundRequest.Api|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.SoundRequest.Api",
+    "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
+    "Key": "Api-\u003EInfrastructure|MARS.SoundRequest.Api|MARS.Platform.Infrastructure.Web.AspNetCore"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.SoundRequest.Api",
+    "Target": "MARS.SoundRequest.Infrastructure",
+    "Key": "Api-\u003EInfrastructure|MARS.SoundRequest.Api|MARS.SoundRequest.Infrastructure"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.TTS.Api.Rest",
+    "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
+    "Key": "Api-\u003EInfrastructure|MARS.TTS.Api.Rest|MARS.Platform.Infrastructure.Web.AspNetCore"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Telegram.Api.Rest",
+    "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
+    "Key": "Api-\u003EInfrastructure|MARS.Telegram.Api.Rest|MARS.Platform.Infrastructure.Web.AspNetCore"
+  },
+  {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.Twitch.Api",
+    "Target": "MARS.Twitch.Infrastructure",
+    "Key": "Api-\u003EInfrastructure|MARS.Twitch.Api|MARS.Twitch.Infrastructure"
+  },
+  {
+    "Rule": "Api-\u003EPresentation",
+    "Source": "MARS.Alerts.Api",
+    "Target": "MARS.Alerts.Presentation.Overlay",
+    "Key": "Api-\u003EPresentation|MARS.Alerts.Api|MARS.Alerts.Presentation.Overlay"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchMessages",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchMessages|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchMessages",
+    "Target": "MARS.Platform.Infrastructure.RabbitMq",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchMessages|MARS.Platform.Infrastructure.RabbitMq"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchRewards",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchRewards|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchRewards",
+    "Target": "MARS.Platform.Infrastructure.Grpc",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchRewards|MARS.Platform.Infrastructure.Grpc"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchRewards",
+    "Target": "MARS.Platform.Infrastructure.Http",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchRewards|MARS.Platform.Infrastructure.Http"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchRewards",
+    "Target": "MARS.Platform.Infrastructure.Observability.Telemetry",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchRewards|MARS.Platform.Infrastructure.Observability.Telemetry"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchRewards",
+    "Target": "MARS.Platform.Infrastructure.RabbitMq",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchRewards|MARS.Platform.Infrastructure.RabbitMq"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application.TwitchRewards",
+    "Target": "MARS.Twitch.Infrastructure",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchRewards|MARS.Twitch.Infrastructure"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application",
+    "Target": "MARS.Platform.Infrastructure.Grpc",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application|MARS.Platform.Infrastructure.Grpc"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application",
+    "Target": "MARS.Platform.Infrastructure.Http",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application|MARS.Platform.Infrastructure.Http"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Application",
+    "Target": "MARS.Platform.Infrastructure.RabbitMq",
+    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application|MARS.Platform.Infrastructure.RabbitMq"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Commands.Application",
+    "Target": "MARS.Platform.Infrastructure.Grpc",
+    "Key": "Application-\u003EInfrastructure|MARS.Commands.Application|MARS.Platform.Infrastructure.Grpc"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Commands.Application",
+    "Target": "MARS.Platform.Infrastructure.Http",
+    "Key": "Application-\u003EInfrastructure|MARS.Commands.Application|MARS.Platform.Infrastructure.Http"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.Discord.Application",
+    "Target": "MARS.Platform.Infrastructure.YouTube",
+    "Key": "Application-\u003EInfrastructure|MARS.Discord.Application|MARS.Platform.Infrastructure.YouTube"
+  },
+  {
+    "Rule": "Application-\u003EInfrastructure",
+    "Source": "MARS.SoundRequest.Application",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Application-\u003EInfrastructure|MARS.SoundRequest.Application|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Application-\u003EPresentation",
+    "Source": "MARS.Alerts.Application.TwitchMessages",
+    "Target": "MARS.Alerts.Presentation.Overlay",
+    "Key": "Application-\u003EPresentation|MARS.Alerts.Application.TwitchMessages|MARS.Alerts.Presentation.Overlay"
+  },
+  {
+    "Rule": "Application-\u003EPresentation",
+    "Source": "MARS.Alerts.Application.TwitchRewards",
+    "Target": "MARS.Alerts.Presentation.Overlay",
+    "Key": "Application-\u003EPresentation|MARS.Alerts.Application.TwitchRewards|MARS.Alerts.Presentation.Overlay"
+  },
+  {
+    "Rule": "Domain-\u003ESharedContracts",
+    "Source": "MARS.MediaStorage.Domain",
+    "Target": "MARS.Shared.Contracts",
+    "Key": "Domain-\u003ESharedContracts|MARS.MediaStorage.Domain|MARS.Shared.Contracts"
+  },
+  {
+    "Rule": "Domain-\u003ESharedContracts",
+    "Source": "MARS.Twitch.Domain",
+    "Target": "MARS.Shared.Contracts",
+    "Key": "Domain-\u003ESharedContracts|MARS.Twitch.Domain|MARS.Shared.Contracts"
+  },
+  {
+    "Rule": "Presentation-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Presentation.Overlay",
+    "Target": "MARS.Alerts.Infrastructure",
+    "Key": "Presentation-\u003EInfrastructure|MARS.Alerts.Presentation.Overlay|MARS.Alerts.Infrastructure"
+  },
+  {
+    "Rule": "Presentation-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Presentation.Overlay",
+    "Target": "MARS.Platform.Infrastructure.Events",
+    "Key": "Presentation-\u003EInfrastructure|MARS.Alerts.Presentation.Overlay|MARS.Platform.Infrastructure.Events"
+  },
+  {
+    "Rule": "Presentation-\u003EInfrastructure",
+    "Source": "MARS.Alerts.Presentation.Overlay",
+    "Target": "MARS.Platform.Infrastructure.Grpc",
+    "Key": "Presentation-\u003EInfrastructure|MARS.Alerts.Presentation.Overlay|MARS.Platform.Infrastructure.Grpc"
+  }
+]

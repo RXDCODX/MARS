@@ -163,6 +163,14 @@ jobs:
           --all
           --max-files 20
 
+      - name: Проверить дубликаты имён моделей и контрактов
+        run: >
+          dotnet run
+          --project .github/tools/DuplicateTypeNames/DuplicateTypeNames.csproj
+          --configuration Release
+          --
+          --all
+          --max-files 20
       # Отдельная задача, чтобы ошибка компиляции не ждала 16 матричных прогонов:
       # без неё каждый упавший тест был бы следствием той же ошибки сборки.
       - name: Собрать решение

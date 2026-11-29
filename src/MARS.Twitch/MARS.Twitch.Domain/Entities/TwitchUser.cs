@@ -10,6 +10,7 @@ using User = TwitchLib.Api.Helix.Models.Users.GetUsers.User;
 
 namespace MARS.Twitch.Domain.Entities;
 
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Domain.Entities.TwitchUser"/>.
 [Table("TwitchUsers")]
 [DebuggerDisplay("{DisplayName} ({UserLogin}) - ID: {TwitchId}")]
 public class TwitchUser

@@ -3,6 +3,7 @@ namespace MARS.Shared.Contracts.Models;
 /// <summary>
 /// Контрактная копия раскладки ADHD-экрана (владелец — MARS.Modules.Alerts.Application.Adhd).
 /// </summary>
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto"/>.
 public class AdhdLayoutConfigDto
 {
     public bool ShowRainEffect { get; set; } = true;
