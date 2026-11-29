@@ -92,7 +92,7 @@
   </Folder>
   <Folder Name="/src/MARS.Shared/">
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
-    <Project Path="src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/MARS.Shared.Contracts.WaifuGacha.Rest.csproj" />
+
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/MARS.Shared.Contracts.Twitch.Rest.csproj" />
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/MARS.Shared.Contracts.SoundRequest.csproj" />
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/MARS.Shared.Contracts.Scoreboard.csproj" />
@@ -143,6 +143,7 @@
   <Folder Name="/src/MARS.WaifuGacha/">
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Application/MARS.WaifuGacha.Application.csproj" />
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/MARS.WaifuGacha.Domain.csproj" />
+    <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Models/MARS.WaifuGacha.Models.csproj" />
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj" />
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Postgres/MARS.WaifuGacha.Infrastructure.Postgres.csproj" />
   </Folder>

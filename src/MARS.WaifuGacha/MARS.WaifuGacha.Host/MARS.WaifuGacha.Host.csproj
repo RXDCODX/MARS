@@ -5,7 +5,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../MARS.WaifuGacha.Domain/MARS.WaifuGacha.Domain.csproj" />
-    <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/MARS.Shared.Contracts.WaifuGacha.Rest.csproj" />
+    <ProjectReference Include="../../MARS.WaifuGacha/MARS.WaifuGacha.Models/MARS.WaifuGacha.Models.csproj" />
     <ProjectReference Include="../MARS.WaifuGacha.Application/MARS.WaifuGacha.Application.csproj" />
     <ProjectReference Include="../MARS.WaifuGacha.Infrastructure.Postgres/MARS.WaifuGacha.Infrastructure.Postgres.csproj" />
 

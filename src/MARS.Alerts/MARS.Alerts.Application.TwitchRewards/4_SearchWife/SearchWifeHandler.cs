@@ -80,7 +80,7 @@ public class SearchWifeHandler(
             ? twitchId
             : waifuPayload.HostName.Trim();
 
-        MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto? result = null;
+        MARS.WaifuGacha.Models.WaifuRollResultDto? result = null;
         try
         {
             result = await grpcClient.WaifuGacha.RollWaifuManualFullAsync(
@@ -126,13 +126,13 @@ public class SearchWifeHandler(
     }
 
     private static WaifuRollEvent ToWaifuRollEvent(
-        MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto result,
+        MARS.WaifuGacha.Models.WaifuRollResultDto result,
         TwitchUserDto user
     )
     {
         return new WaifuRollEvent
         {
-            Waifu = new Waifu
+            Waifu = new MARS.WaifuGacha.Models.WaifuDto
             {
                 ShikiId = result.Waifu!.ShikiId,
                 Name = result.Waifu.Name,
@@ -140,7 +140,7 @@ public class SearchWifeHandler(
                 Anime = result.Waifu.Anime ?? string.Empty,
                 Manga = result.Waifu.Manga ?? string.Empty,
             },
-            Husband = result.Husband,
+            Husband = result.Husband is null ? null : new MARS.WaifuGacha.Models.HusbandDto { TwitchId = result.Husband.TwitchId, WhenOrdered = result.Husband.WhenOrdered, WaifuBrideId = result.Husband.WaifuBrideId, IsPrivated = result.Husband.IsPrivated, OrderCount = result.Husband.OrderCount, WaifuRollId = result.Husband.WaifuRollId, WhenPrivated = result.Husband.WhenPrivated, LastWeddingCongratulatedMonths = result.Husband.LastWeddingCongratulatedMonths, IsAutoHelloEnabled = result.Husband.IsAutoHelloEnabled, },
         };
     }
 
@@ -155,7 +155,7 @@ public class SearchWifeHandler(
             user,
             async () =>
             {
-                MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto? result = null;
+                MARS.WaifuGacha.Models.WaifuRollResultDto? result = null;
                 try
                 {
                     result = await grpcClient.WaifuGacha.RollWaifuFullAsync(

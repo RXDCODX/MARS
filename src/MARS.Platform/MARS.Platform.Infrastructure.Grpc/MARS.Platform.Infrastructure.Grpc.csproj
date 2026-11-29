@@ -15,7 +15,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\MARS.Shared\MARS.Shared.Contracts\MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="..\..\MARS.Twitch\MARS.Twitch.Models\MARS.Twitch.Models.csproj" />
-    <ProjectReference Include="..\..\MARS.Shared\MARS.Shared.Contracts.WaifuGacha.Rest\MARS.Shared.Contracts.WaifuGacha.Rest.csproj" />
+    <ProjectReference Include="..\..\MARS.WaifuGacha\MARS.WaifuGacha.Domain\MARS.WaifuGacha.Domain.csproj" />
+    <ProjectReference Include="..\..\MARS.WaifuGacha\MARS.WaifuGacha.Models\MARS.WaifuGacha.Models.csproj" />
     <ProjectReference Include="..\MARS.Platform.Infrastructure.Web.AspNetCore\MARS.Platform.Infrastructure.Web.AspNetCore.csproj" />
   </ItemGroup>
 </Project>

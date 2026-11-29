@@ -66,7 +66,7 @@ public class WaifuMarriageHandler(
             user,
             async () =>
             {
-                MARS.Shared.Contracts.WaifuGacha.Rest.MergeWaifuResultDto? result = null;
+                MARS.WaifuGacha.Models.MergeWaifuResultDto? result = null;
                 try
                 {
                     result = await grpcClient.WaifuGacha.MergeWaifuFullAsync(user.TwitchId, ct);
@@ -89,13 +89,13 @@ public class WaifuMarriageHandler(
                 if (result.IsNewMarriage)
                 {
                     var waifuInfo = result.Waifu is null
-                        ? new Waifu
+                        ? new MARS.WaifuGacha.Models.WaifuDto
                         {
                             ShikiId = "",
                             Name = "",
                             ImageUrl = "",
                         }
-                        : new Waifu
+                        : new MARS.WaifuGacha.Models.WaifuDto
                         {
                             ShikiId = result.Waifu.ShikiId,
                             Name = result.Waifu.Name,
@@ -109,13 +109,13 @@ public class WaifuMarriageHandler(
                 else
                 {
                     var waifuInfo = result.Waifu is null
-                        ? new Waifu
+                        ? new MARS.WaifuGacha.Models.WaifuDto
                         {
                             ShikiId = "",
                             Name = "",
                             ImageUrl = "",
                         }
-                        : new Waifu
+                        : new MARS.WaifuGacha.Models.WaifuDto
                         {
                             ShikiId = result.Waifu.ShikiId,
                             Name = result.Waifu.Name,

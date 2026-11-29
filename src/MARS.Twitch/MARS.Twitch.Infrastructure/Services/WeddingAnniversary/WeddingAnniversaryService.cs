@@ -77,7 +77,7 @@ public class WeddingAnniversaryService(
             var privateHusbands =
                 await _grpcClient.WaifuGacha.GetPrivateHusbandsAsync(cancellationToken) ?? new();
 
-            var marriedUsers = new List<Husband>();
+            var marriedUsers = new List<MARS.WaifuGacha.Models.HusbandDto>();
             var twitchUsers = new Dictionary<string, MARS.Twitch.Models.TwitchUserDto>(
                 StringComparer.Ordinal
             );
