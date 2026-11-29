@@ -33,6 +33,6 @@
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/MARS.Shared.Contracts.WaifuGacha.Rest.csproj" />
+    <ProjectReference Include="../../src/MARS.WaifuGacha/MARS.WaifuGacha.Models/MARS.WaifuGacha.Models.csproj" />
   </ItemGroup>
 </Project>

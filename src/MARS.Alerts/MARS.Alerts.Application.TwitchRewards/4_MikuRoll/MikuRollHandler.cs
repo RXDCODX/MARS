@@ -95,7 +95,7 @@ public class MikuRollHandler(
             IsVip = restUser?.IsVip ?? false,
         };
 
-        MARS.Shared.Contracts.WaifuGacha.Rest.MikuRollResultDto? result = null;
+        MARS.WaifuGacha.Models.MikuRollResultDto? result = null;
         try
         {
             result = await grpcClient.WaifuGacha.RollMikuManualAsync(twitchId, cancellationToken);
@@ -139,7 +139,7 @@ public class MikuRollHandler(
             user,
             async () =>
             {
-                MARS.Shared.Contracts.WaifuGacha.Rest.MikuRollResultDto? result = null;
+                MARS.WaifuGacha.Models.MikuRollResultDto? result = null;
                 try
                 {
                     result = await grpcClient.WaifuGacha.RollMikuFullAsync(user.TwitchId, ct);

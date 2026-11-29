@@ -1,5 +1,5 @@
 using MARS.Shared.Contracts.Models;
-using MARS.WaifuGacha.Domain.Entities;
+using MARS.WaifuGacha.Models;
 
 namespace MARS.Shared.Contracts.Alerts;
 
@@ -7,7 +7,7 @@ using MARS.Twitch.Models;
 
 public class FumoRollEvent : OverlayEventAbstract
 {
-    public Fumo? Fumo { get; set; }
+    public FumoDto? Fumo { get; set; }
     public TwitchUserDto? User { get; set; }
     public int CollectedCount { get; set; }
     public int TotalCount { get; set; }

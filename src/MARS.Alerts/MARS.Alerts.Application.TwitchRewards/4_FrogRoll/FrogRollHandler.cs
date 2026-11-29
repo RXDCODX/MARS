@@ -94,7 +94,7 @@ public class FrogRollHandler(
             IsVip = restUser?.IsVip ?? false,
         };
 
-        MARS.Shared.Contracts.WaifuGacha.Rest.FrogRollResultDto? result = null;
+        MARS.WaifuGacha.Models.FrogRollResultDto? result = null;
         try
         {
             result = await grpcClient.WaifuGacha.RollFrogManualAsync(twitchId, cancellationToken);
@@ -132,7 +132,7 @@ public class FrogRollHandler(
                 user,
                 async () =>
                 {
-                    MARS.Shared.Contracts.WaifuGacha.Rest.FrogRollResultDto? result = null;
+                    MARS.WaifuGacha.Models.FrogRollResultDto? result = null;
                     try
                     {
                         result = await grpcClient
@@ -169,7 +169,30 @@ public class FrogRollHandler(
                     }
 
                     await hubContext
-                        .Clients.All.FrogRoll(new FrogRollEvent { Frog = result.Frog, User = user })
+                        .Clients.All.FrogRoll(
+                            new FrogRollEvent
+                            {
+                                Frog = result.Frog is null
+                                    ? null
+                                    : new MARS.WaifuGacha.Models.FrogDto
+                                    {
+                                        Pid = result.Frog.Pid,
+                                        CommonName = result.Frog.CommonName,
+                                        ScientificName = result.Frog.ScientificName,
+                                        Family = result.Frog.Family,
+                                        RussianName = result.Frog.RussianName,
+                                        ThumbnailUrl = result.Frog.ThumbnailUrl,
+                                        Size = result.Frog.Size,
+                                        Status = result.Frog.Status,
+                                        Category = result.Frog.Category,
+                                        Habits = result.Frog.Habits,
+                                        WhenAdded = result.Frog.WhenAdded,
+                                        LastOrder = result.Frog.LastOrder,
+                                        OrderCount = result.Frog.OrderCount,
+                                    },
+                                User = user,
+                            }
+                        )
                         .ConfigureAwait(false);
                 }
             )

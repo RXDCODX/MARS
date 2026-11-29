@@ -1,8 +1,7 @@
 using MARS.Shared.Contracts.WaifuGacha.Control;
-using MARS.Shared.Contracts.WaifuGacha.Rest;
+using MARS.WaifuGacha.Models;
 using ContractClients = MARS.Shared.Contracts.Clients;
 using ContractModels = MARS.Shared.Contracts.Models;
-using DomainWaifu = MARS.WaifuGacha.Domain.Entities;
 
 namespace MARS.Platform.Infrastructure.Grpc.WaifuGacha;
 
@@ -121,9 +120,7 @@ public interface IWaifuGachaApi
         CancellationToken cancellationToken = default
     );
 
-    Task<List<DomainWaifu.Husband>?> GetPrivateHusbandsAsync(
-        CancellationToken cancellationToken = default
-    );
+    Task<List<HusbandDto>?> GetPrivateHusbandsAsync(CancellationToken cancellationToken = default);
 
     Task<bool> HasFumoUserAsync(string twitchUserId, CancellationToken cancellationToken = default);
 

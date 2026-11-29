@@ -71,7 +71,7 @@ public class AddWifeHandler(
             user,
             async () =>
             {
-                MARS.Shared.Contracts.WaifuGacha.Rest.AddNewWaifuResultDto? result = null;
+                MARS.WaifuGacha.Models.AddNewWaifuResultDto? result = null;
                 try
                 {
                     result = await grpcClient.WaifuGacha.AddNewWaifuFullAsync(
@@ -111,7 +111,23 @@ public class AddWifeHandler(
                 await hubContext.Clients.All.AddNewWaifu(
                     new AddNewWaifuEvent
                     {
-                        Waifu = waifuInfo,
+                        Waifu = new MARS.WaifuGacha.Models.WaifuDto
+                        {
+                            ShikiId = waifuInfo.ShikiId,
+                            Name = waifuInfo.Name,
+                            ImageUrl = waifuInfo.ImageUrl,
+                            Anime = waifuInfo.Anime,
+                            Manga = waifuInfo.Manga,
+                            Age = waifuInfo.Age,
+                            WhenAdded = waifuInfo.WhenAdded,
+                            LastOrder = waifuInfo.LastOrder,
+                            OrderCount = waifuInfo.OrderCount,
+                            IsPrivated = waifuInfo.IsPrivated,
+                            AudioId = waifuInfo.AudioId,
+                            AudioName = waifuInfo.Audio?.Name,
+                            IsMerged = waifuInfo.IsMerged,
+                            IsAdded = waifuInfo.IsAdded,
+                        },
                         User = user,
                         DisplayName = result.DisplayName,
                         Color = color,

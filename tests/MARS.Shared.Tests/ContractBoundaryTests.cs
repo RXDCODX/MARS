@@ -87,7 +87,7 @@ public class ContractBoundaryTests
             "MARS.Shared.Contracts.Scoreboard",
             "MARS.Shared.Contracts.SoundRequest",
             "MARS.Shared.Contracts.Twitch.Rest",
-            "MARS.Shared.Contracts.WaifuGacha.Rest",
+            "MARS.WaifuGacha.Models",
         };
 
         foreach (var assemblyName in assemblies)

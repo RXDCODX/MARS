@@ -1,6 +1,6 @@
-using MARS.Shared.Contracts.WaifuGacha.Rest;
 using MARS.Shared.Kernel;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
+using MARS.WaifuGacha.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MARS.WaifuGacha.Host.Controllers;

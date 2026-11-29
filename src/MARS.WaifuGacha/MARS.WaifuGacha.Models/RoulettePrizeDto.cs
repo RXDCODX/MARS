@@ -1,4 +1,4 @@
-namespace MARS.Shared.Contracts.WaifuGacha.Rest;
+namespace MARS.WaifuGacha.Models;
 
 /// <summary>
 /// Элемент каталога призов рулетки, используемый всеми roulette-оверлеями.
