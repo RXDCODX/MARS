@@ -3,6 +3,7 @@ using MARS.Scoreboard.Application.Mapping;
 using MARS.Scoreboard.Application.Models;
 using MARS.Scoreboard.Application.Ports;
 using MARS.Scoreboard.Domain.Entities;
+using MARS.Shared.Contracts.Scoreboard;
 using MARS.Scoreboard.Infrastructure.Postgres.Data;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +77,7 @@ public class ScoreboardService(
         var player1 = state.Players.FirstOrDefault(p => p.Position == 1);
         if (player1 == null)
         {
-            player1 = new ScoreboardPlayer { Position = 1 };
+            player1 = new MARS.Scoreboard.Domain.Entities.ScoreboardPlayer { Position = 1 };
             state.Players.Add(player1);
         }
         player1.Name = dto.Player1.Name;
@@ -89,7 +90,7 @@ public class ScoreboardService(
         var player2 = state.Players.FirstOrDefault(p => p.Position == 2);
         if (player2 == null)
         {
-            player2 = new ScoreboardPlayer { Position = 2 };
+            player2 = new MARS.Scoreboard.Domain.Entities.ScoreboardPlayer { Position = 2 };
             state.Players.Add(player2);
         }
         player2.Name = dto.Player2.Name;
@@ -285,7 +286,7 @@ public class ScoreboardService(
         {
             Player1 = new ScoreboardPlayerDto { Name = "Player 1" },
             Player2 = new ScoreboardPlayerDto { Name = "Player 2" },
-            Meta = new ScoreboardMetaDto { Title = "Tournament", FightRule = "Grand Finals" },
+            Meta = new ScoreboardMeta { Title = "Tournament", FightRule = "Grand Finals" },
             Colors = new ScoreboardColorsDto(),
             IsVisible = true,
             AnimationDuration = 800,
@@ -318,7 +319,7 @@ public class ScoreboardService(
                 Flag = player2?.Flag ?? "",
                 Final = player2?.Final ?? "none",
             },
-            Meta = new ScoreboardMetaDto { Title = state.Title, FightRule = state.FightRule },
+            Meta = new ScoreboardMeta { Title = state.Title, FightRule = state.FightRule },
             Colors = new ScoreboardColorsDto
             {
                 MainColor = state.MainColor,
