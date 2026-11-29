@@ -14,6 +14,8 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Twitch.Rest;
+using MARS.Shared.Kernel;
+using MARS.SoundRequest.Models;
 using MARS.WaifuGacha.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
