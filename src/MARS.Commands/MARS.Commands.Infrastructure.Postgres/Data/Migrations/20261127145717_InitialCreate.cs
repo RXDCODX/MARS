@@ -83,11 +83,7 @@ public partial class InitialCreate : Migration
                     maxLength: 128,
                     nullable: true
                 ),
-                RowVersion = table.Column<byte[]>(
-                    type: "bytea",
-                    rowVersion: true,
-                    nullable: false
-                ),
+                RowVersion = table.Column<byte[]>(type: "bytea", rowVersion: true, nullable: false),
             },
             constraints: table =>
             {
@@ -127,11 +123,7 @@ public partial class InitialCreate : Migration
                     maxLength: 2048,
                     nullable: true
                 ),
-                RowVersion = table.Column<byte[]>(
-                    type: "bytea",
-                    rowVersion: true,
-                    nullable: false
-                ),
+                RowVersion = table.Column<byte[]>(type: "bytea", rowVersion: true, nullable: false),
             },
             constraints: table =>
             {
