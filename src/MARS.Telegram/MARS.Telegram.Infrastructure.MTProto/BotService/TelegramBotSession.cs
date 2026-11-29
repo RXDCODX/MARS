@@ -53,13 +53,12 @@ public sealed class TelegramBotSession(
     private WTelegramClient? _client;
     private global::WTelegram.UpdateManager? _updateManager;
     private ITelegramBotConnection? _connection;
-    private TelegramBotSessionSnapshot _snapshot = new();
     private IReadOnlyDictionary<long, int> _readState = new Dictionary<long, int>();
     private readonly Lock _stateSaveLock = new();
     private DateTimeOffset _lastStateSave = DateTimeOffset.MinValue;
 
     /// <inheritdoc />
-    public TelegramBotSessionSnapshot? Snapshot => _snapshot;
+    public TelegramBotSessionSnapshot? Snapshot { get; private set; } = new();
 
     /// <inheritdoc />
     public async Task<ITelegramBotConnection> GetAsync(CancellationToken cancellationToken)
@@ -84,7 +83,7 @@ public sealed class TelegramBotSession(
             {
                 var error =
                     "Бот не настроен: задайте Telegram__BotToken (или TELEGRAM_BOT_TOKEN в файле окружения).";
-                _snapshot = new TelegramBotSessionSnapshot
+                Snapshot = new TelegramBotSessionSnapshot
                 {
                     IsConnected = false,
                     ErrorMessage = error,
@@ -136,7 +135,7 @@ public sealed class TelegramBotSession(
                 _connection = new WTelegramBotConnection(_client);
 
                 var user = _client.User;
-                _snapshot = new TelegramBotSessionSnapshot
+                Snapshot = new TelegramBotSessionSnapshot
                 {
                     IsConnected = user is not null,
                     BotUserId = user?.ID,
@@ -152,7 +151,7 @@ public sealed class TelegramBotSession(
             }
             catch (Exception e)
             {
-                _snapshot = new TelegramBotSessionSnapshot
+                Snapshot = new TelegramBotSessionSnapshot
                 {
                     IsConnected = false,
                     ErrorMessage = e.Message,

@@ -86,6 +86,8 @@ public sealed class MikuMondayHandler(
             try
             {
                 var fullUser = await grpcClient.Twitch.GetFullUserByIdAsync(user.TwitchId, ct);
+                chatColor ??= fullUser?.ChatColor;
+                profileImageUrl ??= fullUser?.ProfileImageUrl;
             }
             catch (RpcException)
             {
@@ -97,7 +99,7 @@ public sealed class MikuMondayHandler(
             user,
             async () =>
             {
-                MikuMondayResult? result = null;
+                MARS.Shared.Contracts.Clients.MikuMondayResult? result = null;
                 try
                 {
                     result = await grpcClient.WaifuGacha.PickMikuMondayTrackAsync(
@@ -163,12 +165,12 @@ public sealed class MikuMondayHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (payload is not MikuMondayAlertCommandPayload(var s, var displayName1, var isStreamer))
+        if (payload is not MikuMondayAlertCommandPayload(var twitchId, var displayName1, var isStreamer))
         {
             return "Неверный тип параметров для Miku Monday.";
         }
 
-        var twitchId = (s ?? string.Empty).Trim();
+        twitchId = (twitchId).Trim();
         if (string.IsNullOrWhiteSpace(twitchId))
         {
             return "Не удалось определить Twitch ID пользователя.";
@@ -198,13 +200,16 @@ public sealed class MikuMondayHandler(
             return result?.Error ?? "Не удалось выполнить Miku Monday.";
         }
 
-        var twitchUser = await grpcClient.Twitch.GetFullUserByLoginAsync(displayName, cancellationToken);
-
         await hubContext.Clients.All.MikuMonday(
             new MikuMondayEvent
             {
                 Id = Guid.NewGuid(),
-                TwitchUser = twitchUser,
+                TwitchUser = new TwitchUser
+                {
+                    TwitchId = twitchId,
+                    UserLogin = displayName,
+                    DisplayName = displayName,
+                },
                 SelectedTrack = new MARS.Shared.Contracts.Models.MikuTrackDto
                 {
                     Id = result.Track.Id,
@@ -214,17 +219,19 @@ public sealed class MikuMondayHandler(
                     Url = result.Track.Url,
                     ThumbnailUrl = result.Track.ThumbnailUrl,
                 },
-                AvailableTracks = result
-                    .AvailableTracks.Select(t => new MARS.Shared.Contracts.Models.MikuTrackDto
-                    {
-                        Id = t.Id,
-                        Number = t.Number,
-                        Artist = t.Artist,
-                        Title = t.Title,
-                        Url = t.Url,
-                        ThumbnailUrl = t.ThumbnailUrl,
-                    })
-                    .ToList(),
+                AvailableTracks =
+                [
+                    .. result
+                        .AvailableTracks.Select(t => new MARS.Shared.Contracts.Models.MikuTrackDto
+                        {
+                            Id = t.Id,
+                            Number = t.Number,
+                            Artist = t.Artist,
+                            Title = t.Title,
+                            Url = t.Url,
+                            ThumbnailUrl = t.ThumbnailUrl,
+                        })
+                ],
                 SkipAvailableTracksUpdate = isStreamer,
             }
         );
