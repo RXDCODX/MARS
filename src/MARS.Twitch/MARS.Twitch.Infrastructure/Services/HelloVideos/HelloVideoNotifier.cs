@@ -67,7 +67,7 @@ public class HelloVideoNotifier(
             UserId = alert.TwitchId,
             BroadcasterUserId = string.Empty,
             UserInput = alert.Message,
-            User = new MARS.Shared.Kernel.TwitchUser
+            User = new MARS.Twitch.Models.TwitchUserDto
             {
                 TwitchId = alert.TwitchId,
                 UserLogin = alert.DisplayName,

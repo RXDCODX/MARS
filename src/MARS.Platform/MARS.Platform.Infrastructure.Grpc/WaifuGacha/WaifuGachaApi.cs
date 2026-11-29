@@ -635,18 +635,6 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                     ? proto.LastWeddingCongratulatedMonths
                     : null,
                 IsAutoHelloEnabled = proto.IsAutoHelloEnabled,
-                TwitchUser = proto.TwitchUser is null
-                    ? null
-                    : new MARS.Shared.Kernel.TwitchUser
-                    {
-                        TwitchId = proto.TwitchUser.TwitchId,
-                        UserLogin = proto.TwitchUser.UserLogin,
-                        DisplayName = proto.TwitchUser.DisplayName,
-                        ProfileImageUrl = proto.TwitchUser.ProfileImageUrl,
-                        ChatColor = proto.TwitchUser.ChatColor,
-                        IsModerator = proto.TwitchUser.IsModerator,
-                        IsVip = proto.TwitchUser.IsVip,
-                    },
             };
 
     private static DomainWaifu.Waifu? ToModel(

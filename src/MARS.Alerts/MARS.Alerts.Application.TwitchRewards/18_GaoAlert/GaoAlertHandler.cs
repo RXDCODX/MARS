@@ -13,7 +13,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Twitch.Rest;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -85,7 +85,7 @@ public class GaoAlertHandler(
                 var restUser = await grpcClient.Twitch.GetFullUserByLoginAsync(normalized, ct);
                 if (restUser is not null)
                 {
-                    var twitchUser = new TwitchUser
+                    var twitchUser = new TwitchUserDto
                     {
                         TwitchId = restUser.TwitchId,
                         UserLogin = restUser.UserLogin,
@@ -128,7 +128,7 @@ public class GaoAlertHandler(
                     new GaoAlertEvent
                     {
                         Id = dto.Id,
-                        TwitchUser = dto.TwitchUser as TwitchUser,
+                        TwitchUser = dto.TwitchUser as TwitchUserDto,
                         IsJustText = dto.IsJustText,
                         JustText = dto.JustText,
                     }

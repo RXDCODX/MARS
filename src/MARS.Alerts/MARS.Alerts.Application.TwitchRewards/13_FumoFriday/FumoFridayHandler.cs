@@ -11,7 +11,7 @@ using MARS.Alerts.Presentation.Overlay.Hubs;
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -64,7 +64,7 @@ public class FumoFridayHandler(
             displayName = twitchId;
         }
 
-        var twitchUser = new MARS.Shared.Kernel.TwitchUser
+        var twitchUser = new MARS.Twitch.Models.TwitchUserDto
         {
             TwitchId = twitchId,
             UserLogin = displayName,

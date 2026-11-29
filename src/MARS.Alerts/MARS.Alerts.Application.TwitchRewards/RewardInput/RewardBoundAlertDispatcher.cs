@@ -13,7 +13,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 
@@ -50,7 +50,7 @@ public sealed class RewardBoundAlertDispatcher(
 
     public async Task DispatchRewardInputAsync(
         ChatEventMessageEvent chatEventMessage,
-        TwitchUser user,
+        TwitchUserDto user,
         CancellationToken cancellationToken
     )
     {
@@ -69,7 +69,7 @@ public sealed class RewardBoundAlertDispatcher(
 
     public async Task DispatchRedemptionAsync(
         RewardRedeemedEvent rewardEvent,
-        TwitchUser user,
+        TwitchUserDto user,
         CancellationToken cancellationToken
     )
     {
@@ -117,7 +117,7 @@ public sealed class RewardBoundAlertDispatcher(
 
     private async Task ShowAsync(
         List<MediaInfo> alerts,
-        TwitchUser user,
+        TwitchUserDto user,
         string message,
         bool withRickRoll
     )

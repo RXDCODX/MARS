@@ -12,7 +12,7 @@ using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -62,7 +62,7 @@ public sealed class MikuMondayHandler(
     {
         var user =
             rewardEvent.User
-            ?? new TwitchUser
+            ?? new TwitchUserDto
             {
                 TwitchId = rewardEvent.UserId,
                 UserLogin = rewardEvent.UserName,
@@ -190,7 +190,7 @@ public sealed class MikuMondayHandler(
             new MikuMondayEvent
             {
                 Id = Guid.NewGuid(),
-                TwitchUser = new TwitchUser
+                TwitchUser = new TwitchUserDto
                 {
                     TwitchId = twitchId,
                     UserLogin = displayName,

@@ -10,7 +10,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 
@@ -61,7 +61,7 @@ public sealed class TriggerWordAlertDispatcher(
         var shuffled = matched.ToArray();
         Random.Shared.Shuffle(shuffled);
 
-        var user = new TwitchUser
+        var user = new TwitchUserDto
         {
             TwitchId = chatEventMessage.UserId,
             UserLogin = chatEventMessage.UserName,

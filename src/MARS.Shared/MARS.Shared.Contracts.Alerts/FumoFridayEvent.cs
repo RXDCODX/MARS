@@ -2,9 +2,9 @@ using MARS.Shared.Contracts.Models;
 
 namespace MARS.Shared.Contracts.Alerts;
 
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 public class FumoFridayEvent : OverlayEventAbstract
 {
-    public TwitchUser? User { get; set; }
+    public TwitchUserDto? User { get; set; }
 }

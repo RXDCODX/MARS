@@ -513,26 +513,6 @@ public sealed class WaifuGachaGrpcService(
         }
 
         var r = result.Result!;
-        if (r.Host is not null && r.Host.TwitchUser is null)
-        {
-            var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(
-                r.Host.TwitchId,
-                context.CancellationToken
-            );
-            if (restUser is not null)
-            {
-                r.Host.TwitchUser = new MARS.Shared.Kernel.TwitchUser
-                {
-                    TwitchId = restUser.TwitchId,
-                    UserLogin = restUser.UserLogin,
-                    DisplayName = restUser.DisplayName,
-                    ProfileImageUrl = restUser.ProfileImageUrl,
-                    ChatColor = restUser.ChatColor,
-                    IsModerator = restUser.IsModerator,
-                    IsVip = restUser.IsVip,
-                };
-            }
-        }
 
         if (r.Host is not null && !string.IsNullOrWhiteSpace(r.Host.TwitchId))
         {
@@ -612,26 +592,6 @@ public sealed class WaifuGachaGrpcService(
         }
 
         var r = result.Result!;
-        if (r.Host is not null && r.Host.TwitchUser is null)
-        {
-            var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(
-                r.Host.TwitchId,
-                context.CancellationToken
-            );
-            if (restUser is not null)
-            {
-                r.Host.TwitchUser = new MARS.Shared.Kernel.TwitchUser
-                {
-                    TwitchId = restUser.TwitchId,
-                    UserLogin = restUser.UserLogin,
-                    DisplayName = restUser.DisplayName,
-                    ProfileImageUrl = restUser.ProfileImageUrl,
-                    ChatColor = restUser.ChatColor,
-                    IsModerator = restUser.IsModerator,
-                    IsVip = restUser.IsVip,
-                };
-            }
-        }
 
         return new WaifuRollResult
         {
@@ -731,26 +691,6 @@ public sealed class WaifuGachaGrpcService(
         }
 
         var r = result.Result;
-        if (r.Host is not null && r.Host.TwitchUser is null)
-        {
-            var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(
-                r.Host.TwitchId,
-                context.CancellationToken
-            );
-            if (restUser is not null)
-            {
-                r.Host.TwitchUser = new MARS.Shared.Kernel.TwitchUser
-                {
-                    TwitchId = restUser.TwitchId,
-                    UserLogin = restUser.UserLogin,
-                    DisplayName = restUser.DisplayName,
-                    ProfileImageUrl = restUser.ProfileImageUrl,
-                    ChatColor = restUser.ChatColor,
-                    IsModerator = restUser.IsModerator,
-                    IsVip = restUser.IsVip,
-                };
-            }
-        }
 
         return new ProtoMergeWaifuResult
         {
@@ -873,18 +813,7 @@ public sealed class WaifuGachaGrpcService(
                     },
                 LastWeddingCongratulatedMonths = source.LastWeddingCongratulatedMonths ?? 0,
                 HasLastWeddingCongratulatedMonths = source.LastWeddingCongratulatedMonths.HasValue,
-                TwitchUser = source.TwitchUser is null
-                    ? null
-                    : new ProtoTwitchUser
-                    {
-                        TwitchId = source.TwitchUser.TwitchId,
-                        UserLogin = source.TwitchUser.UserLogin,
-                        DisplayName = source.TwitchUser.DisplayName,
-                        ProfileImageUrl = source.TwitchUser.ProfileImageUrl ?? string.Empty,
-                        ChatColor = source.TwitchUser.ChatColor ?? string.Empty,
-                        IsModerator = source.TwitchUser.IsModerator,
-                        IsVip = source.TwitchUser.IsVip,
-                    },
+                TwitchUser = null,
             };
 
     private static ProtoWaifu? ToProto(DomainWaifu? source) =>

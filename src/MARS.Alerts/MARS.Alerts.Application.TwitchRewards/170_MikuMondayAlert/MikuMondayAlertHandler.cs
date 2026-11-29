@@ -15,7 +15,7 @@ using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -72,7 +72,7 @@ public sealed class MikuMondayAlertHandler(
     {
         var user =
             rewardEvent.User
-            ?? new TwitchUser
+            ?? new TwitchUserDto
             {
                 TwitchId = rewardEvent.UserId,
                 UserLogin = rewardEvent.UserName,
@@ -167,7 +167,7 @@ public sealed class MikuMondayAlertHandler(
         }
     }
 
-    private async Task PlayAlertAsync(TwitchUser user, CancellationToken ct)
+    private async Task PlayAlertAsync(TwitchUserDto user, CancellationToken ct)
     {
         MediaInfo? media = null;
         try

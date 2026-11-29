@@ -12,7 +12,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -174,7 +174,7 @@ public class RandomSoundHandlerTests
             Cost = cost,
             UserId = "123456789",
             UserName = userName,
-            User = new TwitchUser
+            User = new TwitchUserDto
             {
                 TwitchId = "123456789",
                 UserLogin = userName.ToLowerInvariant(),

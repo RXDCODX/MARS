@@ -2,7 +2,7 @@ using MARS.Alerts.Application.TwitchRewards.RewardInput;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 namespace MARS.Alerts.Application.TwitchRewards.RewardInput;
 
@@ -23,7 +23,7 @@ public sealed class RewardInputMessageListener(RewardBoundAlertDispatcher dispat
         await dispatcher.DispatchRewardInputAsync(message.Message, ToUser(message.Message), ct);
     }
 
-    private static TwitchUser ToUser(ChatEventMessageEvent chatEventMessage) =>
+    private static TwitchUserDto ToUser(ChatEventMessageEvent chatEventMessage) =>
         new()
         {
             TwitchId = chatEventMessage.UserId,

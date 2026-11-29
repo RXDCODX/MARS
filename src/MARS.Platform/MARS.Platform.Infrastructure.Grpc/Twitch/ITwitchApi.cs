@@ -1,23 +1,23 @@
 using System.Diagnostics.CodeAnalysis;
 using MARS.Shared.Contracts.Twitch.Control;
-using MARS.Shared.Contracts.Twitch.Rest;
+using MARS.Twitch.Models;
 using DomainTwitch = MARS.Shared.Contracts.Clients;
 
 namespace MARS.Platform.Infrastructure.Grpc.Twitch;
 
 public interface ITwitchApi
 {
-    Task<TwitchUserRestModel?> GetFullUserByLoginAsync(
+    Task<TwitchUserDto?> GetFullUserByLoginAsync(
         string login,
         CancellationToken cancellationToken = default
     );
 
-    Task<TwitchUserRestModel?> GetFullUserByIdAsync(
+    Task<TwitchUserDto?> GetFullUserByIdAsync(
         string twitchId,
         CancellationToken cancellationToken = default
     );
 
-    Task<TwitchUserRestModel?> EnsureUserByLoginAsync(
+    Task<TwitchUserDto?> EnsureUserByLoginAsync(
         string login,
         CancellationToken cancellationToken = default
     );
