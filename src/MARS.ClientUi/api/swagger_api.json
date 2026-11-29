@@ -7580,6 +7580,35 @@
           }
         }
       }
+    },
+    "/api/TwitchUsers/streamer": {
+      "get": {
+        "tags": [
+          "TwitchUsers"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MARS_Shared_Kernel_OperationResult`1[[MARS_Twitch_Domain_Entities_TwitchUserDto, MARS_Twitch_Domain, Version=1_0_0_0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MARS_Shared_Kernel_OperationResult`1[[MARS_Twitch_Domain_Entities_TwitchUserDto, MARS_Twitch_Domain, Version=1_0_0_0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MARS_Shared_Kernel_OperationResult`1[[MARS_Twitch_Domain_Entities_TwitchUserDto, MARS_Twitch_Domain, Version=1_0_0_0, Culture=neutral, PublicKeyToken=null]]"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9020,29 +9049,6 @@
               "$ref": "#/components/schemas/TwitchUserDto"
             },
             "nullable": true
-          },
-          "errorMessage": {
-            "type": "string",
-            "nullable": true
-          },
-          "statusCode": {
-            "$ref": "#/components/schemas/HttpStatusCode"
-          }
-        },
-        "additionalProperties": false
-      },
-      "TwitchUserDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean"
-          },
-          "result": {
-            "$ref": "#/components/schemas/TwitchUserDto"
           },
           "errorMessage": {
             "type": "string",
@@ -13860,6 +13866,29 @@
           "payloadJson": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "MARS_Shared_Kernel_OperationResult`1[[MARS_Twitch_Domain_Entities_TwitchUserDto, MARS_Twitch_Domain, Version=1_0_0_0, Culture=neutral, PublicKeyToken=null]]": {
+        "required": [
+          "statusCode",
+          "success"
+        ],
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "result": {
+            "$ref": "#/components/schemas/TwitchUserDto"
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusCode": {
+            "$ref": "#/components/schemas/HttpStatusCode"
           }
         },
         "additionalProperties": false
