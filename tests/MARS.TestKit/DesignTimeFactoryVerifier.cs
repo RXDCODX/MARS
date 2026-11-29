@@ -62,12 +62,16 @@ public static class DesignTimeFactoryVerifier
         return failures;
     }
 
-    private static string? CheckFileScopedMigrationsGenerator(Assembly assembly, string assemblyName)
+    private static string? CheckFileScopedMigrationsGenerator(
+        Assembly assembly,
+        string assemblyName
+    )
     {
         var expectedReference =
             $"{typeof(FileScopedMigrationsDesignTimeServices).FullName}, {assembly.GetName().Name}";
         if (
-            !assembly.GetCustomAttributes<DesignTimeServicesReferenceAttribute>()
+            !assembly
+                .GetCustomAttributes<DesignTimeServicesReferenceAttribute>()
                 .Any(attribute => attribute.TypeName == expectedReference)
         )
         {
@@ -84,7 +88,10 @@ public static class DesignTimeFactoryVerifier
 
         try
         {
-            if (Activator.CreateInstance(designTimeServicesType) is not IDesignTimeServices designTimeServices)
+            if (
+                Activator.CreateInstance(designTimeServicesType)
+                is not IDesignTimeServices designTimeServices
+            )
             {
                 return $"{assemblyName}: не удалось создать file-scoped design-time services.";
             }
@@ -140,8 +147,9 @@ public static class DesignTimeFactoryVerifier
             ]
         );
 
-        return FileScopedCSharpMigrationsGenerator.ToFileScopedNamespace(blockScopedCode)
-                == fileScopedCode
+        return
+            FileScopedCSharpMigrationsGenerator.ToFileScopedNamespace(blockScopedCode)
+            == fileScopedCode
             ? null
             : $"{assemblyName}: block-scoped namespace не преобразуется в file-scoped.";
     }
