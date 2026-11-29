@@ -40,7 +40,7 @@
     <Project Path="src/MARS.Commands/MARS.Commands.Infrastructure.Postgres/MARS.Commands.Infrastructure.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Discord/">
-    <Project Path="src/MARS.Discord/MARS.Discord.Api/MARS.Discord.Api.csproj" />
+    <Project Path="src/MARS.Discord/MARS.Discord.Api/MARS.Discord.Api.csproj" />\n    <Project Path="src/MARS.Discord/MARS.Discord.Models/MARS.Discord.Models.csproj" />
     <Project Path="src/MARS.Discord/MARS.Discord.Application/MARS.Discord.Application.csproj" />
     <Project Path="src/MARS.Discord/MARS.Discord.Host/MARS.Discord.Host.csproj" />
     <Project Path="src/MARS.Discord/MARS.Discord.Infrastructure/MARS.Discord.Infrastructure.csproj" />

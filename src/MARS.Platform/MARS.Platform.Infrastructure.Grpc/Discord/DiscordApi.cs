@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Net.ClientFactory;
+using MARS.Discord.Models;
 using ProtoDiscord = MARS.Shared.Contracts.Discord.Control;
 
 namespace MARS.Platform.Infrastructure.Grpc.Discord;

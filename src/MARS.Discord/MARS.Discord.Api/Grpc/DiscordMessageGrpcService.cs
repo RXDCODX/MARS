@@ -21,7 +21,7 @@ public sealed class DiscordMessageGrpcService(
     private const long MaxArtifactBytes = 19L * 1024 * 1024;
 
     public override async Task<Google.Protobuf.WellKnownTypes.Empty> SendMessage(
-        DiscordMessageSendRequest request,
+        ProtoDiscord.DiscordMessageSendRequest request,
         ServerCallContext context
     )
     {
