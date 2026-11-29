@@ -1,6 +1,7 @@
 using MARS.Shikimori.Domain.Entities;
 using MARS.Shikimori.Infrastructure.Data;
 using MARS.Shikimori.Infrastructure.Persistence;
+using MARS.Shikimori.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -28,7 +29,7 @@ public class ShikimoriCatalogTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private static MARS.Shared.Contracts.Clients.ShikimoriCharacterRef Character(
+    private static MARS.Shikimori.Models.ShikimoriCharacterRef Character(
         string animeTitle = "Название аниме",
         string mangaTitle = "Название манги"
     ) =>
@@ -112,7 +113,7 @@ public class ShikimoriCatalogTests : IDisposable
 
         await _catalog.RecordPickAsync(
             "anime",
-            new MARS.Shared.Contracts.Clients.ShikimoriTitleRef(
+            new MARS.Shikimori.Models.ShikimoriTitleRef(
                 1,
                 "Name",
                 "Имя",
@@ -123,7 +124,7 @@ public class ShikimoriCatalogTests : IDisposable
         );
         await _catalog.RecordPickAsync(
             "manga",
-            new MARS.Shared.Contracts.Clients.ShikimoriTitleRef(
+            new MARS.Shikimori.Models.ShikimoriTitleRef(
                 2,
                 "Name2",
                 "Имя2",

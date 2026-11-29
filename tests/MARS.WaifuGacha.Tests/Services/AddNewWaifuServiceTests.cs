@@ -6,6 +6,7 @@ using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.Shared.Kernel.Observability;
+using MARS.Shikimori.Models;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.Extensions.Logging.Abstractions;

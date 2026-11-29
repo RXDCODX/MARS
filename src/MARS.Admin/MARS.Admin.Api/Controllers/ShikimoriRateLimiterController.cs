@@ -1,7 +1,7 @@
 using MARS.Admin.Api.Contracts;
 using MARS.Admin.Application.Services;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
-using MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

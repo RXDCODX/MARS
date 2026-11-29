@@ -19,4 +19,7 @@
     <ProjectReference Include="../../MARS.Platform/MARS.Platform.Infrastructure.Development/MARS.Platform.Infrastructure.Development.csproj" />
     <ProjectReference Include="../../MARS.Platform/MARS.Platform.Infrastructure.Hosting/MARS.Platform.Infrastructure.Hosting.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj" />
+  </ItemGroup>
 </Project>

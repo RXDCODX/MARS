@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
+
+namespace MARS.Shikimori.Models;
 
 /// <summary>
 /// Состояние рейт-лимитера Shikimori: сколько запросов доступно и когда

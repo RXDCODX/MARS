@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
+
+namespace MARS.Shikimori.Models;
 
 /// <summary>
 /// Персонаж Shikimori в виде, в каком его возвращает новый сервис

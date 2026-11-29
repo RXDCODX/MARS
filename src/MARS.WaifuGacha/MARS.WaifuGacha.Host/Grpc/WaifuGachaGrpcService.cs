@@ -3,6 +3,7 @@ using Grpc.Core;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.WaifuGacha.Control;
+using MARS.Shikimori.Models;
 using MARS.WaifuGacha.Application.Models;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
@@ -918,9 +919,7 @@ public sealed class WaifuGachaGrpcService(
             ThumbnailUrl = source.ThumbnailUrl ?? string.Empty,
         };
 
-    private static ProtoShikimoriTitleRef ToProto(
-        MARS.Shared.Contracts.Clients.ShikimoriTitleRef source
-    ) =>
+    private static ProtoShikimoriTitleRef ToProto(MARS.Shikimori.Models.ShikimoriTitleRef source) =>
         new()
         {
             Id = source.Id,

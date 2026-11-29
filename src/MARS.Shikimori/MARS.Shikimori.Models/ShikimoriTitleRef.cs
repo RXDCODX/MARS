@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
+
+namespace MARS.Shikimori.Models;
 
 /// <summary>
 /// Ссылка на произведение на Shikimori в том виде, в каком его показывает

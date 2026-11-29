@@ -1,6 +1,6 @@
 using MARS.Admin.Application.Services;
 using MARS.Platform.Infrastructure.Grpc;
-using MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
 
 namespace MARS.Admin.Infrastructure.Shikimori;
 

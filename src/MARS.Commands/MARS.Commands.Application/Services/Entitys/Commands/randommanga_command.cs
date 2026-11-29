@@ -2,6 +2,7 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shikimori.Models;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -24,7 +25,7 @@ public class RandomMangaCommand(IMarsGrpcClient grpcClient) : BaseCommand
         CancellationToken cancellationToken = default
     )
     {
-        MARS.Shared.Contracts.Clients.ShikimoriTitleRef? manga;
+        MARS.Shikimori.Models.ShikimoriTitleRef? manga;
         try
         {
             manga = await grpcClient.WaifuGacha.GetRandomMangaAsync(cancellationToken);

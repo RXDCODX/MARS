@@ -22,5 +22,6 @@
     <ProjectReference Include="../../MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj" />
     <ProjectReference Include="../../MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj" />
     <ProjectReference Include="../../MARS.Discord/MARS.Discord.Models/MARS.Discord.Models.csproj" />
+    <ProjectReference Include="../../MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj" />
   </ItemGroup>
 </Project>

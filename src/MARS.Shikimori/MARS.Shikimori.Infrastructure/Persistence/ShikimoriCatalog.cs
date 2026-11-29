@@ -1,7 +1,7 @@
-using MARS.Shared.Contracts.Clients;
 using MARS.Shikimori.Application.Ports;
 using MARS.Shikimori.Domain.Entities;
 using MARS.Shikimori.Infrastructure.Data;
+using MARS.Shikimori.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

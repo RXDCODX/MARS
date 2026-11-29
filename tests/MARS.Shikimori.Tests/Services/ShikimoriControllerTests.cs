@@ -1,4 +1,3 @@
-using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Shikimori.Application.Configuration;
@@ -11,6 +10,7 @@ using MARS.Shikimori.Infrastructure.Clients;
 using MARS.Shikimori.Infrastructure.Data;
 using MARS.Shikimori.Infrastructure.Persistence;
 using MARS.Shikimori.Infrastructure.RateLimiting;
+using MARS.Shikimori.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
