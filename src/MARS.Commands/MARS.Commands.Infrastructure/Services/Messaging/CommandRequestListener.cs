@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
 using MARS.Commands.Application.Services;
+using MARS.Commands.Models;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
@@ -142,6 +143,7 @@ public sealed class CommandRequestListener(
                 durableParameters["isBroadcaster"] = message.IsBroadcaster;
 
                 using var scope = scopeFactory.CreateScope();
+
                 var ledger = scope.ServiceProvider.GetRequiredService<ICommandExecutionLedger>();
                 var invocation = new CommandInvocation(
                     message.RequestId,

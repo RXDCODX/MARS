@@ -330,12 +330,12 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 
                     if (changedPaths.Length > 0)
                     {
-                        Commands.Stage(stagingRepository, changedPaths, stageOptions);
+                        LibGit2Sharp.Commands.Stage(stagingRepository, changedPaths, stageOptions);
                     }
                 }
                 else
                 {
-                    Commands.Stage(stagingRepository, resolved.Paths, stageOptions);
+                    LibGit2Sharp.Commands.Stage(stagingRepository, resolved.Paths, stageOptions);
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();

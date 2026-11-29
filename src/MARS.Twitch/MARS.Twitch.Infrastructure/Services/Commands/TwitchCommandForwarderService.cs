@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using Wolverine;
+using MARS.Commands.Models;
 
 namespace MARS.Twitch.Infrastructure.Services.Commands;
 

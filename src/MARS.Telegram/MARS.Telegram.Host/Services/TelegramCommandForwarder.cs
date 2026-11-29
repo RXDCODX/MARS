@@ -7,6 +7,7 @@ using MARS.Telegram.Infrastructure.MTProto.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Wolverine;
+using MARS.Commands.Models;
 
 namespace MARS.Telegram.Host.Services;
 

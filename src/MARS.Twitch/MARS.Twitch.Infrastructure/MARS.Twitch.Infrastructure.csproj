@@ -56,4 +56,7 @@
   <ItemGroup>
     <ProjectReference Include="../../MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj" />
+  </ItemGroup>
 </Project>

@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Wolverine;
 using ServerDiscordConfiguration = MARS.Discord.Application.Configuration.DiscordConfiguration;
+using MARS.Commands.Models;
 
 namespace MARS.Discord.Infrastructure.Services.CommandForwarder;
 

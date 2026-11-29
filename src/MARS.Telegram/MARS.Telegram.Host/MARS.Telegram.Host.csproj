@@ -18,4 +18,7 @@
     <ProjectReference Include="../MARS.Telegram.Infrastructure.MTProto/MARS.Telegram.Infrastructure.MTProto.csproj" />
     <ProjectReference Include="../MARS.Telegram.Infrastructure.GooglePhotos/MARS.Telegram.Infrastructure.GooglePhotos.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj" />
+  </ItemGroup>
 </Project>
