@@ -92,6 +92,13 @@
     <PackageVersion Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Маппинг">
+    <!-- Mapster: MIT, без лицензионных ограничений AutoMapper 15+. Runtime-mapping
+         с строгой конфигурацией; source-generation (Mapster.Tool) не используется. -->
+    <PackageVersion Include="Mapster" Version="10.0.14" />
+    <PackageVersion Include="Mapster.DependencyInjection" Version="10.0.14" />
+  </ItemGroup>
+
   <ItemGroup Label="gRPC">
     <!-- Явные пакеты вместо метапакета Grpc.AspNetCore: старый метапакет
          конфликтовал с Microsoft.Extensions.Http.Resilience. -->
