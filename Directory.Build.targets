@@ -1,5 +1,20 @@
 <Project>
   <PropertyGroup Condition="'$(OS)' == 'Unix'">
-    <IntermediateOutputPath>$(IntermediateOutputPath.Replace('\', '/'))</IntermediateOutputPath>
+    <IntermediateOutputPath>$(IntermediateOutputPath.Replace('\\', '/'))</IntermediateOutputPath>
   </PropertyGroup>
+
+  <!-- EF Core 10 generates block-scoped namespaces. Include the same design-time
+       services in every project that references EFCore.Design, including test
+       helpers, so migrations, metadata and snapshots use file-scoped namespaces. -->
+  <ItemGroup
+    Condition="'@(PackageReference->WithMetadataValue('Identity', 'Microsoft.EntityFrameworkCore.Design'))' != ''"
+  >
+    <Compile
+      Include="$(MSBuildThisFileDirectory)build/efcore/FileScopedMigrationsDesignTimeServices.cs"
+      Link="Data/DesignTime/FileScopedMigrationsDesignTimeServices.cs"
+    />
+    <AssemblyAttribute Include="Microsoft.EntityFrameworkCore.Design.DesignTimeServicesReferenceAttribute">
+      <_Parameter1>MARS.Build.EfCoreDesignTime.FileScopedMigrationsDesignTimeServices, $(AssemblyName)</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>
