@@ -15,6 +15,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Mapster в тестовом ките: только для ContractMappingVerifier, чтобы
+         проверять полноту и фактическое преобразование контрактов без
+         ручных мапперов. В production-проектах Domain/Application/Models
+         Mapster не используется. -->
+    <PackageReference Include="Mapster" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Обход фабрик контекста для scaffold-миграций. Версии те же, что в
          Directory.Packages.props, новых записей не появляется. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
@@ -25,6 +33,12 @@
     <!-- Общая платформа ASP.NET Core: нужна только чтобы тестовые проекты и киты
          собирались с теми же Microsoft.Extensions.*, что и сервисы. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shared.Kernel нужен для MarsContractMapping/MarsContractIgnore и других
+         общих контрактных примитивов. -->
+    <ProjectReference Include="..\..\src\MARS.Shared\MARS.Shared.Kernel\MARS.Shared.Kernel.csproj" />
   </ItemGroup>
 
   <ItemGroup>
