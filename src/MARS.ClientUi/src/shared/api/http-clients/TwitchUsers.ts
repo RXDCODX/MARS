@@ -121,4 +121,11 @@ export class TwitchUsers<
       format: "json",
       ...params,
     });
+  twitchUsersStreamerList = (params: RequestParams = {}) =>
+    this.request<OperationResult<TwitchUserDto>, any>({
+      path: `/api/TwitchUsers/streamer`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
 }
