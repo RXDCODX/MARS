@@ -135,6 +135,16 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
                     existing.ProfileImageUrl =
                         twitchUser.ProfileImageUrl ?? existing.ProfileImageUrl;
                     existing.ChatColor = twitchUser.ChatColor ?? existing.ChatColor;
+                    if (
+                        string.IsNullOrWhiteSpace(existing.ChatColor)
+                        && _userInfoService is not null
+                    )
+                    {
+                        existing.ChatColor = await _userInfoService.GetUserChatColorAsync(
+                            existing.TwitchId,
+                            cancellationToken
+                        );
+                    }
                     existing.IsModerator = twitchUser.IsModerator;
                     existing.IsVip = twitchUser.IsVip;
                     existing.LastUpdated = DateTime.Now;

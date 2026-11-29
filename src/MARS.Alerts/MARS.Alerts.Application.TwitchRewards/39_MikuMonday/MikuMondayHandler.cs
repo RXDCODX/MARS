@@ -79,6 +79,22 @@ public sealed class MikuMondayHandler(
             !string.IsNullOrWhiteSpace(rewardEvent.BroadcasterUserId)
             && rewardEvent.UserId == rewardEvent.BroadcasterUserId;
 
+        var chatColor = user.ChatColor;
+        var profileImageUrl = user.ProfileImageUrl;
+        if (string.IsNullOrWhiteSpace(chatColor) || string.IsNullOrWhiteSpace(profileImageUrl))
+        {
+            try
+            {
+                var fullUser = await grpcClient.Twitch.GetFullUserByIdAsync(user.TwitchId, ct);
+                chatColor ??= fullUser?.ChatColor;
+                profileImageUrl ??= fullUser?.ProfileImageUrl;
+            }
+            catch (RpcException)
+            {
+                // Keep the roll working even if Twitch user enrichment is unavailable.
+            }
+        }
+
         await rickRollerService.TryRickRollAsync(
             user,
             async () =>
@@ -195,6 +211,8 @@ public sealed class MikuMondayHandler(
                     TwitchId = twitchId,
                     UserLogin = displayName,
                     DisplayName = displayName,
+                    ProfileImageUrl = profileImageUrl,
+                    ChatColor = chatColor,
                 },
                 SelectedTrack = new MARS.Shared.Contracts.Models.MikuTrackDto
                 {

@@ -444,6 +444,7 @@ function MikuMondayContent() {
         shouldSkipAvailableTracksUpdate={shouldSkipAvailableTracksUpdate}
         decrementAvailableTrack={decrementAvailableTrack}
         onComplete={handleRouletteComplete}
+        twitchUser={currentAlert.twitchUser}
       />
     );
   } else {

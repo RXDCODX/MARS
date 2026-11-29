@@ -111,7 +111,7 @@ export default function WaifuAddAlert({
               }}
             />
           )}
-          <span className="text-shadow block-text" style={{ color: "white" }}>
+          <span className="text-shadow block-text" style={{ color: message.color || message.waifuHusband?.twitchUser?.chatColor || "white" }}>
             <Textfit min={1} max={1500} forceSingleModeWidth>
               {message.displayName.toUpperCase()}
             </Textfit>
