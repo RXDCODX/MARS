@@ -78,29 +78,6 @@ services:
       DOTNET_ROLL_FORWARD: latestMajor
     command: ["sh", "-c", "dotnet build src/MARS.Gateway/MARS.Gateway.csproj -v:q --nologo && cd src/MARS.Gateway/bin/Debug/net10.0-windows && exec dotnet MARS.Gateway.dll --urls http://+:8080"]
 
-  # В dev nginx заменяется Vite. Страница и HMR WebSocket проходят через
-  # тот же Gateway origin, а VITE_HMR_CLIENT_PORT указывает опубликованный порт
-  # шлюза, чтобы браузер подключался к WebSocket через YARP.
-  client-ui:
-    build:
-      context: .
-      dockerfile: src/MARS.ClientUi/Dockerfile
-      target: dev
-    working_dir: /ui/ClientApp
-    volumes:
-      - ./src/MARS.ClientUi:/ui/ClientApp
-      - dev-client-ui-node-modules:/ui/ClientApp/node_modules
-    environment:
-      NODE_ENV: development
-      VITE_HMR_CLIENT_PORT: "${MARS_PORT_GATEWAY}"
-    command: ["sh", "-c", "corepack yarn install --immutable && exec corepack yarn dev --host 0.0.0.0 --port 80 --strictPort"]
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:80/"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 600s
-
   twitch-core:
     <<: *dev-defaults
     volumes:
@@ -1031,7 +1008,6 @@ volumes:
   dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-bin:
   dev-media-storage-MARS.Platform.Infrastructure.YouTube-obj:
   dev-media-storage-MARS.Platform.Infrastructure.YouTube-bin:
-  dev-client-ui-node-modules:
   nuget-packages:
   dev-gateway-obj:
   dev-gateway-bin:
