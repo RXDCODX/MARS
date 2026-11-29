@@ -63,7 +63,7 @@ export default function ResultStage({
 
   const hasCover = Boolean(track.thumbnailUrl);
   const highlightColor = "rgb(57, 197, 187)";
-  const userColor = twitchUser.chatColor ?? highlightColor;
+  const userColor = twitchUser.chatColor || highlightColor;
   const backgroundStyle = hasCover
     ? {
         backgroundImage: `url(${track.thumbnailUrl})`,
