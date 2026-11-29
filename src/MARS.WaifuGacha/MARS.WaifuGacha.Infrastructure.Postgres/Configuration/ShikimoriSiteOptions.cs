@@ -14,5 +14,5 @@ public class ShikimoriSiteOptions
 {
     public const string SectionName = "Shikimori";
 
-    public string ShikimoriSite { get; set; } = "https://shikimori.one";
+    public string ShikimoriSite { get; set; } = "https://shikimori.io";
 }

@@ -111,6 +111,8 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
             );
         }
 
+        uri = CanonicalizeShikimoriUri(uri);
+
         if (!AllowedExternalHosts.Contains(uri.Host))
         {
             throw new ImageProxyException(
@@ -129,6 +131,17 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
 
         await ValidateResolvedAddressesAsync(uri.Host, cancellationToken);
         return uri;
+    }
+
+    private static Uri CanonicalizeShikimoriUri(Uri uri)
+    {
+        if (!string.Equals(uri.Host, "shikimori.one", StringComparison.OrdinalIgnoreCase))
+        {
+            return uri;
+        }
+
+        var builder = new UriBuilder(uri) { Host = "shikimori.io" };
+        return builder.Uri;
     }
 
     private async Task ValidateResolvedAddressesAsync(
@@ -247,6 +260,8 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
                 var redirectUri = response.Headers.Location.IsAbsoluteUri
                     ? response.Headers.Location
                     : new Uri(currentUri, response.Headers.Location);
+
+                redirectUri = CanonicalizeShikimoriUri(redirectUri);
 
                 if (
                     !string.Equals(
