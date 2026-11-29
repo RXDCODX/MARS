@@ -1,4 +1,5 @@
-namespace MARS.Shared.Contracts.Models.Audio;
+using MARS.AudioController.Models;
+namespace MARS.AudioController.Models;
 
 /// <summary>
 /// Ответ на unmute микшера: сколько сессий было разблокировано.

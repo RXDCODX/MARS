@@ -15,4 +15,7 @@
     <ProjectReference Include="..\..\MARS.Shared\MARS.Shared.Contracts\MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="..\MARS.Platform.Infrastructure.Web.AspNetCore\MARS.Platform.Infrastructure.Web.AspNetCore.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.AudioController/MARS.AudioController.Models/MARS.AudioController.Models.csproj" />
+  </ItemGroup>
 </Project>

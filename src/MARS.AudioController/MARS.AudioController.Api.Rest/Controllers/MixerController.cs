@@ -1,10 +1,10 @@
 using MARS.AudioController.Application.Configuration;
 using MARS.AudioController.Application.Ports;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Models.Audio;
 using MARS.Shared.Kernel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using MARS.AudioController.Models;
 
 namespace MARS.AudioController.Api.Rest.Controllers;
 

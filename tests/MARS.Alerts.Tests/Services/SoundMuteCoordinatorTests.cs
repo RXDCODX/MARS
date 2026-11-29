@@ -9,10 +9,10 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.SoundRequest;
 using MARS.Platform.Infrastructure.Grpc.Tts;
 using MARS.Platform.Infrastructure.Http;
-using MARS.Shared.Contracts.Models.Audio;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
+using MARS.AudioController.Models;
 
 namespace MARS.Alerts.Tests.Services;
 

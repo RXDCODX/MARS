@@ -2,12 +2,12 @@ using MARS.AudioController.Api.Rest.Controllers;
 using MARS.AudioController.Application.Configuration;
 using MARS.AudioController.Application.Ports;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Models.Audio;
 using MARS.Shared.Kernel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using MARS.AudioController.Models;
 
 namespace MARS.AudioController.Tests.Controllers;
 

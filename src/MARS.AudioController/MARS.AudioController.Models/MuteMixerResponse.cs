@@ -1,6 +1,7 @@
 using System.Collections.Generic;
+using MARS.AudioController.Models;
 
-namespace MARS.Shared.Contracts.Models.Audio;
+namespace MARS.AudioController.Models;
 
 /// <summary>
 /// Ответ на mute микшера: сколько сессий было заглушено и какие именно.
