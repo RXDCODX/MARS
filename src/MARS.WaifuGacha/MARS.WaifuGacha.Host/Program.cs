@@ -61,13 +61,17 @@ public class Program
         builder.Services.AddSingleton<WaifuRollService>();
         builder.Services.AddScoped<WaifuPrizesService>();
         builder.Services.AddSingleton<RouletteImageProxyService>();
-        builder.Services.AddHttpClient(
-            RouletteImageProxyService.HttpClientName,
-            client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(5);
-            }
-        );
+        builder
+            .Services.AddHttpClient(
+                RouletteImageProxyService.HttpClientName,
+                client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(5);
+                }
+            )
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new HttpClientHandler { AllowAutoRedirect = false }
+            );
         builder.Services.AddScoped<WaifuRollGuaranteeService>();
         builder.Services.AddScoped<MergeWaifuService>();
         builder.Services.AddScoped<AddNewWaifuService>();
