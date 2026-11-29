@@ -1,4 +1,5 @@
 using Grpc.Core;
+using MARS.Alerts.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Twitch.Application.Models;

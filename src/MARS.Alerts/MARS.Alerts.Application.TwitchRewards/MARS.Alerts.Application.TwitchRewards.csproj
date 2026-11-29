@@ -21,4 +21,7 @@
     <ProjectReference Include="../../MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/MARS.Platform.Infrastructure.Observability.Telemetry.csproj" />
     <ProjectReference Include="..\..\MARS.Twitch\MARS.Twitch.Infrastructure\MARS.Twitch.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj" />
+  </ItemGroup>
 </Project>

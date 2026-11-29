@@ -28,4 +28,7 @@
   <ItemGroup>
     <PackageReference Include="Grpc.AspNetCore.Server" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj" />
+  </ItemGroup>
 </Project>

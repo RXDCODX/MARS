@@ -3,6 +3,7 @@ using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.Alerts.Application.TwitchRewards;
 using MARS.Alerts.Application.TwitchRewards.Handlers;
+using MARS.Alerts.Models;
 using MARS.Shared.Contracts.Alerts.Control;
 using Microsoft.Extensions.Logging;
 using DomainAlerts = MARS.Shared.Contracts.Alerts;
@@ -109,7 +110,7 @@ public sealed class AlertsControlGrpcService(
 
             var definition = handler is IRewardDefinitionProvider provider
                 ? provider.CreateDefinitionSnapshot(isActive)
-                : new MARS.Shared.Contracts.Alerts.RewardDefinitionSnapshot(
+                : new MARS.Alerts.Models.RewardDefinitionSnapshot(
                     handler.RewardCost,
                     handler.AlertDisplayName,
                     handler.AlertDescription,

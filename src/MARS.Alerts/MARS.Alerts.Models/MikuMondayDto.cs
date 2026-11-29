@@ -1,7 +1,8 @@
-using MARS.Shared.Contracts.Models;
+using MARS.Alerts.Models;
 using MARS.Twitch.Models;
+using MARS.WaifuGacha.Models;
 
-namespace MARS.Shared.Contracts.Clients;
+namespace MARS.Alerts.Models;
 
 /// <summary>
 /// Данные для отправки фронтенду (SignalR-алерт Miku Monday).
