@@ -1,14 +1,6 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
 EXPOSE 8080
-# curl обязателен для healthcheck'ов docker-compose: в базовом образе mcr.microsoft.com/dotnet/aspnet
-# его нет, поэтому curl -f http://localhost:8080/health завершается кодом 127
-# и каждый сервис уходит в unhealthy.
-USER root
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl && \
-    rm -rf /var/lib/apt/lists/*
-
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
@@ -63,10 +55,6 @@ RUN dotnet publish -c Release -o /app/publish
 # Dev-образ закреплён на SDK 10; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
-USER root
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl && \
-    rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 
 FROM base AS final

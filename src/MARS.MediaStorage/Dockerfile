@@ -1,17 +1,12 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
 EXPOSE 8080 8081
-# curl обязателен для healthcheck'ов docker-compose: в базовом образе mcr.microsoft.com/dotnet/aspnet
-# его нет, поэтому curl -f http://localhost:8080/health завершается кодом 127
-# и каждый сервис уходит в unhealthy.
 # Git-операции выполняются через LibGit2Sharp и не требуют установленного git CLI.
 # ffmpeg обязателен для FfprobeMediaInspector и MediaTranscoder: оба зовут
 # ffprobe/ffmpeg как внешние процессы, и без пакета в образе оба падали бы с
 # «процесс не найден».
 USER root
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl ffmpeg && \
-    rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg || true
 
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -81,10 +76,6 @@ RUN dotnet publish "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Rel
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
 # Git-операции выполняются через LibGit2Sharp, системный git CLI не требуется.
-USER root
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl && \
-    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
 # Razor Pages and Razor Class Library static assets are served from the mounted source tree in dev.

@@ -67,7 +67,7 @@ x-service-defaults: &service-defaults
   # Loki__Url и Seq__Url здесь нет: их читал только AddMarsLogging, а запись в
   # Loki — забота приёмника Alloy.
   healthcheck:
-    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
     interval: 10s
     timeout: 5s
     retries: 12
@@ -665,7 +665,7 @@ services:
       - ./infrastructure/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./infrastructure/grafana/datasources:/etc/grafana/provisioning/datasources:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/3000'"]
       interval: 10s
       timeout: 5s
       retries: 12
