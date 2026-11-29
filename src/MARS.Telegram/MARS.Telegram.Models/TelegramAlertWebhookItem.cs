@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Telegram;
+using MARS.Telegram.Models;
+
+namespace MARS.Telegram.Models;
 
 /// <summary>Один алерт внутри webhook-вызова Alertmanager.</summary>
 public class TelegramAlertWebhookItem

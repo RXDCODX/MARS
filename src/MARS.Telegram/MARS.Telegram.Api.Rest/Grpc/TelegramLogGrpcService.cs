@@ -1,9 +1,9 @@
 using Grpc.Core;
-using MARS.Shared.Contracts.Telegram;
 using MARS.Shared.Contracts.TelegramLog;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Application.Services;
+using MARS.Telegram.Models;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Telegram.Api.Rest.Grpc;

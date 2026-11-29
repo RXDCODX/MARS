@@ -30,4 +30,7 @@
     <!-- Общие проверки контракта публичной поверхности сборки. -->
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj" />
+  </ItemGroup>
 </Project>
