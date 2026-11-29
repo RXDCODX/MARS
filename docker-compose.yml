@@ -112,6 +112,7 @@ services:
       MARS_ADMIN_PASSWORD: ${MARS_ADMIN_PASSWORD:-mars}
       MARS_ALERTS_PASSWORD: ${MARS_ALERTS_PASSWORD:-mars}
       MARS_VIDEOS365_PASSWORD: ${MARS_VIDEOS365_PASSWORD:-mars}
+      MARS_COMMANDS_PASSWORD: ${MARS_COMMANDS_PASSWORD:-mars}
       # Shikimori добавлен в 01-databases.sh и в шаблоны окружений, но сюда переменная
       # не попала: compose подставлял пустую, и на пустом томе инициализация
       # падала на проверке, не создавая ни одной базы сервиса.
