@@ -66,7 +66,7 @@ public class Program
                 RouletteImageProxyService.HttpClientName,
                 client =>
                 {
-                    client.Timeout = TimeSpan.FromSeconds(5);
+                    client.Timeout = TimeSpan.FromSeconds(30);
                 }
             )
             .ConfigurePrimaryHttpMessageHandler(() =>

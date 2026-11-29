@@ -8,7 +8,7 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
     public const string HttpClientName = "roulette-image-proxy";
 
     private const int MaxImageBytes = 5 * 1024 * 1024;
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     private static readonly HashSet<string> AllowedExternalHosts = new(
         StringComparer.OrdinalIgnoreCase
@@ -121,7 +121,7 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
             );
         }
 
-        if (!uri.AbsolutePath.StartsWith("/system/characters/", StringComparison.Ordinal))
+        if (!IsAllowedImagePath(uri.AbsolutePath))
         {
             throw new ImageProxyException(
                 StatusCodes.Status403Forbidden,
@@ -143,6 +143,14 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
         var builder = new UriBuilder(uri) { Host = "shikimori.io" };
         return builder.Uri;
     }
+
+private static bool IsAllowedImagePath(string path) =>
+        path.StartsWith("/system/characters/", StringComparison.Ordinal)
+        || string.Equals(
+            path,
+            "/assets/globals/missing_original.jpg",
+            StringComparison.OrdinalIgnoreCase
+        );
 
     private async Task ValidateResolvedAddressesAsync(
         string host,
@@ -270,10 +278,7 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
                         StringComparison.OrdinalIgnoreCase
                     )
                     || !AllowedExternalHosts.Contains(redirectUri.Host)
-                    || !redirectUri.AbsolutePath.StartsWith(
-                        "/system/characters/",
-                        StringComparison.Ordinal
-                    )
+                    || !IsAllowedImagePath(redirectUri.AbsolutePath)
                 )
                 {
                     throw new ImageProxyException(
