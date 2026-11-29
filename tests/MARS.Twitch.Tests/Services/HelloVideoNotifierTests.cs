@@ -3,7 +3,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using MARS.Shared.Kernel;
 using MARS.Twitch.Infrastructure.Services.HelloVideos;
 using Microsoft.Extensions.Logging.Abstractions;

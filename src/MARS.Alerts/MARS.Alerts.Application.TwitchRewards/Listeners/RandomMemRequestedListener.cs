@@ -2,7 +2,7 @@ using MARS.Alerts.Models.Overlay;
 using MARS.Alerts.Presentation.Overlay.Hubs;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Alerts;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 

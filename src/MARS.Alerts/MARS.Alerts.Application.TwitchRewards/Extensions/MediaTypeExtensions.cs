@@ -1,5 +1,5 @@
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.Alerts.Application.TwitchRewards.Extensions;
 

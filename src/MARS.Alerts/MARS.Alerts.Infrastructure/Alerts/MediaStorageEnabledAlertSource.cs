@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Grpc.Core;
 using MARS.Alerts.Application.Alerts;
 using MARS.Platform.Infrastructure.Grpc;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.Alerts.Infrastructure.Alerts;
 

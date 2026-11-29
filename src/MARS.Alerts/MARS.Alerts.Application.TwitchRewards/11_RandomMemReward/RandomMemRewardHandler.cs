@@ -11,7 +11,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using MARS.WaifuGacha.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;

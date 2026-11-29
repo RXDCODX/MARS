@@ -7,6 +7,7 @@
     <ProjectReference Include="..\MARS.Shared.Kernel\MARS.Shared.Kernel.csproj" />
     <ProjectReference Include="..\..\MARS.Twitch\MARS.Twitch.Models\MARS.Twitch.Models.csproj" />
     <ProjectReference Include="..\..\MARS.WaifuGacha\MARS.WaifuGacha.Models\MARS.WaifuGacha.Models.csproj" />
+    <ProjectReference Include="..\..\MARS.MediaStorage\MARS.MediaStorage.Models\MARS.MediaStorage.Models.csproj" />
   </ItemGroup>
 
   <ItemGroup>

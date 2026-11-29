@@ -1,4 +1,4 @@
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Domain.Entities;
 

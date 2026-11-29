@@ -2,7 +2,7 @@ using System.Text.Json;
 using MARS.MediaStorage.Api.Rest.Models;
 using MARS.MediaStorage.Application.Alerts;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using MARS.Shared.Kernel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;

@@ -6,7 +6,7 @@ using MARS.Platform.Infrastructure.Http;
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;

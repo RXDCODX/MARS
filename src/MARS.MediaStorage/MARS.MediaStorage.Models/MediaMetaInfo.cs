@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace MARS.Shared.Contracts.Models.Media;
+namespace MARS.MediaStorage.Models;
 
 public class MediaMetaInfo : IValidatableObject
 {
