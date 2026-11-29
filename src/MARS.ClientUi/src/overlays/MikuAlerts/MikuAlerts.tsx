@@ -28,12 +28,13 @@ export default function MikuAlerts() {
   const imageLoadTimeoutReference = useRef<NodeJS.Timeout | null>(null);
 
   const prizes = useMikuPrizesStore(useShallow(state => state.prizes));
+  const prizeStatus = useMikuPrizesStore(state => state.status);
   const shufflePrizes = useMikuPrizesStore(state => state.shuffle);
 
   const rouletteIndex =
     currentMikuMessage && prizes.length > 0
       ? prizes.findIndex(
-          prize => prize.id === currentMikuMessage.mikuModule.pageId
+          prize => String(prize.id) === String(currentMikuMessage.mikuModule.pageId)
         )
       : -1;
 
@@ -42,22 +43,32 @@ export default function MikuAlerts() {
   }, [dequeueMikuCurrent]);
 
   useEffect(() => {
-    if (!currentMikuMessage) {
+    void useMikuPrizesStore.getState().loadPrizes();
+  }, []);
+
+  useEffect(() => {
+    if (!currentMikuMessage || isRouletted) {
       return;
     }
 
     if (prizes.length > 0 && rouletteIndex === -1) {
-      setIsRouletted(true);
-      return;
-    }
-
-    if (prizes.length === 0) {
       const timeout = setTimeout(() => {
         setIsRouletted(true);
       }, 5000);
       return () => clearTimeout(timeout);
     }
-  }, [currentMikuMessage, prizes, rouletteIndex]);
+
+    if (prizes.length === 0) {
+      if (prizeStatus === "loading" || prizeStatus === "idle") {
+        return;
+      }
+
+      const timeout = setTimeout(() => {
+        setIsRouletted(true);
+      }, 5000);
+      return () => clearTimeout(timeout);
+    }
+  }, [currentMikuMessage, isRouletted, prizes, prizeStatus, rouletteIndex]);
 
   useEffect(() => {
     if (!(currentMikuMessage && isRouletted)) {
@@ -123,7 +134,11 @@ export default function MikuAlerts() {
         rouletteIndex === -1 &&
         prizes.length === 0 && (
           <div className={styles["roulette-name-text"]}>
-            <span>Загрузка рулетки Miku...</span>
+            <span>
+              {prizeStatus === "error"
+                ? "Ошибка загрузки рулетки Miku..."
+                : "Загрузка рулетки Miku..."}
+            </span>
           </div>
         )}
       {currentMikuMessage && isRouletted && (

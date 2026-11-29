@@ -2,7 +2,6 @@ import { motion, useAnimationControls } from "framer-motion";
 import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 import { useOverlayEvent } from "@/shared/api/realtime/useOverlayEvent";
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -11,18 +10,16 @@ import {
   useState,
 } from "react";
 
-import { FollowerInfo, RxdcodxViewers } from "@/shared/api";
+import { FollowerInfo, RxdcodxViewers, TwitchUsers } from "@/shared/api";
 import {
   allReactBitsBackgroundNames,
   reactBitsBackgroundComponentRegistry,
 } from "@/components/ReactBitsBackgroundsLegacy/registry";
-import { useTwitchStore } from "@/shared/stores/twitchStore";
 import Announce from "@/shared/utils/Announce/Announce";
 
 import styles from "./Credits.module.scss";
 
-// ОПТИМИЗАЦИЯ: Lazy loading для тяжелых анимаций - загружаем только когда нужно
-const ElectricBorder = lazy(() => import("@/components/ElectricBorderLegacy"));
+import ElectricBorder from "@/components/ElectricBorderLegacy";
 
 // ОПТИМИЗАЦИЯ: Загружаем музыку НЕ eager - только когда нужно
 const musicFiles = import.meta.glob("./music/*.{mp3,ogg,wav}", {
@@ -108,8 +105,8 @@ const NameRow: React.FC<{ follower: FollowerInfo }> = ({ follower }) => {
 
 const Credits: React.FC = () => {
   const api = useMemo(() => new RxdcodxViewers(), []);
+  const twitchUsersApi = useMemo(() => new TwitchUsers(), []);
   const controls = useAnimationControls();
-  const { getStreamerInfo, getStreamerChatColor } = useTwitchStore();
 
   const [moderators, setModerators] = useState<FollowerInfo[]>([]);
   const [vips, setVips] = useState<FollowerInfo[]>([]);
@@ -123,7 +120,7 @@ const Credits: React.FC = () => {
   const [isAnimating, setIsAnimating] = useState(false);
   const [streamerInfo, setStreamerInfo] = useState<{
     displayName: string;
-    profileImageUrl: string;
+    profileImageUrl?: string;
     chatColor: string;
   } | null>(null);
 
@@ -298,28 +295,27 @@ const Credits: React.FC = () => {
   // Функция для загрузки информации о стримере
   const loadStreamerInfo = useCallback(async () => {
     try {
-      // ID стримера rxdcodx (785975641)
-      const streamerId = "785975641";
-      const [streamerData, chatColor] = await Promise.all([
-        getStreamerInfo(streamerId),
-        getStreamerChatColor(streamerId),
-      ]);
+      const response = await twitchUsersApi.twitchUsersStreamerList();
 
-      if (streamerData) {
+      if (response.data.success && response.data.data) {
+        const streamerData = response.data.data;
         setStreamerInfo({
           displayName: streamerData.displayName,
-          profileImageUrl: streamerData.profilePictureUrl,
-          chatColor: chatColor || "#FFFFFF",
+          profileImageUrl: streamerData.profileImageUrl ?? undefined,
+          chatColor: streamerData.chatColor || "#FFFFFF",
         });
         console.log("Информация о стримере загружена:", {
           displayName: streamerData.displayName,
-          chatColor: chatColor || "#FFFFFF",
+          chatColor: streamerData.chatColor || "#FFFFFF",
         });
+      } else {
+        setStreamerInfo(null);
       }
     } catch (error) {
       console.error("Ошибка загрузки информации о стримере:", error);
+      setStreamerInfo(null);
     }
-  }, [getStreamerInfo, getStreamerChatColor]);
+  }, [twitchUsersApi]);
 
   // Функция для загрузки данных титров
   const loadCreditsData = useCallback(async () => {
@@ -432,6 +428,8 @@ const Credits: React.FC = () => {
       }, startDelayMs);
     }
 
+    await controls.set({ y: startY });
+
     await controls.start({
       y: endY,
       transition: { duration: animationDurationSec, ease: "linear" },
@@ -458,25 +456,29 @@ const Credits: React.FC = () => {
       setIsPlaying(false);
       setContentReady(false);
       contentReadyReference.current = false;
+      setStreamerInfo(null);
 
       // Выбираем случайный фон
       selectRandomBackground();
 
       // Выбираем следующий трек (теперь async)
-      const nextUrl = await selectNextMusicUrl();
-      selectedTrackUrlReference.current = nextUrl;
-      // На новый запуск гарантированно останавливаем предыдущий звук
       stopAndCleanupAudio();
 
-      // Сразу запускаем музыку и глушим остальные источники (старт затемнения)
-      if (selectedTrackUrlReference.current) {
-        try {
-          invoke("MuteAll");
-          await playSelectedTrack(selectedTrackUrlReference.current);
-        } catch {
-          // ignore
-        }
-      }
+      void selectNextMusicUrl()
+        .then(async nextUrl => {
+          selectedTrackUrlReference.current = nextUrl;
+          if (nextUrl) {
+            try {
+              invoke("MuteAll");
+              await playSelectedTrack(nextUrl);
+            } catch {
+              // ignore
+            }
+          }
+        })
+        .catch(() => {
+          // Ошибка загрузки музыки не должна блокировать титры
+        });
 
       // Загружаем данные титров
       await loadCreditsData();
@@ -576,9 +578,7 @@ const Credits: React.FC = () => {
                       className={styles.streamerSection}
                       data-testid="credits-streamer-section"
                     >
-                      <Suspense
-                        fallback={<div style={{ width: 400, height: 400 }} />}
-                      >
+                      {streamerInfo.profileImageUrl && (
                         <ElectricBorder
                           color="rgb(230,172,12)"
                           speed={3}
@@ -596,7 +596,7 @@ const Credits: React.FC = () => {
                             data-testid="img-streamer-avatar"
                           />
                         </ElectricBorder>
-                      </Suspense>
+                      )}
                       <SectionTitle
                         leftIcon={icons.streamer}
                         rightIcon={icons.streamer}

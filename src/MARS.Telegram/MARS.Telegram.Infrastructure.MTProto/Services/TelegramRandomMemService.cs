@@ -41,8 +41,7 @@ public class TelegramRandomMemService(
     private readonly IMemoryMediaUploader _uploader = uploader;
     private readonly FrozenSet<long> _allowedIds = config.Value.RandomMemChannelIds.ToFrozenSet();
     private IWTelegramChannelClient? _client;
-    private bool _isEnabled = true;
-    public bool IsEnabled => _isEnabled;
+    public bool IsEnabled { get; private set; } = true;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -77,7 +76,7 @@ public class TelegramRandomMemService(
 
     private async Task OnUpdatesAsync(UpdatesBase @base)
     {
-        if (!_isEnabled)
+        if (!IsEnabled)
         {
             return;
         }
@@ -300,7 +299,7 @@ public class TelegramRandomMemService(
         CancellationToken cancellationToken = default
     )
     {
-        _isEnabled = enabled;
+        IsEnabled = enabled;
 
         await using var scope = _scopeFactory.CreateAsyncScope();
         var db =
@@ -328,7 +327,7 @@ public class TelegramRandomMemService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return _isEnabled;
+        return IsEnabled;
     }
 
     private async Task LoadEnabledStateAsync(CancellationToken cancellationToken)
@@ -346,7 +345,7 @@ public class TelegramRandomMemService(
 
             if (bool.TryParse(value, out var isStopped))
             {
-                _isEnabled = !isStopped;
+                IsEnabled = !isStopped;
             }
         }
         catch

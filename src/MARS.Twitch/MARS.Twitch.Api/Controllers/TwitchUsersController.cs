@@ -167,6 +167,40 @@ public class TwitchUsersController(
         }
     }
 
+    [HttpGet("streamer")]
+    public async Task<ActionResult<OperationResult<TwitchUserDto>>> GetStreamer(
+        CancellationToken cancellationToken = default
+    )
+    {
+        ActionResult<OperationResult<TwitchUserDto>> result;
+
+        try
+        {
+            var user = await GetUserByIdAsync(TwitchConstants.ChannelId, cancellationToken);
+
+            result = user is null
+                ? Ok(
+                    OperationResult<TwitchUserDto>.Fail(
+                        "Стример не найден",
+                        System.Net.HttpStatusCode.NotFound
+                    )
+                )
+                : Ok(OperationResult<TwitchUserDto>.Ok(user));
+        }
+        catch (Exception ex)
+        {
+            logger.LogException(ex);
+            result = Ok(
+                OperationResult<TwitchUserDto>.Fail(
+                    "Ошибка при получении стримера",
+                    System.Net.HttpStatusCode.InternalServerError
+                )
+            );
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// Карточка пользователя по Twitch ID.
     /// </summary>
@@ -189,27 +223,7 @@ public class TwitchUsersController(
         ActionResult<OperationResult<TwitchUserDto?>> result;
         try
         {
-            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-            var user = await db
-                .TwitchUsers.AsNoTracking()
-                .Where(u => u.TwitchId == id)
-                .Select(u => new TwitchUserDto
-                {
-                    TwitchId = u.TwitchId,
-                    UserLogin = u.UserLogin,
-                    DisplayName = u.DisplayName,
-                    ProfileImageUrl = u.ProfileImageUrl,
-                    ChatColor = u.ChatColor,
-                    IsModerator = u.IsModerator,
-                    IsVip = u.IsVip,
-                    IsBroadcaster = u.TwitchId == TwitchConstants.ChannelId,
-                    IsInBlockList = u.IsInBlockList,
-                    AliasNickname = u.AliasNickname,
-                    FollowedAt = u.FollowedAt,
-                    LastUpdated = u.LastUpdated,
-                    CreatedAt = u.CreatedAt,
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            var user = await GetUserByIdAsync(id, cancellationToken);
 
             if (user != null)
             {
@@ -229,6 +243,35 @@ public class TwitchUsersController(
         }
 
         return result;
+    }
+
+    private async Task<TwitchUserDto?> GetUserByIdAsync(
+        string id,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        return await db
+            .TwitchUsers.AsNoTracking()
+            .Where(u => u.TwitchId == id)
+            .Select(u => new TwitchUserDto
+            {
+                TwitchId = u.TwitchId,
+                UserLogin = u.UserLogin,
+                DisplayName = u.DisplayName,
+                ProfileImageUrl = u.ProfileImageUrl,
+                ChatColor = u.ChatColor,
+                IsModerator = u.IsModerator,
+                IsVip = u.IsVip,
+                IsBroadcaster = u.TwitchId == TwitchConstants.ChannelId,
+                IsInBlockList = u.IsInBlockList,
+                AliasNickname = u.AliasNickname,
+                FollowedAt = u.FollowedAt,
+                LastUpdated = u.LastUpdated,
+                CreatedAt = u.CreatedAt,
+            })
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     [HttpPost]

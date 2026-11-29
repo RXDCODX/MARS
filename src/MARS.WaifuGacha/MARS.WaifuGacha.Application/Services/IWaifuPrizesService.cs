@@ -12,5 +12,7 @@ public interface IWaifuPrizesService
     /// Получение призов вайфу
     /// </summary>
     /// <returns>Результат получения призов</returns>
-    Task<OperationResult<ICollection<PrizeType>>> GetWaifuPrizesAsync();
+    Task<OperationResult<ICollection<PrizeType>>> GetWaifuPrizesAsync(
+        CancellationToken cancellationToken = default
+    );
 }

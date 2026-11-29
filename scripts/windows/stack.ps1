@@ -32,11 +32,11 @@
     Up, Down, Remove, Restart, Logs, Ps, Pull, Config.
 
 .PARAMETER Dev
-    Подключить `docker-compose.dev.yml`: hot-reload через `dotnet watch`.
+    Подключить `docker-compose.dev.yml`: backend с hot-reload через `dotnet watch`, client-ui как обычный статический nginx-образ. В dev-режиме client-ui пересобирается автоматически при `Up` и при `Restart -Recreate`.
 
 .PARAMETER Recreate
     Пересоздать контейнеры (force-recreate), а не просто restart. С `-Build`
-    пересобирает образ. Полезно, когда dotnet watch / HMR не подхватили изменения.
+    пересобирает все выбранные образы. Полезно, когда dotnet watch не подхватил изменения.
 
 .EXAMPLE
     .\scripts\windows\stack.ps1 -Action Up
@@ -56,8 +56,8 @@
 
 .EXAMPLE
     .\scripts\windows\stack.ps1 -Action Restart -Recreate -Build -Service alerts,client-ui
-    Пересоздать контейнеры с пересборкой образа (подхватить изменения кода,
-    которые не поймал dotnet watch / HMR).
+    Пересоздать выбранные контейнеры с пересборкой образов; в dev-режиме
+    client-ui пересобирается автоматически даже без `-Build`.
 #>
 [CmdletBinding()]
 param(
@@ -172,6 +172,19 @@ try {
 
     if ($Service -and $Service.Count -gt 0) {
         $serviceArguments = @($Service)
+    }
+
+    $shouldBuildClientUi =
+        $Dev -and -not $Build -and
+        ($Action -eq "Up" -or ($Action -eq "Restart" -and $Recreate)) -and
+        (-not $Service -or $Service -contains "client-ui")
+
+    if ($shouldBuildClientUi) {
+        Write-Step "compose: build client-ui (dev static image)"
+        $null = Invoke-MarsToolOrFail `
+            -FilePath "docker" `
+            -Arguments ($compose + @("build", "client-ui")) `
+            -Description "compose build client-ui"
     }
 
     $null = Invoke-MarsToolOrFail `

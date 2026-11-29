@@ -38,6 +38,7 @@ public sealed class TwitchControlGrpcService(
     PuntoSwitcherService? puntoSwitcherService = null,
     ITwitchAuthNotifier? twitchAuthNotifier = null,
     ITwitchUserEnsureService? twitchUserEnsureService = null,
+    TwitchUserInfoService? twitchUserInfoService = null,
     ILogger<TwitchControlGrpcService> logger = null!
 ) : ProtoTwitch.TwitchControlService.TwitchControlServiceBase
 {
@@ -67,7 +68,12 @@ public sealed class TwitchControlGrpcService(
             UserLogin = user.Login,
             DisplayName = user.DisplayName,
             ProfileImageUrl = user.ProfileImageUrl ?? string.Empty,
-            ChatColor = string.Empty,
+            ChatColor = twitchUserInfoService is null
+                ? string.Empty
+                : await twitchUserInfoService.GetUserChatColorAsync(
+                    user.Id,
+                    context.CancellationToken
+                ) ?? string.Empty,
             IsModerator = false,
             IsVip = false,
         };
@@ -97,7 +103,12 @@ public sealed class TwitchControlGrpcService(
             UserLogin = user.Login,
             DisplayName = user.DisplayName,
             ProfileImageUrl = user.ProfileImageUrl ?? string.Empty,
-            ChatColor = string.Empty,
+            ChatColor = twitchUserInfoService is null
+                ? string.Empty
+                : await twitchUserInfoService.GetUserChatColorAsync(
+                    user.Id,
+                    context.CancellationToken
+                ) ?? string.Empty,
             IsModerator = false,
             IsVip = false,
         };

@@ -86,6 +86,11 @@ docker compose --env-file .env.production up -d --build
 # стенд разработки: docker-compose.dev.yml, ASPNETCORE_ENVIRONMENT=Development
 cp .env.development.example .env.development
 docker compose --env-file .env.development -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+
+# В dev-режиме client-ui публикуется тем же статическим nginx-образом, что и в
+# production; отдельного Vite/HMR в контейнере больше нет. При запуске через
+# stack клиентский образ пересобирается автоматически; при прямом вызове compose
+# используйте --build после изменения frontend-кода.
 ```
 
 Файл по умолчанию `.env` compose не читает: переменные приходят только из
@@ -109,9 +114,12 @@ curl http://localhost:7001/               # клиент: оверлеи, адм
 Наружу боевой стенд открывает только Gateway на `7001`.
 Стенд разработки (`-Dev`,
 база `6001`) публикует ещё и все сервисы с инфраструктурой — чтобы оба стенда
-жили на одной машине и не спорили за порты. Клиент собирается отдельно (Node →
-Vite → nginx) и живёт в контейнере `client-ui`, который публикует пустую раздачу
-на внутренней сети; маршрут `spa` в `appsettings.json` отдаёт его с корня.
+жили на одной машине и не спорили за порты. Клиент собирается в тот же
+статический nginx-образ (Node → Vite production build → nginx) и живёт в
+контейнере `client-ui`, который не публикует порт наружу; маршрут `spa` в
+`appsettings.json` отдаёт его с корня. В dev-режиме образ client-ui
+пересобирается автоматически при `Up` и `Restart -Recreate`, если выбран этот
+сервис или не указаны другие сервисы; Vite/HMR в контейнере больше нет.
 
 ### Хостовые порты
 

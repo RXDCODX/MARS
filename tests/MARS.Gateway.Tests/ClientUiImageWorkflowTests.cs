@@ -206,6 +206,28 @@ public partial class ClientUiImageWorkflowTests
         Assert.True(exists, $"nginx-конфиг не найден: {path}");
     }
 
+    [Fact]
+    public void Client_ui_dockerfile_uses_only_static_nginx_runtime()
+    {
+        var dockerfile = File.ReadAllText(FindRepositoryFile("src", "MARS.ClientUi", "Dockerfile"));
+
+        Assert.Contains("RUN corepack yarn build", dockerfile, StringComparison.Ordinal);
+        Assert.Contains("FROM nginx:alpine AS final", dockerfile, StringComparison.Ordinal);
+        Assert.Contains(
+            "COPY --from=build /ui/ClientApp/dist /usr/share/nginx/html",
+            dockerfile,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "CMD [\"nginx\", \"-g\", \"daemon off;\"]",
+            dockerfile,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("AS dev", dockerfile, StringComparison.Ordinal);
+        Assert.DoesNotContain("yarn dev", dockerfile, StringComparison.Ordinal);
+        Assert.DoesNotContain("VITE_HMR_CLIENT_PORT", dockerfile, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(
         @"- service: client-ui\s*\r?\n\s*project: (?<project>[A-Za-z0-9._-]+)\s*\r?\n\s*dockerfile: (?<dockerfile>[A-Za-z0-9._-]+)"
     )]

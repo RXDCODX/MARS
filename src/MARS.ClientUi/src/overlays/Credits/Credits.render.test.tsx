@@ -12,6 +12,16 @@ vi.mock("@/shared/api", () => ({
       };
     }
   },
+  TwitchUsers: class {
+    public async twitchUsersStreamerList() {
+      return {
+        data: {
+          success: true,
+          data: null,
+        },
+      };
+    }
+  },
 }));
 
 vi.mock("@/shared/stores/twitchStore", () => ({

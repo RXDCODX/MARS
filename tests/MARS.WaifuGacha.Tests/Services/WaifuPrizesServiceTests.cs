@@ -40,7 +40,8 @@ public class WaifuPrizesServiceTests
         await SeedAsync("shiki-1", "Аяка", "/images/aya.png");
         await SeedAsync("shiki-2", "Мику", "images/miku.png");
 
-        var result = await Create("https://shikimori.tk").GetWaifuPrizesAsync();
+        var result = await Create("https://shikimori.tk")
+            .GetWaifuPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal(
@@ -57,7 +58,8 @@ public class WaifuPrizesServiceTests
     {
         await SeedAsync("shiki-1", "Аяка", "/images/aya.png");
 
-        var result = await Create("https://shikimori.tk/").GetWaifuPrizesAsync();
+        var result = await Create("https://shikimori.tk/")
+            .GetWaifuPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("https://shikimori.tk/images/aya.png", result.Result!.Single().Image);
     }
@@ -67,7 +69,8 @@ public class WaifuPrizesServiceTests
     {
         await SeedAsync("shiki-1", "Аяка", "/images/aya.png");
 
-        var result = await Create("https://shikimori.tk").GetWaifuPrizesAsync();
+        var result = await Create("https://shikimori.tk")
+            .GetWaifuPrizesAsync(TestContext.Current.CancellationToken);
 
         var prize = result.Result!.Single();
         Assert.Equal("Аяка", prize.Text);
@@ -80,7 +83,8 @@ public class WaifuPrizesServiceTests
     [Fact]
     public async Task EmptyDatabaseYieldsEmptyList()
     {
-        var result = await Create("https://shikimori.tk").GetWaifuPrizesAsync();
+        var result = await Create("https://shikimori.tk")
+            .GetWaifuPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Empty(result.Result!);
@@ -99,7 +103,7 @@ public class WaifuPrizesServiceTests
             NullLogger<WaifuPrizesService>.Instance
         );
 
-        var result = await service.GetWaifuPrizesAsync();
+        var result = await service.GetWaifuPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.NotNull(result.ErrorMessage);

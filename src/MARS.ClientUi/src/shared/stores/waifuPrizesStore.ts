@@ -2,18 +2,26 @@ import { PrizeType } from "react-roulette-pro";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
+import { PrizeLoadStatus, fetchRoulettePrizeCatalog } from "@/shared/utils/roulettePrizeCatalog";
+import { hydrateRoulettePrizeImages } from "@/shared/utils/waifuRouletteImageCache";
+
 interface Actions {
   addPrizes: (prizes: PrizeType[]) => void;
+  loadPrizes: () => Promise<void>;
   shuffle: () => void;
   clear: () => void;
 }
 
 interface State {
   prizes: PrizeType[];
+  status: PrizeLoadStatus;
+  error: string | null;
 }
 
 const initialState: State = {
   prizes: [],
+  status: "idle",
+  error: null,
 };
 
 /**
@@ -30,27 +38,40 @@ export const useWaifuPrizesStore = create<State & Actions>()(
       addPrizes: (newPrizes: PrizeType[]) => {
         const currentPrizes = get().prizes;
 
-        // Фильтруем только те призы, которых еще нет в текущем массиве
         const prizesToAdd = newPrizes.filter(newPrize =>
           currentPrizes.every(existing => existing.id !== newPrize.id)
         );
 
-        // Если нет новых призов для добавления, не обновляем state
         if (prizesToAdd.length === 0) {
           return;
         }
 
-        // Предзагрузка изображений для новых призов
-        prizesToAdd.forEach(prize => {
-          if (!prize.image) {
-            return;
-          }
-
-          const img = new Image();
-          img.src = prize.image;
-        });
-
         set({ prizes: [...currentPrizes, ...prizesToAdd] });
+      },
+
+      /**
+       * Загружает каталог призов и конвертирует изображения в data:base64.
+       */
+      loadPrizes: async () => {
+        if (get().status === "loading") {
+          return;
+        }
+
+        set({ status: "loading", error: null });
+
+        try {
+          const prizes = await fetchRoulettePrizeCatalog(
+            "/api/WaifuRoll/prizes/waifus"
+          );
+          const hydratedPrizes = await hydrateRoulettePrizeImages(prizes);
+          set({ prizes: hydratedPrizes, status: "ready", error: null });
+        } catch (error) {
+          set({
+            prizes: [],
+            status: "error",
+            error: error instanceof Error ? error.message : "Prize catalog could not be loaded.",
+          });
+        }
       },
 
       /**
@@ -66,7 +87,7 @@ export const useWaifuPrizesStore = create<State & Actions>()(
        * Очищает все призы
        */
       clear: () => {
-        set({ prizes: [] });
+        set({ ...initialState });
       },
     }),
     { name: "WaifuPrizesStore" }

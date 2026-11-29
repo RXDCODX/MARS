@@ -88,7 +88,7 @@ public class MikuRollServiceTests
     {
         await SeedAsync((102, DateTime.MinValue), (101, DateTime.MinValue.AddDays(1)));
 
-        var prizes = await _service.GetMikuPrizesAsync();
+        var prizes = await _service.GetMikuPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(prizes.Success);
         Assert.Equal(2, prizes.Result!.Count);
@@ -98,7 +98,7 @@ public class MikuRollServiceTests
     [Fact]
     public async Task NoPrizesYieldsEmptyList()
     {
-        var prizes = await _service.GetMikuPrizesAsync();
+        var prizes = await _service.GetMikuPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(prizes.Success);
         Assert.Empty(prizes.Result!);

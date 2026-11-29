@@ -7,7 +7,9 @@
 #
 #   - docker-compose.dev.yml подключается только с --dev и вторым файлом. Он
 #     переименован из override намеренно, чтобы обычный `docker compose up` не
-#     подхватывал hot-reload (dotnet watch) молча;
+#     подхватывал hot-reload (dotnet watch) молча. В dev-режиме client-ui тоже
+#     собирается как обычный статический nginx-образ и пересобирается
+#     автоматически при up/recreate;
 #   - up всегда с --wait: compose возвращается, когда контейнеры запустились, а
 #     не когда готовы. Без него следующий шаг (или разработчик) полезет в
 #     Gateway, который ещё не слушает; --remove-orphans удаляет контейнеры
@@ -143,6 +145,25 @@ esac
 # Имена сервисов идут после команды compose, а не перед ней:
 # `docker compose -f … gateway up` — это «сервис gateway и подкоманда up», а
 # compose ждёт подкоманду сразу после -f.
+
+build_client_ui="no"
+if [ "$dev" = "yes" ] && [ "$build" = "no" ]; then
+    if [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; then
+        if [ -z "$services" ]; then
+            build_client_ui="yes"
+        else
+            case " $services " in
+                *" client-ui "*) build_client_ui="yes" ;;
+            esac
+        fi
+    fi
+fi
+
+if [ "$build_client_ui" = "yes" ]; then
+    step "compose: build client-ui (dev static image)"
+    run_or_fail docker "compose build client-ui" compose $(compose_args "$dev") build client-ui
+fi
+
 # shellcheck disable=SC2086
 run_or_fail docker "compose $action" compose $(compose_args "$dev") "${arguments[@]}" $services
 

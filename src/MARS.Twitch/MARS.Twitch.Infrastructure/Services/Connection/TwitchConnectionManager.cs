@@ -24,20 +24,17 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
     private readonly ILoggerFactory _loggerFactory;
     private readonly TokenService? _tokenService;
     private readonly ITwitchAPI? _api;
-
-    private readonly ITwitchClient _proxy;
     private TwitchClient _client;
     private IClient _transport;
     private ConnectionCredentials? _credentials;
-    private string _currentOAuth = string.Empty;
-    private string _botName = string.Empty;
+    private string _currentOAuth;
     private string _initializedWithToken = string.Empty;
     private readonly IDisposable? _changeToken;
     private bool _initialized;
 
     public bool IsConnected => _client.IsConnected;
 
-    public string BotName => _botName;
+    public string BotName { get; private set; }
 
     public string JoinedChannels =>
         string.Join(", ", _client.JoinedChannels.Select(c => c.Channel));
@@ -62,7 +59,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
     private const int BaseDelaySeconds = 2;
     private const int MaxDelaySeconds = 300;
 
-    public ITwitchClient Client => _proxy;
+    public ITwitchClient Client { get; }
 
     public TwitchConnectionManager(
         ILogger<TwitchConnectionManager> logger,
@@ -80,7 +77,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
 
         var config = twitchOptions.CurrentValue;
 
-        _proxy = TwitchClientProxy.Create();
+        Client = TwitchClientProxy.Create();
 
         _transport = CreateTransportClient(config.TransportProtocol);
         _client = CreateTwitchClient(config.TransportProtocol);
@@ -88,11 +85,11 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
         // Токен чата берётся только из БД (TokenService), куда он попадает через
         // OAuth-флоу сервиса. Конфигурационного фолбэка (Twitch__OAuth) больше нет.
         _currentOAuth = string.Empty;
-        _botName = string.Empty;
+        BotName = string.Empty;
 
         _changeToken = twitchOptions.OnChange(OnConfigurationChanged);
 
-        TwitchClientProxy.GetProxyInstance(_proxy).ReplaceClient(_client);
+        TwitchClientProxy.GetProxyInstance(Client).ReplaceClient(_client);
 
         WireEvents();
     }
@@ -108,7 +105,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
             return null;
         }
 
-        return new ConnectionCredentials(_botName, oauth);
+        return new ConnectionCredentials(BotName, oauth);
     }
 
     private IClient CreateTransportClient(string protocol)
@@ -149,7 +146,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
             LastConnectedAt = DateTime.Now;
             ReconnectAttempts = 0;
             IsReconnecting = false;
-            _logger.LogInformation("Twitch chat connected as {Bot}", _botName);
+            _logger.LogInformation("Twitch chat connected as {Bot}", BotName);
             return Task.CompletedTask;
         };
 
@@ -520,7 +517,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
             return;
         }
 
-        _botName = botLogin;
+        BotName = botLogin;
         _currentOAuth = accessToken;
         _credentials = TryCreateCredentials(_currentOAuth);
 
@@ -565,7 +562,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
             _client = CreateTwitchClient(config.TransportProtocol);
             _initialized = false;
             WireEvents();
-            TwitchClientProxy.GetProxyInstance(_proxy).ReplaceClient(_client);
+            TwitchClientProxy.GetProxyInstance(Client).ReplaceClient(_client);
 
             _client.Initialize(_credentials, TwitchConstants.Channel);
             _initialized = true;

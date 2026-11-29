@@ -11,7 +11,6 @@ import {
 
 import { PrizeType, TwitchUser } from "@/shared/api";
 import animate from "@/shared/styles/animate.module.scss";
-import { getRandomColor } from "@/shared/utils";
 import { RoulettePro } from "@/shared/utils/reactRoulettePro";
 
 import styles2 from "../OBSCommon.module.scss";
@@ -44,6 +43,7 @@ interface Properties {
   callback: () => void;
   shuffle: () => void;
   twitchUser: TwitchUser;
+  color?: string;
   size?: RouletteSizeWithFill;
 }
 
@@ -52,6 +52,7 @@ export default function WaifuRoulette({
   prizes,
   callback,
   twitchUser,
+  color,
   shuffle,
   size = "l",
 }: Properties) {
@@ -63,10 +64,15 @@ export default function WaifuRoulette({
   const rouletteDiv = useRef<HTMLDivElement>(null);
   const heightDiv = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
+  const startedRef = useRef(false);
+  const completedRef = useRef(false);
+  const startTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [trueColor] = useState<string>(
-    twitchUser.chatColor || getRandomColor()
+    color || twitchUser.chatColor || "white"
   );
-  const [baseStyle, setBaseStyle] = useState<CSSProperties>({
+  const [baseStyle] = useState<CSSProperties>({
     width: "100%",
     height: "100%",
     display: "flex",
@@ -93,6 +99,41 @@ export default function WaifuRoulette({
     [preset.width, preset.height]
   );
 
+useEffect(() => {
+    startTimerRef.current = setTimeout(() => {
+      if (!startedRef.current) {
+        startedRef.current = true;
+        setRouletteStart(true);
+        setVisible(true);
+      }
+    }, 2200);
+
+    return () => {
+      if (startTimerRef.current) {
+        clearTimeout(startTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isExiting) {
+      return;
+    }
+
+    exitTimerRef.current = setTimeout(() => {
+      if (!completedRef.current) {
+        completedRef.current = true;
+        callback();
+      }
+    }, 1500);
+
+    return () => {
+      if (exitTimerRef.current) {
+        clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, [isExiting, callback]);
+
   useEffect(() => {
     shuffle();
   }, [shuffle]);
@@ -100,12 +141,35 @@ export default function WaifuRoulette({
   return (
     <div
       ref={rouletteDiv}
-      className={" " + animate.animated + " " + animate.fadeIn}
-      onAnimationEnd={() => {
-        setRouletteStart(true);
-        setVisible(true);
+      className={
+        " " + animate.animated + " " + (isExiting ? animate.fadeOut : animate.fadeIn)
+      }
+      onAnimationEnd={event => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+
+        if (!startedRef.current) {
+          startedRef.current = true;
+          if (startTimerRef.current) {
+            clearTimeout(startTimerRef.current);
+            startTimerRef.current = null;
+          }
+          setRouletteStart(true);
+          setVisible(true);
+          return;
+        }
+
+        if (isExiting && !completedRef.current) {
+          completedRef.current = true;
+          if (exitTimerRef.current) {
+            clearTimeout(exitTimerRef.current);
+            exitTimerRef.current = null;
+          }
+          callback();
+        }
       }}
-      style={baseStyle}
+      style={{ ...baseStyle, animationDuration: isExiting ? "1.5s" : "2.2s" }}
       data-testid="waifu-roulette"
     >
       <div
@@ -135,7 +199,6 @@ export default function WaifuRoulette({
           ></div>
         )}
         <RoulettePro
-          key={rouletteIndex}
           start={rouletteStart}
           prizes={prizes}
           prizeIndex={rouletteIndex}
@@ -154,15 +217,7 @@ export default function WaifuRoulette({
           )}
           onPrizeDefined={() => {
             setVisible(false);
-            const div = rouletteDiv.current!;
-            div.addEventListener("animationend", () => {
-              callback();
-            });
-            setBaseStyle(previous => ({
-              ...previous,
-              animationDuration: "1.5s",
-            }));
-            div.className = " " + animate.animated + " " + animate.fadeOut;
+            setIsExiting(true);
           }}
         />
       </div>

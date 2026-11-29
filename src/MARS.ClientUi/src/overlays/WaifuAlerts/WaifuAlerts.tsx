@@ -2,6 +2,7 @@
 import InjectStyles from "@/components/InjectStyles";
 import useOverlayHubStore from "@/shared/stores/overlayHubStore";
 import useWaifuPrizesStore from "@/shared/stores/waifuPrizesStore";
+import { ROULETTE_PLACEHOLDER_IMAGE } from "@/shared/utils/waifuRouletteImageCache";
 import useTwitchStore from "@/shared/stores/twitchStore";
 import Announce from "@/shared/utils/Announce/Announce";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -23,6 +24,7 @@ export default function WaifuAlerts() {
   const sendMessage = useTwitchStore(state => state.sendMsgToPyrokxnezxz);
 
   const prizes = useWaifuPrizesStore(useShallow(state => state.prizes));
+  const prizeStatus = useWaifuPrizesStore(state => state.status);
   const shufflePrizes = useWaifuPrizesStore(state => state.shuffle);
 
   const preparedPrizes = useMemo(
@@ -37,31 +39,63 @@ export default function WaifuAlerts() {
 
   const rouletteIndex =
     currentMessage && prizes.length > 0
-      ? prizes.findIndex(prize => prize.id === currentMessage.waifu.shikiId)
+      ? prizes.findIndex(prize => String(prize.id) === String(currentMessage.waifu.shikiId))
       : -1;
+  const winnerImageFailed =
+    currentMessage !== null &&
+    rouletteIndex >= 0 &&
+    prizes[rouletteIndex]?.image === ROULETTE_PLACEHOLDER_IMAGE;
 
   const handleRemoveEvent = useCallback(() => {
     dequeueCurrent();
     setIsRouletted(false);
   }, [dequeueCurrent]);
 
+useEffect(() => {
+    void useWaifuPrizesStore.getState().loadPrizes();
+  }, []);
+
   useEffect(() => {
-    if (!currentMessage) {
+    if (!currentMessage || isRouletted) {
+      return;
+    }
+
+    if (
+      currentMessage.waifu.isMerged ||
+      currentMessage.waifu.isAdded ||
+      currentMessage.isReminder
+    ) {
+      queueMicrotask(() => {
+        setIsRouletted(true);
+      });
       return;
     }
 
     if (prizes.length > 0 && rouletteIndex === -1) {
-      setIsRouletted(true);
-      return;
-    }
-
-    if (prizes.length === 0) {
       const timeout = setTimeout(() => {
         setIsRouletted(true);
       }, 5000);
       return () => clearTimeout(timeout);
     }
-  }, [currentMessage, prizes, rouletteIndex]);
+
+    if (prizes.length > 0 && rouletteIndex !== -1 && winnerImageFailed) {
+      const timeout = setTimeout(() => {
+        setIsRouletted(true);
+      }, 5000);
+      return () => clearTimeout(timeout);
+    }
+
+    if (prizes.length === 0) {
+      if (prizeStatus === "loading" || prizeStatus === "idle") {
+        return;
+      }
+
+      const timeout = setTimeout(() => {
+        setIsRouletted(true);
+      }, 5000);
+      return () => clearTimeout(timeout);
+    }
+  }, [currentMessage, isRouletted, prizes, prizeStatus, rouletteIndex, winnerImageFailed]);
 
   useEffect(() => {
     if (
@@ -113,7 +147,7 @@ export default function WaifuAlerts() {
         !currentMessage.waifu.isMerged &&
         rouletteIndex !== -1 &&
         prizes.length > 0 &&
-        currentMessage.waifuHusband?.twitchUser && (
+        !winnerImageFailed && (
           <WaifuRoulette
             key={"roulette-" + currentMessage.waifu.shikiId}
             shuffle={shufflePrizes}
@@ -122,7 +156,14 @@ export default function WaifuAlerts() {
             }}
             rouletteIndex={rouletteIndex}
             prizes={preparedPrizes}
-            twitchUser={currentMessage.waifuHusband.twitchUser}
+            twitchUser={
+              currentMessage.waifuHusband?.twitchUser ??
+              ({
+                displayName: currentMessage.displayName,
+                chatColor: currentMessage.color || "white",
+              } as never)
+            }
+            color={currentMessage.color || currentMessage.waifuHusband?.twitchUser?.chatColor}
             size="fill"
           />
         )}
@@ -136,7 +177,25 @@ export default function WaifuAlerts() {
             className={styles["roulette-name-text"]}
             data-testid="status-loading-roulette"
           >
-            <span>Загрузка рулетки...</span>
+<span>
+              {prizeStatus === "error"
+                ? "Ошибка загрузки рулетки..."
+                : "Загрузка рулетки..."}
+            </span>
+          </div>
+        )}
+      {currentMessage &&
+        !isRouletted &&
+        !currentMessage.waifu.isMerged &&
+        rouletteIndex !== -1 &&
+        prizes.length > 0 &&
+        winnerImageFailed && (
+          <div
+            key={"error-" + currentMessage.waifu.shikiId}
+            className={styles["roulette-name-text"]}
+            data-testid="status-error-roulette"
+          >
+            <span>Ошибка загрузки рулетки...</span>
           </div>
         )}
       {currentMessage &&

@@ -28,11 +28,12 @@ export default function FumoAlerts() {
   const imageLoadTimeoutReference = useRef<NodeJS.Timeout | null>(null);
 
   const prizes = useFumoPrizesStore(useShallow(state => state.prizes));
+  const prizeStatus = useFumoPrizesStore(state => state.status);
   const shufflePrizes = useFumoPrizesStore(state => state.shuffle);
 
   const rouletteIndex =
     currentFumoMessage && prizes.length > 0
-      ? prizes.findIndex(prize => prize.id === currentFumoMessage.fumo.mfcId)
+      ? prizes.findIndex(prize => String(prize.id) === String(currentFumoMessage.fumo.mfcId))
       : -1;
 
   const handleRemoveEvent = useCallback(() => {
@@ -40,22 +41,32 @@ export default function FumoAlerts() {
   }, [dequeueFumoCurrent]);
 
   useEffect(() => {
-    if (!currentFumoMessage) {
+    void useFumoPrizesStore.getState().loadPrizes();
+  }, []);
+
+  useEffect(() => {
+    if (!currentFumoMessage || isRouletted) {
       return;
     }
 
     if (prizes.length > 0 && rouletteIndex === -1) {
-      setIsRouletted(true);
-      return;
-    }
-
-    if (prizes.length === 0) {
       const timeout = setTimeout(() => {
         setIsRouletted(true);
       }, 5000);
       return () => clearTimeout(timeout);
     }
-  }, [currentFumoMessage, prizes, rouletteIndex]);
+
+    if (prizes.length === 0) {
+      if (prizeStatus === "loading" || prizeStatus === "idle") {
+        return;
+      }
+
+      const timeout = setTimeout(() => {
+        setIsRouletted(true);
+      }, 5000);
+      return () => clearTimeout(timeout);
+    }
+  }, [currentFumoMessage, isRouletted, prizes, prizeStatus, rouletteIndex]);
 
   useEffect(() => {
     if (!(currentFumoMessage && isRouletted)) {
@@ -121,7 +132,11 @@ export default function FumoAlerts() {
         rouletteIndex === -1 &&
         prizes.length === 0 && (
           <div className={styles["roulette-name-text"]}>
-            <span>Загрузка рулетки Fumo...</span>
+            <span>
+              {prizeStatus === "error"
+                ? "Ошибка загрузки рулетки Fumo..."
+                : "Загрузка рулетки Fumo..."}
+            </span>
           </div>
         )}
       {currentFumoMessage && isRouletted && (

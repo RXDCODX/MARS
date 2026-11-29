@@ -134,6 +134,13 @@ public class SearchWifeHandler(
         {
             result.Husband.TwitchUser = user;
         }
+        else if (
+            result.Husband?.TwitchUser is not null
+            && string.IsNullOrWhiteSpace(result.Husband.TwitchUser.ChatColor)
+        )
+        {
+            result.Husband.TwitchUser.ChatColor = user.ChatColor;
+        }
 
         return new WaifuRollEvent
         {

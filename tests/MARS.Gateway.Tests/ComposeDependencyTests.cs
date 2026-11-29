@@ -65,23 +65,6 @@ public class ComposeDependencyTests
         }
     }
 
-    [Fact]
-    public void DevHealthcheckДаётВремяНаХолоднуюСборку()
-    {
-        var path = ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.dev.yml");
-        var text = File.ReadAllText(path);
-        var start = text.IndexOf("x-dev-defaults:", StringComparison.Ordinal);
-        var end = text.IndexOf("\nservices:", start, StringComparison.Ordinal);
-
-        Assert.True(start >= 0 && end > start, "Не найден x-dev-defaults.");
-        Assert.Contains("start_period: 600s", text[start..end], StringComparison.Ordinal);
-        Assert.Contains(
-            "start_period: 600s",
-            ComposeFile.Block("client-ui", "docker-compose.dev.yml"),
-            StringComparison.Ordinal
-        );
-    }
-
     private static HashSet<string> Dependencies(string block)
     {
         var lines = block.Split('\n');

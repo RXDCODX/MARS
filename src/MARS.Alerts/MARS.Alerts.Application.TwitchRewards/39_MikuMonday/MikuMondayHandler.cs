@@ -79,6 +79,22 @@ public sealed class MikuMondayHandler(
             !string.IsNullOrWhiteSpace(rewardEvent.BroadcasterUserId)
             && rewardEvent.UserId == rewardEvent.BroadcasterUserId;
 
+        var chatColor = user.ChatColor;
+        var profileImageUrl = user.ProfileImageUrl;
+        if (string.IsNullOrWhiteSpace(chatColor) || string.IsNullOrWhiteSpace(profileImageUrl))
+        {
+            try
+            {
+                var fullUser = await grpcClient.Twitch.GetFullUserByIdAsync(user.TwitchId, ct);
+                chatColor ??= fullUser?.ChatColor;
+                profileImageUrl ??= fullUser?.ProfileImageUrl;
+            }
+            catch (RpcException)
+            {
+                // Keep the roll working even if Twitch user enrichment is unavailable.
+            }
+        }
+
         await rickRollerService.TryRickRollAsync(
             user,
             async () =>
@@ -149,24 +165,26 @@ public sealed class MikuMondayHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (payload is not MikuMondayAlertCommandPayload commandPayload)
+        if (
+            payload
+            is not MikuMondayAlertCommandPayload
+            (var twitchId, var displayName1, var isStreamer)
+        )
         {
             return "Неверный тип параметров для Miku Monday.";
         }
 
-        var twitchId = (commandPayload.TwitchId ?? string.Empty).Trim();
+        twitchId = (twitchId).Trim();
         if (string.IsNullOrWhiteSpace(twitchId))
         {
             return "Не удалось определить Twitch ID пользователя.";
         }
 
-        var displayName = string.IsNullOrWhiteSpace(commandPayload.DisplayName)
+        var displayName = string.IsNullOrWhiteSpace(displayName1)
             ? twitchId
-            : commandPayload.DisplayName.Trim().TrimStart('@');
+            : displayName1.Trim().TrimStart('@');
 
-        var isStreamer = commandPayload.IsStreamer;
-
-        MARS.Shared.Contracts.Clients.MikuMondayResult? result = null;
+        MikuMondayResult? result = null;
         try
         {
             result = await grpcClient.WaifuGacha.PickMikuMondayTrackAsync(
@@ -181,7 +199,7 @@ public sealed class MikuMondayHandler(
             result = null;
         }
 
-        if (result is null || result.Track is null)
+        if (result?.Track is null)
         {
             return result?.Error ?? "Не удалось выполнить Miku Monday.";
         }
@@ -205,17 +223,20 @@ public sealed class MikuMondayHandler(
                     Url = result.Track.Url,
                     ThumbnailUrl = result.Track.ThumbnailUrl,
                 },
-                AvailableTracks = result
-                    .AvailableTracks.Select(t => new MARS.Shared.Contracts.Models.MikuTrackDto
-                    {
-                        Id = t.Id,
-                        Number = t.Number,
-                        Artist = t.Artist,
-                        Title = t.Title,
-                        Url = t.Url,
-                        ThumbnailUrl = t.ThumbnailUrl,
-                    })
-                    .ToList(),
+                AvailableTracks =
+                [
+                    .. result.AvailableTracks.Select(
+                        t => new MARS.Shared.Contracts.Models.MikuTrackDto
+                        {
+                            Id = t.Id,
+                            Number = t.Number,
+                            Artist = t.Artist,
+                            Title = t.Title,
+                            Url = t.Url,
+                            ThumbnailUrl = t.ThumbnailUrl,
+                        }
+                    ),
+                ],
                 SkipAvailableTracksUpdate = isStreamer,
             }
         );

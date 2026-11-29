@@ -23,8 +23,8 @@ interface UseRouletteAnimationParameters {
 }
 
 const ROULETTE_FADE_TIMEOUT = 15_000;
-const WINNER_FADE_DELAY = 1200;
-const ROULETTE_START_DELAY = 0;
+const WINNER_FADE_DELAY = 800;
+const ROULETTE_START_DELAY = 2200;
 
 export function useRouletteAnimation({
   rouletteGroups,
@@ -53,7 +53,7 @@ export function useRouletteAnimation({
     justifyContent: "flex-end",
     animationDuration: "2.2s",
   });
-  const [rouletteStart, setRouletteStart] = useState(true);
+  const [rouletteStart, setRouletteStart] = useState(false);
   const [pointerVisible, setPointerVisible] = useState(false);
   const [pointerHeight, setPointerHeight] = useState(0);
   const [fadedOpacities, setFadedOpacities] = useState<number[]>([]);
@@ -191,11 +191,9 @@ export function useRouletteAnimation({
     );
 
     if (!shouldSkipAvailableTracksUpdate) {
-      try {
-        await decrementAvailableTrack();
-      } catch {
+      void decrementAvailableTrack().catch(() => {
         showToast(createErrorResult("Ошибка обновления свободных треков"));
-      }
+      });
     }
     onComplete();
   }, [

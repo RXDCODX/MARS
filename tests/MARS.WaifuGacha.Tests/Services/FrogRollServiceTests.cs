@@ -74,7 +74,7 @@ public class FrogRollServiceTests
     {
         await SeedAsync((2, DateTime.MinValue), (1, DateTime.MinValue.AddDays(1)));
 
-        var prizes = await _service.GetFrogPrizesAsync();
+        var prizes = await _service.GetFrogPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(prizes.Success);
         Assert.Equal(2, prizes.Result!.Count);
@@ -84,7 +84,7 @@ public class FrogRollServiceTests
     [Fact]
     public async Task NoPrizesYieldsEmptyList()
     {
-        var prizes = await _service.GetFrogPrizesAsync();
+        var prizes = await _service.GetFrogPrizesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(prizes.Success);
         Assert.Empty(prizes.Result!);
