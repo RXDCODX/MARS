@@ -1,17 +1,16 @@
 using System.Reflection;
+using MARS.Twitch.Infrastructure.Data.DesignTime;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Migrations.Design;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MARS.TestKit;
 
 /// <summary>
 /// Фабрики контекста для времени разработки собираются и возвращают контекст.
-///
-/// Фабрика нужна для <c>dotnet ef migrations add</c>, а её поломка не видна до
-/// того момента, когда разработчик запустит команду вручную. Проверять надо
-/// ровно две вещи: фабрика вообще создаётся и возвращает контекст с
-/// настроенным провайдером — подключения она не делает, поэтому проверка
-/// безопасна и не ходит в сеть.
+/// Проверяется также регистрация file-scoped генератора: иначе проблема проявится
+/// только после ручного запуска <c>dotnet ef migrations add</c>.
 /// </summary>
 public static class DesignTimeFactoryVerifier
 {
@@ -54,7 +53,105 @@ public static class DesignTimeFactoryVerifier
             failures.Add($"{assemblyName}: фабрик контекста для scaffold-миграций не найдено.");
         }
 
+        var generatorFailure = CheckFileScopedMigrationsGenerator(assembly, assemblyName);
+        if (generatorFailure is not null)
+        {
+            failures.Add(generatorFailure);
+        }
+
         return failures;
+    }
+
+    private static string? CheckFileScopedMigrationsGenerator(
+        Assembly assembly,
+        string assemblyName
+    )
+    {
+        var expectedReference =
+            $"{typeof(FileScopedMigrationsDesignTimeServices).FullName}, {assembly.GetName().Name}";
+        if (
+            !assembly
+                .GetCustomAttributes<DesignTimeServicesReferenceAttribute>()
+                .Any(attribute => attribute.TypeName == expectedReference)
+        )
+        {
+            return $"{assemblyName}: file-scoped design-time services reference не добавлен к сборке.";
+        }
+
+        var designTimeServicesType = assembly.GetType(
+            typeof(FileScopedMigrationsDesignTimeServices).FullName!
+        );
+        if (designTimeServicesType is null)
+        {
+            return $"{assemblyName}: file-scoped design-time services не найдены.";
+        }
+
+        try
+        {
+            if (
+                Activator.CreateInstance(designTimeServicesType)
+                is not IDesignTimeServices designTimeServices
+            )
+            {
+                return $"{assemblyName}: не удалось создать file-scoped design-time services.";
+            }
+
+            var services = new ServiceCollection();
+            designTimeServices.ConfigureDesignTimeServices(services);
+
+            var generatorRegistration = services.LastOrDefault(service =>
+                service.ServiceType == typeof(IMigrationsCodeGenerator)
+            );
+            if (
+                generatorRegistration?.ImplementationType?.FullName
+                != typeof(FileScopedCSharpMigrationsGenerator).FullName
+            )
+            {
+                return $"{assemblyName}: file-scoped migrations code generator не зарегистрирован.";
+            }
+        }
+        catch (Exception exception)
+        {
+            return $"{assemblyName}: {exception.GetType().Name}: {exception.Message}";
+        }
+
+        var blockScopedCode = string.Join(
+            Environment.NewLine,
+            [
+                "using Microsoft.EntityFrameworkCore.Migrations;",
+                "",
+                "#nullable disable",
+                "",
+                "namespace MARS.Tests.Migrations",
+                "{",
+                "    public partial class InitialMigration : Migration",
+                "    {",
+                "    }",
+                "}",
+                "",
+            ]
+        );
+        var fileScopedCode = string.Join(
+            Environment.NewLine,
+            [
+                "using Microsoft.EntityFrameworkCore.Migrations;",
+                "",
+                "#nullable disable",
+                "",
+                "namespace MARS.Tests.Migrations;",
+                "",
+                "public partial class InitialMigration : Migration",
+                "{",
+                "}",
+                "",
+            ]
+        );
+
+        return
+            FileScopedCSharpMigrationsGenerator.ToFileScopedNamespace(blockScopedCode)
+            == fileScopedCode
+            ? null
+            : $"{assemblyName}: block-scoped namespace не преобразуется в file-scoped.";
     }
 
     private static string? Check(Type type)

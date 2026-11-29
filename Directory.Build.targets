@@ -1,5 +1,29 @@
 <Project>
   <PropertyGroup Condition="'$(OS)' == 'Unix'">
-    <IntermediateOutputPath>$(IntermediateOutputPath.Replace('\', '/'))</IntermediateOutputPath>
+    <IntermediateOutputPath>$(IntermediateOutputPath.Replace('\\', '/'))</IntermediateOutputPath>
   </PropertyGroup>
+
+  <!-- EF Core 10 generates block-scoped namespaces. Include the same design-time
+       services in every project that references EFCore.Design, including test
+       helpers, so migrations, metadata and snapshots use file-scoped namespaces. -->
+  <ItemGroup Condition="'@(PackageReference->WithMetadataValue('Identity', 'Microsoft.EntityFrameworkCore.Design'))' != ''">
+    <!-- Design-time generator APIs are needed at compile time here, but the
+         package must remain private to each project. -->
+    <PackageReference Update="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>compile;runtime;build;native;contentfiles;analyzers;buildtransitive</IncludeAssets>
+    </PackageReference>
+    <Compile
+      Include="$(MSBuildThisFileDirectory)src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/FileScopedMigrationsDesignTimeServices.cs"
+      Condition="'$(MSBuildProjectName)' != 'MARS.Twitch.Infrastructure'"
+      Link="Data/DesignTime/FileScopedMigrationsDesignTimeServices.cs"
+    />
+    <Compile
+      Include="$(MSBuildThisFileDirectory)src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/FileScopedCSharpMigrationsGenerator.cs"
+      Condition="'$(MSBuildProjectName)' != 'MARS.Twitch.Infrastructure'"
+      Link="Data/DesignTime/FileScopedCSharpMigrationsGenerator.cs"
+    />
+    <AssemblyAttribute Include="Microsoft.EntityFrameworkCore.Design.DesignTimeServicesReferenceAttribute">
+      <_Parameter1>MARS.Twitch.Infrastructure.Data.DesignTime.FileScopedMigrationsDesignTimeServices, $(AssemblyName)</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

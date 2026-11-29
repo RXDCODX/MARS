@@ -146,7 +146,9 @@ public partial class DevComposeTests
     [Fact]
     public void ClientUiDevInheritsStaticNginxImage()
     {
-        var devText = File.ReadAllText(ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.dev.yml"));
+        var devText = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.dev.yml")
+        );
 
         Assert.DoesNotContain(
             "client-ui",
@@ -160,7 +162,11 @@ public partial class DevComposeTests
 
         var baseBlock = ComposeFile.Block("client-ui");
 
-        Assert.Contains("dockerfile: src/MARS.ClientUi/Dockerfile", baseBlock, StringComparison.Ordinal);
+        Assert.Contains(
+            "dockerfile: src/MARS.ClientUi/Dockerfile",
+            baseBlock,
+            StringComparison.Ordinal
+        );
         Assert.Contains("expose: [\"80\"]", baseBlock, StringComparison.Ordinal);
         Assert.Contains("healthz", baseBlock, StringComparison.Ordinal);
         Assert.DoesNotContain("volumes:", baseBlock, StringComparison.Ordinal);

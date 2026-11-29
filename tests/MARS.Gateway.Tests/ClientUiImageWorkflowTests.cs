@@ -213,8 +213,16 @@ public partial class ClientUiImageWorkflowTests
 
         Assert.Contains("RUN corepack yarn build", dockerfile, StringComparison.Ordinal);
         Assert.Contains("FROM nginx:alpine AS final", dockerfile, StringComparison.Ordinal);
-        Assert.Contains("COPY --from=build /ui/ClientApp/dist /usr/share/nginx/html", dockerfile, StringComparison.Ordinal);
-        Assert.Contains("CMD [\"nginx\", \"-g\", \"daemon off;\"]", dockerfile, StringComparison.Ordinal);
+        Assert.Contains(
+            "COPY --from=build /ui/ClientApp/dist /usr/share/nginx/html",
+            dockerfile,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "CMD [\"nginx\", \"-g\", \"daemon off;\"]",
+            dockerfile,
+            StringComparison.Ordinal
+        );
         Assert.DoesNotContain("AS dev", dockerfile, StringComparison.Ordinal);
         Assert.DoesNotContain("yarn dev", dockerfile, StringComparison.Ordinal);
         Assert.DoesNotContain("VITE_HMR_CLIENT_PORT", dockerfile, StringComparison.Ordinal);

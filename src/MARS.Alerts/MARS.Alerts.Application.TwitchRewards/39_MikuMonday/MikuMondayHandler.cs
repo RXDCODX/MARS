@@ -165,7 +165,11 @@ public sealed class MikuMondayHandler(
         CancellationToken cancellationToken = default
     )
     {
-        if (payload is not MikuMondayAlertCommandPayload(var twitchId, var displayName1, var isStreamer))
+        if (
+            payload
+            is not MikuMondayAlertCommandPayload
+            (var twitchId, var displayName1, var isStreamer)
+        )
         {
             return "Неверный тип параметров для Miku Monday.";
         }
@@ -221,8 +225,8 @@ public sealed class MikuMondayHandler(
                 },
                 AvailableTracks =
                 [
-                    .. result
-                        .AvailableTracks.Select(t => new MARS.Shared.Contracts.Models.MikuTrackDto
+                    .. result.AvailableTracks.Select(
+                        t => new MARS.Shared.Contracts.Models.MikuTrackDto
                         {
                             Id = t.Id,
                             Number = t.Number,
@@ -230,7 +234,8 @@ public sealed class MikuMondayHandler(
                             Title = t.Title,
                             Url = t.Url,
                             ThumbnailUrl = t.ThumbnailUrl,
-                        })
+                        }
+                    ),
                 ],
                 SkipAvailableTracksUpdate = isStreamer,
             }

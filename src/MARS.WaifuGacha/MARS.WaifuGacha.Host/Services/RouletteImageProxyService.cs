@@ -144,7 +144,7 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
         return builder.Uri;
     }
 
-private static bool IsAllowedImagePath(string path) =>
+    private static bool IsAllowedImagePath(string path) =>
         path.StartsWith("/system/characters/", StringComparison.Ordinal)
         || string.Equals(
             path,
