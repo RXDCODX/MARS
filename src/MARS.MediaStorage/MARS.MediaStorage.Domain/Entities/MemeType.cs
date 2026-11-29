@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MARS.MediaStorage.Domain.Entities;
 
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Alerts.Application.TwitchRewards.Models.MemeType"/>.
 public class MemeType
 {
     [Key]

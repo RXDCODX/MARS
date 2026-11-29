@@ -6,6 +6,7 @@ namespace MARS.Admin.Domain.Entities;
 /// <summary>
 /// Информация о фоловере канала
 /// </summary>
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Twitch.Domain.Entities.FollowerInfo"/>.
 public class FollowerInfo
 {
     [Key]
