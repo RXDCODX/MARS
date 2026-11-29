@@ -9,6 +9,11 @@
   <ItemGroup
     Condition="'@(PackageReference->WithMetadataValue('Identity', 'Microsoft.EntityFrameworkCore.Design'))' != ''"
   >
+    <!-- Design-time generator APIs are needed at compile time here, but the
+         package must remain private to each project. -->
+    <PackageReference Update="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>compile;runtime;build;native;contentfiles;analyzers;buildtransitive</IncludeAssets>
+    </PackageReference>
     <Compile
       Include="$(MSBuildThisFileDirectory)src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/FileScopedMigrationsDesignTimeServices.cs"
       Condition="'$(MSBuildProjectName)' != 'MARS.Twitch.Infrastructure'"
