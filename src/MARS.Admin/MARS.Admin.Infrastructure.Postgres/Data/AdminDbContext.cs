@@ -13,9 +13,9 @@ public class AdminDbContext : DbContext
     public DbSet<ServiceState> ServiceStates { get; set; } = null!;
     public DbSet<EnvironmentVariable> EnvironmentVariables { get; set; } = null!;
     public DbSet<RootState> RootState { get; set; } = null!;
-    public DbSet<SevenTvEmote> SevenTvEmotes { get; set; } = null!;
-    public DbSet<FollowerInfo> FollowerInfos { get; set; } = null!;
-    public DbSet<TwitchUser> TwitchUsers { get; set; } = null!;
+    public DbSet<AdminSevenTvEmote> SevenTvEmotes { get; set; } = null!;
+    public DbSet<AdminFollowerInfo> FollowerInfos { get; set; } = null!;
+    public DbSet<AdminTwitchUser> TwitchUsers { get; set; } = null!;
     public DbSet<StreamArchiveConfig> StreamArchiveConfigs { get; set; } = null!;
     public DbSet<StreamArchiveFile> StreamArchiveFiles { get; set; } = null!;
     public DbSet<StreamArchiveFileChunk> StreamArchiveFileChunks { get; set; } = null!;
@@ -44,8 +44,8 @@ public class AdminDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
         builder
-            .Entity<FollowerInfo>()
-            .HasOne(f => f.TwitchUser)
+            .Entity<AdminFollowerInfo>()
+            .HasOne(f => f.AdminTwitchUser)
             .WithMany()
             .HasForeignKey(f => f.UserId)
             .OnDelete(DeleteBehavior.Cascade);

@@ -4,11 +4,11 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace MARS.Admin.Domain.Entities;
 
 /// <summary>
-/// Минимальная заглушка TwitchUser для MARS.Admin
+/// Минимальная заглушка AdminTwitchUser для MARS.Admin
 /// </summary>
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Shared.Kernel.TwitchUser"/>.
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Twitch.Domain.Entities.TwitchUser"/>.
 [Table("TwitchUsers")]
-public class TwitchUser
+public class AdminTwitchUser
 {
     [Key]
     [Required]

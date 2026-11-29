@@ -24,72 +24,6 @@
       ]
     },
     {
-      "key": "FollowerInfo\u00600",
-      "name": "FollowerInfo",
-      "arity": 0,
-      "category": "model-or-contract",
-      "reason": "Existing duplicate model/contract name grandfathered during the initial CI gate.",
-      "owner": "repository",
-      "trackingIssue": "#0",
-      "canonicalFullName": null,
-      "occurrences": [
-        {
-          "fullName": "MARS.Admin.Domain.Entities.FollowerInfo",
-          "path": "src/MARS.Admin/MARS.Admin.Domain/Entities/FollowerInfo.cs",
-          "line": 10
-        },
-        {
-          "fullName": "MARS.Twitch.Domain.Entities.FollowerInfo",
-          "path": "src/MARS.Twitch/MARS.Twitch.Domain/Entities/FollowerInfo.cs",
-          "line": 7
-        }
-      ]
-    },
-    {
-      "key": "MemeOrder\u00600",
-      "name": "MemeOrder",
-      "arity": 0,
-      "category": "model-or-contract",
-      "reason": "Existing duplicate model/contract name grandfathered during the initial CI gate.",
-      "owner": "repository",
-      "trackingIssue": "#0",
-      "canonicalFullName": null,
-      "occurrences": [
-        {
-          "fullName": "MARS.Alerts.Application.TwitchRewards.Models.MemeOrder",
-          "path": "src/MARS.Alerts/MARS.Alerts.Application.TwitchRewards/Models/MemeOrder.cs",
-          "line": 4
-        },
-        {
-          "fullName": "MARS.MediaStorage.Domain.Entities.MemeOrder",
-          "path": "src/MARS.MediaStorage/MARS.MediaStorage.Domain/Entities/MemeOrder.cs",
-          "line": 7
-        }
-      ]
-    },
-    {
-      "key": "MemeType\u00600",
-      "name": "MemeType",
-      "arity": 0,
-      "category": "model-or-contract",
-      "reason": "Existing duplicate model/contract name grandfathered during the initial CI gate.",
-      "owner": "repository",
-      "trackingIssue": "#0",
-      "canonicalFullName": null,
-      "occurrences": [
-        {
-          "fullName": "MARS.Alerts.Application.TwitchRewards.Models.MemeType",
-          "path": "src/MARS.Alerts/MARS.Alerts.Application.TwitchRewards/Models/MemeType.cs",
-          "line": 4
-        },
-        {
-          "fullName": "MARS.MediaStorage.Domain.Entities.MemeType",
-          "path": "src/MARS.MediaStorage/MARS.MediaStorage.Domain/Entities/MemeType.cs",
-          "line": 7
-        }
-      ]
-    },
-    {
       "key": "OperationResult\u00600",
       "name": "OperationResult",
       "arity": 0,
@@ -218,28 +152,6 @@
       ]
     },
     {
-      "key": "SevenTvEmote\u00600",
-      "name": "SevenTvEmote",
-      "arity": 0,
-      "category": "model-or-contract",
-      "reason": "Existing duplicate model/contract name grandfathered during the initial CI gate.",
-      "owner": "repository",
-      "trackingIssue": "#0",
-      "canonicalFullName": null,
-      "occurrences": [
-        {
-          "fullName": "MARS.Admin.Domain.Entities.SevenTvEmote",
-          "path": "src/MARS.Admin/MARS.Admin.Domain/Entities/SevenTvEmote.cs",
-          "line": 7
-        },
-        {
-          "fullName": "MARS.Twitch.Domain.Entities.SevenTvEmote",
-          "path": "src/MARS.Twitch/MARS.Twitch.Domain/Entities/SevenTvEmote.cs",
-          "line": 8
-        }
-      ]
-    },
-    {
       "key": "TwitchUser\u00600",
       "name": "TwitchUser",
       "arity": 0,
@@ -249,11 +161,6 @@
       "trackingIssue": "#0",
       "canonicalFullName": null,
       "occurrences": [
-        {
-          "fullName": "MARS.Admin.Domain.Entities.TwitchUser",
-          "path": "src/MARS.Admin/MARS.Admin.Domain/Entities/TwitchUser.cs",
-          "line": 10
-        },
         {
           "fullName": "MARS.Shared.Kernel.TwitchUser",
           "path": "src/MARS.Shared/MARS.Shared.Kernel/TwitchUser.cs",

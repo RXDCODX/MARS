@@ -5,7 +5,7 @@ namespace MARS.Admin.Domain.Entities;
 
 // TODO(#0): rename duplicate model/contract; see <see cref="MARS.Twitch.Domain.Entities.SevenTvEmote"/>.
 [Table("SevenTvEmotes")]
-public class SevenTvEmote
+public class AdminSevenTvEmote
 {
     [Key]
     [MaxLength(100)]

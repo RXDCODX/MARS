@@ -78,7 +78,7 @@ namespace MARS.Admin.Infrastructure.Postgres.Data.Migrations
                     b.ToTable("EventLogs", "admin");
                 });
 
-            modelBuilder.Entity("MARS.Admin.Domain.Entities.FollowerInfo", b =>
+            modelBuilder.Entity("MARS.Admin.Domain.Entities.AdminFollowerInfo", b =>
                 {
                     b.Property<string>("UserId")
                         .HasColumnType("character varying(50)");
@@ -154,7 +154,7 @@ namespace MARS.Admin.Infrastructure.Postgres.Data.Migrations
                     b.ToTable("ServiceStates", "admin");
                 });
 
-            modelBuilder.Entity("MARS.Admin.Domain.Entities.SevenTvEmote", b =>
+            modelBuilder.Entity("MARS.Admin.Domain.Entities.AdminSevenTvEmote", b =>
                 {
                     b.Property<string>("Name")
                         .HasMaxLength(100)
@@ -295,7 +295,7 @@ namespace MARS.Admin.Infrastructure.Postgres.Data.Migrations
                     b.ToTable("StreamArchiveFileChunks", "admin");
                 });
 
-            modelBuilder.Entity("MARS.Admin.Domain.Entities.TwitchUser", b =>
+            modelBuilder.Entity("MARS.Admin.Domain.Entities.AdminTwitchUser", b =>
                 {
                     b.Property<string>("TwitchId")
                         .HasMaxLength(50)
@@ -323,15 +323,15 @@ namespace MARS.Admin.Infrastructure.Postgres.Data.Migrations
                     b.ToTable("TwitchUsers", "admin");
                 });
 
-            modelBuilder.Entity("MARS.Admin.Domain.Entities.FollowerInfo", b =>
+            modelBuilder.Entity("MARS.Admin.Domain.Entities.AdminFollowerInfo", b =>
                 {
-                    b.HasOne("MARS.Admin.Domain.Entities.TwitchUser", "TwitchUser")
+                    b.HasOne("MARS.Admin.Domain.Entities.AdminTwitchUser", "AdminTwitchUser")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("TwitchUser");
+                    b.Navigation("AdminTwitchUser");
                 });
 
             modelBuilder.Entity("MARS.Admin.Domain.Entities.StreamArchiveFile", b =>
