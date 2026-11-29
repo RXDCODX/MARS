@@ -191,12 +191,12 @@ export const useOverlayHubStore = create<
 
       // Обработчики событий очередей. Регистрируются на шине в start().
       const handleWaifuRoll = (payload: unknown) => {
-        const { waifu, displayName, color } = unpackWaifuRoll(payload);
+        const { waifu, displayName, color, husband } = unpackWaifuRoll(payload);
         const parsed: WaifuAlertProps = {
           waifu,
           displayName,
           color,
-          waifuHusband: null,
+          waifuHusband: husband,
         } as unknown as WaifuAlertProps;
 
         applyQueue(

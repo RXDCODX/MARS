@@ -73,7 +73,7 @@ export default function IntroStage({
           </div>
           <span
             className={`${styles["intro-name"]} ${commonStyles.textStrokeShadow}`}
-            style={{ color: twitchUser.chatColor ?? "#fff" }}
+            style={{ color: twitchUser.chatColor || "#fff" }}
           >
             {displayName}
           </span>

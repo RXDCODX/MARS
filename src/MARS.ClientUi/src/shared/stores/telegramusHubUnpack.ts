@@ -38,6 +38,7 @@ export interface HusbandInfoWire {
 
 export interface WaifuRollUnpacked {
   waifu: WaifuInfoWire | null;
+  husband: HusbandInfoWire | null;
   displayName: string;
   color: string;
 }
@@ -75,6 +76,10 @@ export function unpackWaifuRoll(payload: unknown): WaifuRollUnpacked {
     waifu:
       waifu !== null && typeof waifu === "object" && !Array.isArray(waifu)
         ? (waifu as WaifuInfoWire)
+        : null,
+    husband:
+      husband !== null && typeof husband === "object" && !Array.isArray(husband)
+        ? (husband as HusbandInfoWire)
         : null,
     // AddNewWaifuEvent несёт displayName/color наверху; WaifuRollEvent — под
     // husband.twitchUser. Берём первое непустое, чтобы оба сценария работали.

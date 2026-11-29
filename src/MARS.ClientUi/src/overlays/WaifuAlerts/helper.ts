@@ -209,6 +209,7 @@ function getCorrectForm(
 export interface WaifuAlertProps {
   waifu: Waifu;
   displayName: string;
+  color?: string;
   waifuHusband?: Husband;
   isReminder?: boolean;
 }

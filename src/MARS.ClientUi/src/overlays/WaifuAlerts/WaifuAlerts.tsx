@@ -160,9 +160,10 @@ useEffect(() => {
               currentMessage.waifuHusband?.twitchUser ??
               ({
                 displayName: currentMessage.displayName,
-                chatColor: "white",
+                chatColor: currentMessage.color || "white",
               } as never)
             }
+            color={currentMessage.color || currentMessage.waifuHusband?.twitchUser?.chatColor}
             size="fill"
           />
         )}
