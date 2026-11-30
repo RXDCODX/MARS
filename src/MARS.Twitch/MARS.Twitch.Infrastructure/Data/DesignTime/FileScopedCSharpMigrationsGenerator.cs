@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Design;
@@ -5,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace MARS.Twitch.Infrastructure.Data.DesignTime;
 
+[ExcludeFromCodeCoverage]
 internal sealed class FileScopedCSharpMigrationsGenerator : CSharpMigrationsGenerator
 {
     public FileScopedCSharpMigrationsGenerator(
