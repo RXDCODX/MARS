@@ -94,7 +94,7 @@ public class FumoFridayRollHandler(
             IsVip = restUser?.IsVip ?? false,
         };
 
-        MARS.Shared.Contracts.WaifuGacha.Rest.FumoRollResultDto? result = null;
+        MARS.WaifuGacha.Models.FumoRollResultDto? result = null;
         try
         {
             result = await grpcClient.WaifuGacha.RollFumoManualAsync(twitchId, cancellationToken);
@@ -138,7 +138,7 @@ public class FumoFridayRollHandler(
             user,
             async () =>
             {
-                MARS.Shared.Contracts.WaifuGacha.Rest.FumoRollResultDto? result = null;
+                MARS.WaifuGacha.Models.FumoRollResultDto? result = null;
                 try
                 {
                     result = await grpcClient.WaifuGacha.RollFumoFullAsync(user.TwitchId, ct);
@@ -172,7 +172,22 @@ public class FumoFridayRollHandler(
                 await hubContext.Clients.All.FumoRoll(
                     new FumoRollEvent
                     {
-                        Fumo = result.Fumo,
+                        Fumo = result.Fumo is null
+                            ? null
+                            : new MARS.WaifuGacha.Models.FumoDto
+                            {
+                                MfcId = result.Fumo.MfcId,
+                                Name = result.Fumo.Name,
+                                Character = result.Fumo.Character,
+                                CharacterTranslit = result.Fumo.CharacterTranslit,
+                                Origin = result.Fumo.Origin,
+                                ThumbnailUrl = result.Fumo.ThumbnailUrl,
+                                Rating = result.Fumo.Rating,
+                                RatingCount = result.Fumo.RatingCount,
+                                WhenAdded = result.Fumo.WhenAdded,
+                                LastOrder = result.Fumo.LastOrder,
+                                OrderCount = result.Fumo.OrderCount,
+                            },
                         User = user,
                         CollectedCount = result.CollectedCount,
                         TotalCount = result.TotalCount,

@@ -1,12 +1,12 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Grpc.Net.ClientFactory;
-using MARS.Shared.Contracts.WaifuGacha.Rest;
+using MARS.WaifuGacha.Models;
 using ContractClients = MARS.Shared.Contracts.Clients;
 using ContractModels = MARS.Shared.Contracts.Models;
 using DomainWaifu = MARS.WaifuGacha.Domain.Entities;
 using ProtoWaifu = MARS.Shared.Contracts.WaifuGacha.Control;
-using WaifuRest = MARS.Shared.Contracts.WaifuGacha.Rest;
+using WaifuRest = MARS.WaifuGacha.Models;
 
 namespace MARS.Platform.Infrastructure.Grpc.WaifuGacha;
 
@@ -524,7 +524,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
         return response.Value;
     }
 
-    public async Task<List<DomainWaifu.Husband>?> GetPrivateHusbandsAsync(
+    public async Task<List<HusbandDto>?> GetPrivateHusbandsAsync(
         CancellationToken cancellationToken = default
     )
     {
@@ -536,7 +536,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
         return response
             .Husbands.Select(ToModel)
             .Where(item => item is not null)
-            .Cast<DomainWaifu.Husband>()
+            .Cast<HusbandDto>()
             .ToList();
     }
 
@@ -597,12 +597,12 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
             Error = string.IsNullOrWhiteSpace(proto.Error) ? null : proto.Error,
         };
 
-    private static DomainWaifu.Husband? ToModel(
+    private static HusbandDto? ToModel(
         global::MARS.Shared.Contracts.WaifuGacha.Control.Husband? proto
     ) =>
         proto is null
             ? null
-            : new DomainWaifu.Husband
+            : new HusbandDto
             {
                 TwitchId = proto.TwitchId,
                 WhenOrdered = proto.WhenOrdered.ToDateTime(),
@@ -617,7 +617,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                 WhenPrivated = proto.WhenPrivated is null ? null : proto.WhenPrivated.ToDateTime(),
                 HusbandGreetings = proto.HusbandGreetings is null
                     ? null
-                    : new DomainWaifu.HusbandAutoHello
+                    : new HusbandAutoHelloDto
                     {
                         Guid = Guid.Parse(proto.HusbandGreetings.Guid),
                         HusbandId = proto.HusbandGreetings.HusbandId,
@@ -625,7 +625,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                     },
                 HusbandCoolDown = proto.HusbandCoolDown is null
                     ? null
-                    : new DomainWaifu.HusbandCoolDown
+                    : new HusbandCoolDownDto
                     {
                         Guid = Guid.Parse(proto.HusbandCoolDown.Guid),
                         HusbandId = proto.HusbandCoolDown.HusbandId,
@@ -637,12 +637,12 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                 IsAutoHelloEnabled = proto.IsAutoHelloEnabled,
             };
 
-    private static DomainWaifu.Waifu? ToModel(
+    private static WaifuDto? ToModel(
         global::MARS.Shared.Contracts.WaifuGacha.Control.Waifu? proto
     ) =>
         proto is null
             ? null
-            : new DomainWaifu.Waifu
+            : new WaifuDto
             {
                 ShikiId = proto.ShikiId,
                 Name = proto.Name,
@@ -659,12 +659,10 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                 IsAdded = proto.IsAdded,
             };
 
-    private static DomainWaifu.Fumo? ToModel(
-        global::MARS.Shared.Contracts.WaifuGacha.Control.Fumo? proto
-    ) =>
+    private static FumoDto? ToModel(global::MARS.Shared.Contracts.WaifuGacha.Control.Fumo? proto) =>
         proto is null
             ? null
-            : new DomainWaifu.Fumo
+            : new FumoDto
             {
                 MfcId = proto.MfcId,
                 Name = proto.Name,
@@ -681,12 +679,12 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                 OrderCount = proto.OrderCount,
             };
 
-    private static DomainWaifu.MikuModule? ToModel(
+    private static MikuModuleDto? ToModel(
         global::MARS.Shared.Contracts.WaifuGacha.Control.MikuModule? proto
     ) =>
         proto is null
             ? null
-            : new DomainWaifu.MikuModule
+            : new MikuModuleDto
             {
                 PageId = proto.PageId,
                 Title = proto.Title,
@@ -704,12 +702,10 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                 OrderCount = proto.OrderCount,
             };
 
-    private static DomainWaifu.Frog? ToModel(
-        global::MARS.Shared.Contracts.WaifuGacha.Control.Frog? proto
-    ) =>
+    private static FrogDto? ToModel(global::MARS.Shared.Contracts.WaifuGacha.Control.Frog? proto) =>
         proto is null
             ? null
-            : new DomainWaifu.Frog
+            : new FrogDto
             {
                 Pid = proto.Pid,
                 CommonName = proto.CommonName,
@@ -739,7 +735,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
             proto.Url
         );
 
-    private static MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto ToModel(
+    private static MARS.WaifuGacha.Models.WaifuRollResultDto ToModel(
         global::MARS.Shared.Contracts.WaifuGacha.Control.WaifuRollResult proto
     ) => new(ToModel(proto.Waifu), ToModel(proto.Host), proto.IsCooldown, proto.RemainingSeconds);
 

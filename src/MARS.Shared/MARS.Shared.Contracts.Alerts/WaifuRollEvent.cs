@@ -1,5 +1,5 @@
 using MARS.Shared.Contracts.Models;
-using MARS.WaifuGacha.Domain.Entities;
+using MARS.WaifuGacha.Models;
 
 namespace MARS.Shared.Contracts.Alerts;
 
@@ -7,6 +7,6 @@ using MARS.Shared.Kernel;
 
 public class WaifuRollEvent : OverlayEventAbstract
 {
-    public Waifu? Waifu { get; set; }
-    public Husband? Husband { get; set; }
+    public WaifuDto? Waifu { get; set; }
+    public HusbandDto? Husband { get; set; }
 }
