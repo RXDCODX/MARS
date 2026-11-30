@@ -1,5 +1,5 @@
-using MARS.Shared.Contracts.Telegram;
 using MARS.Telegram.Application.Logging;
+using MARS.Telegram.Models;
 
 namespace MARS.Telegram.Tests.Services;
 

@@ -1,4 +1,3 @@
-using MARS.Shared.Contracts.Telegram;
 using MARS.Videos365.Infrastructure.Services;
 using Moq;
 using Telegram.Bot;

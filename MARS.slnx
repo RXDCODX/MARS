@@ -113,7 +113,7 @@
     <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Infrastructure/MARS.SoundRequest.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Telegram/">
-    <Project Path="src/MARS.Telegram/MARS.Telegram.Api.Rest/MARS.Telegram.Api.Rest.csproj" />
+    <Project Path="src/MARS.Telegram/MARS.Telegram.Api.Rest/MARS.Telegram.Api.Rest.csproj" />\n    <Project Path="src/MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj" />
     <Project Path="src/MARS.Telegram/MARS.Telegram.Application/MARS.Telegram.Application.csproj" />
     <Project Path="src/MARS.Telegram/MARS.Telegram.Domain/MARS.Telegram.Domain.csproj" />
     <Project Path="src/MARS.Telegram/MARS.Telegram.Host/MARS.Telegram.Host.csproj" />

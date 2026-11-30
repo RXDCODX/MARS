@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Telegram;
+using MARS.Telegram.Models;
+
+namespace MARS.Telegram.Models;
 
 /// <summary>
 /// Запись журнала сервиса для отправки в чат Telegram.

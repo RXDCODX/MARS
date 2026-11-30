@@ -10,4 +10,7 @@
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="../MARS.Telegram.Domain/MARS.Telegram.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj" />
+  </ItemGroup>
 </Project>

@@ -1,10 +1,10 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Contracts.Telegram;
 using MARS.Shared.Kernel;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Application.Services;
+using MARS.Telegram.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;

@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using MARS.Shared.Contracts.Telegram;
+using MARS.Telegram.Models;
 
 namespace MARS.Telegram.Application.Logging;
 
