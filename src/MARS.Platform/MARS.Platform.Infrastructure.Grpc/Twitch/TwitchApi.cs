@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Grpc.Net.ClientFactory;
-using MARS.Shared.Contracts.Twitch.Rest;
+using MARS.Twitch.Models;
 using DomainTwitch = MARS.Shared.Contracts.Clients;
 using ProtoTwitch = MARS.Shared.Contracts.Twitch.Control;
 
@@ -11,7 +11,7 @@ namespace MARS.Platform.Infrastructure.Grpc.Twitch;
 [ExcludeFromCodeCoverage]
 internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
 {
-    public async Task<MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel?> GetFullUserByLoginAsync(
+    public async Task<MARS.Twitch.Models.TwitchUserDto?> GetFullUserByLoginAsync(
         string login,
         CancellationToken cancellationToken = default
     )
@@ -32,7 +32,7 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                     cancellationToken: cancellationToken
                 );
 
-            return new MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel
+            return new MARS.Twitch.Models.TwitchUserDto
             {
                 TwitchId = response.TwitchId,
                 UserLogin = response.UserLogin,
@@ -45,6 +45,17 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                     : response.ChatColor,
                 IsModerator = response.IsModerator,
                 IsVip = response.IsVip,
+                IsBroadcaster = response.IsBroadcaster,
+                IsSimpleUser = response.IsSimpleUser,
+                AliasNickname = string.IsNullOrWhiteSpace(response.AliasNickname)
+                    ? null
+                    : response.AliasNickname,
+                IsInBlockList = response.IsInBlockList,
+                FollowedAt = response.FollowedAt is null ? null : response.FollowedAt.ToDateTime(),
+                LastUpdated = response.LastUpdated is null
+                    ? null
+                    : response.LastUpdated.ToDateTime(),
+                CreatedAt = response.CreatedAt is null ? null : response.CreatedAt.ToDateTime(),
             };
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
@@ -53,7 +64,7 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         }
     }
 
-    public async Task<MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel?> GetFullUserByIdAsync(
+    public async Task<MARS.Twitch.Models.TwitchUserDto?> GetFullUserByIdAsync(
         string twitchId,
         CancellationToken cancellationToken = default
     )
@@ -74,7 +85,7 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                     cancellationToken: cancellationToken
                 );
 
-            return new MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel
+            return new MARS.Twitch.Models.TwitchUserDto
             {
                 TwitchId = response.TwitchId,
                 UserLogin = response.UserLogin,
@@ -87,6 +98,17 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                     : response.ChatColor,
                 IsModerator = response.IsModerator,
                 IsVip = response.IsVip,
+                IsBroadcaster = response.IsBroadcaster,
+                IsSimpleUser = response.IsSimpleUser,
+                AliasNickname = string.IsNullOrWhiteSpace(response.AliasNickname)
+                    ? null
+                    : response.AliasNickname,
+                IsInBlockList = response.IsInBlockList,
+                FollowedAt = response.FollowedAt is null ? null : response.FollowedAt.ToDateTime(),
+                LastUpdated = response.LastUpdated is null
+                    ? null
+                    : response.LastUpdated.ToDateTime(),
+                CreatedAt = response.CreatedAt is null ? null : response.CreatedAt.ToDateTime(),
             };
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
@@ -95,7 +117,7 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         }
     }
 
-    public async Task<MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel?> EnsureUserByLoginAsync(
+    public async Task<MARS.Twitch.Models.TwitchUserDto?> EnsureUserByLoginAsync(
         string login,
         CancellationToken cancellationToken = default
     )
@@ -116,7 +138,7 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                     cancellationToken: cancellationToken
                 );
 
-            return new MARS.Shared.Contracts.Twitch.Rest.TwitchUserRestModel
+            return new MARS.Twitch.Models.TwitchUserDto
             {
                 TwitchId = response.TwitchId,
                 UserLogin = response.UserLogin,
@@ -129,6 +151,17 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                     : response.ChatColor,
                 IsModerator = response.IsModerator,
                 IsVip = response.IsVip,
+                IsBroadcaster = response.IsBroadcaster,
+                IsSimpleUser = response.IsSimpleUser,
+                AliasNickname = string.IsNullOrWhiteSpace(response.AliasNickname)
+                    ? null
+                    : response.AliasNickname,
+                IsInBlockList = response.IsInBlockList,
+                FollowedAt = response.FollowedAt is null ? null : response.FollowedAt.ToDateTime(),
+                LastUpdated = response.LastUpdated is null
+                    ? null
+                    : response.LastUpdated.ToDateTime(),
+                CreatedAt = response.CreatedAt is null ? null : response.CreatedAt.ToDateTime(),
             };
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)

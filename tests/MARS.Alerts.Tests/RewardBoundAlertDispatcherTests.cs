@@ -8,7 +8,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -51,7 +51,7 @@ public class RewardBoundAlertDispatcherTests
         return source;
     }
 
-    private static TwitchUser Viewer() =>
+    private static TwitchUserDto Viewer() =>
         new()
         {
             TwitchId = "42",

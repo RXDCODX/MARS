@@ -78,6 +78,9 @@ public class WeddingAnniversaryService(
                 await _grpcClient.WaifuGacha.GetPrivateHusbandsAsync(cancellationToken) ?? new();
 
             var marriedUsers = new List<Husband>();
+            var twitchUsers = new Dictionary<string, MARS.Twitch.Models.TwitchUserDto>(
+                StringComparer.Ordinal
+            );
             foreach (var h in privateHusbands)
             {
                 if (!h.IsPrivated || h.WhenPrivated is null)
@@ -89,9 +92,9 @@ public class WeddingAnniversaryService(
                     .TwitchUsers.AsNoTracking()
                     .FirstOrDefaultAsync(u => u.TwitchId == h.TwitchId, cancellationToken);
 
-                h.TwitchUser = twitchUser is null
-                    ? null
-                    : new MARS.Shared.Kernel.TwitchUser
+                if (twitchUser is not null)
+                {
+                    twitchUsers[twitchUser.TwitchId] = new MARS.Twitch.Models.TwitchUserDto
                     {
                         TwitchId = twitchUser.TwitchId,
                         UserLogin = twitchUser.UserLogin,
@@ -106,6 +109,8 @@ public class WeddingAnniversaryService(
                         AliasNickname = twitchUser.AliasNickname,
                         IsInBlockList = twitchUser.IsInBlockList,
                     };
+                }
+
                 marriedUsers.Add(h);
             }
 
@@ -148,7 +153,12 @@ public class WeddingAnniversaryService(
                             nearest = new NearestAnniversaryDto
                             {
                                 TwitchId = user.TwitchId,
-                                DisplayName = user.TwitchUser?.DisplayName ?? user.TwitchId,
+                                DisplayName = twitchUsers.TryGetValue(
+                                    user.TwitchId,
+                                    out var twitchUser
+                                )
+                                    ? twitchUser.DisplayName
+                                    : user.TwitchId,
                                 AnniversaryName = anniversary.Name,
                                 AnniversaryDate = anniversaryDate,
                                 Months = anniversary.Months,

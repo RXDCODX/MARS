@@ -12,7 +12,7 @@ using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -184,7 +184,7 @@ public class MikuMikuBeamHandler(
                 i < _userColors.Count && _userColors.TryGetValue(id, out var c) ? c : "#FFFFFF";
 
             beamEvent.Users.Add(
-                new TwitchUser
+                new TwitchUserDto
                 {
                     TwitchId = id,
                     UserLogin = id,
@@ -218,7 +218,7 @@ public class MikuMikuBeamHandler(
             var color =
                 i < _userColors.Count && _userColors.TryGetValue(id, out var c) ? c : "#FFFFFF";
             beamEvent.Users.Add(
-                new TwitchUser
+                new TwitchUserDto
                 {
                     TwitchId = id,
                     UserLogin = id,

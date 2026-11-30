@@ -1,10 +1,10 @@
 using System.Net;
-using MARS.Shared.Contracts.Twitch.Rest;
 using MARS.Shared.Kernel;
 using MARS.Twitch.Api.Controllers;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
+using MARS.Twitch.Models;
 using MARS.Twitch.Tests.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

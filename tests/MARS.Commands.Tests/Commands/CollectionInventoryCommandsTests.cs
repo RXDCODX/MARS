@@ -4,7 +4,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Twitch;
 using MARS.Platform.Infrastructure.Grpc.WaifuGacha;
 using MARS.Shared.Contracts.Clients;
-using MARS.Shared.Contracts.Twitch.Rest;
+using MARS.Twitch.Models;
 using Moq;
 
 namespace MARS.Commands.Tests.Commands;
@@ -39,7 +39,14 @@ public class CollectionInventoryCommandsTests
                 c.GetFullUserByLoginAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(
-                twitchId is null ? null : new TwitchUserRestModel { TwitchId = twitchId }
+                twitchId is null
+                    ? null
+                    : new TwitchUserDto
+                    {
+                        TwitchId = twitchId,
+                        UserLogin = twitchId,
+                        DisplayName = twitchId,
+                    }
             );
 
         grpc.SetupGet(client => client.WaifuGacha).Returns(waifu.Object);
@@ -94,7 +101,14 @@ public class CollectionInventoryCommandsTests
             .Setup(c =>
                 c.GetFullUserByLoginAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync(new TwitchUserRestModel { TwitchId = "5" });
+            .ReturnsAsync(
+                new TwitchUserDto
+                {
+                    TwitchId = "5",
+                    UserLogin = "5",
+                    DisplayName = "5",
+                }
+            );
         grpc.SetupGet(client => client.Twitch).Returns(twitch.Object);
         var command = new FumoInventoryCommand(grpc.Object);
 

@@ -6,9 +6,9 @@ namespace MARS.Shared.Contracts.Alerts;
 
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 public class MikuMikuBeamEvent : OverlayEventAbstract
 {
-    public List<TwitchUser> Users { get; set; } = new();
+    public List<TwitchUserDto> Users { get; set; } = new();
 }

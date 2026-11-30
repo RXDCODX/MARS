@@ -1,6 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 namespace MARS.Alerts.Application.Extensions;
 
@@ -31,12 +31,12 @@ public static class MediaInfoExtensions
         return media;
     }
 
-    public static MediaInfo FixAlertText(this MediaInfo media, TwitchUser user, string message)
+    public static MediaInfo FixAlertText(this MediaInfo media, TwitchUserDto user, string message)
     {
         return media.FixAlertText(user.DisplayName, message);
     }
 
-    public static MediaInfo FixAlertColor(this MediaInfo media, TwitchUser user)
+    public static MediaInfo FixAlertColor(this MediaInfo media, TwitchUserDto user)
     {
         if (media.TextInfo.KeyWordsColor?.Contains("{user.color}") ?? false)
         {

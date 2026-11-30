@@ -192,10 +192,17 @@ message TwitchUser {
   string twitch_id = 1;
   string user_login = 2;
   string display_name = 3;
-  string profile_image_url = 4;
-  string chat_color = 5;
+  optional string profile_image_url = 4;
+  optional string chat_color = 5;
   bool is_moderator = 6;
   bool is_vip = 7;
+  google.protobuf.Timestamp followed_at = 8;
+  google.protobuf.Timestamp last_updated = 9;
+  google.protobuf.Timestamp created_at = 10;
+  optional string alias_nickname = 11;
+  bool is_in_block_list = 12;
+  bool is_broadcaster = 13;
+  bool is_simple_user = 14;
 }
 
 message Waifu {

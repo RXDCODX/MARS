@@ -6,9 +6,9 @@ namespace MARS.Shared.Contracts.Alerts;
 
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 
 public class AllRefundEvent : OverlayEventAbstract
 {
-    public TwitchUser? User { get; set; }
+    public TwitchUserDto? User { get; set; }
 }

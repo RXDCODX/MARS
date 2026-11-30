@@ -10,7 +10,7 @@ using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -60,7 +60,7 @@ public class EmojisHandler : RewardHandlerBase
         ct.ThrowIfCancellationRequested();
         var message = e.Message;
 
-        var user = new TwitchUser
+        var user = new TwitchUserDto
         {
             TwitchId = message.UserId,
             UserLogin = message.UserName,

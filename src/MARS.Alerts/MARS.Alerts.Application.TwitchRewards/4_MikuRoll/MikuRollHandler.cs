@@ -13,7 +13,7 @@ using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Kernel;
+using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -84,7 +84,7 @@ public class MikuRollHandler(
             : rollPayload.Login.Trim().TrimStart('@');
 
         var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(twitchId, cancellationToken);
-        var user = new TwitchUser
+        var user = new TwitchUserDto
         {
             TwitchId = twitchId,
             UserLogin = restUser?.UserLogin ?? login,
