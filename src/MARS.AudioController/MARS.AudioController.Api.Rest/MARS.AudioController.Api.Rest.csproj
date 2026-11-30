@@ -8,4 +8,7 @@
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="../MARS.AudioController.Application/MARS.AudioController.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.AudioController/MARS.AudioController.Models/MARS.AudioController.Models.csproj" />
+  </ItemGroup>
 </Project>

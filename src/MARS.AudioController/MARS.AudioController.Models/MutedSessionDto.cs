@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Models.Audio;
+using MARS.AudioController.Models;
+
+namespace MARS.AudioController.Models;
 
 /// <summary>
 /// Одна заглушённая аудиосессия приложения.

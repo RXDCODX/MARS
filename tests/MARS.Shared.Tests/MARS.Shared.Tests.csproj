@@ -39,4 +39,7 @@
     <!-- Общие проверки контракта публичной поверхности сборки. -->
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/MARS.AudioController/MARS.AudioController.Models/MARS.AudioController.Models.csproj" />
+  </ItemGroup>
 </Project>
