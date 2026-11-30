@@ -1,0 +1,226 @@
+[
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi",
+    "Member": "GetRewardDefinitionsAsync",
+    "LeakedType": "MARS.Shared.Contracts.Alerts.Control.RewardDefinitionsResponse",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi|GetRewardDefinitionsAsync|MARS.Shared.Contracts.Alerts.Control.RewardDefinitionsResponse"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi",
+    "Member": "GetRewardDefinitionsAsync",
+    "LeakedType": "System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.Alerts.Control.RewardDefinitionsResponse, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi|GetRewardDefinitionsAsync|System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.Alerts.Control.RewardDefinitionsResponse, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi",
+    "Member": "InvokeCommandAsync",
+    "LeakedType": "MARS.Shared.Contracts.Alerts.Control.InvokeAlertCommandRequest",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi|InvokeCommandAsync|MARS.Shared.Contracts.Alerts.Control.InvokeAlertCommandRequest"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi",
+    "Member": "InvokeCommandAsync",
+    "LeakedType": "MARS.Shared.Contracts.Alerts.Control.InvokeAlertCommandResponse",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi|InvokeCommandAsync|MARS.Shared.Contracts.Alerts.Control.InvokeAlertCommandResponse"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi",
+    "Member": "InvokeCommandAsync",
+    "LeakedType": "System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.Alerts.Control.InvokeAlertCommandResponse, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Alerts.IAlertsApi|InvokeCommandAsync|System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.Alerts.Control.InvokeAlertCommandResponse, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Commands.ICommandsApi",
+    "Member": "InvokeAsync",
+    "LeakedType": "MARS.Shared.Contracts.Commands.Control.InvokeCommandResponse",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Commands.ICommandsApi|InvokeAsync|MARS.Shared.Contracts.Commands.Control.InvokeCommandResponse"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Commands.ICommandsApi",
+    "Member": "InvokeAsync",
+    "LeakedType": "System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.Commands.Control.InvokeCommandResponse, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Commands.ICommandsApi|InvokeAsync|System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.Commands.Control.InvokeCommandResponse, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Discord.IDiscordApi",
+    "Member": "SendFileAsync",
+    "LeakedType": "MARS.Shared.Contracts.Discord.Control.DiscordFileSendRequest",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Discord.IDiscordApi|SendFileAsync|MARS.Shared.Contracts.Discord.Control.DiscordFileSendRequest"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.SoundRequest.ISoundRequestApi",
+    "Member": "GetRandomTrackAsync",
+    "LeakedType": "MARS.Shared.Contracts.SoundRequest.Control.AudioQuizTrack",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.SoundRequest.ISoundRequestApi|GetRandomTrackAsync|MARS.Shared.Contracts.SoundRequest.Control.AudioQuizTrack"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.SoundRequest.ISoundRequestApi",
+    "Member": "GetRandomTrackAsync",
+    "LeakedType": "System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.SoundRequest.Control.AudioQuizTrack, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.SoundRequest.ISoundRequestApi|GetRandomTrackAsync|System.Threading.Tasks.Task\u00601[[MARS.Shared.Contracts.SoundRequest.Control.AudioQuizTrack, MARS.Shared.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.Twitch.ITwitchApi",
+    "Member": "SendChatMessageAsync",
+    "LeakedType": "MARS.Shared.Contracts.Twitch.Control.TwitchChatSendRequest",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.Twitch.ITwitchApi|SendChatMessageAsync|MARS.Shared.Contracts.Twitch.Control.TwitchChatSendRequest"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.WaifuGacha.IWaifuGachaApi",
+    "Member": "GetPrivateHusbandsAsync",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Husband",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.WaifuGacha.IWaifuGachaApi|GetPrivateHusbandsAsync|MARS.WaifuGacha.Domain.Entities.Husband"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.WaifuGacha.IWaifuGachaApi",
+    "Member": "GetPrivateHusbandsAsync",
+    "LeakedType": "System.Collections.Generic.List\u00601[[MARS.WaifuGacha.Domain.Entities.Husband, MARS.WaifuGacha.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.WaifuGacha.IWaifuGachaApi|GetPrivateHusbandsAsync|System.Collections.Generic.List\u00601[[MARS.WaifuGacha.Domain.Entities.Husband, MARS.WaifuGacha.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+  },
+  {
+    "Rule": "Facade-\u003EGeneratedOrDomain",
+    "DeclaringType": "MARS.Platform.Infrastructure.Grpc.WaifuGacha.IWaifuGachaApi",
+    "Member": "GetPrivateHusbandsAsync",
+    "LeakedType": "System.Threading.Tasks.Task\u00601[[System.Collections.Generic.List\u00601[[MARS.WaifuGacha.Domain.Entities.Husband, MARS.WaifuGacha.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+    "Key": "Facade-\u003EGeneratedOrDomain|MARS.Platform.Infrastructure.Grpc.WaifuGacha.IWaifuGachaApi|GetPrivateHusbandsAsync|System.Threading.Tasks.Task\u00601[[System.Collections.Generic.List\u00601[[MARS.WaifuGacha.Domain.Entities.Husband, MARS.WaifuGacha.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.AddNewWaifuEvent",
+    "Member": "Waifu",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Waifu",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.AddNewWaifuEvent|Waifu|MARS.WaifuGacha.Domain.Entities.Waifu"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.FrogRollEvent",
+    "Member": "Frog",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Frog",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.FrogRollEvent|Frog|MARS.WaifuGacha.Domain.Entities.Frog"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.FumoRollEvent",
+    "Member": "Fumo",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Fumo",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.FumoRollEvent|Fumo|MARS.WaifuGacha.Domain.Entities.Fumo"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.MergeWaifuEvent",
+    "Member": "Husband",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Husband",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.MergeWaifuEvent|Husband|MARS.WaifuGacha.Domain.Entities.Husband"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.MergeWaifuEvent",
+    "Member": "Waifu",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Waifu",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.MergeWaifuEvent|Waifu|MARS.WaifuGacha.Domain.Entities.Waifu"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.MikuRollEvent",
+    "Member": "Module",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.MikuModule",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.MikuRollEvent|Module|MARS.WaifuGacha.Domain.Entities.MikuModule"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.ShowCurrentWifeEvent",
+    "Member": "Husband",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Husband",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.ShowCurrentWifeEvent|Husband|MARS.WaifuGacha.Domain.Entities.Husband"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.ShowCurrentWifeEvent",
+    "Member": "Waifu",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Waifu",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.ShowCurrentWifeEvent|Waifu|MARS.WaifuGacha.Domain.Entities.Waifu"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.WaifuRollEvent",
+    "Member": "Husband",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Husband",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.WaifuRollEvent|Husband|MARS.WaifuGacha.Domain.Entities.Husband"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.Alerts.WaifuRollEvent",
+    "Member": "Waifu",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Waifu",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.Alerts.WaifuRollEvent|Waifu|MARS.WaifuGacha.Domain.Entities.Waifu"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.AddNewWaifuResultDto",
+    "Member": "Waifu",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Waifu",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.AddNewWaifuResultDto|Waifu|MARS.WaifuGacha.Domain.Entities.Waifu"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.FrogRollResultDto",
+    "Member": "Frog",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Frog",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.FrogRollResultDto|Frog|MARS.WaifuGacha.Domain.Entities.Frog"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.FumoRollResultDto",
+    "Member": "Fumo",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Fumo",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.FumoRollResultDto|Fumo|MARS.WaifuGacha.Domain.Entities.Fumo"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.MergeWaifuResultDto",
+    "Member": "Husband",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Husband",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.MergeWaifuResultDto|Husband|MARS.WaifuGacha.Domain.Entities.Husband"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.MergeWaifuResultDto",
+    "Member": "Waifu",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Waifu",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.MergeWaifuResultDto|Waifu|MARS.WaifuGacha.Domain.Entities.Waifu"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.MikuRollResultDto",
+    "Member": "Module",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.MikuModule",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.MikuRollResultDto|Module|MARS.WaifuGacha.Domain.Entities.MikuModule"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto",
+    "Member": "Husband",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Husband",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto|Husband|MARS.WaifuGacha.Domain.Entities.Husband"
+  },
+  {
+    "Rule": "SharedContract-\u003EDomain",
+    "DeclaringType": "MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto",
+    "Member": "Waifu",
+    "LeakedType": "MARS.WaifuGacha.Domain.Entities.Waifu",
+    "Key": "SharedContract-\u003EDomain|MARS.Shared.Contracts.WaifuGacha.Rest.WaifuRollResultDto|Waifu|MARS.WaifuGacha.Domain.Entities.Waifu"
+  }
+]
