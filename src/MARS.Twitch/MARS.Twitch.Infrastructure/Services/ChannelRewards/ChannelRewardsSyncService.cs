@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Grpc.Core;
+using MARS.Alerts.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Twitch.Application.Models;

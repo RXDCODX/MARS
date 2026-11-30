@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MARS.Alerts.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\MARS.Twitch\MARS.Twitch.Models\MARS.Twitch.Models.csproj" />
+    <ProjectReference Include="..\..\MARS.WaifuGacha\MARS.WaifuGacha.Models\MARS.WaifuGacha.Models.csproj" />
+  </ItemGroup>
+</Project>

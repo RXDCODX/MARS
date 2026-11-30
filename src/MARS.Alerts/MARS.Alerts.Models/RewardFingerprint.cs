@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Rewards;
+using MARS.Alerts.Models;
+
+namespace MARS.Alerts.Models;
 
 public readonly record struct RewardFingerprint(int Cost, string NormalizedEmoji)
 {

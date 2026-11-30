@@ -1,3 +1,4 @@
+using MARS.Alerts.Models;
 using MARS.Shared.Contracts.Models;
 using MARS.Twitch.Models;
 

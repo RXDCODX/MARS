@@ -1,3 +1,4 @@
+using MARS.Alerts.Models;
 using MARS.Shared.Contracts.Alerts;
 
 namespace MARS.Alerts.Application.TwitchRewards.Handlers;
