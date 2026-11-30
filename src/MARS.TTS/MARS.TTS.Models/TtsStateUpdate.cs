@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Voice;
+using MARS.TTS.Models;
+
+namespace MARS.TTS.Models;
 
 public class TtsStateUpdate
 {

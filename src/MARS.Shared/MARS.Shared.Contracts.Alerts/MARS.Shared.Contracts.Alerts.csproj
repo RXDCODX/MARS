@@ -9,4 +9,7 @@
     <ProjectReference Include="../MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="../../MARS.WaifuGacha/MARS.WaifuGacha.Domain/MARS.WaifuGacha.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.TTS/MARS.TTS.Models/MARS.TTS.Models.csproj" />
+  </ItemGroup>
 </Project>

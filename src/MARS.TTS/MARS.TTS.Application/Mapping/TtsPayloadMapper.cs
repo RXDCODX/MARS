@@ -1,5 +1,5 @@
-using MARS.Shared.Contracts.Voice;
 using MARS.TTS.Application.Models;
+using MARS.TTS.Models;
 
 namespace MARS.TTS.Application.Mapping;
 

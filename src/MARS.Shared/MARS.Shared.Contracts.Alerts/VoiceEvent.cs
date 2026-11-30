@@ -5,8 +5,8 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Models.Media;
-using MARS.Shared.Contracts.Voice;
 using MARS.Shared.Kernel;
+using MARS.TTS.Models;
 
 public class VoiceEvent : OverlayEventAbstract
 {
