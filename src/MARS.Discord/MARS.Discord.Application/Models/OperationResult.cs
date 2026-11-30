@@ -1,5 +1,6 @@
 namespace MARS.Discord.Application.Models;
 
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Api.Contracts.OperationResult"/>.
 public class OperationResult(bool success = false, string? message = null, object? data = null)
 {
     public bool Success { get; set; } = success;

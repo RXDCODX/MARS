@@ -190,6 +190,9 @@ try {
     $singleClassPerFileProject = Join-Path $script:MarsRoot (
         ".github\tools\SingleClassPerFile\SingleClassPerFile.csproj"
     )
+    $duplicateTypeNamesProject = Join-Path $script:MarsRoot (
+        ".github\tools\DuplicateTypeNames\DuplicateTypeNames.csproj"
+    )
 
     # Шаги идут по очереди и каждый следующий имеет смысл только после
     # предыдущего: тесты на красной сборке не проверяют ничего, а фронтенд на
@@ -223,6 +226,27 @@ try {
         Write-Note "Поправить объявления типов: .github/tools/SingleClassPerFile"
         $null = Complete-MarsGate
         exit $classCheckExit
+    }
+
+    $duplicateCheckExit = Invoke-MarsGateStep -Name "Дубликаты имён моделей и контрактов" -Body {
+        $analyzerArguments = @(
+            "run",
+            "--project",
+            $duplicateTypeNamesProject,
+            "--configuration",
+            "Release",
+            "--",
+            "--all",
+            "--max-files",
+            $MaxClassViolationFiles
+        )
+        & dotnet @analyzerArguments
+    }
+
+    if ($duplicateCheckExit -ne 0) {
+        Write-Note "Поправить дубликаты имён: .github/tools/DuplicateTypeNames"
+        $null = Complete-MarsGate
+        exit $duplicateCheckExit
     }
 
     $devVolumesExit = Invoke-MarsGateStep -Name "Dev compose obj/bin volumes" -Body {

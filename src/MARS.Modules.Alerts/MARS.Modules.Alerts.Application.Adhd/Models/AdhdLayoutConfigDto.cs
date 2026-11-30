@@ -9,6 +9,7 @@ namespace MARS.Modules.Alerts.Application.Adhd.Models;
 /// <c>MARS.Modules.Alerts.Infrastructure.Postgres.Entities.AdhdLayoutConfig</c> дефолтов не имеет — она
 /// описывает сохранённую строку, а не то, что увидит оверлей.
 /// </remarks>
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Shared.Contracts.Models.AdhdLayoutConfigDto"/>.
 public class AdhdLayoutConfigDto
 {
     public bool ShowRainEffect { get; set; } = true;

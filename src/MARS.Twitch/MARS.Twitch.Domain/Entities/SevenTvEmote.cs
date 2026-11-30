@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MARS.Twitch.Domain.Entities;
 
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Domain.Entities.SevenTvEmote"/>.
 [Table("SevenTvEmotes")]
 public class SevenTvEmote
 {

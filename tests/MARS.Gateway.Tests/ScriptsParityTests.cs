@@ -206,6 +206,33 @@ public partial class ScriptsParityTests
     }
 
     [Fact]
+    public void Verify_останавливается_при_дубликатах_имён_моделей_и_контрактов()
+    {
+        foreach (var platform in Platforms)
+        {
+            var text = Read(platform, "verify");
+            Assert.Contains("DuplicateTypeNames.csproj", text, StringComparison.Ordinal);
+            Assert.Contains("--all", text, StringComparison.Ordinal);
+            Assert.Contains("--max-files", text, StringComparison.Ordinal);
+
+            var stopCommand =
+                platform == "windows"
+                    ? "exit $duplicateCheckExit"
+                    : "exit \"$duplicate_check_exit\"";
+            var buildCommand =
+                platform == "windows" ? "$buildExit = Invoke-MarsGateStep" : "build_exit=0";
+            var stopIndex = text.IndexOf(stopCommand, StringComparison.Ordinal);
+            var buildIndex = text.IndexOf(buildCommand, StringComparison.Ordinal);
+
+            Assert.True(
+                stopIndex >= 0 && buildIndex > stopIndex,
+                $"{FileNameOf(platform, "verify")} должен завершаться при нарушении дубликатов имён "
+                    + "до запуска сборки и тестов."
+            );
+        }
+    }
+
+    [Fact]
     public void Auto_format_разделяет_типы_до_форматирования_и_коммита()
     {
         var workflow = File.ReadAllText(

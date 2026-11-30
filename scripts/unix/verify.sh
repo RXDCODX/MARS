@@ -157,6 +157,23 @@ if [ "$class_check_exit" -ne 0 ]; then
     exit "$class_check_exit"
 fi
 
+duplicate_check_exit=0
+run_step "Дубликаты имён моделей и контрактов" \
+    dotnet run \
+        --project .github/tools/DuplicateTypeNames/DuplicateTypeNames.csproj \
+        --configuration Release -- --all --max-files "$max_class_violation_files" || duplicate_check_exit=$?
+
+if [ "$duplicate_check_exit" -ne 0 ]; then
+    note "Поправить дубликаты имён: .github/tools/DuplicateTypeNames"
+    step "Итог гейта"
+    printf '%s' "$summary" | while IFS='|' read -r name seconds verdict; do
+        [ -n "$name" ] || continue
+        printf '    %-34s %7s с  %s\n' "$name" "$seconds" "$verdict"
+    done
+    printf '    x Гейт не пройден:%s\n' "$failures" >&2
+    exit "$duplicate_check_exit"
+fi
+
 dev_volumes_exit=0
 run_step "Dev compose obj/bin volumes" \
     "$MARS_SCRIPT_DIR/check-dev-volumes.sh" || dev_volumes_exit=$?
