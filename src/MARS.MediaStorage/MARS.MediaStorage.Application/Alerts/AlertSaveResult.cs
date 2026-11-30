@@ -1,4 +1,4 @@
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Microsoft.AspNetCore.Http;
 
 namespace MARS.MediaStorage.Application.Alerts;

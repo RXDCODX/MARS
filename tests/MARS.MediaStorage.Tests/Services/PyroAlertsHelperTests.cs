@@ -1,5 +1,5 @@
 using System.Text;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Telegram.Bot;

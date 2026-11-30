@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Application.Media;
 

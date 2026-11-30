@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf;
 using Grpc.Net.ClientFactory;
-using MediaModel = MARS.Shared.Contracts.Models.Media;
+using MediaModel = MARS.MediaStorage.Models;
 using ProtoMedia = MARS.Shared.Contracts.MediaStorage;
 
 namespace MARS.Platform.Infrastructure.Grpc.MediaStorage;

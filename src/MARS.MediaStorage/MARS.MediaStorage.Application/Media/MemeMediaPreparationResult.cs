@@ -1,5 +1,5 @@
 using MARS.MediaStorage.Application.Extensions;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Microsoft.AspNetCore.Hosting;
 
 namespace MARS.MediaStorage.Application.Media;

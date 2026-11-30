@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.Alerts.Application.Alerts;
 

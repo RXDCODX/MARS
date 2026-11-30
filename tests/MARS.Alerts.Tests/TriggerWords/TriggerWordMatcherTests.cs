@@ -1,5 +1,5 @@
 using MARS.Alerts.Application.TwitchMessages.TriggerWords;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 
 namespace MARS.Alerts.Tests.TriggerWords;
 

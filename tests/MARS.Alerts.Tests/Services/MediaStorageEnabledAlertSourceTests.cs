@@ -1,8 +1,8 @@
 using MARS.Alerts.Application.Alerts;
 using MARS.Alerts.Infrastructure.Alerts;
+using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
-using MARS.Shared.Contracts.Models.Media;
 using Moq;
 
 namespace MARS.Alerts.Tests.Services;

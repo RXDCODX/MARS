@@ -1,7 +1,7 @@
 using MARS.MediaStorage.Application.Alerts;
 using MARS.MediaStorage.Application.MemoryStorage;
 using MARS.MediaStorage.Domain.Entities;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using MARS.Shared.Kernel.Text;
 
 namespace MARS.Alerts.Application.TwitchMessages.TriggerWords;

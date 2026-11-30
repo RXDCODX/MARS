@@ -1,7 +1,7 @@
 using MARS.MediaStorage.Application.Extensions;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Domain.Entities;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;

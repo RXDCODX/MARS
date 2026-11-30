@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MARS.Shared.Contracts.Models.Media;
+namespace MARS.MediaStorage.Models;
 
 [method: SetsRequiredMembers]
 public struct MediaDto(MediaInfo mediaInfo)

@@ -1,7 +1,7 @@
 using MARS.MediaStorage.Application.Extensions;
 using MARS.MediaStorage.Application.MemoryStorage;
 using MARS.MediaStorage.Domain.Entities;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Microsoft.Extensions.Logging;
 using Telegram.Bot;
 using Telegram.Bot.Types;

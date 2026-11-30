@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using MARS.MediaStorage.Domain.Entities;
-using MARS.Shared.Contracts.Models.Media;
+using MARS.MediaStorage.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.MediaStorage.Infrastructure.Postgres.Data;
