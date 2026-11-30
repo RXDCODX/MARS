@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Clients;
+using MARS.SoundRequest.Models;
+
+namespace MARS.SoundRequest.Models;
 
 /// <summary>
 /// Трек для аудиовикторины: URL, обложка, название.
