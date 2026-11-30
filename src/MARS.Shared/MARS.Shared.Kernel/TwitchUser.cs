@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 namespace MARS.Shared.Kernel;
 
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Domain.Entities.TwitchUser"/>.
+// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Twitch.Domain.Entities.TwitchUser"/>.
 [DebuggerDisplay("{DisplayName} ({UserLogin}) - ID: {TwitchId}")]
 public class TwitchUser
 {

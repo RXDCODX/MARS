@@ -43,8 +43,8 @@ public static class ScoreboardSnapshotMapper
             Player1 = ToDto(snapshot.Player1),
             Player2 = ToDto(snapshot.Player2),
             Meta = snapshot.Meta is null
-                ? new ScoreboardMetaDto()
-                : new ScoreboardMetaDto
+                ? new ScoreboardMeta()
+                : new ScoreboardMeta
                 {
                     Title = snapshot.Meta.Title,
                     FightRule = snapshot.Meta.FightRule,
