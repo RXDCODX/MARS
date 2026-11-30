@@ -17,4 +17,7 @@
     <PackageReference Include="Grpc.Tools" PrivateAssets="All" />
     <Protobuf Include="Protos\**\*.proto" GrpcServices="Both" ProtoRoot="Protos" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj" />
+  </ItemGroup>
 </Project>

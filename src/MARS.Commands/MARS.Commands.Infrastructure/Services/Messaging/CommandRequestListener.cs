@@ -7,6 +7,7 @@ using Grpc.Core;
 using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
+using MARS.Commands.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Messaging;
@@ -142,6 +143,7 @@ public sealed class CommandRequestListener(
                 durableParameters["isBroadcaster"] = message.IsBroadcaster;
 
                 using var scope = scopeFactory.CreateScope();
+
                 var ledger = scope.ServiceProvider.GetRequiredService<ICommandExecutionLedger>();
                 var invocation = new CommandInvocation(
                     message.RequestId,

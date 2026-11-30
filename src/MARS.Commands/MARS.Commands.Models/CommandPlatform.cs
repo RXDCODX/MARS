@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MARS.Commands.Models;
 
-namespace MARS.Shared.Contracts.Messaging;
+namespace MARS.Commands.Models;
 
 /// <summary>
 /// Платформа, с которой инициирована команда.
