@@ -11,6 +11,7 @@ COPY ["src/MARS.OBS/MARS.OBS.Api.Rest/MARS.OBS.Api.Rest.csproj", "MARS.OBS/MARS.
 COPY ["src/MARS.OBS/MARS.OBS.Host/MARS.OBS.Host.csproj", "MARS.OBS/MARS.OBS.Host/"]
 COPY ["Directory.Packages.props", "./"]
 COPY ["Directory.Build.props", "./"]
+COPY ["Directory.Build.targets", "./"]
 COPY ["src/MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj", "MARS.Shared/MARS.Shared.Kernel/"]
 COPY ["src/MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj", "MARS.Shared/MARS.Shared.Contracts/"]
 COPY ["src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/MARS.Platform.Infrastructure.RabbitMq.csproj", "MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/"]

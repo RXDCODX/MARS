@@ -6,6 +6,7 @@ WORKDIR /src
 
 COPY ["Directory.Packages.props", "./"]
 COPY ["Directory.Build.props", "./"]
+COPY ["Directory.Build.targets", "./"]
 # Структура src/MARS.Shikimori/<project>/ сохраняется: csproj ссылаются на
 # ../../MARS.Shared и ../../MARS.Platform, и при «сплющивании» каталогов эти
 # пути указывали бы на /MARS.Shared и сборка падала с CS0234/CS0246.
