@@ -662,6 +662,17 @@ jobs:
             -e RABBITMQ_PASSWORD \
             mars-clientui-tests
 
+      # ZAP Baseline выполняет безопасное пассивное сканирование и AJAX spider
+      # уже поднятого изолированного E2E-стенда. Production не затрагивается.
+      - name: DAST / OWASP ZAP Baseline
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: http://localhost:7001
+          cmd_options: '-j'
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: zap-dast-report
+
       # Снимаем диагностику ДО down -v: после удаления контейнеров их логи потеряются.
       - name: Логи стенда при ошибке
         if: failure()
