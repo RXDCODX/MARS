@@ -46,6 +46,11 @@ export default function WaifuAlerts() {
     rouletteIndex >= 0 &&
     prizes[rouletteIndex]?.image === ROULETTE_PLACEHOLDER_IMAGE;
 
+  const winnerImage =
+    rouletteIndex >= 0 && !winnerImageFailed
+      ? preparedPrizes[rouletteIndex]?.image
+      : undefined;
+
   const handleRemoveEvent = useCallback(() => {
     dequeueCurrent();
     setIsRouletted(false);
@@ -205,6 +210,7 @@ useEffect(() => {
           <WaifuAddAlert
             key={"add-" + currentMessage.waifu.shikiId}
             message={currentMessage}
+            imageUrl={winnerImage}
             onRemove={handleRemoveEvent}
             onShuffle={shufflePrizes}
             onSendMessage={sendMessage}

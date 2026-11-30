@@ -26,9 +26,15 @@ export function getText(message: WaifuAlertProps) {
 }
 
 export function getTitle(message: WaifuAlertProps) {
-  return message.waifu.anime
-    ? `из аниме ${message.waifu.anime}`
-    : `из манги ${message.waifu.manga}`;
+  if (message.waifu.anime?.trim()) {
+    return `из аниме ${message.waifu.anime}`;
+  }
+
+  if (message.waifu.manga?.trim()) {
+    return `из манги ${message.waifu.manga}`;
+  }
+
+  return "произведение неизвестно";
 }
 
 export function getMergeCongratulationText(message: WaifuAlertProps): string {
