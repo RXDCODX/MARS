@@ -28,4 +28,7 @@
     <!-- Общие проверки контракта публичной поверхности сборки. -->
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj" />
+  </ItemGroup>
 </Project>

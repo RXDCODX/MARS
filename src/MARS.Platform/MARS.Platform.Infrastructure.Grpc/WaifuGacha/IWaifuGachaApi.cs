@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.WaifuGacha.Control;
+using MARS.Shikimori.Models;
 using MARS.WaifuGacha.Models;
 using ContractClients = MARS.Shared.Contracts.Clients;
 using ContractModels = MARS.Shared.Contracts.Models;
@@ -33,11 +34,11 @@ public interface IWaifuGachaApi
         CancellationToken cancellationToken = default
     );
 
-    Task<ContractClients.ShikimoriTitleRef?> GetRandomAnimeAsync(
+    Task<MARS.Shikimori.Models.ShikimoriTitleRef?> GetRandomAnimeAsync(
         CancellationToken cancellationToken = default
     );
 
-    Task<ContractClients.ShikimoriTitleRef?> GetRandomMangaAsync(
+    Task<MARS.Shikimori.Models.ShikimoriTitleRef?> GetRandomMangaAsync(
         CancellationToken cancellationToken = default
     );
 

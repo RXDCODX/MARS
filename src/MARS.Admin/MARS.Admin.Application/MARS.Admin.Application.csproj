@@ -14,4 +14,7 @@
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts.Scoreboard/MARS.Shared.Contracts.Scoreboard.csproj" />
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts.SoundRequest/MARS.Shared.Contracts.SoundRequest.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj" />
+  </ItemGroup>
 </Project>

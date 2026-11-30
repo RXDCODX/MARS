@@ -2,6 +2,7 @@ using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.Shikimori.Application.Ports;
 using MARS.Shikimori.Application.Services;
+using MARS.Shikimori.Models;
 using Microsoft.Extensions.Logging;
 using DomainShikimori = MARS.Shared.Contracts.Clients;
 using ProtoShikimori = MARS.Shared.Contracts.Shikimori;
@@ -88,7 +89,7 @@ public sealed class ShikimoriGrpcService(
     }
 
     private static ProtoShikimori.ShikimoriTitleRef ToProto(
-        MARS.Shared.Contracts.Clients.ShikimoriTitleRef source
+        MARS.Shikimori.Models.ShikimoriTitleRef source
     ) =>
         new()
         {
@@ -101,7 +102,7 @@ public sealed class ShikimoriGrpcService(
         };
 
     private static ProtoShikimori.ShikimoriCharacterRef ToProto(
-        MARS.Shared.Contracts.Clients.ShikimoriCharacterRef source
+        MARS.Shikimori.Models.ShikimoriCharacterRef source
     ) =>
         new()
         {

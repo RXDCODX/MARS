@@ -19,4 +19,7 @@
   <ItemGroup>
     <PackageReference Include="Grpc.AspNetCore.Server" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj" />
+  </ItemGroup>
 </Project>

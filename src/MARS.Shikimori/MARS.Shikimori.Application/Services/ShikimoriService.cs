@@ -1,7 +1,7 @@
-using MARS.Shared.Contracts.Clients;
 using MARS.Shikimori.Application.Configuration;
 using MARS.Shikimori.Application.Models;
 using MARS.Shikimori.Application.Ports;
+using MARS.Shikimori.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 

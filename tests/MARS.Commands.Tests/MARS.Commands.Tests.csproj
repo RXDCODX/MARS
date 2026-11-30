@@ -35,4 +35,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/MARS.WaifuGacha/MARS.WaifuGacha.Models/MARS.WaifuGacha.Models.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj" />
+  </ItemGroup>
 </Project>

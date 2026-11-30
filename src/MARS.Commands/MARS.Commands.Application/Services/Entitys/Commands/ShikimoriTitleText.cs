@@ -1,4 +1,4 @@
-using MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 

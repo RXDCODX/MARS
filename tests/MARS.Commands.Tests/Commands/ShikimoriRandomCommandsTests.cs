@@ -2,7 +2,7 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.WaifuGacha;
-using MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
 using Moq;
 
 namespace MARS.Commands.Tests.Commands;

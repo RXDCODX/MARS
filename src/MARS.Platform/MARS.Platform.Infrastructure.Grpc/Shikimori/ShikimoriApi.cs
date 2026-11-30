@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Grpc.Net.ClientFactory;
-using DomainShikimori = MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
+using DomainShikimori = MARS.Shikimori.Models;
 using ProtoShikimori = MARS.Shared.Contracts.Shikimori;
 
 namespace MARS.Platform.Infrastructure.Grpc.Shikimori;

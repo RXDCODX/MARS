@@ -1,6 +1,7 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Grpc.Net.ClientFactory;
+using MARS.Shikimori.Models;
 using MARS.WaifuGacha.Models;
 using ContractClients = MARS.Shared.Contracts.Clients;
 using ContractModels = MARS.Shared.Contracts.Models;
@@ -96,7 +97,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
         return ToModel(response);
     }
 
-    public async Task<ContractClients.ShikimoriTitleRef?> GetRandomAnimeAsync(
+    public async Task<MARS.Shikimori.Models.ShikimoriTitleRef?> GetRandomAnimeAsync(
         CancellationToken cancellationToken = default
     )
     {
@@ -115,7 +116,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
         }
     }
 
-    public async Task<ContractClients.ShikimoriTitleRef?> GetRandomMangaAsync(
+    public async Task<MARS.Shikimori.Models.ShikimoriTitleRef?> GetRandomMangaAsync(
         CancellationToken cancellationToken = default
     )
     {
@@ -724,7 +725,7 @@ internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGac
                 OrderCount = proto.OrderCount,
             };
 
-    private static ContractClients.ShikimoriTitleRef ToModel(
+    private static MARS.Shikimori.Models.ShikimoriTitleRef ToModel(
         global::MARS.Shared.Contracts.WaifuGacha.Control.ShikimoriTitleRef proto
     ) =>
         new(

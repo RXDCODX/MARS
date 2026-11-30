@@ -3,7 +3,7 @@ using MARS.Admin.Application.Services;
 using MARS.Admin.Infrastructure.Shikimori;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Shikimori;
-using MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
 using Moq;
 
 namespace MARS.Admin.Tests.Services;

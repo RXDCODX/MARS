@@ -1,4 +1,5 @@
-using DomainShikimori = MARS.Shared.Contracts.Clients;
+using MARS.Shikimori.Models;
+using DomainShikimori = MARS.Shikimori.Models;
 
 namespace MARS.Platform.Infrastructure.Grpc.Shikimori;
 
