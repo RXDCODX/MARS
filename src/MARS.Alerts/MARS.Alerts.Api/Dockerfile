@@ -39,6 +39,17 @@ COPY ["src/MARS.Twitch/MARS.Twitch.Application/MARS.Twitch.Application.csproj", 
 COPY ["src/MARS.Twitch/MARS.Twitch.Domain/MARS.Twitch.Domain.csproj", "MARS.Twitch/MARS.Twitch.Domain/"]
 COPY ["src/MARS.Twitch/MARS.Twitch.Infrastructure/MARS.Twitch.Infrastructure.csproj", "MARS.Twitch/MARS.Twitch.Infrastructure/"]
 COPY ["nuget.config", "./"]
+COPY ["src/MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj", "MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj"]
+COPY ["src/MARS.AudioController/MARS.AudioController.Models/MARS.AudioController.Models.csproj", "MARS.AudioController/MARS.AudioController.Models/MARS.AudioController.Models.csproj"]
+COPY ["src/MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj", "MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj"]
+COPY ["src/MARS.Discord/MARS.Discord.Models/MARS.Discord.Models.csproj", "MARS.Discord/MARS.Discord.Models/MARS.Discord.Models.csproj"]
+COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Models/MARS.MediaStorage.Models.csproj", "MARS.MediaStorage/MARS.MediaStorage.Models/MARS.MediaStorage.Models.csproj"]
+COPY ["src/MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj", "MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj"]
+COPY ["src/MARS.SoundRequest/MARS.SoundRequest.Models/MARS.SoundRequest.Models.csproj", "MARS.SoundRequest/MARS.SoundRequest.Models/MARS.SoundRequest.Models.csproj"]
+COPY ["src/MARS.TTS/MARS.TTS.Models/MARS.TTS.Models.csproj", "MARS.TTS/MARS.TTS.Models/MARS.TTS.Models.csproj"]
+COPY ["src/MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj", "MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Models/MARS.Twitch.Models.csproj", "MARS.Twitch/MARS.Twitch.Models/MARS.Twitch.Models.csproj"]
+COPY ["src/MARS.WaifuGacha/MARS.WaifuGacha.Models/MARS.WaifuGacha.Models.csproj", "MARS.WaifuGacha/MARS.WaifuGacha.Models/MARS.WaifuGacha.Models.csproj"]
 RUN dotnet restore "MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj"
 
 COPY ["src/MARS.Alerts/MARS.Alerts.Api/", "MARS.Alerts/MARS.Alerts.Api/"]
@@ -73,6 +84,16 @@ COPY ["src/MARS.Twitch/MARS.Twitch.Application/", "MARS.Twitch/MARS.Twitch.Appli
 COPY ["src/MARS.Twitch/MARS.Twitch.Domain/", "MARS.Twitch/MARS.Twitch.Domain/"]
 COPY ["src/MARS.Twitch/MARS.Twitch.Infrastructure/", "MARS.Twitch/MARS.Twitch.Infrastructure/"]
 WORKDIR "/src/MARS.Alerts/MARS.Alerts.Api"
+COPY ["src/MARS.Alerts/MARS.Alerts.Models/", "MARS.Alerts/MARS.Alerts.Models/"]
+COPY ["src/MARS.AudioController/MARS.AudioController.Models/", "MARS.AudioController/MARS.AudioController.Models/"]
+COPY ["src/MARS.Commands/MARS.Commands.Models/", "MARS.Commands/MARS.Commands.Models/"]
+COPY ["src/MARS.Discord/MARS.Discord.Models/", "MARS.Discord/MARS.Discord.Models/"]
+COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Models/", "MARS.MediaStorage/MARS.MediaStorage.Models/"]
+COPY ["src/MARS.Shikimori/MARS.Shikimori.Models/", "MARS.Shikimori/MARS.Shikimori.Models/"]
+COPY ["src/MARS.SoundRequest/MARS.SoundRequest.Models/", "MARS.SoundRequest/MARS.SoundRequest.Models/"]
+COPY ["src/MARS.TTS/MARS.TTS.Models/", "MARS.TTS/MARS.TTS.Models/"]
+COPY ["src/MARS.Telegram/MARS.Telegram.Models/", "MARS.Telegram/MARS.Telegram.Models/"]
+COPY ["src/MARS.Twitch/MARS.Twitch.Models/", "MARS.Twitch/MARS.Twitch.Models/"]
 RUN dotnet build -c Release -o /app/build
 
 FROM build AS publish
