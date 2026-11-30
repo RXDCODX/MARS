@@ -1,4 +1,6 @@
-namespace MARS.Shared.Contracts.Messaging;
+using MARS.Discord.Models;
+
+namespace MARS.Discord.Models;
 
 /// <summary>
 /// Запрос на отправку сообщения в канал Discord.
