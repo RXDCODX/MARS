@@ -110,7 +110,7 @@ jobs:
           # развёртывании.
           MARS_IMAGE_TAG=v0.0.1 docker compose \
             --env-file .env.production.example \
-            --env-file deploy/release.env.example \
+            --env-file deploy/release.env.template \
             -f docker-compose.yml \
             -f deploy/docker-compose.release.yml config --quiet
 

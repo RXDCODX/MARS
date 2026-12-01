@@ -2,7 +2,7 @@
 #
 # Использование:
 #   docker compose -f docker-compose.yml -f deploy/docker-compose.release.yml \
-#     --env-file .env.production --env-file deploy/release.env.example up -d --wait
+#     --env-file .env.production --env-file deploy/release.env.template up -d --wait
 #
 # MARS_IMAGE_TAG обязателен (например v0.0.1) — в override нет дефолта
 # `latest`, чтобы стенд не обновился молча на следующем релизе.

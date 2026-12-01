@@ -28,8 +28,8 @@ if [[ -z "$tag" ]]; then
     tag="${MARS_IMAGE_TAG:-}"
 fi
 
-if [[ -z "$tag" && -f deploy/release.env.example ]]; then
-    tag="$(sed -n 's/^MARS_IMAGE_TAG=//p' deploy/release.env.example | head -n1 | tr -d '[:space:]')"
+if [[ -z "$tag" && -f deploy/release.env.template ]]; then
+    tag="$(sed -n 's/^MARS_IMAGE_TAG=//p' deploy/release.env.template | head -n1 | tr -d '[:space:]')"
 fi
 
 if [[ -z "$tag" ]]; then
@@ -51,7 +51,7 @@ echo "Registry: ${registry}/${owner}, tag: ${tag}"
 
 compose_args=(
     --env-file .env.production
-    --env-file deploy/release.env.example
+    --env-file deploy/release.env.template
     -f docker-compose.yml
     -f deploy/docker-compose.release.yml
 )

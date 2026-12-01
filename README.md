@@ -674,7 +674,7 @@ git tag v1.0.0 && git push origin v1.0.0
 ```bash
 cp .env.production.example .env.production
 # отредактируйте секреты и пути
-cp deploy/release.env.example deploy/.env.release  # или задайте MARS_IMAGE_TAG в окружении
+cp deploy/release.env.template deploy/.env.release  # или задайте MARS_IMAGE_TAG в окружении
 ./scripts/unix/deploy.sh --tag v0.0.1
 # Windows:
 # .\scripts\windows\deploy.ps1 -Tag v0.0.1

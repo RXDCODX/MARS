@@ -12,7 +12,7 @@
       - Up   — скачать и поднять стенд (pull + up -d --wait).
 
     Тег версии обязателен: берётся из -Tag, иначе из MARS_IMAGE_TAG в
-    deploy/release.env.example / .env.release, иначе ошибка. Значение `latest`
+    deploy/release.env.template / .env.release, иначе ошибка. Значение `latest`
     не подставляется автоматически, чтобы стенд не обновился молча.
 
 .PARAMETER Action
@@ -62,7 +62,7 @@ try {
 
     if ([string]::IsNullOrWhiteSpace($Tag)) {
         # Попробовать прочитать из env-файла релиза.
-        $envFile = Join-Path $script:MarsRoot "deploy\release.env.example"
+        $envFile = Join-Path $script:MarsRoot "deploy\release.env.template"
         if (Test-Path -LiteralPath $envFile) {
             foreach ($line in (Get-Content -LiteralPath $envFile)) {
                 if ($line -match '^\s*MARS_IMAGE_TAG\s*=\s*(?<v>.+?)\s*$') {
@@ -94,7 +94,7 @@ try {
 
     $envFiles = @(
         "--env-file", ".env.production",
-        "--env-file", "deploy/release.env.example"
+        "--env-file", "deploy/release.env.template"
     )
 
     Write-Host "Registry: $Registry/$Owner, tag: $Tag"
