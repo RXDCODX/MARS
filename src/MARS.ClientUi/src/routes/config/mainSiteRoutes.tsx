@@ -49,10 +49,6 @@ const randomMemeEditPageLoader = () =>
   }));
 const RandomMemeEditPage = lazy(randomMemeEditPageLoader);
 
-const cinemaQueuePageLoader = () =>
-  import("@/pages/CinemaQueuePage/CinemaQueuePage");
-const CinemaQueuePage = lazy(cinemaQueuePageLoader);
-
 const commandsPageLoader = () => import("@/pages/CommandsPage/CommandsPage");
 const CommandsPage = lazy(commandsPageLoader);
 
@@ -101,7 +97,6 @@ registerPrefetchComponents([
   randomMemePageLoader,
   randomMemeDetailsPageLoader,
   randomMemeEditPageLoader,
-  cinemaQueuePageLoader,
   mediaInfoListPageLoader,
   mediaInfoCreatePageLoader,
   mediaInfoEditPageLoader,
@@ -251,18 +246,6 @@ export const mainSiteRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <MediaInfoEditPage />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/cinema-queue",
-    name: "Очередь кинотеатра",
-    type: "site",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <CinemaQueuePage />
         </Suspense>
       </Layout>
     ),

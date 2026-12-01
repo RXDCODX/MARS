@@ -28,7 +28,6 @@ scrape_configs:
           - 'obs:8080'
           - 'alerts:8080'
           - 'scoreboard:8080'
-          - 'cinema-queue:8080'
           - 'media-storage:8080'
           - 'admin:8080'
           - 'shikimori:8080'

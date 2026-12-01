@@ -53,7 +53,6 @@ public sealed partial class LocalLaunchSettingsTests
                 "MARS.AudioController.Host"
             ),
             "MARS.OBS" => Path.Combine("MARS.OBS", "MARS.OBS.Host"),
-            "MARS.CinemaQueue" => Path.Combine("MARS.CinemaQueue", "MARS.CinemaQueue.Host"),
             "MARS.Commands" => Path.Combine("MARS.Commands", "MARS.Commands.Host"),
             "MARS.Discord" => Path.Combine("MARS.Discord", "MARS.Discord.Host"),
             "MARS.Scoreboard" => Path.Combine("MARS.Scoreboard", "MARS.Scoreboard.Host"),
@@ -73,7 +72,6 @@ public sealed partial class LocalLaunchSettingsTests
             "MARS.Shikimori.Host" => "MARS.Shikimori",
             "MARS.AudioController.Host" => "MARS.AudioController.Host",
             "MARS.OBS.Host" => "MARS.OBS",
-            "MARS.CinemaQueue.Host" => "MARS.CinemaQueue",
             "MARS.Commands.Host" => "MARS.Commands",
             "MARS.Discord.Host" => "MARS.Discord",
             "MARS.Scoreboard.Host" => "MARS.Scoreboard",

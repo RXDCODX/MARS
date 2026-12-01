@@ -81,8 +81,6 @@ jobs:
             project: MARS.Alerts
           - service: scoreboard
             project: MARS.Scoreboard
-          - service: cinema-queue
-            project: MARS.CinemaQueue
           - service: media-storage
             project: MARS.MediaStorage
           - service: shikimori
@@ -201,7 +199,7 @@ jobs:
           # `ReleaseWorkflowImageListTests` в MARS.Gateway.Tests: сводка релиза
           # однажды разошлась с матрицей на два образа (`client-ui`, `shikimori`),
           # и они публиковались, но в итог не попадали.
-          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs alerts scoreboard cinema-queue media-storage shikimori admin"
+          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs alerts scoreboard media-storage shikimori admin"
 
           echo "### Опубликованные образы" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"

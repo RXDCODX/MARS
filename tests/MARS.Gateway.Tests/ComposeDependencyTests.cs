@@ -45,7 +45,6 @@ public class ComposeDependencyTests
             ["shikimori"] = ["postgres"],
             ["alerts"] = ["media-storage", "postgres", "rabbitmq"],
             ["scoreboard"] = ["postgres"],
-            ["cinema-queue"] = ["postgres"],
             ["media-storage"] = ["postgres"],
             ["admin"] = ["postgres", "rabbitmq"],
             ["gateway"] = [],

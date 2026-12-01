@@ -64,7 +64,6 @@ REST и gRPC.
 │   ├── MARS.ClientUi/                           React + Vite: сайт, админка и оверлеи
 │   ├── MARS.WaifuGacha/
 │   ├── MARS.AudioController/                    Windows-only сервис управления аудио на хосте
-│   ├── MARS.CinemaQueue/
 │   ├── MARS.Commands/
 │   ├── MARS.Discord/
 │   ├── MARS.MediaStorage/
@@ -290,7 +289,6 @@ Seq из стека убран: это был второй интерфейс л
 | `mars_chat` | `chat` | MARS.Telegram |
 | `mars_media` | `media` | MARS.SoundRequest |
 | `mars_scoreboard` | `scoreboard` | MARS.Scoreboard |
-| `mars_cinema` | `cinema` | MARS.CinemaQueue |
 | `mars_mediastorage` | `mediastorage` | MARS.MediaStorage |
 | `mars_admin` | `admin` | MARS.Admin |
 | `mars_alerts` | `alerts` | MARS.Alerts |

@@ -26,7 +26,6 @@ TARGETS: tuple[tuple[str, str], ...] = (
     ("MARS.Alerts.Tests", "MARS.Modules.Alerts.Application.Adhd"),
     ("MARS.Alerts.Tests", "MARS.Modules.Alerts.Infrastructure.Postgres"),
     ("MARS.AudioController.Tests", "MARS.AudioController.Host"),
-    ("MARS.CinemaQueue.Tests", "MARS.CinemaQueue.Host"),
     ("MARS.Commands.Tests", "MARS.Commands.Host"),
     ("MARS.Discord.Tests", "MARS.Discord.Host"),
     ("MARS.Gateway.Tests", "MARS.Gateway"),

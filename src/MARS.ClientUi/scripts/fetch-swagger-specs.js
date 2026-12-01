@@ -34,7 +34,6 @@ const SERVICES = [
   "OBS",
   "Alerts",
   "Scoreboard",
-  "CinemaQueue",
   "MediaStorage",
   "Admin",
 ];

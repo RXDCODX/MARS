@@ -65,14 +65,6 @@ export enum MediaAlertPriority {
   High = "High",
 }
 
-export enum MediaStatus {
-  Pending = "Pending",
-  InProgress = "InProgress",
-  Completed = "Completed",
-  Cancelled = "Cancelled",
-  Postponed = "Postponed",
-}
-
 export enum ObsPauseMode {
   FreezeFrame = "FreezeFrame",
   PauseScene = "PauseScene",
@@ -989,66 +981,6 @@ export interface ScoreboardPlayerDto {
   tag: string;
   flag: string;
   final: string;
-}
-
-export interface CinemaMediaItemDto {
-  /** @format uuid */
-  id: string;
-  title?: string;
-  description?: string;
-  mediaUrl: string;
-  status: MediaStatus;
-  /** @format int32 */
-  priority: number;
-  /** @format date-time */
-  createdAt: string;
-  /** @format date-time */
-  scheduledFor?: string;
-  twitchUserId?: string;
-  notes?: string;
-  isNext: boolean;
-  /** @format date-time */
-  lastModified?: string;
-}
-
-export interface CinemaQueueStatistics {
-  /** @format int32 */
-  totalItems: number;
-  /** @format int32 */
-  pendingItems: number;
-  /** @format int32 */
-  inProgressItems: number;
-  /** @format int32 */
-  completedItems: number;
-  /** @format int32 */
-  cancelledItems: number;
-  /** @format int32 */
-  postponedItems: number;
-}
-
-export interface CreateMediaItemRequest {
-  title?: string;
-  description?: string;
-  mediaUrl: string;
-  /** @format int32 */
-  priority: number;
-  /** @format date-time */
-  scheduledFor?: string;
-  twitchUserId?: string;
-  notes?: string;
-}
-
-export interface UpdateMediaItemRequest {
-  title?: string;
-  description?: string;
-  mediaUrl?: string;
-  status: MediaStatus;
-  /** @format int32 */
-  priority?: number;
-  /** @format date-time */
-  scheduledFor?: string;
-  notes?: string;
-  isNext?: boolean;
 }
 
 export interface ApiMediaInfo {

@@ -31,7 +31,7 @@ dotnet test tests/MARS.MediaStorage.Tests/MARS.MediaStorage.Tests.csproj -c Rele
 dotnet test tests/MARS.Shared.Tests/MARS.Shared.Tests.csproj -c Release -- --filter-class "*OpenTelemetryPrometheusBridge*"
 
 # подробный вывод
-dotnet test tests/MARS.CinemaQueue.Tests/MARS.CinemaQueue.Tests.csproj -c Release -- --output Detailed
+dotnet test tests/MARS.OBS.Tests/MARS.OBS.Tests.csproj -c Release -- --output Detailed
 ```
 
 Ошибки компиляции исправляй до анализа тестов. В корневом `Directory.Build.props` включён `TreatWarningsAsErrors`: предупреждения компилятора тоже могут ломать сборку.

@@ -123,8 +123,6 @@ const activityTypeLabel = (type?: string | null): string => {
     "reward-refunded": "Возврат награды",
     "waifu-rolled": "Вайфу-ролл",
     "sound-requested": "Звуковой запрос",
-    "cinema-item-added": "Кино: добавлено",
-    "cinema-status-changed": "Кино: статус",
     "media-uploaded": "Медиа: загрузка",
     "media-deleted": "Медиа: удаление",
     "scoreboard-updated": "Табло",

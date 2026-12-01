@@ -12,7 +12,6 @@ export * from "./manual";
 // Импорты HTTP клиентов
 export { AutoMessages } from "./http-clients/AutoMessages";
 export { ChannelRewardsManager } from "./http-clients/ChannelRewardsManager";
-export { CinemaQueue } from "./http-clients/CinemaQueue";
 export { Commands } from "./http-clients/Commands";
 export { Discord } from "./http-clients/Discord";
 export { EnvironmentVariable } from "./http-clients/EnvironmentVariable";

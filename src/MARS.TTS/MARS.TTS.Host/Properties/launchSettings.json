@@ -29,7 +29,6 @@
         "ServiceEndpoints__OBS": "http://localhost:6009",
         "ServiceEndpoints__Alerts": "http://localhost:6010",
         "ServiceEndpoints__Scoreboard": "http://localhost:6011",
-        "ServiceEndpoints__CinemaQueue": "http://localhost:6012",
         "ServiceEndpoints__MediaStorage": "http://localhost:6013",
         "ServiceEndpoints__Admin": "http://localhost:6014",
         "Grpc__Endpoints__TwitchCore": "http://localhost:6028",

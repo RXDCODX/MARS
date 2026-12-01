@@ -47,7 +47,6 @@ public class ServiceManager : IServiceManager
             ("obs", "OBS", "OBS интеграция", _endpoints.OBS),
             ("alerts", "Alerts", "Сервис алертов", _endpoints.Alerts),
             ("scoreboard", "Scoreboard", "Сервис табло", _endpoints.Scoreboard),
-            ("cinema-queue", "Cinema Queue", "Сервис очереди кинотеатра", _endpoints.CinemaQueue),
             ("media-storage", "Media Storage", "Сервис хранения медиа", _endpoints.MediaStorage),
         };
 

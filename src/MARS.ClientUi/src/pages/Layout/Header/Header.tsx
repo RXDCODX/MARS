@@ -34,7 +34,6 @@ const Header: React.FC = () => {
     { label: "Команды", path: "/commands", icon: "⌨️" },
     { label: "Контакты", path: "/contacts", icon: "📧" },
     { label: "Управление алертами", path: "/media-info", icon: "🔔" },
-    { label: "Cinema Queue", path: "/cinema-queue", icon: "🎬" },
     { label: "Все маршруты", path: "/routes", icon: "🗺️" },
   ];
 
@@ -381,19 +380,6 @@ const Header: React.FC = () => {
                       data-testid="nav-swagger-scoreboard"
                     >
                       Scoreboard
-                    </a>
-                  ),
-                },
-                {
-                  key: "cinema-queue",
-                  label: (
-                    <a
-                      href="http://localhost:6012/swagger"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid="nav-swagger-cinema"
-                    >
-                      CinemaQueue
                     </a>
                   ),
                 },
