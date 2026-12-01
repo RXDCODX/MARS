@@ -147,6 +147,7 @@
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Models/MARS.WaifuGacha.Models.csproj" />
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj" />
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Postgres/MARS.WaifuGacha.Infrastructure.Postgres.csproj" />
+    <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Redis/MARS.WaifuGacha.Infrastructure.Redis.csproj" />
   </Folder>
   <!-- Тесты: отдельный проект на каждый сервис в src/, чтобы набор ссылок и
            зависимостей у тестов точно соответствовал проверяемому сервису.

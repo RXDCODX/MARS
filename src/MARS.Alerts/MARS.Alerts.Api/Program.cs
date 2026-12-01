@@ -23,7 +23,6 @@ using MARS.Modules.Alerts.Infrastructure.Postgres.Services;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Http;
-using MARS.Platform.Infrastructure.Http.Matoi;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
@@ -91,8 +90,6 @@ public class Program
 
         // Поиск постов booru для награды RANDOM ART. Клиент общий с
         // MARS.Telegram, регистрируется в MARS.Shared и сам берёт адрес и ключ
-        // из секции Matoi.
-        builder.Services.AddMatoiClient(builder.Configuration);
 
         // Shared Twitch reward dependencies
         builder.Services.AddSingleton<

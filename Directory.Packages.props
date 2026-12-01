@@ -34,6 +34,8 @@
          базой: на них молча не переводятся запросы, доступные только Npgsql
          (EF.Functions.ILike), не применяются настоящие миграции и не работают
          операции ExecuteUpdateAsync. -->
+    <PackageVersion Include="StackExchange.Redis" Version="2.8.37" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.15.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.15.0" />
     <!-- Библиотека фикстур (MARS.TestKit) реализует IAsyncLifetime, но не является
          тестовым проектом: xunit.v3 требует OutputType=Exe, поэтому берётся

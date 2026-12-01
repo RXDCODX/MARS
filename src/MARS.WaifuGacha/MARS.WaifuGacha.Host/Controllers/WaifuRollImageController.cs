@@ -19,6 +19,7 @@ public sealed class WaifuRollImageController(
         try
         {
             var result = await imageProxyService.ProxyAsync(url, cancellationToken);
+            Response.Headers.Append("Cache-Control", "public, max-age=604800, immutable");
             return File(result.Bytes, result.ContentType);
         }
         catch (ImageProxyException ex)

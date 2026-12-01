@@ -356,7 +356,7 @@ public class DevInfrastructureStarterTests : IDisposable
     public void Отставший_файл_окружения_предупреждает_но_не_запрещает_запуск()
     {
         WriteEnvironmentFile(
-            template: ["MARS_PORT_POSTGRES=6017", "MARS_PORT_GATEWAY=7001", "MARS_PORT_MATOI=6027"],
+            template: ["MARS_PORT_POSTGRES=6017", "MARS_PORT_GATEWAY=7001", "MARS_PORT_ALLOY=6026"],
             file: ["MARS_PORT_POSTGRES=6017"]
         );
 
@@ -367,7 +367,7 @@ public class DevInfrastructureStarterTests : IDisposable
             _logger.Warnings,
             warning =>
                 warning.Contains("MARS_PORT_GATEWAY", StringComparison.Ordinal)
-                && warning.Contains("MARS_PORT_MATOI", StringComparison.Ordinal)
+                && warning.Contains("MARS_PORT_ALLOY", StringComparison.Ordinal)
         );
     }
 

@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Sockets;
+using MARS.WaifuGacha.Application.Caching;
 
 namespace MARS.WaifuGacha.Host.Services;
 
-public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFactory)
+public sealed class RouletteImageProxyService(
+    IHttpClientFactory httpClientFactory,
+    IRouletteImageCacheStore imageCacheStore
+)
 {
     public const string HttpClientName = "roulette-image-proxy";
 
@@ -68,8 +72,24 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
             );
             timeoutCts.CancelAfter(Timeout);
 
+            var canonicalUrl = CanonicalizeUrlString(requestedUrl);
+            var cached = await imageCacheStore.GetAsync(canonicalUrl, timeoutCts.Token);
+            if (cached is not null)
+            {
+                return new ImageProxyResult(cached.Bytes, cached.ContentType);
+            }
+
             var targetUri = await BuildExternalTargetAsync(requestedUrl, timeoutCts.Token);
-            return await DownloadAsync(targetUri, timeoutCts.Token);
+            var result = await DownloadAsync(targetUri, timeoutCts.Token);
+
+            await imageCacheStore.SetAsync(
+                CanonicalizeUrlString(targetUri.ToString()),
+                new CachedImage(result.Bytes, result.ContentType),
+                null,
+                timeoutCts.Token
+            );
+
+            return result;
         }
         finally
         {
@@ -131,6 +151,15 @@ public sealed class RouletteImageProxyService(IHttpClientFactory httpClientFacto
 
         await ValidateResolvedAddressesAsync(uri.Host, cancellationToken);
         return uri;
+    }
+
+    private static string CanonicalizeUrlString(string requestedUrl)
+    {
+        return requestedUrl.Replace(
+            "shikimori.one",
+            "shikimori.io",
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
     private static Uri CanonicalizeShikimoriUri(Uri uri)
