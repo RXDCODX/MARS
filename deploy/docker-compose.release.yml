@@ -1,0 +1,58 @@
+# Override для запуска стенда из опубликованных образов GHCR.
+#
+# Использование:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.release.yml \
+#     --env-file .env.production --env-file deploy/release.env.example up -d --wait
+#
+# MARS_IMAGE_TAG обязателен (например v0.0.1) — в override нет дефолта
+# `latest`, чтобы стенд не обновился молча на следующем релизе.
+# MARS_IMAGE_REGISTRY по умолчанию ghcr.io/rxdcodx.
+services:
+  gateway:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-gateway:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  client-ui:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-client-ui:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  twitch-core:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-twitch-core:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  waifu-gacha:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-waifu-gacha:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  telegram:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-telegram:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  discord:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-discord:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  commands:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-commands:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  sound-request:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-sound-request:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  tts:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-tts:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  obs:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-obs:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  videos365:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-videos365:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  shikimori:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-shikimori:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  alerts:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-alerts:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  scoreboard:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-scoreboard:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  media-storage:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-media-storage:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
+  admin:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-admin:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null

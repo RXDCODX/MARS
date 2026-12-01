@@ -5,6 +5,9 @@ EXPOSE 8080 8081
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+ARG VERSION=0.0.0-dev
+ARG SHA=
+
 COPY ["src/MARS.TTS/MARS.TTS.Application/MARS.TTS.Application.csproj", "MARS.TTS/MARS.TTS.Application/"]
 COPY ["src/MARS.TTS/MARS.TTS.Infrastructure/MARS.TTS.Infrastructure.csproj", "MARS.TTS/MARS.TTS.Infrastructure/"]
 COPY ["src/MARS.TTS/MARS.TTS.Api.Grpc/MARS.TTS.Api.Grpc.csproj", "MARS.TTS/MARS.TTS.Api.Grpc/"]
@@ -81,11 +84,14 @@ WORKDIR "/src/MARS.TTS"
 RUN dotnet build "MARS.TTS.Host/MARS.TTS.Host.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "MARS.TTS.Host/MARS.TTS.Host.csproj" -c Release -o /app/publish
+RUN dotnet publish "MARS.TTS.Host/MARS.TTS.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 # SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 WORKDIR /src
+
+ARG VERSION=0.0.0-dev
+ARG SHA=
 
 FROM base AS final
 WORKDIR /app

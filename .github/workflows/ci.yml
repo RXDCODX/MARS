@@ -105,6 +105,25 @@ jobs:
             -f docker-compose.yml \
             -f docker-compose.dev.yml config --quiet
 
+          # Проверка override для запуска из опубликованных образов: битый
+          # deploy/docker-compose.release.yml не должен всплывать только при
+          # развёртывании.
+          MARS_IMAGE_TAG=v0.0.1 docker compose \
+            --env-file .env.production.example \
+            --env-file deploy/release.env.example \
+            -f docker-compose.yml \
+            -f deploy/docker-compose.release.yml config --quiet
+
+      - name: Проверить конфиг Prometheus
+        shell: bash
+        run: |
+          docker run --rm \
+            -v "$PWD/infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "$PWD/infrastructure/prometheus/alerts:/etc/prometheus/alerts:ro" \
+            --entrypoint promtool \
+            prom/prometheus:v2.48.0 \
+            check config /etc/prometheus/prometheus.yml
+
       - name: Подготовить Go для JSON-валидатора
         uses: actions/setup-go@v6
         with:

@@ -36,5 +36,10 @@
       Link="release-microservices.yml"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <None
+      Include="..\..\docker-compose.yml"
+      Link="docker-compose.yml"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 </Project>

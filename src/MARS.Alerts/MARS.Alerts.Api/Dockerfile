@@ -4,6 +4,9 @@ EXPOSE 8080 8081
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+ARG VERSION=0.0.0-dev
+ARG SHA=
+
 COPY ["src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj", "MARS.Alerts/MARS.Alerts.Api/"]
 COPY ["src/MARS.Modules.Alerts/MARS.Modules.Alerts.Application.Adhd/MARS.Modules.Alerts.Application.Adhd.csproj", "MARS.Modules.Alerts/MARS.Modules.Alerts.Application.Adhd/"]
 COPY ["src/MARS.Modules.Alerts/MARS.Modules.Alerts.Infrastructure.Postgres/MARS.Modules.Alerts.Infrastructure.Postgres.csproj", "MARS.Modules.Alerts/MARS.Modules.Alerts.Infrastructure.Postgres/"]
@@ -98,12 +101,15 @@ WORKDIR "/src/MARS.Alerts/MARS.Alerts.Api"
 RUN dotnet build -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish -c Release -o /app/publish
+RUN dotnet publish -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 # SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
 WORKDIR /src
+
+ARG VERSION=0.0.0-dev
+ARG SHA=
 
 FROM base AS final
 WORKDIR /app

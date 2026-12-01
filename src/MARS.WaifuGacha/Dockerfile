@@ -4,6 +4,9 @@ EXPOSE 8080 8081
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+ARG VERSION=0.0.0-dev
+ARG SHA=
+
 COPY ["src/MARS.WaifuGacha/MARS.WaifuGacha.Application/MARS.WaifuGacha.Application.csproj", "MARS.WaifuGacha/MARS.WaifuGacha.Application/"]
 COPY ["src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/MARS.WaifuGacha.Domain.csproj", "MARS.WaifuGacha/MARS.WaifuGacha.Domain/"]
 COPY ["src/MARS.WaifuGacha/MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj", "MARS.WaifuGacha/MARS.WaifuGacha.Host/"]
@@ -75,12 +78,15 @@ WORKDIR "/src/MARS.WaifuGacha"
 RUN dotnet build "MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj" -c Release -o /app/publish
+RUN dotnet publish "MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 # SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
 WORKDIR /src
+
+ARG VERSION=0.0.0-dev
+ARG SHA=
 
 FROM base AS final
 WORKDIR /app
