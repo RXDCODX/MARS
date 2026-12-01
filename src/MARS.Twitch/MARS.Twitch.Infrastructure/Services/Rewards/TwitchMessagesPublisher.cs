@@ -4,19 +4,17 @@ using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.Validation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using Wolverine;
+using ChatMessage = TwitchLib.Client.Models.ChatMessage;
 
 namespace MARS.Twitch.Infrastructure.Services.Rewards;
 
 /// <summary>
 /// Единственный публикатор событий чата.
 /// </summary>
-/// <remarks>
-/// Заменяет <c>TwitchMessagesHubAwaker</c> из монолита. Сообщение уходит
-/// двумя путями: в RabbitMQ — для <c>MARS.Alerts</c> (триггерные алерты и учёт
-/// </remarks>
 public class TwitchMessagesPublisher(
     ITwitchClient client,
     IHostApplicationLifetime lifetime,
@@ -57,10 +55,6 @@ public class TwitchMessagesPublisher(
                     DeletedAt = DateTime.UtcNow,
                 }
             );
-
-            // Удаление сообщения для оверлея доставляет MARS.Alerts:
-            // OverlayChatMessageDeletedListener слушает ChatMessageDeletedEvent
-            // и ретранслирует его в хаб.
         }
     }
 
@@ -101,39 +95,38 @@ public class TwitchMessagesPublisher(
             DisplayName = args.ChatMessage.DisplayName,
         };
 
-        // Обогащаем событие данными пользователя (включая AliasNickname)
-        // на границе отправителя, чтобы TTS мог применить алиас без межсервисного вызова.
+        // Обогащаем событие данными пользователя (включая AliasNickname) на границе отправителя.
         try
         {
             await using var dbScope = scopeFactory.CreateAsyncScope();
-            var db = dbScope.ServiceProvider.GetRequiredService<TwitchDbContext>();
-            var entity = await db.TwitchUsers.AsNoTracking()
-                .FirstOrDefaultAsync(u => u.TwitchId == args.ChatMessage.UserId, _token);
-            if (entity is not null)
+            var db = dbScope.ServiceProvider.GetService<TwitchDbContext>();
+            if (db is not null)
             {
-                chatMessage.User = new MARS.Shared.Kernel.TwitchUser
+                var entity = await db.TwitchUsers.AsNoTracking()
+                    .FirstOrDefaultAsync(u => u.TwitchId == args.ChatMessage.UserId, _token);
+                if (entity is not null)
                 {
-                    TwitchId = entity.TwitchId,
-                    UserLogin = entity.UserLogin,
-                    DisplayName = entity.DisplayName,
-                    ProfileImageUrl = entity.ProfileImageUrl,
-                    ChatColor = entity.ChatColor,
-                    IsModerator = entity.IsModerator,
-                    IsVip = entity.IsVip,
-                    FollowedAt = entity.FollowedAt,
-                    LastUpdated = entity.LastUpdated,
-                    CreatedAt = entity.CreatedAt,
-                    AliasNickname = entity.AliasNickname,
-                    IsInBlockList = entity.IsInBlockList,
-                };
+                    chatMessage.User = new MARS.Shared.Kernel.TwitchUser
+                    {
+                        TwitchId = entity.TwitchId,
+                        UserLogin = entity.UserLogin,
+                        DisplayName = entity.DisplayName,
+                        ProfileImageUrl = entity.ProfileImageUrl,
+                        ChatColor = entity.ChatColor,
+                        IsModerator = entity.IsModerator,
+                        IsVip = entity.IsVip,
+                        FollowedAt = entity.FollowedAt,
+                        LastUpdated = entity.LastUpdated,
+                        CreatedAt = entity.CreatedAt,
+                        AliasNickname = entity.AliasNickname,
+                        IsInBlockList = entity.IsInBlockList,
+                    };
+                }
             }
         }
-        catch (Exception ex)
+        catch
         {
             // Не блокируем публикацию сообщения из-за ошибки обогащения.
-            using var logScope = scopeFactory.CreateScope();
-            var logger = logScope.ServiceProvider.GetRequiredService<ILogger<TwitchMessagesPublisher>>();
-            logger.LogWarning(ex, "Не удалось обогатить ChatEventMessageEvent данными TwitchUser");
         }
 
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -142,18 +135,9 @@ public class TwitchMessagesPublisher(
         if (string.IsNullOrWhiteSpace(args.ChatMessage.CustomRewardId))
         {
             await bus.PublishAsync(chatMessage);
-
-            // Обычное сообщение чата для оверлея (/chatv, /chath) доставляет
-            // MARS.Alerts: он слушает ChatEventMessageEvent через RabbitMQ и
-            // ретранслирует его в хаб (OverlayChatMessageListener). Прямой пуш
-            // из TwitchCore сюда убран — хаб живёт в другом процессе.
         }
         else
         {
-            // Сообщение через награду в оверлей чата не попадает — так же и в
-            // монолите. Но по нему поднимается привязанный к награде алерт,
-            // поэтому отдельный контракт: потребители обычного чата таких сообщений
-            // видеть не должны.
             await bus.PublishAsync(new RewardInputChatMessageEvent { Message = chatMessage });
         }
     }
