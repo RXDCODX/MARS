@@ -2,7 +2,7 @@ using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Messaging;
 using MARS.TTS.Application.Ports;
 
-namespace MARS.TTS.Application.Services;
+namespace MARS.TTS.Infrastructure.Services;
 
 public sealed class TtsChatMessageListener(ITtsQueue queue) : MarsEventListener<ChatEventMessageEvent>
 {

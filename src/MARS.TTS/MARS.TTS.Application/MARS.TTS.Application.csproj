@@ -11,6 +11,5 @@
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts.Alerts/MARS.Shared.Contracts.Alerts.csproj" />
     <ProjectReference Include="../../MARS.TTS/MARS.TTS.Models/MARS.TTS.Models.csproj" />
-    <ProjectReference Include="../../MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/MARS.Platform.Infrastructure.RabbitMq.csproj" />
   </ItemGroup>
 </Project>

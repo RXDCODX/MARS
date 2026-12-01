@@ -13,6 +13,7 @@ namespace MARS.TTS.Api.Grpc.Grpc;
 public sealed class TtsControlGrpcService(
     ITtsNotifier notifier,
     ITtsMessageFilterService filterService,
+    ITtsQueue queue,
     ILogger<TtsControlGrpcService> logger
 ) : TtsControlService.TtsControlServiceBase
 {
@@ -36,6 +37,7 @@ public sealed class TtsControlGrpcService(
             new TtsState { IsStopped = request.IsMuted, Volume = request.Volume },
             context.CancellationToken
         );
+        await queue.SetMutedAsync(request.IsMuted, request.Volume, context.CancellationToken);
 
         return new Empty();
     }
@@ -82,6 +84,7 @@ public sealed class TtsControlGrpcService(
             new TtsState { IsStopped = false, Volume = volume },
             context.CancellationToken
         );
+        await queue.SetVolumeAsync(volume, context.CancellationToken);
         return new Empty();
     }
 }

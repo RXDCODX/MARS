@@ -26,7 +26,7 @@ public class Program
         builder.AddMarsWolverine(
             "MARS.TTS",
             typeof(Program).Assembly,
-            typeof(TtsChatMessageListener).Assembly
+            typeof(MARS.TTS.Infrastructure.Services.TtsChatMessageListener).Assembly
         );
 
         builder.Services.AddMarsEventBroadcaster<VoiceEvent>();
