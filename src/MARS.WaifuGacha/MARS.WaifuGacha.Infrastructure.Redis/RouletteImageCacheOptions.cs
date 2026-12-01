@@ -21,21 +21,3 @@ public sealed class RouletteImageCacheOptions
 
     public bool Enabled { get; set; } = true;
 }
-
-public static class RouletteImageCacheServiceCollectionExtensions
-{
-    public static IServiceCollection AddWaifuRouletteImageCache(
-        this IServiceCollection services,
-        IConfiguration configuration
-    )
-    {
-        services.Configure<RouletteImageCacheOptions>(
-            configuration.GetSection(RouletteImageCacheOptions.SectionName)
-        );
-        services.AddSingleton<RouletteImageCacheStore>();
-        services.AddSingleton<IRouletteImageCacheStore>(sp =>
-            sp.GetRequiredService<RouletteImageCacheStore>()
-        );
-        return services;
-    }
-}
