@@ -44,7 +44,7 @@ public sealed partial class PortAllocationTests
     /// Контейнерный порт хранится рядом: проверка боевого стенда сверяет с ним
     /// публикацию, иначе опечатка вида <c>6024:3001</c> прошла бы молча.
     /// <para>
-    /// Последние номера закреплены за gRPC endpoint'ами, Matoi и приёмником OTLP
+    /// Последние номера закреплены за gRPC endpoint'ами и приёмником OTLP
     /// Alloy. Номера удалённых endpoint'ов остаются резервными: перераспределение
     /// портов сдвинуло бы уже опубликованные адреса стенда.
     /// </para>
@@ -77,7 +77,6 @@ public sealed partial class PortAllocationTests
         ("GRAFANA", 23, 3000),
         ("LOKI", 24, 3100),
         ("ALLOY", 25, 12345),
-        ("MATOI", 26, 3000),
         ("TWITCH_CORE_GRPC", 27, 8081),
         ("WAIFU_GACHA_GRPC", 28, 8081),
         ("TELEGRAM_GRPC", 29, 8081),

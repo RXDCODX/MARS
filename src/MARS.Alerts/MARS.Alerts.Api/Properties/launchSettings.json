@@ -46,9 +46,6 @@
         "Grpc__HttpPort": "6010",
         "Grpc__GrpcPort": "6037",
         "ConnectionStrings__AlertsDb": "Host=localhost;Port=6017;Database=mars_alerts;Username=mars_alerts;Password=mars",
-        "Matoi__BaseUrl": "http://localhost:6027",
-        "Matoi__ApiKey": "mars-dev-matoi-key",
-        "Matoi__DefaultProvider": "danbooru",
         "ASPNETCORE_WEBROOT": "../../../data/local-wwwroot",
         "Dev__MetricsPort": "6010"
       },

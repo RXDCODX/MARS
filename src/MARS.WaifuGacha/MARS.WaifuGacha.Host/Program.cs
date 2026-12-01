@@ -8,6 +8,7 @@ using MARS.WaifuGacha.Host.Services;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
+using MARS.WaifuGacha.Infrastructure.Redis;
 using Microsoft.Extensions.Options;
 
 namespace MARS.WaifuGacha.Host;
@@ -81,6 +82,8 @@ public class Program
         builder.Services.AddScoped<FumoCollectionService>();
         builder.Services.AddScoped<MikuCollectionService>();
         builder.Services.AddScoped<MikuMondayService>();
+
+        builder.Services.AddWaifuRouletteImageCache(builder.Configuration);
 
         // Уведомления о завершении кулдауна ролла теперь обрабатываются
         // Wolverine-лисенерами RollCooldownRewardListener и
