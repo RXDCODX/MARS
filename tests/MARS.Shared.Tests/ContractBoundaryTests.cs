@@ -322,6 +322,13 @@ public class ContractBoundaryTests
             ?? throw new InvalidOperationException("Repository root not found.");
     }
 
+    private static string NormalizeLeakedType(string leakedType) =>
+        System.Text.RegularExpressions.Regex.Replace(
+            leakedType,
+            @"Version=\d+\.\d+\.\d+\.\d+",
+            "Version=*"
+        );
+
     private sealed record BoundaryLeak(
         string Rule,
         string DeclaringType,
@@ -329,7 +336,7 @@ public class ContractBoundaryTests
         string LeakedType
     )
     {
-        public string Key => $"{Rule}|{DeclaringType}|{Member}|{LeakedType}";
+        public string Key => $"{Rule}|{DeclaringType}|{Member}|{NormalizeLeakedType(LeakedType)}";
 
         public string Describe() => $"{Key}";
     }
@@ -341,6 +348,6 @@ public class ContractBoundaryTests
         string LeakedType
     )
     {
-        public string Key => $"{Rule}|{DeclaringType}|{Member}|{LeakedType}";
+        public string Key => $"{Rule}|{DeclaringType}|{Member}|{NormalizeLeakedType(LeakedType)}";
     }
 }
