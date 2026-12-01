@@ -49,4 +49,10 @@ public sealed class ChatEventMessageEvent : IMarsEventMessage
     public DateTimeOffset TmiSent { get; set; } = DateTimeOffset.UnixEpoch;
     public bool IsSkippingSubMode { get; set; }
     public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Данные пользователя Twitch (включая AliasNickname), обогащённые на стороне
+    /// отправителя (MARS.Twitch). Используется TTS для выбора отображаемого имени.
+    /// </summary>
+    public MARS.Shared.Kernel.TwitchUser? User { get; set; }
 }

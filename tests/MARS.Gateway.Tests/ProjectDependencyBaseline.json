@@ -169,12 +169,6 @@
   },
   {
     "Rule": "Api-\u003EInfrastructure",
-    "Source": "MARS.TTS.Api.Rest",
-    "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
-    "Key": "Api-\u003EInfrastructure|MARS.TTS.Api.Rest|MARS.Platform.Infrastructure.Web.AspNetCore"
-  },
-  {
-    "Rule": "Api-\u003EInfrastructure",
     "Source": "MARS.Telegram.Api.Rest",
     "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
     "Key": "Api-\u003EInfrastructure|MARS.Telegram.Api.Rest|MARS.Platform.Infrastructure.Web.AspNetCore"

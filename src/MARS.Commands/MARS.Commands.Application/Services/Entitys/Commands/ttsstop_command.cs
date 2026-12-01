@@ -19,7 +19,7 @@ public class TtsStopCommand(IMarsGrpcClient grpcClient) : BaseCommand
 
     public override bool IsAdminCommand => true;
 
-    public override Platform[] AvailablePlatforms => [Platform.Telegram, Platform.Api];
+    public override Platform[] AvailablePlatforms => [Platform.Telegram, Platform.Api, Platform.Twitch];
 
     public override async Task<CommandResult> ExecuteAsync(
         Dictionary<string, object> parameters,
