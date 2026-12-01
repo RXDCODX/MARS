@@ -38,11 +38,16 @@ public static class SignalRServiceCollectionExtensions
     /// </remarks>
     public const int MaximumReceiveMessageSize = 256 * 1024;
 
-    public static IServiceCollection AddMarsSignalR(this IServiceCollection services)
+    public static IServiceCollection AddMarsSignalR(this IServiceCollection services, bool enableMessagePack = false)
     {
-        services
+        var builder = services
             .AddSignalR(options => options.MaximumReceiveMessageSize = MaximumReceiveMessageSize)
             .AddJsonProtocol(ConfigureJsonProtocol);
+
+        if (enableMessagePack)
+        {
+            builder.AddMessagePackProtocol();
+        }
 
         services.Configure<HubOptions>(options =>
         {

@@ -7,7 +7,7 @@ using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
 using Microsoft.Extensions.Logging;
 
-namespace MARS.TTS.Api.Rest.Grpc;
+namespace MARS.TTS.Api.Grpc.Grpc;
 
 [ExcludeFromCodeCoverage]
 public sealed class TtsControlGrpcService(

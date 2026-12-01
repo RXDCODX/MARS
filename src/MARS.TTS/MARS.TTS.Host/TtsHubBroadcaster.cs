@@ -1,0 +1,17 @@
+using Microsoft.AspNetCore.SignalR;
+using MARS.TTS.Api.Hub.Hubs;
+using MARS.TTS.Application.Ports;
+
+namespace MARS.TTS.Host;
+
+public sealed class TtsHubBroadcaster(IHubContext<TtsHub> hub) : ITtsBroadcaster
+{
+    public Task BroadcastAudioReadyAsync(string id, string messageId, byte[] wav, int sampleRate, int durationMs, object user, string text, CancellationToken ct = default)
+        => hub.Clients.All.SendAsync("TtsAudioReady", id, messageId, wav, sampleRate, durationMs, user, text, ct);
+
+    public Task BroadcastStateChangedAsync(bool isStopped, double volume, CancellationToken ct = default)
+        => hub.Clients.All.SendAsync("TtsStateChanged", isStopped, volume, ct);
+
+    public Task BroadcastStoppedAsync(CancellationToken ct = default)
+        => hub.Clients.All.SendAsync("TtsStopped", ct);
+}

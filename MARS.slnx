@@ -8,7 +8,8 @@
     <Project Path="src/MARS.Admin/MARS.Admin.Infrastructure.Postgres/MARS.Admin.Infrastructure.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Alerts/">
-    <Project Path="src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj" />\n    <Project Path="src/MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj" />
+    <Project Path="src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj" />
+    <Project Path="src/MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj" />
     <Project Path="src/MARS.Alerts/MARS.Alerts.Api.Specs/MARS.Alerts.Api.Specs.csproj" />
     <Project Path="src/MARS.Alerts/MARS.Alerts.Application.TwitchMessages/MARS.Alerts.Application.TwitchMessages.csproj" />
     <Project Path="src/MARS.Alerts/MARS.Alerts.Application.TwitchRewards/MARS.Alerts.Application.TwitchRewards.csproj" />
@@ -18,7 +19,8 @@
     <Project Path="src/MARS.Alerts/MARS.Alerts.Presentation.Overlay/MARS.Alerts.Presentation.Overlay.csproj" />
   </Folder>
   <Folder Name="/src/MARS.AudioController/">
-    <Project Path="src/MARS.AudioController/MARS.AudioController.Api.Rest/MARS.AudioController.Api.Rest.csproj" />\n    <Project Path="src/MARS.AudioController/MARS.AudioController.Models/MARS.AudioController.Models.csproj" />
+    <Project Path="src/MARS.AudioController/MARS.AudioController.Api.Rest/MARS.AudioController.Api.Rest.csproj" />
+    <Project Path="src/MARS.AudioController/MARS.AudioController.Models/MARS.AudioController.Models.csproj" />
     <Project Path="src/MARS.AudioController/MARS.AudioController.Application/MARS.AudioController.Application.csproj" />
     <Project Path="src/MARS.AudioController/MARS.AudioController.Host/MARS.AudioController.Host.csproj" />
     <Project Path="src/MARS.AudioController/MARS.AudioController.Infrastructure/MARS.AudioController.Infrastructure.csproj" />
@@ -32,7 +34,8 @@
     <Project Path="src/MARS.CinemaQueue/MARS.CinemaQueue.Infrastructure.Postgres/MARS.CinemaQueue.Infrastructure.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Commands/">
-    <Project Path="src/MARS.Commands/MARS.Commands.Api/MARS.Commands.Api.csproj" />\n    <Project Path="src/MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj" />
+    <Project Path="src/MARS.Commands/MARS.Commands.Api/MARS.Commands.Api.csproj" />
+    <Project Path="src/MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj" />
     <Project Path="src/MARS.Commands/MARS.Commands.Application/MARS.Commands.Application.csproj" />
     <Project Path="src/MARS.Commands/MARS.Commands.Domain/MARS.Commands.Domain.csproj" />
     <Project Path="src/MARS.Commands/MARS.Commands.Host/MARS.Commands.Host.csproj" />
@@ -40,7 +43,8 @@
     <Project Path="src/MARS.Commands/MARS.Commands.Infrastructure.Postgres/MARS.Commands.Infrastructure.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Discord/">
-    <Project Path="src/MARS.Discord/MARS.Discord.Api/MARS.Discord.Api.csproj" />\n    <Project Path="src/MARS.Discord/MARS.Discord.Models/MARS.Discord.Models.csproj" />
+    <Project Path="src/MARS.Discord/MARS.Discord.Api/MARS.Discord.Api.csproj" />
+    <Project Path="src/MARS.Discord/MARS.Discord.Models/MARS.Discord.Models.csproj" />
     <Project Path="src/MARS.Discord/MARS.Discord.Application/MARS.Discord.Application.csproj" />
     <Project Path="src/MARS.Discord/MARS.Discord.Host/MARS.Discord.Host.csproj" />
     <Project Path="src/MARS.Discord/MARS.Discord.Infrastructure/MARS.Discord.Infrastructure.csproj" />
@@ -107,14 +111,16 @@
     <Project Path="src/MARS.Shikimori/MARS.Shikimori.Infrastructure/MARS.Shikimori.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/MARS.SoundRequest/">
-    <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Api/MARS.SoundRequest.Api.csproj" />\n    <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Models/MARS.SoundRequest.Models.csproj" />
+    <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Api/MARS.SoundRequest.Api.csproj" />
+    <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Models/MARS.SoundRequest.Models.csproj" />
     <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Application/MARS.SoundRequest.Application.csproj" />
     <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Domain/MARS.SoundRequest.Domain.csproj" />
     <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Host/MARS.SoundRequest.Host.csproj" />
     <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Infrastructure/MARS.SoundRequest.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Telegram/">
-    <Project Path="src/MARS.Telegram/MARS.Telegram.Api.Rest/MARS.Telegram.Api.Rest.csproj" />\n    <Project Path="src/MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj" />
+    <Project Path="src/MARS.Telegram/MARS.Telegram.Api.Rest/MARS.Telegram.Api.Rest.csproj" />
+    <Project Path="src/MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj" />
     <Project Path="src/MARS.Telegram/MARS.Telegram.Application/MARS.Telegram.Application.csproj" />
     <Project Path="src/MARS.Telegram/MARS.Telegram.Domain/MARS.Telegram.Domain.csproj" />
     <Project Path="src/MARS.Telegram/MARS.Telegram.Host/MARS.Telegram.Host.csproj" />
@@ -123,7 +129,10 @@
     <Project Path="src/MARS.Telegram/MARS.Telegram.Infrastructure.Postgres/MARS.Telegram.Infrastructure.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/MARS.TTS/">
-    <Project Path="src/MARS.TTS/MARS.TTS.Api.Rest/MARS.TTS.Api.Rest.csproj" />\n    <Project Path="src/MARS.TTS/MARS.TTS.Models/MARS.TTS.Models.csproj" />
+    <Project Path="src/MARS.TTS/MARS.TTS.Api.Grpc/MARS.TTS.Api.Grpc.csproj" />
+    <Project Path="src/MARS.TTS/MARS.TTS.Api.Hub/MARS.TTS.Api.Hub.csproj" />
+    <Project Path="src/MARS.TTS/MARS.TTS.Presentation.Player/MARS.TTS.Presentation.Player.csproj" />
+    <Project Path="src/MARS.TTS/MARS.TTS.Models/MARS.TTS.Models.csproj" />
     <Project Path="src/MARS.TTS/MARS.TTS.Application/MARS.TTS.Application.csproj" />
     <Project Path="src/MARS.TTS/MARS.TTS.Host/MARS.TTS.Host.csproj" />
     <Project Path="src/MARS.TTS/MARS.TTS.Infrastructure/MARS.TTS.Infrastructure.csproj" />
@@ -215,3 +224,5 @@
     <Project Path="tests/MARS.WaifuGacha.Tests/MARS.WaifuGacha.Tests.csproj" />
   </Folder>
 </Solution>
+
+

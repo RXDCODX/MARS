@@ -4,6 +4,7 @@ using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Alerts;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
@@ -22,14 +23,25 @@ public class Program
         builder.AddMarsDefaults("MARS.TTS");
         builder.AddMarsGrpcHosting();
         builder.Services.AddMarsGrpcClient();
+        builder.AddMarsWolverine(
+            "MARS.TTS",
+            typeof(Program).Assembly,
+            typeof(TtsChatMessageListener).Assembly
+        );
 
         builder.Services.AddMarsEventBroadcaster<VoiceEvent>();
+        builder.Services.AddMarsSignalR(enableMessagePack: true);
         builder.Services.AddControllers();
+        builder.Services.AddRazorPages()
+            .AddApplicationPart(typeof(MARS.TTS.Presentation.Player.Pages.PlayerModel).Assembly);
 
         // TTS services
         builder.Services.AddSingleton<ITtsMessageFilterService, TtsMessageFilterService>();
         builder.Services.AddSingleton<ITtsNotifier, TtsNotifier>();
         builder.Services.AddSingleton<ISevenTvEmoteService, SevenTvEmoteService>();
+        builder.Services.AddSingleton<ITtsBroadcaster, TtsHubBroadcaster>();
+        builder.Services.AddSingleton<ITtsQueue, TtsQueueService>();
+        builder.Services.AddHostedService(sp => (TtsQueueService)sp.GetRequiredService<ITtsQueue>());
         builder.Services.AddHostedService(sp =>
             (SevenTvEmoteService)sp.GetRequiredService<ISevenTvEmoteService>()
         );
@@ -38,9 +50,12 @@ public class Program
 
         app.UseMarsDefaults();
         app.MapControllers();
+        app.MapRazorPages();
+        app.MapStaticAssets();
 
-        app.MapGrpcService<MARS.TTS.Api.Rest.Grpc.TtsControlGrpcService>()
+        app.MapGrpcService<MARS.TTS.Api.Grpc.Grpc.TtsControlGrpcService>()
             .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+        app.MapHub<MARS.TTS.Api.Hub.Hubs.TtsHub>("/hubs/tts");
         app.MapGet("/", () => "MARS.TTS is running");
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают

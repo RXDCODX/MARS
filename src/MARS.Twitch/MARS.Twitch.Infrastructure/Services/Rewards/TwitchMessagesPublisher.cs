@@ -1,6 +1,8 @@
 using MARS.Shared.Contracts.Messaging;
+using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.Validation;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
@@ -98,6 +100,41 @@ public class TwitchMessagesPublisher(
             IsSkippingSubMode = args.ChatMessage.IsSkippingSubMode,
             DisplayName = args.ChatMessage.DisplayName,
         };
+
+        // Обогащаем событие данными пользователя (включая AliasNickname)
+        // на границе отправителя, чтобы TTS мог применить алиас без межсервисного вызова.
+        try
+        {
+            await using var dbScope = scopeFactory.CreateAsyncScope();
+            var db = dbScope.ServiceProvider.GetRequiredService<TwitchDbContext>();
+            var entity = await db.TwitchUsers.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.TwitchId == args.ChatMessage.UserId, _token);
+            if (entity is not null)
+            {
+                chatMessage.User = new MARS.Shared.Kernel.TwitchUser
+                {
+                    TwitchId = entity.TwitchId,
+                    UserLogin = entity.UserLogin,
+                    DisplayName = entity.DisplayName,
+                    ProfileImageUrl = entity.ProfileImageUrl,
+                    ChatColor = entity.ChatColor,
+                    IsModerator = entity.IsModerator,
+                    IsVip = entity.IsVip,
+                    FollowedAt = entity.FollowedAt,
+                    LastUpdated = entity.LastUpdated,
+                    CreatedAt = entity.CreatedAt,
+                    AliasNickname = entity.AliasNickname,
+                    IsInBlockList = entity.IsInBlockList,
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            // Не блокируем публикацию сообщения из-за ошибки обогащения.
+            using var logScope = scopeFactory.CreateScope();
+            var logger = logScope.ServiceProvider.GetRequiredService<ILogger<TwitchMessagesPublisher>>();
+            logger.LogWarning(ex, "Не удалось обогатить ChatEventMessageEvent данными TwitchUser");
+        }
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
