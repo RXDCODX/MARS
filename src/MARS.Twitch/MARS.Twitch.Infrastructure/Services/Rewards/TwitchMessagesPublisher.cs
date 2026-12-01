@@ -102,7 +102,8 @@ public class TwitchMessagesPublisher(
             var db = dbScope.ServiceProvider.GetService<TwitchDbContext>();
             if (db is not null)
             {
-                var entity = await db.TwitchUsers.AsNoTracking()
+                var entity = await db
+                    .TwitchUsers.AsNoTracking()
                     .FirstOrDefaultAsync(u => u.TwitchId == args.ChatMessage.UserId, _token);
                 if (entity is not null)
                 {

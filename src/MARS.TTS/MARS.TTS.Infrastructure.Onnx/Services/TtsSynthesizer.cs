@@ -15,18 +15,31 @@ public sealed class TtsSynthesizer(ILogger<TtsSynthesizer> logger) : ITtsSynthes
         int totalStep = 8,
         float speed = 1.05f,
         float silenceDuration = 0.3f,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
-        return await Task.Run(() =>
-        {
-            var tts = Helper.LoadTextToSpeech(onnxDir, false, logger);
-            var style = Helper.LoadVoiceStyle(new List<string> { voiceStylePath });
-            var (wav, duration) = tts.Call(text, language, style, totalStep, speed, silenceDuration);
-            var sampleRate = tts.SampleRate;
-            var bytes = EncodeWav(wav, sampleRate);
-            var totalDuration = TimeSpan.FromSeconds(duration.Sum() + silenceDuration * (duration.Length - 1));
-            return new TtsSynthesisResult(bytes, sampleRate, totalDuration);
-        }, cancellationToken);
+        return await Task.Run(
+            () =>
+            {
+                var tts = Helper.LoadTextToSpeech(onnxDir, false, logger);
+                var style = Helper.LoadVoiceStyle(new List<string> { voiceStylePath });
+                var (wav, duration) = tts.Call(
+                    text,
+                    language,
+                    style,
+                    totalStep,
+                    speed,
+                    silenceDuration
+                );
+                var sampleRate = tts.SampleRate;
+                var bytes = EncodeWav(wav, sampleRate);
+                var totalDuration = TimeSpan.FromSeconds(
+                    duration.Sum() + silenceDuration * (duration.Length - 1)
+                );
+                return new TtsSynthesisResult(bytes, sampleRate, totalDuration);
+            },
+            cancellationToken
+        );
     }
 
     private static byte[] EncodeWav(float[] samples, int sampleRate)
