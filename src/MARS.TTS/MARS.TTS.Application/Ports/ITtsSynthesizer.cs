@@ -10,7 +10,6 @@ public interface ITtsSynthesizer
         int totalStep = 8,
         float speed = 1.05f,
         float silenceDuration = 0.3f,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
-
-public sealed record TtsSynthesisResult(byte[] Wav, int SampleRate, TimeSpan Duration);

@@ -3,8 +3,8 @@ using MARS.Platform.Infrastructure.Events.Extensions;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
-using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Contracts.Alerts;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
@@ -32,7 +32,8 @@ public class Program
         builder.Services.AddMarsEventBroadcaster<VoiceEvent>();
         builder.Services.AddMarsSignalR(enableMessagePack: true);
         builder.Services.AddControllers();
-        builder.Services.AddRazorPages()
+        builder
+            .Services.AddRazorPages()
             .AddApplicationPart(typeof(MARS.TTS.Presentation.Player.Pages.PlayerModel).Assembly);
 
         // TTS services
@@ -41,7 +42,9 @@ public class Program
         builder.Services.AddSingleton<ISevenTvEmoteService, SevenTvEmoteService>();
         builder.Services.AddSingleton<ITtsBroadcaster, TtsHubBroadcaster>();
         builder.Services.AddSingleton<ITtsQueue, TtsQueueService>();
-        builder.Services.AddHostedService(sp => (TtsQueueService)sp.GetRequiredService<ITtsQueue>());
+        builder.Services.AddHostedService(sp =>
+            (TtsQueueService)sp.GetRequiredService<ITtsQueue>()
+        );
         builder.Services.AddHostedService(sp =>
             (SevenTvEmoteService)sp.GetRequiredService<ISevenTvEmoteService>()
         );
