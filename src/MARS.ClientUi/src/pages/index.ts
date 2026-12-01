@@ -8,7 +8,6 @@ export { default as WelcomePage } from "./WelcomePage";
 export { default as AdminPanel } from "./AdminPanel/AdminPanel";
 export { default as AutoMessageBillboardPage } from "./AutoMessageBillboardPage";
 export { default as AutoMessagesPage } from "./AutoMessagesPage";
-export { default as CinemaQueuePage } from "./CinemaQueuePage/CinemaQueuePage";
 export { default as Dashboard } from "./Dashboard/Dashboard";
 export { default as EnvironmentVariablesPage } from "./EnvironmentVariablesPage";
 export { default as RootStatePage } from "./RootStatePage";

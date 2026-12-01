@@ -31,7 +31,6 @@ public class SwaggerEndpointMapTests
             "OBS",
             "Alerts",
             "Scoreboard",
-            "CinemaQueue",
             "MediaStorage",
             "Admin",
         };

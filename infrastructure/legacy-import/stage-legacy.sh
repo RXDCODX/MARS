@@ -45,7 +45,6 @@ DATABASES=(
   "mars_chat|BooruAutoPostConfigs BooruScheduledPosts ChannelProcessingStates RootState TelegramDiscordChannelBindings TelegramDiscordChannelStates TelegramUpdateReceiverOffset TelegramUsers WTelegramSessions"
   "mars_media|SoundRequestBaseTrackInfos SoundRequestPlayerState SoundRequestQueueItems RootState"
   "mars_scoreboard|ScoreboardLayouts ScoreboardPlayers ScoreboardStates"
-  "mars_cinema|CinemaQueue"
   "mars_mediastorage|Alerts RandomMemeOrder RandomMemeType"
   "mars_admin|EnvironmentVariables FollowersEntitys RootState ServiceStates SevenTvEmotes StreamArchiveConfigs StreamArchiveFileChunks StreamArchiveFiles TwitchUsers"
   "mars_alerts|AdhdLayoutConfig"
@@ -133,7 +132,7 @@ EOSQL
     pg_dump -U "${PGUSER:-$TARGET_PGUSER}" -d "$LEGACY_DB" \
       --data-only -t "public.\"${table}\"" > "$data_dump"
 
-    # В legacy внешние ключи пересекали границы сервисов: CinemaQueue и FollowersEntitys
+    # В legacy внешние ключи пересекали границы сервисов: FollowersEntitys
     # ссылаются на TwitchUsers, а MikuMondayTracks — на SoundRequestBaseTrackInfos.
     # Таблицы-родители в этот набор staging не попадают, и развёртывание DDL
     # падало бы на "relation public.TwitchUsers does not exist" ещё до переноса

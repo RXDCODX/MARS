@@ -15,7 +15,6 @@ public sealed class ServiceEndpoints
     public string OBS { get; set; } = "http://obs:8080";
     public string Alerts { get; set; } = "http://alerts:8080";
     public string Scoreboard { get; set; } = "http://scoreboard:8080";
-    public string CinemaQueue { get; set; } = "http://cinema-queue:8080";
     public string MediaStorage { get; set; } = "http://media-storage:8080";
     public string Admin { get; set; } = "http://admin:8080";
 }

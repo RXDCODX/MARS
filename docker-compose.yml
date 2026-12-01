@@ -58,7 +58,7 @@ x-service-defaults: &service-defaults
     # иначе они ушли бы наружу через VPS.
     HTTP_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
     HTTPS_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,matoi,matoi-redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,cinema-queue,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,matoi,matoi-redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -107,7 +107,6 @@ services:
       MARS_CHAT_PASSWORD: ${MARS_CHAT_PASSWORD:-mars}
       MARS_MEDIA_PASSWORD: ${MARS_MEDIA_PASSWORD:-mars}
       MARS_SCOREBOARD_PASSWORD: ${MARS_SCOREBOARD_PASSWORD:-mars}
-      MARS_CINEMA_PASSWORD: ${MARS_CINEMA_PASSWORD:-mars}
       MARS_MEDIASTORAGE_PASSWORD: ${MARS_MEDIASTORAGE_PASSWORD:-mars}
       MARS_ADMIN_PASSWORD: ${MARS_ADMIN_PASSWORD:-mars}
       MARS_ALERTS_PASSWORD: ${MARS_ALERTS_PASSWORD:-mars}
@@ -528,17 +527,6 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__ScoreboardDb: "Host=postgres;Database=mars_scoreboard;Username=mars_scoreboard;Password=${MARS_SCOREBOARD_PASSWORD:-mars}"
-
-  cinema-queue:
-    <<: *service-defaults
-    depends_on:
-      postgres: { condition: service_healthy }
-    build:
-      context: .
-      dockerfile: src/MARS.CinemaQueue/Dockerfile
-    environment:
-      <<: *service-env
-      ConnectionStrings__CinemaDb: "Host=postgres;Database=mars_cinema;Username=mars_cinema;Password=${MARS_CINEMA_PASSWORD:-mars}"
 
   media-storage:
     <<: *service-defaults

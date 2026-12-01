@@ -34,7 +34,6 @@ DATABASES=(
   "mars_chat|mars_chat|MARS_CHAT_PASSWORD"
   "mars_media|mars_media|MARS_MEDIA_PASSWORD"
   "mars_scoreboard|mars_scoreboard|MARS_SCOREBOARD_PASSWORD"
-  "mars_cinema|mars_cinema|MARS_CINEMA_PASSWORD"
   "mars_mediastorage|mars_mediastorage|MARS_MEDIASTORAGE_PASSWORD"
   "mars_admin|mars_admin|MARS_ADMIN_PASSWORD"
   "mars_alerts|mars_alerts|MARS_ALERTS_PASSWORD"

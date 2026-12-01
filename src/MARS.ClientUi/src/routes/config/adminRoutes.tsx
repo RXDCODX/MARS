@@ -46,11 +46,6 @@ const commandsPageLoader = () =>
     default: m.CommandsPage,
   }));
 
-const cinemaQueuePageLoader = () =>
-  import("@/pages").then(m => ({
-    default: m.CinemaQueuePage,
-  }));
-
 const spotifyAuthManagerLoader = () =>
   import("@/pages/AdminPanel/sections/SpotifyAuthManager");
 const SpotifyAuthManager = lazy(spotifyAuthManagerLoader);
@@ -107,7 +102,6 @@ registerPrefetchComponents([
   environmentVariablesPageLoader,
   rootStatePageLoader,
   commandsPageLoader,
-  cinemaQueuePageLoader,
   spotifyAuthManagerLoader,
   twitchUsersPageLoader,
   twitchUserCreatePageLoader,

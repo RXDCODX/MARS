@@ -681,63 +681,6 @@ services:
     ports:
       - "${MARS_PORT_SCOREBOARD}:8080"
     command: ["dotnet", "watch", "--project", "src/MARS.Scoreboard/MARS.Scoreboard.Host/MARS.Scoreboard.Host.csproj", "--urls", "http://+:8080"]
-  cinema-queue:
-    <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-cinema-queue-obj:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Host/obj
-      - dev-cinema-queue-bin:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Host/bin
-      - dev-cinema-queue-MARS.CinemaQueue.Api-obj:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Api/obj
-      - dev-cinema-queue-MARS.CinemaQueue.Api-bin:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Api/bin
-      - dev-cinema-queue-MARS.CinemaQueue.Application-obj:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Application/obj
-      - dev-cinema-queue-MARS.CinemaQueue.Application-bin:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Application/bin
-      - dev-cinema-queue-MARS.CinemaQueue.Domain-obj:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Domain/obj
-      - dev-cinema-queue-MARS.CinemaQueue.Domain-bin:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Domain/bin
-      - dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Kinopoisk-obj:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Infrastructure.Kinopoisk/obj
-      - dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Kinopoisk-bin:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Infrastructure.Kinopoisk/bin
-      - dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Postgres-obj:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Infrastructure.Postgres/obj
-      - dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Postgres-bin:/src/src/MARS.CinemaQueue/MARS.CinemaQueue.Infrastructure.Postgres/bin
-      - dev-cinema-queue-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-cinema-queue-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-cinema-queue-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-cinema-queue-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-cinema-queue-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-cinema-queue-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-cinema-queue-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-cinema-queue-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-cinema-queue-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-cinema-queue-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-cinema-queue-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - /src/src/MARS.CinemaQueue/MARS.CinemaQueue.Host/Properties
-    build:
-      context: .
-      dockerfile: src/MARS.CinemaQueue/Dockerfile
-      target: dev
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      DOTNET_ROLL_FORWARD: latestMajor
-      DOTNET_USE_POLLING_FILE_WATCHER: "1"
-    ports:
-      - "${MARS_PORT_CINEMA_QUEUE}:8080"
-    command: ["dotnet", "watch", "--project", "src/MARS.CinemaQueue/MARS.CinemaQueue.Host/MARS.CinemaQueue.Host.csproj", "--urls", "http://+:8080"]
   media-storage:
     <<: *dev-defaults
     volumes:
@@ -1255,44 +1198,6 @@ volumes:
   dev-admin-MARS.Shared.Contracts.Twitch.Rest-obj:
   dev-admin-MARS.Shared.Contracts.Twitch.Rest-bin:
   dev-admin-MARS.Platform.Infrastructure.Http-bin:
-  dev-cinema-queue-MARS.CinemaQueue.Api-bin:
-  dev-cinema-queue-MARS.CinemaQueue.Api-obj:
-  dev-cinema-queue-MARS.CinemaQueue.Application-bin:
-  dev-cinema-queue-MARS.CinemaQueue.Application-obj:
-  dev-cinema-queue-MARS.CinemaQueue.Domain-bin:
-  dev-cinema-queue-MARS.CinemaQueue.Domain-obj:
-  dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Kinopoisk-bin:
-  dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Kinopoisk-obj:
-  dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Postgres-bin:
-  dev-cinema-queue-MARS.CinemaQueue.Infrastructure.Postgres-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Development-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Development-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-cinema-queue-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-cinema-queue-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-cinema-queue-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-cinema-queue-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Http-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Http-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-cinema-queue-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-cinema-queue-MARS.Shared.Contracts-bin:
-  dev-cinema-queue-MARS.Shared.Contracts-obj:
-  dev-cinema-queue-MARS.Shared.Kernel-bin:
-  dev-cinema-queue-MARS.Shared.Kernel-obj:
-  dev-cinema-queue-bin:
-  dev-cinema-queue-obj:
   dev-commands-MARS.Commands.Api-bin:
   dev-commands-MARS.Commands.Api-obj:
   dev-commands-MARS.Commands.Application-bin:
@@ -1559,8 +1464,6 @@ volumes:
   dev-alerts-MARS.WaifuGacha.Domain-obj:
   dev-scoreboard-MARS.WaifuGacha.Domain-bin:
   dev-scoreboard-MARS.WaifuGacha.Domain-obj:
-  dev-cinema-queue-MARS.WaifuGacha.Domain-bin:
-  dev-cinema-queue-MARS.WaifuGacha.Domain-obj:
   dev-media-storage-MARS.WaifuGacha.Domain-bin:
   dev-media-storage-MARS.WaifuGacha.Domain-obj:
   dev-videos365-MARS.WaifuGacha.Domain-bin:

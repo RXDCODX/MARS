@@ -61,11 +61,6 @@
       "name": "Редактирование медиа"
     },
     {
-      "path": "/cinema-queue",
-      "type": "site",
-      "name": "Очередь кинотеатра"
-    },
-    {
       "path": "/random-meme",
       "type": "site",
       "name": "Random Meme Manager"

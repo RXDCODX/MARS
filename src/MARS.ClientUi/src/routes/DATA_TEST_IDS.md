@@ -24,7 +24,6 @@ This file contains the full list of route-level components where `data-test-id` 
 | `/media-info`            | Информация о медиа   | `MediaInfoListPage`        |
 | `/media-info/create`     | Создание медиа       | `MediaInfoCreatePage`      |
 | `/media-info/edit/:id`   | Редактирование медиа | `MediaInfoEditPage`        |
-| `/cinema-queue`          | Очередь кинотеатра   | `CinemaQueuePage`          |
 | `/random-meme`           | Random Meme Manager  | `RandomMemePage`           |
 | `/random-meme/:id`       | Random Meme Details  | `RandomMemeDetailsPage`    |
 | `/random-meme/edit/:id`  | Edit Random Meme     | `RandomMemeEditPage`       |
@@ -49,7 +48,6 @@ This file contains the full list of route-level components where `data-test-id` 
 | `/telegram-discord-bridge` | Telegram ↔ Discord Bridge | `TelegramDiscordBridgePage` |
 | `/tts-voice`               | Голоса TTS                | `TtsVoicePage`              |
 | `/commands`                | Команды                   | `CommandsPage`              |
-| `/cinema-queue`            | Очередь кинотеатра        | `CinemaQueuePage`           |
 | `/spotify`                 | Spotify                   | `SpotifyAuthManager`        |
 
 ## Special routes

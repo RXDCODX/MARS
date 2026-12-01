@@ -26,7 +26,6 @@ Frontend (mars.client) → Gateway (YARP) → 14 микросервисов
 | OBS | 6009 | Управление OBS (freeze, screenshot) |
 | Alerts | 6010 | gRPC TelegramusService — шина алертов |
 | Scoreboard | 6011 | Табло очков для стрима |
-| CinemaQueue | 6012 | Очередь просмотра видео |
 | MediaStorage | 6013 | Хранение медиафайлов |
 | Admin | 6014 | Логирование, ServiceManager, конфигурация |
 | AudioController | 30695 | Управление громкостью микрофона и микшером (Windows-хост, вне Docker) |
@@ -94,7 +93,6 @@ MARS.Microservices/
 ├── MARS.AudioController/        # Windows-host audio control
 ├── MARS.OBS/                    # OBS control
 ├── MARS.Scoreboard/             # Scoreboard
-├── MARS.CinemaQueue/            # Cinema queue
 ├── MARS.MediaStorage/           # Media storage
 └── MARS.Videos365/              # Video publishing pipeline
 ```

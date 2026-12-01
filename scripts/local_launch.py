@@ -37,7 +37,6 @@ DATA_SECTION_ALIASES = {
     "MARS.Shikimori.Host": "MARS.Shikimori",
     "MARS.Twitch.Host": "MARS.TwitchCore",
     "MARS.OBS.Host": "MARS.OBS",
-    "MARS.CinemaQueue.Host": "MARS.CinemaQueue",
     "MARS.Commands.Host": "MARS.Commands",
     "MARS.Discord.Host": "MARS.Discord",
     "MARS.Scoreboard.Host": "MARS.Scoreboard",

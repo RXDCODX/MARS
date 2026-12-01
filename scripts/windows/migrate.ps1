@@ -41,7 +41,7 @@
     Что уже нагенерировано.
 
 .EXAMPLE
-    .\scripts\windows\migrate.ps1 -Project MARS.CinemaQueue -Action Script -Name Initial
+    .\scripts\windows\migrate.ps1 -Project MARS.OBS -Action Script -Name Initial
     SQL миграции без её применения.
 #>
 [CmdletBinding()]

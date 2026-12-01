@@ -39,12 +39,6 @@ dsn = "postgres://mars:mars@localhost:6017/mars_scoreboard"
 lazy = true
 
 [[sources]]
-id = "mars_cinema"
-description = "Cinema queue module database"
-dsn = "postgres://mars:mars@localhost:6017/mars_cinema"
-lazy = true
-
-[[sources]]
 id = "mars_mediastorage"
 description = "Media storage module database"
 dsn = "postgres://mars:mars@localhost:6017/mars_mediastorage"
@@ -134,15 +128,6 @@ max_rows = 1000
 [[tools]]
 name = "search_objects"
 source = "mars_scoreboard"
-
-[[tools]]
-name = "execute_sql"
-source = "mars_cinema"
-max_rows = 1000
-
-[[tools]]
-name = "search_objects"
-source = "mars_cinema"
 
 [[tools]]
 name = "execute_sql"

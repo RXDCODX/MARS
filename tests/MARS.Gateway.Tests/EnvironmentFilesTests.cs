@@ -598,7 +598,6 @@ public partial class EnvironmentFilesTests
         "MARS_CHAT_PASSWORD",
         "MARS_MEDIA_PASSWORD",
         "MARS_SCOREBOARD_PASSWORD",
-        "MARS_CINEMA_PASSWORD",
         "MARS_MEDIASTORAGE_PASSWORD",
         "MARS_SHIKIMORI_PASSWORD",
         "MARS_ADMIN_PASSWORD",

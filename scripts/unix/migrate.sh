@@ -23,7 +23,7 @@
 # Примеры:
 #   ./scripts/unix/migrate.sh --project MARS.TwitchCore --action add --name AddRewardHistory
 #   ./scripts/unix/migrate.sh --project MARS.MediaStorage --action list
-#   ./scripts/unix/migrate.sh --project MARS.CinemaQueue --action script --name Initial
+#   ./scripts/unix/migrate.sh --project MARS.OBS --action script --name Initial
 #
 # Опции:
 #   --action add|remove|update|script|list   что сделать (по умолчанию list)

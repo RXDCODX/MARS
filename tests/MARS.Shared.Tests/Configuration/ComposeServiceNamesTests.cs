@@ -23,7 +23,6 @@ public class ComposeServiceNamesTests
     [InlineData("MARS.TwitchCore", "twitch-core")]
     [InlineData("MARS.WaifuGacha", "waifu-gacha")]
     [InlineData("MARS.SoundRequest", "sound-request")]
-    [InlineData("MARS.CinemaQueue", "cinema-queue")]
     [InlineData("MARS.MediaStorage", "media-storage")]
     [InlineData("MARS.Videos365", "videos365")]
     [InlineData("MARS.TTS", "tts")]
