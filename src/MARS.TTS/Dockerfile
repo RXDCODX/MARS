@@ -7,7 +7,9 @@ WORKDIR /src
 
 COPY ["src/MARS.TTS/MARS.TTS.Application/MARS.TTS.Application.csproj", "MARS.TTS/MARS.TTS.Application/"]
 COPY ["src/MARS.TTS/MARS.TTS.Infrastructure/MARS.TTS.Infrastructure.csproj", "MARS.TTS/MARS.TTS.Infrastructure/"]
-COPY ["src/MARS.TTS/MARS.TTS.Api.Rest/MARS.TTS.Api.Rest.csproj", "MARS.TTS/MARS.TTS.Api.Rest/"]
+COPY ["src/MARS.TTS/MARS.TTS.Api.Grpc/MARS.TTS.Api.Grpc.csproj", "MARS.TTS/MARS.TTS.Api.Grpc/"]
+COPY ["src/MARS.TTS/MARS.TTS.Api.Hub/MARS.TTS.Api.Hub.csproj", "MARS.TTS/MARS.TTS.Api.Hub/"]
+COPY ["src/MARS.TTS/MARS.TTS.Infrastructure.Onnx/MARS.TTS.Infrastructure.Onnx.csproj", "MARS.TTS/MARS.TTS.Infrastructure.Onnx/"]
 COPY ["src/MARS.TTS/MARS.TTS.Host/MARS.TTS.Host.csproj", "MARS.TTS/MARS.TTS.Host/"]
 COPY ["Directory.Packages.props", "./"]
 COPY ["Directory.Build.props", "./"]

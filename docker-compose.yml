@@ -58,7 +58,7 @@ x-service-defaults: &service-defaults
     # иначе они ушли бы наружу через VPS.
     HTTP_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
     HTTPS_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,matoi,matoi-redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -165,91 +165,18 @@ services:
     networks:
       - mars-network
 
-  # ─── Booru ─────────────────────────────────────────────────
-  # Кэш matoi. Отдельный блок без <<: *service-defaults намеренно: якорь протащил бы
-  # .NET-окружение, depends_on на postgres/rabbitmq и healthcheck по curl на :8080,
-  # которых у redis нет. В образе пароль зашит в CMD
-  # (redis-server --requirepass matoi), поэтому command переопределяет его значением
-  # из файла окружения — иначе стенд поднимался бы с паролем, который никто не задавал.
-  # Подстановка происходит на этапе разбора compose, поэтому в healthcheck то же
-  # выражение, а не $$: в exec-форме command префикс $$ не раскрывает оболочка, и
-  # redis получил бы literal-строку вместо пароля.
-  matoi-redis:
-    # Образ публикуется единственным тегом latest — версии на ghcr.io нет
-    # (проверено: /v2/sinkaroid/matoi-redis/tags/list отдаёт только latest), а
-    # docker pull latest не чем не отличается от версии и может принести другое
-    # поведение без записи в репозитории. Остальные образы стенда держат версионный
-    # тег (postgres:16, rabbitmq:3-management, tempo:3.1.0), здесь вместо тега —
-    # digest. Обновление осознанное: новый digest ставится руками.
-    image: ghcr.io/sinkaroid/matoi-redis@sha256:82cba5295508145f88711cc3f0e64b2fb657e519d136a35883e80e4c075cb0bb
+  # ─── Cache ───────────────────────────────────────────────────
+  # Общий redis для кэша изображений WaifuAlerts (RouletteImageProxyService).
+  # Внутренний сервис, без хост-порта и пароля: защищён mars-network.
+  # Без персистентности (чистый кэш, потеря при рестарте не критична) и
+  # без depends_on у waifu-gacha — прокси работает и без redis (fail-open).
+  redis:
+    image: redis:7-alpine
     restart: unless-stopped
-    environment:
-      MATOI_REDIS_PASSWORD: ${MATOI_REDIS_PASSWORD:-matoi}
-    command:
-      ["redis-server", "--requirepass", "${MATOI_REDIS_PASSWORD:-matoi}"]
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
     healthcheck:
-      # redis-cli ping без пароля печатает NOAUTH и возвращает код 0, поэтому
-      # такой healthcheck объявил бы контейнер здоровым при отвергающем всё redis.
-      # Проверяем PONG: на NOAUTH и WRONGPASS grep не находит и возвращает 1.
-      test:
-        [
-          "CMD-SHELL",
-          "redis-cli -a '${MATOI_REDIS_PASSWORD:-matoi}' --no-auth-warning ping | grep -q PONG",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    networks:
-      - mars-network
-
-  # Унифицированный шлюз к booru (danbooru, rule34 и другие). Наружу не
-  # публикуется: это внутренний сервис, и порта в схеме хостовых портов у него
-  # нет. Порт 3000 на хосте к тому же занят контейнером cryptpad из другого
-  # проекта.
-  #
-  # Три ловушки, все воспроизведены на живом контейнере этого образа:
-  #   1. Redis обязателен. main.go при недоступном кэше печатает "Failed to
-  #      initialize Redis cache" и выходит с кодом 1, поэтому depends_on ждёт
-  #      именно service_healthy, а не просто факт старта контейнера.
-  #   2. matoi слушает 0.0.0.0:3000, то есть только IPv4, а localhost в контейнере
-  #      резолвится в ::1 — wget на localhost отвечает "Connection refused", а на
-  #      127.0.0.1 отдаёт {"success":true,"status":"ok"}. Healthcheck с localhost был
-  #      бы вечно красным при полностью рабочем сервисе.
-  #   3. В образе есть busybox wget (/usr/bin/wget) и нет curl, поэтому привычный
-  #      curl -fsS из x-service-defaults завершился бы кодом 127. Эндпоинта /health
-  #      у matoi нет вовсе — только публичный /ping; /api/* закрыт ключом.
-  matoi:
-    # Версионный тег, как и у остальных образов стенда. Соответствующий digest —
-    # sha256:d0248e336ae22fd1074d596bf69ade5dd735be0571197a4bea25819d601061d4; тег
-    # выбран вместо него сознательно: matoi приходит с тегом, и обновление
-    # alpha-версии должно быть решением владельца, а не следствием docker pull.
-    image: ghcr.io/sinkaroid/matoi:15.7.0-alpha
-    restart: unless-stopped
-    expose: ["3000"]
-    depends_on:
-      matoi-redis: { condition: service_healthy }
-    environment:
-      MATOI_PORT: "3000"
-      # Полный URL с паролем: matoi разбирает его через redis.ParseURL. Дефолт —
-      # redis://localhost:6379, то есть внутри контейнера matoi сам на себя.
-      MATOI_REDIS_URL: redis://:${MATOI_REDIS_PASSWORD:-matoi}@matoi-redis:6379
-      # Пустой ключ отключает авторизацию целиком (RequireAPIKey проверяет
-      # configuredKey == ""), поэтому значение обязано быть непустым.
-      MATOI_API_KEY: ${MATOI_API_KEY:-mars-dev-matoi-key}
-      # Ключи источников. Без них danbooru отдаёт анонимную выдачу (работает), а
-      # rule34 — нет: его DAPI требует аутентификации.
-      DANBOORU_API_ID: ${DANBOORU_API_ID:-}
-      DANBOORU_API_KEY: ${DANBOORU_API_KEY:-}
-      RULE34_API_ID: ${RULE34_API_ID:-}
-      RULE34_API_KEY: ${RULE34_API_KEY:-}
-      # Egress через mihomo: Go использует http.ProxyFromEnvironment. NO_PROXY держит
-      # кэш matoi-redis и внутренние имена вне прокси.
-      HTTP_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
-      HTTPS_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
-      NO_PROXY: "localhost,127.0.0.1,matoi-redis,postgres,rabbitmq,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -330,6 +257,7 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__WaifuDb: "Host=postgres;Database=mars_waifu;Username=mars_waifu;Password=${MARS_WAIFU_PASSWORD:-mars}"
+      Redis__ConnectionString: "redis:6379"
 
   telegram:
     <<: *service-defaults
@@ -375,10 +303,6 @@ services:
       Telegram__ProxyUser: "${TELEGRAM_PROXY_USER:-}"
       Telegram__ProxyPassword: "${TELEGRAM_PROXY_PASSWORD:-}"
       Telegram__RandomMemChannelIds__0: "${TELEGRAM_RANDOM_MEM_CHANNEL_IDS:-}"
-      # См. комментарий у alerts: ключ matoi обязателен, адрес — имя контейнера.
-      Matoi__BaseUrl: http://matoi:3000
-      Matoi__ApiKey: ${MATOI_API_KEY:-mars-dev-matoi-key}
-      Matoi__DefaultProvider: ${MATOI_DEFAULT_PROVIDER:-danbooru}
 
   discord:
     <<: *service-defaults
@@ -495,15 +419,7 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__AlertsDb: "Host=postgres;Database=mars_alerts;Username=mars_alerts;Password=${MARS_ALERTS_PASSWORD:-mars}"
-      # Случайные мемы из каналов Telegram теперь читает MARS.Telegram
-      # (Telegram__RandomMemChannelIds__0). Здесь секции WTelegram больше нет.
-      # Шлюз к booru. /api/* у matoi закрыт статическим ключом (Authorization:
-      # Bearer), поэтому адреса без ключа недостаточно. matoi наружу не выходит —
-      # это имя контейнера внутри mars-network.
-      Matoi__BaseUrl: http://matoi:3000
-      Matoi__ApiKey: ${MATOI_API_KEY:-mars-dev-matoi-key}
-      Matoi__DefaultProvider: ${MATOI_DEFAULT_PROVIDER:-danbooru}
-      # MARS.AudioController живёт на Windows-хосте, вне Docker: REST 30695.
+# MARS.AudioController живёт на Windows-хосте, вне Docker: REST 30695.
       AudioController__BaseUrl: "${AUDIO_CONTROLLER_URL:-http://host.docker.internal:30695}"
     # Аудит: alerts пишет медиа (RandomMemHandler, PyroAlertsHelper) и читает
     # Alerts/faces, но общий bind mount не видел — файлы оставались в

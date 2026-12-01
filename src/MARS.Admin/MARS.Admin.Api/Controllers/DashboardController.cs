@@ -81,17 +81,6 @@ public class DashboardController(
                         : "offline",
                 }
             );
-            response.Infrastructure.Add(
-                new DashboardInfraEntry
-                {
-                    Name = "matoi",
-                    Status = await ProbeHttpAsync("http://matoi:3000/ping", cancellationToken)
-                        ? "online"
-                        : "offline",
-                }
-            );
-
-            // Active alerts count.
             response.ActiveAlerts = await FetchActiveAlertsCountAsync(cancellationToken);
 
             // Connections: proxy twitch-core ServerStats.

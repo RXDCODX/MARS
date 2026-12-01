@@ -225,6 +225,7 @@ public class OverlayHubRouteTests
     [InlineData("scoreboard-hub")]
     [InlineData("sound-request-hub")]
     [InlineData("media-storage-hub")]
+    [InlineData("tts-hub")]
     public void Every_hub_route_covers_its_subpaths(string routeName)
     {
         using var settings = LoadGatewaySettings();

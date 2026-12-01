@@ -86,9 +86,9 @@ public class EnvironmentFileParityTests : IDisposable
         var template = Write(
             ".env.development.example",
             "MARS_PORT_GATEWAY=7001",
-            "MARS_PORT_MATOI=6027"
+            "MARS_PORT_POSTGRES=6017"
         );
-        var file = Write(".env.development", "MARS_PORT_MATOI=6027", "MARS_PORT_GATEWAY=7001");
+        var file = Write(".env.development", "MARS_PORT_POSTGRES=6017", "MARS_PORT_GATEWAY=7001");
 
         Assert.Empty(EnvironmentFileParity.Missing(file, template));
     }

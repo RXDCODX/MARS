@@ -876,10 +876,6 @@ services:
       - "${MARS_PORT_SHIKIMORI}:8080"
       - "${MARS_PORT_SHIKIMORI_GRPC}:8081"
 
-  matoi:
-    ports:
-      - "${MARS_PORT_MATOI}:3000"
-
   postgres:
     ports:
       - "${MARS_PORT_POSTGRES}:5432"

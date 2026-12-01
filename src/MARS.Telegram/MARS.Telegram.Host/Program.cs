@@ -127,11 +127,8 @@ public class Program
         builder.Services.AddHostedService<TelegramRandomMemService>();
 
         // Автопостинг booru: выборка постов, дедупликация и сверка расписания.
-        // Клиента поиска постов здесь нет: единственный потребитель booru —
-        // награда RANDOM ART в MARS.Alerts, а автопостинг в этом сервисе не
-        // реализован (таблицы есть, публикаторов нет). Регистрировать клиент
-        // matoi в пустоту незачем — DI-регистрация без потребителя читается как
-        // «функция включена», а её нет.
+        // Клиент matoi удалён вместе с наградой RANDOM ART; автопостинг в этом
+        // сервисе не реализован (таблицы есть, публикаторов нет).
         builder.Services.AddSingleton<IDeduplicationService, DeduplicationService>();
 
         // gRPC-адаптеры владеют межсервисной доставкой; Application-порты
