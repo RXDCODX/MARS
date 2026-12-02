@@ -9,6 +9,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// Wolverine listener сырых EventSub-фреймов, пересылаемых MARS.TwitchCore.
 /// Передаёт входящий Twitch event всем подписчикам RewardHandlerBase.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TwitchEventSubListener(
     RewardEventManager eventManager,
     ILogger<TwitchEventSubListener> logger

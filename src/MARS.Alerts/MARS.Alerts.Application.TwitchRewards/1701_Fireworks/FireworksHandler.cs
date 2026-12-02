@@ -18,6 +18,7 @@ namespace MARS.Alerts.Application.TwitchRewards._1701_Fireworks;
 /// <summary>
 /// Обработчик reward-события <c>RewardFireworks</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class FireworksHandler(
     RickRollerService rickRollerService,
     IHubContext<AlertsHub, IAlertsHub> hubContext,

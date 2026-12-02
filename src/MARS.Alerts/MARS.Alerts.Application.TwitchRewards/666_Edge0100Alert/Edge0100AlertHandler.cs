@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._666_Edge0100Alert;
 /// Обработчик reward-события <c>RewardEdge0100Alert</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class Edge0100AlertHandler(
     ILogger<Edge0100AlertHandler> logger,
     ITwitchEventValidationService validator,

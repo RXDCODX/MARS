@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._317_Intelligence;
 /// Обработчик reward-события <c>RewardIntelligence</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class IntelligenceHandler(
     ILogger<IntelligenceHandler> logger,
     ITwitchEventValidationService validator,

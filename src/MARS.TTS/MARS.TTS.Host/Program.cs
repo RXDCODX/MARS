@@ -8,6 +8,7 @@ using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Contracts.Alerts;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
+using MARS.TTS.Infrastructure.Onnx.Services;
 using MARS.TTS.Infrastructure.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,7 @@ public class Program
         builder.Services.AddSingleton<ISevenTvEmoteService, SevenTvEmoteService>();
         builder.Services.AddSingleton<ITtsBroadcaster, TtsHubBroadcaster>();
         builder.Services.AddSingleton<ITtsQueue, TtsQueueService>();
+        builder.Services.AddSingleton<ITtsSynthesizer, TtsSynthesizer>();
         builder.Services.AddHostedService(sp =>
             (TtsQueueService)sp.GetRequiredService<ITtsQueue>()
         );

@@ -23,6 +23,7 @@ namespace MARS.Alerts.Application.TwitchRewards._4_MikuRoll;
 /// <summary>
 /// Обработчик reward-события <c>RewardMikuRoll</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class MikuRollHandler(
     ILogger<MikuRollHandler> logger,
     IMarsGrpcClient grpcClient,

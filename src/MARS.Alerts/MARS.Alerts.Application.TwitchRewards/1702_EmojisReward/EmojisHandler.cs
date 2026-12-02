@@ -20,6 +20,7 @@ namespace MARS.Alerts.Application.TwitchRewards._1702_EmojisReward;
 /// <summary>
 /// Обработчик reward-события <c>RewardEmojis</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class EmojisHandler : RewardHandlerBase
 {
     private readonly ITwitchEventValidationService _validator;

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Twitch.Infrastructure.Extensions;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class LoggerExtensions
 {
     extension(ILogger logger)

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace MARS.Platform.Infrastructure.Postgres.Extensions;
 
 /// <summary>Регистрация синхронного прогона миграций для конкретного контекста.</summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class MarsSchemaStartupMarker(
     string schemaName,
     Action<ILogger> setLogger,

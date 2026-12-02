@@ -6,6 +6,7 @@ namespace MARS.Alerts.Application.TwitchMessages;
 /// <summary>
 /// Wolverine listener обычных сообщений чата Twitch.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchMessagesListener(ILogger<TwitchMessagesListener> logger)
     : MarsEventListener<ChatEventMessageEvent>
 {

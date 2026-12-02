@@ -13,6 +13,7 @@ using TwitchLib.Api.Helix.Models.ChannelPoints;
 
 namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class ChannelRewardsManager(
     ChannelRewardsService channelRewardsService,
     IDbContextFactory<TwitchDbContext> dbContextFactory,

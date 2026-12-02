@@ -667,6 +667,23 @@ git tag v1.0.0 && git push origin v1.0.0
 тег не занят, и ставит аннотированный тег. Сборка образов без публикации —
 `release.ps1 -Action Images` / `release.sh --action images`.
 
+## Развёртывание из опубликованных образов
+
+После публикации образов стенд можно поднять без сборки из исходников:
+
+```bash
+cp .env.production.example .env.production
+# отредактируйте секреты и пути
+cp deploy/release.env.template deploy/.env.release  # или задайте MARS_IMAGE_TAG в окружении
+./scripts/unix/deploy.sh --tag v0.0.1
+# Windows:
+# .\scripts\windows\deploy.ps1 -Tag v0.0.1
+```
+
+Скрипт скачивает 16 образов `ghcr.io/rxdcodx/mars-<service>:v0.0.1` и поднимает стенд
+через `deploy/docker-compose.release.yml` поверх корневого `docker-compose.yml`.
+Образы публичные, `docker login` не требуется.
+
 ## Архитектурные решения
 
 - **Один владелец Twitch-подключения.** Только `MARS.TwitchCore` держит IRC/EventSub.

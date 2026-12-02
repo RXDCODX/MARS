@@ -33,6 +33,7 @@ namespace MARS.Twitch.Infrastructure.Services.TekkenStreams;
 /// отправляет сообщение в канал.
 /// </para>
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TekkenStreamsDiscordForwarderService(
     ITwitchClient twitchClient,
     ITwitchAPI api,

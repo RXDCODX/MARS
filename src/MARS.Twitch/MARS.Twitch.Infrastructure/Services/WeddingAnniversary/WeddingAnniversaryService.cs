@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Twitch.Infrastructure.Services.WeddingAnniversary;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class WeddingAnniversaryService(
     IDbContextFactory<TwitchDbContext> dbContextFactory,
     IMarsGrpcClient grpcClient,

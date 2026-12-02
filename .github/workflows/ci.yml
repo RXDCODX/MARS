@@ -31,7 +31,7 @@ env:
   # Порог покрытия методами, в процентах. Меняется только здесь.
   # Почему методы, а не строки: в Cobertura покрытие методов есть только
   # в узлах <methods>, а line-rate/branch-rate в <coverage> методов не содержат.
-  COVERAGE_MIN_METHODS: '81'
+  COVERAGE_MIN_METHODS: '95'
 
   # Инструментировать только код этого репозитория. Без include coverlet берёт
   # и чужие сборки (HealthChecks, YARP, Serilog) — отчёт распухает до
@@ -104,6 +104,25 @@ jobs:
           docker compose --env-file .env.development.example \
             -f docker-compose.yml \
             -f docker-compose.dev.yml config --quiet
+
+          # Проверка override для запуска из опубликованных образов: битый
+          # deploy/docker-compose.release.yml не должен всплывать только при
+          # развёртывании.
+          MARS_IMAGE_TAG=v0.0.1 docker compose \
+            --env-file .env.production.example \
+            --env-file deploy/release.env.template \
+            -f docker-compose.yml \
+            -f deploy/docker-compose.release.yml config --quiet
+
+      - name: Проверить конфиг Prometheus
+        shell: bash
+        run: |
+          docker run --rm \
+            -v "$PWD/infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "$PWD/infrastructure/prometheus/alerts:/etc/prometheus/alerts:ro" \
+            --entrypoint promtool \
+            prom/prometheus:v2.48.0 \
+            check config /etc/prometheus/prometheus.yml
 
       - name: Подготовить Go для JSON-валидатора
         uses: actions/setup-go@v6
@@ -238,6 +257,8 @@ jobs:
             --coverlet-include "$COVERLET_INCLUDE" \
             --coverlet-exclude "$COVERLET_EXCLUDE" \
             --coverlet-exclude-by-file "$COVERLET_EXCLUDE_BY_FILE" \
+            --coverlet-exclude-by-file "**/obj/**" \
+            --coverlet-exclude-by-attribute "ExcludeFromCodeCoverage" \
             --report-xunit-trx
           test_exit_code=$?
           set -e

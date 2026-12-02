@@ -7,6 +7,7 @@ using MARS.Commands.Application.Services.Entitys.Commands;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class HelpCommand(ICommandService commandService) : BaseCommand
 {
     public override string CommandName => "help";

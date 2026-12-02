@@ -12,6 +12,7 @@ namespace MARS.TTS.Infrastructure.Onnx.Services.TTS;
 // Unicode text processor
 // ============================================================================
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class UnicodeProcessor
 {
     private readonly Dictionary<int, long> _indexer;

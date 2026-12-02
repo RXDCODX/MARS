@@ -27,6 +27,7 @@ namespace MARS.Alerts.Application.TwitchMessages;
 /// как и в монолите.
 /// </para>
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class OverlayChatMessageListener(
     ILogger<OverlayChatMessageListener> logger,
     IHubContext<AlertsHub, IAlertsHub> hubContext

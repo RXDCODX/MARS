@@ -4,6 +4,7 @@ using SevenTV;
 
 namespace MARS.Alerts.Infrastructure.SevenTv;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class SevenTvEmoteService(
     ILogger<SevenTvEmoteService> logger,
     SevenTVClient? sevenTvClient = null

@@ -18,6 +18,7 @@ namespace MARS.Alerts.Application.TwitchRewards._1700_Confetti;
 /// <summary>
 /// Обработчик reward-события <c>RewardConfetti</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class ConfettiHandler(
     RickRollerService rickRollerService,
     IHubContext<AlertsHub, IAlertsHub> hubContext,

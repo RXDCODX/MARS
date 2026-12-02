@@ -4,6 +4,9 @@ EXPOSE 8080 8081
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+ARG VERSION=0.0.0-dev
+ARG SHA=
+
 COPY ["src/MARS.Telegram/MARS.Telegram.Host/MARS.Telegram.Host.csproj", "MARS.Telegram/MARS.Telegram.Host/"]
 COPY ["src/MARS.Telegram/MARS.Telegram.Api.Rest/MARS.Telegram.Api.Rest.csproj", "MARS.Telegram/MARS.Telegram.Api.Rest/"]
 COPY ["src/MARS.Telegram/MARS.Telegram.Domain/MARS.Telegram.Domain.csproj", "MARS.Telegram/MARS.Telegram.Domain/"]
@@ -85,12 +88,15 @@ WORKDIR "/src/MARS.Telegram/MARS.Telegram.Host"
 RUN dotnet build -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish -c Release -o /app/publish
+RUN dotnet publish -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 # SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
 WORKDIR /src
+
+ARG VERSION=0.0.0-dev
+ARG SHA=
 
 FROM base AS final
 WORKDIR /app

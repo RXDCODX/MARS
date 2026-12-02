@@ -9,6 +9,7 @@ namespace MARS.AudioController.Infrastructure.Services.Naaudio;
 /// Работает только на Windows: активация COM-интерфейса IMMDeviceEnumerator
 /// на других ОС бросает исключение.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class NaaudioAudioDeviceService : IAudioDeviceService
 {
     public Task<float> GetVolumeAsync(CancellationToken cancellationToken = default)

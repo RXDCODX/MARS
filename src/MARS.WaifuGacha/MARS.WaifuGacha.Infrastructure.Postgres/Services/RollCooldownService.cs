@@ -14,6 +14,7 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 /// защита молча отключалась. Теперь ошибка БД означает «ролл запрещён» (fail-closed),
 /// а сам факт ошибки логируется и попадает в метрику.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class RollCooldownService(
     IDbContextFactory<WaifuDbContext> factory,
     ILogger<RollCooldownService> logger

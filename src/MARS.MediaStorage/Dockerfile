@@ -12,6 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg || true
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+ARG VERSION=0.0.0-dev
+ARG SHA=
+
 COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Api.Rest/MARS.MediaStorage.Api.Rest.csproj", "MARS.MediaStorage/MARS.MediaStorage.Api.Rest/"]
 COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Application/MARS.MediaStorage.Application.csproj", "MARS.MediaStorage/MARS.MediaStorage.Application/"]
 COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Domain/MARS.MediaStorage.Domain.csproj", "MARS.MediaStorage/MARS.MediaStorage.Domain/"]
@@ -93,7 +96,7 @@ WORKDIR "/src/MARS.MediaStorage"
 RUN dotnet build "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Release -o /app/publish
+RUN dotnet publish "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 # SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
@@ -101,6 +104,9 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Git-операции выполняются через LibGit2Sharp, системный git CLI не требуется.
 
 WORKDIR /src
+
+ARG VERSION=0.0.0-dev
+ARG SHA=
 # Razor Pages and Razor Class Library static assets are served from the mounted source tree in dev.
 FROM base AS final
 WORKDIR /app

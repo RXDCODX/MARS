@@ -36,8 +36,26 @@ env:
   SERVICES_ROOT: src
 
 jobs:
+  guard:
+    name: Проверка тега
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Убедиться, что тег указывает на main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Тег $GITHUB_REF_NAME не указывает на коммит из main."
+            exit 1
+          fi
+
   publish:
     name: ${{ matrix.service }}
+    needs: guard
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -62,11 +80,11 @@ jobs:
             project: MARS.ClientUi
             dockerfile: Dockerfile
           - service: twitch-core
-            project: MARS.TwitchCore
+            project: MARS.Twitch
           - service: waifu-gacha
             project: MARS.WaifuGacha
           - service: telegram
-            project: MARS.Telegram.Host
+            project: MARS.Telegram/MARS.Telegram.Host
           - service: discord
             project: MARS.Discord
           - service: commands
@@ -77,16 +95,18 @@ jobs:
             project: MARS.TTS
           - service: obs
             project: MARS.OBS
+          - service: videos365
+            project: MARS.Videos365
           - service: alerts
-            project: MARS.Alerts
+            project: MARS.Alerts/MARS.Alerts.Api
           - service: scoreboard
             project: MARS.Scoreboard
           - service: media-storage
             project: MARS.MediaStorage
           - service: shikimori
-            project: MARS.Shikimori
+            project: MARS.Shikimori/MARS.Shikimori.Host
           - service: admin
-            project: MARS.Admin.Api
+            project: MARS.Admin/MARS.Admin.Api
 
     steps:
       # Сабмодули (mars.client, MARS.Server, MARS.AudioController) не нужны:
@@ -136,6 +156,7 @@ jobs:
           fi
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "tag_nov=${tag#v}" >> "$GITHUB_OUTPUT"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -167,11 +188,29 @@ jobs:
           push: true
           tags: ${{ steps.docker_meta.outputs.tags }}
           labels: ${{ steps.docker_meta.outputs.labels }}
-          # Кэш на сервис: общий на все 14 задач неэффективен — у каждого свои
+          # Кэш на сервис: общий на все 16 задач неэффективен — у каждого свои
           # слои restore/build.
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
           provenance: true
+          build-args: |
+            VERSION=${{ steps.meta.outputs.tag_nov }}
+            SHA=${{ steps.meta.outputs.sha }}
+
+      - name: Сохранить digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cat > "$RUNNER_TEMP/release/${{ matrix.service }}.json" <<EOF
+          {"service":"${{ matrix.service }}","image":"${{ steps.names.outputs.image }}","digest":"${{ steps.push.outputs.digest }}","tag":"${{ steps.meta.outputs.tag }}"}
+          EOF
+
+      - name: Выгрузить digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-digest-${{ matrix.service }}
+          path: ${{ runner.temp }}/release/${{ matrix.service }}.json
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Итог по сервису
         run: |
@@ -199,7 +238,7 @@ jobs:
           # `ReleaseWorkflowImageListTests` в MARS.Gateway.Tests: сводка релиза
           # однажды разошлась с матрицей на два образа (`client-ui`, `shikimori`),
           # и они публиковались, но в итог не попадали.
-          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs alerts scoreboard media-storage shikimori admin"
+          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs videos365 alerts scoreboard media-storage shikimori admin"
 
           echo "### Опубликованные образы" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -218,3 +257,46 @@ jobs:
             echo "Не все образы собраны — смотрите логи задач публикации." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+  release:
+    name: GitHub Release
+    needs: publish
+    if: needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Скачать digest'ы
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Сформировать заметки
+        run: |
+          tag='${{ github.ref_name }}'
+          {
+            echo "## Образы"
+            echo ""
+            echo "| Сервис | Образ | Digest |"
+            echo "|---|---|---|"
+            for f in digests/*.json; do
+              svc="$(python3 -c "import json,sys;print(json.load(open('$f'))['service'])")"
+              img="$(python3 -c "import json,sys;print(json.load(open('$f'))['image'])")"
+              dig="$(python3 -c "import json,sys;print(json.load(open('$f'))['digest'])")"
+              echo "| $svc | \`$img\` | \`$dig\` |"
+            done
+            echo ""
+            echo "Полный список образов: \`ghcr.io/rxdcodx/mars-<service>:$tag\`."
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Создать Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create '${{ github.ref_name }}' \
+            --title 'MARS ${{ github.ref_name }}' \
+            --generate-notes \
+            --notes-file notes.md

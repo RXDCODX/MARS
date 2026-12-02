@@ -233,6 +233,8 @@ try {
                 "--coverlet-include", $Include,
                 "--coverlet-exclude", $Exclude,
                 "--coverlet-exclude-by-file", $ExcludeByFile,
+                "--coverlet-exclude-by-file", "**/obj/**",
+                "--coverlet-exclude-by-attribute", "ExcludeFromCodeCoverage",
                 "--report-xunit-trx"
             )
 

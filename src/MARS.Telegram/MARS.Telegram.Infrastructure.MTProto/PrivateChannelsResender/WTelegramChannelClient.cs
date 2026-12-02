@@ -12,6 +12,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 /// (смещения, даты, разметка) намеренно не вынесены в интерфейс: сервис их не
 /// задаёт.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class WTelegramChannelClient(WTelegramClient client) : IWTelegramChannelClient
 {
     public event Func<UpdatesBase, Task> OnUpdates

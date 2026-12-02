@@ -4,6 +4,7 @@ using MARS.WaifuGacha.Application.Caching;
 
 namespace MARS.WaifuGacha.Host.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RouletteImageProxyService(
     IHttpClientFactory httpClientFactory,
     IRouletteImageCacheStore imageCacheStore

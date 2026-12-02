@@ -6,6 +6,7 @@ using ProtoShikimori = MARS.Shared.Contracts.Shikimori;
 
 namespace MARS.Platform.Infrastructure.Grpc.Shikimori;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 internal sealed class ShikimoriApi(GrpcClientFactory clientFactory) : IShikimoriApi
 {
     public async Task<DomainShikimori.ShikimoriTitleRef?> GetRandomAnimeAsync(

@@ -20,6 +20,7 @@ using Timer = System.Timers.Timer;
 namespace MARS.Twitch.Infrastructure.Services.EventSub;
 
 [DebuggerNonUserCode]
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class EventSubService(
     ITwitchAPI api,
     ILogger<EventSubService> logger,

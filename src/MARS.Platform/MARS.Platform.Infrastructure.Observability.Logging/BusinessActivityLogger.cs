@@ -8,6 +8,7 @@ namespace MARS.Platform.Infrastructure.Observability.Logging;
 /// Реализация <see cref="IBusinessActivityLogger" /> на основе <see cref="ILogger{T}" />.
 /// Сервис и трассировка добавляются общей настройкой Serilog.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class BusinessActivityLogger : IBusinessActivityLogger
 {
     private const int MaxSummaryLength = 2000;

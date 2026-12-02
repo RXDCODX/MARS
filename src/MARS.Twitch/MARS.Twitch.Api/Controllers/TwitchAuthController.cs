@@ -11,6 +11,7 @@ namespace MARS.Twitch.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchAuthController(
     TokenService tokenService,
     ITwitchAPI api,

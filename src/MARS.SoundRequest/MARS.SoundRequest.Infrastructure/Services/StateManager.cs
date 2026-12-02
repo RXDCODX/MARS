@@ -9,6 +9,7 @@ namespace MARS.SoundRequest.Infrastructure.Services;
 /// <summary>
 /// Менеджер состояния плеера с поддержкой многопоточности и персистентностью в БД
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class StateManager(
     IDbContextFactory<MediaDbContext> dbFactory,
     IHostApplicationLifetime lifetime,

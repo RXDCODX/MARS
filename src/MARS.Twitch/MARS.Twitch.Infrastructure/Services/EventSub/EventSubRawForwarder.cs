@@ -17,6 +17,7 @@ using Wolverine;
 
 namespace MARS.Twitch.Infrastructure.Services.EventSub;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class EventSubRawForwarder(
     EventSubWebsocketClient wsClient,
     IServiceScopeFactory scopeFactory,

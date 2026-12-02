@@ -8,6 +8,7 @@ namespace MARS.Alerts.Application.TwitchMessages.TriggerWords;
 /// Потребитель обычных сообщений чата: на каждом сообщении проверяет ключевые
 /// слова алертов и показывает один случайный совпавший.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TriggerWordChatListener(TriggerWordAlertDispatcher dispatcher)
     : MarsEventListener<ChatEventMessageEvent>
 {

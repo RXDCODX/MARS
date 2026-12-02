@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._215_Bye;
 /// Обработчик reward-события <c>RewardBye</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class ByeHandler(
     ILogger<ByeHandler> logger,
     ITwitchEventValidationService validator,

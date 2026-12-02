@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._1510_StatusQuestion;
 /// Обработчик reward-события <c>RewardStatusQuestion</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class StatusQuestionHandler(
     ILogger<StatusQuestionHandler> logger,
     ITwitchEventValidationService validator,

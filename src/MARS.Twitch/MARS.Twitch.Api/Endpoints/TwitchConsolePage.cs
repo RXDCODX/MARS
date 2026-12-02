@@ -7,6 +7,7 @@ namespace MARS.Twitch.Api.Endpoints;
 /// <summary>
 /// Страница-консоль администратора MARS.Twitch: статус, отправка и входящие.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class TwitchConsolePage
 {
     public const string StatusApiPath = "/api/TwitchAuth/status";

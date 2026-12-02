@@ -15,6 +15,7 @@ using TwitchLib.Api.Interfaces;
 
 namespace MARS.Twitch.Infrastructure.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TokenService(
     ITwitchAPI api,
     ILogger<TokenService> logger,

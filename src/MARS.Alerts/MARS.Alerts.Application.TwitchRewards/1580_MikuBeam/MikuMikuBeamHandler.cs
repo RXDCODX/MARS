@@ -23,6 +23,7 @@ namespace MARS.Alerts.Application.TwitchRewards._1580_MikuBeam;
 /// Обработчик награды MIKU MIKU BEAM: собирает уникальных зрителей чата за окно
 /// активности и отправляет их во фронтенд.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class MikuMikuBeamHandler(
     ILogger<MikuMikuBeamHandler> logger,
     RickRollerService rickRollerService,

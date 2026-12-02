@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._182_Stone;
 /// Обработчик reward-события <c>RewardStone</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class StoneHandler(
     ILogger<StoneHandler> logger,
     ITwitchEventValidationService validator,

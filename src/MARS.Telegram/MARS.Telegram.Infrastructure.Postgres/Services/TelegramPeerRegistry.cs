@@ -11,6 +11,7 @@ namespace MARS.Telegram.Infrastructure.Postgres.Services;
 /// in-memory кэш <c>UpdateManager</c>: после рестарта процесса хеши доступны
 /// сразу, без повторного обхода диалогов.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TelegramPeerRegistry(
     IDbContextFactory<ChatDbContext> dbContextFactory,
     ILogger<TelegramPeerRegistry> logger

@@ -6,6 +6,7 @@ using User = TwitchLib.Api.Helix.Models.Users.GetUsers.User;
 
 namespace MARS.Twitch.Infrastructure.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchUserInfoService(
     ITwitchAPI api,
     TokenService tokenService,

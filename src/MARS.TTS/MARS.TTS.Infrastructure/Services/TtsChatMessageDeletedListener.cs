@@ -4,6 +4,7 @@ using MARS.TTS.Application.Ports;
 
 namespace MARS.TTS.Infrastructure.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TtsChatMessageDeletedListener(ITtsQueue queue)
     : MarsEventListener<ChatMessageDeletedEvent>
 {

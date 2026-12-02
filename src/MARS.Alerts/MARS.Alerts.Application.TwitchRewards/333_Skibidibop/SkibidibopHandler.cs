@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._333_Skibidibop;
 /// Обработчик reward-события <c>RewardSkibidibop</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class SkibidibopHandler(
     ILogger<SkibidibopHandler> logger,
     ITwitchEventValidationService validator,

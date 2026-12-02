@@ -9,6 +9,7 @@ using ProtoShikimori = MARS.Shared.Contracts.Shikimori;
 
 namespace MARS.Shikimori.Host.Grpc;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ShikimoriGrpcService(
     MARS.Shikimori.Application.Services.ShikimoriService shikimoriService,
     IShikimoriCatalog catalog

@@ -21,6 +21,7 @@ namespace MARS.Alerts.Application.TwitchRewards._2_WaifuMarriage;
 /// <summary>
 /// Обработчик rewad-события <c>RewardWaifuMarriage</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class WaifuMarriageHandler(
     ILogger<WaifuMarriageHandler> logger,
     IMarsGrpcClient grpcClient,

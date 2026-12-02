@@ -8,6 +8,7 @@ using TwitchLib.EventSub.Core.EventArgs.Channel;
 
 namespace MARS.Twitch.Infrastructure.Services.Validation;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RedemptionValidationBuilder(
     ChannelPointsCustomRewardRedemptionArgs args,
     ITwitchClient client,

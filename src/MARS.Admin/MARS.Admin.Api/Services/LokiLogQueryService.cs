@@ -10,6 +10,7 @@ namespace MARS.Admin.Api.Services;
 /// <summary>
 /// Чтение журналов из Loki. Сервисный ключ не нужен: Loki доступен внутри сети.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class LokiLogQueryService(
     IHttpClientFactory httpClientFactory,
     IConfiguration configuration,

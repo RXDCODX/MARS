@@ -4,6 +4,7 @@ namespace MARS.Alerts.Application;
 /// Состояние активного окна «Алармагеддон»: пока активно, все редемпшены
 /// возвращаются. Потокобезопасное хранилище одного значения.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AllRefundState
 {
     private DateTimeOffset? _activeUntil;

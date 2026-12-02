@@ -16,6 +16,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!--
+      Версия сборки по умолчанию — для локальной разработки. В релизных образах
+      она переопределяется через build-arg VERSION/SHA (см. Dockerfile и
+      release-microservices.yml). InformationalVersion собирается SDK из
+      Version + SourceRevisionId, поэтому sha попадает в /health и логи.
+    -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
   </PropertyGroup>
 
   <PropertyGroup>

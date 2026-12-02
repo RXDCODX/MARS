@@ -36,7 +36,6 @@ scrape_configs:
         regex: '(.+):(\d+)'
         target_label: instance
         replacement: '${1}'
-        replacement: '${1}'
 
   # Собственные метрики Tempo: диагностика приёма трейсов и metrics-generator.
   # Производные span/service-graph ряды Tempo отправляет сюда по Remote Write.

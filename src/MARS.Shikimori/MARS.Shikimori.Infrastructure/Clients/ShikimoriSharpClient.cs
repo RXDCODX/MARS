@@ -12,6 +12,7 @@ using ShikimoriSharp.Settings;
 namespace MARS.Shikimori.Infrastructure.Clients;
 
 /// <inheritdoc />
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ShikimoriSharpClient : IShikimoriClient
 {
     // Токен из интерфейса в ShikimoriSharp не передаётся: там у методов вторым

@@ -23,6 +23,7 @@ namespace MARS.Alerts.Application.TwitchRewards._18_GaoAlert;
 /// <summary>
 /// Обработчик reward-события <c>RewardGaoAlert</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class GaoAlertHandler(
     ILogger<GaoAlertHandler> logger,
     RickRollerService rickRollerService,

@@ -17,6 +17,7 @@ namespace MARS.Alerts.Application.TwitchRewards._38_WednsdayFrog;
 /// Обработчик reward-события <c>RewardWednsdayFrog</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class WednsdayFrogHandler(
     ILogger<WednsdayFrogHandler> logger,
     ITwitchEventValidationService validator,

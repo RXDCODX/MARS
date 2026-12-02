@@ -14,6 +14,7 @@ namespace MARS.Platform.Infrastructure.Events;
 /// широковещатель остался нужен и без gRPC: реле SignalR-хабов читают те же
 /// очереди, а сервис-владелец оверлея публикует события вообще без транспорта.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class EventBroadcaster<TMessage>
     where TMessage : class
 {

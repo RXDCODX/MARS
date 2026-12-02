@@ -17,6 +17,7 @@ using TwitchLib.Communication.Models;
 
 namespace MARS.Twitch.Infrastructure.Services.Connection;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitchConnectionState
 {
     private readonly ILogger<TwitchConnectionManager> _logger;

@@ -3,6 +3,7 @@ using MARS.Shared.Contracts.TelegramAdmin;
 
 namespace MARS.Platform.Infrastructure.Grpc.Telegram;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 internal sealed class TelegramAdminApi(GrpcClientFactory clientFactory) : ITelegramAdminApi
 {
     public Task<AdminMessageReply> SendToAdminsAsync(

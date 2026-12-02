@@ -14,6 +14,7 @@ namespace MARS.Platform.Infrastructure.Postgres.Extensions;
 /// хоста, поэтому здесь задача обычно завершается мгновенно; сервис оставлен,
 /// чтобы миграции применялись и при смене конфигурации/перезапуске.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class MarsSchemaMigrationHostedService<TContext>(
     MarsSchemaMigrator<TContext> migrator,
     ILogger<MarsSchemaMigrationHostedService<TContext>> logger

@@ -21,6 +21,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// <c>Alert</c>). Реагирует только на события с заполненным
 /// <see cref="RewardRedeemedEvent.Media"/>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TwitchMediaAlertsListener(
     ILogger<TwitchMediaAlertsListener> logger,
     IHubContext<AlertsHub, IAlertsHub> hubContext

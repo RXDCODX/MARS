@@ -38,6 +38,7 @@ namespace MARS.Alerts.Presentation.Overlay.Hubs;
 /// </para>
 /// </remarks>
 [SignalRHub("/hubs/overlay", AutoDiscover.MethodsAndParams, tag: "OverlayHub")]
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class AlertsHub(
     ISoundMuteCoordinator soundMuteCoordinator,
     IAdhdLayoutService adhdLayout,

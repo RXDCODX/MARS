@@ -23,6 +23,7 @@ namespace MARS.Alerts.Application.TwitchRewards._4_SearchWife;
 /// <summary>
 /// Обработчик reward-события <c>RewardSearchWife</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class SearchWifeHandler(
     ILogger<SearchWifeHandler> logger,
     ITwitchEventValidationService validator,

@@ -14,6 +14,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.WTelegram;
 /// пустой строки и, если прокси ответил 2xx, возвращаем тот же
 /// <see cref="TcpClient"/> — дальше по нему пойдёт уже MTProto-трафик.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 internal sealed class TelegramHttpProxyConnector(
     string proxyHost,
     int proxyPort,

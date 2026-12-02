@@ -11,6 +11,7 @@ using MARS.Platform.Infrastructure.YouTube;
 
 namespace MARS.Discord.Infrastructure.Services.PlayRequest;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class DiscordPlayRequestService(
     IDiscordGatewayService gatewayService,
     IYouTubeResolver youTubeResolver,

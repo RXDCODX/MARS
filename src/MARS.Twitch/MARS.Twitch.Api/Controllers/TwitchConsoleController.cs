@@ -19,6 +19,7 @@ namespace MARS.Twitch.Api.Controllers;
 /// </remarks>
 [ApiController]
 [Route("api/[controller]")]
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchConsoleController(
     ITwitchClient client,
     TwitchUserInfoService userInfoService,

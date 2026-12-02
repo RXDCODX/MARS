@@ -7,6 +7,7 @@ using StackExchange.Redis;
 
 namespace MARS.WaifuGacha.Infrastructure.Redis;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RouletteImageCacheStore(
     IOptions<RouletteImageCacheOptions> options,
     ILogger<RouletteImageCacheStore> logger

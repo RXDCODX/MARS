@@ -5,6 +5,9 @@ EXPOSE 8080
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+ARG VERSION=0.0.0-dev
+ARG SHA=
+
 COPY ["src/MARS.Scoreboard/MARS.Scoreboard.Domain/MARS.Scoreboard.Domain.csproj", "MARS.Scoreboard/MARS.Scoreboard.Domain/"]
 COPY ["src/MARS.Scoreboard/MARS.Scoreboard.Application/MARS.Scoreboard.Application.csproj", "MARS.Scoreboard/MARS.Scoreboard.Application/"]
 COPY ["src/MARS.Scoreboard/MARS.Scoreboard.Infrastructure.Postgres/MARS.Scoreboard.Infrastructure.Postgres.csproj", "MARS.Scoreboard/MARS.Scoreboard.Infrastructure.Postgres/"]
@@ -80,11 +83,14 @@ WORKDIR "/src/MARS.Scoreboard"
 RUN dotnet build "MARS.Scoreboard.Host/MARS.Scoreboard.Host.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "MARS.Scoreboard.Host/MARS.Scoreboard.Host.csproj" -c Release -o /app/publish
+RUN dotnet publish "MARS.Scoreboard.Host/MARS.Scoreboard.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 # SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 WORKDIR /src
+
+ARG VERSION=0.0.0-dev
+ARG SHA=
 
 FROM base AS final
 WORKDIR /app

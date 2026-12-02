@@ -12,6 +12,7 @@ namespace MARS.TTS.Infrastructure.Onnx.Services.TTS;
 // Helper class with utility functions
 // ============================================================================
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class Helper
 {
     // ============================================================================

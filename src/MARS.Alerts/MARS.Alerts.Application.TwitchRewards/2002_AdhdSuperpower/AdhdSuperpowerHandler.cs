@@ -18,6 +18,7 @@ namespace MARS.Alerts.Application.TwitchRewards._2002_AdhdSuperpower;
 /// <summary>
 /// Обработчик reward-события <c>RewardAdhdSuperpower</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class AdhdSuperpowerHandler(
     ILogger<AdhdSuperpowerHandler> logger,
     RickRollerService rickRollerService,

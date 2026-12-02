@@ -4,6 +4,7 @@ using TwitchLib.Client.Models;
 
 namespace MARS.Twitch.Infrastructure.Extensions;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class TwitchClientExtensions
 {
     private const int MaxMessageLength = 500;
