@@ -345,6 +345,9 @@ services:
   tts:
     <<: *service-defaults
     expose: ["8080", "8081"]
+    environment:
+      <<: *service-env
+      Tts__AssetsRoot: /app/assets
     build:
       context: .
       dockerfile: src/MARS.TTS/Dockerfile

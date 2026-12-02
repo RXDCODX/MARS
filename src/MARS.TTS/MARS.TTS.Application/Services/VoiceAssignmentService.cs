@@ -1,23 +1,24 @@
 using System.Security.Cryptography;
-using MARS.TTS.Application.Ports;
+using MARS.TTS.Application.Models;
+using Microsoft.Extensions.Options;
 
 namespace MARS.TTS.Application.Services;
 
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class VoiceAssignmentService
 {
-    private static readonly string[] Styles =
+    private static readonly string[] StyleKeys =
     [
-        "assets/voice_styles/M1.json",
-        "assets/voice_styles/M2.json",
-        "assets/voice_styles/M3.json",
-        "assets/voice_styles/M4.json",
-        "assets/voice_styles/M5.json",
-        "assets/voice_styles/F1.json",
-        "assets/voice_styles/F2.json",
-        "assets/voice_styles/F3.json",
-        "assets/voice_styles/F4.json",
-        "assets/voice_styles/F5.json",
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5",
     ];
 
     private static readonly Dictionary<string, string> DisplayNames = new(StringComparer.Ordinal)
@@ -34,21 +35,27 @@ public sealed class VoiceAssignmentService
         ["F5"] = "Мария",
     };
 
+    private readonly string _voiceStylesDirectory;
     private readonly Dictionary<string, string> _overrides = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
+
+    public VoiceAssignmentService(IOptions<TtsAssetsOptions> options)
+    {
+        _voiceStylesDirectory = options.Value.VoiceStylesDirectory;
+    }
 
     public (string StylePath, string DisplayName, bool IsNew) Resolve(string twitchId)
     {
         var styleKey = _overrides.TryGetValue(twitchId, out var ov) ? ov : Deterministic(twitchId);
         var name = DisplayNames.TryGetValue(styleKey, out var dn) ? dn : styleKey;
         var isNew = _seen.Add(twitchId);
-        return ($"assets/voice_styles/{styleKey}.json", name, isNew);
+        return (Path.Combine(_voiceStylesDirectory, $"{styleKey}.json"), name, isNew);
     }
 
     public string Reassign(string twitchId)
     {
-        var idx = Random.Shared.Next(Styles.Length);
-        var key = Path.GetFileNameWithoutExtension(Styles[idx]);
+        var idx = Random.Shared.Next(StyleKeys.Length);
+        var key = StyleKeys[idx];
         _overrides[twitchId] = key;
         return DisplayNames.TryGetValue(key, out var dn) ? dn : key;
     }
@@ -57,8 +64,8 @@ public sealed class VoiceAssignmentService
     {
         var hash = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(twitchId));
         var idx = BitConverter.ToInt32(hash, 0) & int.MaxValue;
-        return Path.GetFileNameWithoutExtension(Styles[idx % Styles.Length]);
+        return StyleKeys[idx % StyleKeys.Length];
     }
 
-    public static IReadOnlyList<string> AllStyles => Styles;
+    public static IReadOnlyList<string> AllStyles => StyleKeys;
 }
