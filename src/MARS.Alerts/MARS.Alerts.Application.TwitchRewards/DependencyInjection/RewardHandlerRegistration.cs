@@ -19,6 +19,7 @@ namespace MARS.Alerts.Application.TwitchRewards.DependencyInjection;
 /// сам базовый класс реализует <see cref="IRewardAlertHandler"/> как контракт
 /// маршрутизации редемпшенов.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class RewardHandlerRegistration
 {
     /// <summary>

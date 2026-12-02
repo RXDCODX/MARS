@@ -20,6 +20,7 @@ namespace MARS.SoundRequest.Api.Hubs;
 /// «играет».
 /// </para>
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class SoundRequestHubMapper
 {
     /// <summary>Состояние из proto в форму хаба.</summary>

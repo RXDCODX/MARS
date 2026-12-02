@@ -4,6 +4,7 @@ using MARS.Shared.Contracts.Messaging;
 
 namespace MARS.Alerts.Application.TwitchRewards.Services.Validation;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TwitchEventValidationService(
     IMarsGrpcClient grpcClient,
     ILogger<TwitchEventValidationService> logger

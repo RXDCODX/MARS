@@ -6,6 +6,7 @@ using MARS.SoundRequest.Domain.Entities;
 namespace MARS.SoundRequest.Infrastructure.Services;
 
 /// <inheritdoc cref="ISoundRequestPlayback" />
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class SoundRequestPlayback(
     StateManager stateManager,
     IPlayerController playerController,

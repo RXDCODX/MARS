@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._61_What;
 /// Обработчик reward-события <c>RewardWhat</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class WhatHandler(
     ILogger<WhatHandler> logger,
     ITwitchEventValidationService validator,

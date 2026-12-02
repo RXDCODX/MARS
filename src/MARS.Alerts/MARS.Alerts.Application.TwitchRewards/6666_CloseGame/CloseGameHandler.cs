@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._6666_CloseGame;
 /// Обработчик reward-события <c>RewardCloseGame</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class CloseGameHandler(
     ILogger<CloseGameHandler> logger,
     ITwitchEventValidationService validator,

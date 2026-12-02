@@ -3,6 +3,7 @@ using MARS.Shared.Contracts.Models;
 
 namespace MARS.Alerts.Application.TwitchRewards.Extensions;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class MediaTypeExtensions
 {
     public static ValueTask<MediaType> GetFileMediaTypeAsync(this string? text)

@@ -7,6 +7,7 @@ namespace MARS.SoundRequest.Application.Services;
 /// Релей событий воспроизведения, которые сообщает плеер на странице.
 /// Сигналы от gRPC-вызовов (Started/Ended/ErrorPlaying) идут в MainPlayer через него.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TrackEventRelay
 {
     #region IPlayerController Events

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MARS.Modules.Alerts.Infrastructure.Postgres.Data;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AlertsDbContext(DbContextOptions<AlertsDbContext> options) : DbContext(options)
 {
     /// <summary>

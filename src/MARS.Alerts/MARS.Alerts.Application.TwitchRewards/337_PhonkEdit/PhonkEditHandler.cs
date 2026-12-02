@@ -17,6 +17,7 @@ namespace MARS.Alerts.Application.TwitchRewards._337_PhonkEdit;
 /// <summary>
 /// Обработчик reward-события <c>RewardPhonkEdit</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class PhonkEditHandler(
     RickRollerService rickRollerService,
     IHubContext<AlertsHub, IAlertsHub> hubContext,

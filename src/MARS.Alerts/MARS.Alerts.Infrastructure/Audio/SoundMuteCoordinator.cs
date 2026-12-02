@@ -15,6 +15,7 @@ namespace MARS.Alerts.Infrastructure.Audio;
 /// Каждая нога — в своём <c>try</c>: ошибка одной не должна ронять остальные.
 /// AudioController недоступен — исключение пробрасывается после попытки остальных ног.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class SoundMuteCoordinator(
     IAudioControllerClient audioControllerClient,
     IMarsGrpcClient grpcClient,

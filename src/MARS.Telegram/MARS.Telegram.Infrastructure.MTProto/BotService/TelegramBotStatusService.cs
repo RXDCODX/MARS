@@ -7,6 +7,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.BotService;
 /// <summary>
 /// Реализация <see cref="ITelegramBotStatusService"/> поверх <see cref="ITelegramBotSession"/>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TelegramBotStatusService(
     ITelegramBotSession session,
     ILogger<TelegramBotStatusService> logger

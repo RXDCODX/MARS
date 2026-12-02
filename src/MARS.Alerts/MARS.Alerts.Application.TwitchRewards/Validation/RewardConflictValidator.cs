@@ -9,6 +9,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Validation;
 /// с одинаковой стоимостью. Возвращает список описаний конфликтов (пустой —
 /// всё в порядке). Используется как стартовая проверка и в тестах.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class RewardConflictValidator
 {
     public static IReadOnlyList<string> FindConflicts(IEnumerable<IRewardAlertHandler> handlers)

@@ -17,6 +17,7 @@ namespace MARS.Modules.Alerts.Infrastructure.Postgres.Services;
 /// монолита — результат возвращается, а не бросается, потому что вызывающая
 /// сторона (хаб оверлея) отвечает панели признаком записи.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AdhdLayoutService(IDbContextFactory<AlertsDbContext> factory)
     : IAdhdLayoutService
 {

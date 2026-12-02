@@ -8,6 +8,7 @@ using WTelegram;
 
 namespace MARS.Telegram.Infrastructure.MTProto.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class WTelegramClientService(
     IWTelegramClientFactory factory,
     ILogger<WTelegramClientService> logger

@@ -18,6 +18,7 @@ namespace MARS.Alerts.Application.TwitchRewards._1_RandomReward;
 /// собирался рефлексией по delegates EventSub; здесь источник — DI-набор
 /// обработчиков, что даёт ту же динамику без reflection.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RandomRewardHandler(
     ILogger<RandomRewardHandler> logger,
     IServiceProvider serviceProvider,

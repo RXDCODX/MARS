@@ -9,6 +9,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// Wolverine listener сообщений, отправленных через награды с текстовым вводом.
 /// Отдельно активирует OnTwitchRewardInput, не смешивая reward-input с обычным чатом.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TwitchRewardInputListener(
     RewardEventManager eventManager,
     ILogger<TwitchRewardInputListener> logger

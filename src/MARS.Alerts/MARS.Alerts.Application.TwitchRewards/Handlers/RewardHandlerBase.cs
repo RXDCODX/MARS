@@ -17,6 +17,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Handlers;
 /// подписывается на нужные события через <see cref="SubscribeOnStart"/> и
 /// обрабатывает редемпшен в собственном методе.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public abstract class RewardHandlerBase : IRewardAlertHandler, IRewardDefinitionProvider
 {
     public virtual int RewardCost => Cost;

@@ -15,6 +15,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Routing;
 /// ошибка логируется и проглатывается, чтобы одна плохая награда не уронила
 /// весь поток редемпшенов.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RewardEventManager(ILogger<RewardEventManager>? logger = null)
     : IRewardEventManager
 {

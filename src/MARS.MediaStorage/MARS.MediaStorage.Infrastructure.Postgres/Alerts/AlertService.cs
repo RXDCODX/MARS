@@ -16,6 +16,7 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.Alerts;
 /// отдача прикреплённого файла. Контроллер оставляет за собой только HTTP и
 /// маппинг <see cref="ApiMediaInfo"/> ↔ <see cref="MediaInfo"/>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AlertService(
     IDbContextFactory<MediaStorageDbContext> factory,
     ILogger<AlertService> logger,

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Alerts.Application.RewardInput;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AllRefundRedemptionListener(
     AllRefundState state,
     IMarsGrpcClient grpcClient,

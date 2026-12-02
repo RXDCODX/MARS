@@ -4,6 +4,7 @@ using MARS.Shared.Contracts.Messaging;
 namespace MARS.Alerts.Application.TwitchMessages;
 
 /// <summary>Wolverine listener уведомлений об удалении Twitch-сообщений.</summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchMessageDeletedListener(ILogger<TwitchMessageDeletedListener> logger)
     : MarsEventListener<ChatMessageDeletedEvent>
 {

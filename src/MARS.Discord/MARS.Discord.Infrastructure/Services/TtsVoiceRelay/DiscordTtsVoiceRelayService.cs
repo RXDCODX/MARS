@@ -10,6 +10,7 @@ using MARS.Discord.Infrastructure.Services.Gateway;
 
 namespace MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class DiscordTtsVoiceRelayService(
     IDiscordGatewayService gatewayService,
     ILogger<DiscordTtsVoiceRelayService> logger

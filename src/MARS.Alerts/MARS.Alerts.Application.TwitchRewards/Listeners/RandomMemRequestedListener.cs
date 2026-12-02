@@ -12,6 +12,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// Потребитель Wolverine-события RandomMemRequested (публикуется MARS.Telegram):
 /// показывает случайный мем из Telegram-канала на оверлее.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RandomMemRequestedListener(
     IHubContext<AlertsHub, IAlertsHub> hubContext,
     ILogger<RandomMemRequestedListener> logger

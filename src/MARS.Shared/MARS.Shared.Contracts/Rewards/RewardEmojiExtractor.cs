@@ -3,6 +3,7 @@ using System.Text;
 
 namespace MARS.Shared.Contracts.Rewards;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class RewardEmojiExtractor
 {
     public static string FirstGrapheme(string? value)

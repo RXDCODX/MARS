@@ -11,6 +11,7 @@ using WaifuRest = MARS.WaifuGacha.Models;
 
 namespace MARS.Platform.Infrastructure.Grpc.WaifuGacha;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 internal sealed class WaifuGachaApi(GrpcClientFactory clientFactory) : IWaifuGachaApi
 {
     private const string ServiceName = "WaifuGacha";

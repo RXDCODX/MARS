@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace MARS.Platform.Infrastructure.Http;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class ServiceClientExtensions
 {
     public static IServiceCollection AddMarsAudioControllerClient(

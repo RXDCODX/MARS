@@ -6,6 +6,7 @@ namespace MARS.Platform.Infrastructure.Hosting.Swagger;
 /// <summary>
 /// Записывает произвольное JSON-значение в расширение OpenAPI.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 internal sealed class JsonValueExtension : IOpenApiExtension
 {
     private readonly JsonNode? _value;

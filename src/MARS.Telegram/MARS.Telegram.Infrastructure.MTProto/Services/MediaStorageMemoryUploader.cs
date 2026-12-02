@@ -7,6 +7,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.Services;
 /// <summary>
 /// Загрузка файла во внутреннее memory-хранилище MARS.MediaStorage.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class MediaStorageMemoryUploader(
     IMarsGrpcClient grpcClient,
     ILogger<MediaStorageMemoryUploader> logger

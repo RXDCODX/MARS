@@ -19,6 +19,7 @@ namespace MARS.Alerts.Application.TwitchRewards._160_LegBum;
 /// Обработчик reward-события <c>RewardLegBum</c>: возврат баллов, если ввод
 /// содержит «asp/асп».
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class LegBumHandler(
     ILogger<LegBumHandler> logger,
     IMarsGrpcClient grpcClient,

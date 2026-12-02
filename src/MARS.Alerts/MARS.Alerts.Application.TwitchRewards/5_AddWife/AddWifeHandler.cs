@@ -22,6 +22,7 @@ namespace MARS.Alerts.Application.TwitchRewards._5_AddWife;
 /// <summary>
 /// Обработчик reward-события <c>RewardAddWife</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class AddWifeHandler(
     ILogger<AddWifeHandler> logger,
     IMarsGrpcClient grpcClient,

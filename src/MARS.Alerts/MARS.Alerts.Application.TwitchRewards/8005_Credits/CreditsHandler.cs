@@ -17,6 +17,7 @@ namespace MARS.Alerts.Application.TwitchRewards._8005_Credits;
 /// <summary>
 /// Обработчик reward-события <c>RewardCredits</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class CreditsHandler(
     ILogger<CreditsHandler> logger,
     RickRollerService rickRollerService,

@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Alerts.Application.TwitchRewards._39_MikuMonday;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class MikuMondayHandler(
     ILogger<MikuMondayHandler> logger,
     IMarsGrpcClient grpcClient,

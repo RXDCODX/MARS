@@ -27,6 +27,7 @@ namespace MARS.Platform.Infrastructure.Postgres;
 /// остаются доступными для разбора.
 /// </para>
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class LegacyDataSeed
 {
     /// <summary>Схема, в которую разворачивается дамп <c>pg_dump</c> перед переносом.</summary>

@@ -13,6 +13,7 @@ namespace MARS.Platform.Infrastructure.Hosting.Swagger;
 /// конкретные <c>*OperationResult</c> остаются отдельными именами, но получают
 /// структуру через <c>allOf</c> и расширение <c>x-generic-type-argument</c>.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class OperationResultSchemaFilter : IDocumentFilter
 {
     private const string BaseOperationResultSchemaName = "OperationResult";

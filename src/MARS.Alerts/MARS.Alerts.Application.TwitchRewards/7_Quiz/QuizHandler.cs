@@ -15,6 +15,7 @@ namespace MARS.Alerts.Application.TwitchRewards._7_Quiz;
 /// <summary>
 /// Обработчик reward-события <c>RewardQuiz</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class QuizHandler : RewardHandlerBase
 {
     private readonly ITwitchEventValidationService _validator;

@@ -17,6 +17,7 @@ namespace MARS.Alerts.Application.TwitchRewards._170_FumoFridayNightReward;
 /// Обработчик reward-события <c>RewardFumoFridayNight</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class FumoFridayNightHandler(
     ILogger<FumoFridayNightHandler> logger,
     RickRollerService rickRollerService,

@@ -25,6 +25,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.GooglePhotos;
 /// приходят из сессии MTProto. Из Bot API здесь осталось только имя чата —
 /// настройка та же.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TelegramGooglePhotosService(
     ILogger<TelegramGooglePhotosService> logger,
     IGooglePhotosAuthService authService,

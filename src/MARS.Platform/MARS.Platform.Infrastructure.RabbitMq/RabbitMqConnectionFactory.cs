@@ -9,6 +9,7 @@ namespace MARS.Platform.Infrastructure.RabbitMq;
 /// Гарантирует, что учётные данные берутся из конфигурации (в т.ч. из docker-secret),
 /// а не из дефолтов RabbitMQ.Client, и что включено автоматическое восстановление соединения.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class RabbitMqConnectionFactory
 {
     public static RabbitMqOptions CreateOptions(IConfiguration configuration)

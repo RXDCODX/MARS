@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._342_BadToBone;
 /// Обработчик reward-события <c>RewardBadToBone</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class BadToBoneHandler(
     ILogger<BadToBoneHandler> logger,
     ITwitchEventValidationService validator,

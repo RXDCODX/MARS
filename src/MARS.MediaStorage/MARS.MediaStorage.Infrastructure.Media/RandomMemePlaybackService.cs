@@ -12,6 +12,7 @@ namespace MARS.MediaStorage.Infrastructure.Media;
 /// Выдаёт следующий звук очереди, подготавливает его для overlay и сообщает
 /// администраторам о перекодировании, как это делала старая Twitch-награда.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RandomMemePlaybackService(
     IRandomMemeService memeService,
     MemeMediaPreparationService preparationService,

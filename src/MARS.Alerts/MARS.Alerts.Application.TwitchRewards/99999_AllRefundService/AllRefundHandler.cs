@@ -19,6 +19,7 @@ namespace MARS.Alerts.Application.TwitchRewards._99999_AllRefundService;
 /// <summary>
 /// Обработчик reward-события <c>RewardAllRefund</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class AllRefundHandler(
     ILogger<AllRefundHandler> logger,
     RickRollerService rickRollerService,

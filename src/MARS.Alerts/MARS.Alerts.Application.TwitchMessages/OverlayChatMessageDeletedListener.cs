@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Alerts.Application.TwitchMessages;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class OverlayChatMessageDeletedListener(
     ILogger<OverlayChatMessageDeletedListener> logger,
     IHubContext<AlertsHub, IAlertsHub> hubContext

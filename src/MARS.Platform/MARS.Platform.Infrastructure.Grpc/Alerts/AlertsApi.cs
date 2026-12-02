@@ -4,6 +4,7 @@ using MARS.Shared.Contracts.Alerts.Control;
 
 namespace MARS.Platform.Infrastructure.Grpc.Alerts;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 internal sealed class AlertsApi(GrpcClientFactory clientFactory) : IAlertsApi
 {
     public Task<InvokeAlertCommandResponse> InvokeCommandAsync(

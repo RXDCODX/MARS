@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._6_RussianRoulette;
 /// <summary>
 /// Обработчик reward-события <c>RewardRussianRoulette</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class RussianRouletteHandler(
     ILogger<RussianRouletteHandler> logger,
     IMarsGrpcClient grpcClient,

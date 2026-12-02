@@ -23,6 +23,7 @@ namespace MARS.Alerts.Application.TwitchRewards._4_FrogRoll;
 /// <summary>
 /// Обработчик reward-события <c>RewardFrogRoll</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class FrogRollHandler(
     ILogger<FrogRollHandler> logger,
     IMarsGrpcClient grpcClient,

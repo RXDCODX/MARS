@@ -13,6 +13,7 @@ using SevenTV;
 
 namespace MARS.Twitch.Infrastructure.Services.Synthesizer;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class SevenTvEmoteService(
     IDbContextFactory<TwitchDbContext> dbContextFactory,
     ILogger<SevenTvEmoteService> logger,

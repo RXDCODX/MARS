@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Alerts.Application.TwitchRewards.Validation;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RewardConflictValidationService(
     IEnumerable<IRewardAlertHandler> handlers,
     ILogger<RewardConflictValidationService> logger

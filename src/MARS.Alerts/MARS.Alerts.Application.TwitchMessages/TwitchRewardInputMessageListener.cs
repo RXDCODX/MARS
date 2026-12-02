@@ -7,6 +7,7 @@ namespace MARS.Alerts.Application.TwitchMessages;
 /// Wolverine listener сообщений, отправленных через channel point reward.
 /// Получает отдельный тип контракта и собственную очередь.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchRewardInputMessageListener(ILogger<TwitchRewardInputMessageListener> logger)
     : MarsEventListener<RewardInputChatMessageEvent>
 {

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace MARS.TTS.Host;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TtsHubBroadcaster(IHubContext<TtsHub> hub) : ITtsBroadcaster
 {
     public Task BroadcastAudioReadyAsync(

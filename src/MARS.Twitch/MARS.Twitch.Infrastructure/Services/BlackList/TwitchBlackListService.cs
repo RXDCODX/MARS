@@ -9,6 +9,7 @@ using TwitchLib.Api.Interfaces;
 
 namespace MARS.Twitch.Infrastructure.Services.BlackList;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchBlackListService(
     IDbContextFactory<TwitchDbContext> factory,
     ILogger<TwitchBlackListService> logger,

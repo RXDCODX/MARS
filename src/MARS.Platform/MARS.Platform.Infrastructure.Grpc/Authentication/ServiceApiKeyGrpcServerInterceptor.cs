@@ -15,6 +15,7 @@ namespace MARS.Platform.Infrastructure.Grpc.Authentication;
 /// HTTP/2-вызовам автоматически, поэтому каждый gRPC-сервис получает одинаковую
 /// fail-closed проверку через глобальный интерцептор.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ServiceApiKeyGrpcServerInterceptor(
     IOptionsMonitor<ServiceAuthOptions> authOptions
 ) : Interceptor

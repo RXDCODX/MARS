@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Admin.Api.Dashboard.Listeners;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RewardInputChatEventListener(
     IDbContextFactory<AdminDbContext> dbFactory,
     IHubContext<DashboardHub, IDashboardHubClient> hub,

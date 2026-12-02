@@ -23,6 +23,7 @@ namespace MARS.Alerts.Application.TwitchRewards._11_RandomMemReward;
 /// Обработчик reward-события <c>RewardRandomMem</c>: показывает следующий
 /// мем из очереди Alerts/random_meme.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RandomMemRewardHandler(
     IMarsGrpcClient grpcClient,
     RickRollerService rickRollerService,

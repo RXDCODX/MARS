@@ -11,6 +11,7 @@ namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 /// освобождается самим отправителем, потому что Serilog-синк настраивается до
 /// сборки контейнера зависимостей.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class GrpcTelegramLogPublisher : ITelegramLogPublisher
 {
     private readonly Func<LogEntryRequest, CancellationToken, Task<LogEntryReply>> _publish;

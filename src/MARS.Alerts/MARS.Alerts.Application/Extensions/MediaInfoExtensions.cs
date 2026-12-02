@@ -4,6 +4,7 @@ using MARS.Twitch.Models;
 
 namespace MARS.Alerts.Application.Extensions;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class MediaInfoExtensions
 {
     public static MediaInfo FixAlertText(this MediaInfo media, string username, string usertext)

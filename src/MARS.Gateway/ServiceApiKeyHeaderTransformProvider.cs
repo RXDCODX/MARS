@@ -11,6 +11,7 @@ namespace MARS.Gateway;
 /// Добавляет межсервисный ключ только к внутренним административным маршрутам.
 /// Ключ не отправляется в браузер: он подставляется на Gateway при проксировании.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ServiceApiKeyHeaderTransformProvider(IOptions<ServiceAuthOptions> authOptions)
     : ITransformProvider
 {

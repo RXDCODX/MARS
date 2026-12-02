@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.TTS.Infrastructure.Onnx.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TtsSynthesizer(ILogger<TtsSynthesizer> logger) : ITtsSynthesizer
 {
     public async Task<TtsSynthesisResult> SynthesizeAsync(

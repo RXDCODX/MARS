@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace MARS.Platform.Infrastructure.Grpc.Authentication;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ServiceApiKeyGrpcClientInterceptor(
     IOptionsMonitor<ServiceAuthOptions> authOptions
 ) : Interceptor

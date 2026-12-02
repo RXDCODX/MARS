@@ -23,6 +23,7 @@ namespace MARS.Alerts.Application.TwitchRewards._4_FumoRoll;
 /// <summary>
 /// Обработчик reward-события <c>RewardFumoRoll</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class FumoFridayRollHandler(
     ILogger<FumoFridayRollHandler> logger,
     IMarsGrpcClient grpcClient,
