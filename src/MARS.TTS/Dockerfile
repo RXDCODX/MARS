@@ -96,4 +96,5 @@ ARG SHA=
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+COPY ["src/MARS.TTS/assets/", "assets/"]
 ENTRYPOINT ["dotnet", "MARS.TTS.Host.dll"]

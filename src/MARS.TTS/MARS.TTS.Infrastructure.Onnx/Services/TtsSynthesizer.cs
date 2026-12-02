@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Infrastructure.Onnx.Services.TTS;
@@ -8,6 +9,13 @@ namespace MARS.TTS.Infrastructure.Onnx.Services;
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TtsSynthesizer(ILogger<TtsSynthesizer> logger) : ITtsSynthesizer
 {
+    private readonly ConcurrentDictionary<string, Lazy<TextToSpeech>> _ttsCache = new(
+        StringComparer.Ordinal
+    );
+    private readonly ConcurrentDictionary<string, Lazy<Style>> _styleCache = new(
+        StringComparer.Ordinal
+    );
+
     public async Task<TtsSynthesisResult> SynthesizeAsync(
         string text,
         string language,
@@ -19,11 +27,54 @@ public sealed class TtsSynthesizer(ILogger<TtsSynthesizer> logger) : ITtsSynthes
         CancellationToken cancellationToken = default
     )
     {
+        var normalizedOnnxDir = Path.GetFullPath(onnxDir);
+        var normalizedStylePath = Path.GetFullPath(voiceStylePath);
+
         return await Task.Run(
             () =>
             {
-                var tts = Helper.LoadTextToSpeech(onnxDir, false, logger);
-                var style = Helper.LoadVoiceStyle(new List<string> { voiceStylePath });
+                var tts = _ttsCache
+                    .GetOrAdd(
+                        normalizedOnnxDir,
+                        dir => new Lazy<TextToSpeech>(
+                            () =>
+                            {
+                                try
+                                {
+                                    return Helper.LoadTextToSpeech(dir, false, logger);
+                                }
+                                catch
+                                {
+                                    _ttsCache.TryRemove(dir, out _);
+                                    throw;
+                                }
+                            },
+                            LazyThreadSafetyMode.ExecutionAndPublication
+                        )
+                    )
+                    .Value;
+
+                var style = _styleCache
+                    .GetOrAdd(
+                        normalizedStylePath,
+                        path => new Lazy<Style>(
+                            () =>
+                            {
+                                try
+                                {
+                                    return Helper.LoadVoiceStyle(new List<string> { path });
+                                }
+                                catch
+                                {
+                                    _styleCache.TryRemove(path, out _);
+                                    throw;
+                                }
+                            },
+                            LazyThreadSafetyMode.ExecutionAndPublication
+                        )
+                    )
+                    .Value;
+
                 var (wav, duration) = tts.Call(
                     text,
                     language,

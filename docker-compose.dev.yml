@@ -483,6 +483,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
       DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      Tts__AssetsRoot: /src/src/MARS.TTS/assets
     ports:
       - "${MARS_PORT_TTS}:8080"
       - "${MARS_PORT_TTS_GRPC}:8081"

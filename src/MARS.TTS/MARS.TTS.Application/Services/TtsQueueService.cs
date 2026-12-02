@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using MARS.Shared.Contracts.Messaging;
+using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Models;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace MARS.TTS.Application.Services;
 
@@ -11,9 +13,11 @@ public sealed class TtsQueueService(
     ITtsSynthesizer synthesizer,
     VoiceAssignmentService voices,
     ITtsBroadcaster broadcaster,
+    IOptions<TtsAssetsOptions> assetsOptions,
     ILogger<TtsQueueService> logger
 ) : BackgroundService, ITtsQueue
 {
+    private readonly string _onnxDirectory = assetsOptions.Value.OnnxDirectory;
     private readonly ConcurrentQueue<ChatEventMessageEvent> _textQueue = new();
     private readonly ConcurrentDictionary<string, byte[]> _buffers = new();
     private readonly ConcurrentDictionary<string, DateTime> _dedup = new();
@@ -141,7 +145,7 @@ public sealed class TtsQueueService(
         var wav = await synthesizer.SynthesizeAsync(
             text,
             "na",
-            "assets/onnx",
+            _onnxDirectory,
             stylePath,
             8,
             1.05f,

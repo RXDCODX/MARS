@@ -6,12 +6,14 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Contracts.Alerts;
+using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
 using MARS.TTS.Infrastructure.Onnx.Services;
 using MARS.TTS.Infrastructure.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MARS.TTS.Host;
 
@@ -36,6 +38,21 @@ public class Program
         builder
             .Services.AddRazorPages()
             .AddApplicationPart(typeof(MARS.TTS.Presentation.Player.Pages.PlayerModel).Assembly);
+
+        // TTS asset paths (ONNX models + voice styles). Relative roots are resolved
+        // against ContentRootPath; production sets Tts__AssetsRoot=/app/assets.
+        builder
+            .Services.AddOptions<TtsAssetsOptions>()
+            .Bind(builder.Configuration.GetSection("Tts"))
+            .PostConfigure(options =>
+            {
+                options.AssetsRoot = TtsAssetsOptions.ResolveRoot(
+                    options.AssetsRoot,
+                    builder.Environment.ContentRootPath
+                );
+            })
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<TtsAssetsOptions>, TtsAssetsValidator>();
 
         // TTS services
         builder.Services.AddSingleton<ITtsMessageFilterService, TtsMessageFilterService>();
