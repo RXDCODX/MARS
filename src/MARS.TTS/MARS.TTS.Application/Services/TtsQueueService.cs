@@ -3,6 +3,7 @@ using MARS.Shared.Contracts.Messaging;
 using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Models;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -14,10 +15,17 @@ public sealed class TtsQueueService(
     VoiceAssignmentService voices,
     ITtsBroadcaster broadcaster,
     IOptions<TtsAssetsOptions> assetsOptions,
-    ILogger<TtsQueueService> logger
+    ILogger<TtsQueueService> logger,
+    ISevenTvEmoteService sevenTvEmoteService,
+    IConfiguration configuration
 ) : BackgroundService, ITtsQueue
 {
     private readonly string _onnxDirectory = assetsOptions.Value.OnnxDirectory;
+    private readonly bool _filterSevenTvEmotes = configuration.GetValue(
+        "Tts:FilterSevenTvEmotes",
+        true
+    );
+    private readonly ISevenTvEmoteService _sevenTvEmoteService = sevenTvEmoteService;
     private readonly ConcurrentQueue<ChatEventMessageEvent> _textQueue = new();
     private readonly ConcurrentDictionary<string, byte[]> _buffers = new();
     private readonly ConcurrentDictionary<string, DateTime> _dedup = new();
@@ -125,8 +133,30 @@ public sealed class TtsQueueService(
         var prefix = isConsecutive
             ? string.Empty
             : $"{(string.IsNullOrWhiteSpace(msg.DisplayName) ? msg.UserName : msg.DisplayName)} пишет: ";
-        var text = prefix + msg.Message;
+        var filteredMessage = _filterSevenTvEmotes ? RemoveSevenTvEmotes(msg.Message) : msg.Message;
+        if (string.IsNullOrWhiteSpace(filteredMessage))
+        {
+            return;
+        }
+        var text = prefix + filteredMessage;
         await RenderAndPushAsync(msg, text, stylePath, ct);
+    }
+
+    private string RemoveSevenTvEmotes(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return string.Empty;
+        }
+
+        var words = message.Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        var filteredWords = words.Where(word => !_sevenTvEmoteService.IsEmote(word));
+
+        return string.Join(' ', filteredWords).Trim();
     }
 
     private async Task RenderAndPushAsync(

@@ -466,6 +466,25 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         return response.Success;
     }
 
+    public async Task<IReadOnlyList<string>> GetSevenTvEmotesAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            var response = await clientFactory
+                .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>(
+                    "TwitchCore"
+                )
+                .GetSevenTvEmotesAsync(new Empty(), cancellationToken: cancellationToken);
+            return response.Names.ToList();
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
+
     private static DomainTwitch.LeaderboardEntry ToModel(ProtoTwitch.LeaderboardEntry proto) =>
         new(
             proto.TwitchId,

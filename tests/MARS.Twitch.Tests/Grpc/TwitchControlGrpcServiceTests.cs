@@ -54,6 +54,7 @@ public class TwitchControlGrpcServiceTests
             null, // ITwitchAuthNotifier
             null, // ITwitchUserEnsureService
             null,
+            null,
             NullLogger<TwitchControlGrpcService>.Instance
         );
 

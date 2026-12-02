@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.Shared.Contracts.Clients;
+using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.AutoMessages;
@@ -14,6 +15,7 @@ using MARS.Twitch.Infrastructure.Services.MiniGamesStats;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 using MARS.Twitch.Infrastructure.Services.Rewards;
 using MARS.Twitch.Infrastructure.Services.StreamManagement;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Api.Helix.Models.Moderation.BanUser;
 using TwitchLib.Api.Interfaces;
@@ -39,6 +41,7 @@ public sealed class TwitchControlGrpcService(
     ITwitchAuthNotifier? twitchAuthNotifier = null,
     ITwitchUserEnsureService? twitchUserEnsureService = null,
     TwitchUserInfoService? twitchUserInfoService = null,
+    IDbContextFactory<TwitchDbContext>? twitchDbContextFactory = null,
     ILogger<TwitchControlGrpcService> logger = null!
 ) : ProtoTwitch.TwitchControlService.TwitchControlServiceBase
 {
@@ -615,6 +618,36 @@ public sealed class TwitchControlGrpcService(
         {
             return new ProtoTwitch.BoolResult { Success = false };
         }
+    }
+
+    public override async Task<ProtoTwitch.SevenTvEmotesResponse> GetSevenTvEmotes(
+        Empty request,
+        ServerCallContext context
+    )
+    {
+        var response = new ProtoTwitch.SevenTvEmotesResponse();
+        if (twitchDbContextFactory is null)
+        {
+            return response;
+        }
+
+        try
+        {
+            await using var db = await twitchDbContextFactory.CreateDbContextAsync(
+                context.CancellationToken
+            );
+            var names = await db
+                .SevenTvEmotes.AsNoTracking()
+                .Select(e => e.Name)
+                .ToListAsync(context.CancellationToken);
+            response.Names.AddRange(names);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "Failed to read 7TV emotes from database");
+        }
+
+        return response;
     }
 
     public override async Task<ProtoTwitch.BoolResult> JoinChannelAndSend(

@@ -1,4 +1,4 @@
-namespace MARS.TTS.Infrastructure.Services;
+namespace MARS.TTS.Application.Ports;
 
 public interface ISevenTvEmoteService
 {
