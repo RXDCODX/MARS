@@ -44,6 +44,7 @@ public class Program
         builder.Services.AddSingleton<ITtsBroadcaster, TtsHubBroadcaster>();
         builder.Services.AddSingleton<ITtsQueue, TtsQueueService>();
         builder.Services.AddSingleton<ITtsSynthesizer, TtsSynthesizer>();
+        builder.Services.AddSingleton<VoiceAssignmentService>();
         builder.Services.AddHostedService(sp =>
             (TtsQueueService)sp.GetRequiredService<ITtsQueue>()
         );
