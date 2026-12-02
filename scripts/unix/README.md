@@ -1,0 +1,44 @@
+# Скрипты Unix (`scripts/unix`)
+
+bash 3.2+. Запускаются из любого каталога — корень репозитория
+определяется от расположения самого скрипта. Имена и набор совпадают с
+`scripts/windows/*.ps1`; паритет проверяется `ScriptsParityTests`.
+
+## Список
+
+| Скрипт | Назначение |
+|---|---|
+| `build.sh` | restore / build / publish одного сервиса |
+| `check-contracts.sh` | проверка актуальности снимков контрактов Alerts |
+| `check-dev-volumes.sh` | проверка dev-volume mounts в docker-compose.dev.yml |
+| `clean.sh` | очистка артефактов сборки |
+| `common.sh` | общие функции (подключается, не запускается) |
+| `coverage.sh` | локальный замер покрытия |
+| `deploy.sh` | развёртывание стенда из опубликованных образов GHCR (pull/up) |
+| `e2e.sh` | стенд целиком и навигационные тесты клиента |
+| `format.sh` | CSharpier format / check |
+| `frontend.sh` | сборка фронтендов (gateway client, MediaStorage) |
+| `generate-contracts.sh` | офлайн-снимки контрактов MARS.Alerts |
+| `local.sh` | локальный запуск сервисов |
+| `migrate.sh` | миграции БД (поиск проекта по design-time factory) |
+| `ports.sh` | пересборка хостовых портов из MARS_PORT_BASE |
+| `pr.sh` | вспомогательные операции с PR |
+| `release.sh` | образы релиза: список, сборка, публикация, тег версии |
+| `stack.sh` | стенд на docker compose: up/down/logs/restart |
+| `sweep.sh` | очистка устаревших артефактов/веток |
+| `test.sh` | тесты с фильтрами Microsoft.Testing.Platform |
+| `verify.sh` | fail-fast гейт: формат → правило типов → сборка → тесты |
+
+## Примеры
+
+```bash
+./scripts/unix/verify.sh
+./scripts/unix/test.sh --project MARS.Gateway.Tests --filter-class '*HealthCheck*'
+./scripts/unix/release.sh --action tag --version v0.1.0 --push
+./scripts/unix/deploy.sh --tag v0.1.0
+```
+
+## Документация
+
+Общая карта и описание — в [`scripts/README.md`](../README.md). Соглашения запуска
+и фильтров тестов — в корневом `AGENTS.md`.

@@ -1,0 +1,44 @@
+# Скрипты Windows (`scripts/windows`)
+
+PowerShell 5.1. Запускаются из любого каталога — корень репозитория
+определяется от расположения самого скрипта. Имена и набор совпадают с
+`scripts/unix/*.sh`; паритет проверяется `ScriptsParityTests`.
+
+## Список
+
+| Скрипт | Назначение |
+|---|---|
+| `build.ps1` | restore / build / publish одного сервиса |
+| `check-contracts.ps1` | проверка актуальности снимков контрактов Alerts |
+| `check-dev-volumes.ps1` | проверка dev-volume mounts в docker-compose.dev.yml |
+| `clean.ps1` | очистка артефактов сборки |
+| `common.ps1` | общие функции (подключается, не запускается) |
+| `coverage.ps1` | локальный замер покрытия |
+| `deploy.ps1` | развёртывание стенда из опубликованных образов GHCR (Pull/Up) |
+| `e2e.ps1` | стенд целиком + навигационные тесты клиента |
+| `format.ps1` | CSharpier format / check |
+| `frontend.ps1` | сборка фронтендов (gateway client, MediaStorage) |
+| `generate-contracts.ps1` | офлайн-снимки контрактов MARS.Alerts |
+| `local.ps1` | локальный запуск сервисов |
+| `migrate.ps1` | миграции БД (поиск проекта по design-time factory) |
+| `ports.ps1` | пересборка хостовых портов из MARS_PORT_BASE |
+| `pr.ps1` | вспомогательные операции с PR |
+| `release.ps1` | образы релиза: список, сборка, публикация, тег версии |
+| `stack.ps1` | стенд на docker compose: up/down/logs/restart |
+| `sweep.ps1` | очистка устаревших артефактов/веток |
+| `test.ps1` | тесты с фильтрами Microsoft.Testing.Platform |
+| `verify.ps1` | fail-fast гейт: формат → правило типов → сборка → тесты |
+
+## Примеры
+
+```powershell
+.\scripts\windows\verify.ps1
+.\scripts\windows\test.ps1 -Project MARS.Gateway.Tests -FilterClass "*HealthCheck*"
+.\scripts\windows\release.ps1 -Action Tag -Version v0.1.0 -Push
+.\scripts\windows\deploy.ps1 -Tag v0.1.0
+```
+
+## Документация
+
+Общая карта и описание — в [`scripts/README.md`](../README.md). Соглашения запуска
+и фильтров тестов — в корневом `AGENTS.md`.
