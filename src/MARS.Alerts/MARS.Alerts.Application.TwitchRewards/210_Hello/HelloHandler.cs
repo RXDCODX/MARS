@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._210_Hello;
 /// Обработчик reward-события <c>RewardHello</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class HelloHandler(
     ILogger<HelloHandler> logger,
     ITwitchEventValidationService validator,

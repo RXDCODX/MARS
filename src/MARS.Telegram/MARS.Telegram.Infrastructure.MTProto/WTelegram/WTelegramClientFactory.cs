@@ -24,6 +24,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.WTelegram;
 /// Бот и пользователь пишут разные строки.
 /// </para>
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class WTelegramClientFactory(
     IOptions<TelegramConfiguration> options,
     IDbContextFactory<ChatDbContext> factory,

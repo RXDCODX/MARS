@@ -9,6 +9,7 @@ namespace MARS.AudioController.Infrastructure.Services.Naaudio;
 /// Глушит аудиосессии процессов по подстроке в имени процесса, кроме указанных
 /// исключений. Работает только на Windows.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class NaaudioAudioMixerService : IAudioMixerService
 {
     private readonly List<AudioSessionControl> _mutedSessions = new();

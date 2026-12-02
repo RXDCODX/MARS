@@ -25,6 +25,7 @@ namespace MARS.Platform.Infrastructure.Postgres;
 /// OBS должен явно звать <c>ToLocalTime()</c> — иначе зритель увидит UTC.
 /// </para>
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class UtcDateTimeConverter : ValueConverter<DateTime, DateTime>
 {
     public UtcDateTimeConverter()

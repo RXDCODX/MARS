@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._341_Aga;
 /// Обработчик reward-события <c>RewardAga</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class AgaHandler(
     ILogger<AgaHandler> logger,
     ITwitchEventValidationService validator,

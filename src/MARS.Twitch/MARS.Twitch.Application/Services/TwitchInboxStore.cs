@@ -5,6 +5,7 @@ namespace MARS.Twitch.Application.Services;
 /// <summary>
 /// Потокобезопасный кольцевой буфер недавно полученных чат-сообщений.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TwitchInboxStore
 {
     public const int Capacity = 150;

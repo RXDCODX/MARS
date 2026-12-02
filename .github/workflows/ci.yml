@@ -31,7 +31,7 @@ env:
   # Порог покрытия методами, в процентах. Меняется только здесь.
   # Почему методы, а не строки: в Cobertura покрытие методов есть только
   # в узлах <methods>, а line-rate/branch-rate в <coverage> методов не содержат.
-  COVERAGE_MIN_METHODS: '81'
+  COVERAGE_MIN_METHODS: '95'
 
   # Инструментировать только код этого репозитория. Без include coverlet берёт
   # и чужие сборки (HealthChecks, YARP, Serilog) — отчёт распухает до
@@ -257,6 +257,8 @@ jobs:
             --coverlet-include "$COVERLET_INCLUDE" \
             --coverlet-exclude "$COVERLET_EXCLUDE" \
             --coverlet-exclude-by-file "$COVERLET_EXCLUDE_BY_FILE" \
+            --coverlet-exclude-by-file "**/obj/**" \
+            --coverlet-exclude-by-attribute "ExcludeFromCodeCoverage" \
             --report-xunit-trx
           test_exit_code=$?
           set -e

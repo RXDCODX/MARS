@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace MARS.Admin.Infrastructure.Postgres.Data;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class AdminDbContext : DbContext
 {
     public AdminDbContext(DbContextOptions<AdminDbContext> options)

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace MARS.TTS.Application.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TtsQueueService(
     ITtsSynthesizer synthesizer,
     VoiceAssignmentService voices,

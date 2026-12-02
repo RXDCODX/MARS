@@ -13,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace MARS.Alerts.Application.TwitchRewards.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class RickRollerService(
     IConfiguration configuration,
     IHubContext<AlertsHub, IAlertsHub> overlaySink

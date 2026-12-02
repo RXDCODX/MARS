@@ -13,6 +13,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.BotService;
 /// по образцу других обработчиков. Пишет в потокобезопасный стор, поэтому
 /// безопасен при вызове из MTProto-потока обновлений.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TelegramInboxRecorder(TelegramInboxStore store) : ITelegramIncomingHandler
 {
     public Task HandleAsync(

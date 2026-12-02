@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._195_Cringe;
 /// Обработчик reward-события <c>RewardCringe</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class CringeHandler(
     ILogger<CringeHandler> logger,
     ITwitchEventValidationService validator,

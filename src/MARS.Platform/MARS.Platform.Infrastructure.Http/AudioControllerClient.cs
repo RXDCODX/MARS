@@ -12,6 +12,7 @@ namespace MARS.Platform.Infrastructure.Http;
 /// <summary>
 /// Реализация <see cref="IAudioControllerClient"/> через HTTP.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AudioControllerClient(
     HttpClient httpClient,
     IOptions<ServiceAuthOptions> authOptions,

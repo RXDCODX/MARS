@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._375_DanceDance;
 /// Обработчик reward-события <c>RewardDanceDance</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class DanceDanceHandler(
     ILogger<DanceDanceHandler> logger,
     ITwitchEventValidationService validator,

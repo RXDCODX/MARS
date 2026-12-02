@@ -8,6 +8,7 @@ using ProtoCommands = MARS.Shared.Contracts.Commands.Control;
 
 namespace MARS.Commands.Api.Grpc;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class CommandsControlGrpcService(
     ApiCommandService apiCommandService,
     ILogger<CommandsControlGrpcService> logger

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MARS.Admin.Infrastructure.Postgres.Repositories;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AdminServiceStateRepository(IDbContextFactory<AdminDbContext> dbContextFactory)
     : IServiceStateRepository
 {

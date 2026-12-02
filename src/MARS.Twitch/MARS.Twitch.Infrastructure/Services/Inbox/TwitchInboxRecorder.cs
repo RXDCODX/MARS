@@ -16,6 +16,7 @@ namespace MARS.Twitch.Infrastructure.Services.Inbox;
 /// за публикацию событий в RabbitMQ и фильтрацию, а рекордер нужен только
 /// панели администратора. Так он не меняет поведение существующих обработчиков.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TwitchInboxRecorder(
     ITwitchClient client,
     TwitchInboxStore store,

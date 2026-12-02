@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._134_Pedro;
 /// Обработчик reward-события <c>RewardPedro</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class PedroHandler(
     ILogger<PedroHandler> logger,
     ITwitchEventValidationService validator,

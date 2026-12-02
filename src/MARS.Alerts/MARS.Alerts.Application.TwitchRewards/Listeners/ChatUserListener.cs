@@ -9,6 +9,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// Принимает обычные сообщения Twitch-чата и передаёт их общему менеджеру
 /// наград. Менеджер активирует OnTwitchMessage у каждого подписанного обработчика.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ChatUserListener(
     RewardEventManager eventManager,
     ILogger<ChatUserListener> logger

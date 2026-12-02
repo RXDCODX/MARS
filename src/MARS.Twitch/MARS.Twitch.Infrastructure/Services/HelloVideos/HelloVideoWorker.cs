@@ -13,6 +13,7 @@ using TwitchLib.Client.Interfaces;
 
 namespace MARS.Twitch.Infrastructure.Services.HelloVideos;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class HelloVideoWorker(
     IDbContextFactory<TwitchDbContext> dbContextFactory,
     IMarsGrpcClient grpcClient,

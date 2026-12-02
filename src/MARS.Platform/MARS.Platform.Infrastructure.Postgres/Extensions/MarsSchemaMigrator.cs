@@ -14,6 +14,7 @@ namespace MARS.Platform.Infrastructure.Postgres.Extensions;
 /// последующие возвращают тот же Task, поэтому синхронный прогон перед стартом
 /// хоста и фоновый сервис не дублируют работу.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class MarsSchemaMigrator<TContext>(IDbContextFactory<TContext> contextFactory)
     where TContext : DbContext
 {

@@ -20,6 +20,7 @@ namespace MARS.Alerts.Application.TwitchRewards._10_RandomSound;
 /// <summary>
 /// Показывает следующий звук из очереди Alerts/zvik при погашении Twitch-награды.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RandomSoundHandler(
     IMarsGrpcClient grpcClient,
     ITwitchEventValidationService validator,

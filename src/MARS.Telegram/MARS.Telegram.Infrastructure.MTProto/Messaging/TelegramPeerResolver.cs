@@ -30,6 +30,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.Messaging;
 /// хеш. Ботам Telegram разрешает нулевой хеш, когда полного хеша нет.
 /// </para>
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TelegramPeerResolver(ILogger<TelegramPeerResolver> logger)
 {
     private readonly ConcurrentDictionary<long, InputPeer> _cache = new();

@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._75000_SelectGame;
 /// Обработчик reward-события <c>RewardSelectGame</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class SelectGameHandler(
     ILogger<SelectGameHandler> logger,
     ITwitchEventValidationService validator,

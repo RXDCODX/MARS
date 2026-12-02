@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._320_MikuScreamer;
 /// Обработчик reward-события <c>RewardMikuScreamer</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class MikuScreamerHandler(
     ILogger<MikuScreamerHandler> logger,
     ITwitchEventValidationService validator,

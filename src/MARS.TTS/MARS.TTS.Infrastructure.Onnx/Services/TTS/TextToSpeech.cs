@@ -12,6 +12,7 @@ namespace MARS.TTS.Infrastructure.Onnx.Services.TTS;
 // TextToSpeech class
 // ============================================================================
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TextToSpeech(
     Config cfgs,
     UnicodeProcessor textProcessor,

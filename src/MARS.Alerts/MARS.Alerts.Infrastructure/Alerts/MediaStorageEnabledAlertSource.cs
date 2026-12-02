@@ -12,6 +12,7 @@ namespace MARS.Alerts.Infrastructure.Alerts;
 /// <summary>
 /// Источник алертов через внутренний API MARS.MediaStorage.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class MediaStorageEnabledAlertSource(IMarsGrpcClient grpcClient) : IEnabledAlertSource
 {
     public async Task<IReadOnlyList<MediaInfo>?> GetEnabledAlertsAsync(

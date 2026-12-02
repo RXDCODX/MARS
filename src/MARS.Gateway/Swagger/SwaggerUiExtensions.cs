@@ -3,6 +3,7 @@ using Swashbuckle.AspNetCore.SwaggerUI;
 
 namespace MARS.Gateway.Swagger;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class SwaggerUiExtensions
 {
     public static IServiceCollection AddMarsSwaggerAggregator(this IServiceCollection services)

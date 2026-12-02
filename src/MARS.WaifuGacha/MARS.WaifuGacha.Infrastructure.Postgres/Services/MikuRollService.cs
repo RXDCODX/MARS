@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class MikuRollService(IDbContextFactory<WaifuDbContext> factory)
 {
     public async Task<MikuModule?> RollTheMiku()

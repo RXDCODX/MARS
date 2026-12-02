@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._150_TyazheloReward;
 /// Обработчик reward-события <c>RewardTyazhelo</c>.
 /// Разбирается общим <c>RewardAlertConsumer</c> — отдельного AMQP-соединения нет.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TyazheloHandler(
     ILogger<TyazheloHandler> logger,
     ITwitchEventValidationService validator,

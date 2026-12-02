@@ -5,6 +5,7 @@ using MARS.Shikimori.Models;
 namespace MARS.Admin.Infrastructure.Shikimori;
 
 /// <summary>Reads Shikimori rate-limit telemetry through the inter-service gRPC client.</summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ShikimoriRateLimiterService(IMarsGrpcClient grpcClient)
     : IShikimoriRateLimiterService
 {

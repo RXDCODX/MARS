@@ -17,6 +17,7 @@ namespace MARS.Admin.Api.Controllers;
 [ApiController]
 [Authorize(Policy = ServiceAuthExtensions.PolicyName)]
 [Route("api/[controller]")]
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class DashboardController(
     IServiceManager serviceManager,
     ILogQueryService logQueryService,

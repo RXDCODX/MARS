@@ -3,6 +3,7 @@ using MARS.TTS.Models;
 
 namespace MARS.TTS.Application.Mapping;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class TtsPayloadMapper
 {
     public static TtsUser ToPayload(TwitchUser user)

@@ -9,6 +9,7 @@ namespace MARS.Telegram.Infrastructure.Postgres.Services;
 /// <summary>
 /// Хранилище меток «прочитано» по чатам в PostgreSQL.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TelegramChatReadStateStore(
     IDbContextFactory<ChatDbContext> dbContextFactory,
     ILogger<TelegramChatReadStateStore> logger

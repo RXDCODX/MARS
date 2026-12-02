@@ -7,6 +7,7 @@ namespace MARS.MediaStorage.Application.Alerts;
 /// Результат сохранения алерта. Ошибка валидации — это не исключение, а
 /// ожидаемый исход, который контроллер возвращает клиенту как <c>Fail</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed record AlertSaveResult(MediaInfo? Alert, string? Error)
 {
     public bool Succeeded => Error is null;

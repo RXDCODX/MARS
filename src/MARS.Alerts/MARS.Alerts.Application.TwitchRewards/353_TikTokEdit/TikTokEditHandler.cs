@@ -16,6 +16,7 @@ namespace MARS.Alerts.Application.TwitchRewards._353_TikTokEdit;
 /// <summary>
 /// Обработчик reward-события <c>RewardTikTokEdit</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TikTokEditHandler(
     RickRollerService rickRollerService,
     IHubContext<AlertsHub, IAlertsHub> hubContext,

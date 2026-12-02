@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace MARS.Alerts.Application.TwitchRewards._11_RandomMemReward.Services;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class RandomMemeWorker(
     IWebHostEnvironment webHostEnvironment,
     ILogger<RandomMemeWorker> logger

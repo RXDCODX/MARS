@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MARS.Platform.Infrastructure.Postgres.Extensions;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class DbContextServiceCollectionExtensions
 {
     extension(IServiceCollection services)

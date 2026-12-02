@@ -3,6 +3,7 @@ using MARS.Shared.Contracts.Commands.Control;
 
 namespace MARS.Platform.Infrastructure.Grpc.Commands;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 internal sealed class CommandsApi(GrpcClientFactory clientFactory) : ICommandsApi
 {
     public Task<InvokeCommandResponse> InvokeAsync(

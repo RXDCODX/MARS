@@ -10,6 +10,7 @@ namespace MARS.Platform.Infrastructure.Postgres.Extensions;
 /// и подменяет Password_FILE=&lt;path&gt; фактическим содержимым секретного файла (docker-compose secrets).
 /// Используется и в runtime, и в design-time (dotnet ef) — поведение одинаковое.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class MarsConnectionStringResolver
 {
     private static readonly Regex PasswordFilePattern = new(

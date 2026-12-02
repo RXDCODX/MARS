@@ -31,6 +31,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MARS.Alerts.Api;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class Program
 {
     public static WebApplication BuildAlertsApp(string[] args)

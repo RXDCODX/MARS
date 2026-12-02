@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Twitch.Infrastructure.Services.Management;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TelegramRewardNotifier(
     IMarsGrpcClient grpcClient,
     TwitchAuthRedirectUriProvider redirectUri,

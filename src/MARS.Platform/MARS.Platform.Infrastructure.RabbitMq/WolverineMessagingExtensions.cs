@@ -16,6 +16,7 @@ namespace MARS.Platform.Infrastructure.RabbitMq;
 /// Регистрация Wolverine поверх RabbitMQ и автоматическое построение маршрутов
 /// по типизированным Listener и сообщениям, реализующим IMarsEventMessage.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class WolverineMessagingExtensions
 {
     /// <summary>

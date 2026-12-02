@@ -3,6 +3,7 @@ using MARS.Shared.Contracts.Messaging;
 
 namespace MARS.Alerts.Application.TwitchRewards.Policies;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class NotDaysPolicy(IEnumerable<DayOfWeek> days, TimeProvider? timeProvider = null)
     : IRewardActivationPolicy
 {

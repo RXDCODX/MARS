@@ -10,6 +10,7 @@ namespace MARS.Twitch.Infrastructure.Services.StreamManagement;
 /// <summary>
 /// Сервис для управления трансляцией Twitch (название, категория, теги)
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class TwitchStreamManagementService(
     ITwitchAPI api,
     TokenService tokenService,

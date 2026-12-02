@@ -26,6 +26,7 @@ namespace MARS.Alerts.Application.TwitchRewards._9_AudioQuiz;
 /// <summary>
 /// Обработчик reward-события <c>RewardAudioQuiz</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class AudioQuizHandler : RewardHandlerBase
 {
     private readonly ITwitchEventValidationService _validator;

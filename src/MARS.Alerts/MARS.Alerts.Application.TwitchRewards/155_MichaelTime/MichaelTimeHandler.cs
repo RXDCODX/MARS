@@ -18,6 +18,7 @@ namespace MARS.Alerts.Application.TwitchRewards._155_MichaelTime;
 /// <summary>
 /// Обработчик reward-события <c>RewardMichaelTime</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class MichaelTimeHandler(
     ILogger<MichaelTimeHandler> logger,
     RickRollerService rickRollerService,

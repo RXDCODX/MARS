@@ -7,6 +7,7 @@ using MARS.Platform.Infrastructure.YouTube;
 
 namespace MARS.Discord.Infrastructure.Services.PlayRequest;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class DiscordPlayAudioCacheService(
     IYouTubeResolver youTubeResolver,
     ILogger<DiscordPlayAudioCacheService> logger

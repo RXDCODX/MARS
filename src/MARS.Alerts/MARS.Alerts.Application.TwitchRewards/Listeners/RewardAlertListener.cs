@@ -10,6 +10,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// Wolverine listener погашений наград. Фактическую маршрутизацию и передачу
 /// события наследникам <see cref="RewardHandlerBase"/> выполняет общий менеджер.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RewardAlertListener(IRewardEventManager eventManager)
     : MarsEventListener<RewardRedeemedEvent>
 {

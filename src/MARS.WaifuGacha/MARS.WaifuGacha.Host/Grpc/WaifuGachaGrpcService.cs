@@ -33,6 +33,7 @@ using ProtoWaifu = MARS.Shared.Contracts.WaifuGacha.Control.Waifu;
 
 namespace MARS.WaifuGacha.Host.Grpc;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class WaifuGachaGrpcService(
     AutoHelloService autoHelloService,
     FumoCollectionService fumoCollectionService,

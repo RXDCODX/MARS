@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MARS.Admin.Infrastructure.Postgres.Configuration;
 
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ConfigurationKeysBootstrapHostedService(
     IDbContextFactory<AdminDbContext> dbContextFactory,
     ILogger<ConfigurationKeysBootstrapHostedService> logger

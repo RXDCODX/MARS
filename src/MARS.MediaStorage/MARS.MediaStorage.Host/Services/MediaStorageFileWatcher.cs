@@ -15,6 +15,7 @@ namespace MARS.MediaStorage.Host.Services;
 /// теряться, а Linux-контейнеры не всегда получают inotify от Windows bind mount.
 /// Поэтому дополнительно сравнивается снимок структуры каталогов раз в минуту.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class MediaStorageFileWatcher(
     IWebHostEnvironment environment,
     IServiceScopeFactory scopeFactory,

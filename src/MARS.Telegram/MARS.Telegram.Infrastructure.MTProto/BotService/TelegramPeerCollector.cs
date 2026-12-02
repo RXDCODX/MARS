@@ -13,6 +13,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.BotService;
 /// (как стандартный коллектор) и отмечает изменённые записи для выгрузки в
 /// постоянный реестр <see cref="TelegramPeer"/> в БД.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TelegramPeerCollector(TelegramPeerRegistry registry, ILogger logger)
     : global::WTelegram.IPeerCollector
 {

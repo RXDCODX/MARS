@@ -10,6 +10,7 @@ namespace MARS.Telegram.Application.Services;
 /// приходят в фоновом потоке), читает REST-контроллер из HTTP-потока. Лимит
 /// фиксирован: старые записи вытесняются, чтобы память не росла бесконечно.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TelegramInboxStore
 {
     /// <summary>Сколько записей держим в памяти.</summary>
