@@ -43,14 +43,28 @@ public sealed class TtsQueueService(
     public Task EnqueueAsync(ChatEventMessageEvent message, CancellationToken ct = default)
     {
         if (_isStopped)
+        {
+            logger.LogInformation("TTS queue is muted, dropping message {MessageId}", message.Id);
             return Task.CompletedTask;
+        }
         if (string.IsNullOrWhiteSpace(message.Message))
+        {
+            logger.LogInformation("TTS queue dropping empty message {MessageId}", message.Id);
             return Task.CompletedTask;
+        }
         if (!string.IsNullOrEmpty(message.Id) && _dedup.ContainsKey(message.Id))
+        {
+            logger.LogInformation("TTS queue dropping duplicate message {MessageId}", message.Id);
             return Task.CompletedTask;
+        }
         _textQueue.Enqueue(message);
         if (!string.IsNullOrEmpty(message.Id))
             _dedup[message.Id] = DateTime.UtcNow;
+        logger.LogInformation(
+            "TTS queue enqueued message {MessageId} from {UserName}",
+            message.Id,
+            message.UserName
+        );
         return Task.CompletedTask;
     }
 
@@ -136,10 +150,19 @@ public sealed class TtsQueueService(
         var filteredMessage = _filterSevenTvEmotes ? RemoveSevenTvEmotes(msg.Message) : msg.Message;
         if (string.IsNullOrWhiteSpace(filteredMessage))
         {
+            logger.LogInformation(
+                "TTS message {MessageId} became empty after filtering, skipping",
+                msg.Id
+            );
             return;
         }
         var text = prefix + filteredMessage;
         await RenderAndPushAsync(msg, text, stylePath, ct);
+        logger.LogInformation(
+            "TTS rendered message {MessageId} for {UserName}",
+            msg.Id,
+            msg.UserName
+        );
     }
 
     private string RemoveSevenTvEmotes(string message)
