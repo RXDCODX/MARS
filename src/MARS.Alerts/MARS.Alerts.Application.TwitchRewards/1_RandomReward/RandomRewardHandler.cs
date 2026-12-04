@@ -107,14 +107,18 @@ public sealed class RandomRewardHandler(
 
         var chosenCost = candidates.ElementAt(Random.Shared.Next(candidates.Count));
 
-        var chosenTitle =
-            handlers
-                .Where(h => h.RewardCost == chosenCost)
-                .FirstOrDefault(h =>
-                    h.Activation.IsActiveForSchedulingAsync(ct).GetAwaiter().GetResult()
-                )
-                ?.AlertDisplayName
-            ?? handlers.FirstOrDefault(h => h.RewardCost == chosenCost)?.AlertDisplayName
+        string? chosenTitle = null;
+        foreach (var h in handlers.Where(h => h.RewardCost == chosenCost))
+        {
+            if (await h.Activation.IsActiveForSchedulingAsync(ct))
+            {
+                chosenTitle = h.AlertDisplayName;
+                break;
+            }
+        }
+
+        chosenTitle ??=
+            handlers.FirstOrDefault(h => h.RewardCost == chosenCost)?.AlertDisplayName
             ?? "Случайная награда";
 
         lock (_recentCostsLock)

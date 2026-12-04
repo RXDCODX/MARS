@@ -34,6 +34,12 @@ public class GaoAlertHandler(
     IRewardEventManager rewardEventManager
 ) : RewardHandlerBase
 {
+    private static readonly System.Text.RegularExpressions.Regex UsernameRegex = new(
+        @"^[a-zA-Z0-9_]+$",
+        System.Text.RegularExpressions.RegexOptions.Compiled
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant
+    );
+
     public override int RewardCost { get; } = 18;
     public override string AlertDisplayName { get; set; } = "🦁 GAO Alert";
     public override string AlertDescription { get; set; } = "";
@@ -77,7 +83,7 @@ public class GaoAlertHandler(
         var isValidTwitchUsername =
             !string.IsNullOrWhiteSpace(normalized)
             && normalized.Length <= 25
-            && System.Text.RegularExpressions.Regex.IsMatch(normalized, @"^[a-zA-Z0-9_]+$");
+            && UsernameRegex.IsMatch(normalized);
 
         if (isValidTwitchUsername)
         {

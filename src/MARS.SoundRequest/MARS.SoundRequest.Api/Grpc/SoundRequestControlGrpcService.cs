@@ -21,32 +21,32 @@ public sealed class SoundRequestControlGrpcService(
     ILogger<SoundRequestControlGrpcService> logger
 ) : SoundRequestControlService.SoundRequestControlServiceBase
 {
-    public override Task<Empty> MuteAll(Empty request, ServerCallContext context)
+    public override async Task<Empty> MuteAll(Empty request, ServerCallContext context)
     {
         var state = stateManager.GetState();
         if (state.State == PlaybackState.Playing)
         {
-            stateManager.SetPausedAsync(true).GetAwaiter().GetResult();
-            stateManager.SetPausedByMuteAsync(true).GetAwaiter().GetResult();
+            await stateManager.SetPausedAsync(true);
+            await stateManager.SetPausedByMuteAsync(true);
         }
 
-        stateManager.SetMutedAsync(true).GetAwaiter().GetResult();
+        await stateManager.SetMutedAsync(true);
         logger.LogInformation("Плеер заглушён координатором глушения звука");
-        return Task.FromResult(new Empty());
+        return new Empty();
     }
 
-    public override Task<Empty> UnmuteAll(Empty request, ServerCallContext context)
+    public override async Task<Empty> UnmuteAll(Empty request, ServerCallContext context)
     {
-        stateManager.SetMutedAsync(false).GetAwaiter().GetResult();
+        await stateManager.SetMutedAsync(false);
         var state = stateManager.GetState();
         if (state.PausedByMute)
         {
-            stateManager.SetPausedAsync(false).GetAwaiter().GetResult();
-            stateManager.SetPausedByMuteAsync(false).GetAwaiter().GetResult();
+            await stateManager.SetPausedAsync(false);
+            await stateManager.SetPausedByMuteAsync(false);
         }
 
         logger.LogInformation("Mute снят с плеера координатором глушения звука");
-        return Task.FromResult(new Empty());
+        return new Empty();
     }
 
     public override async Task<AudioQuizTrack> GetRandomTrack(

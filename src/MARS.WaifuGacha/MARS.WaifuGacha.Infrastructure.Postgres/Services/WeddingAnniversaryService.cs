@@ -206,6 +206,35 @@ public class WeddingAnniversaryService(
         return result;
     }
 
+    private static readonly Regex WeddingRegex1 = new(
+        @"\bсвадьба\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WeddingRegex2 = new(
+        @"([А-Яа-яЁё]+)ная\s+свадьбой",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WeddingRegex3 = new(
+        @"([А-Яа-яЁё]+)ая\s+свадьбой",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WeddingRegex4 = new(
+        @"([А-Яа-яЁё]+)ная(?=\s*\()",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WeddingRegex5 = new(
+        @"([А-Яа-яЁё]+)ая(?=\s*\()",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WeddingRegex6 = new(
+        @"\(\s*([А-Яа-яЁё]+)ная\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WeddingRegex7 = new(
+        @"\(\s*([А-Яа-яЁё]+)ая\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
     private static string DeclineAnniversaryName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -213,44 +242,13 @@ public class WeddingAnniversaryService(
             return name;
         }
 
-        var result = Regex.Replace(name, "\\bсвадьба\\b", "свадьбой", RegexOptions.IgnoreCase);
-
-        result = Regex.Replace(
-            result,
-            "([А-Яа-яЁё]+)ная\\s+свадьбой",
-            "$1ной свадьбой",
-            RegexOptions.IgnoreCase
-        );
-        result = Regex.Replace(
-            result,
-            "([А-Яа-яЁё]+)ая\\s+свадьбой",
-            "$1ой свадьбой",
-            RegexOptions.IgnoreCase
-        );
-        result = Regex.Replace(
-            result,
-            "([А-Яа-яЁё]+)ная(?=\\s*\\()",
-            "$1ной",
-            RegexOptions.IgnoreCase
-        );
-        result = Regex.Replace(
-            result,
-            "([А-Яа-яЁё]+)ая(?=\\s*\\()",
-            "$1ой",
-            RegexOptions.IgnoreCase
-        );
-        result = Regex.Replace(
-            result,
-            "\\(\\s*([А-Яа-яЁё]+)ная\\b",
-            "($1ной",
-            RegexOptions.IgnoreCase
-        );
-        result = Regex.Replace(
-            result,
-            "\\(\\s*([А-Яа-яЁё]+)ая\\b",
-            "($1ой",
-            RegexOptions.IgnoreCase
-        );
+        var result = WeddingRegex1.Replace(name, "свадьбой");
+        result = WeddingRegex2.Replace(result, "$1ной свадьбой");
+        result = WeddingRegex3.Replace(result, "$1ой свадьбой");
+        result = WeddingRegex4.Replace(result, "$1ной");
+        result = WeddingRegex5.Replace(result, "$1ой");
+        result = WeddingRegex6.Replace(result, "($1ной");
+        result = WeddingRegex7.Replace(result, "($1ой");
 
         return result;
     }

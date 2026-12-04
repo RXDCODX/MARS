@@ -397,6 +397,11 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
     /// «/» и пропустил бы «?», «:» и кавычку, а такой файл не открывается на
     /// Windows. Поэтому запрещённое берётся не с текущей ОС, а из константы.
     /// </summary>
+    private static readonly Regex VideoIdRegex = new(
+        @"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([^?&/]+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
     private static readonly char[] ForbiddenFileNameChars =
     [
         .. Path.GetInvalidFileNameChars().Concat("\\\"<>|:?*"),
@@ -432,11 +437,7 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
 
         if (!string.IsNullOrWhiteSpace(url))
         {
-            var match = Regex.Match(
-                url,
-                @"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([^?&/]+)",
-                RegexOptions.IgnoreCase
-            );
+            var match = VideoIdRegex.Match(url);
 
             if (match.Success)
             {
