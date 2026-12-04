@@ -13,6 +13,11 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
+  <ItemGroup Label="Бенчмарки">
+    <!-- BenchmarkDotNet: измерение производительности вне CI. Не тестовый проект,
+         в матрицу tests в ci.yml не добавляется. -->
+    <PackageVersion Include="BenchmarkDotNet" Version="0.14.0" />
+  </ItemGroup>
   <ItemGroup Label="Тесты">
     <PackageVersion
       Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets"

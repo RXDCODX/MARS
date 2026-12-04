@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -32,6 +33,22 @@ public static class TriggerWordMatcher
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.NonBacktracking;
 
     /// <summary>
+    /// Верхний предел числа записей в кэшах скомпилированных выражений и
+    /// разобранных триггеров. Триггеры приходят из БД и могут меняться, поэтому
+    /// кэш ограничен: при переполнении очищается целиком (без блокировок и без
+    /// роста памяти). Сравнение ключей — по значению строки.
+    /// </summary>
+    private const int CacheCapacity = 1024;
+
+    private static readonly ConcurrentDictionary<string, string[]?> TokenCache = new(
+        StringComparer.Ordinal
+    );
+
+    private static readonly ConcurrentDictionary<string, CompiledPattern> RegexCache = new(
+        StringComparer.Ordinal
+    );
+
+    /// <summary>
     /// Возвращает алерты, у которых хотя бы один триггер совпал с сообщением.
     /// Каждый алерт возвращается один раз: в монолите сработавший дважды алерт
     /// попадал в список дважды и становился вдвое вероятнее в розыгрыше.
@@ -54,19 +71,32 @@ public static class TriggerWordMatcher
         {
             var trigger = alert.TextInfo.TriggerWord;
 
-            if (alert.MetaInfo.IsEnabled && !string.IsNullOrWhiteSpace(trigger))
+            if (!alert.MetaInfo.IsEnabled || string.IsNullOrWhiteSpace(trigger))
             {
-                var triggers = trigger.SplitWithQuotes();
+                continue;
+            }
 
-                if (triggers is null)
-                {
-                    continue;
-                }
+            var triggers = GetTokens(trigger);
 
-                if (triggers.Any(pattern => Matches(text, words, pattern)))
+            if (triggers is null)
+            {
+                continue;
+            }
+
+            var matched = false;
+
+            foreach (var pattern in triggers)
+            {
+                if (Matches(text, words, pattern))
                 {
-                    result.Add(alert);
+                    matched = true;
+                    break;
                 }
+            }
+
+            if (matched)
+            {
+                result.Add(alert);
             }
         }
 
@@ -75,20 +105,111 @@ public static class TriggerWordMatcher
 
     private static bool Matches(string message, string[] words, string pattern)
     {
-        if (IsValidRegex(pattern))
+        var compiled = GetCompiled(pattern);
+
+        if (compiled.IsValidRegex)
         {
-            return MatchesRegex(message, words, pattern);
+            return MatchesRegex(message, words, compiled);
         }
 
-        return words.Any(word => word.Equals(pattern, StringComparison.OrdinalIgnoreCase))
+        return ContainsWord(words, pattern)
             || (
                 pattern.Contains(' ')
                 && message.Contains(pattern, StringComparison.OrdinalIgnoreCase)
             );
     }
 
-    private static bool MatchesRegex(string message, string[] words, string pattern)
+    private static bool MatchesRegex(string message, string[] words, CompiledPattern compiled)
     {
+        if (compiled.Regex is null)
+        {
+            return false;
+        }
+
+        if (SafeIsMatch(compiled.Regex, message))
+        {
+            return true;
+        }
+
+        if (compiled.IsAnchored)
+        {
+            return false;
+        }
+
+        foreach (var word in words)
+        {
+            if (SafeIsMatch(compiled.Regex, word))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsWord(string[] words, string pattern)
+    {
+        foreach (var word in words)
+        {
+            if (word.Equals(pattern, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string[]? GetTokens(string trigger)
+    {
+        if (TokenCache.TryGetValue(trigger, out var cached))
+        {
+            return cached;
+        }
+
+        if (TokenCache.Count >= CacheCapacity)
+        {
+            TokenCache.Clear();
+        }
+
+        return TokenCache.GetOrAdd(trigger, static t => t.SplitWithQuotes());
+    }
+
+    private static CompiledPattern GetCompiled(string pattern)
+    {
+        if (RegexCache.TryGetValue(pattern, out var cached))
+        {
+            return cached;
+        }
+
+        if (RegexCache.Count >= CacheCapacity)
+        {
+            RegexCache.Clear();
+        }
+
+        var compiled = Compile(pattern);
+        return RegexCache.GetOrAdd(pattern, compiled);
+    }
+
+    private static CompiledPattern Compile(string pattern)
+    {
+        var isValidRegex = false;
+
+        try
+        {
+            _ = new Regex(pattern);
+            isValidRegex = !string.IsNullOrWhiteSpace(pattern);
+        }
+        catch (ArgumentException)
+        {
+            isValidRegex = false;
+        }
+
+        if (!isValidRegex)
+        {
+            return new CompiledPattern(false, string.Empty, false, null);
+        }
+
         var expression = pattern;
 
         if (
@@ -111,25 +232,29 @@ public static class TriggerWordMatcher
             expression.StartsWith("^", StringComparison.Ordinal)
             || expression.EndsWith("$", StringComparison.Ordinal);
 
-        if (IsMatch(message, expression))
+        Regex? regex = null;
+
+        try
         {
-            return true;
+            regex = new Regex(expression, RegexOptions);
+        }
+        catch (ArgumentException)
+        {
+            regex = null;
+        }
+        catch (NotSupportedException)
+        {
+            regex = null;
         }
 
-        return !isAnchored && words.Any(word => IsMatch(word, expression));
+        return new CompiledPattern(isValidRegex, expression, isAnchored, regex);
     }
 
-    /// <summary>
-    /// Движок NonBacktracking не поддерживает часть конструкций обычного
-    /// регулярного выражения: <c>new Regex</c> такой триггер собирает, а
-    /// NonBacktracking бросает <see cref="NotSupportedException"/>. Ловить надо
-    /// оба класса — иначе испорченный триггер обрушивал бы обработку сообщения.
-    /// </summary>
-    private static bool IsMatch(string input, string expression)
+    private static bool SafeIsMatch(Regex regex, string input)
     {
         try
         {
-            return Regex.IsMatch(input, expression, RegexOptions);
+            return regex.IsMatch(input);
         }
         catch (ArgumentException)
         {
@@ -141,20 +266,10 @@ public static class TriggerWordMatcher
         }
     }
 
-    /// <summary>
-    /// Выражение считается регулярным, если <c>new Regex</c> его собирает: так же
-    /// и в монолите, где проверялось только то, что конструкция не падает.
-    /// </summary>
-    private static bool IsValidRegex(string pattern)
-    {
-        try
-        {
-            _ = new Regex(pattern);
-            return !string.IsNullOrWhiteSpace(pattern);
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-    }
+    private sealed record CompiledPattern(
+        bool IsValidRegex,
+        string Expression,
+        bool IsAnchored,
+        Regex? Regex
+    );
 }

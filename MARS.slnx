@@ -162,6 +162,9 @@
   <Folder Name="/tests/MARS.Alerts.Tests/">
     <Project Path="tests/MARS.Alerts.Tests/MARS.Alerts.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/MARS.Alerts.Benchmarks/">
+    <Project Path="tests/MARS.Alerts.Benchmarks/MARS.Alerts.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/tests/MARS.AudioController.Tests/">
     <Project Path="tests/MARS.AudioController.Tests/MARS.AudioController.Tests.csproj" />
   </Folder>
