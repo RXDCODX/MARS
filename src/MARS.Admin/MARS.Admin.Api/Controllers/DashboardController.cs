@@ -10,6 +10,7 @@ using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 
 namespace MARS.Admin.Api.Controllers;
@@ -25,7 +26,8 @@ public class DashboardController(
     IDbContextFactory<AdminDbContext> dbContextFactory,
     IConfiguration configuration,
     IMarsGrpcClient grpcClient,
-    ILogger<DashboardController> logger
+    ILogger<DashboardController> logger,
+    IMemoryCache memoryCache
 ) : ControllerBase
 {
     [HttpGet("overview")]
@@ -33,6 +35,15 @@ public class DashboardController(
         CancellationToken cancellationToken = default
     )
     {
+        const string cacheKey = "dashboard:overview";
+        if (
+            memoryCache.TryGetValue(cacheKey, out DashboardOverviewResponse? cached)
+            && cached is not null
+        )
+        {
+            return Ok(OperationResult<DashboardOverviewResponse>.Ok("Обзор получен", cached));
+        }
+
         var response = new DashboardOverviewResponse();
 
         try
@@ -86,6 +97,8 @@ public class DashboardController(
 
             // Connections: proxy twitch-core ServerStats.
             await PopulateConnectionsAsync(response, cancellationToken);
+
+            memoryCache.Set(cacheKey, response, TimeSpan.FromSeconds(8));
         }
         catch (Exception ex)
         {
@@ -374,25 +387,34 @@ public class DashboardController(
             };
 
             var responses = new Dictionary<string, JsonDocument?>();
-            foreach (var (key, q) in queries)
-            {
-                try
+            var queryLock = new object();
+            var queryTasks = queries
+                .Select(async kvp =>
                 {
-                    var url = $"{baseUrl}/api/v1/query?query={Uri.EscapeDataString(q)}";
-                    using var resp = await client.GetAsync(url, ct);
-                    if (resp.IsSuccessStatusCode)
+                    var (key, q) = kvp;
+                    try
                     {
-                        responses[key] = await JsonDocument.ParseAsync(
-                            await resp.Content.ReadAsStreamAsync(ct),
-                            cancellationToken: ct
-                        );
+                        var url = $"{baseUrl}/api/v1/query?query={Uri.EscapeDataString(q)}";
+                        using var resp = await client.GetAsync(url, ct);
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            var doc = await JsonDocument.ParseAsync(
+                                await resp.Content.ReadAsStreamAsync(ct),
+                                cancellationToken: ct
+                            );
+                            lock (queryLock)
+                            {
+                                responses[key] = doc;
+                            }
+                        }
                     }
-                }
-                catch (Exception ex)
-                {
-                    logger.LogDebug(ex, "Prometheus query {Key} failed", key);
-                }
-            }
+                    catch (Exception ex)
+                    {
+                        logger.LogDebug(ex, "Prometheus query {Key} failed", key);
+                    }
+                })
+                .ToArray();
+            await Task.WhenAll(queryTasks);
 
             // Parse each vector result into per-instance values.
             var memByInstance = ParseVector(responses.GetValueOrDefault("mem"));

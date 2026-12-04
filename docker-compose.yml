@@ -56,9 +56,9 @@ x-service-defaults: &service-defaults
     # при заданном EGRESS_PROXY_SUB_URL (иначе пусто — прямой egress, как в CI).
     # NO_PROXY держит внутри compose postgres/rabbitmq/межсервисные HTTP/gRPC/OTLP,
     # иначе они ушли бы наружу через VPS.
-    HTTP_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
-    HTTPS_PROXY: "${EGRESS_PROXY_SUB_URL:+http://egress-proxy:7890}"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    HTTP_PROXY: "${EGRESS_PROXY_SUB_URL:+http://mihomo:7890}"
+    HTTPS_PROXY: "${EGRESS_PROXY_SUB_URL:+http://mihomo:7890}"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -67,7 +67,7 @@ x-service-defaults: &service-defaults
   # Loki__Url и Seq__Url здесь нет: их читал только AddMarsLogging, а запись в
   # Loki — забота приёмника Alloy.
   healthcheck:
-    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+    test: ["CMD-SHELL", "bash -c 'sleep $(( RANDOM % 5 )); exec 3<>/dev/tcp/127.0.0.1/8080'"]
     interval: 10s
     timeout: 5s
     retries: 12
@@ -79,6 +79,14 @@ x-service-defaults: &service-defaults
     - 8.8.8.8
     - 1.0.0.1
     - 8.8.4.4
+
+# Базовый healthcheck для MARS-сервисов: тест и таймауты общие, интервал
+# задаётся per-service ниже, чтобы разнести фазы опроса.
+x-service-healthcheck: &service-healthcheck
+  test: ["CMD-SHELL", "bash -c 'sleep $(( RANDOM % 5 )); exec 3<>/dev/tcp/127.0.0.1/8080'"]
+  timeout: 5s
+  retries: 12
+  start_period: 40s
 
 services:
   # ─── Infrastructure ────────────────────────────────────────
@@ -187,6 +195,9 @@ services:
 # ─── Gateway ───────────────────────────────────────────────
   gateway:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 10s
     build:
       context: .
       dockerfile: src/MARS.Gateway/Dockerfile
@@ -222,6 +233,9 @@ services:
     # ─── Core Services ─────────────────────────────────────────
   twitch-core:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 11s
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -248,6 +262,9 @@ services:
 
   waifu-gacha:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 24s
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -262,6 +279,9 @@ services:
 
   telegram:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 17s
     expose: ["8080", "8081"]
     # Сессия WTelegram хранится в своей БД, а события сервиса идут через Wolverine.
     depends_on:
@@ -299,7 +319,7 @@ services:
       # WTelegramClientFactory. Прямой доступ к Telegram с хоста закрыт, поэтому
       # без прокси (None) клиент не авторизуется.
       Telegram__ProxyMode: "${TELEGRAM_PROXY_MODE:-Http}"
-      Telegram__ProxyServer: "${TELEGRAM_PROXY_SERVER:-egress-proxy}"
+      Telegram__ProxyServer: "${TELEGRAM_PROXY_SERVER:-mihomo}"
       Telegram__ProxyPort: "${TELEGRAM_PROXY_PORT:-7890}"
       Telegram__ProxyUser: "${TELEGRAM_PROXY_USER:-}"
       Telegram__ProxyPassword: "${TELEGRAM_PROXY_PASSWORD:-}"
@@ -307,6 +327,9 @@ services:
 
   discord:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 18s
     depends_on:
       rabbitmq: { condition: service_healthy }
     expose: ["8080", "8081"]
@@ -316,6 +339,9 @@ services:
 
   commands:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 14s
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -333,6 +359,9 @@ services:
 
   sound-request:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 19s
     depends_on:
       postgres: { condition: service_healthy }
     expose: ["8080", "8081"]
@@ -345,6 +374,9 @@ services:
 
   tts:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 20s
     expose: ["8080", "8081"]
     environment:
       <<: *service-env
@@ -356,6 +388,9 @@ services:
 
   obs:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 21s
     build:
       context: .
       dockerfile: src/MARS.OBS/Dockerfile
@@ -371,6 +406,9 @@ services:
 
   videos365:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 22s
     depends_on:
       postgres: { condition: service_healthy }
     build:
@@ -393,6 +431,9 @@ services:
 
   shikimori:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 23s
     depends_on:
       postgres: { condition: service_healthy }
     expose: ["8080", "8081"]
@@ -411,6 +452,9 @@ services:
 
   alerts:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 13s
     expose: ["8080", "8081"]
     build:
       context: .
@@ -439,6 +483,9 @@ services:
 
   scoreboard:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 15s
     depends_on:
       postgres: { condition: service_healthy }
     expose: ["8080"]
@@ -451,6 +498,9 @@ services:
 
   media-storage:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 12s
     depends_on:
       postgres: { condition: service_healthy }
     expose: ["8080", "8081"]
@@ -479,6 +529,9 @@ services:
 
   admin:
     <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 16s
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -638,36 +691,8 @@ services:
     networks:
       - mars-network
     
-  egress-proxy:
-    # Egress-шлюз: mihomo (Clash.Meta) → подписка 3x-ui на VPS. Всегда поднимается
-    # вместе со стендом. При пустом EGRESS_PROXY_SUB_URL прокси-переменные в сервисах
-    # пусты, и они ходят наружу напрямую (CI, стенд без VPS); сам контейнер остаётся
-    # запущенным, чтобы панель /egress/ui/ и healthcheck работали в любом случае.
-    image: metacubex/mihomo:v1.19.34
-    restart: unless-stopped
-    expose: ["7890", "9090"]
-    command: ["/mihomo"]
-    configs:
-      - source: egress_proxy_config
-        target: /root/.config/mihomo/config.yaml
-    volumes:
-      - egress_proxy_data:/root/.config/mihomo
-    healthcheck:
-      # Проверка только живости процесса mihomo (корень external-ui отдаётся
-      # без авторизации). Сквозная связность с VPS здесь не проверяется: иначе
-      # при пустом EGRESS_PROXY_SUB_URL (CI, стенд без VPS) контейнер стал бы
-      # unhealthy и уронил бы `docker compose up --wait`.
-      test:
-        [
-          "CMD-SHELL",
-          "wget -q -O /dev/null http://127.0.0.1:9090/ui/",
-        ]
-      interval: 15s
-      timeout: 10s
-      retries: 12
-      start_period: 60s
-    networks:
-      - mars-network
+  # egress-proxy удалён: используется внешний контейнер mihomo (порт 7890).
+  # Подключить к сети: docker network connect mars-network mihomo
 
 # ─── Networks ──────────────────────────────────────────────
 networks:
@@ -685,62 +710,11 @@ volumes:
   prometheus_data:
   tempo_data:
   alertmanager_data:
-  egress_proxy_data:
+  # egress_proxy_data: удалён (внешний mihomo)
 
 # ─── Configs ────────────────────────────────────────────────
 configs:
   alertmanager_service_api_key:
     content: "${SERVICE_API_KEY:-mars-dev-service-key}"
-  egress_proxy_config:
-    content: |
-      mixed-port: 7890
-      allow-lan: true
-      mode: rule
-      log-level: warning
-      ipv6: false
-      external-controller: 0.0.0.0:9090
-      secret: "${SERVICE_API_KEY:-mars-dev-service-key}"
-      external-ui: ui
-      external-ui-url: https://github.com/MetaCubeX/metacubexd/releases/latest/download/compressed-dist.tgz
-      dns:
-        enable: true
-        enhanced-mode: fake-ip
-        fake-ip-range: 198.18.0.1/16
-        nameserver:
-          - 1.1.1.1
-          - 8.8.8.8
-        proxy-server-nameserver:
-          - 1.1.1.1
-          - 8.8.8.8
-      proxy-providers:
-        egress:
-          type: http
-          url: "${EGRESS_PROXY_SUB_URL}"
-          interval: 3600
-          path: /root/.config/mihomo/cache/egress.yaml
-          health-check:
-            enable: true
-            interval: 300
-            url: https://www.gstatic.com/generate_204
-            timeout: 5000
-            expected-status: 204
-      proxy-groups:
-        - name: EGRESS-NODES
-          type: url-test
-          use:
-            - egress
-          url: https://www.gstatic.com/generate_204
-          interval: 300
-          tolerance: 50
-        - name: EGRESS
-          type: fallback
-          proxies:
-            - EGRESS-NODES
-            - DIRECT
-          url: https://www.gstatic.com/generate_204
-          interval: 300
-          timeout: 5000
-      rules:
-        - DOMAIN-SUFFIX,api.kinopoisk.dev,DIRECT
-        - DOMAIN-SUFFIX,kinopoisk.ru,DIRECT
-        - MATCH,EGRESS
+  # egress_proxy_config: удалён (конфиг во внешнем mihomo)
+

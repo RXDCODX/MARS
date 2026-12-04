@@ -69,12 +69,28 @@ public class ServiceManager : IServiceManager
     public async Task<Dictionary<string, ServiceStatus>> GetServicesStatusAsync()
     {
         var result = new Dictionary<string, ServiceStatus>(StringComparer.OrdinalIgnoreCase);
+        using var semaphore = new SemaphoreSlim(4);
 
-        foreach (var service in _serviceRegistry)
-        {
-            result[service.Key] = await CheckServiceHealthAsync(service.Value);
-        }
+        var tasks = _serviceRegistry
+            .Select(async kvp =>
+            {
+                await semaphore.WaitAsync();
+                try
+                {
+                    var status = await CheckServiceHealthAsync(kvp.Value);
+                    lock (result)
+                    {
+                        result[kvp.Key] = status;
+                    }
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            })
+            .ToArray();
 
+        await Task.WhenAll(tasks);
         return result;
     }
 
@@ -189,14 +205,25 @@ public class ServiceManager : IServiceManager
 
     public async Task<IEnumerable<ServiceInfo>> GetAllServicesAsync()
     {
-        var result = new List<ServiceInfo>();
+        var result = _serviceRegistry.Values.ToList();
+        using var semaphore = new SemaphoreSlim(4);
 
-        foreach (var service in _serviceRegistry.Values)
-        {
-            service.Status = await CheckServiceHealthAsync(service);
-            result.Add(service);
-        }
+        var tasks = result
+            .Select(async service =>
+            {
+                await semaphore.WaitAsync();
+                try
+                {
+                    service.Status = await CheckServiceHealthAsync(service);
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            })
+            .ToArray();
 
+        await Task.WhenAll(tasks);
         return result;
     }
 

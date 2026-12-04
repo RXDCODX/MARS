@@ -7,6 +7,7 @@ using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Twitch;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -45,7 +46,8 @@ public class DashboardControllerGrpcTests
             Mock.Of<IDbContextFactory<AdminDbContext>>(),
             new ConfigurationBuilder().Build(),
             grpcClient,
-            NullLogger<DashboardController>.Instance
+            NullLogger<DashboardController>.Instance,
+            new MemoryCache(new MemoryCacheOptions())
         );
 
     private static async Task PopulateConnectionsAsync(
