@@ -131,8 +131,7 @@ public class TelegramChannelsResenderService(
 
                     var sortedMessages = messagesList
                         .OfType<TLMessage>()
-                        .OrderBy(m => m.ID)
-                        .ToList();
+                        .OrderBy(m => m.ID);
 
                     foreach (var message in sortedMessages)
                     {
@@ -186,7 +185,7 @@ public class TelegramChannelsResenderService(
                     logger.LogInformation(
                         "Батч обработан: {BatchCount} forwarded сообщений из {TotalInBatch} проверенных. Всего обработано: {Total}",
                         batchProcessedCount,
-                        sortedMessages.Count,
+                        sortedMessages.Count(),
                         totalProcessed
                     );
                 }
@@ -943,12 +942,11 @@ public class TelegramChannelsResenderService(
 
                 var foundInBatch = messages
                     .Messages.OfType<TLMessage>()
-                    .Where(m => m.grouped_id == groupedId)
-                    .ToList();
+                    .Where(m => m.grouped_id == groupedId);
 
                 groupedMessages.AddRange(foundInBatch);
 
-                if (foundInBatch.Count > 0)
+                if (foundInBatch.Any())
                 {
                     break;
                 }
