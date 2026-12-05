@@ -1,134 +1,20 @@
 import "./MediaInfoPage.scss";
 
-import { Alert, Button, Flex, Spin, Tag } from "antd";
+import { Alert, Button, Flex } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { ApiMediaInfo, MediaType, MediaInfoApi } from "@/shared/api";
+import { StateBlock } from "@/components/ui";
+import { ApiMediaInfo, MediaInfoApi } from "@/shared/api";
+import { useAsyncResource } from "@/shared/hooks";
 
+import { MediaInfoPreviewCard } from "./components";
 import { MediaInfoFormSections } from "./MediaInfoFormSections";
 import {
   applySelectedFileToMediaInfo,
-  formatMediaDuration,
-  formatMediaRewardId,
   readCreateResult,
   updateMediaInfoValue,
 } from "./mediaInfoPageHelpers";
-
-const getMediaPreviewKind = (
-  item: ApiMediaInfo
-): "image" | "audio" | "video" | "unsupported" => {
-  if (
-    item.fileInfo.type === MediaType.Image ||
-    item.fileInfo.type === MediaType.Gif
-  ) {
-    return "image";
-  }
-
-  if (item.fileInfo.type === MediaType.Audio) {
-    return "audio";
-  }
-
-  if (item.fileInfo.type === MediaType.Video) {
-    return "video";
-  }
-
-  return "unsupported";
-};
-
-const MediaInfoPreviewCard: React.FC<{
-  item: ApiMediaInfo;
-  previewUrl?: string | null;
-}> = ({ item, previewUrl }) => {
-  const fileUrl = previewUrl ?? `/api/MediaInfoApi/${item.id}/file`;
-  const previewKind = getMediaPreviewKind(item);
-
-  return (
-    <section className="preview-card card-shell">
-      <div className="preview-card-header">
-        <div>
-          <p className="eyebrow">Сам алерт</p>
-          <h2>{item.metaInfo.displayName || "Без названия"}</h2>
-          <p className="preview-subtitle">
-            {item.fileInfo.filePath || "Путь к файлу не указан"}
-          </p>
-        </div>
-
-        <div className="preview-badges">
-          <Tag
-            color={
-              item.metaInfo.priority === "High"
-                ? "red"
-                : item.metaInfo.priority === "Low"
-                  ? "default"
-                  : "blue"
-            }
-          >
-            {item.metaInfo.priority}
-          </Tag>
-          <Tag color="cyan">{item.fileInfo.type}</Tag>
-          {item.metaInfo.isFreezeRequired && <Tag color="orange">Freeze</Tag>}
-        </div>
-      </div>
-
-      <div className="preview-stage">
-        {previewKind === "image" && (
-          <img
-            className="preview-media"
-            src={fileUrl}
-            alt={item.metaInfo.displayName}
-          />
-        )}
-
-        {previewKind === "audio" && (
-          <audio
-            className="preview-media preview-audio"
-            controls
-            src={fileUrl}
-          />
-        )}
-
-        {previewKind === "video" && (
-          <video
-            className="preview-media preview-video"
-            controls
-            src={fileUrl}
-          />
-        )}
-
-        {previewKind === "unsupported" && (
-          <div className="preview-empty">
-            <h3>Неподдерживаемый формат</h3>
-            <p>{item.fileInfo.type}</p>
-          </div>
-        )}
-      </div>
-
-      <div className="preview-meta-grid">
-        <div className="meta-chip">
-          <span>Файл</span>
-          <strong>{item.fileInfo.fileName || "Не указан"}</strong>
-        </div>
-        <div className="meta-chip">
-          <span>Длительность</span>
-          <strong>{formatMediaDuration(item.metaInfo.duration)}</strong>
-        </div>
-        <div className="meta-chip">
-          <span>Reward</span>
-          <strong>{formatMediaRewardId(item.metaInfo.twitchGuid)}</strong>
-        </div>
-        <div className="meta-chip">
-          <span>Баллы</span>
-          <strong>{item.metaInfo.twitchPointsCost}</strong>
-        </div>
-      </div>
-
-      <div className="preview-description">
-        <p>{item.textInfo.text || "Описание алерта не заполнено"}</p>
-      </div>
-    </section>
-  );
-};
 
 export const MediaInfoEditPage: React.FC = () => {
   const navigate = useNavigate();
@@ -136,54 +22,46 @@ export const MediaInfoEditPage: React.FC = () => {
   const [alert, setAlert] = useState<ApiMediaInfo | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
 
-  const loadAlert = useCallback(async () => {
+  const {
+    data: loadedAlert,
+    loading,
+    error: loadError,
+  } = useAsyncResource<ApiMediaInfo | null>(async () => {
     if (!id) {
-      setError("Не указан идентификатор медиа");
-      setLoading(false);
-      return;
+      throw new Error("Не указан идентификатор медиа");
     }
 
-    setLoading(true);
-
-    try {
-      const response = await mediaInfoApi.mediaInfoApiDetail(id);
-      if (response.data.success && response.data.data) {
-        setAlert(response.data.data);
-        setSelectedFile(null);
-        setPreviewUrl(previous => {
-          if (previous) {
-            URL.revokeObjectURL(previous);
-          }
-
-          return null;
-        });
-        setError(null);
-      } else {
-        setAlert(null);
-        setError(response.data.message ?? "Медиа не найдено");
-      }
-    } catch (loadError) {
-      setAlert(null);
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Не удалось загрузить медиа"
-      );
-    } finally {
-      setLoading(false);
+    const response = await mediaInfoApi.mediaInfoApiDetail(id);
+    if (response.data.success && response.data.data) {
+      return response.data.data;
     }
+
+    throw new Error(response.data.message ?? "Медиа не найдено");
   }, [id, mediaInfoApi]);
 
   useEffect(() => {
-    loadAlert();
-  }, [loadAlert]);
+    if (loadedAlert === undefined) {
+      return;
+    }
+
+    setAlert(loadedAlert);
+    setSelectedFile(null);
+    setPreviewUrl(previous => {
+      if (previous) {
+        URL.revokeObjectURL(previous);
+      }
+
+      return null;
+    });
+  }, [loadedAlert]);
+
+  const loadErrorText = loadError?.message ?? null;
 
   useEffect(
     () => () => {
@@ -344,10 +222,11 @@ export const MediaInfoEditPage: React.FC = () => {
         className="media-info-page media-info-edit-page"
         data-testid="media-info-edit-page"
       >
-        <div className="state-block">
-          <Spin size="large" data-testid="loading-spinner" />
-          <p>Загружаем карточку алерта...</p>
-        </div>
+        <StateBlock.Loading
+          size="large"
+          data-testid="loading-spinner"
+          message="Загружаем карточку алерта..."
+        />
       </div>
     );
   }
@@ -358,7 +237,7 @@ export const MediaInfoEditPage: React.FC = () => {
         className="media-info-page media-info-edit-page"
         data-testid="media-info-edit-page"
       >
-        <div className="state-block empty-state">
+        <StateBlock.Empty description="Алерт не найден">
           <h2>Алерт не найден</h2>
           <p>Запрашиваемая запись отсутствует или была удалена.</p>
           <Link to="/media-info">
@@ -366,7 +245,7 @@ export const MediaInfoEditPage: React.FC = () => {
               Вернуться к списку
             </Button>
           </Link>
-        </div>
+        </StateBlock.Empty>
       </div>
     );
   }
@@ -406,10 +285,10 @@ export const MediaInfoEditPage: React.FC = () => {
         </div>
       </section>
 
-      {error && (
+      {(error || loadErrorText) && (
         <Alert
           type="error"
-          message={`Ошибка: ${error}`}
+          message={`Ошибка: ${error || loadErrorText}`}
           closable
           onClose={() => setError(null)}
           style={{ marginBottom: 18, borderRadius: 18 }}

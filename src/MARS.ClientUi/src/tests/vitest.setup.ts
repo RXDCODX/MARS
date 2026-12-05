@@ -1,6 +1,5 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
-
 import { vi } from "vitest";
 
 /**
@@ -21,6 +20,16 @@ import { vi } from "vitest";
  */
 afterEach(() => {
   cleanup();
+});
+
+/**
+ * Ответ на любой вызов сгенерированного клиента.
+ *
+ * Конверт повторяет боевой: компоненты читают `response.data.data`, поэтому
+ * пустой массив должен лежать именно там.
+ */
+const emptyResult = async () => ({
+  data: { success: true, result: [], data: [] },
 });
 
 /**
@@ -52,19 +61,9 @@ afterEach(() => {
 vi.mock("@/shared/api", async importOriginal => {
   const actual = await importOriginal<typeof import("@/shared/api")>();
 
-  /**
-   * Ответ на любой вызов сгенерированного клиента.
-   *
-   * Конверт повторяет боевой: компоненты читают `response.data.data`, поэтому
-   * пустой массив должен лежать именно там.
-   */
-  const emptyResult = async (_: unknown) => ({
-    data: { success: true, result: [], data: [] },
-  });
-
   return {
     ...actual,
-    SoundRequest: new Proxy(function () {}, {
+    SoundRequest: new Proxy(() => {}, {
       get: () => emptyResult,
     }) as unknown as typeof actual.SoundRequest,
   };
@@ -73,3 +72,39 @@ vi.mock("@/shared/api", async importOriginal => {
 vi.mock("@/shared/api/api-config", () => ({
   defaultApiConfig: { baseURL: "" },
 }));
+
+/**
+ * Браузерные API, которых нет в jsdom.
+ *
+ * antd подписывается на `matchMedia` при монтировании `Table`, `Row`/`Col` и
+ * других адаптивных компонентов, а recharts — на `ResizeObserver`. Без заглушек
+ * клиентский рендер падает внутри эффекта: `window.matchMedia is not a function`.
+ * Это ограничение окружения, а не дефект компонента, поэтому заглушки живут в
+ * общем setup, а не в каждом тесте.
+ */
+if (!globalThis.matchMedia) {
+  Object.defineProperty(globalThis, "matchMedia", {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: undefined,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+if (!globalThis.ResizeObserver) {
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+}

@@ -1,6 +1,8 @@
-import { Alert, Button, Card, Col, Input, Row, Spin, Table } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Button, Card, Col, Input, Row, Spin } from "antd";
+import { useMemo, useState } from "react";
 
+import { DataTable } from "@/components/ui";
+import { StateBlock } from "@/components/ui";
 import {
   AutoMessageDto,
   AutoMessages,
@@ -8,6 +10,7 @@ import {
   UpdateAutoMessageRequest,
 } from "@/shared/api";
 import { defaultApiConfig } from "@/shared/api/api-config";
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import styles from "./AutoMessagesPage.module.scss";
@@ -18,37 +21,33 @@ const AutoMessagesPage: React.FC = () => {
   const { showToast } = useToastModal();
   const api = useMemo(() => new AutoMessages(defaultApiConfig), []);
 
-  const [items, setItems] = useState<AutoMessageDto[]>([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState(emptyMessage);
 
-  const loadItems = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
+  const {
+    data,
+    loading,
+    error: loadError,
+    retry,
+  } = useAsyncResource<AutoMessageDto[]>(async () => {
     try {
       const result = await api.autoMessagesList();
-      const data = Array.isArray(result.data.data) ? result.data.data : [];
-      setItems(data);
+      return Array.isArray(result.data.data) ? result.data.data : [];
     } catch (error_) {
       const text =
         error_ instanceof Error
           ? error_.message
           : "Не удалось загрузить автосообщения";
-      setError(text);
       showToast({ success: false, message: text });
-    } finally {
-      setLoading(false);
+      throw error_;
     }
   }, [api, showToast]);
 
-  useEffect(() => {
-    void loadItems();
-  }, [loadItems]);
+  const items = data ?? [];
+  const loadItems = retry;
 
   const resetForm = () => {
     setMessage(emptyMessage);
@@ -130,36 +129,39 @@ const AutoMessagesPage: React.FC = () => {
     }
   };
 
-  const columns = [
-    { title: "ID", dataIndex: "id", key: "id" },
-    { title: "Сообщение", dataIndex: "message", key: "message" },
-    {
-      title: "Действия",
-      key: "actions",
-      align: "right" as const,
-      render: (_: unknown, record: AutoMessageDto) => (
-        <div className={styles.actionsRight}>
-          <Button
-            size="small"
-            type="primary"
-            ghost
-            onClick={() => handleEdit(record)}
-          >
-            Изменить
-          </Button>
-          <Button
-            size="small"
-            danger
-            ghost
-            disabled={deletingId === record.id}
-            onClick={() => void handleDelete(record.id)}
-          >
-            {deletingId === record.id ? "Удаление..." : "Удалить"}
-          </Button>
-        </div>
-      ),
-    },
-  ];
+  const columns = useMemo(
+    () => [
+      { title: "ID", dataIndex: "id", key: "id" },
+      { title: "Сообщение", dataIndex: "message", key: "message" },
+      {
+        title: "Действия",
+        key: "actions",
+        align: "right" as const,
+        render: (_: unknown, record: AutoMessageDto) => (
+          <div className={styles.actionsRight}>
+            <Button
+              size="small"
+              type="primary"
+              ghost
+              onClick={() => handleEdit(record)}
+            >
+              Изменить
+            </Button>
+            <Button
+              size="small"
+              danger
+              ghost
+              disabled={deletingId === record.id}
+              onClick={() => void handleDelete(record.id)}
+            >
+              {deletingId === record.id ? "Удаление..." : "Удалить"}
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [deletingId]
+  );
 
   return (
     <div className={styles.page}>
@@ -170,6 +172,13 @@ const AutoMessagesPage: React.FC = () => {
 
       {!!error && (
         <Alert type="error" message={error} style={{ marginBottom: 12 }} />
+      )}
+
+      {!!loadError && (
+        <StateBlock.Error
+          title="Не удалось загрузить автосообщения"
+          subTitle={loadError.message}
+        />
       )}
 
       <Row gutter={16}>
@@ -220,11 +229,11 @@ const AutoMessagesPage: React.FC = () => {
             <h5 style={{ marginBottom: 0 }}>Список автосообщений</h5>
             <div style={{ marginTop: 16 }}>
               {loading ? (
-                <div className={styles.loading}>
-                  <Spin />
-                </div>
+                <StateBlock.Loading />
+              ) : items.length === 0 ? (
+                <StateBlock.Empty description="Автосообщения не найдены" />
               ) : (
-                <Table
+                <DataTable
                   columns={columns}
                   dataSource={items}
                   rowKey="id"

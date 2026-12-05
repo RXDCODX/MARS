@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { memo } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { RandomMemeOrdersListProps as RandomMemeOrdersListProperties } from "../RandomMemePage.types";
@@ -446,4 +447,4 @@ const RandomMemeList: React.FC<RandomMemeOrdersListProperties> = ({
   );
 };
 
-export default RandomMemeList;
+export default memo(RandomMemeList);

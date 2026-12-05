@@ -1,5 +1,6 @@
 import { Alert, Button, Card, Flex, Spin } from "antd";
 import { Edit, Eye, Folder, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { memo } from "react";
 
 import { RandomMemeTypesListProps as RandomMemeTypesListProperties } from "../RandomMemePage.types";
 
@@ -156,4 +157,4 @@ const RandomMemeTypesList: React.FC<RandomMemeTypesListProperties> = ({
   );
 };
 
-export default RandomMemeTypesList;
+export default memo(RandomMemeTypesList);

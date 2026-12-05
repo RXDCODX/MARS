@@ -1,11 +1,13 @@
-import { Alert, Button, Spin } from "antd";
+import { Alert, Button } from "antd";
 import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { StateBlock } from "@/components/ui";
 import { RandomMeme } from "@/shared/api";
-import { messageOf } from "@/shared/types/OperationResult";
 import { MemeOrderDto } from "@/shared/api";
+import { useAsyncResource } from "@/shared/hooks";
+import { messageOf } from "@/shared/types/OperationResult";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import { RandomMemeDetails } from "./components";
@@ -18,43 +20,46 @@ const RandomMemeDetailsPage: React.FC = () => {
   const { showToast } = useToastModal();
 
   const [memeOrder, setMemeOrder] = useState<MemeOrderDto | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
 
-  const loadMemeDetails = useCallback(async () => {
+  const {
+    data: loadedMeme,
+    loading: isLoading,
+    error: loadError,
+    retry: reloadMeme,
+  } = useAsyncResource<MemeOrderDto | null>(async () => {
     if (!id) {
-      setError("ID мема не указан");
-      setIsLoading(false);
+      throw new Error("ID мема не указан");
+    }
+
+    const response = await api.randomMemeOrdersDetail(id);
+    const data = response.data.data ?? null;
+
+    if (!data) {
+      throw new Error("Мем с указанным ID не найден");
+    }
+
+    return data;
+  }, [id, api]);
+
+  useEffect(() => {
+    if (loadedMeme === undefined) {
       return;
     }
 
-    try {
-      setIsLoading(true);
-      setError("");
-
-      const response = await api.randomMemeOrdersDetail(id);
-      setMemeOrder(response.data.data ?? null);
-
-      if (!response.data.data) {
-        setError("Мем с указанным ID не найден");
-      }
-    } catch (error_) {
-      console.error("Ошибка загрузки деталей мема:", error_);
-      const errorMessage =
-        error_ instanceof Error ? error_.message : "Неизвестная ошибка";
-      setError(errorMessage);
-      showToast({
-        success: false,
-        message: errorMessage,
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id, api, showToast]);
+    setMemeOrder(loadedMeme);
+    setError("");
+  }, [loadedMeme]);
 
   useEffect(() => {
-    loadMemeDetails();
-  }, [loadMemeDetails]);
+    if (!loadError) {
+      return;
+    }
+
+    const errorMessage = loadError.message;
+    setError(errorMessage);
+    showToast({ success: false, message: errorMessage });
+  }, [loadError, showToast]);
 
   const handleBack = useCallback(() => {
     navigate("/random-meme");
@@ -83,17 +88,13 @@ const RandomMemeDetailsPage: React.FC = () => {
   }, [memeOrder, api, showToast, navigate]);
 
   const handleRefresh = useCallback(() => {
-    loadMemeDetails();
-  }, [loadMemeDetails]);
+    reloadMeme();
+  }, [reloadMeme]);
 
   if (isLoading) {
     return (
       <div className={styles.randomMemePage}>
-        <div style={{ textAlign: "center", padding: "40px 0" }}>
-          <Spin size="large" />
-          <h4 style={{ marginTop: 12 }}>Загрузка деталей мема...</h4>
-          <p style={{ color: "#8c8c8c" }}>Получаем информацию о меме</p>
-        </div>
+        <StateBlock.Loading size="large" message="Загрузка деталей мема..." />
       </div>
     );
   }

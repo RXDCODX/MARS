@@ -1,88 +1,85 @@
-import { Alert, Button, Card, Input, Space, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Card, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { VerificationCodeRequest } from "@/shared/api";
 import { WTelegram } from "@/shared/api/http-clients/WTelegram";
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
-import styles from "./WTelegramPage.module.scss";
+import { VerificationCodeCard, WTelegramStatusCard } from "./components";
+import type {
+  WTelegramClientStatus,
+  WTelegramOperationResult,
+} from "./WTelegramPage.types";
 
-const { Text, Title } = Typography;
+const { Title } = Typography;
 
 const POLL_INTERVAL_MS = 3000;
-
-interface WTelegramClientStatus {
-  isAuthenticated: boolean;
-  userId?: number | null;
-  username?: string | null;
-  phone?: string | null;
-  errorMessage?: string | null;
-  isAwaitingCode: boolean;
-}
-
-interface WTelegramOperationResult {
-  success: boolean;
-  message: string;
-  errorDetails?: string | null;
-  clientStatus?: WTelegramClientStatus | null;
-}
 
 const WTelegramPage: React.FC = () => {
   const { showToast } = useToastModal();
   const api = useMemo(() => new WTelegram(), []);
 
-  const [status, setStatus] = useState<WTelegramClientStatus | null>(null);
-  const [loading, setLoading] = useState(false);
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [reloginLoading, setReloginLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const fetchStatus = useCallback(async () => {
-    try {
-      const res = await api.wTelegramStatusList();
-      setStatus(res.data as WTelegramClientStatus);
-    } catch {
-      // silent on poll
-    }
-  }, [api]);
+  const [pollTick, setPollTick] = useState(0);
 
   useEffect(() => {
-    void fetchStatus();
-    const interval = setInterval(() => void fetchStatus(), POLL_INTERVAL_MS);
+    const interval = setInterval(
+      () => setPollTick(tick => tick + 1),
+      POLL_INTERVAL_MS
+    );
     return () => clearInterval(interval);
-  }, [fetchStatus]);
+  }, []);
+
+  const {
+    data: status,
+    loading,
+    error: statusError,
+    retry: refreshStatus,
+  } = useAsyncResource<WTelegramClientStatus>(
+    async signal => {
+      const response = await api.wTelegramStatusList({ signal });
+      return response.data as WTelegramClientStatus;
+    },
+    [api, pollTick]
+  );
 
   const handleRelogin = useCallback(async () => {
-    setLoading(true);
+    setReloginLoading(true);
     setError("");
     try {
-      const res = await api.wTelegramReloginCreate();
-      const result = res.data as WTelegramOperationResult;
+      const response = await api.wTelegramReloginCreate();
+      const result = response.data as WTelegramOperationResult;
       showToast(result.message || "Переавторизация запущена", "success");
-      await fetchStatus();
+      refreshStatus();
     } catch (error_: unknown) {
       const message =
         error_ instanceof Error ? error_.message : "Ошибка переавторизации";
       setError(message);
       showToast(message, "error");
     } finally {
-      setLoading(false);
+      setReloginLoading(false);
     }
-  }, [api, fetchStatus, showToast]);
+  }, [api, refreshStatus, showToast]);
 
   const handleSubmitCode = useCallback(async () => {
-    if (!code.trim()) {
+    const trimmed = code.trim();
+    if (!trimmed) {
       return;
     }
+
     setSubmitting(true);
     setError("");
     try {
-      const payload: VerificationCodeRequest = { code: code.trim() };
-      const res = await api.wTelegramVerificationCodeCreate(payload);
-      const result = res.data as WTelegramOperationResult;
+      const payload: VerificationCodeRequest = { code: trimmed };
+      const response = await api.wTelegramVerificationCodeCreate(payload);
+      const result = response.data as WTelegramOperationResult;
       showToast(result.message || "Код отправлен", "success");
       setCode("");
-      await fetchStatus();
+      refreshStatus();
     } catch (error_: unknown) {
       const message =
         error_ instanceof Error ? error_.message : "Ошибка отправки кода";
@@ -91,10 +88,13 @@ const WTelegramPage: React.FC = () => {
     } finally {
       setSubmitting(false);
     }
-  }, [api, code, fetchStatus, showToast]);
+  }, [api, code, refreshStatus, showToast]);
 
   return (
-    <div data-testid="page-wtelegram" className={styles.page}>
+    <div
+      data-testid="page-wtelegram"
+      className="mx-auto min-h-screen w-full max-w-3xl px-6 py-8"
+    >
       <Title level={2}>WTelegram Клиент</Title>
 
       {error && (
@@ -103,100 +103,35 @@ const WTelegramPage: React.FC = () => {
           message={error}
           closable
           onClose={() => setError("")}
-          style={{ marginBottom: "1rem" }}
+          className="mb-4"
           data-testid="wtelegram-error-alert"
         />
       )}
 
-      <Card
-        title="Статус"
-        className={styles.statusCard}
-        data-testid="wtelegram-status-card"
-      >
-        {status === null ? (
-          <Spin data-testid="wtelegram-loading" />
-        ) : (
-          <Space direction="vertical" size="middle">
-            <div>
-              <Text strong>Авторизован: </Text>
-              <Tag
-                color={status.isAuthenticated ? "green" : "red"}
-                data-testid="wtelegram-auth-tag"
-              >
-                {status.isAuthenticated ? "Да" : "Нет"}
-              </Tag>
-            </div>
-            {status.userId != undefined && (
-              <div data-testid="wtelegram-user-id">
-                <Text strong>User ID: </Text>
-                <Text>{status.userId}</Text>
-              </div>
-            )}
-            {status.username && (
-              <div data-testid="wtelegram-username">
-                <Text strong>Username: </Text>
-                <Text>@{status.username}</Text>
-              </div>
-            )}
-            {status.phone && (
-              <div data-testid="wtelegram-phone">
-                <Text strong>Телефон: </Text>
-                <Text>{status.phone}</Text>
-              </div>
-            )}
-            {status.errorMessage && (
-              <Alert
-                type="error"
-                message={status.errorMessage}
-                data-testid="wtelegram-status-error"
-              />
-            )}
-            {status.isAwaitingCode && (
-              <Tag color="orange" data-testid="wtelegram-awaiting-code-tag">
-                Ожидает код верификации
-              </Tag>
-            )}
-          </Space>
-        )}
-      </Card>
+      <WTelegramStatusCard
+        status={status}
+        loading={loading}
+        error={statusError}
+        onRetry={refreshStatus}
+      />
 
       {status?.isAwaitingCode && (
-        <Card
-          title="Код верификации"
-          className={styles.codeCard}
-          data-testid="wtelegram-code-card"
-        >
-          <Space>
-            <Input
-              placeholder="Введите код из Telegram"
-              value={code}
-              onChange={e => setCode(e.target.value)}
-              onPressEnter={() => void handleSubmitCode()}
-              disabled={submitting}
-              className={styles.codeInput}
-              data-testid="input-verification-code"
-            />
-            <Button
-              type="primary"
-              onClick={() => void handleSubmitCode()}
-              loading={submitting}
-              disabled={!code.trim()}
-              data-testid="button-submit-code"
-            >
-              Отправить
-            </Button>
-          </Space>
-        </Card>
+        <VerificationCodeCard
+          code={code}
+          submitting={submitting}
+          onCodeChange={setCode}
+          onSubmit={() => void handleSubmitCode()}
+        />
       )}
 
       <Card
         title="Управление"
-        className={styles.controlsCard}
+        className="mb-6"
         data-testid="wtelegram-controls-card"
       >
         <Button
           onClick={() => void handleRelogin()}
-          loading={loading}
+          loading={reloginLoading}
           data-testid="button-relogin"
         >
           Переавторизация

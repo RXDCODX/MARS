@@ -9,32 +9,128 @@ import {
   Row,
   Select,
   Spin,
-  Table,
 } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import axios from "axios";
-import { useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { useServiceStore } from "@/shared/stores/serviceStore";
-import { messageOf } from "@/shared/types/OperationResult";
-
+import { DataTable, StateBlock } from "@/components/ui";
+import { useAsyncResource } from "@/shared/hooks";
 import {
   readActionResult,
   readLogsList,
   type ServiceLog,
 } from "@/shared/stores/serviceResponses";
+import { useServiceStore } from "@/shared/stores/serviceStore";
+import { messageOf } from "@/shared/types/OperationResult";
+
 import { ErrorAlert } from "./ErrorAlert";
+
+interface ServiceCommand {
+  name: string;
+  description: string;
+}
+
+type ServiceConfig = Record<string, object>;
+
+interface ConfigRow {
+  key: string;
+  value: string;
+}
+
+const EMPTY_COMMANDS: ServiceCommand[] = [];
+const EMPTY_CONFIG: ServiceConfig = {};
+
+const configColumns: ColumnsType<ConfigRow> = [
+  {
+    title: "Параметр",
+    dataIndex: "key",
+    key: "key",
+    render: text => (
+      <span className="font-bold text-[color:var(--site-text-secondary)]">
+        {text}:
+      </span>
+    ),
+  },
+  {
+    title: "Значение",
+    dataIndex: "value",
+    key: "value",
+    render: text => <span className="break-all">{text}</span>,
+  },
+];
+
+const logLevelOptions = [
+  { value: "all", label: "Все уровни" },
+  { value: "debug", label: "Debug" },
+  { value: "info", label: "Info" },
+  { value: "warning", label: "Warning" },
+  { value: "error", label: "Error" },
+];
+
+const statusBadgeColor = (status: string) => {
+  switch (status) {
+    case "Running": {
+      return "green";
+    }
+    case "Error": {
+      return "red";
+    }
+    case "Starting":
+    case "Stopping": {
+      return "gold";
+    }
+    default: {
+      return "default";
+    }
+  }
+};
+
+const ServiceHeader = memo(
+  ({
+    title,
+    status,
+    isEnabled,
+    onClose,
+  }: {
+    title: string;
+    status: string;
+    isEnabled: boolean;
+    onClose: () => void;
+  }) => (
+    <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="mb-1 text-xl font-semibold">{title}</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge
+            color={statusBadgeColor(status)}
+            text={status}
+            style={{ padding: "4px 12px", fontSize: 14 }}
+          />
+          <span>{isEnabled ? "Активен" : "Неактивен"}</span>
+        </div>
+      </div>
+      <Button type="default" size="large" onClick={onClose}>
+        ✕ Закрыть
+      </Button>
+    </header>
+  )
+);
+ServiceHeader.displayName = "ServiceHeader";
+
+const LogLine = memo(({ log }: { log: ServiceLog }) => (
+  <div className="mb-1 border-b border-[color:var(--site-border-secondary)]/40 pb-2 last:border-none last:pb-0">
+    {log.timestamp} [{log.level}] {log.message}
+    {log.exception ? ` — ${log.exception}` : ""}
+  </div>
+));
+LogLine.displayName = "LogLine";
 
 const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { selectedService, services, setSelectedService, fetchServices } =
     useServiceStore();
   const [searchParameters] = useSearchParams();
-  const [commands, setCommands] = useState<
-    { name: string; description: string }[]
-  >([]);
-  const [config, setConfig] = useState<Record<string, object>>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [execResult, setExecResult] = useState<string | null>(null);
   const [execLoading, setExecLoading] = useState<string | null>(null);
   const [toggleLoading, setToggleLoading] = useState(false);
@@ -46,19 +142,9 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [logLevel, setLogLevel] = useState<string>("all");
 
-  console.log("ServiceDetails render:", {
-    selectedService,
-    servicesCount: services.length,
-    searchParams: searchParameters.get("name"),
-    loading,
-    error,
-  });
-
   useEffect(() => {
     const name = searchParameters.get("name");
-    console.log("ServiceDetails useEffect - name from params:", name);
     if (name && name !== selectedService) {
-      console.log("Setting selected service:", name);
       setSelectedService(name);
     }
   }, [searchParameters, selectedService, setSelectedService]);
@@ -68,80 +154,91 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       return;
     }
 
-    console.log("Fetching services...");
-    fetchServices();
+    void fetchServices();
   }, [services.length, fetchServices]);
 
-  const info = services.find(s => s.name === selectedService) || null;
+  const details = useAsyncResource(async () => {
+    if (!selectedService) {
+      return { commands: EMPTY_COMMANDS, config: EMPTY_CONFIG };
+    }
 
-  useEffect(() => {
-    if (!selectedService) return;
-    console.log("Loading service details for:", selectedService);
-    setLoading(true);
-    setError(null);
-    Promise.all([
+    const [commandsResponse, configResponse] = await Promise.all([
       axios.get(`/api/ServiceManager/service/${selectedService}/commands`),
       axios.get(`/api/ServiceManager/service/${selectedService}/configuration`),
-    ])
-      .then(([cmdRes, cfgRes]) => {
-        console.log("Service details loaded successfully");
-        setCommands(cmdRes.data);
-        setConfig(cfgRes.data);
-      })
-      .catch(error_ => {
-        console.error("Error loading service details:", error_);
-        setError(error_.message || "Ошибка загрузки данных");
-      })
-      .finally(() => setLoading(false));
+    ]);
+
+    const rawCommands: unknown = commandsResponse.data;
+    const commands = Array.isArray(rawCommands)
+      ? (rawCommands as ServiceCommand[])
+      : EMPTY_COMMANDS;
+
+    const rawConfig: unknown = configResponse.data;
+    const config =
+      rawConfig && typeof rawConfig === "object" && !Array.isArray(rawConfig)
+        ? (rawConfig as ServiceConfig)
+        : EMPTY_CONFIG;
+
+    return { commands, config };
   }, [selectedService]);
 
-  const handleExecute = async (command: string) => {
-    if (!selectedService) return;
-    setExecLoading(command);
-    setExecResult(null);
-    try {
-      const res = await axios.post(
-        `/api/ServiceManager/service/${selectedService}/execute`,
-        { command: command }
-      );
-      // Ответ — конверт `{ success, message, data }`, а не `true`. Сравнение
-      // `res.data === true` не выполнялось никогда, и любая команда выглядела
-      // невыполненной; хуже — отказ с кодом 200 проходил как ошибка вменяемая
-      // пользователю вместо текста сервиса.
-      const read = readActionResult(res.data);
+  const commands = details.data?.commands ?? EMPTY_COMMANDS;
+  const config = details.data?.config ?? EMPTY_CONFIG;
+  const loading = details.loading;
+  const error = details.error?.message ?? undefined;
 
-      setExecResult(
-        read.ok
-          ? `Команда '${command}' выполнена успешно`
-          : `Ошибка выполнения команды '${command}': ${read.message}`
-      );
-    } catch (error) {
-      setExecResult(
-        `Ошибка выполнения команды '${command}': ${messageOf(
-          error,
-          "сервис недоступен"
-        )}`
-      );
-    } finally {
-      setExecLoading(null);
-    }
-  };
+  const info =
+    services.find(service => service.name === selectedService) ?? null;
 
-  const handleToggleService = async () => {
+  const handleExecute = useCallback(
+    async (command: string) => {
+      if (!selectedService) return;
+      setExecLoading(command);
+      setExecResult(null);
+      try {
+        const response = await axios.post(
+          `/api/ServiceManager/service/${selectedService}/execute`,
+          { command }
+        );
+        // Ответ — конверт `{ success, message, data }`, а не `true`. Сравнение
+        // `res.data === true` не выполнялось никогда, и любая команда выглядела
+        // невыполненной; хуже — отказ с кодом 200 проходил как ошибка,
+        // показываемая пользователю вместо текста сервиса.
+        const result = readActionResult(response.data);
+
+        setExecResult(
+          result.ok
+            ? `Команда '${command}' выполнена успешно`
+            : `Ошибка выполнения команды '${command}': ${result.message}`
+        );
+      } catch (executeError) {
+        setExecResult(
+          `Ошибка выполнения команды '${command}': ${messageOf(
+            executeError,
+            "сервис недоступен"
+          )}`
+        );
+      } finally {
+        setExecLoading(null);
+      }
+    },
+    [selectedService]
+  );
+
+  const handleToggleService = useCallback(async () => {
     if (!selectedService || !info) return;
     setToggleLoading(true);
     try {
       const action = info.isEnabled ? "stop" : "start";
-      const res = await axios.post(
+      const response = await axios.post(
         `/api/ServiceManager/service/${selectedService}/${action}`
       );
       // Отказ управления приходит кодом 200: без разбора тела страница писала
       // «сервис запущен» после неудачной попытки.
-      const read = readActionResult(res.data);
+      const result = readActionResult(response.data);
 
-      if (!read.ok) {
+      if (!result.ok) {
         setExecResult(
-          `Ошибка ${info.isEnabled ? "остановки" : "запуска"} сервиса: ${read.message}`
+          `Ошибка ${info.isEnabled ? "остановки" : "запуска"} сервиса: ${result.message}`
         );
 
         return;
@@ -151,17 +248,17 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       setExecResult(
         `Сервис ${info.isEnabled ? "остановлен" : "запущен"} успешно`
       );
-    } catch (error) {
+    } catch (toggleError) {
       setExecResult(
         `Ошибка ${info.isEnabled ? "остановки" : "запуска"} сервиса: ${messageOf(
-          error,
+          toggleError,
           "сервис недоступен"
         )}`
       );
     } finally {
       setToggleLoading(false);
     }
-  };
+  }, [fetchServices, info, selectedService]);
 
   const fetchLogs = useCallback(async () => {
     if (!selectedService) return;
@@ -171,69 +268,102 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       const parameters = new URLSearchParams();
       if (logLevel !== "all") {
         parameters.append("level", logLevel);
-         parameters.append("hours", "24");
+        parameters.append("hours", "24");
       }
-      const res = await axios.get(
+      const response = await axios.get(
         `/api/ServiceManager/service/${selectedService}/logs?${parameters}`
       );
       // Конверт `{ success, message, data }` разбирается тем же помощником, что и
       // в сторе сервисов: `Array.isArray(res.data)` всегда был `false`, и журнал
       // выглядел пустым без единой ошибки.
-      const read = readLogsList(res.data);
+      const result = readLogsList(response.data);
 
-      if (!read.ok) {
-        setLogsError(read.message);
+      if (!result.ok) {
+        setLogsError(result.message);
 
         return;
       }
 
-      setLogs(read.logs);
-    } catch (error) {
-      console.error("Error loading logs:", error);
-      setLogsError(messageOf(error, "Ошибка загрузки логов"));
+      setLogs(result.logs);
+    } catch (logsRequestError) {
+      setLogsError(messageOf(logsRequestError, "Ошибка загрузки логов"));
     } finally {
       setLogsLoading(false);
     }
-  }, [selectedService, logLevel]);
+  }, [logLevel, selectedService]);
 
   useEffect(() => {
     if (!autoRefresh || !selectedService) return;
     const interval = setInterval(fetchLogs, 5000);
     return () => clearInterval(interval);
-  }, [autoRefresh, selectedService, logLevel, fetchLogs]);
+  }, [autoRefresh, selectedService, fetchLogs]);
 
   useEffect(() => {
     if (selectedService) {
-      fetchLogs();
+      void fetchLogs();
     }
   }, [selectedService, logLevel, fetchLogs]);
 
-  const filteredLogs = logs.filter(
-    log =>
-      logFilter === "" ||
+  const configData = useMemo<ConfigRow[]>(
+    () =>
+      Object.entries(config).map(([key, value]) => ({
+        key,
+        value: String(value),
+      })),
+    [config]
+  );
+
+  const commandColumns = useMemo<ColumnsType<ServiceCommand>>(
+    () => [
+      {
+        title: "Команда",
+        dataIndex: "name",
+        key: "name",
+        render: text => (
+          <code className="rounded bg-[color:var(--site-bg-tertiary)] px-2 py-0.5">
+            {text}
+          </code>
+        ),
+      },
+      { title: "Описание", dataIndex: "description", key: "description" },
+      {
+        title: "Действие",
+        key: "action",
+        render: (_value, record) => (
+          <Button
+            size="small"
+            type="primary"
+            onClick={() => handleExecute(record.name)}
+            disabled={execLoading === record.name}
+            aria-label={`Выполнить команду ${record.name}`}
+          >
+            {execLoading === record.name ? (
+              <Spin size="small" />
+            ) : (
+              "▶ Выполнить"
+            )}
+          </Button>
+        ),
+      },
+    ],
+    [execLoading, handleExecute]
+  );
+
+  const filteredLogs = useMemo(() => {
+    const query = logFilter.trim().toLowerCase();
+    if (!query) return logs;
+    return logs.filter(log =>
       [log.timestamp, log.level, log.message, log.exception ?? ""]
         .join(" ")
         .toLowerCase()
-        .includes(logFilter.toLowerCase())
-  );
+        .includes(query)
+    );
+  }, [logs, logFilter]);
 
   if (!selectedService) {
     return (
-      <div
-        style={{
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <div style={{ textAlign: "center" }}>
-          <Spin size="small" />
-          <div style={{ marginTop: 12 }}>Загрузка информации о сервисе...</div>
-          <div style={{ marginTop: 8, color: "#8c8c8c" }}>
-            Параметр name: {searchParameters.get("name") || "не указан"}
-          </div>
-        </div>
+      <div className="flex h-full items-center justify-center p-4">
+        <StateBlock.Loading message="Загрузка информации о сервисе..." />
       </div>
     );
   }
@@ -241,46 +371,32 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   if (loading) {
     return (
       <div
-        style={{
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+        className="flex h-full flex-col items-center justify-center gap-2 p-4"
+        aria-busy="true"
       >
-        <div style={{ textAlign: "center" }}>
-          <Spin size="small" />
-          <div style={{ marginTop: 12 }}>Загрузка деталей сервиса...</div>
-          <div style={{ marginTop: 8, color: "#8c8c8c" }}>
-            Сервис: {selectedService}
-          </div>
-        </div>
+        <StateBlock.Loading message="Загрузка деталей сервиса..." />
+        <p className="text-[color:var(--site-text-secondary)]">
+          Сервис: {selectedService}
+        </p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div
-        style={{
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <ErrorAlert
-          kind="error"
-          message="Ошибка загрузки"
-          description={error}
-          style={{ maxWidth: 600 }}
-          action={
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      <div className="flex h-full items-center justify-center p-4">
+        <StateBlock.Error
+          title="Ошибка загрузки"
+          subTitle={error}
+          extra={
+            <div className="flex justify-end gap-2">
+              <Button onClick={details.retry}>Повторить</Button>
               <Button danger ghost onClick={onClose}>
                 Закрыть
               </Button>
             </div>
           }
+          className="max-w-[600px]"
         />
       </div>
     );
@@ -288,148 +404,49 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   if (!info) {
     return (
-      <div
-        style={{
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <ErrorAlert
-          kind="warning"
-          message="Сервис не найден"
+      <div className="flex h-full items-center justify-center p-4">
+        <StateBlock.Empty
           description={
             <>
               Сервис "{selectedService}" не найден в списке доступных сервисов.
               <br />
               Доступные сервисы:{" "}
-              <span style={{ color: "#8c8c8c" }}>
-                {services.map(s => s.name).join(", ") || "нет"}
+              <span className="text-[color:var(--site-text-secondary)]">
+                {services.map(service => service.name).join(", ") || "нет"}
               </span>
             </>
           }
-          style={{ maxWidth: 600 }}
-          action={
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <Button type="default" onClick={onClose}>
-                Закрыть
-              </Button>
-            </div>
-          }
-        />
+          className="max-w-[600px]"
+        >
+          <Button type="default" onClick={onClose}>
+            Закрыть
+          </Button>
+        </StateBlock.Empty>
       </div>
     );
   }
 
-  const configColumns = [
-    {
-      title: "Параметр",
-      dataIndex: "key",
-      key: "key",
-      render: (text: string) => (
-        <span style={{ fontWeight: "bold", color: "#8c8c8c" }}>{text}:</span>
-      ),
-    },
-    {
-      title: "Значение",
-      dataIndex: "value",
-      key: "value",
-      render: (text: string) => (
-        <span style={{ wordBreak: "break-all" }}>{text}</span>
-      ),
-    },
-  ];
-
-  const configData = Object.entries(config).map(([k, v]) => ({
-    key: k,
-    value: String(v),
-  }));
-
-  const commandColumns = [
-    {
-      title: "Команда",
-      dataIndex: "name",
-      key: "name",
-      render: (text: string) => (
-        <code
-          style={{
-            background: "#f5f5f5",
-            padding: "2px 8px",
-            borderRadius: 4,
-          }}
-        >
-          {text}
-        </code>
-      ),
-    },
-    { title: "Описание", dataIndex: "description", key: "description" },
-    {
-      title: "Действие",
-      key: "action",
-      render: (_: unknown, record: { name: string }) => (
-        <Button
-          size="small"
-          type="primary"
-          onClick={() => handleExecute(record.name)}
-          disabled={execLoading === record.name}
-        >
-          {execLoading === record.name ? <Spin size="small" /> : "▶ Выполнить"}
-        </Button>
-      ),
-    },
-  ];
-
-  const logLevelOptions = [
-    { value: "all", label: "Все уровни" },
-    { value: "debug", label: "Debug" },
-    { value: "info", label: "Info" },
-    { value: "warning", label: "Warning" },
-    { value: "error", label: "Error" },
-  ];
-
   return (
-    <div style={{ height: "100%", padding: 16 }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 16,
-        }}
-      >
-        <div>
-          <h2 style={{ marginBottom: 4 }}>{info.displayName || info.name}</h2>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Badge
-              color={info.isEnabled ? "green" : "default"}
-              style={{
-                padding: "4px 12px",
-                fontSize: 14,
-              }}
-            >
-              {info.status}
-            </Badge>
-            <span>{info.isEnabled ? "Активен" : "Неактивен"}</span>
-          </div>
-        </div>
-        <Button type="default" size="large" onClick={onClose}>
-          ✕ Закрыть
-        </Button>
-      </div>
+    <div className="h-full p-4">
+      <ServiceHeader
+        title={info.displayName || info.name}
+        status={info.status}
+        isEnabled={info.isEnabled}
+        onClose={onClose}
+      />
 
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+      <Row gutter={[16, 16]} className="mb-4">
         <Col md={16}>
-          <Card title="Информация о сервисе" style={{ height: "100%" }}>
-            <p style={{ color: "#8c8c8c", marginBottom: 16 }}>
+          <Card title="Информация о сервисе" className="h-full">
+            <p className="mb-4 text-[color:var(--site-text-secondary)]">
               {info.description}
             </p>
 
             <Row gutter={[16, 16]}>
               <Col md={12}>
-                <div style={{ marginBottom: 12 }}>
+                <div className="mb-3">
                   <strong>Время старта:</strong>
-                  <div style={{ color: "#8c8c8c" }}>
+                  <div className="text-[color:var(--site-text-secondary)]">
                     {info.startTime
                       ? new Date(info.startTime).toLocaleString()
                       : "-"}
@@ -437,9 +454,9 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 </div>
               </Col>
               <Col md={12}>
-                <div style={{ marginBottom: 12 }}>
+                <div className="mb-3">
                   <strong>Последняя активность:</strong>
-                  <div style={{ color: "#8c8c8c" }}>
+                  <div className="text-[color:var(--site-text-secondary)]">
                     {info.lastActivity
                       ? new Date(info.lastActivity).toLocaleString()
                       : "-"}
@@ -448,22 +465,21 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               </Col>
             </Row>
 
-            <div style={{ marginTop: 16 }}>
+            <div className="mt-4">
               <Button
-                type={info.isEnabled ? "primary" : "primary"}
+                type="primary"
                 size="large"
                 onClick={handleToggleService}
                 disabled={toggleLoading}
-                style={{
-                  marginRight: 12,
-                  ...(info.isEnabled
-                    ? { background: "#faad14", borderColor: "#faad14" }
-                    : { background: "#52c41a", borderColor: "#52c41a" }),
-                }}
+                className={
+                  info.isEnabled
+                    ? "mr-3 border-amber-400! bg-amber-400!"
+                    : "mr-3 border-green-500! bg-green-500!"
+                }
               >
                 {toggleLoading ? (
                   <>
-                    <Spin size="small" style={{ marginRight: 8 }} />
+                    <Spin size="small" className="mr-2" />
                     Обработка...
                   </>
                 ) : info.isEnabled ? (
@@ -477,85 +493,51 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         </Col>
 
         <Col md={8}>
-          <Card title="Конфигурация" style={{ height: "100%" }}>
-            <div style={{ maxHeight: 400, overflowY: "auto" }}>
-              {configData.length > 0 ? (
-                <Table
-                  columns={configColumns}
-                  dataSource={configData}
-                  rowKey="key"
-                  size="small"
-                  pagination={false}
-                  bordered={false}
-                />
-              ) : (
-                <div
-                  style={{
-                    textAlign: "center",
-                    color: "#8c8c8c",
-                    padding: "16px 0",
-                  }}
-                >
-                  <div>📄</div>
-                  <div>Нет данных конфигурации</div>
-                </div>
-              )}
+          <Card title="Конфигурация" className="h-full">
+            <div className="max-h-[400px] overflow-y-auto">
+              <DataTable<ConfigRow>
+                columns={configColumns}
+                dataSource={configData}
+                rowKey="key"
+                size="small"
+                pagination={false}
+                emptyText="Нет данных конфигурации"
+                aria-label="Конфигурация сервиса"
+              />
             </div>
           </Card>
         </Col>
       </Row>
 
-      <Card title="Доступные команды" style={{ marginBottom: 16 }}>
-        <div style={{ maxHeight: 300, overflowY: "auto" }}>
-          {Array.isArray(commands) && commands.length > 0 ? (
-            <Table
-              columns={commandColumns}
-              dataSource={commands}
-              rowKey="name"
-              pagination={false}
-            />
-          ) : (
-            <div
-              style={{
-                textAlign: "center",
-                color: "#8c8c8c",
-                padding: "16px 0",
-              }}
-            >
-              <div>⚙️</div>
-              <div>Нет доступных команд</div>
-            </div>
-          )}
+      <Card title="Доступные команды" className="mb-4">
+        <div className="max-h-[300px] overflow-y-auto">
+          <DataTable<ServiceCommand>
+            columns={commandColumns}
+            dataSource={commands}
+            rowKey="name"
+            pagination={false}
+            emptyText="Нет доступных команд"
+            aria-label="Доступные команды сервиса"
+          />
         </div>
       </Card>
 
       <Card
         title={
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span>📋 Логи сервиса</span>
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                alignItems: "center",
-              }}
-            >
+            <div className="flex flex-wrap items-center gap-2">
               <Select
                 size="small"
                 value={logLevel}
                 onChange={value => setLogLevel(value)}
                 options={logLevelOptions}
-                style={{ width: 120 }}
+                className="w-[120px]"
+                aria-label="Уровень логов"
               />
               <Checkbox
                 checked={autoRefresh}
-                onChange={e => setAutoRefresh(e.target.checked)}
+                onChange={event => setAutoRefresh(event.target.checked)}
               >
                 Автообновление
               </Checkbox>
@@ -563,8 +545,9 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 size="small"
                 type="primary"
                 ghost
-                onClick={fetchLogs}
+                onClick={() => void fetchLogs()}
                 disabled={logsLoading}
+                aria-label="Обновить логи"
               >
                 {logsLoading ? <Spin size="small" /> : "🔄 Обновить"}
               </Button>
@@ -572,72 +555,44 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </div>
         }
       >
-        <div style={{ marginBottom: 12 }}>
+        <div className="mb-3">
           <Input
             placeholder="🔍 Фильтр логов..."
             value={logFilter}
-            onChange={e => setLogFilter(e.target.value)}
+            onChange={event => setLogFilter(event.target.value)}
             size="small"
+            allowClear
+            aria-label="Фильтр логов"
           />
         </div>
 
-        <div
-          style={{
-            maxHeight: 400,
-            overflowY: "auto",
-            backgroundColor: "#f8f9fa",
-            border: "1px solid #dee2e6",
-            borderRadius: 6,
-            padding: 16,
-            fontFamily: "monospace",
-            fontSize: 14,
-          }}
-        >
+        <div className="max-h-[400px] overflow-y-auto rounded-md border border-[color:var(--site-border-primary)] bg-[color:var(--site-bg-primary)] p-4 font-mono text-sm">
           {logsError ? (
-            <div style={{ color: "#ff4d4f" }}>❌ {logsError}</div>
+            <ErrorAlert
+              kind="error"
+              message="Ошибка загрузки логов"
+              description={logsError}
+            />
           ) : logsLoading ? (
-            <div style={{ textAlign: "center" }}>
-              <Spin size="small" />
-              <span style={{ marginLeft: 8 }}>Загрузка логов...</span>
-            </div>
+            <StateBlock.Loading message="Загрузка логов..." />
           ) : filteredLogs.length > 0 ? (
             <div>
               {filteredLogs.map((log, index) => (
-                <div
-                  key={index}
-                  style={{
-                    marginBottom: 4,
-                    borderBottom:
-                      index < filteredLogs.length - 1
-                        ? "1px solid #e9ecef"
-                        : "none",
-                    paddingBottom: index < filteredLogs.length - 1 ? 8 : 0,
-                  }}
-                >
-                  {log.timestamp} [{log.level}] {log.message}
-                  {log.exception ? ` — ${log.exception}` : ""}
-                </div>
+                <LogLine key={`${log.timestamp}-${index}`} log={log} />
               ))}
-              <div style={{ color: "#8c8c8c", marginTop: 8 }}>
+              <div className="mt-2 text-[color:var(--site-text-secondary)]">
                 Показано {filteredLogs.length} из {logs.length} записей
                 {logFilter && ` (отфильтровано по "${logFilter}")`}
               </div>
             </div>
           ) : (
-            <div
-              style={{
-                textAlign: "center",
-                color: "#8c8c8c",
-                padding: "16px 0",
-              }}
-            >
-              <div>📝</div>
-              <div>
-                {logFilter
+            <StateBlock.Empty
+              description={
+                logFilter
                   ? "Нет логов, соответствующих фильтру"
-                  : "Нет доступных логов"}
-              </div>
-            </div>
+                  : "Нет доступных логов"
+              }
+            />
           )}
         </div>
       </Card>
@@ -648,7 +603,7 @@ const ServiceDetails: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           message={execResult}
           closable
           onClose={() => setExecResult(null)}
-          style={{ marginTop: 12 }}
+          className="mt-3"
         />
       )}
     </div>

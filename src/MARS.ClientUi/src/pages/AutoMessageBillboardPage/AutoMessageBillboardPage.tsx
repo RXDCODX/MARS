@@ -1,98 +1,63 @@
-import { useState } from "react";
-
 import AutoMessageBillboardTest from "@/overlays/AutoMessageBillboard/AutoMessageBillboardTest";
 
-import styles from "./AutoMessageBillboardPage.module.scss";
+import DemoControls from "./components/DemoControls";
+import { useBillboardDemo } from "./useBillboardDemo";
+
+const HOW_IT_WORKS = [
+  'Компонент подписывается на SignalR событие "AutoMessage"',
+  "При получении сообщения появляется билборд справа",
+  "Билборд отображается 3 секунды с анимацией пульсации",
+  "Затем плавно исчезает за пределы экрана",
+  "Поддерживает эмодзи 7TV, BTTV, FFZ и Twitch",
+] as const;
 
 export default function AutoMessageBillboardPage() {
-  const [testMessage, setTestMessage] = useState("");
-
-  const handleSendTestMessage = () => {
-    if (!testMessage.trim()) {
-      return;
-    }
-
-    // Симулируем SignalR событие
-    const event = new CustomEvent("AutoMessage", { detail: testMessage });
-    globalThis.dispatchEvent(event);
-    setTestMessage("");
-  };
-
-  const sendRandomMessages = () => {
-    const messages = [
-      "Привет всем! Как дела?",
-      "Не забудьте подписаться на канал!",
-      "Спасибо за поддержку!",
-      "Сегодня отличный день для стрима!",
-      "Донатеры - вы лучшие!",
-      "Нажмите на колокольчик!",
-      "Лайк за старания!",
-      "Комментарий для алгоритма!",
-    ];
-
-    for (const [index, message] of messages.entries()) {
-      setTimeout(() => {
-        const event = new CustomEvent("AutoMessage", { detail: message });
-        globalThis.dispatchEvent(event);
-      }, index * 2000); // Каждые 2 секунды
-    }
-  };
-
-  const sendEmoteMessages = () => {
-    const emoteMessages = [
-      "Kappa это круто!",
-      "PogChamp момент!",
-      "FeelsGoodMan",
-      "monkaS",
-      "LUL",
-      "PepeHands",
-    ];
-
-    for (const [index, message] of emoteMessages.entries()) {
-      setTimeout(() => {
-        const event = new CustomEvent("AutoMessage", { detail: message });
-        globalThis.dispatchEvent(event);
-      }, index * 2000); // Каждые 2 секунды
-    }
-  };
+  const {
+    testMessage,
+    setTestMessage,
+    feedback,
+    sendTestMessage,
+    sendRandomMessages,
+    sendEmoteMessages,
+  } = useBillboardDemo();
 
   return (
-    <div className={styles.page}>
-      <div className={styles.controls}>
-        <h1>AutoMessageBillboard Demo</h1>
-        <p>Демонстрация компонента для отображения автоматических сообщений</p>
+    <div className="min-h-screen bg-gradient-to-br from-[#1e3c72] to-[#2a5298] p-5 text-white">
+      <div className="mx-auto max-w-3xl rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-md">
+        <h1 className="mb-2.5 text-center text-4xl font-bold drop-shadow-lg">
+          AutoMessageBillboard Demo
+        </h1>
+        <p className="mb-8 text-center text-lg opacity-90">
+          Демонстрация компонента для отображения автоматических сообщений
+        </p>
 
-        <div className={styles.inputGroup}>
-          <input
-            type="text"
-            value={testMessage}
-            onChange={e => setTestMessage(e.target.value)}
-            placeholder="Введите тестовое сообщение..."
-            className={styles.input}
-          />
-          <button onClick={handleSendTestMessage} className={styles.button}>
-            Отправить
-          </button>
-        </div>
+        <DemoControls
+          testMessage={testMessage}
+          onTestMessageChange={setTestMessage}
+          onSendTestMessage={sendTestMessage}
+          onSendRandomMessages={sendRandomMessages}
+          onSendEmoteMessages={sendEmoteMessages}
+          feedback={feedback}
+        />
 
-        <button onClick={sendRandomMessages} className={styles.button}>
-          Отправить серию сообщений
-        </button>
-
-        <button onClick={sendEmoteMessages} className={styles.button}>
-          Отправить сообщения с эмодзи
-        </button>
-
-        <div className={styles.info}>
-          <h3>Как это работает:</h3>
-          <ul>
-            <li>Компонент подписывается на SignalR событие "AutoMessage"</li>
-            <li>При получении сообщения появляется билборд справа</li>
-            <li>Билборд отображается 3 секунды с анимацией пульсации</li>
-            <li>Затем плавно исчезает за пределы экрана</li>
-            <li>Поддерживает эмодзи 7TV, BTTV, FFZ и Twitch</li>
+        <section className="mt-8 rounded-xl border-l-4 border-[#667eea] bg-white/5 p-5">
+          <h2 className="mb-4 text-xl font-semibold text-[var(--site-text-accent)]">
+            Как это работает:
+          </h2>
+          <ul className="m-0 list-none space-y-2 p-0">
+            {HOW_IT_WORKS.map(item => (
+              <li key={item} className="relative pl-5">
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 font-bold text-[#667eea]"
+                >
+                  →
+                </span>
+                {item}
+              </li>
+            ))}
           </ul>
-        </div>
+        </section>
       </div>
 
       <AutoMessageBillboardTest />

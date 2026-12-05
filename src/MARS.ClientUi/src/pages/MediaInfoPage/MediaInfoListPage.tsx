@@ -1,11 +1,14 @@
 import "./MediaInfoPage.scss";
 
-import { Alert, Button, Flex, Input, Select, Spin, Table, Tag } from "antd";
+import { Alert, Button, Flex, Input, Select, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { StateBlock } from "@/components/ui";
+import DataTable from "@/components/ui/DataTable/DataTable";
 import { ApiMediaInfo, MediaInfoApi } from "@/shared/api";
+import { useAsyncResource } from "@/shared/hooks";
 
 import {
   formatMediaDuration,
@@ -63,9 +66,8 @@ const priorityTagColor: Record<string, string> = {
 };
 
 export const MediaInfoListPage: React.FC = () => {
-  const [items, setItems] = useState<ApiMediaInfo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [filters, setFilters] = useState<MediaInfoFilters>(defaultFilters);
   const [sortField, setSortField] = useState<MediaInfoSortField>(
     "metaInfo.displayName"
@@ -74,35 +76,28 @@ export const MediaInfoListPage: React.FC = () => {
 
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
 
-  const loadItems = useCallback(async () => {
-    setLoading(true);
+  const {
+    data: loadedItems,
+    loading,
+    error: loadError,
+    retry: loadItems,
+  } = useAsyncResource<ApiMediaInfo[]>(async () => {
+    const response = await mediaInfoApi.mediaInfoApiList();
+    const payload = response.data;
 
-    try {
-      const response = await mediaInfoApi.mediaInfoApiList();
-      const payload = response.data;
-
-      if (payload.success) {
-        setItems(payload.data ?? []);
-        setError(null);
-      } else {
-        setItems([]);
-        setError(payload.message ?? "Не удалось загрузить список медиа");
-      }
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Не удалось загрузить список медиа"
-      );
-      setItems([]);
-    } finally {
-      setLoading(false);
+    if (payload.success) {
+      return payload.data ?? [];
     }
+
+    throw new Error(payload.message ?? "Не удалось загрузить список медиа");
   }, [mediaInfoApi]);
 
-  useEffect(() => {
-    loadItems();
-  }, [loadItems]);
+  const error = deleteError ?? loadError?.message ?? null;
+
+  const items = useMemo(
+    () => (loadedItems ?? []).filter(item => !deletedIds.has(item.id)),
+    [loadedItems, deletedIds]
+  );
 
   const filteredItems = useMemo(() => {
     const search = filters.search.trim().toLowerCase();
@@ -197,15 +192,13 @@ export const MediaInfoListPage: React.FC = () => {
       try {
         const response = await mediaInfoApi.mediaInfoApiDelete(item.id);
         if (response.data.success) {
-          setItems(previous =>
-            previous.filter(current => current.id !== item.id)
-          );
-          setError(null);
+          setDeletedIds(previous => new Set(previous).add(item.id));
+          setDeleteError(null);
         } else {
-          setError(response.data.message ?? "Не удалось удалить запись");
+          setDeleteError(response.data.message ?? "Не удалось удалить запись");
         }
       } catch (deleteError) {
-        setError(
+        setDeleteError(
           deleteError instanceof Error
             ? deleteError.message
             : "Не удалось удалить запись"
@@ -593,7 +586,7 @@ export const MediaInfoListPage: React.FC = () => {
           type="error"
           message={`Ошибка: ${error}`}
           closable
-          onClose={() => setError(null)}
+          onClose={() => setDeleteError(null)}
           style={{ marginBottom: 18, borderRadius: 18 }}
           data-testid="error-alert"
         />
@@ -601,12 +594,13 @@ export const MediaInfoListPage: React.FC = () => {
 
       <section className="media-info-table-shell card-shell">
         {loading ? (
-          <div className="state-block">
-            <Spin size="large" data-testid="loading-spinner" />
-            <p>Загружаем медиа...</p>
-          </div>
+          <StateBlock.Loading
+            size="large"
+            data-testid="loading-spinner"
+            message="Загружаем медиа..."
+          />
         ) : sortedItems.length === 0 ? (
-          <div className="state-block empty-state">
+          <StateBlock.Empty description="Ничего не найдено">
             <h2>Ничего не найдено</h2>
             <p>Измени фильтры или создай новую запись.</p>
             <div className="empty-actions">
@@ -622,10 +616,10 @@ export const MediaInfoListPage: React.FC = () => {
                 Сбросить фильтры
               </Button>
             </div>
-          </div>
+          </StateBlock.Empty>
         ) : (
           <div className="table-scroll">
-            <Table<ApiMediaInfo>
+            <DataTable<ApiMediaInfo>
               columns={tableColumns}
               dataSource={sortedItems}
               rowKey="id"

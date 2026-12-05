@@ -1,12 +1,13 @@
 import { Button } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { StateBlock } from "@/components/ui";
 import { TelegramClipboardCopy } from "@/shared/api/http-clients/TelegramClipboardCopy";
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import { readClipboardUrls } from "./clipboardCopyResponse";
-
 import styles from "./TelegramClipboardCopyPage.module.scss";
 
 interface ClipboardImageItem {
@@ -18,11 +19,6 @@ interface ClipboardImageItem {
 const TelegramClipboardCopyPage: React.FC = () => {
   const [searchParameters] = useSearchParams();
   const telegramClipboardCopy = useMemo(() => new TelegramClipboardCopy(), []);
-  const [items, setItems] = useState<ClipboardImageItem[]>([]);
-  const [statusText, setStatusText] = useState(
-    "Загружаю список изображений..."
-  );
-  const [isLoading, setIsLoading] = useState(false);
   const { showToast } = useToastModal();
 
   const requestId = useMemo(
@@ -30,26 +26,29 @@ const TelegramClipboardCopyPage: React.FC = () => {
     [searchParameters]
   );
 
-  const loadFiles = useCallback(async () => {
-    let status = "ID не указан в параметре запроса";
+  const previousItemsReference = useRef<ClipboardImageItem[]>([]);
 
-    if (!requestId) {
-      setItems([]);
-      setStatusText(status);
-      return;
-    }
+  const {
+    data: loaded,
+    loading: isLoading,
+    error: loadError,
+    retry: reload,
+  } = useAsyncResource<{ items: ClipboardImageItem[]; status: string }>(
+    async signal => {
+      let status = "ID не указан в параметре запроса";
 
-    setIsLoading(true);
+      if (!requestId) {
+        return { items: [], status };
+      }
 
-    try {
-      // Через сгенерированный клиент, а не сырой `fetch`: конверт
-      // `{ success, result, errorMessage }` разворачивает транспорт один раз для
-      // всех вызовов. Напрямую страница читала `operation.data`, которого на
-      // проводе нет, и показывала «Не удалось получить файлы» при живом сервисе,
-      // отдающем ссылки.
       const response = await telegramClipboardCopy.telegramClipboardCopyDetail(
         encodeURIComponent(requestId)
       );
+
+      if (signal.aborted) {
+        return { items: [], status };
+      }
+
       const read = readClipboardUrls(response.data);
 
       if (read.ok) {
@@ -66,30 +65,40 @@ const TelegramClipboardCopyPage: React.FC = () => {
           })
         );
 
-        setItems(previousItems => {
-          previousItems.forEach(item => URL.revokeObjectURL(item.previewUrl));
-          return blobs;
-        });
+        if (signal.aborted) {
+          blobs.forEach(item => URL.revokeObjectURL(item.previewUrl));
+          return { items: [], status };
+        }
+
         status = `Получено файлов: ${blobs.length}`;
-      } else {
-        setItems(previousItems => {
-          previousItems.forEach(item => URL.revokeObjectURL(item.previewUrl));
-          return [];
-        });
-        status = read.message;
+        return { items: blobs, status };
       }
-    } catch (error) {
-      setItems(previousItems => {
-        previousItems.forEach(item => URL.revokeObjectURL(item.previewUrl));
-        return [];
-      });
-      status =
-        error instanceof Error ? error.message : "Ошибка загрузки файлов";
+
+      status = read.message;
+      return { items: [], status };
+    },
+    [requestId, telegramClipboardCopy]
+  );
+
+  const items = loaded?.items ?? [];
+
+  useEffect(() => {
+    const nextItems = loaded?.items ?? [];
+    const previousItems = previousItemsReference.current;
+    previousItemsReference.current = nextItems;
+
+    if (previousItems === nextItems) {
+      return;
     }
 
-    setStatusText(status);
-    setIsLoading(false);
-  }, [requestId]);
+    for (const item of previousItems) {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+  }, [loaded]);
+
+  const statusText = loadError
+    ? loadError.message
+    : (loaded?.status ?? "Загружаю список изображений...");
 
   const copyAllImages = useCallback(async () => {
     if (items.length === 0) {
@@ -175,15 +184,14 @@ const TelegramClipboardCopyPage: React.FC = () => {
     }
   }, [items, showToast]);
 
-  useEffect(() => {
-    loadFiles();
-  }, [loadFiles]);
-
   useEffect(
     () => () => {
-      items.forEach(item => URL.revokeObjectURL(item.previewUrl));
+      previousItemsReference.current.forEach(item =>
+        URL.revokeObjectURL(item.previewUrl)
+      );
+      previousItemsReference.current = [];
     },
-    [items]
+    []
   );
 
   return (
@@ -211,31 +219,39 @@ const TelegramClipboardCopyPage: React.FC = () => {
             >
               Скопировать ссылки
             </Button>
-            <Button onClick={loadFiles} disabled={isLoading}>
+            <Button onClick={() => void reload()} disabled={isLoading}>
               Обновить
             </Button>
           </div>
 
-          <div className={styles.status}>{statusText}</div>
-
-          {items.length > 0 ? (
-            <div className={styles.grid}>
-              {items.map(item => (
-                <figure key={item.sourceUrl} className={styles.card}>
-                  <img
-                    src={item.previewUrl}
-                    alt={item.sourceUrl}
-                    className={styles.image}
-                    loading="lazy"
-                  />
-                  <figcaption className={styles.caption}>
-                    {item.sourceUrl}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+          {isLoading ? (
+            <StateBlock.Loading />
+          ) : loadError ? (
+            <StateBlock.Error
+              title="Не удалось загрузить файлы"
+              subTitle={loadError.message}
+            />
+          ) : items.length === 0 ? (
+            <StateBlock.Empty description="Изображения не найдены." />
           ) : (
-            <div className={styles.empty}>Изображения не найдены.</div>
+            <>
+              <div className={styles.status}>{statusText}</div>
+              <div className={styles.grid}>
+                {items.map(item => (
+                  <figure key={item.sourceUrl} className={styles.card}>
+                    <img
+                      src={item.previewUrl}
+                      alt={item.sourceUrl}
+                      className={styles.image}
+                      loading="lazy"
+                    />
+                    <figcaption className={styles.caption}>
+                      {item.sourceUrl}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </>
           )}
         </section>
       </div>

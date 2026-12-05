@@ -1,5 +1,4 @@
-import { useEffect } from "react";
-
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import EnvironmentVariableDeleteModal from "./components/EnvironmentVariableDeleteModal";
@@ -16,12 +15,13 @@ const EnvironmentVariablesPage: React.FC = () => {
   const loadVariables = useEnvironmentVariablesStore(
     state => state.loadVariables
   );
-  useEffect(() => {
-    void loadVariables({ showToast: false }).then(result => {
-      if (result && !result.success) {
-        showToast(result);
-      }
-    });
+
+  useAsyncResource(async () => {
+    const result = await loadVariables({ showToast: false });
+    if (result && !result.success) {
+      showToast(result);
+    }
+    return result;
   }, [loadVariables, showToast]);
 
   return (

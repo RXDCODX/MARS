@@ -1,6 +1,8 @@
-import { Button, Input, Spin } from "antd";
+import { Button, Input } from "antd";
 import { ArrowUpDown, Edit3, Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
+
+import { StateBlock } from "@/components/ui";
 
 import { useWaifuRollStore } from "../store/useWaifuRollStore";
 import styles from "../WaifuRollPage.module.scss";
@@ -44,8 +46,8 @@ const WaifuList: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className={styles.loadingBox}>
-        <Spin data-testid="loading-spinner" />
+      <div className={styles.loadingBox} data-testid="loading-spinner">
+        <StateBlock.Loading description="Загрузка вайфу..." />
       </div>
     );
   }
@@ -71,9 +73,10 @@ const WaifuList: React.FC = () => {
       </div>
 
       {filteredWaifus.length === 0 ? (
-        <div className={styles.emptyState} data-testid="empty-state">
-          Вайфу не найдены
-        </div>
+        <StateBlock.Empty
+          description="Вайфу не найдены"
+          data-testid="empty-state"
+        />
       ) : (
         <div className={styles.cardGrid}>
           {filteredWaifus.map(waifu => {
@@ -155,4 +158,4 @@ const WaifuList: React.FC = () => {
   );
 };
 
-export default WaifuList;
+export default memo(WaifuList);
