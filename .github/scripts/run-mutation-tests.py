@@ -432,7 +432,7 @@ async def main() -> int:
 
     results = [result for group in worker_results for result in group]
     succeeded = sum(result.exit_code == 0 for result in results)
-    failed = len(TARGETS) - succeeded
+    failed = len(results) - succeeded
     print(
         f"Stryker targets finished: {succeeded} succeeded, {failed} failed.",
         flush=True,
