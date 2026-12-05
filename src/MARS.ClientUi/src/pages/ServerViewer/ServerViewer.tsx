@@ -15,21 +15,22 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  Alert,
   Badge,
   Button,
   Drawer,
   Input,
   Progress,
   Space,
-  Spin,
   Switch,
-  Table,
   Tooltip,
 } from "antd";
-import { useEffect, useMemo } from "react";
+import type { ColumnsType } from "antd/es/table";
+import { memo, useCallback, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { DataTable, StateBlock } from "@/components/ui";
+import { useAsyncResource } from "@/shared/hooks";
+import type { ServiceInfo } from "@/shared/stores/serviceStore";
 import { useServiceStore } from "@/shared/stores/serviceStore";
 
 import LogViewer from "./LogViewer";
@@ -52,6 +53,46 @@ const statusOrder = [
   "Error",
   "Unknown",
 ];
+
+const statusIcon = (status: string) => {
+  switch (status) {
+    case "Running": {
+      return faCheckCircle;
+    }
+    case "Error": {
+      return faExclamationTriangle;
+    }
+    case "Stopped": {
+      return faTimesCircle;
+    }
+    case "Starting": {
+      return faClock;
+    }
+    case "Stopping": {
+      return faBolt;
+    }
+    default: {
+      return faEyeSlash;
+    }
+  }
+};
+
+const StatusBadge = memo(({ status }: { status: string }) => (
+  <Badge
+    color={statusColors[status] ?? "#6c757d"}
+    style={{ borderRadius: 16, padding: "2px 10px" }}
+    text={
+      <>
+        <FontAwesomeIcon icon={statusIcon(status)} aria-hidden="true" />{" "}
+        {status}
+      </>
+    }
+  />
+));
+StatusBadge.displayName = "StatusBadge";
+
+const formatDate = (value?: string) =>
+  value ? new Date(value).toLocaleString() : "-";
 
 function ServerViewerUI() {
   const {
@@ -82,191 +123,169 @@ function ServerViewerUI() {
 
   const navigate = useNavigate();
 
+  const { loading: initialLoading, retry } = useAsyncResource(
+    async () => fetchServices(),
+    [fetchServices]
+  );
+
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    let progressInt: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    let progressInterval: ReturnType<typeof setInterval> | undefined;
     if (autoRefresh) {
       interval = setInterval(fetchServices, 5000);
-      let p = 0;
-      progressInt = setInterval(() => {
-        p = (p + 20) % 100;
-        setProgress(p);
+      let percentage = 0;
+      progressInterval = setInterval(() => {
+        percentage = (percentage + 20) % 100;
+        setProgress(percentage);
       }, 1000);
     }
     return () => {
       if (interval) clearInterval(interval);
-      if (progressInt) clearInterval(progressInt);
+      if (progressInterval) clearInterval(progressInterval);
       setProgress(0);
     };
   }, [autoRefresh, fetchServices, setProgress]);
 
-  useEffect(() => {
-    fetchServices();
-  }, [fetchServices]);
+  const filteredServices = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return services.filter(
+      service =>
+        (!statusFilter || service.status === statusFilter) &&
+        (!query ||
+          service.displayName.toLowerCase().includes(query) ||
+          service.name.toLowerCase().includes(query))
+    );
+  }, [services, statusFilter, search]);
 
-  const filteredServices = useMemo(
-    () =>
-      services.filter(
-        s =>
-          (!statusFilter || s.status === statusFilter) &&
-          (!search ||
-            s.displayName.toLowerCase().includes(search.toLowerCase()) ||
-            s.name.toLowerCase().includes(search.toLowerCase()))
-      ),
-    [services, statusFilter, search]
+  const openDetails = useCallback(
+    (name: string) => {
+      setSelectedService(name);
+      navigate(`/services/details?name=${encodeURIComponent(name)}`);
+    },
+    [navigate, setSelectedService]
   );
 
-  const columns = [
-    {
-      title: "Имя",
-      key: "name",
-      render: (_: unknown, record: (typeof services)[0]) => (
-        <Button
-          type="link"
-          style={{ padding: 0, fontWeight: 500 }}
-          onClick={() => {
-            setSelectedService(record.name);
-            navigate(
-              `/services/details?name=${encodeURIComponent(record.name)}`
-            );
-          }}
-        >
-          {record.displayName || record.name}
-        </Button>
-      ),
-    },
-    {
-      title: "Описание",
-      dataIndex: "description",
-      key: "description",
-    },
-    {
-      title: "Статус",
-      key: "status",
-      render: (_: unknown, record: (typeof services)[0]) => (
-        <Badge
-          color={statusColors[record.status] || "#6c757d"}
-          style={{ borderRadius: 16, padding: "2px 10px" }}
-        >
-          <FontAwesomeIcon
-            icon={
-              record.status === "Running"
-                ? faCheckCircle
-                : record.status === "Error"
-                  ? faExclamationTriangle
-                  : record.status === "Stopped"
-                    ? faTimesCircle
-                    : record.status === "Starting"
-                      ? faClock
-                      : record.status === "Stopping"
-                        ? faBolt
-                        : faEyeSlash
-            }
-          />{" "}
-          {record.status}
-        </Badge>
-      ),
-    },
-    {
-      title: "Время старта",
-      key: "startTime",
-      render: (_: unknown, record: (typeof services)[0]) =>
-        record.startTime ? new Date(record.startTime).toLocaleString() : "-",
-    },
-    {
-      title: "Последняя активность",
-      key: "lastActivity",
-      render: (_: unknown, record: (typeof services)[0]) =>
-        record.lastActivity
-          ? new Date(record.lastActivity).toLocaleString()
-          : "-",
-    },
-    {
-      title: "Включен",
-      key: "isEnabled",
-      render: (_: unknown, record: (typeof services)[0]) => (
-        <Tooltip
-          title={record.isEnabled ? "Отключить сервис" : "Включить сервис"}
-        >
-          <Switch
-            checked={record.isEnabled}
-            onChange={() => handleAction(record.name, "toggle")}
-            disabled={actionLoading === record.name + "toggle"}
-          />
-        </Tooltip>
-      ),
-    },
-    {
-      title: "Действия",
-      key: "actions",
-      render: (_: unknown, record: (typeof services)[0]) => (
-        <Space>
-          <Tooltip title="Старт">
-            <Button
-              size="small"
-              type="primary"
-              ghost
-              disabled={actionLoading === record.name + "start"}
-              onClick={() => handleAction(record.name, "start")}
-            >
-              <FontAwesomeIcon icon={faPlay} />
-            </Button>
+  const columns = useMemo<ColumnsType<ServiceInfo>>(
+    () => [
+      {
+        title: "Имя",
+        key: "name",
+        render: (_value, record) => (
+          <Button
+            type="link"
+            className="p-0! font-medium"
+            onClick={() => openDetails(record.name)}
+            aria-label={`Открыть сервис ${record.displayName || record.name}`}
+          >
+            {record.displayName || record.name}
+          </Button>
+        ),
+      },
+      {
+        title: "Описание",
+        dataIndex: "description",
+        key: "description",
+      },
+      {
+        title: "Статус",
+        key: "status",
+        render: (_value, record) => <StatusBadge status={record.status} />,
+      },
+      {
+        title: "Время старта",
+        key: "startTime",
+        render: (_value, record) => formatDate(record.startTime),
+      },
+      {
+        title: "Последняя активность",
+        key: "lastActivity",
+        render: (_value, record) => formatDate(record.lastActivity),
+      },
+      {
+        title: "Включен",
+        key: "isEnabled",
+        render: (_value, record) => (
+          <Tooltip
+            title={record.isEnabled ? "Отключить сервис" : "Включить сервис"}
+          >
+            <Switch
+              checked={record.isEnabled}
+              onChange={() => handleAction(record.name, "toggle")}
+              disabled={actionLoading === `${record.name}toggle`}
+              aria-label={`${record.isEnabled ? "Отключить" : "Включить"} сервис ${record.name}`}
+            />
           </Tooltip>
-          <Tooltip title="Стоп">
-            <Button
-              size="small"
-              danger
-              ghost
-              disabled={actionLoading === record.name + "stop"}
-              onClick={() => handleAction(record.name, "stop")}
-            >
-              <FontAwesomeIcon icon={faStop} />
-            </Button>
-          </Tooltip>
-          <Tooltip title="Рестарт">
-            <Button
-              size="small"
-              type="default"
-              disabled={actionLoading === record.name + "restart"}
-              onClick={() => handleAction(record.name, "restart")}
-              style={{ borderColor: "#faad14", color: "#faad14" }}
-            >
-              <FontAwesomeIcon icon={faRedo} />
-            </Button>
-          </Tooltip>
-        </Space>
-      ),
-    },
-    {
-      title: "Логи",
-      key: "logs",
-      render: (_: unknown, record: (typeof services)[0]) => (
-        <Button
-          size="small"
-          type="primary"
-          ghost
-          onClick={() => handleShowLogs(record.name)}
-        >
-          <FontAwesomeIcon icon={faList} />
-        </Button>
-      ),
-    },
-  ];
+        ),
+      },
+      {
+        title: "Действия",
+        key: "actions",
+        render: (_value, record) => (
+          <Space>
+            <Tooltip title="Старт">
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                disabled={actionLoading === `${record.name}start`}
+                onClick={() => handleAction(record.name, "start")}
+                aria-label={`Запустить сервис ${record.name}`}
+              >
+                <FontAwesomeIcon icon={faPlay} aria-hidden="true" />
+              </Button>
+            </Tooltip>
+            <Tooltip title="Стоп">
+              <Button
+                size="small"
+                danger
+                ghost
+                disabled={actionLoading === `${record.name}stop`}
+                onClick={() => handleAction(record.name, "stop")}
+                aria-label={`Остановить сервис ${record.name}`}
+              >
+                <FontAwesomeIcon icon={faStop} aria-hidden="true" />
+              </Button>
+            </Tooltip>
+            <Tooltip title="Рестарт">
+              <Button
+                size="small"
+                disabled={actionLoading === `${record.name}restart`}
+                onClick={() => handleAction(record.name, "restart")}
+                className="border-amber-400! text-amber-500!"
+                aria-label={`Перезапустить сервис ${record.name}`}
+              >
+                <FontAwesomeIcon icon={faRedo} aria-hidden="true" />
+              </Button>
+            </Tooltip>
+          </Space>
+        ),
+      },
+      {
+        title: "Логи",
+        key: "logs",
+        render: (_value, record) => (
+          <Button
+            size="small"
+            type="primary"
+            ghost
+            onClick={() => handleShowLogs(record.name)}
+            aria-label={`Показать логи сервиса ${record.name}`}
+          >
+            <FontAwesomeIcon icon={faList} aria-hidden="true" />
+          </Button>
+        ),
+      },
+    ],
+    [actionLoading, handleAction, handleShowLogs, openDetails]
+  );
 
   return (
-    <div style={{ padding: "16px 0", position: "relative" }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 12,
-        }}
-      >
-        <h2 style={{ marginBottom: 0 }}>
-          <FontAwesomeIcon icon={faList} /> Service Manager
+    <div className="relative px-0 py-4">
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="mb-0 flex items-center gap-2 text-xl font-semibold">
+          <FontAwesomeIcon icon={faList} aria-hidden="true" /> Service Manager
         </h2>
-        <Space>
+        <Space wrap>
           <Button
             type={autoRefresh ? "primary" : "default"}
             onClick={() => setAutoRefresh(!autoRefresh)}
@@ -275,103 +294,105 @@ function ServerViewerUI() {
                 ? "Автообновление включено"
                 : "Включить автообновление"
             }
-            style={
-              autoRefresh
-                ? { background: "#52c41a", borderColor: "#52c41a" }
-                : undefined
-            }
+            className={autoRefresh ? "bg-green-500! border-green-500!" : ""}
+            aria-pressed={autoRefresh}
           >
-            <FontAwesomeIcon icon={faSyncAlt} spin={autoRefresh} />
+            <FontAwesomeIcon icon={faSyncAlt} spin={autoRefresh} aria-hidden />
             {autoRefresh ? " Автообновление" : " Вручную"}
           </Button>
           <Button
             type="primary"
-            onClick={fetchServices}
+            onClick={() => void fetchServices()}
             title="Обновить сейчас"
+            aria-label="Обновить список сервисов"
           >
-            <FontAwesomeIcon icon={faRefresh} /> Обновить
+            <FontAwesomeIcon icon={faRefresh} aria-hidden="true" /> Обновить
           </Button>
         </Space>
-      </div>
-      <div
-        style={{
-          display: "flex",
-          gap: 12,
-          marginBottom: 12,
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
+      </header>
+
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <Input
-          prefix={<FontAwesomeIcon icon={faSearch} />}
+          prefix={<FontAwesomeIcon icon={faSearch} aria-hidden="true" />}
           placeholder="Поиск по имени..."
           value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{ maxWidth: 300 }}
+          onChange={event => setSearch(event.target.value)}
+          className="max-w-[300px]"
+          allowClear
+          aria-label="Поиск сервисов по имени"
         />
-        <Space.Compact>
+        <div
+          className="flex flex-wrap gap-1"
+          role="group"
+          aria-label="Фильтр по статусу"
+        >
           <Button
             size="small"
             type={statusFilter === "" ? "primary" : "default"}
             onClick={() => setStatusFilter("")}
+            aria-pressed={statusFilter === ""}
           >
             Все
           </Button>
-          {statusOrder.map(st => (
+          {statusOrder.map(status => (
             <Button
-              key={st}
+              key={status}
               size="small"
-              type={statusFilter === st ? "primary" : "default"}
-              onClick={() => setStatusFilter(st)}
-              style={{ minWidth: 90, textTransform: "none" }}
+              type={statusFilter === status ? "primary" : "default"}
+              onClick={() => setStatusFilter(status)}
+              className="min-w-[90px] normal-case"
+              aria-pressed={statusFilter === status}
             >
-              {st}
+              {status}
             </Button>
           ))}
-        </Space.Compact>
+        </div>
       </div>
-      {error && <Alert type="error" message={error} />}
+
+      {error && (
+        <div className="mb-3">
+          <StateBlock.Error
+            title="Ошибка загрузки сервисов"
+            subTitle={error}
+            extra={
+              <Space>
+                <Button onClick={retry}>Повторить</Button>
+                <Button type="primary" onClick={() => void fetchServices()}>
+                  Обновить
+                </Button>
+              </Space>
+            }
+          />
+        </div>
+      )}
+
       {autoRefresh && (
         <Progress
           percent={progress}
           showInfo={false}
           strokeWidth={3}
-          style={{ marginBottom: 8 }}
+          className="mb-2"
         />
       )}
-      <div style={{ maxHeight: "70vh", overflowY: "auto" }}>
-        <Table
+
+      <div className="max-h-[70vh] overflow-y-auto">
+        <DataTable<ServiceInfo>
           columns={columns}
           dataSource={filteredServices}
           rowKey="name"
           size="small"
           bordered
           pagination={false}
-          style={{
-            background: "#fff",
-            boxShadow:
-              "0 1px 2px 0 rgba(0,0,0,0.03), 0 1px 6px -1px rgba(0,0,0,0.02), 0 2px 4px 0 rgba(0,0,0,0.02)",
-          }}
+          loading={loading || initialLoading}
+          emptyText={
+            search || statusFilter
+              ? "Нет сервисов, подходящих под фильтр"
+              : "Список сервисов пуст"
+          }
+          aria-label="Список сервисов"
         />
-        {loading && (
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              right: 0,
-              bottom: 0,
-              background: "rgba(255,255,255,0.6)",
-              zIndex: 10,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Spin size="large" />
-          </div>
-        )}
       </div>
+
       <Drawer
         open={!!selectedService}
         onClose={clearSelectedService}

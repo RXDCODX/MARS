@@ -1,19 +1,8 @@
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Flex,
-  Input,
-  Modal,
-  Space,
-  Spin,
-  Table,
-  Tooltip,
-} from "antd";
-import { Check, Hash } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Badge, Button, Card, Input, Space, Tooltip } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { useCallback, useMemo, useState } from "react";
 
+import { DataTable, StateBlock } from "@/components/ui";
 import type {
   DiscordChannelOptionDto,
   TelegramChannelOptionDto,
@@ -22,13 +11,28 @@ import type {
   TelegramDiscordChannelStateDto,
 } from "@/shared/api";
 import { TelegramDiscordBridge } from "@/shared/api/http-clients/TelegramDiscordBridge";
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
-import styles from "./TelegramDiscordBridgePage.module.scss";
+import {
+  BindingFormModal,
+  type ChannelPickerItem,
+  ChannelPickerModal,
+} from "./components";
 
 interface BindingFormState {
   telegramChannelId: string;
   discordChannelId: string;
+}
+
+interface BridgeSnapshot {
+  bindings: TelegramDiscordBindingDto[];
+  states: TelegramDiscordChannelStateDto[];
+}
+
+interface ChannelOptionsSnapshot {
+  telegram: TelegramChannelOptionDto[];
+  discord: DiscordChannelOptionDto[];
 }
 
 const defaultForm: BindingFormState = {
@@ -36,42 +40,123 @@ const defaultForm: BindingFormState = {
   discordChannelId: "",
 };
 
+const selectId = (id: string) => (previous: BindingFormState) => ({
+  ...previous,
+  telegramChannelId: id,
+});
+
 const TelegramDiscordBridgePage: React.FC = () => {
   const { showToast } = useToastModal();
   const api = useMemo(() => new TelegramDiscordBridge(), []);
 
-  const [bindings, setBindings] = useState<TelegramDiscordBindingDto[]>([]);
-  const [states, setStates] = useState<TelegramDiscordChannelStateDto[]>([]);
-  const [telegramChannels, setTelegramChannels] = useState<
-    TelegramChannelOptionDto[]
-  >([]);
-  const [discordChannels, setDiscordChannels] = useState<
-    DiscordChannelOptionDto[]
-  >([]);
   const [form, setForm] = useState<BindingFormState>({ ...defaultForm });
-  const [loading, setLoading] = useState(true);
-  const [loadingChannelOptions, setLoadingChannelOptions] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [showCreateModal, setShowCreateModal] = useState(false);
   const [filter, setFilter] = useState("");
   const [statesFilter, setStatesFilter] = useState("");
-  const [processingIds, setProcessingIds] = useState<Record<string, boolean>>(
-    {}
+  const [processingIds, setProcessingIds] = useState<ReadonlySet<string>>(
+    new Set()
   );
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [showTelegramPicker, setShowTelegramPicker] = useState(false);
   const [showDiscordPicker, setShowDiscordPicker] = useState(false);
   const [telegramSearch, setTelegramSearch] = useState("");
   const [discordSearch, setDiscordSearch] = useState("");
 
+  const {
+    data,
+    loading,
+    error: loadError,
+    retry: reloadBridge,
+  } = useAsyncResource<BridgeSnapshot>(
+    async signal => {
+      try {
+        const [bindingsResult, statesResult] = await Promise.all([
+          api.telegramDiscordBridgeBindingsList({ signal }),
+          api.telegramDiscordBridgeStatesList({ signal }),
+        ]);
+
+        return {
+          bindings: Array.isArray(bindingsResult.data.data)
+            ? bindingsResult.data.data
+            : [],
+          states: Array.isArray(statesResult.data.data)
+            ? statesResult.data.data
+            : [],
+        };
+      } catch (error_) {
+        if (!signal.aborted) {
+          showToast({
+            success: false,
+            message:
+              error_ instanceof Error
+                ? error_.message
+                : "Не удалось загрузить данные моста Telegram ↔ Discord",
+          });
+        }
+        throw error_;
+      }
+    },
+    [api, showToast]
+  );
+
+  const {
+    data: channelOptions,
+    loading: loadingChannelOptions,
+    error: channelOptionsError,
+    retry: reloadChannelOptions,
+  } = useAsyncResource<ChannelOptionsSnapshot>(
+    async signal => {
+      try {
+        const [telegramChannelsResult, discordChannelsResult] =
+          await Promise.all([
+            api.telegramDiscordBridgeTelegramChannelsList({ signal }),
+            api.telegramDiscordBridgeDiscordChannelsList({ signal }),
+          ]);
+
+        return {
+          telegram: Array.isArray(telegramChannelsResult.data.data)
+            ? telegramChannelsResult.data.data
+            : [],
+          discord: Array.isArray(discordChannelsResult.data.data)
+            ? discordChannelsResult.data.data
+            : [],
+        };
+      } catch (error_) {
+        if (!signal.aborted) {
+          showToast({
+            success: false,
+            message:
+              error_ instanceof Error
+                ? error_.message
+                : "Не удалось загрузить списки каналов",
+          });
+        }
+        throw error_;
+      }
+    },
+    [api, showToast]
+  );
+
+  const bindings = useMemo(() => data?.bindings ?? [], [data]);
+  const states = useMemo(() => data?.states ?? [], [data]);
+  const telegramChannels = useMemo(
+    () => channelOptions?.telegram ?? [],
+    [channelOptions]
+  );
+  const discordChannels = useMemo(
+    () => channelOptions?.discord ?? [],
+    [channelOptions]
+  );
+
+  const channelsErrorMessage = channelOptions
+    ? undefined
+    : channelOptionsError?.message;
+
+  // Ключ приводится к строке: `TelegramChannelOptionDto.Id` — это `long` без
+  // `WriteAsString`, на проводе приходит число, а идентификаторы Discord —
+  // строки (snowflake не помещается в `Number`).
   const telegramChannelMap = useMemo(
-    // Ключ приводится к строке, потому что `TelegramChannelOptionDto.Id` — это
-    // `long` без `WriteAsString`, то есть на проводе приходит **число**. Раньше
-    // ключ клался как есть, а поиск шёл по строке, и при появлении реального
-    // списка каналов подпись выбранного канала всегда была «Неизвестный канал».
-    //
-    // Сейчас это не видно: `TelegramDiscordBridgeService` отдаёт `Ok([])` для
-    // обоих списков безусловно, то есть карта всегда пуста.
     () =>
       new Map(
         telegramChannels.map(channel => [String(channel.id), channel.title])
@@ -83,7 +168,7 @@ const TelegramDiscordBridgePage: React.FC = () => {
     () =>
       new Map(
         discordChannels.map(channel => [
-          channel.id,
+          String(channel.id),
           `${channel.guildName} / #${channel.name}`,
         ])
       ),
@@ -96,8 +181,9 @@ const TelegramDiscordBridgePage: React.FC = () => {
       return telegramChannels;
     }
     return telegramChannels.filter(
-      ch =>
-        ch.title.toLowerCase().includes(query) || String(ch.id).includes(query)
+      channel =>
+        channel.title.toLowerCase().includes(query) ||
+        String(channel.id).includes(query)
     );
   }, [telegramChannels, telegramSearch]);
 
@@ -107,33 +193,43 @@ const TelegramDiscordBridgePage: React.FC = () => {
       return discordChannels;
     }
     return discordChannels.filter(
-      ch =>
-        ch.name.toLowerCase().includes(query) ||
-        ch.guildName.toLowerCase().includes(query) ||
-        String(ch.id).includes(query)
+      channel =>
+        channel.name.toLowerCase().includes(query) ||
+        channel.guildName.toLowerCase().includes(query) ||
+        String(channel.id).includes(query)
     );
   }, [discordChannels, discordSearch]);
 
-  const selectedTelegramName = useMemo(() => {
-    if (!form.telegramChannelId) {
-      return "";
-    }
-    // Приводится к строке, потому что ключи карт — строки.
-    //
-    // Discord-идентификаторы сервер отдаёт строками (`WriteAsString`, и это верно:
-    // snowflake не помещается в `Number`), поэтому поиск по строке корректен.
-    // Telegram-идентификаторы, наоборот, приходят числами, и карта приводит
-    // ключ к строке при построении — обе стороны сходятся здесь.
-    const id = String(form.telegramChannelId);
-    return telegramChannelMap.get(id) ?? "";
-  }, [form.telegramChannelId, telegramChannelMap]);
+  const telegramPickerItems = useMemo<ChannelPickerItem[]>(
+    () =>
+      filteredTelegramChannels.map(channel => ({
+        id: String(channel.id),
+        title: channel.title,
+        meta: `ID: ${channel.id}`,
+      })),
+    [filteredTelegramChannels]
+  );
 
-  const selectedDiscordName = useMemo(() => {
-    if (!form.discordChannelId) {
-      return "";
-    }
-    return discordChannelMap.get(String(form.discordChannelId)) ?? "";
-  }, [form.discordChannelId, discordChannelMap]);
+  const discordPickerItems = useMemo<ChannelPickerItem[]>(
+    () =>
+      filteredDiscordPickerChannels.map(channel => ({
+        id: String(channel.id),
+        title: channel.guildName,
+        subtitle: channel.name,
+        meta: `ID: ${channel.id}`,
+      })),
+    [filteredDiscordPickerChannels]
+  );
+
+  const selectedTelegramName = useMemo(
+    () => telegramChannelMap.get(form.telegramChannelId) ?? "",
+    [form.telegramChannelId, telegramChannelMap]
+  );
+
+  const selectedDiscordName = useMemo(
+    () => discordChannelMap.get(form.discordChannelId) ?? "",
+    [form.discordChannelId, discordChannelMap]
+  );
 
   const filteredBindings = useMemo(() => {
     const query = filter.trim().toLowerCase();
@@ -171,95 +267,57 @@ const TelegramDiscordBridgePage: React.FC = () => {
     );
   }, [states, statesFilter]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const [bindingsResult, statesResult] = await Promise.all([
-        api.telegramDiscordBridgeBindingsList(),
-        api.telegramDiscordBridgeStatesList(),
-      ]);
-
-      setBindings(
-        Array.isArray(bindingsResult.data.data) ? bindingsResult.data.data : []
-      );
-      setStates(
-        Array.isArray(statesResult.data.data) ? statesResult.data.data : []
-      );
-    } catch (error_) {
-      const message =
-        error_ instanceof Error
-          ? error_.message
-          : "Не удалось загрузить данные моста Telegram ↔ Discord";
-      setError(message);
-      showToast({ success: false, message });
-    } finally {
-      setLoading(false);
+  const ensureChannelOptions = useCallback(() => {
+    if (!channelOptions && !loadingChannelOptions) {
+      reloadChannelOptions();
     }
-  }, [api, showToast]);
+  }, [channelOptions, loadingChannelOptions, reloadChannelOptions]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const setProcessing = useCallback((id: string, isProcessing: boolean) => {
+    setProcessingIds(previous => {
+      const next = new Set(previous);
+      if (isProcessing) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  }, []);
 
-  const loadChannelOptions = useCallback(async () => {
-    setLoadingChannelOptions(true);
+  const openCreateModal = useCallback(() => {
+    setActionError("");
+    setShowCreateModal(true);
+    ensureChannelOptions();
+  }, [ensureChannelOptions]);
 
-    try {
-      const [telegramChannelsResult, discordChannelsResult] = await Promise.all(
-        [
-          api.telegramDiscordBridgeTelegramChannelsList(),
-          api.telegramDiscordBridgeDiscordChannelsList(),
-        ]
-      );
+  const openTelegramPicker = useCallback(() => {
+    setTelegramSearch("");
+    setShowTelegramPicker(true);
+    ensureChannelOptions();
+  }, [ensureChannelOptions]);
 
-      setTelegramChannels(
-        Array.isArray(telegramChannelsResult.data.data)
-          ? telegramChannelsResult.data.data
-          : []
-      );
-      setDiscordChannels(
-        Array.isArray(discordChannelsResult.data.data)
-          ? discordChannelsResult.data.data
-          : []
-      );
-    } catch (error_) {
-      const message =
-        error_ instanceof Error
-          ? error_.message
-          : "Не удалось загрузить списки каналов";
-      setError(message);
-      showToast({ success: false, message });
-    } finally {
-      setLoadingChannelOptions(false);
-    }
-  }, [api, showToast]);
+  const openDiscordPicker = useCallback(() => {
+    setDiscordSearch("");
+    setShowDiscordPicker(true);
+    ensureChannelOptions();
+  }, [ensureChannelOptions]);
 
-  useEffect(() => {
-    if (
-      showCreateModal &&
-      telegramChannels.length === 0 &&
-      discordChannels.length === 0
-    ) {
-      loadChannelOptions();
-    }
-  }, [
-    showCreateModal,
-    loadChannelOptions,
-    telegramChannels.length,
-    discordChannels.length,
-  ]);
+  const handleSelectTelegram = useCallback((id: string) => {
+    setForm(selectId(id));
+    setShowTelegramPicker(false);
+  }, []);
 
-  useEffect(() => {
-    loadChannelOptions();
-  }, [loadChannelOptions]);
+  const handleSelectDiscord = useCallback((id: string) => {
+    setForm(previous => ({ ...previous, discordChannelId: id }));
+    setShowDiscordPicker(false);
+  }, []);
 
   const handleCreateBinding = useCallback(
     async (event: React.FormEvent) => {
       event.preventDefault();
       setCreating(true);
-      setError("");
+      setActionError("");
 
       const telegramChannelId = Number(form.telegramChannelId);
       const discordChannelId = form.discordChannelId;
@@ -268,37 +326,38 @@ const TelegramDiscordBridgePage: React.FC = () => {
         discordChannelId.length > 0 &&
         telegramChannelId !== 0;
 
-      if (isValidIds) {
-        const payload: TelegramDiscordBindingCreateRequest = {
-          telegramChannelId,
-          discordChannelId,
-        };
-
-        try {
-          const result = await api.telegramDiscordBridgeBindingsCreate(payload);
-          showToast(result.data);
-          setForm({ ...defaultForm });
-          setShowCreateModal(false);
-          await loadData();
-        } catch (error_) {
-          const message =
-            error_ instanceof Error
-              ? error_.message
-              : "Не удалось создать привязку";
-          setError(message);
-          showToast({ success: false, message });
-        } finally {
-          setCreating(false);
-        }
-      } else {
+      if (!isValidIds) {
         const message =
           "Не удалось создать привязку: выберите корректные Telegram и Discord каналы";
-        setError(message);
+        setActionError(message);
         showToast({ success: false, message });
+        setCreating(false);
+        return;
+      }
+
+      const payload: TelegramDiscordBindingCreateRequest = {
+        telegramChannelId,
+        discordChannelId,
+      };
+
+      try {
+        const result = await api.telegramDiscordBridgeBindingsCreate(payload);
+        showToast(result.data);
+        setForm({ ...defaultForm });
+        setShowCreateModal(false);
+        reloadBridge();
+      } catch (error_) {
+        const message =
+          error_ instanceof Error
+            ? error_.message
+            : "Не удалось создать привязку";
+        setActionError(message);
+        showToast({ success: false, message });
+      } finally {
         setCreating(false);
       }
     },
-    [api, form, showToast, loadData]
+    [api, form, reloadBridge, showToast]
   );
 
   const handleDelete = useCallback(
@@ -307,23 +366,23 @@ const TelegramDiscordBridgePage: React.FC = () => {
         return;
       }
 
-      setProcessingIds(previous => ({ ...previous, [id]: true }));
+      setProcessing(id, true);
       try {
         const result = await api.telegramDiscordBridgeBindingsDelete(id);
         showToast(result.data);
-        await loadData();
+        reloadBridge();
       } catch (error_) {
         const message =
           error_ instanceof Error
             ? error_.message
             : "Не удалось удалить привязку";
-        setError(message);
+        setActionError(message);
         showToast({ success: false, message });
       } finally {
-        setProcessingIds(previous => ({ ...previous, [id]: false }));
+        setProcessing(id, false);
       }
     },
-    [api, loadData, showToast]
+    [api, reloadBridge, setProcessing, showToast]
   );
 
   const handleToggleEnabled = useCallback(
@@ -332,474 +391,294 @@ const TelegramDiscordBridgePage: React.FC = () => {
         return;
       }
 
-      setProcessingIds(previous => ({ ...previous, [binding.id]: true }));
+      setProcessing(binding.id, true);
       try {
         const result = await api.telegramDiscordBridgeBindingsEnabledUpdate(
           binding.id,
-          {
-            isEnabled: !binding.isEnabled,
-          }
+          { isEnabled: !binding.isEnabled }
         );
         showToast(result.data);
-        await loadData();
+        reloadBridge();
       } catch (error_) {
         const message =
           error_ instanceof Error
             ? error_.message
             : "Не удалось обновить статус привязки";
-        setError(message);
+        setActionError(message);
         showToast({ success: false, message });
       } finally {
-        setProcessingIds(previous => ({ ...previous, [binding.id!]: false }));
+        setProcessing(binding.id, false);
       }
     },
-    [api, loadData, showToast]
+    [api, reloadBridge, setProcessing, showToast]
   );
 
-  const bindingColumns = [
-    {
-      title: "Канал Telegram",
-      key: "telegram",
-      render: (_: unknown, record: TelegramDiscordBindingDto) => (
-        <>
-          {telegramChannelMap.get(String(record.telegramChannelId)) ??
-            "Неизвестный канал"}{" "}
-          ({record.telegramChannelId})
-        </>
-      ),
-    },
-    {
-      title: "Канал Discord",
-      key: "discord",
-      render: (_: unknown, record: TelegramDiscordBindingDto) => (
-        <>
-          {discordChannelMap.get(String(record.discordChannelId)) ??
-            "Неизвестный канал"}{" "}
-          ({record.discordChannelId})
-        </>
-      ),
-    },
-    {
-      title: "Статус",
-      key: "status",
-      render: (_: unknown, record: TelegramDiscordBindingDto) => (
-        <Badge color={record.isEnabled ? "green" : "default"}>
-          {record.isEnabled ? "Включена" : "Выключена"}
-        </Badge>
-      ),
-    },
-    {
-      title: "Ошибка",
-      key: "lastError",
-      render: (_: unknown, record: TelegramDiscordBindingDto) =>
-        record.lastError ? (
-          <Tooltip title={record.lastError}>
-            <Badge
-              color="red"
-              text={
-                record.lastError.length > 50
-                  ? `${record.lastError.slice(0, 50)}...`
-                  : record.lastError
-              }
-            />
-          </Tooltip>
-        ) : (
-          <Badge color="green" text="OK" />
+  const bindingColumns = useMemo<ColumnsType<TelegramDiscordBindingDto>>(
+    () => [
+      {
+        title: "Канал Telegram",
+        key: "telegram",
+        render: (_: unknown, record) => (
+          <>
+            {telegramChannelMap.get(String(record.telegramChannelId)) ??
+              "Неизвестный канал"}{" "}
+            ({record.telegramChannelId})
+          </>
         ),
-    },
-    {
-      title: "Обновлено",
-      dataIndex: "updatedAtUtc",
-      key: "updatedAtUtc",
-      render: (text: string) => new Date(text).toLocaleString(),
-    },
-    {
-      title: "Действия",
-      key: "actions",
-      render: (_: unknown, record: TelegramDiscordBindingDto) => {
-        const isProcessing = !!record.id && !!processingIds[record.id];
-        return (
-          <Space>
-            <Button
-              size="small"
-              type="primary"
-              ghost
-              disabled={isProcessing}
-              onClick={() => handleToggleEnabled(record)}
-            >
-              {record.isEnabled ? "Выключить" : "Включить"}
-            </Button>
-            <Button
-              size="small"
-              danger
-              ghost
-              disabled={isProcessing}
-              onClick={() => handleDelete(record.id)}
-            >
-              Удалить
-            </Button>
-          </Space>
-        );
       },
-    },
-  ];
+      {
+        title: "Канал Discord",
+        key: "discord",
+        render: (_: unknown, record) => (
+          <>
+            {discordChannelMap.get(String(record.discordChannelId)) ??
+              "Неизвестный канал"}{" "}
+            ({record.discordChannelId})
+          </>
+        ),
+      },
+      {
+        title: "Статус",
+        key: "status",
+        render: (_: unknown, record) => (
+          <Badge color={record.isEnabled ? "green" : "default"}>
+            {record.isEnabled ? "Включена" : "Выключена"}
+          </Badge>
+        ),
+      },
+      {
+        title: "Ошибка",
+        key: "lastError",
+        render: (_: unknown, record) =>
+          record.lastError ? (
+            <Tooltip title={record.lastError}>
+              <Badge
+                color="red"
+                text={
+                  record.lastError.length > 50
+                    ? `${record.lastError.slice(0, 50)}...`
+                    : record.lastError
+                }
+              />
+            </Tooltip>
+          ) : (
+            <Badge color="green" text="OK" />
+          ),
+      },
+      {
+        title: "Обновлено",
+        dataIndex: "updatedAtUtc",
+        key: "updatedAtUtc",
+        render: (text: string) => new Date(text).toLocaleString(),
+      },
+      {
+        title: "Действия",
+        key: "actions",
+        render: (_: unknown, record) => {
+          const isProcessing = !!record.id && processingIds.has(record.id);
+          return (
+            <Space>
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                disabled={isProcessing}
+                onClick={() => void handleToggleEnabled(record)}
+              >
+                {record.isEnabled ? "Выключить" : "Включить"}
+              </Button>
+              <Button
+                size="small"
+                danger
+                ghost
+                disabled={isProcessing}
+                onClick={() => void handleDelete(record.id)}
+              >
+                Удалить
+              </Button>
+            </Space>
+          );
+        },
+      },
+    ],
+    [
+      discordChannelMap,
+      handleDelete,
+      handleToggleEnabled,
+      processingIds,
+      telegramChannelMap,
+    ]
+  );
 
-  const stateColumns = [
-    {
-      title: "ID Telegram-канала",
-      dataIndex: "telegramChannelId",
-      key: "telegramChannelId",
-    },
-    {
-      title: "ID последнего обработанного сообщения",
-      dataIndex: "lastProcessedMessageId",
-      key: "lastProcessedMessageId",
-    },
-    {
-      title: "Последнее обновление",
-      dataIndex: "lastUpdatedUtc",
-      key: "lastUpdatedUtc",
-      render: (text: string) => new Date(text).toLocaleString(),
-    },
-  ];
+  const stateColumns = useMemo<ColumnsType<TelegramDiscordChannelStateDto>>(
+    () => [
+      {
+        title: "ID Telegram-канала",
+        dataIndex: "telegramChannelId",
+        key: "telegramChannelId",
+      },
+      {
+        title: "ID последнего обработанного сообщения",
+        dataIndex: "lastProcessedMessageId",
+        key: "lastProcessedMessageId",
+      },
+      {
+        title: "Последнее обновление",
+        dataIndex: "lastUpdatedUtc",
+        key: "lastUpdatedUtc",
+        render: (text: string) => new Date(text).toLocaleString(),
+      },
+    ],
+    []
+  );
+
+  const isFatalLoadError = !!loadError && !data;
 
   return (
-    <div className={styles.page}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
-        <h1>Мост Telegram ↔ Discord</h1>
-        <Space>
-          <Button
-            type="primary"
-            onClick={() => {
-              setError("");
-              setShowCreateModal(true);
-            }}
-          >
+    <div className="mx-auto min-h-screen w-full max-w-[1200px] px-6 py-8">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="m-0 text-2xl font-semibold">Мост Telegram ↔ Discord</h1>
+        <div className="flex items-center gap-2">
+          <Button type="primary" onClick={openCreateModal}>
             Создать мост
           </Button>
           <Button
             type="default"
             size="small"
-            onClick={loadData}
-            disabled={loading}
-          >
-            {loading ? (
-              <Spin size="small" />
-            ) : (
-              <i className="bi bi-arrow-clockwise" />
-            )}
-          </Button>
-        </Space>
-      </Flex>
+            onClick={reloadBridge}
+            loading={loading}
+            aria-label="Обновить данные моста"
+            icon={loading ? undefined : <i className="bi bi-arrow-clockwise" />}
+          />
+        </div>
+      </div>
 
-      {!!error && (
-        <Alert type="error" message={error} style={{ marginBottom: 12 }} />
+      {actionError && (
+        <Alert
+          type="error"
+          message={actionError}
+          closable
+          onClose={() => setActionError("")}
+          className="mb-3"
+        />
       )}
 
-      <Modal
+      <BindingFormModal
         open={showCreateModal}
-        onCancel={() => setShowCreateModal(false)}
-        title="Создать привязку"
-        footer={null}
-        centered
-      >
-        {loadingChannelOptions && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              marginBottom: 12,
-            }}
-          >
-            <Spin size="small" />
-            <span>Загрузка каналов...</span>
-          </div>
-        )}
+        creating={creating}
+        loadingChannels={loadingChannelOptions}
+        channelsError={channelsErrorMessage}
+        telegramName={selectedTelegramName}
+        discordName={selectedDiscordName}
+        onClose={() => setShowCreateModal(false)}
+        onSubmit={handleCreateBinding}
+        onOpenTelegramPicker={openTelegramPicker}
+        onOpenDiscordPicker={openDiscordPicker}
+      />
 
-        <form onSubmit={handleCreateBinding}>
-          <div className={styles.grid}>
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ display: "block", marginBottom: 4 }}>
-                Telegram-канал
-              </label>
-              <Button
-                block
-                disabled={loadingChannelOptions || creating}
-                onClick={() => {
-                  setTelegramSearch("");
-                  setShowTelegramPicker(true);
-                }}
-                data-testid="button-open-telegram-picker"
-              >
-                {selectedTelegramName || "Выберите Telegram-канал"}
-              </Button>
-            </div>
-
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ display: "block", marginBottom: 4 }}>
-                Discord-канал
-              </label>
-              <Button
-                block
-                disabled={loadingChannelOptions || creating}
-                onClick={() => {
-                  setDiscordSearch("");
-                  setShowDiscordPicker(true);
-                }}
-                data-testid="button-open-discord-picker"
-              >
-                {selectedDiscordName || "Выберите Discord-канал"}
-              </Button>
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              marginTop: 12,
-              gap: 8,
-            }}
-          >
-            <Button
-              type="default"
-              onClick={() => setShowCreateModal(false)}
-              disabled={creating}
-            >
-              Отмена
-            </Button>
-            <Button type="primary" htmlType="submit" disabled={creating}>
-              {creating ? (
-                <>
-                  <Spin size="small" style={{ marginRight: 8 }} />
-                  Создание...
-                </>
-              ) : (
-                "Создать"
-              )}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
+      <ChannelPickerModal
         open={showTelegramPicker}
-        onCancel={() => setShowTelegramPicker(false)}
         title="Выберите Telegram-канал"
-        footer={undefined}
-        centered
-        width={520}
-        data-testid="modal-telegram-picker"
-      >
-        <Input
-          placeholder="Поиск по названию канала"
-          value={telegramSearch}
-          onChange={event_ => setTelegramSearch(event_.target.value)}
-          style={{ marginBottom: 12 }}
-          allowClear
-          data-testid="input-telegram-search"
-        />
-        {loadingChannelOptions ? (
-          <div style={{ textAlign: "center", padding: 24 }}>
-            <Spin />
-          </div>
-        ) : filteredTelegramChannels.length === 0 ? (
-          <Alert
-            type="info"
-            message="Каналы не найдены"
-            data-testid="empty-telegram-channels"
-          />
-        ) : (
-          <div
-            className={styles.channelGrid}
-            data-testid="telegram-channel-grid"
-          >
-            {filteredTelegramChannels.map(ch => {
-              const channelId = String(ch.id);
-              const isSelected = form.telegramChannelId === channelId;
-              return (
-                <div
-                  key={ch.id}
-                  className={`${styles.channelCard} ${isSelected ? styles.channelCardSelected : ""}`}
-                  onClick={() => {
-                    setForm(previous => ({
-                      ...previous,
-                      telegramChannelId: channelId,
-                    }));
-                    setShowTelegramPicker(false);
-                  }}
-                  data-testid={`telegram-channel-card-${ch.id}`}
-                >
-                  <div className={styles.channelCardHeader}>
-                    <span className={styles.channelCardTitle}>{ch.title}</span>
-                    {isSelected && <Check size={16} />}
-                  </div>
-                  <div className={styles.channelCardId}>ID: {ch.id}</div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Modal>
+        testIdPrefix="telegram"
+        searchPlaceholder="Поиск по названию канала"
+        searchValue={telegramSearch}
+        onSearchChange={setTelegramSearch}
+        items={telegramPickerItems}
+        selectedId={form.telegramChannelId}
+        loading={loadingChannelOptions}
+        error={channelsErrorMessage}
+        onRetry={reloadChannelOptions}
+        onSelect={handleSelectTelegram}
+        onClose={() => setShowTelegramPicker(false)}
+      />
 
-      <Modal
+      <ChannelPickerModal
         open={showDiscordPicker}
-        onCancel={() => setShowDiscordPicker(false)}
         title="Выберите Discord-канал"
-        footer={undefined}
-        centered
-        width={560}
-        data-testid="modal-discord-picker"
-      >
-        <Input
-          placeholder="Поиск по названию канала или сервера"
-          value={discordSearch}
-          onChange={event_ => setDiscordSearch(event_.target.value)}
-          style={{ marginBottom: 12 }}
-          allowClear
-          data-testid="input-discord-search"
-        />
-        {loadingChannelOptions ? (
-          <div style={{ textAlign: "center", padding: 24 }}>
-            <Spin />
-          </div>
-        ) : filteredDiscordPickerChannels.length === 0 ? (
-          <Alert
-            type="info"
-            message="Каналы не найдены"
-            data-testid="empty-discord-channels"
-          />
-        ) : (
-          <div
-            className={styles.channelGrid}
-            data-testid="discord-channel-grid"
-          >
-            {filteredDiscordPickerChannels.map(ch => {
-              const channelId = String(ch.id);
-              const isSelected = form.discordChannelId === channelId;
-              return (
-                <div
-                  key={ch.id}
-                  className={`${styles.channelCard} ${isSelected ? styles.channelCardSelected : ""}`}
-                  onClick={() => {
-                    setForm(previous => ({
-                      ...previous,
-                      discordChannelId: channelId,
-                    }));
-                    setShowDiscordPicker(false);
-                  }}
-                  data-testid={`discord-channel-card-${ch.id}`}
-                >
-                  <div className={styles.channelCardHeader}>
-                    <span className={styles.channelCardGuild}>
-                      {ch.guildName}
-                    </span>
-                    {isSelected && <Check size={16} />}
-                  </div>
-                  <div className={styles.channelCardName}>
-                    <Hash size={14} />
-                    {ch.name}
-                  </div>
-                  <div className={styles.channelCardId}>ID: {ch.id}</div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Modal>
+        testIdPrefix="discord"
+        searchPlaceholder="Поиск по названию канала или сервера"
+        searchValue={discordSearch}
+        onSearchChange={setDiscordSearch}
+        items={discordPickerItems}
+        selectedId={form.discordChannelId}
+        loading={loadingChannelOptions}
+        error={channelsErrorMessage}
+        onRetry={reloadChannelOptions}
+        onSelect={handleSelectDiscord}
+        onClose={() => setShowDiscordPicker(false)}
+      />
 
-      <Card style={{ marginBottom: 16 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 8,
-            flexWrap: "wrap",
-            padding: "12px 16px",
-            borderBottom: "1px solid #f0f0f0",
-          }}
-        >
-          <h5 style={{ marginBottom: 0 }}>Привязки</h5>
-          <Input
-            className={styles.searchBar}
-            placeholder="Поиск: ID, название Telegram, сервер/канал Discord"
-            value={filter}
-            onChange={e => setFilter(e.target.value)}
-            style={{ width: 300 }}
+      {isFatalLoadError ? (
+        <Card>
+          <StateBlock.Error
+            title="Не удалось загрузить данные моста"
+            subTitle={loadError?.message}
+            extra={<Button onClick={reloadBridge}>Повторить</Button>}
           />
-        </div>
-        <div className={styles.tableWrap} style={{ padding: "0 16px" }}>
-          {loading ? (
-            <div style={{ textAlign: "center", padding: "16px 0" }}>
-              <Spin />
+        </Card>
+      ) : (
+        <>
+          <Card className="mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
+              <h2 className="m-0 text-base font-semibold">Привязки</h2>
+              <Input
+                aria-label="Поиск привязок"
+                className="max-w-80"
+                placeholder="Поиск: ID, название Telegram, сервер/канал Discord"
+                value={filter}
+                onChange={event => setFilter(event.target.value)}
+              />
             </div>
-          ) : filteredBindings.length === 0 ? (
-            <Alert
-              type="info"
-              message="Привязки по фильтру не найдены"
-              style={{ marginBottom: 0, marginTop: 12 }}
-            />
-          ) : (
-            <Table
-              columns={bindingColumns}
-              dataSource={filteredBindings}
-              rowKey="id"
-              bordered
-              pagination={false}
-              style={{ marginBottom: 0 }}
-            />
-          )}
-        </div>
-      </Card>
+            <div className="overflow-x-auto px-4 pt-3">
+              {loading ? (
+                <StateBlock.Loading />
+              ) : filteredBindings.length === 0 ? (
+                <StateBlock.Empty description="Привязки по фильтру не найдены" />
+              ) : (
+                <DataTable
+                  columns={bindingColumns}
+                  dataSource={filteredBindings}
+                  rowKey="id"
+                  bordered
+                  pagination={false}
+                  emptyText="Привязок пока нет"
+                />
+              )}
+            </div>
+          </Card>
 
-      <Card>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 8,
-            flexWrap: "wrap",
-            padding: "12px 16px",
-            borderBottom: "1px solid #f0f0f0",
-          }}
-        >
-          <h5 style={{ marginBottom: 0 }}>Состояние каналов</h5>
-          <Input
-            className={styles.searchBar}
-            placeholder="Поиск по ID Telegram-канала"
-            value={statesFilter}
-            onChange={e => setStatesFilter(e.target.value)}
-            style={{ width: 300 }}
-          />
-        </div>
-        <div className={styles.tableWrap} style={{ padding: "0 16px" }}>
-          {loading ? (
-            <div style={{ textAlign: "center", padding: "16px 0" }}>
-              <Spin />
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
+              <h2 className="m-0 text-base font-semibold">Состояние каналов</h2>
+              <Input
+                aria-label="Поиск по ID Telegram-канала"
+                className="max-w-80"
+                placeholder="Поиск по ID Telegram-канала"
+                value={statesFilter}
+                onChange={event => setStatesFilter(event.target.value)}
+              />
             </div>
-          ) : filteredStates.length === 0 ? (
-            <Alert
-              type="info"
-              message="Состояния по фильтру не найдены"
-              style={{ marginBottom: 0, marginTop: 12 }}
-            />
-          ) : (
-            <Table
-              columns={stateColumns}
-              dataSource={filteredStates}
-              rowKey={record =>
-                `${record.telegramChannelId}-${record.lastProcessedMessageId}`
-              }
-              bordered
-              pagination={false}
-              style={{ marginBottom: 0 }}
-            />
-          )}
-        </div>
-      </Card>
+            <div className="overflow-x-auto px-4 pt-3">
+              {loading ? (
+                <StateBlock.Loading />
+              ) : filteredStates.length === 0 ? (
+                <StateBlock.Empty description="Состояния по фильтру не найдены" />
+              ) : (
+                <DataTable
+                  columns={stateColumns}
+                  dataSource={filteredStates}
+                  rowKey={record =>
+                    `${record.telegramChannelId}-${record.lastProcessedMessageId}`
+                  }
+                  bordered
+                  pagination={false}
+                  emptyText="Состояний пока нет"
+                />
+              )}
+            </div>
+          </Card>
+        </>
+      )}
     </div>
   );
 };

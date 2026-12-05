@@ -1,0 +1,27 @@
+.desktopNav {
+  display: flex !important;
+}
+
+.mobileToggle {
+  display: none !important;
+}
+
+.mobilePanel {
+  outline: none;
+}
+
+@media (width <= 1024px) {
+  .desktopNav {
+    display: none !important;
+  }
+
+  .mobileToggle {
+    display: inline-flex !important;
+  }
+}
+
+@media (width >= 1025px) {
+  .mobilePanel {
+    display: none !important;
+  }
+}

@@ -1,4 +1,3 @@
-﻿import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
   Button,
@@ -9,10 +8,11 @@ import {
   Tag,
   Typography,
 } from "antd";
+import { memo, useCallback, useMemo, useState } from "react";
 
+import { obsComponentRoutes } from "@/routes/config/obsComponentRoutes";
 import { defaultApiConfig } from "@/shared/api/api-config";
 import { OverlayTest } from "@/shared/api/http-clients/OverlayTest";
-import { obsComponentRoutes } from "@/routes/config/obsComponentRoutes";
 
 import { OVERLAY_TEMPLATES, type OverlayTemplate } from "./templates";
 
@@ -24,92 +24,135 @@ interface SendState {
   message?: string;
 }
 
+interface OverlayCoverageEntry {
+  path: string;
+  name: string;
+  events: string[];
+}
+
 function formatPayload(payload: unknown | null): string {
   if (payload === null) return "";
   return JSON.stringify(payload, null, 2);
 }
 
-function TemplateCard({
-  template,
-  onSend,
-}: {
-  template: OverlayTemplate;
-  onSend: (event: string, payloadJson: string | null) => Promise<void>;
-}) {
-  const [payloadText, setPayloadText] = useState(() => formatPayload(template.buildPayload()));
-  const [state, setState] = useState<SendState>({ status: "idle" });
+const TemplateCard = memo(
+  ({
+    template,
+    onSend,
+  }: {
+    template: OverlayTemplate;
+    onSend: (event: string, payloadJson: string | null) => Promise<void>;
+  }) => {
+    const [initialPayload] = useState(() => template.buildPayload());
+    const [payloadText, setPayloadText] = useState(() =>
+      formatPayload(initialPayload)
+    );
+    const [state, setState] = useState<SendState>({ status: "idle" });
 
-  const regenerate = () => {
-    setPayloadText(formatPayload(template.buildPayload()));
-    setState({ status: "idle" });
-  };
+    const isParameterless = initialPayload === null;
 
-  const send = async () => {
-    setState({ status: "sending" });
-    try {
-      const trimmed = payloadText.trim();
-      if (trimmed) {
-        JSON.parse(trimmed);
+    const regenerate = () => {
+      setPayloadText(formatPayload(template.buildPayload()));
+      setState({ status: "idle" });
+    };
+
+    const send = async () => {
+      setState({ status: "sending" });
+      try {
+        const trimmed = payloadText.trim();
+        if (trimmed) {
+          JSON.parse(trimmed);
+        }
+        await onSend(template.event, isParameterless ? null : trimmed || null);
+        setState({ status: "ok", message: "Отправлено" });
+      } catch (error) {
+        setState({
+          status: "error",
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
-      await onSend(template.event, template.buildPayload() === null ? null : (trimmed || null));
-      setState({ status: "ok", message: "Отправлено" });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setState({ status: "error", message: msg });
-    }
-  };
+    };
 
-  const isParameterless = template.buildPayload() === null;
-
-  return (
-    <Card
-      size="small"
-      title={
-        <Space wrap>
-          <span>{template.title}</span>
-          <Tag color="blue">{template.event}</Tag>
-        </Space>
-      }
-      extra={
-        <Space>
-          {!isParameterless && (
-            <Button size="small" onClick={regenerate}>
-              Перегенерировать
+    return (
+      <Card
+        size="small"
+        className="mb-3"
+        title={
+          <Space wrap>
+            <span>{template.title}</span>
+            <Tag color="blue">{template.event}</Tag>
+          </Space>
+        }
+        extra={
+          <Space>
+            {!isParameterless && (
+              <Button size="small" onClick={regenerate}>
+                Перегенерировать
+              </Button>
+            )}
+            <Button
+              size="small"
+              type="primary"
+              loading={state.status === "sending"}
+              onClick={() => void send()}
+              aria-label={`Отправить событие ${template.event}`}
+            >
+              Отправить
             </Button>
-          )}
-          <Button size="small" type="primary" loading={state.status === "sending"} onClick={() => void send()}>
-            Отправить
-          </Button>
+          </Space>
+        }
+      >
+        <Paragraph type="secondary" className="mb-2!">
+          {template.description}
+        </Paragraph>
+        <Space wrap className="mb-2">
+          {template.overlayRoutes.map(route => (
+            <a key={route} href={route} target="_blank" rel="noreferrer">
+              <Tag color="green">{route}</Tag>
+            </a>
+          ))}
         </Space>
-      }
-      style={{ marginBottom: 12 }}
-    >
-      <Paragraph type="secondary" style={{ marginBottom: 8 }}>
-        {template.description}
-      </Paragraph>
-      <Space wrap style={{ marginBottom: 8 }}>
-        {template.overlayRoutes.map(route => (
-          <a key={route} href={route} target="_blank" rel="noreferrer">
-            <Tag color="green">{route}</Tag>
-          </a>
-        ))}
-      </Space>
-      {!isParameterless && (
-        <TextArea
-          value={payloadText}
-          onChange={e => {
-            setPayloadText(e.target.value);
-            if (state.status !== "idle") setState({ status: "idle" });
-          }}
-          autoSize={{ minRows: 3, maxRows: 18 }}
-          style={{ fontFamily: "monospace", fontSize: 12 }}
-        />
-      )}
-      {state.status === "ok" && <Alert style={{ marginTop: 8 }} type="success" showIcon message={state.message} />}
-      {state.status === "error" && <Alert style={{ marginTop: 8 }} type="error" showIcon message={state.message} />}
-    </Card>
-  );
-}
+        {!isParameterless && (
+          <TextArea
+            value={payloadText}
+            onChange={event => {
+              setPayloadText(event.target.value);
+              if (state.status !== "idle") setState({ status: "idle" });
+            }}
+            autoSize={{ minRows: 3, maxRows: 18 }}
+            className="font-mono text-xs!"
+            aria-label={`JSON payload события ${template.event}`}
+          />
+        )}
+        {state.status === "ok" && (
+          <Alert
+            className="mt-2"
+            type="success"
+            showIcon
+            message={state.message}
+          />
+        )}
+        {state.status === "error" && (
+          <Alert
+            className="mt-2"
+            type="error"
+            showIcon
+            message={state.message}
+          />
+        )}
+      </Card>
+    );
+  }
+);
+TemplateCard.displayName = "TemplateCard";
+
+const CoverageTag = memo(({ entry }: { entry: OverlayCoverageEntry }) => (
+  <Tag color={entry.events.length > 0 ? "green" : "default"}>
+    {entry.path}
+    {entry.events.length > 0 ? ` (${entry.events.length})` : " — без хаба"}
+  </Tag>
+));
+CoverageTag.displayName = "CoverageTag";
 
 export default function OverlayTestPanel() {
   const client = useMemo(() => new OverlayTest(defaultApiConfig), []);
@@ -120,60 +163,60 @@ export default function OverlayTestPanel() {
       setGlobalError(null);
       try {
         await client.overlayTestEventCreate({ eventName: event, payloadJson });
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        setGlobalError(msg);
-        throw e;
+      } catch (error) {
+        setGlobalError(error instanceof Error ? error.message : String(error));
+        throw error;
       }
     },
     [client]
   );
 
-  const overlayCoverage = useMemo(() => {
-    const eventByRoute = new Map<string, string[]>();
-    for (const t of OVERLAY_TEMPLATES) {
-      for (const r of t.overlayRoutes) {
-        const arr = eventByRoute.get(r) ?? [];
-        arr.push(t.event);
-        eventByRoute.set(r, arr);
+  const overlayCoverage = useMemo<OverlayCoverageEntry[]>(() => {
+    const eventsByRoute = new Map<string, string[]>();
+    for (const template of OVERLAY_TEMPLATES) {
+      for (const route of template.overlayRoutes) {
+        const events = eventsByRoute.get(route) ?? [];
+        events.push(template.event);
+        eventsByRoute.set(route, events);
       }
     }
-    return obsComponentRoutes.map(r => ({
-      path: r.path,
-      name: r.name ?? r.path,
-      events: eventByRoute.get(r.path) ?? [],
+    return obsComponentRoutes.map(route => ({
+      path: route.path,
+      name: route.name ?? route.path,
+      events: eventsByRoute.get(route.path) ?? [],
     }));
   }, []);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="p-4 sm:p-6">
       <Title level={2}>Пульт тестирования оверлеев</Title>
       <Paragraph>
-        Отправляет фейковые события через Gateway → <Text code>/api/overlay-test/event</Text> → MARS.Alerts → SignalR{" "}
-        <Text code>/hubs/overlay</Text>. Откройте нужный оверлей в другой вкладке/OBS и нажмите «Отправить».
-        Для звука кликните по странице оверлея (браузерный autoplay policy).
+        Отправляет фейковые события через Gateway →{" "}
+        <Text code>/api/overlay-test/event</Text> → MARS.Alerts → SignalR{" "}
+        <Text code>/hubs/overlay</Text>. Откройте нужный оверлей в другой
+        вкладке/OBS и нажмите «Отправить». Для звука кликните по странице
+        оверлея (браузерный autoplay policy).
       </Paragraph>
       <Alert
         type="info"
         showIcon
-        style={{ marginBottom: 16 }}
+        className="mb-4"
         message="Требуется OverlayDevTools:Enabled=true на MARS.Alerts (в dev включено по умолчанию)."
       />
-      {globalError && <Alert type="error" showIcon style={{ marginBottom: 16 }} message={globalError} />}
+      {globalError && (
+        <Alert type="error" showIcon className="mb-4" message={globalError} />
+      )}
 
       <Collapse
-        style={{ marginBottom: 16 }}
+        className="mb-4"
         items={[
           {
             key: "coverage",
             label: `Покрытие оверлеев (${overlayCoverage.length} маршрутов)`,
             children: (
               <Space wrap>
-                {overlayCoverage.map(o => (
-                  <Tag key={o.path} color={o.events.length > 0 ? "green" : "default"}>
-                    {o.path}
-                    {o.events.length > 0 ? ` (${o.events.length})` : " — без хаба"}
-                  </Tag>
+                {overlayCoverage.map(entry => (
+                  <CoverageTag key={entry.path} entry={entry} />
                 ))}
               </Space>
             ),
@@ -181,8 +224,12 @@ export default function OverlayTestPanel() {
         ]}
       />
 
-      {OVERLAY_TEMPLATES.map(t => (
-        <TemplateCard key={t.event} template={t} onSend={onSend} />
+      {OVERLAY_TEMPLATES.map(template => (
+        <TemplateCard
+          key={template.event}
+          template={template}
+          onSend={onSend}
+        />
       ))}
     </div>
   );
