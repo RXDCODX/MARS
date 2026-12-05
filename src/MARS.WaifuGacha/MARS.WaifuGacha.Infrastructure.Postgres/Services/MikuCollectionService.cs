@@ -186,14 +186,18 @@ public class MikuCollectionService(IDbContextFactory<WaifuDbContext> factory)
         string twitchUserId
     )
     {
-        var ownedIds = await dbContext
-            .UserMikuCollections.Where(c => c.TwitchUserId == twitchUserId)
-            .Select(c => c.MikuPageId)
-            .Distinct()
-            .ToListAsync();
+        var ownedIds = (
+            await dbContext
+                .UserMikuCollections.AsNoTracking()
+                .Where(c => c.TwitchUserId == twitchUserId)
+                .Select(c => c.MikuPageId)
+                .Distinct()
+                .ToListAsync()
+        ).ToHashSet();
 
         var newModule = await dbContext
-            .MikuModules.Where(m => !ownedIds.Contains(m.PageId))
+            .MikuModules.AsNoTracking()
+            .Where(m => !ownedIds.Contains(m.PageId))
             .OrderBy(m => m.LastOrder)
             .FirstOrDefaultAsync();
 
