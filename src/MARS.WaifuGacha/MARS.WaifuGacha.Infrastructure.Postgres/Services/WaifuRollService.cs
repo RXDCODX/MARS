@@ -188,7 +188,9 @@ public class WaifuRollService(
         {
             await using var dbContext = await factory.CreateDbContextAsync();
 
-            var host = await dbContext.Husbands.FirstOrDefaultAsync(e => e.TwitchId == name);
+            var host = await dbContext
+                .Husbands.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.TwitchId == name);
 
             if (host is null && !createIfMissing)
             {
@@ -217,9 +219,9 @@ public class WaifuRollService(
 
             if (waifu is { IsPrivated: true })
             {
-                var husband = await dbContext.Husbands.FirstAsync(e =>
-                    e.WaifuBrideId == waifu.ShikiId
-                );
+                var husband = await dbContext
+                    .Husbands.AsNoTracking()
+                    .FirstAsync(e => e.WaifuBrideId == waifu.ShikiId);
                 response.Husband = husband;
             }
 
@@ -229,9 +231,9 @@ public class WaifuRollService(
                 && !string.IsNullOrWhiteSpace(host.WaifuBrideId)
             )
             {
-                response.Husband = await dbContext.Husbands.FirstOrDefaultAsync(e =>
-                    e.WaifuBrideId == host.WaifuBrideId
-                );
+                response.Husband = await dbContext
+                    .Husbands.AsNoTracking()
+                    .FirstOrDefaultAsync(e => e.WaifuBrideId == host.WaifuBrideId);
             }
 
             return OperationResult<TelegramRollWaifuResponse>.Ok(response);

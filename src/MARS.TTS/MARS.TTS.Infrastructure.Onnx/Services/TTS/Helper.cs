@@ -31,6 +31,16 @@ public static class Helper
         RegexOptions.Compiled | RegexOptions.CultureInvariant
     );
 
+    private static readonly Regex ParagraphRegex = new(
+        @"\n\s*\n+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
+    private static readonly Regex SentenceRegex = new(
+        @"(?<!Mr\.|Mrs\.|Ms\.|Dr\.|Prof\.|Sr\.|Jr\.|Ph\.D\.|etc\.|e\.g\.|i\.e\.|vs\.|Inc\.|Ltd\.|Co\.|Corp\.|St\.|Ave\.|Blvd\.)(?<!\b[A-Z]\.)(?<=[.!?])\s+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
     private static readonly HashSet<string> CommonSecondLevelTlds = new(
         StringComparer.OrdinalIgnoreCase
     )
@@ -464,22 +474,16 @@ public static class Helper
         var chunks = new List<string>();
 
         // Split by paragraph (two or more newlines)
-        var paragraphRegex = new Regex(@"\n\s*\n+");
-        var paragraphs = paragraphRegex
+        var paragraphs = ParagraphRegex
             .Split(text.Trim())
             .Select(p => p.Trim())
             .Where(p => !string.IsNullOrEmpty(p))
             .ToList();
 
-        // Split by sentence boundaries, excluding abbreviations
-        var sentenceRegex = new Regex(
-            @"(?<!Mr\.|Mrs\.|Ms\.|Dr\.|Prof\.|Sr\.|Jr\.|Ph\.D\.|etc\.|e\.g\.|i\.e\.|vs\.|Inc\.|Ltd\.|Co\.|Corp\.|St\.|Ave\.|Blvd\.)(?<!\b[A-Z]\.)(?<=[.!?])\s+"
-        );
-
         foreach (var paragraph in paragraphs)
         {
-            var sentences = sentenceRegex.Split(paragraph);
-            var currentChunk = "";
+            var sentences = SentenceRegex.Split(paragraph);
+            var currentChunk = new StringBuilder();
 
             foreach (var sentence in sentences)
             {
@@ -488,25 +492,26 @@ public static class Helper
 
                 if (currentChunk.Length + sentence.Length + 1 <= maxLen)
                 {
-                    if (!string.IsNullOrEmpty(currentChunk))
+                    if (currentChunk.Length > 0)
                     {
-                        currentChunk += " ";
+                        currentChunk.Append(' ');
                     }
-                    currentChunk += sentence;
+                    currentChunk.Append(sentence);
                 }
                 else
                 {
-                    if (!string.IsNullOrEmpty(currentChunk))
+                    if (currentChunk.Length > 0)
                     {
-                        chunks.Add(currentChunk.Trim());
+                        chunks.Add(currentChunk.ToString().Trim());
+                        currentChunk.Clear();
                     }
-                    currentChunk = sentence;
+                    currentChunk.Append(sentence);
                 }
             }
 
-            if (!string.IsNullOrEmpty(currentChunk))
+            if (currentChunk.Length > 0)
             {
-                chunks.Add(currentChunk.Trim());
+                chunks.Add(currentChunk.ToString().Trim());
             }
         }
 

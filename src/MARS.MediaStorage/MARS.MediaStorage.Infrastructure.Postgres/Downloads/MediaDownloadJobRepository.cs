@@ -53,7 +53,8 @@ public sealed class MediaDownloadJobRepository(IDbContextFactory<MediaStorageDbC
         }
 
         var candidates = await db
-            .MediaDownloadJobs.Where(j => j.Id.ToString().StartsWith(shortJobId))
+            .MediaDownloadJobs.AsNoTracking()
+            .Where(j => j.Id.ToString().StartsWith(shortJobId))
             .Take(2)
             .ToListAsync(cancellationToken);
 
@@ -144,7 +145,8 @@ public sealed class MediaDownloadJobRepository(IDbContextFactory<MediaStorageDbC
     {
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         return await db
-            .MediaDownloadJobs.Where(j => j.ExpiresAtUtc != null && j.ExpiresAtUtc <= nowUtc)
+            .MediaDownloadJobs.AsNoTracking()
+            .Where(j => j.ExpiresAtUtc != null && j.ExpiresAtUtc <= nowUtc)
             .ToListAsync(cancellationToken);
     }
 

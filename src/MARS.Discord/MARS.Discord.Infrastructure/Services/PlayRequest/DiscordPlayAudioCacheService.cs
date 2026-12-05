@@ -19,6 +19,10 @@ public class DiscordPlayAudioCacheService(
     private const int MinBitrateKbps = 32;
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromDays(7);
     private static readonly int[] StandardBitratesKbps = [192, 160, 128, 96, 80, 64, 48, 32];
+    private static readonly Regex BitrateRegex = new(
+        @"_(\d+)kbps",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _cacheLocks = new(
         StringComparer.OrdinalIgnoreCase
     );
@@ -319,7 +323,7 @@ public class DiscordPlayAudioCacheService(
 
         foreach (var standardBitrate in StandardBitratesKbps)
         {
-            if (standardBitrate <= maxAllowedBitrate && !result.Contains(standardBitrate))
+            if (standardBitrate <= maxAllowedBitrate)
             {
                 result.Add(standardBitrate);
             }
@@ -352,7 +356,7 @@ public class DiscordPlayAudioCacheService(
     private static int ExtractBitrateFromFileName(string fileName)
     {
         var result = 0;
-        var match = Regex.Match(fileName, @"_(\d+)kbps", RegexOptions.IgnoreCase);
+        var match = BitrateRegex.Match(fileName);
 
         if (match.Success && int.TryParse(match.Groups[1].Value, out var bitrate))
         {

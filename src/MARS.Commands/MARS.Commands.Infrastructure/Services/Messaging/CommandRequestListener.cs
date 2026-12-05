@@ -258,23 +258,20 @@ public sealed class CommandRequestListener(
 
     private string BuildCommandsList(Entitys.Platform platform, bool isAdmin, bool full)
     {
+        var visibility = full ? CommandVisibility.FullList : CommandVisibility.ShortList;
+        var prefixChar = PrefixFor(platform);
+
         var userCommands = commandService
             .GetUserCommandsInfo(platform)
-            .Where(c =>
-                c.IsVisibleIn(full ? CommandVisibility.FullList : CommandVisibility.ShortList)
-            )
-            .Select(c => $"{PrefixFor(platform)}{c.CommandName}")
-            .ToList();
+            .Where(c => c.IsVisibleIn(visibility))
+            .Select(c => $"{prefixChar}{c.CommandName}");
 
         var adminCommands = isAdmin
             ? commandService
                 .GetAdminCommandsInfo(platform)
-                .Where(c =>
-                    c.IsVisibleIn(full ? CommandVisibility.FullList : CommandVisibility.ShortList)
-                )
-                .Select(c => $"{PrefixFor(platform)}{c.CommandName}")
-                .ToList()
-            : new List<string>();
+                .Where(c => c.IsVisibleIn(visibility))
+                .Select(c => $"{prefixChar}{c.CommandName}")
+            : Enumerable.Empty<string>();
 
         var all = userCommands.Concat(adminCommands).OrderBy(c => c).ToList();
         if (all.Count == 0)

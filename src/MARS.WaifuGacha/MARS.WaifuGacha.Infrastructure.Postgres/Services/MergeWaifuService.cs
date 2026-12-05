@@ -56,7 +56,8 @@ public class MergeWaifuService(
             await using var dbContext = await factory.CreateDbContextAsync();
 
             var host = await dbContext
-                .Husbands.Include(h => h.HusbandCoolDown)
+                .Husbands.AsNoTracking()
+                .Include(h => h.HusbandCoolDown)
                 .FirstOrDefaultAsync(h => h.TwitchId == userId);
 
             if (host is null)

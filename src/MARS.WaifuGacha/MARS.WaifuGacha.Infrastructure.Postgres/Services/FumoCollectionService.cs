@@ -185,14 +185,18 @@ public class FumoCollectionService(IDbContextFactory<WaifuDbContext> factory)
 
     private static async Task<int?> FindNewFumoAsync(WaifuDbContext dbContext, string twitchUserId)
     {
-        var ownedIds = await dbContext
-            .UserFumoCollections.Where(c => c.TwitchUserId == twitchUserId)
-            .Select(c => c.FumoMfcId)
-            .Distinct()
-            .ToListAsync();
+        var ownedIds = (
+            await dbContext
+                .UserFumoCollections.AsNoTracking()
+                .Where(c => c.TwitchUserId == twitchUserId)
+                .Select(c => c.FumoMfcId)
+                .Distinct()
+                .ToListAsync()
+        ).ToHashSet();
 
         var newFumo = await dbContext
-            .Fumos.Where(f => !ownedIds.Contains(f.MfcId))
+            .Fumos.AsNoTracking()
+            .Where(f => !ownedIds.Contains(f.MfcId))
             .OrderBy(f => f.LastOrder)
             .FirstOrDefaultAsync();
 

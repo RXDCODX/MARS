@@ -168,11 +168,11 @@ public class FollowerDbService(
                     .Where(f => userIds.Contains(f.UserId))
                     .ToListAsync();
 
+                var existingByUserId = existingEntities.ToDictionary(e => e.UserId);
+
                 foreach (var followerInfo in followersInfo)
                 {
-                    var existingEntity = existingEntities.FirstOrDefault(e =>
-                        e.UserId == followerInfo.UserId
-                    );
+                    existingByUserId.TryGetValue(followerInfo.UserId, out var existingEntity);
 
                     followerInfo.TwitchUser = null;
 

@@ -102,7 +102,7 @@ public class ChannelRewardsSyncService(
         var result = new RewardSyncResult { DryRun = !_hasAppliedReconcile };
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var local = await db.ChannelRewards.ToListAsync(cancellationToken);
+        var local = await db.ChannelRewards.AsNoTracking().ToListAsync(cancellationToken);
 
         var remoteResult = await channelRewardsService.GetRewardsAsync();
         if (remoteResult is null)

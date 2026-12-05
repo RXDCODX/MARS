@@ -18,6 +18,13 @@ public class AddNewWaifuService(
 
     private const int GuaranteeRolls = 200;
 
+    private static readonly System.Text.RegularExpressions.Regex CharacterIdRegex = new(
+        @"characters/([a-zA-Z]*\d+)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase
+            | System.Text.RegularExpressions.RegexOptions.Compiled
+            | System.Text.RegularExpressions.RegexOptions.CultureInvariant
+    );
+
     public async Task<OperationResult<AddNewWaifuResult>> AddNewWaifuAsync(
         string userInput,
         string userId,
@@ -86,11 +93,7 @@ public class AddNewWaifuService(
     /// </summary>
     private long GetShikimoriCharacterIdFromLink(string url)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(
-            url,
-            @"characters/([a-zA-Z]*\d+)",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase
-        );
+        var match = CharacterIdRegex.Match(url);
 
         if (!match.Success)
         {

@@ -123,8 +123,8 @@ public class YouTubeResolver(
     private static string NormalizeForComparison(string input)
     {
         var result = input.ToLowerInvariant();
-        result = Regex.Replace(result, @"[^\w\s]", " ");
-        result = Regex.Replace(result, @"\s+", " ").Trim();
+        result = NonWordCharsRegex.Replace(result, " ");
+        result = WhitespaceCollapseRegex.Replace(result, " ").Trim();
         return result;
     }
 
@@ -561,6 +561,19 @@ public class YouTubeResolver(
         .. Path.GetInvalidFileNameChars().Concat("\\\"<>|:?*"),
     ];
 
+    private static readonly Regex NonWordCharsRegex = new(
+        @"[^\w\s]",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WhitespaceCollapseRegex = new(
+        @"\s+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex VideoIdRegex = new(
+        @"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([^?&/]+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
     private static string BuildSafeFileName(string title, string fallback)
     {
         var result = fallback;
@@ -591,11 +604,7 @@ public class YouTubeResolver(
 
         if (!string.IsNullOrWhiteSpace(url))
         {
-            var match = Regex.Match(
-                url,
-                @"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([^?&/]+)",
-                RegexOptions.IgnoreCase
-            );
+            var match = VideoIdRegex.Match(url);
 
             if (match.Success)
             {
