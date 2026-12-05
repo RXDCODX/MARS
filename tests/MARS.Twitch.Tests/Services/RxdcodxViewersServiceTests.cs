@@ -171,7 +171,7 @@ public class RxdcodxViewersServiceTests
         )
         {
             context.TwitchUsers.Add(
-                new MARS.Twitch.Domain.Entities.TwitchUser
+                new MARS.Twitch.Domain.Entities.TwitchUserEntity
                 {
                     TwitchId = "123456789",
                     UserLogin = "login",

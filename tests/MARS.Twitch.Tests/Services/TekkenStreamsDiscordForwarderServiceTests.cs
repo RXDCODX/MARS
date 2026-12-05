@@ -62,7 +62,7 @@ public class TekkenStreamsDiscordForwarderServiceTests
     }
 
     /// <summary>
-    /// Без настройки в <c>RootState</c> пересылка не настроена, но сервис не падает:
+    /// Без настройки в <c>TwitchRootState</c> пересылка не настроена, но сервис не падает:
     /// обход стримов продолжается, а сообщения просто не уходят в Discord.
     /// </summary>
     [Fact]
@@ -209,7 +209,7 @@ public class TekkenStreamsDiscordForwarderServiceTests
 
     /// <summary>
     /// Заполняет приватное состояние так же, как это делает синхронизация:
-    /// подключённый канал и id Discord-канала из <c>RootState</c>.
+    /// подключённый канал и id Discord-канала из <c>TwitchRootState</c>.
     /// </summary>
     private void ConfigureForwarding(params string[] tekkenChannels)
     {
@@ -233,10 +233,10 @@ public class TekkenStreamsDiscordForwarderServiceTests
         await using var db = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
         );
-        db.RootState.Add(
-            new RootState
+        db.TwitchRootState.Add(
+            new TwitchRootState
             {
-                Name = RootStateKeys.TekkenStreamsDiscordChannelId,
+                Name = TwitchRootStateKeys.TekkenStreamsDiscordChannelId,
                 Value = channelId.ToString(),
             }
         );

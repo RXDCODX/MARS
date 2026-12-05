@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MARS.Admin.Domain.Entities;
 
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.SoundRequest.Domain.Entities.RootState"/>.
 public class RootState
 {
     [Key]

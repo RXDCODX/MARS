@@ -20,7 +20,7 @@ public class TwitchBlackListService(
 {
     private readonly Lock _locker = new();
 
-    public async Task<TwitchUser?> AddTwitchBlacklistedUserAsync(
+    public async Task<TwitchUserEntity?> AddTwitchBlacklistedUserAsync(
         string? input,
         bool markUserBlackListed = true,
         CancellationToken cancellationToken = default
@@ -32,7 +32,7 @@ public class TwitchBlackListService(
         {
             var isTwitchId = long.TryParse(input, out _);
 
-            TwitchUser? user;
+            TwitchUserEntity? user;
 
             if (isTwitchId)
             {
@@ -50,7 +50,7 @@ public class TwitchBlackListService(
                 }
 
                 user = await ensureService.EnsureUserExistsAsync(
-                    TwitchUser.FromApiUser(apiuser.Users.First())!,
+                    TwitchUserEntity.FromApiUser(apiuser.Users.First())!,
                     cancellationToken
                 );
             }
@@ -77,7 +77,7 @@ public class TwitchBlackListService(
         return null;
     }
 
-    public Task<TwitchUser?> RemoveTwitchBlacklistedUserAsync(
+    public Task<TwitchUserEntity?> RemoveTwitchBlacklistedUserAsync(
         string? input,
         CancellationToken cancellationToken
     )

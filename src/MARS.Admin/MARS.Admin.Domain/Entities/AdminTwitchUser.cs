@@ -6,7 +6,6 @@ namespace MARS.Admin.Domain.Entities;
 /// <summary>
 /// Минимальная заглушка AdminTwitchUser для MARS.Admin
 /// </summary>
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Twitch.Domain.Entities.TwitchUser"/>.
 [Table("TwitchUsers")]
 public class AdminTwitchUser
 {

@@ -14,7 +14,7 @@ public partial class InitialCreate : Migration
         migrationBuilder.EnsureSchema(name: "media");
 
         migrationBuilder.CreateTable(
-            name: "RootState",
+            name: "SoundRequestRootState",
             schema: "media",
             columns: table => new
             {
@@ -145,7 +145,7 @@ public partial class InitialCreate : Migration
     {
         migrationBuilder.DropTable(name: "PlayerStates", schema: "media");
 
-        migrationBuilder.DropTable(name: "RootState", schema: "media");
+        migrationBuilder.DropTable(name: "SoundRequestRootState", schema: "media");
 
         migrationBuilder.DropTable(name: "QueueItems", schema: "media");
 

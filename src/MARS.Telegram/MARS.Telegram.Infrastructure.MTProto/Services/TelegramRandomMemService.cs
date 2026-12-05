@@ -304,15 +304,15 @@ public class TelegramRandomMemService(
         await using var scope = _scopeFactory.CreateAsyncScope();
         var db =
             scope.ServiceProvider.GetRequiredService<MARS.Telegram.Infrastructure.Postgres.Data.ChatDbContext>();
-        var rootState = await db.RootState.FirstOrDefaultAsync(
+        var TelegramRootState = await db.TelegramRootState.FirstOrDefaultAsync(
             x => x.Name == "RandomMemOnlineIsStop",
             cancellationToken
         );
 
-        if (rootState is null)
+        if (TelegramRootState is null)
         {
-            db.RootState.Add(
-                new MARS.Telegram.Domain.Entities.RootState
+            db.TelegramRootState.Add(
+                new MARS.Telegram.Domain.Entities.TelegramRootState
                 {
                     Name = "RandomMemOnlineIsStop",
                     Value = (!enabled).ToString(),
@@ -323,7 +323,7 @@ public class TelegramRandomMemService(
         }
         else
         {
-            rootState.Value = (!enabled).ToString();
+            TelegramRootState.Value = (!enabled).ToString();
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -338,7 +338,7 @@ public class TelegramRandomMemService(
             var db =
                 scope.ServiceProvider.GetRequiredService<MARS.Telegram.Infrastructure.Postgres.Data.ChatDbContext>();
             var value = await db
-                .RootState.AsNoTracking()
+                .TelegramRootState.AsNoTracking()
                 .Where(x => x.Name == "RandomMemOnlineIsStop")
                 .Select(x => x.Value)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -350,7 +350,7 @@ public class TelegramRandomMemService(
         }
         catch
         {
-            // Keep default enabled state if RootState is unavailable.
+            // Keep default enabled state if TelegramRootState is unavailable.
         }
     }
 }

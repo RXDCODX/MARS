@@ -7,7 +7,6 @@ using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 
-// TODO: производитель призов отсутствует с миграции — в монолите их отправлял
 // TelegramusHub.OnConnectedAsync при подключении оверлея. Восстановить отправку
 // (AlertsHub.OnConnectedAsync / листенер WaifuGacha) или удалить ветви вместе с
 // фронтенд-подписками. Пока ветки UpdateWaifuPrizes/UpdateFumoPrizes/

@@ -135,18 +135,18 @@ public sealed class SoundRequestControlGrpcService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(context.CancellationToken);
         var clientId = await db
-            .RootState.AsNoTracking()
+            .SoundRequestRootState.AsNoTracking()
             .Where(x =>
                 x.Name
-                == MARS.SoundRequest.Domain.Entities.RootStateKeys.SoundRequestSpotifyClientId
+                == MARS.SoundRequest.Domain.Entities.SoundRequestRootStateKeys.SoundRequestSpotifyClientId
             )
             .Select(x => x.Value)
             .FirstOrDefaultAsync(context.CancellationToken);
         var clientSecret = await db
-            .RootState.AsNoTracking()
+            .SoundRequestRootState.AsNoTracking()
             .Where(x =>
                 x.Name
-                == MARS.SoundRequest.Domain.Entities.RootStateKeys.SoundRequestSpotifyClientSecret
+                == MARS.SoundRequest.Domain.Entities.SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret
             )
             .Select(x => x.Value)
             .FirstOrDefaultAsync(context.CancellationToken);

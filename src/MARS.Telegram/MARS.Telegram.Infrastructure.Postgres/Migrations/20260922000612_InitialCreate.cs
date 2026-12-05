@@ -39,7 +39,7 @@ public partial class InitialCreate : Migration
         );
 
         migrationBuilder.CreateTable(
-            name: "RootState",
+            name: "TelegramRootState",
             schema: "chat",
             columns: table => new
             {
@@ -181,7 +181,7 @@ public partial class InitialCreate : Migration
     {
         migrationBuilder.DropTable(name: "ChannelProcessingStates", schema: "chat");
 
-        migrationBuilder.DropTable(name: "RootState", schema: "chat");
+        migrationBuilder.DropTable(name: "TelegramRootState", schema: "chat");
 
         migrationBuilder.DropTable(name: "TelegramDiscordChannelBindings", schema: "chat");
 

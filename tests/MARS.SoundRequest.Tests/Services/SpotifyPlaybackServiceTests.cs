@@ -231,36 +231,36 @@ public class SpotifyPlaybackServiceTests
     {
         var keys = new[]
         {
-            RootStateKeys.SoundRequestSpotifyClientId,
-            RootStateKeys.SoundRequestSpotifyClientSecret,
-            RootStateKeys.SoundRequestSpotifyRefreshToken,
-            RootStateKeys.SoundRequestSpotifyAccessToken,
-            RootStateKeys.SoundRequestSpotifyAccessTokenExpiresAtUtc,
-            RootStateKeys.SoundRequestSpotifyDeviceId,
+            SoundRequestRootStateKeys.SoundRequestSpotifyClientId,
+            SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret,
+            SoundRequestRootStateKeys.SoundRequestSpotifyRefreshToken,
+            SoundRequestRootStateKeys.SoundRequestSpotifyAccessToken,
+            SoundRequestRootStateKeys.SoundRequestSpotifyAccessTokenExpiresAtUtc,
+            SoundRequestRootStateKeys.SoundRequestSpotifyDeviceId,
         };
-        database.RootState.RemoveRange(database.RootState.Where(r => keys.Contains(r.Name)));
+        database.SoundRequestRootState.RemoveRange(database.SoundRequestRootState.Where(r => keys.Contains(r.Name)));
         database.SaveChanges();
 
-        database.RootState.Add(
-            new RootState { Name = RootStateKeys.SoundRequestSpotifyClientId, Value = "client" }
+        database.SoundRequestRootState.Add(
+            new SoundRequestRootState { Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientId, Value = "client" }
         );
-        database.RootState.Add(
-            new RootState { Name = RootStateKeys.SoundRequestSpotifyClientSecret, Value = "secret" }
+        database.SoundRequestRootState.Add(
+            new SoundRequestRootState { Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret, Value = "secret" }
         );
-        database.RootState.Add(
-            new RootState
+        database.SoundRequestRootState.Add(
+            new SoundRequestRootState
             {
-                Name = RootStateKeys.SoundRequestSpotifyRefreshToken,
+                Name = SoundRequestRootStateKeys.SoundRequestSpotifyRefreshToken,
                 Value = "refresh",
             }
         );
-        database.RootState.Add(
-            new RootState { Name = RootStateKeys.SoundRequestSpotifyAccessToken, Value = "token" }
+        database.SoundRequestRootState.Add(
+            new SoundRequestRootState { Name = SoundRequestRootStateKeys.SoundRequestSpotifyAccessToken, Value = "token" }
         );
-        database.RootState.Add(
-            new RootState
+        database.SoundRequestRootState.Add(
+            new SoundRequestRootState
             {
-                Name = RootStateKeys.SoundRequestSpotifyAccessTokenExpiresAtUtc,
+                Name = SoundRequestRootStateKeys.SoundRequestSpotifyAccessTokenExpiresAtUtc,
                 Value = DateTime.UtcNow.AddHours(1).ToString("O"),
             }
         );

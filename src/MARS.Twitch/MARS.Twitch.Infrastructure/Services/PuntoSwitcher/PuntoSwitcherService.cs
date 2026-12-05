@@ -31,17 +31,17 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
         if (_dbContextFactory is not null)
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-            var rootState = await db.RootState.FirstOrDefaultAsync(
-                x => x.Name == RootStateKeys.PuntoSwitcherFilterEnabled,
+            var TwitchRootState = await db.TwitchRootState.FirstOrDefaultAsync(
+                x => x.Name == TwitchRootStateKeys.PuntoSwitcherFilterEnabled,
                 cancellationToken
             );
 
-            if (rootState is null)
+            if (TwitchRootState is null)
             {
-                db.RootState.Add(
-                    new RootState
+                db.TwitchRootState.Add(
+                    new TwitchRootState
                     {
-                        Name = RootStateKeys.PuntoSwitcherFilterEnabled,
+                        Name = TwitchRootStateKeys.PuntoSwitcherFilterEnabled,
                         Value = IsFilterEnabled.ToString(),
                         Description = "PuntoSwitcher filter enabled",
                         TypeDescription = "bool",
@@ -50,7 +50,7 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
             }
             else
             {
-                rootState.Value = IsFilterEnabled.ToString();
+                TwitchRootState.Value = IsFilterEnabled.ToString();
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -162,8 +162,8 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
     {
         await using var db = await _dbContextFactory!.CreateDbContextAsync(stoppingToken);
         var rootStateValue = await db
-            .RootState.AsNoTracking()
-            .Where(e => e.Name == RootStateKeys.PuntoSwitcherFilterEnabled)
+            .TwitchRootState.AsNoTracking()
+            .Where(e => e.Name == TwitchRootStateKeys.PuntoSwitcherFilterEnabled)
             .Select(e => e.Value)
             .FirstOrDefaultAsync(stoppingToken);
 

@@ -29,7 +29,7 @@ public class DashboardController(
 ) : ControllerBase
 {
     [HttpGet("overview")]
-    public async Task<ActionResult<OperationResult<DashboardOverviewResponse>>> GetOverview(
+    public async Task<ActionResult<AdminOperationResult<DashboardOverviewResponse>>> GetOverview(
         CancellationToken cancellationToken = default
     )
     {
@@ -92,11 +92,11 @@ public class DashboardController(
             logger.LogError(ex, "Failed to build dashboard overview");
         }
 
-        return Ok(OperationResult<DashboardOverviewResponse>.Ok("Обзор получен", response));
+        return Ok(AdminOperationResult<DashboardOverviewResponse>.Ok("Обзор получен", response));
     }
 
     [HttpGet("events")]
-    public async Task<ActionResult<OperationResult<List<DashboardEventDto>>>> GetEvents(
+    public async Task<ActionResult<AdminOperationResult<List<DashboardEventDto>>>> GetEvents(
         [FromQuery] string? type,
         [FromQuery] int limit = 50,
         CancellationToken cancellationToken = default
@@ -124,17 +124,17 @@ public class DashboardController(
                 })
                 .ToList();
 
-            return Ok(OperationResult<List<DashboardEventDto>>.Ok("События получены", dto));
+            return Ok(AdminOperationResult<List<DashboardEventDto>>.Ok("События получены", dto));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load dashboard events");
-            return Ok(OperationResult<List<DashboardEventDto>>.Bad("Ошибка загрузки событий", []));
+            return Ok(AdminOperationResult<List<DashboardEventDto>>.Bad("Ошибка загрузки событий", []));
         }
     }
 
     [HttpPost("events")]
-    public async Task<ActionResult<OperationResult>> PushEvent(
+    public async Task<ActionResult<AdminOperationResult>> PushEvent(
         [FromBody] DashboardEventDto dto,
         CancellationToken cancellationToken = default
     )
@@ -155,17 +155,17 @@ public class DashboardController(
 
             // Broadcast to live subscribers.
             // (hub context not injected here; clients polling /events will see it)
-            return Ok(OperationResult.Ok("Событие сохранено"));
+            return Ok(AdminOperationResult.Ok("Событие сохранено"));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to push dashboard event");
-            return Ok(OperationResult.Bad("Ошибка сохранения события"));
+            return Ok(AdminOperationResult.Bad("Ошибка сохранения события"));
         }
     }
 
     [HttpGet("activities")]
-    public async Task<ActionResult<OperationResult<List<DashboardActivityDto>>>> GetActivities(
+    public async Task<ActionResult<AdminOperationResult<List<DashboardActivityDto>>>> GetActivities(
         [FromQuery] int hours = 24,
         [FromQuery] string? service = null,
         [FromQuery] string? type = null,
@@ -206,13 +206,13 @@ public class DashboardController(
                 })
                 .ToList();
 
-            return Ok(OperationResult<List<DashboardActivityDto>>.Ok("Активности получены", dto));
+            return Ok(AdminOperationResult<List<DashboardActivityDto>>.Ok("Активности получены", dto));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load dashboard activities");
             return Ok(
-                OperationResult<List<DashboardActivityDto>>.Bad(
+                AdminOperationResult<List<DashboardActivityDto>>.Bad(
                     "Не удалось загрузить активности",
                     []
                 )
@@ -222,7 +222,7 @@ public class DashboardController(
 
     [HttpGet("activity-stats")]
     public async Task<
-        ActionResult<OperationResult<DashboardActivityStatsResponse>>
+        ActionResult<AdminOperationResult<DashboardActivityStatsResponse>>
     > GetActivityStats([FromQuery] int hours = 24, CancellationToken cancellationToken = default)
     {
         var response = new DashboardActivityStatsResponse();
@@ -291,7 +291,7 @@ public class DashboardController(
         }
 
         return Ok(
-            OperationResult<DashboardActivityStatsResponse>.Ok(
+            AdminOperationResult<DashboardActivityStatsResponse>.Ok(
                 "Статистика активностей получена",
                 response
             )
@@ -300,18 +300,18 @@ public class DashboardController(
 
     [HttpGet("metrics/history")]
     public async Task<
-        ActionResult<OperationResult<DashboardMetricsHistoryResponse>>
+        ActionResult<AdminOperationResult<DashboardMetricsHistoryResponse>>
     > GetMetricsHistory([FromQuery] int hours = 24, CancellationToken cancellationToken = default)
     {
         var response = await FetchMetricsHistoryAsync(hours, cancellationToken);
 
         return Ok(
-            OperationResult<DashboardMetricsHistoryResponse>.Ok("История метрик получена", response)
+            AdminOperationResult<DashboardMetricsHistoryResponse>.Ok("История метрик получена", response)
         );
     }
 
     [HttpGet("event-stats")]
-    public async Task<ActionResult<OperationResult<DashboardEventStatsResponse>>> GetEventStats(
+    public async Task<ActionResult<AdminOperationResult<DashboardEventStatsResponse>>> GetEventStats(
         [FromQuery] int hours = 24,
         CancellationToken cancellationToken = default
     )
@@ -345,7 +345,7 @@ public class DashboardController(
             logger.LogError(ex, "Failed to compute event stats");
         }
 
-        return Ok(OperationResult<DashboardEventStatsResponse>.Ok("Статистика получена", stats));
+        return Ok(AdminOperationResult<DashboardEventStatsResponse>.Ok("Статистика получена", stats));
     }
 
     private async Task<

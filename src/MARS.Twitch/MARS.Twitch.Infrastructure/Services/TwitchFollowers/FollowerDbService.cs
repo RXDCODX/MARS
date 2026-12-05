@@ -78,7 +78,7 @@ public class FollowerDbService(
         {
             try
             {
-                // ВАЖНО: Сначала обеспечиваем наличие TwitchUser в БД
+                // ВАЖНО: Сначала обеспечиваем наличие TwitchUserEntity в БД
                 if (followerInfo.TwitchUser != null)
                 {
                     await ensureService.EnsureUserExistsAsync(followerInfo.TwitchUser);
@@ -94,7 +94,7 @@ public class FollowerDbService(
                     .FollowersEntitys.AsNoTracking()
                     .FirstOrDefaultAsync(f => f.UserId == followerInfo.UserId);
 
-                // Обнуляем навигационное свойство, чтобы EF не пытался добавить TwitchUser
+                // Обнуляем навигационное свойство, чтобы EF не пытался добавить TwitchUserEntity
                 followerInfo.TwitchUser = null;
 
                 if (existingEntity != null)
@@ -150,7 +150,7 @@ public class FollowerDbService(
                     .Select(e => e.TwitchUser!)
                     .ToList();
 
-                // ВАЖНО: Сначала обеспечиваем наличие всех TwitchUser в БД
+                // ВАЖНО: Сначала обеспечиваем наличие всех TwitchUserEntity в БД
                 foreach (var userId in usersWithoutTwitchUserEntity)
                 {
                     await ensureService.EnsureUserExistsAsync(userId);

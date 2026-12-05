@@ -198,7 +198,7 @@ public class RxdcodxViewersService(
             var moderators = result2.Data.Select(mod => new FollowerInfo
             {
                 UserId = mod.UserId,
-                TwitchUser = TwitchUser.FromModerator(mod),
+                TwitchUser = TwitchUserEntity.FromModerator(mod),
             });
 
             foreach (FollowerInfo followerInfo in moderators)
@@ -217,7 +217,7 @@ public class RxdcodxViewersService(
             var vips = result3.Data.Select(vip => new FollowerInfo
             {
                 UserId = vip.UserId,
-                TwitchUser = TwitchUser.FromVip(vip),
+                TwitchUser = TwitchUserEntity.FromVip(vip),
             });
 
             foreach (FollowerInfo followerInfo in vips)

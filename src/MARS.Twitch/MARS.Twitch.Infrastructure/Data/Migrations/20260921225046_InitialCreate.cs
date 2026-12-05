@@ -87,7 +87,7 @@ public partial class InitialCreate : Migration
         );
 
         migrationBuilder.CreateTable(
-            name: "RootState",
+            name: "TwitchRootState",
             schema: "twitch",
             columns: table => new
             {
@@ -362,7 +362,7 @@ public partial class InitialCreate : Migration
 
         migrationBuilder.DropTable(name: "RollCooldowns", schema: "twitch");
 
-        migrationBuilder.DropTable(name: "RootState", schema: "twitch");
+        migrationBuilder.DropTable(name: "TwitchRootState", schema: "twitch");
 
         migrationBuilder.DropTable(name: "SevenTvEmotes", schema: "twitch");
 

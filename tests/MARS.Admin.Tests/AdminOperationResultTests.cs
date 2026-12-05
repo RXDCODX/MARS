@@ -15,7 +15,7 @@ public class AdminOperationResultTests
     [Fact]
     public void OkCarriesMessageAndData()
     {
-        var result = OperationResult.Ok("готово", new { Id = 1 });
+        var result = AdminOperationResult.Ok("готово", new { Id = 1 });
 
         Assert.True(result.Success);
         Assert.Equal("готово", result.Message);
@@ -25,7 +25,7 @@ public class AdminOperationResultTests
     [Fact]
     public void BadIsFailure()
     {
-        var result = OperationResult.Bad("не получилось");
+        var result = AdminOperationResult.Bad("не получилось");
 
         Assert.False(result.Success);
         Assert.Equal("не получилось", result.Message);
@@ -38,8 +38,8 @@ public class AdminOperationResultTests
     [Fact]
     public void OperatorsFollowTheFlag()
     {
-        Assert.True(!OperationResult.Bad());
-        Assert.False(!OperationResult.Ok());
+        Assert.True(!AdminOperationResult.Bad());
+        Assert.False(!AdminOperationResult.Ok());
     }
 
     /// <summary>
@@ -50,7 +50,7 @@ public class AdminOperationResultTests
     [Fact]
     public void BooleanContextFollowsTheFlag()
     {
-        if (OperationResult.Bad("нет"))
+        if (AdminOperationResult.Bad("нет"))
         {
             Assert.Fail("Bad считается успехом в булевом контексте");
         }
@@ -63,14 +63,14 @@ public class AdminOperationResultTests
     [Fact]
     public void SomeKeepsBothFlags()
     {
-        Assert.True(OperationResult.Some(success: true, "частично").Success);
-        Assert.False(OperationResult.Some(success: false, "нет").Success);
+        Assert.True(AdminOperationResult.Some(success: true, "частично").Success);
+        Assert.False(AdminOperationResult.Some(success: false, "нет").Success);
     }
 
     [Fact]
     public void TypedResultCarriesData()
     {
-        var result = OperationResult<int>.Ok("готово", 42);
+        var result = AdminOperationResult<int>.Ok("готово", 42);
 
         Assert.True(result.Success);
         Assert.Equal(42, result.Data);

@@ -9,12 +9,12 @@ namespace MARS.Discord.Tests.Models;
 /// как условие: контроллеры Discord отдают наружу именно этот тип, и ошибочная
 /// трактовка <c>Success</c> превратила бы ошибку в успешный ответ клиенту.
 /// </summary>
-public class OperationResultTests
+public class DiscordOperationResultTests
 {
     [Fact]
     public void OkIsSuccessWithData()
     {
-        var result = OperationResult.Ok("готово", new { Id = 1 });
+        var result = DiscordOperationResult.Ok("готово", new { Id = 1 });
 
         Assert.True(result.Success);
         Assert.Equal("готово", result.Message);
@@ -24,7 +24,7 @@ public class OperationResultTests
     [Fact]
     public void BadIsFailure()
     {
-        var result = OperationResult.Bad("не получилось");
+        var result = DiscordOperationResult.Bad("не получилось");
 
         Assert.False(result.Success);
         Assert.Equal("не получилось", result.Message);
@@ -37,8 +37,8 @@ public class OperationResultTests
     [Fact]
     public void OperatorsFollowSuccessFlag()
     {
-        var ok = OperationResult.Ok();
-        var bad = OperationResult.Bad();
+        var ok = DiscordOperationResult.Ok();
+        var bad = DiscordOperationResult.Bad();
 
         Assert.True(ok.Success);
         Assert.False(bad.Success);
@@ -47,7 +47,7 @@ public class OperationResultTests
 
         // op_False вызывается через && в логическом И
         var left = bad;
-        var right = OperationResult.Ok();
+        var right = DiscordOperationResult.Ok();
         var _ = left && right;
     }
 
@@ -61,7 +61,7 @@ public class OperationResultTests
     [InlineData(false)]
     public void ConditionUsesTruthinessOperators(bool success)
     {
-        var result = success ? OperationResult.Ok() : OperationResult.Bad();
+        var result = success ? DiscordOperationResult.Ok() : DiscordOperationResult.Bad();
         var takenSuccessBranch = false;
 
         if (result)
@@ -83,7 +83,7 @@ public class OperationResultTests
     [Fact]
     public void TypedResultCarriesData()
     {
-        var result = OperationResult<string>.Ok("готово", "данные");
+        var result = DiscordOperationResult<string>.Ok("готово", "данные");
 
         Assert.True(result.Success);
         Assert.Equal("данные", result.Data);
@@ -93,7 +93,7 @@ public class OperationResultTests
     [Fact]
     public void TypedBadIsFailure()
     {
-        var result = OperationResult<int>.Bad("ошибка");
+        var result = DiscordOperationResult<int>.Bad("ошибка");
 
         Assert.False(result.Success);
         Assert.Equal(0, result.Data);
@@ -106,8 +106,8 @@ public class OperationResultTests
     [Fact]
     public void LogicalAndUsesFalseOperator()
     {
-        var result = OperationResult.Bad("первая ошибка");
-        var next = OperationResult.Ok();
+        var result = DiscordOperationResult.Bad("первая ошибка");
+        var next = DiscordOperationResult.Ok();
 
         var value = result && next;
 
@@ -119,8 +119,8 @@ public class OperationResultTests
     [Fact]
     public void LogicalAndReturnsRightResultWhenLeftSucceeded()
     {
-        var result = OperationResult.Ok();
-        var next = OperationResult.Bad("следующая ошибка");
+        var result = DiscordOperationResult.Ok();
+        var next = DiscordOperationResult.Bad("следующая ошибка");
 
         var value = result && next;
 

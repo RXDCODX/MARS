@@ -25,7 +25,7 @@ public class GooglePhotosAuthService(
     public async Task<string> GetAuthorizationUrlAsync(CancellationToken ct)
     {
         var state = Guid.NewGuid().ToString();
-        await SaveStateKeyAsync(RootStateKeys.GooglePhotosOAuthState, state, ct);
+        await SaveStateKeyAsync(TelegramRootStateKeys.GooglePhotosOAuthState, state, ct);
 
         var authUrl = "https://accounts.google.com/o/oauth2/v2/auth";
         var parameters = new Dictionary<string, string>
@@ -110,9 +110,9 @@ public class GooglePhotosAuthService(
 
     public async Task<string?> GetValidAccessTokenAsync(CancellationToken ct)
     {
-        var accessToken = await GetStateValueAsync(RootStateKeys.GooglePhotosAccessToken, ct);
+        var accessToken = await GetStateValueAsync(TelegramRootStateKeys.GooglePhotosAccessToken, ct);
         var expiresAtRaw = await GetStateValueAsync(
-            RootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
+            TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             ct
         );
 
@@ -142,7 +142,7 @@ public class GooglePhotosAuthService(
 
     private async Task<GooglePhotosTokens?> RefreshAccessTokenAsync(CancellationToken ct)
     {
-        var refreshToken = await GetStateValueAsync(RootStateKeys.GooglePhotosRefreshToken, ct);
+        var refreshToken = await GetStateValueAsync(TelegramRootStateKeys.GooglePhotosRefreshToken, ct);
 
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
@@ -196,32 +196,32 @@ public class GooglePhotosAuthService(
     {
         var expiresAtUtc = DateTime.Now.AddSeconds(tokens.ExpiresIn - 60);
 
-        await SaveStateKeyAsync(RootStateKeys.GooglePhotosAccessToken, tokens.AccessToken, ct);
+        await SaveStateKeyAsync(TelegramRootStateKeys.GooglePhotosAccessToken, tokens.AccessToken, ct);
         await SaveStateKeyAsync(
-            RootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
+            TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             expiresAtUtc.ToString("O"),
             ct
         );
         if (!string.IsNullOrWhiteSpace(tokens.RefreshToken))
         {
             await SaveStateKeyAsync(
-                RootStateKeys.GooglePhotosRefreshToken,
+                TelegramRootStateKeys.GooglePhotosRefreshToken,
                 tokens.RefreshToken,
                 ct
             );
         }
-        await SaveStateKeyAsync(RootStateKeys.GooglePhotosIsAuthorized, "true", ct);
+        await SaveStateKeyAsync(TelegramRootStateKeys.GooglePhotosIsAuthorized, "true", ct);
     }
 
     private async Task SaveStateKeyAsync(string key, string value, CancellationToken ct)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-        var state = await context.RootState.FindAsync(new object[] { key }, cancellationToken: ct);
+        var state = await context.TelegramRootState.FindAsync(new object[] { key }, cancellationToken: ct);
 
         if (state is null)
         {
-            state = new RootState { Name = key, Value = value };
-            context.RootState.Add(state);
+            state = new TelegramRootState { Name = key, Value = value };
+            context.TelegramRootState.Add(state);
         }
         else
         {
@@ -235,7 +235,7 @@ public class GooglePhotosAuthService(
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(ct);
         var state = await context
-            .RootState.AsNoTracking()
+            .TelegramRootState.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Name == key, cancellationToken: ct);
         return state?.Value ?? string.Empty;
     }

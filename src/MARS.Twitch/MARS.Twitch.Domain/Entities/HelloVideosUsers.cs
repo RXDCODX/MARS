@@ -15,7 +15,7 @@ public class HelloVideosUsers
     public required string TwitchId { get; set; }
 
     [ForeignKey(nameof(TwitchId))]
-    public TwitchUser? TwitchUser { get; set; }
+    public TwitchUserEntity? TwitchUser { get; set; }
 
     public DateTime LastTimeNotif { get; set; }
 

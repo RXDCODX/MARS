@@ -27,9 +27,9 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Data.Migrations;
 /// проверка количества подтвердит, что содержимое то же.
 /// </para>
 /// <para>
-/// <c>RootState</c> отдаёт сюда единственный ключ
+/// <c>WaifuGachaRootState</c> отдаёт сюда единственный ключ
 /// <c>WaifuRollCooldownMinutes</c>; полная копия настроек остаётся в
-/// <c>admin.RootState</c>.
+/// <c>admin.WaifuGachaRootState</c>.
 /// </para>
 /// </remarks>
 public partial class SeedLegacyWaifu : Migration
@@ -244,9 +244,9 @@ public partial class SeedLegacyWaifu : Migration
                         Columns: LegacyDataSeed.Columns("Guid", "Text", "Order")
                     ),
                     new LegacyDataSeed.TableCopy(
-                        StagingTable: "RootState",
+                        StagingTable: "WaifuGachaRootState",
                         TargetSchema: "waifu",
-                        TargetTable: "RootState",
+                        TargetTable: "WaifuGachaRootState",
                         Columns: LegacyDataSeed.Columns(
                             "Name",
                             "Value",

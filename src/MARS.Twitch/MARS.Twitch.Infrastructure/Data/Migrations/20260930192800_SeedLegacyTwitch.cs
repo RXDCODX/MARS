@@ -173,9 +173,9 @@ public partial class SeedLegacyTwitch : Migration
                         UniqueSourceColumns: new[] { "TwitchId" }
                     ),
                     new LegacyDataSeed.TableCopy(
-                        StagingTable: "RootState",
+                        StagingTable: "TwitchRootState",
                         TargetSchema: "twitch",
-                        TargetTable: "RootState",
+                        TargetTable: "TwitchRootState",
                         Columns: LegacyDataSeed.Columns(
                             "Name",
                             "Value",

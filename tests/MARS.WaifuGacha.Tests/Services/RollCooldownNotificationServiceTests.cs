@@ -54,7 +54,7 @@ public class RollCooldownNotificationServiceTests
     {
         await _state.AddPendingAsync(
             "123456789",
-            RootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeys.WaifuRollType,
             TimeSpan.FromMinutes(-1),
             TestContext.Current.CancellationToken
         );
@@ -92,7 +92,7 @@ public class RollCooldownNotificationServiceTests
     {
         await _state.AddPendingAsync(
             "123456789",
-            RootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeys.WaifuRollType,
             TimeSpan.FromMinutes(-1),
             TestContext.Current.CancellationToken
         );
@@ -123,13 +123,13 @@ public class RollCooldownNotificationServiceTests
             NullLogger<RollCooldownConfigurationService>.Instance
         );
         var cooldown = await cooldownConfiguration.GetCooldownAsync(
-            RootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeys.WaifuRollType,
             TestContext.Current.CancellationToken
         );
 
         await _state.AddPendingAsync(
             "123456789",
-            RootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeys.WaifuRollType,
             cooldown,
             TestContext.Current.CancellationToken
         );

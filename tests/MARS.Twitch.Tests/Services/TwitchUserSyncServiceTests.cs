@@ -251,7 +251,7 @@ public class TwitchUserSyncServiceTests
         public void DisposeResources(bool disposing) => Dispose(disposing);
     }
 
-    private async Task<TwitchUser?> UserAsync(string twitchId)
+    private async Task<TwitchUserEntity?> UserAsync(string twitchId)
     {
         await using var db = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
@@ -269,7 +269,7 @@ public class TwitchUserSyncServiceTests
             TestContext.Current.CancellationToken
         );
         db.TwitchUsers.Add(
-            new TwitchUser
+            new TwitchUserEntity
             {
                 TwitchId = twitchId,
                 UserLogin = login,

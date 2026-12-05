@@ -1,7 +1,7 @@
 using MARS.Modules.Alerts.Application.Adhd;
-using MARS.Modules.Alerts.Application.Adhd.Models;
 using MARS.Modules.Alerts.Infrastructure.Postgres.Data;
 using MARS.Modules.Alerts.Infrastructure.Postgres.Entities;
+using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using Microsoft.EntityFrameworkCore;
 

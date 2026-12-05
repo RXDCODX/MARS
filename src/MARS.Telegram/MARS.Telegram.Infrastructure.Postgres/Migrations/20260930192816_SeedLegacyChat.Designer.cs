@@ -143,7 +143,7 @@ namespace MARS.Telegram.Infrastructure.Postgres.Migrations
                     b.ToTable("ChannelProcessingStates", "chat");
                 });
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.RootState", b =>
+            modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramRootState", b =>
                 {
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -162,7 +162,7 @@ namespace MARS.Telegram.Infrastructure.Postgres.Migrations
 
                     b.HasKey("Name");
 
-                    b.ToTable("RootState", "chat");
+                    b.ToTable("TelegramRootState", "chat");
                 });
 
             modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramDiscordChannelBinding", b =>

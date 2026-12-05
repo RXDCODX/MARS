@@ -18,11 +18,11 @@ public class RootStateController(
 ) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<OperationResult<List<RootState>>>> GetAllKeys(
+    public async Task<ActionResult<AdminOperationResult<List<RootState>>>> GetAllKeys(
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult<List<RootState>>.Bad("Ошибка при получении состояния");
+        var result = AdminOperationResult<List<RootState>>.Bad("Ошибка при получении состояния");
 
         try
         {
@@ -30,12 +30,12 @@ public class RootStateController(
                 cancellationToken
             );
             var keys = await dbContext.RootState.AsNoTracking().ToListAsync(cancellationToken);
-            result = OperationResult<List<RootState>>.Ok("Состояние получено", keys);
+            result = AdminOperationResult<List<RootState>>.Ok("Состояние получено", keys);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при получении всех state-переменных");
-            result = OperationResult<List<RootState>>.Bad(
+            result = AdminOperationResult<List<RootState>>.Bad(
                 $"Ошибка при получении состояния: {ex.Message}",
                 []
             );
@@ -45,12 +45,12 @@ public class RootStateController(
     }
 
     [HttpGet("{name}")]
-    public async Task<ActionResult<OperationResult<RootState?>>> GetKey(
+    public async Task<ActionResult<AdminOperationResult<RootState?>>> GetKey(
         [FromRoute] string name,
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult<RootState?>.Bad("Ошибка при получении переменной");
+        var result = AdminOperationResult<RootState?>.Bad("Ошибка при получении переменной");
 
         if (!string.IsNullOrWhiteSpace(name))
         {
@@ -65,11 +65,11 @@ public class RootStateController(
 
                 if (state is not null)
                 {
-                    result = OperationResult<RootState?>.Ok("Переменная найдена", state);
+                    result = AdminOperationResult<RootState?>.Ok("Переменная найдена", state);
                 }
                 else
                 {
-                    result = OperationResult<RootState?>.Bad(
+                    result = AdminOperationResult<RootState?>.Bad(
                         $"Переменная с именем '{name}' не найдена",
                         null
                     );
@@ -78,7 +78,7 @@ public class RootStateController(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Ошибка при получении переменной {Name}", name);
-                result = OperationResult<RootState?>.Bad(
+                result = AdminOperationResult<RootState?>.Bad(
                     $"Ошибка при получении переменной: {ex.Message}",
                     null
                 );
@@ -86,19 +86,19 @@ public class RootStateController(
         }
         else
         {
-            result = OperationResult<RootState?>.Bad("Имя переменной не может быть пустым", null);
+            result = AdminOperationResult<RootState?>.Bad("Имя переменной не может быть пустым", null);
         }
 
         return Ok(result);
     }
 
     [HttpPost]
-    public async Task<ActionResult<OperationResult<RootState>>> UpsertKey(
+    public async Task<ActionResult<AdminOperationResult<RootState>>> UpsertKey(
         [FromBody] RootState request,
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult<RootState>.Bad("Ошибка при сохранении переменной");
+        var result = AdminOperationResult<RootState>.Bad("Ошибка при сохранении переменной");
 
         if (!string.IsNullOrWhiteSpace(request.Name))
         {
@@ -126,7 +126,7 @@ public class RootStateController(
                 }
 
                 await dbContext.SaveChangesAsync(cancellationToken);
-                result = OperationResult<RootState>.Ok(
+                result = AdminOperationResult<RootState>.Ok(
                     existingState is not null
                         ? $"Переменная '{request.Name}' обновлена"
                         : $"Переменная '{request.Name}' создана",
@@ -136,27 +136,27 @@ public class RootStateController(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Ошибка при сохранении переменной {Name}", request.Name);
-                result = OperationResult<RootState>.Bad(
+                result = AdminOperationResult<RootState>.Bad(
                     $"Ошибка при сохранении переменной: {ex.Message}"
                 );
             }
         }
         else
         {
-            result = OperationResult<RootState>.Bad("Имя переменной не может быть пустым");
+            result = AdminOperationResult<RootState>.Bad("Имя переменной не может быть пустым");
         }
 
         return Ok(result);
     }
 
     [HttpPatch("{name}/value")]
-    public async Task<ActionResult<OperationResult<RootState>>> UpdateValue(
+    public async Task<ActionResult<AdminOperationResult<RootState>>> UpdateValue(
         [FromRoute] string name,
         [FromBody] UpdateValueRequest request,
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult<RootState>.Bad("Ошибка при обновлении значения");
+        var result = AdminOperationResult<RootState>.Bad("Ошибка при обновлении значения");
 
         if (!string.IsNullOrWhiteSpace(name))
         {
@@ -176,14 +176,14 @@ public class RootStateController(
                     state.Value = request.Value ?? string.Empty;
                     dbContext.RootState.Update(state);
                     await dbContext.SaveChangesAsync(cancellationToken);
-                    result = OperationResult<RootState>.Ok(
+                    result = AdminOperationResult<RootState>.Ok(
                         $"Значение переменной '{name}' обновлено",
                         state
                     );
                 }
                 else
                 {
-                    result = OperationResult<RootState>.Bad(
+                    result = AdminOperationResult<RootState>.Bad(
                         $"Переменная с именем '{name}' не найдена"
                     );
                 }
@@ -191,26 +191,26 @@ public class RootStateController(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Ошибка при обновлении значения переменной {Name}", name);
-                result = OperationResult<RootState>.Bad(
+                result = AdminOperationResult<RootState>.Bad(
                     $"Ошибка при обновлении значения: {ex.Message}"
                 );
             }
         }
         else
         {
-            result = OperationResult<RootState>.Bad("Имя переменной не может быть пустым");
+            result = AdminOperationResult<RootState>.Bad("Имя переменной не может быть пустым");
         }
 
         return Ok(result);
     }
 
     [HttpDelete("{name}")]
-    public async Task<ActionResult<OperationResult>> DeleteKey(
+    public async Task<ActionResult<AdminOperationResult>> DeleteKey(
         [FromRoute] string name,
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult.Bad("Ошибка при удалении переменной");
+        var result = AdminOperationResult.Bad("Ошибка при удалении переменной");
 
         if (!string.IsNullOrWhiteSpace(name))
         {
@@ -229,22 +229,22 @@ public class RootStateController(
                 {
                     dbContext.RootState.Remove(state);
                     await dbContext.SaveChangesAsync(cancellationToken);
-                    result = OperationResult.Ok($"Переменная '{name}' удалена");
+                    result = AdminOperationResult.Ok($"Переменная '{name}' удалена");
                 }
                 else
                 {
-                    result = OperationResult.Bad($"Переменная с именем '{name}' не найдена");
+                    result = AdminOperationResult.Bad($"Переменная с именем '{name}' не найдена");
                 }
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Ошибка при удалении переменной {Name}", name);
-                result = OperationResult.Bad($"Ошибка при удалении переменной: {ex.Message}");
+                result = AdminOperationResult.Bad($"Ошибка при удалении переменной: {ex.Message}");
             }
         }
         else
         {
-            result = OperationResult.Bad("Имя переменной не может быть пустым");
+            result = AdminOperationResult.Bad("Имя переменной не может быть пустым");
         }
 
         return Ok(result);

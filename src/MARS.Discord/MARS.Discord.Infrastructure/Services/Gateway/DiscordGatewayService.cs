@@ -106,13 +106,13 @@ public class DiscordGatewayService(
         }
     }
 
-    public async Task<OperationResult> SendMessageAsync(
+    public async Task<DiscordOperationResult> SendMessageAsync(
         ulong channelId,
         string message,
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult.Bad("Discord клиент недоступен");
+        var result = DiscordOperationResult.Bad("Discord клиент недоступен");
 
         if (channelId != 0 && !string.IsNullOrWhiteSpace(message))
         {
@@ -125,16 +125,16 @@ public class DiscordGatewayService(
                     if (channel is not null)
                     {
                         await channel.SendMessageAsync(message);
-                        result = OperationResult.Ok("Сообщение отправлено в Discord");
+                        result = DiscordOperationResult.Ok("Сообщение отправлено в Discord");
                     }
                     else
                     {
-                        result = OperationResult.Bad("Discord канал не найден");
+                        result = DiscordOperationResult.Bad("Discord канал не найден");
                     }
                 }
                 else
                 {
-                    result = OperationResult.Bad("Не удалось инициализировать Discord клиент");
+                    result = DiscordOperationResult.Bad("Не удалось инициализировать Discord клиент");
                 }
             }
             catch (Exception ex)
@@ -144,18 +144,18 @@ public class DiscordGatewayService(
                     "Ошибка отправки сообщения в Discord канал {ChannelId}",
                     channelId
                 );
-                result = OperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
+                result = DiscordOperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
             }
         }
         else
         {
-            result = OperationResult.Bad("Неверные параметры для отправки в Discord");
+            result = DiscordOperationResult.Bad("Неверные параметры для отправки в Discord");
         }
 
         return result;
     }
 
-    public async Task<OperationResult> SendFileAsync(
+    public async Task<DiscordOperationResult> SendFileAsync(
         ulong channelId,
         Stream stream,
         string fileName,
@@ -165,7 +165,7 @@ public class DiscordGatewayService(
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult.Bad("Discord клиент недоступен");
+        var result = DiscordOperationResult.Bad("Discord клиент недоступен");
 
         if (channelId != 0 && stream is not null && !string.IsNullOrWhiteSpace(fileName))
         {
@@ -189,27 +189,27 @@ public class DiscordGatewayService(
                         builder.AddFile(fileName, stream, true);
 
                         await client.SendMessageAsync(channel, builder);
-                        result = OperationResult.Ok("Файл отправлен в Discord");
+                        result = DiscordOperationResult.Ok("Файл отправлен в Discord");
                     }
                     else
                     {
-                        result = OperationResult.Bad("Discord канал не найден");
+                        result = DiscordOperationResult.Bad("Discord канал не найден");
                     }
                 }
                 else
                 {
-                    result = OperationResult.Bad("Не удалось инициализировать Discord клиент");
+                    result = DiscordOperationResult.Bad("Не удалось инициализировать Discord клиент");
                 }
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Ошибка отправки файла в Discord канал {ChannelId}", channelId);
-                result = OperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
+                result = DiscordOperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
             }
         }
         else
         {
-            result = OperationResult.Bad("Неверные параметры для отправки в Discord");
+            result = DiscordOperationResult.Bad("Неверные параметры для отправки в Discord");
         }
 
         return result;

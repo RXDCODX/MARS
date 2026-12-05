@@ -19,63 +19,63 @@ namespace MARS.Twitch.Tests.Services;
 internal sealed class FakeUserEnsureService(IDbContextFactory<TwitchDbContext> factory)
     : ITwitchUserEnsureService
 {
-    public Task<MARS.Twitch.Domain.Entities.TwitchUser> EnsureUserExistsAsync(
+    public Task<MARS.Twitch.Domain.Entities.TwitchUserEntity> EnsureUserExistsAsync(
         ChatMessage chatMessage,
         CancellationToken cancellationToken = default
     ) =>
         EnsureAsync(
-            MARS.Twitch.Domain.Entities.TwitchUser.FromChatMessage(chatMessage),
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChatMessage(chatMessage),
             cancellationToken
         );
 
-    public Task<MARS.Twitch.Domain.Entities.TwitchUser> EnsureUserExistsAsync(
+    public Task<MARS.Twitch.Domain.Entities.TwitchUserEntity> EnsureUserExistsAsync(
         OnMessageReceivedArgs args,
         CancellationToken cancellationToken = default
     ) =>
         EnsureAsync(
-            MARS.Twitch.Domain.Entities.TwitchUser.FromOnMessageReceivedArgs(args),
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromOnMessageReceivedArgs(args),
             cancellationToken
         );
 
-    public Task<MARS.Twitch.Domain.Entities.TwitchUser> EnsureUserExistsAsync(
+    public Task<MARS.Twitch.Domain.Entities.TwitchUserEntity> EnsureUserExistsAsync(
         ChannelPointsCustomRewardRedemptionArgs args,
         CancellationToken cancellationToken = default
     ) =>
         EnsureAsync(
-            MARS.Twitch.Domain.Entities.TwitchUser.FromChannelPointsCustomRewardRedemptionArgs(
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(
                 args
             ),
             cancellationToken
         );
 
-    public Task<MARS.Twitch.Domain.Entities.TwitchUser> EnsureUserExistsAsync(
+    public Task<MARS.Twitch.Domain.Entities.TwitchUserEntity> EnsureUserExistsAsync(
         string twitchId,
         CancellationToken cancellationToken = default
     ) => EnsureAsync(User(twitchId), cancellationToken);
 
-    public Task<MARS.Twitch.Domain.Entities.TwitchUser> EnsureUserExistsAsync(
-        MARS.Twitch.Domain.Entities.TwitchUser? twitchUser,
+    public Task<MARS.Twitch.Domain.Entities.TwitchUserEntity> EnsureUserExistsAsync(
+        MARS.Twitch.Domain.Entities.TwitchUserEntity? TwitchUserEntity,
         CancellationToken cancellationToken = default
-    ) => EnsureAsync(twitchUser, cancellationToken);
+    ) => EnsureAsync(TwitchUserEntity, cancellationToken);
 
-    public Task<MARS.Twitch.Domain.Entities.TwitchUser?> EnsureUserExistsByLoginAsync(
+    public Task<MARS.Twitch.Domain.Entities.TwitchUserEntity?> EnsureUserExistsByLoginAsync(
         string login,
         CancellationToken cancellationToken = default
     ) => throw new NotSupportedException("В этом тесте поиск по логину не используется");
 
-    private async Task<MARS.Twitch.Domain.Entities.TwitchUser> EnsureAsync(
-        MARS.Twitch.Domain.Entities.TwitchUser? twitchUser,
+    private async Task<MARS.Twitch.Domain.Entities.TwitchUserEntity> EnsureAsync(
+        MARS.Twitch.Domain.Entities.TwitchUserEntity? TwitchUserEntity,
         CancellationToken cancellationToken
     )
     {
-        if (twitchUser is null || string.IsNullOrWhiteSpace(twitchUser.TwitchId))
+        if (TwitchUserEntity is null || string.IsNullOrWhiteSpace(TwitchUserEntity.TwitchId))
         {
-            throw new ArgumentException("Пользователь не задан", nameof(twitchUser));
+            throw new ArgumentException("Пользователь не задан", nameof(TwitchUserEntity));
         }
 
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         var existing = await db.TwitchUsers.FirstOrDefaultAsync(
-            user => user.TwitchId == twitchUser.TwitchId,
+            user => user.TwitchId == TwitchUserEntity.TwitchId,
             cancellationToken
         );
 
@@ -84,15 +84,15 @@ internal sealed class FakeUserEnsureService(IDbContextFactory<TwitchDbContext> f
             return existing;
         }
 
-        var created = new MARS.Twitch.Domain.Entities.TwitchUser
+        var created = new MARS.Twitch.Domain.Entities.TwitchUserEntity
         {
-            TwitchId = twitchUser.TwitchId,
-            UserLogin = twitchUser.UserLogin,
-            DisplayName = twitchUser.DisplayName,
-            ProfileImageUrl = twitchUser.ProfileImageUrl,
-            ChatColor = twitchUser.ChatColor,
-            IsModerator = twitchUser.IsModerator,
-            IsVip = twitchUser.IsVip,
+            TwitchId = TwitchUserEntity.TwitchId,
+            UserLogin = TwitchUserEntity.UserLogin,
+            DisplayName = TwitchUserEntity.DisplayName,
+            ProfileImageUrl = TwitchUserEntity.ProfileImageUrl,
+            ChatColor = TwitchUserEntity.ChatColor,
+            IsModerator = TwitchUserEntity.IsModerator,
+            IsVip = TwitchUserEntity.IsVip,
         };
         db.TwitchUsers.Add(created);
         await db.SaveChangesAsync(cancellationToken);
@@ -100,7 +100,7 @@ internal sealed class FakeUserEnsureService(IDbContextFactory<TwitchDbContext> f
         return created;
     }
 
-    private static MARS.Twitch.Domain.Entities.TwitchUser User(string twitchId) =>
+    private static MARS.Twitch.Domain.Entities.TwitchUserEntity User(string twitchId) =>
         new()
         {
             TwitchId = twitchId,

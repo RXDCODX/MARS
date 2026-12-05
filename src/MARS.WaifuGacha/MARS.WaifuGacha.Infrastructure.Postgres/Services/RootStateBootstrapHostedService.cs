@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 /// <summary>
-/// Создаёт отсутствующие ключи <c>waifu.RootState</c> при старте сервиса.
+/// Создаёт отсутствующие ключи <c>waifu.WaifuGachaRootState</c> при старте сервиса.
 /// До этого их создавал только MARS.Admin в схеме <c>admin</c>, а WaifuGacha читал
-/// пустую <c>waifu.RootState</c>, из-за чего конфигурация кулдаунов была мёртвой.
+/// пустую <c>waifu.WaifuGachaRootState</c>, из-за чего конфигурация кулдаунов была мёртвой.
 /// </summary>
 public sealed class RootStateBootstrapHostedService(
     IDbContextFactory<WaifuDbContext> dbContextFactory,
@@ -23,14 +23,14 @@ public sealed class RootStateBootstrapHostedService(
             );
 
             var existing = await dbContext
-                .RootState.AsNoTracking()
+                .WaifuGachaRootState.AsNoTracking()
                 .Select(state => state.Name)
                 .ToListAsync(cancellationToken);
             var existingSet = existing.ToHashSet(StringComparer.Ordinal);
 
-            var missing = RootStateKeys
+            var missing = WaifuGachaRootStateKeys
                 .Defaults.Where(pair => !existingSet.Contains(pair.Key))
-                .Select(pair => new RootState
+                .Select(pair => new WaifuGachaRootState
                 {
                     Name = pair.Key,
                     Value = pair.Value.Value,
@@ -41,11 +41,11 @@ public sealed class RootStateBootstrapHostedService(
 
             if (missing.Count > 0)
             {
-                await dbContext.RootState.AddRangeAsync(missing, cancellationToken);
+                await dbContext.WaifuGachaRootState.AddRangeAsync(missing, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
 
                 logger.LogInformation(
-                    "Создано {Count} ключей waifu.RootState: {Keys}",
+                    "Создано {Count} ключей waifu.WaifuGachaRootState: {Keys}",
                     missing.Count,
                     string.Join(", ", missing.Select(state => state.Name))
                 );
@@ -57,7 +57,7 @@ public sealed class RootStateBootstrapHostedService(
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Ошибка при инициализации waifu.RootState");
+            logger.LogError(exception, "Ошибка при инициализации waifu.WaifuGachaRootState");
         }
     }
 

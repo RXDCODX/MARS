@@ -130,7 +130,7 @@ namespace MARS.SoundRequest.Infrastructure.Data.Migrations{
                     b.ToTable("QueueItems", "media");
                 });
 
-            modelBuilder.Entity("MARS.SoundRequest.Entities.RootState", b =>
+            modelBuilder.Entity("MARS.SoundRequest.Entities.SoundRequestRootState", b =>
                 {
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -149,7 +149,7 @@ namespace MARS.SoundRequest.Infrastructure.Data.Migrations{
 
                     b.HasKey("Name");
 
-                    b.ToTable("RootState", "media");
+                    b.ToTable("SoundRequestRootState", "media");
                 });
 
             modelBuilder.Entity("MARS.SoundRequest.Entities.PlayerState", b =>

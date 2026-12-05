@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 /// <summary>
-/// Читает и кэширует кулдауны роллов из <c>waifu.RootState</c>.
+/// Читает и кэширует кулдауны роллов из <c>waifu.WaifuGachaRootState</c>.
 /// Заменяет зашитые 20 минут в <see cref="WaifuRollService"/> и дублирующий
 /// (и всегда промахивающийся из-за префикса <c>RootState_</c>) запрос в
 /// <see cref="RollCooldownNotificationService"/>.
@@ -27,7 +27,7 @@ public sealed class RollCooldownConfigurationService(
         CancellationToken cancellationToken = default
     )
     {
-        var key = RootStateKeys.RollCooldownKey(rollType);
+        var key = WaifuGachaRootStateKeys.RollCooldownKey(rollType);
         var minutes = await GetMinutesAsync(key, cancellationToken);
 
         return TimeSpan.FromMinutes(minutes);
@@ -62,7 +62,7 @@ public sealed class RollCooldownConfigurationService(
                 );
 
                 var rows = await dbContext
-                    .RootState.AsNoTracking()
+                    .WaifuGachaRootState.AsNoTracking()
                     .Select(state => new { state.Name, state.Value })
                     .ToListAsync(cancellationToken);
 

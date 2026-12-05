@@ -9,7 +9,7 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
     public DbSet<BaseTrackInfo> Tracks => Set<BaseTrackInfo>();
     public DbSet<QueueItem> QueueItems => Set<QueueItem>();
     public DbSet<PlayerState> PlayerStates => Set<PlayerState>();
-    public DbSet<RootState> RootState => Set<RootState>();
+    public DbSet<SoundRequestRootState> SoundRequestRootState => Set<SoundRequestRootState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,7 +45,7 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
-        modelBuilder.Entity<RootState>(entity =>
+        modelBuilder.Entity<SoundRequestRootState>(entity =>
         {
             entity.HasKey(e => e.Name);
         });
