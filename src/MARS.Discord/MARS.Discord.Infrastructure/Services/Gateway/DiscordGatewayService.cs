@@ -134,7 +134,9 @@ public class DiscordGatewayService(
                 }
                 else
                 {
-                    result = DiscordOperationResult.Bad("Не удалось инициализировать Discord клиент");
+                    result = DiscordOperationResult.Bad(
+                        "Не удалось инициализировать Discord клиент"
+                    );
                 }
             }
             catch (Exception ex)
@@ -198,7 +200,9 @@ public class DiscordGatewayService(
                 }
                 else
                 {
-                    result = DiscordOperationResult.Bad("Не удалось инициализировать Discord клиент");
+                    result = DiscordOperationResult.Bad(
+                        "Не удалось инициализировать Discord клиент"
+                    );
                 }
             }
             catch (Exception ex)

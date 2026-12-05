@@ -42,7 +42,10 @@ public class SpotifyAuthService(
 
     public async Task<SpotifyAuthCredentials> GetCredentialsAsync(CancellationToken ct)
     {
-        var clientId = await GetRootStateValueAsync(SoundRequestRootStateKeys.SoundRequestSpotifyClientId, ct);
+        var clientId = await GetRootStateValueAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyClientId,
+            ct
+        );
         var clientSecret = await GetRootStateValueAsync(
             SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret,
             ct
@@ -140,7 +143,11 @@ public class SpotifyAuthService(
                 clientSecret.Trim(),
                 ct
             );
-            await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyOAuthState, state, ct);
+            await UpsertRootStateAsync(
+                SoundRequestRootStateKeys.SoundRequestSpotifyOAuthState,
+                state,
+                ct
+            );
             await UpsertRootStateAsync(
                 SoundRequestRootStateKeys.SoundRequestSpotifyRedirectUri,
                 normalizedRedirectUri,
@@ -327,12 +334,18 @@ public class SpotifyAuthService(
             SoundRequestRootStateKeys.SoundRequestSpotifyDisplayName,
             ct
         );
-        var userId = await GetRootStateValueAsync(SoundRequestRootStateKeys.SoundRequestSpotifyUserId, ct);
+        var userId = await GetRootStateValueAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyUserId,
+            ct
+        );
         var avatarUrl = await GetRootStateValueAsync(
             SoundRequestRootStateKeys.SoundRequestSpotifyAvatarUrl,
             ct
         );
-        var product = await GetRootStateValueAsync(SoundRequestRootStateKeys.SoundRequestSpotifyProduct, ct);
+        var product = await GetRootStateValueAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyProduct,
+            ct
+        );
 
         var hasClientCredentials =
             !string.IsNullOrWhiteSpace(credentials.ClientId)
@@ -358,17 +371,41 @@ public class SpotifyAuthService(
 
     public async Task<bool> DisconnectAsync(CancellationToken ct)
     {
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyRefreshToken, string.Empty, ct);
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyAccessToken, string.Empty, ct);
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyRefreshToken,
+            string.Empty,
+            ct
+        );
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyAccessToken,
+            string.Empty,
+            ct
+        );
         await UpsertRootStateAsync(
             SoundRequestRootStateKeys.SoundRequestSpotifyAccessTokenExpiresAtUtc,
             string.Empty,
             ct
         );
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyDisplayName, string.Empty, ct);
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyUserId, string.Empty, ct);
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyAvatarUrl, string.Empty, ct);
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyProduct, string.Empty, ct);
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyDisplayName,
+            string.Empty,
+            ct
+        );
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyUserId,
+            string.Empty,
+            ct
+        );
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyAvatarUrl,
+            string.Empty,
+            ct
+        );
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyProduct,
+            string.Empty,
+            ct
+        );
 
         return true;
     }
@@ -489,7 +526,11 @@ public class SpotifyAuthService(
     {
         if (!string.IsNullOrWhiteSpace(deviceId))
         {
-            await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyDeviceId, deviceId, ct);
+            await UpsertRootStateAsync(
+                SoundRequestRootStateKeys.SoundRequestSpotifyDeviceId,
+                deviceId,
+                ct
+            );
             return true;
         }
         return false;
@@ -566,10 +607,22 @@ public class SpotifyAuthService(
         var avatarUrl = profile?.Images?.FirstOrDefault()?.Url ?? string.Empty;
         var product = profile?.Product ?? string.Empty;
 
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyDisplayName, displayName, ct);
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyDisplayName,
+            displayName,
+            ct
+        );
         await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyUserId, userId, ct);
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyAvatarUrl, avatarUrl, ct);
-        await UpsertRootStateAsync(SoundRequestRootStateKeys.SoundRequestSpotifyProduct, product, ct);
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyAvatarUrl,
+            avatarUrl,
+            ct
+        );
+        await UpsertRootStateAsync(
+            SoundRequestRootStateKeys.SoundRequestSpotifyProduct,
+            product,
+            ct
+        );
     }
 
     private async Task<string> GetRootStateValueAsync(string name, CancellationToken ct)
@@ -577,7 +630,9 @@ public class SpotifyAuthService(
         var result = string.Empty;
 
         await using var db = await dbContextFactory.CreateDbContextAsync(ct);
-        var item = await db.SoundRequestRootState.AsNoTracking().SingleOrDefaultAsync(s => s.Name == name, ct);
+        var item = await db
+            .SoundRequestRootState.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Name == name, ct);
 
         if (item != null)
         {
@@ -600,7 +655,10 @@ public class SpotifyAuthService(
         }
         else
         {
-            await db.SoundRequestRootState.AddAsync(new SoundRequestRootState { Name = name, Value = value }, ct);
+            await db.SoundRequestRootState.AddAsync(
+                new SoundRequestRootState { Name = name, Value = value },
+                ct
+            );
         }
 
         await db.SaveChangesAsync(ct);

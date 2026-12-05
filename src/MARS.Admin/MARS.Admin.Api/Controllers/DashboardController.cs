@@ -142,7 +142,9 @@ public class DashboardController(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load dashboard events");
-            return Ok(AdminOperationResult<List<DashboardEventDto>>.Bad("Ошибка загрузки событий", []));
+            return Ok(
+                AdminOperationResult<List<DashboardEventDto>>.Bad("Ошибка загрузки событий", [])
+            );
         }
     }
 
@@ -219,7 +221,9 @@ public class DashboardController(
                 })
                 .ToList();
 
-            return Ok(AdminOperationResult<List<DashboardActivityDto>>.Ok("Активности получены", dto));
+            return Ok(
+                AdminOperationResult<List<DashboardActivityDto>>.Ok("Активности получены", dto)
+            );
         }
         catch (Exception ex)
         {
@@ -332,15 +336,17 @@ public class DashboardController(
         var response = await FetchMetricsHistoryAsync(hours, cancellationToken);
 
         return Ok(
-            AdminOperationResult<DashboardMetricsHistoryResponse>.Ok("История метрик получена", response)
+            AdminOperationResult<DashboardMetricsHistoryResponse>.Ok(
+                "История метрик получена",
+                response
+            )
         );
     }
 
     [HttpGet("event-stats")]
-    public async Task<ActionResult<AdminOperationResult<DashboardEventStatsResponse>>> GetEventStats(
-        [FromQuery] int hours = 24,
-        CancellationToken cancellationToken = default
-    )
+    public async Task<
+        ActionResult<AdminOperationResult<DashboardEventStatsResponse>>
+    > GetEventStats([FromQuery] int hours = 24, CancellationToken cancellationToken = default)
     {
         var stats = new DashboardEventStatsResponse();
         try
@@ -371,7 +377,9 @@ public class DashboardController(
             logger.LogError(ex, "Failed to compute event stats");
         }
 
-        return Ok(AdminOperationResult<DashboardEventStatsResponse>.Ok("Статистика получена", stats));
+        return Ok(
+            AdminOperationResult<DashboardEventStatsResponse>.Ok("Статистика получена", stats)
+        );
     }
 
     private async Task<

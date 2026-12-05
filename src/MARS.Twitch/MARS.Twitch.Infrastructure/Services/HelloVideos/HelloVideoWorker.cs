@@ -123,7 +123,9 @@ public class HelloVideoWorker(
                                 TwitchId = args.ChatMessage.UserId,
                                 DisplayName = args.ChatMessage.DisplayName,
                                 Message = args.ChatMessage.Message,
-                                ChatColor = TwitchUserEntity.FromOnMessageReceivedArgs(args)?.ChatColor,
+                                ChatColor = TwitchUserEntity
+                                    .FromOnMessageReceivedArgs(args)
+                                    ?.ChatColor,
                                 MediaInfoId = notifUser.MediaInfoId,
                             };
 

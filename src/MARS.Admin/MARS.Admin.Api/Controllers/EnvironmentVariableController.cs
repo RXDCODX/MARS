@@ -130,7 +130,9 @@ public class EnvironmentVariableController(
         {
             if (string.IsNullOrWhiteSpace(request.Key))
             {
-                result = Ok(AdminOperationResult.Bad("Ключ переменной окружения не может быть пустым"));
+                result = Ok(
+                    AdminOperationResult.Bad("Ключ переменной окружения не может быть пустым")
+                );
             }
             else
             {
@@ -195,7 +197,9 @@ public class EnvironmentVariableController(
         {
             if (string.IsNullOrWhiteSpace(key))
             {
-                result = Ok(AdminOperationResult.Bad("Ключ переменной окружения не может быть пустым"));
+                result = Ok(
+                    AdminOperationResult.Bad("Ключ переменной окружения не может быть пустым")
+                );
             }
             else
             {

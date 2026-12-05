@@ -22,9 +22,9 @@ public class ShikimoriRateLimiterController(
     /// Получает информацию о текущем состоянии рейт лимитера
     /// </summary>
     [HttpGet("info")]
-    public async Task<ActionResult<AdminOperationResult<ShikimoriRateLimiterInfo?>>> GetRateLimiterInfo(
-        CancellationToken cancellationToken = default
-    )
+    public async Task<
+        ActionResult<AdminOperationResult<ShikimoriRateLimiterInfo?>>
+    > GetRateLimiterInfo(CancellationToken cancellationToken = default)
     {
         ActionResult<AdminOperationResult<ShikimoriRateLimiterInfo?>> result;
 

@@ -18,7 +18,8 @@ public class AdminOperationResult(bool success = false, string? message = null, 
         object? data = null
     ) => new(success, message, data);
 
-    public static bool operator !(AdminOperationResult AdminOperationResult) => !AdminOperationResult.Success;
+    public static bool operator !(AdminOperationResult AdminOperationResult) =>
+        !AdminOperationResult.Success;
 
     public static bool operator true(AdminOperationResult AdminOperationResult) =>
         AdminOperationResult.Success == true;
@@ -29,6 +30,8 @@ public class AdminOperationResult(bool success = false, string? message = null, 
     // Completes the conditional logical operators: "&&" first checks operator
     // false, then combines the right-hand result only when the left succeeded.
     // Preserve the first failure so its diagnostic message/data are not lost.
-    public static AdminOperationResult operator &(AdminOperationResult left, AdminOperationResult right) =>
-        left.Success ? right : left;
+    public static AdminOperationResult operator &(
+        AdminOperationResult left,
+        AdminOperationResult right
+    ) => left.Success ? right : left;
 }

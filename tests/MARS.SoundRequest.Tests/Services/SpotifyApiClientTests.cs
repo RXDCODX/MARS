@@ -530,14 +530,24 @@ public class SpotifyApiClientTests : IDisposable
             SoundRequestRootStateKeys.SoundRequestSpotifyAccessTokenExpiresAtUtc,
             SoundRequestRootStateKeys.SoundRequestSpotifyDeviceId,
         };
-        database.SoundRequestRootState.RemoveRange(database.SoundRequestRootState.Where(r => keys.Contains(r.Name)));
+        database.SoundRequestRootState.RemoveRange(
+            database.SoundRequestRootState.Where(r => keys.Contains(r.Name))
+        );
         database.SaveChanges();
 
         database.SoundRequestRootState.Add(
-            new SoundRequestRootState { Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientId, Value = "client" }
+            new SoundRequestRootState
+            {
+                Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientId,
+                Value = "client",
+            }
         );
         database.SoundRequestRootState.Add(
-            new SoundRequestRootState { Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret, Value = "secret" }
+            new SoundRequestRootState
+            {
+                Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret,
+                Value = "secret",
+            }
         );
         database.SoundRequestRootState.Add(
             new SoundRequestRootState
