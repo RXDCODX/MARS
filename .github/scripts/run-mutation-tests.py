@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -102,6 +103,28 @@ def should_update_stryker_tool() -> bool:
     return os.environ.get("CI", "").strip().lower() == "true"
 
 
+def read_manifest_version(workspace: Path, tool: str) -> str:
+    manifest = workspace / ".config" / "dotnet-tools.json"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(
+            f"::error::Could not read {manifest}: {exc}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise SystemExit(1) from exc
+    version = data.get("tools", {}).get(tool, {}).get("version")
+    if not version:
+        print(
+            f"::error::{tool} is missing from {manifest}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise SystemExit(1)
+    return version
+
+
 def update_stryker_tool(workspace: Path) -> None:
     print("Updating dotnet-stryker to the latest stable version...", flush=True)
     run_checked(
@@ -109,12 +132,7 @@ def update_stryker_tool(workspace: Path) -> None:
         cwd=workspace,
         error_prefix="Could not update dotnet-stryker to the latest version",
     )
-    version = run_checked(
-        ["dotnet", "stryker", "--version"],
-        cwd=workspace,
-        error_prefix="Could not resolve the installed dotnet-stryker version",
-    )
-    resolved = version.stdout.strip() or version.stderr.strip() or "unknown"
+    resolved = read_manifest_version(workspace, "dotnet-stryker")
     print(f"Using dotnet-stryker version: {resolved}", flush=True)
 
 
@@ -123,6 +141,11 @@ def copy_updated_tool_manifest(workspace: Path, worktree: Path) -> None:
     destination = worktree / ".config" / "dotnet-tools.json"
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(source.read_bytes())
+    run_checked(
+        ["dotnet", "tool", "restore"],
+        cwd=worktree,
+        error_prefix=f"Could not restore tools in worktree {worktree}",
+    )
 
 
 def create_worktree(workspace: Path, path: Path, commit: str) -> None:
