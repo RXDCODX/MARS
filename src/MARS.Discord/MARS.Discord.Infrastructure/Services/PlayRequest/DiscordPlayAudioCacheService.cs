@@ -323,7 +323,7 @@ public class DiscordPlayAudioCacheService(
 
         foreach (var standardBitrate in StandardBitratesKbps)
         {
-            if (standardBitrate <= maxAllowedBitrate && !result.Contains(standardBitrate))
+            if (standardBitrate <= maxAllowedBitrate)
             {
                 result.Add(standardBitrate);
             }
