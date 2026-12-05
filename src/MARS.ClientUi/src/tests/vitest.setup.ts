@@ -73,3 +73,39 @@ vi.mock("@/shared/api", async importOriginal => {
 vi.mock("@/shared/api/api-config", () => ({
   defaultApiConfig: { baseURL: "" },
 }));
+
+/**
+ * Браузерные API, которых нет в jsdom.
+ *
+ * antd подписывается на `matchMedia` при монтировании `Table`, `Row`/`Col` и
+ * других адаптивных компонентов, а recharts — на `ResizeObserver`. Без заглушек
+ * клиентский рендер падает внутри эффекта: `window.matchMedia is not a function`.
+ * Это ограничение окружения, а не дефект компонента, поэтому заглушки живут в
+ * общем setup, а не в каждом тесте.
+ */
+if (!globalThis.matchMedia) {
+  Object.defineProperty(globalThis, "matchMedia", {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: undefined,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+if (!globalThis.ResizeObserver) {
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+}

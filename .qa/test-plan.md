@@ -8,6 +8,9 @@
 - StateBlock: compound component `StateBlock.Loading/Empty/Error` with ARIA roles/live regions.
 - DataTable: generic wrapper around antd Table with loading/empty handling.
 - No UI flow change; consumed by pages in later waves.
+- Covered by: `src/MARS.ClientUi/src/components/ui/StateBlock/StateBlock.test.tsx` and `src/MARS.ClientUi/src/components/ui/DataTable/DataTable.test.tsx` (Vitest unit, jsdom, Testing Library).
+- Scenarios: StateBlock renders a polite `status` region for loading and empty states, an assertive `alert` region for errors, and forwards wrapper children/class; DataTable renders headers and row cells, explicit and default empty text, and a loading spinner.
+- No network access; components are rendered directly.
 
 ### Code splitting / lazy routes (`src/MARS.ClientUi/src/routes/config/*`)
 
@@ -30,8 +33,18 @@
 - TwitchRewardsPage: reward cards composed into memoized `RewardCard`; StateBlock loading/empty/error; useAsyncResource for initial fetch; drafts/effective logic preserved.
 - WaifuRollPage: page initial loads via useAsyncResource; WaifuList/HusbandList use StateBlock loading/empty; memoized list components.
 - Covered by: `src/MARS.ClientUi/src/pages/WaifuRollPage/WaifuRollPage.test.tsx` (Vitest unit, jsdom, store mocked) and `src/MARS.ClientUi/src/pages/TwitchRewardsPage/rewardsResponse.test.ts`.
-- Scenarios: page title/testids present, default waifu list empty state, no audio manager on page, rewards response parsing levels.
+- Scenarios: page title/testids present, default waifu list empty state, no audio manager on page, rewards response parsing levels (Helix wrapper, bare list, empty list, `data` fallback, service `message` fallback).
+- TwitchUsersPage smoke coverage: `src/MARS.ClientUi/src/pages/TwitchUsersPage/TwitchUsersPage.test.tsx` (Vitest unit, jsdom, Testing Library, store mocked). Scenarios: heading/toolbar render, user row with role tag and edit action, empty-table text, error state with retry.
 - No network access; store/API mocked in tests.
+
+### Dashboard and EnvironmentVariablesPage (`src/MARS.ClientUi/src/pages/Dashboard`, `EnvironmentVariablesPage`)
+
+- Type: admin/main pages (routes preserved).
+- Dashboard: overview/activities/stats/metrics loaded from `dashboardApi` (axios), polled with interval timers; loading and partial-data states via StateBlock/antd Tag.
+- EnvironmentVariablesPage: page shell composed of header/toolbar/error alert/table/form/delete modal; zustand store owns loading, search/sort, form and mutation state.
+- Covered by: `src/MARS.ClientUi/src/pages/Dashboard/Dashboard.test.tsx` and `src/MARS.ClientUi/src/pages/EnvironmentVariablesPage/EnvironmentVariablesPage.test.tsx` (Vitest unit, jsdom, Testing Library, API/store mocked).
+- Scenarios: Dashboard loading state before overview, overview metrics and service row, activity feed row, partial-data header on overview failure; EnvironmentVariablesPage page shell and empty state, loaded variable row/count, store error alert; helper parsing tests also cover `data` fallback for media writes and Telegram clipboard links.
+- No network access; `dashboardApi` and the zustand store are mocked with `vi.mock`.
 
 ### Pages group G8 (`src/MARS.ClientUi/src/pages/ContactsPage`, `DocsPage`, `AboutPage`, `ServerViewer`, `OverlayTestPanel`)
 
