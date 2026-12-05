@@ -133,9 +133,7 @@ public sealed class CommandExecutionRepository(CommandsDbContext dbContext)
     ) =>
         dbContext
             .CommandExecutions.AsNoTracking()
-            .Where(x =>
-                x.JobId == jobId && x.Status == CommandExecutionStatus.Running
-            )
+            .Where(x => x.JobId == jobId && x.Status == CommandExecutionStatus.Running)
             .ToListAsync(cancellationToken)
             .ContinueWith(t => (IReadOnlyList<CommandExecution>)t.Result, cancellationToken);
 
