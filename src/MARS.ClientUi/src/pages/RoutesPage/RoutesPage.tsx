@@ -161,9 +161,9 @@ const RoutesPage: React.FC = () => {
                   </Tag>
                 </Flex>
                 <Flex gap={8} wrap="wrap">
-                  {routes.map((route, index) => (
+                  {routes.map(route => (
                     <Link
-                      key={index}
+                      key={route.path}
                       to={route.path}
                       style={{
                         flex: "1 1 280px",

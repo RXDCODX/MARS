@@ -99,4 +99,44 @@ describe("WelcomePage", () => {
     );
     expect(markup).toContain("Загрузка статистики...");
   });
+
+  it("renders the dashboard heading in the DOM", async () => {
+    const { default: WelcomePage } = await import("./WelcomePage");
+    const stats = {
+      success: true,
+      result: {
+        activeServicesCount: 1,
+        totalServicesCount: 2,
+        cpuUsagePercent: 0,
+        memoryWorkingSetBytes: 0,
+        memoryPrivateBytes: 0,
+        memoryGcHeapBytes: 0,
+        memoryTotalBytes: 0,
+        uptimeSeconds: 0,
+        threadCount: 0,
+        osVersion: "",
+        runtimeVersion: "",
+        machineName: "",
+        processorCount: 0,
+        isEventSubConnected: false,
+      },
+    };
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify(stats), { status: 200 }));
+
+    try {
+      renderWithProviders(createElement(WelcomePage));
+
+      expect(
+        await screen.findByRole("heading", {
+          name: "MARS Server Dashboard",
+          level: 1,
+        })
+      ).toBeTruthy();
+      expect(screen.getByTestId("page-welcome")).toBeTruthy();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
 });

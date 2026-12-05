@@ -104,7 +104,7 @@ const ChannelPickerModal = memo(
       />
 
       {loading ? (
-        <StateBlock.Loading tip="Загрузка каналов..." />
+        <StateBlock.Loading description="Загрузка каналов..." />
       ) : error ? (
         <StateBlock.Error
           title="Не удалось загрузить каналы"

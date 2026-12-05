@@ -35,11 +35,6 @@ const TelegramClipboardCopyPage: React.FC = () => {
     retry: reload,
   } = useAsyncResource<{ items: ClipboardImageItem[]; status: string }>(
     async signal => {
-      previousItemsReference.current.forEach(item =>
-        URL.revokeObjectURL(item.previewUrl)
-      );
-      previousItemsReference.current = [];
-
       let status = "ID не указан в параметре запроса";
 
       if (!requestId) {
@@ -75,7 +70,6 @@ const TelegramClipboardCopyPage: React.FC = () => {
           return { items: [], status };
         }
 
-        previousItemsReference.current = blobs;
         status = `Получено файлов: ${blobs.length}`;
         return { items: blobs, status };
       }
@@ -87,6 +81,21 @@ const TelegramClipboardCopyPage: React.FC = () => {
   );
 
   const items = loaded?.items ?? [];
+
+  useEffect(() => {
+    const nextItems = loaded?.items ?? [];
+    const previousItems = previousItemsReference.current;
+    previousItemsReference.current = nextItems;
+
+    if (previousItems === nextItems) {
+      return;
+    }
+
+    for (const item of previousItems) {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+  }, [loaded]);
+
   const statusText = loadError
     ? loadError.message
     : (loaded?.status ?? "Загружаю список изображений...");
@@ -243,10 +252,6 @@ const TelegramClipboardCopyPage: React.FC = () => {
                 ))}
               </div>
             </>
-          )}
-
-          {!isLoading && !loadError && items.length > 0 && (
-            <div className={styles.status}>{statusText}</div>
           )}
         </section>
       </div>

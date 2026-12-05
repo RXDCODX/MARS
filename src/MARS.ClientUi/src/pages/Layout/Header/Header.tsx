@@ -46,8 +46,8 @@ const HeaderBrand = () => (
 
 /**
  * Шапка сайта: бренд, основная навигация, сервисные ссылки и мобильное меню.
- * Мобильное меню закрывается по Escape и при смене маршрута, а фокус
- * возвращается на кнопку-переключатель.
+ * Мобильное меню закрывается по Escape, при смене маршрута и при переходе
+ * на десктопную ширину, а фокус возвращается на кнопку-переключатель.
  */
 const Header: React.FC = () => {
   const location = useLocation();
@@ -66,11 +66,34 @@ const Header: React.FC = () => {
     setMobileOpen(current => !current);
   }, []);
 
+  // Клиентская смена маршрута закрывает мобильное меню. Правка состояния
+  // выполняется в рендере (а не в эффекте), чтобы не запускать каскадный рендер.
+  const [renderedPathname, setRenderedPathname] = useState(location.pathname);
+
+  if (renderedPathname !== location.pathname) {
+    setRenderedPathname(location.pathname);
+
+    if (mobileOpen) {
+      setMobileOpen(false);
+    }
+  }
+
   useEffect(() => {
-    const handlePopState = () => setMobileOpen(false);
-    addEventListener("popstate", handlePopState);
-    return () => removeEventListener("popstate", handlePopState);
-  }, []);
+    if (!mobileOpen || typeof matchMedia !== "function") {
+      return;
+    }
+
+    const desktopQuery = matchMedia("(min-width: 1025px)");
+    const handleDesktopChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setMobileOpen(false);
+      }
+    };
+
+    desktopQuery.addEventListener("change", handleDesktopChange);
+    return () =>
+      desktopQuery.removeEventListener("change", handleDesktopChange);
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!mobileOpen) {

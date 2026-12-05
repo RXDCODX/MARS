@@ -477,9 +477,6 @@ const Dashboard: React.FC = () => {
           <Typography.Title level={2} style={{ margin: 0 }}>
             MARS Dashboard
           </Typography.Title>
-          <Typography.Text type="secondary">
-            Загрузка мониторинга и бизнес-активностей...
-          </Typography.Text>
         </div>
         <StateBlock.Loading message="Загрузка мониторинга..." />
       </div>

@@ -47,7 +47,7 @@ const WaifuList: React.FC = () => {
   if (isLoading) {
     return (
       <div className={styles.loadingBox} data-testid="loading-spinner">
-        <StateBlock.Loading tip="Загрузка вайфу..." />
+        <StateBlock.Loading description="Загрузка вайфу..." />
       </div>
     );
   }

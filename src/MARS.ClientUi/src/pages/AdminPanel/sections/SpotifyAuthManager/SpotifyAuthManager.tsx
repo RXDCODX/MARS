@@ -1,5 +1,11 @@
 import { Alert, Button, Card, Input, Spin } from "antd";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { StateBlock } from "@/components/ui";
 import { SpotifyAuth } from "@/shared/api";
@@ -22,6 +28,19 @@ const SpotifyAuthManager: React.FC = () => {
   const { showToast } = useToastModal();
 
   const apiClient = useMemo(() => new SpotifyAuth(), []);
+  const statusRefreshTimeoutReference = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+
+  useEffect(
+    () => () => {
+      if (statusRefreshTimeoutReference.current !== null) {
+        clearTimeout(statusRefreshTimeoutReference.current);
+        statusRefreshTimeoutReference.current = null;
+      }
+    },
+    []
+  );
 
   const resource = useAsyncResource<SpotifyAuthStatusResult | null>(
     async signal => {
@@ -87,7 +106,12 @@ const SpotifyAuthManager: React.FC = () => {
         });
         window.open(result.data.authUrl, "_blank");
 
-        setTimeout(() => {
+        if (statusRefreshTimeoutReference.current !== null) {
+          clearTimeout(statusRefreshTimeoutReference.current);
+        }
+
+        statusRefreshTimeoutReference.current = setTimeout(() => {
+          statusRefreshTimeoutReference.current = null;
           checkAuthStatus();
         }, 2000);
       } else {
@@ -96,8 +120,7 @@ const SpotifyAuthManager: React.FC = () => {
           message: result.message || "Ошибка при старте авторизации",
         });
       }
-    } catch (error) {
-      console.error("Ошибка при старте авторизации:", error);
+    } catch {
       showToast({
         success: false,
         message: "Ошибка при старте авторизации",
@@ -128,8 +151,7 @@ const SpotifyAuthManager: React.FC = () => {
           message: result.message || "Ошибка при отключении",
         });
       }
-    } catch (error) {
-      console.error("Ошибка при отключении:", error);
+    } catch {
       showToast({
         success: false,
         message: "Ошибка при отключении",

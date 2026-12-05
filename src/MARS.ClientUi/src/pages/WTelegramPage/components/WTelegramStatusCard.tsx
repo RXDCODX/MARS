@@ -19,7 +19,7 @@ const WTelegramStatusCard = memo(
     <Card title="Статус" className="mb-6" data-testid="wtelegram-status-card">
       {!status && loading ? (
         <div data-testid="wtelegram-loading">
-          <StateBlock.Loading tip="Загрузка статуса клиента..." />
+          <StateBlock.Loading description="Загрузка статуса клиента..." />
         </div>
       ) : !status && error ? (
         <StateBlock.Error

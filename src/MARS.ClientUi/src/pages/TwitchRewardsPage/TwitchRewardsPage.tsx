@@ -328,7 +328,7 @@ const TwitchRewardsPage: React.FC = () => {
     return (
       <div className="page-container" data-testid="twitch-rewards-page">
         <StateBlock.Loading
-          tip="Загрузка наград..."
+          description="Загрузка наград..."
           data-testid="loading-spinner"
         />
       </div>

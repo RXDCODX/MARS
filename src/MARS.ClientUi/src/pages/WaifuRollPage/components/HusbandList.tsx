@@ -46,7 +46,7 @@ const HusbandList: React.FC = () => {
   if (isLoading) {
     return (
       <div className={styles.loadingBox} data-testid="loading-spinner">
-        <StateBlock.Loading tip="Загрузка мужей..." />
+        <StateBlock.Loading description="Загрузка мужей..." />
       </div>
     );
   }

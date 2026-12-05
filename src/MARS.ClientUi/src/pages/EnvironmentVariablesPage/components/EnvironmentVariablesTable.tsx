@@ -124,12 +124,22 @@ const EnvironmentVariablesTable: React.FC = () => {
       </div>
       <div className={styles.tableWrapper}>
         <DataTable
-          dataSource={filteredVariables.map(v => ({ ...v, id: v.key }))}
+          dataSource={filteredVariables}
           columns={columns}
           rowKey="key"
           pagination={false}
           onRow={record => ({
+            tabIndex: 0,
+            "aria-selected": selectedKey === record.key,
             onClick: () => selectVariable(record.key),
+            onKeyDown: event => {
+              if (event.key !== "Enter" && event.key !== " ") {
+                return;
+              }
+
+              event.preventDefault();
+              selectVariable(record.key);
+            },
             style: {
               cursor: "pointer",
               backgroundColor:

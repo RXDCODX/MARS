@@ -6,18 +6,22 @@ import type {
 import { Empty as AntEmpty, Result as AntResult, Spin as AntSpin } from "antd";
 import type { ReactElement, ReactNode } from "react";
 
-export interface StateBlockLoadingProps extends AntSpinProps {
+export interface StateBlockLoadingProps extends Omit<
+  AntSpinProps,
+  "description" | "tip"
+> {
   message?: ReactNode;
+  description?: ReactNode;
 }
 
-function Loading({ message, tip, ...rest }: StateBlockLoadingProps) {
+function Loading({ message, description, ...rest }: StateBlockLoadingProps) {
   return (
     <div
       role="status"
       aria-live="polite"
       className="flex min-h-[120px] w-full items-center justify-center"
     >
-      <AntSpin tip={tip ?? message} {...rest} />
+      <AntSpin description={description ?? message} {...rest} />
     </div>
   );
 }

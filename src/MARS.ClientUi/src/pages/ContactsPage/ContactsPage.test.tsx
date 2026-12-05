@@ -1,34 +1,61 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+
+import { Providers } from "@/tests/renderWithProviders";
 
 import ContactsPage from "./ContactsPage";
 
+const renderPage = () =>
+  render(
+    <Providers>
+      <ContactsPage />
+    </Providers>
+  );
+
 describe("ContactsPage", () => {
   it("renders labelled contact form controls", () => {
-    const html = renderToStaticMarkup(createElement(ContactsPage));
+    renderPage();
 
-    expect(html).toContain('for="contact-name"');
-    expect(html).toContain('for="contact-email"');
-    expect(html).toContain('for="contact-subject"');
-    expect(html).toContain('for="contact-message"');
-    expect(html).toContain('type="email"');
+    expect(screen.getByLabelText("Имя *")).toBeTruthy();
+    expect(screen.getByLabelText("Email *")).toBeTruthy();
+    expect(screen.getByLabelText("Тема *")).toBeTruthy();
+    expect(screen.getByLabelText("Сообщение *")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Отправить сообщение" })
+    ).toBeTruthy();
   });
 
   it("exposes a polite live region for the submit status", () => {
-    const html = renderToStaticMarkup(createElement(ContactsPage));
+    const { container } = renderPage();
 
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain("Отправить сообщение");
+    const liveRegion = container.querySelector('[aria-live="polite"]');
+    expect(liveRegion).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Отправить сообщение" })
+    ).toBeTruthy();
   });
 
   it("renders all contact channels and FAQ entries", () => {
-    const html = renderToStaticMarkup(createElement(ContactsPage));
+    renderPage();
 
-    expect(html).toContain("support@marsclient.com");
-    expect(html).toContain("Часто задаваемые вопросы");
+    expect(
+      screen.getByRole("link", { name: "Email: support@marsclient.com" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Discord: MARS Client Community" })
+    ).toBeTruthy();
 
-    const faqCount = (html.match(/<li class="rounded-\[15px\]/g) ?? []).length;
-    expect(faqCount).toBe(4);
+    expect(
+      screen.getByRole("heading", { name: "Часто задаваемые вопросы" })
+    ).toBeTruthy();
+
+    const faqItems = screen.getAllByRole("listitem");
+    expect(faqItems).toHaveLength(4);
+    expect(
+      screen.getByRole("heading", {
+        name: "Как начать использовать MARS Client?",
+        level: 3,
+      })
+    ).toBeTruthy();
   });
 });
