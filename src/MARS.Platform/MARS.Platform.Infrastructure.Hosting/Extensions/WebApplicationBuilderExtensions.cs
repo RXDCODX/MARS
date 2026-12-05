@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MARS.Platform.Infrastructure.Development;
 using MARS.Platform.Infrastructure.Hosting.HealthChecks;
+using MARS.Platform.Infrastructure.Hosting.Middleware;
 using MARS.Platform.Infrastructure.Hosting.Swagger;
 using MARS.Platform.Infrastructure.Observability.Logging;
 using MARS.Platform.Infrastructure.Observability.Logging.Telegram;
@@ -73,6 +74,11 @@ public static class WebApplicationBuilderExtensions
 
         // Health Checks
         builder.Services.AddMarsHealthChecks(builder.Configuration, dbConnectionName);
+
+        // Короткий кэш «горячих» эндпоинтов (/metrics, /health*), чтобы одновременные
+        // опросы Prometheus/Docker/Admin не выполняли тяжёлую работу повторно.
+        builder.Services.AddMemoryCache();
+        builder.Services.AddPolledEndpointsCache();
 
         // RabbitMQ (если настроен)
         var rabbitOptions = RabbitMqConnectionFactory.CreateOptions(builder.Configuration);

@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Development;
+using MARS.Platform.Infrastructure.Hosting.Middleware;
 using MARS.Platform.Infrastructure.Observability.Telemetry;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
@@ -60,6 +61,11 @@ public static class WebApplicationExtensions
 
             app.UseAuthentication();
             app.UseAuthorization();
+
+            // Короткий кэш «горячих» эндпоинтов: сглаживает одновременные опросы
+            // Prometheus/Docker/Admin, чтобы /metrics и /health не выполняли работу
+            // повторно при каждом запросе в волне.
+            app.UseMiddleware<PolledEndpointsCacheMiddleware>();
 
             app.UseHttpMetrics();
             app.UseMetricServer();
