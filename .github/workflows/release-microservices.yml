@@ -57,15 +57,45 @@ jobs:
             exit 1
           fi
 
-  mutation-testing-release:
-    name: mutation-testing-release
+  mutation-matrix:
+    name: mutation-matrix
     needs: guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      services: ${{ steps.matrix.outputs.services }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Сформировать матрицу сервисов
+        id: matrix
+        shell: bash
+        run: |
+          services="$(python3 .github/scripts/run-mutation-tests.py --list-services)"
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  mutation-testing-release:
+    name: mutation-testing-release (${{ matrix.label }})
+    needs:
+      - guard
+      - mutation-matrix
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
       contents: read
+    # Each service runs as its own matrix job, so services execute in parallel.
+    # The matrix job as a whole gates image publication: publish waits for every
+    # service. The runner script updates dotnet-stryker to the latest stable
+    # version before executing targets.
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs['mutation-matrix'].outputs.services) }}
     env:
-      STRYKER_MAX_PARALLEL: '4'
+      STRYKER_TARGETS: ${{ matrix.targets }}
+      # One target process per service job; parallelism comes from the matrix.
+      STRYKER_MAX_PARALLEL: '1'
 
     steps:
       - name: Checkout
@@ -127,9 +157,7 @@ jobs:
             fi
           fi
 
-      # Release mutation gates image publication. The script updates dotnet-stryker
-      # to the latest stable version before running targets.
-      - name: Мутационное тестирование для релиза
+      - name: Мутационное тестирование сервиса ${{ matrix.label }}
         env:
           STRYKER_SINCE: ${{ steps.diff-base.outputs.ref }}
           STRYKER_OUTPUT: ${{ runner.temp }}/stryker
@@ -139,7 +167,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: stryker-results
+          name: stryker-results-${{ matrix.service }}
           path: ${{ runner.temp }}/stryker
           retention-days: 14
           if-no-files-found: warn
@@ -148,12 +176,13 @@ jobs:
         if: always()
         shell: bash
         env:
+          MUTATION_SERVICE: ${{ matrix.label }}
           MUTATION_MODE: ${{ steps.diff-base.outputs.mode }}
           MUTATION_BASE: ${{ steps.diff-base.outputs.base }}
           STRYKER_OUTPUT: ${{ runner.temp }}/stryker
         run: |
           {
-            echo "## Mutation testing (release)"
+            echo "## Mutation testing (release): ${MUTATION_SERVICE}"
             echo ""
             echo "- Mode: ${MUTATION_MODE:-unknown}"
             if [[ -n "${MUTATION_BASE:-}" ]]; then
@@ -176,7 +205,7 @@ jobs:
             else
               echo "No mutation status file was found."
             fi
-          } >> "$GITHUB_STEP_SUMMARY" 
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: ${{ matrix.service }}

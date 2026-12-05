@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -79,6 +80,63 @@ def read_positive_int(name: str, default: int) -> int:
     if value < 1:
         raise ValueError(f"{name} must be a positive integer, got {value}")
     return value
+
+
+def service_label(target: str) -> str:
+    parts = target.split(".")
+    if len(parts) < 2:
+        return target
+    if parts[1] == "Modules" and len(parts) > 2:
+        return parts[2]
+    if parts[1] in {"Shared", "Platform"}:
+        return "Shared"
+    return parts[1]
+
+
+def service_slug(label: str) -> str:
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", label).lower()
+
+
+def services_matrix() -> dict[str, list[dict[str, str]]]:
+    groups: dict[str, list[str]] = {}
+    for _, target in TARGETS:
+        groups.setdefault(service_label(target), []).append(target)
+    include = [
+        {
+            "service": service_slug(label),
+            "label": label,
+            "targets": ",".join(targets),
+        }
+        for label, targets in groups.items()
+    ]
+    return {"include": include}
+
+
+def selected_targets() -> tuple[tuple[str, str], ...]:
+    raw = os.environ.get("STRYKER_TARGETS", "").strip()
+    if not raw:
+        return TARGETS
+
+    names = [name.strip() for name in raw.split(",") if name.strip()]
+    known = {target for _, target in TARGETS}
+    unknown = sorted(set(names) - known)
+    if unknown:
+        print(
+            f"::error::Unknown mutation target(s): {', '.join(unknown)}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise SystemExit(2)
+    wanted = set(names)
+    selected = tuple(item for item in TARGETS if item[1] in wanted)
+    if not selected:
+        print(
+            f"::error::STRYKER_TARGETS did not select any mutation target: {raw!r}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise SystemExit(2)
+    return selected
 
 
 def run_checked(command: list[str], *, cwd: Path, error_prefix: str) -> subprocess.CompletedProcess[str]:
@@ -300,12 +358,13 @@ async def main() -> int:
         encoding="utf-8",
     )
 
+    selected = selected_targets()
     max_parallel = min(
         read_positive_int(
             "STRYKER_MAX_PARALLEL",
             min(4, os.cpu_count() or 1),
         ),
-        len(TARGETS),
+        len(selected),
     )
     since = os.environ.get("STRYKER_SINCE", "").strip()
     commit = os.environ.get("GITHUB_SHA", "").strip()
@@ -320,7 +379,7 @@ async def main() -> int:
     worktrees: list[Path] = []
 
     print(
-        f"Running {len(TARGETS)} Stryker targets with up to "
+        f"Running {len(selected)} Stryker targets with up to "
         f"{max_parallel} concurrent processes. Each process uses one Stryker "
         "worker and an isolated Git worktree.",
         flush=True,
@@ -348,7 +407,7 @@ async def main() -> int:
             print(f"Created isolated worktree: {worktree}", flush=True)
 
         queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
-        for target in TARGETS:
+        for target in selected:
             queue.put_nowait(target)
 
         status_lock = asyncio.Lock()
@@ -382,4 +441,7 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
+    if "--list-services" in sys.argv[1:]:
+        print(json.dumps(services_matrix(), separators=(",", ":")), flush=True)
+        raise SystemExit(0)
     raise SystemExit(asyncio.run(main()))

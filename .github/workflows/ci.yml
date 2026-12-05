@@ -278,22 +278,46 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  mutation:
-    name: mutation-testing
+  mutation-matrix:
+    name: mutation-matrix
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.matrix.outputs.services }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Сформировать матрицу сервисов
+        id: matrix
+        shell: bash
+        run: |
+          services="$(python3 .github/scripts/run-mutation-tests.py --list-services)"
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  mutation-targets:
+    name: mutation-testing (${{ matrix.label }})
     runs-on: ubuntu-latest
     needs:
       - build
       - tests
+      - mutation-matrix
     # Mutation targets are backend assemblies: run once their build and regular
-    # backend tests pass. Coverage aggregation and unrelated frontend/E2E jobs run
-    # independently, so they do not delay Stryker. This job covers PR and push to
+    # backend tests pass. Each service runs as a separate matrix job so services
+    # execute in parallel on their own runners. This job covers PR and push to
     # main; tag/release mutation runs in release-microservices.yml as a separate
-    # gated job. The runner script updates dotnet-stryker to the latest stable
+    # gated matrix. The runner script updates dotnet-stryker to the latest stable
     # version before executing targets.
     if: >-
       needs.build.result == 'success' &&
       needs.tests.result == 'success'
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs['mutation-matrix'].outputs.services) }}
+    env:
+      STRYKER_TARGETS: ${{ matrix.targets }}
+      # One target process per service job; parallelism comes from the matrix.
+      STRYKER_MAX_PARALLEL: '1'
 
     steps:
       - name: Checkout
@@ -328,24 +352,37 @@ jobs:
             echo "ref=$PUSH_BEFORE" >> "$GITHUB_OUTPUT"
           fi
 
-      # One job processes all 33 targets with a bounded parallel worker pool.
-      # Each worker owns an isolated worktree; one target failure does not stop the others.
-      - name: Мутационное тестирование всех backend-проектов
+      - name: Мутационное тестирование сервиса ${{ matrix.label }}
         env:
           STRYKER_SINCE: ${{ steps.diff-base.outputs.ref }}
           STRYKER_OUTPUT: ${{ runner.temp }}/stryker
-          # Four parallel target processes on the standard GitHub-hosted runner.
-          STRYKER_MAX_PARALLEL: '4'
         run: bash .github/scripts/run-mutation-tests.sh
 
-      - name: Сохранить все отчёты Stryker
+      - name: Сохранить отчёты Stryker
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: stryker-results
+          name: stryker-results-${{ matrix.service }}
           path: ${{ runner.temp }}/stryker
           retention-days: 14
           if-no-files-found: warn
+
+  mutation:
+    name: mutation-testing
+    runs-on: ubuntu-latest
+    needs:
+      - mutation-targets
+    # Keep the stable mutation-testing status for branch protection: it succeeds
+    # only when every per-service matrix job succeeded.
+    if: needs['mutation-targets'].result != 'skipped'
+    steps:
+      - name: Проверить результат мутационного тестирования
+        shell: bash
+        run: |
+          if [[ "${{ needs['mutation-targets'].result }}" != "success" ]]; then
+            echo "::error::Один или несколько сервисов завершили mutation-прогон с ошибкой."
+            exit 1
+          fi
 
   ci-summary:
     name: ci-summary
@@ -378,8 +415,22 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: stryker-results
+          pattern: stryker-results-*
           path: artifacts/mutation
+          merge-multiple: false
+
+      # Every service job writes its own status.tsv; merge them into one table so
+      # ci-summary.py can aggregate results across services.
+      - name: Объединить статусы мутационного тестирования
+        if: needs.mutation.result != 'skipped'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p artifacts/mutation
+          printf 'target\ttest_project\tresult\texit_code\n' > artifacts/mutation/status.tsv
+          while IFS= read -r -d '' status; do
+            tail -n +2 "$status" >> artifacts/mutation/status.tsv
+          done < <(find artifacts/mutation -name status.tsv -not -path 'artifacts/mutation/status.tsv' -print0)
 
       - name: Сформировать сводку CI
         if: always()
