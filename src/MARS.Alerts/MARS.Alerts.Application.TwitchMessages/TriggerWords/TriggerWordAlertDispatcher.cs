@@ -51,14 +51,14 @@ public sealed class TriggerWordAlertDispatcher(
             return;
         }
 
-        var matched = TriggerWordMatcher.Match(alerts, chatEventMessage.Message).ToList();
+        var matched = TriggerWordMatcher.Match(alerts, chatEventMessage.Message).ToArray();
 
-        if (matched.Count == 0)
+        if (matched.Length == 0)
         {
             return;
         }
 
-        var shuffled = matched.ToArray();
+        var shuffled = matched;
         Random.Shared.Shuffle(shuffled);
 
         var user = new TwitchUserDto
