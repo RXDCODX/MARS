@@ -138,11 +138,12 @@ public class TextToSpeech(
         var latentMaskShape = new long[] { bsz, 1, latentMask[0][0].Length };
 
         var totalStepArray = Enumerable.Repeat((float)totalStep, bsz).ToArray();
+        var currentStepArray = new float[bsz];
 
         // Iterative denoising
         for (var step = 0; step < totalStep; step++)
         {
-            var currentStepArray = Enumerable.Repeat((float)step, bsz).ToArray();
+            Array.Fill(currentStepArray, (float)step);
 
             var vectorEstInputs = new List<NamedOnnxValue>
             {
