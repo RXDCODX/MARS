@@ -275,10 +275,16 @@ public class ProjectLayeringTests
         }
         else if (isTest)
         {
+            var isNamedTest =
+                name.EndsWith(".Tests", StringComparison.Ordinal)
+                && name.Length > "MARS..Tests".Length;
+            var isNamedBenchmark =
+                name.EndsWith(".Benchmarks", StringComparison.Ordinal)
+                && name.Length > "MARS..Benchmarks".Length;
+
             result =
                 name.StartsWith("MARS.", StringComparison.Ordinal)
-                && name.EndsWith(".Tests", StringComparison.Ordinal)
-                && name.Length > "MARS..Tests".Length;
+                && (isNamedTest || isNamedBenchmark);
         }
         else
         {
