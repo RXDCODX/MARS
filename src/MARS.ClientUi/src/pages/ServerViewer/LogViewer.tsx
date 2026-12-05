@@ -1,14 +1,18 @@
-import { Button, Input, Select, Space, Spin } from "antd";
+import { Button, Input, Select, Space } from "antd";
 import { motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-export interface LogViewerProps {
-  logs: {
-    timestamp: string;
-    level: string;
-    message: string;
-    exception?: string;
-  }[];
+import { StateBlock } from "@/components/ui";
+
+export interface LogEntry {
+  timestamp: string;
+  level: string;
+  message: string;
+  exception?: string;
+}
+
+export interface LogViewerProperties {
+  logs: LogEntry[];
   loading: boolean;
   onClose: () => void;
   serviceName?: string;
@@ -21,7 +25,41 @@ const levelOptions = [
   { value: "Info", label: "Info" },
 ];
 
-const LogViewer: React.FC<LogViewerProps> = ({
+const levelColor = (level: string) => {
+  switch (level) {
+    case "Error": {
+      return "text-red-600 dark:text-red-400";
+    }
+    case "Warning": {
+      return "text-amber-600 dark:text-amber-400";
+    }
+    default: {
+      return "text-emerald-700 dark:text-emerald-400";
+    }
+  }
+};
+
+const LogRow = memo(({ entry }: { entry: LogEntry }) => (
+  <motion.div
+    initial={{ opacity: 0, x: 30 }}
+    animate={{ opacity: 1, x: 0 }}
+    transition={{ duration: 0.2 }}
+    className="mb-2 break-words text-[13px] leading-relaxed"
+  >
+    <span className={levelColor(entry.level)}>
+      [{new Date(entry.timestamp).toLocaleTimeString()}] {entry.level}:
+    </span>{" "}
+    <span>{entry.message}</span>
+    {entry.exception && (
+      <div className="mt-0.5 text-red-700 dark:text-red-300">
+        Exception: {entry.exception}
+      </div>
+    )}
+  </motion.div>
+));
+LogRow.displayName = "LogRow";
+
+const LogViewer: React.FC<LogViewerProperties> = ({
   logs,
   loading,
   onClose,
@@ -39,82 +77,74 @@ const LogViewer: React.FC<LogViewerProps> = ({
     }
   }, [logs, autoScroll]);
 
-  const scrollToTop = () => {
+  const scrollToTop = useCallback(() => {
     if (containerReference.current) containerReference.current.scrollTop = 0;
     setAutoScroll(false);
-  };
-  const scrollToBottom = () => {
-    if (containerReference.current)
+  }, []);
+
+  const scrollToBottom = useCallback(() => {
+    if (containerReference.current) {
       containerReference.current.scrollTop =
         containerReference.current.scrollHeight;
+    }
     setAutoScroll(true);
-  };
-  const handleScroll = () => {
-    if (!containerReference.current) return;
-    const { scrollTop, scrollHeight, clientHeight } =
-      containerReference.current;
-    if (scrollHeight - scrollTop - clientHeight > 50) setAutoScroll(false);
-    else setAutoScroll(true);
-  };
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const container = containerReference.current;
+    if (!container) return;
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    setAutoScroll(scrollHeight - scrollTop - clientHeight <= 50);
+  }, []);
+
+  const normalizedSearch = search.trim().toLowerCase();
 
   const filteredLogs = useMemo(
     () =>
       logs.filter(
-        log =>
-          (!level || log.level === level) &&
-          (!search ||
-            log.message.toLowerCase().includes(search.toLowerCase()) ||
-            (log.exception &&
-              log.exception.toLowerCase().includes(search.toLowerCase())))
+        entry =>
+          (!level || entry.level === level) &&
+          (!normalizedSearch ||
+            entry.message.toLowerCase().includes(normalizedSearch) ||
+            (entry.exception?.toLowerCase().includes(normalizedSearch) ??
+              false))
       ),
-    [logs, level, search]
+    [logs, level, normalizedSearch]
   );
 
   return (
-    <div
-      style={{
-        background: "#222",
-        color: "#eee",
-        fontFamily: "monospace",
-        fontSize: 14,
-        height: 600,
-        display: "flex",
-        flexDirection: "column",
-      }}
+    <section
+      className="flex h-[600px] flex-col bg-[color:var(--site-bg-card)] font-mono text-sm text-[color:var(--site-text-primary)]"
+      aria-label={`Логи сервиса ${serviceName ?? ""}`}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: 8,
-          borderBottom: "1px solid #444",
-        }}
-      >
-        <b>Логи сервиса: {serviceName}</b>
+      <header className="flex items-center justify-between gap-2 border-b border-[color:var(--site-border-primary)] p-2">
+        <b className="truncate">Логи сервиса: {serviceName}</b>
         <Button size="small" onClick={onClose}>
           Закрыть
         </Button>
-      </div>
-      <div
-        style={{ display: "flex", gap: 8, alignItems: "center", padding: 8 }}
-      >
+      </header>
+
+      <div className="flex flex-wrap items-center gap-2 p-2">
         <Input
           size="small"
           placeholder="Поиск по сообщению или exception..."
           value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{ maxWidth: 220 }}
+          onChange={event => setSearch(event.target.value)}
+          className="max-w-[220px]"
+          allowClear
+          aria-label="Поиск по логам"
         />
         <Select
           size="small"
           value={level}
           onChange={value => setLevel(value)}
           options={levelOptions}
-          style={{ maxWidth: 120 }}
+          className="max-w-[120px] min-w-[110px]"
+          aria-label="Уровень логов"
         />
       </div>
-      <Space style={{ margin: 8 }}>
+
+      <Space className="mx-2 mb-2" wrap>
         <Button size="small" onClick={scrollToTop}>
           В начало
         </Button>
@@ -124,55 +154,41 @@ const LogViewer: React.FC<LogViewerProps> = ({
         <Button
           size="small"
           type={autoScroll ? "primary" : "default"}
-          onClick={() => setAutoScroll(v => !v)}
+          onClick={() => setAutoScroll(value => !value)}
+          aria-pressed={autoScroll}
         >
           {autoScroll ? "Автоскролл" : "Без автоскролла"}
         </Button>
       </Space>
+
       <div
         ref={containerReference}
         onScroll={handleScroll}
-        style={{ flex: 1, overflowY: "auto", padding: 8, background: "#222" }}
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        className="flex-1 overflow-y-auto p-3"
       >
         {loading ? (
-          <div style={{ textAlign: "center", margin: "16px 0" }}>
-            <Spin /> Загрузка логов...
-          </div>
+          <StateBlock.Loading message="Загрузка логов..." />
         ) : filteredLogs.length === 0 ? (
-          <div>Нет логов</div>
+          <StateBlock.Empty
+            description={
+              search || level
+                ? "Нет логов, подходящих под фильтр"
+                : "Нет доступных логов"
+            }
+          />
         ) : (
-          filteredLogs.map((log, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, x: 30 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -30 }}
-              transition={{ duration: 0.2 }}
-              style={{ marginBottom: 8 }}
-            >
-              <span
-                style={{
-                  color:
-                    log.level === "Error"
-                      ? "#ff6b6b"
-                      : log.level === "Warning"
-                        ? "#ffd166"
-                        : "#6bcf6b",
-                }}
-              >
-                [{new Date(log.timestamp).toLocaleTimeString()}] {log.level}:
-              </span>{" "}
-              {log.message}
-              {log.exception && (
-                <div style={{ color: "#ffbaba" }}>
-                  Exception: {log.exception}
-                </div>
-              )}
-            </motion.div>
+          filteredLogs.map((entry, index) => (
+            <LogRow
+              key={`${entry.timestamp}-${entry.level}-${index}`}
+              entry={entry}
+            />
           ))
         )}
       </div>
-    </div>
+    </section>
   );
 };
 

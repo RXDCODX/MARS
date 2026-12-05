@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { RandomMeme } from "@/shared/api";
 
@@ -817,5 +817,5 @@ const RandomMemeDetails: React.FC<
     <RandomMemeOrderDetails {...properties} />
   );
 
-export default RandomMemeDetails;
+export default memo(RandomMemeDetails);
 export { RandomMemeTypeDetails, RandomMemeOrderDetails };

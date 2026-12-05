@@ -1,0 +1,31 @@
+export interface ServerStats {
+  cpuUsagePercent: number;
+  memoryWorkingSetBytes: number;
+  memoryPrivateBytes: number;
+  memoryGcHeapBytes: number;
+  memoryTotalBytes: number;
+  uptimeSeconds: number;
+  threadCount: number;
+  activeServicesCount: number;
+  totalServicesCount: number;
+  osVersion: string;
+  runtimeVersion: string;
+  machineName: string;
+  processorCount: number;
+  isEventSubConnected: boolean;
+  isTwitchChatConnected: boolean;
+  isAudioControllerConnected: boolean;
+  isTtsConnected: boolean;
+  isPuntoSwitcherEnabled: boolean;
+  isTtsFilterEnabled: boolean;
+  isDiscordTtsRelayEnabled: boolean;
+  nearestWeddingAnniversaryName?: string;
+  nearestWeddingAnniversaryDate?: string;
+  nearestWeddingAnniversaryUser?: string;
+  danbooruAutoPostTotalPosts: number;
+  danbooruAutoPostLastPostedAtUtc?: string;
+  nsfwBooruAutoPostTotalPosts: number;
+  nsfwBooruAutoPostLastPostedAtUtc?: string;
+  telegramDiscordBridgeTotalBindings: number;
+  telegramDiscordBridgeLastProcessedAtUtc?: string;
+}

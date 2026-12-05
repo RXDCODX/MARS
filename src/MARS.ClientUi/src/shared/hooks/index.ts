@@ -6,3 +6,6 @@ export {
 } from "./useMediaQuery";
 
 export { useInjectStyles } from "./useInjectStyles";
+
+export { useAsyncResource } from "./useAsyncResource";
+export type { UseAsyncResourceResult } from "./useAsyncResource";

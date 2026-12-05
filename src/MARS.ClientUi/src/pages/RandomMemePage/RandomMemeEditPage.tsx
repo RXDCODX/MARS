@@ -1,10 +1,12 @@
-import { Alert, Button, Spin } from "antd";
+import { Alert, Button } from "antd";
 import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { StateBlock } from "@/components/ui";
 import { RandomMeme } from "@/shared/api";
 import { MemeOrderDto, MemeTypeDto } from "@/shared/api";
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import { RandomMemeForm } from "./components";
@@ -18,49 +20,54 @@ const RandomMemeEditPage: React.FC = () => {
 
   const [memeOrder, setMemeOrder] = useState<MemeOrderDto | null>(null);
   const [memeTypes, setMemeTypes] = useState<MemeTypeDto[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
 
-  const loadData = useCallback(async () => {
+  const {
+    data: loadedData,
+    loading: isLoading,
+    error: loadError,
+    retry: reloadData,
+  } = useAsyncResource<{
+    order: MemeOrderDto | null;
+    types: MemeTypeDto[];
+  }>(async () => {
     if (!id) {
-      setError("ID мема не указан");
-      setIsLoading(false);
+      throw new Error("ID мема не указан");
+    }
+
+    const [orderResponse, typesResponse] = await Promise.all([
+      api.randomMemeOrdersDetail(id),
+      api.randomMemeTypesList(),
+    ]);
+
+    const order = orderResponse.data.data ?? null;
+    if (!order) {
+      throw new Error("Мем с указанным ID не найден");
+    }
+
+    return { order, types: typesResponse.data.data ?? [] };
+  }, [id, api]);
+
+  useEffect(() => {
+    if (!loadedData) {
       return;
     }
 
-    try {
-      setIsLoading(true);
-      setError("");
-
-      const [orderResponse, typesResponse] = await Promise.all([
-        api.randomMemeOrdersDetail(id),
-        api.randomMemeTypesList(),
-      ]);
-
-      setMemeOrder(orderResponse.data.data ?? null);
-      setMemeTypes(typesResponse.data.data ?? []);
-
-      if (!orderResponse.data.data) {
-        setError("Мем с указанным ID не найден");
-      }
-    } catch (error_) {
-      console.error("Ошибка загрузки данных:", error_);
-      const errorMessage =
-        error_ instanceof Error ? error_.message : "Неизвестная ошибка";
-      setError(errorMessage);
-      showToast({
-        success: false,
-        message: errorMessage,
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id, api, showToast]);
+    setMemeOrder(loadedData.order);
+    setMemeTypes(loadedData.types);
+    setError("");
+  }, [loadedData]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!loadError) {
+      return;
+    }
+
+    const errorMessage = loadError.message;
+    setError(errorMessage);
+    showToast({ success: false, message: errorMessage });
+  }, [loadError, showToast]);
 
   const handleBack = useCallback(() => {
     if (memeOrder) {
@@ -107,13 +114,10 @@ const RandomMemeEditPage: React.FC = () => {
   if (isLoading) {
     return (
       <div className={styles.randomMemePage}>
-        <div style={{ textAlign: "center", padding: "40px 0" }}>
-          <Spin size="large" />
-          <h4 style={{ marginTop: 12 }}>
-            Загрузка данных для редактирования...
-          </h4>
-          <p style={{ color: "#8c8c8c" }}>Получаем информацию о меме</p>
-        </div>
+        <StateBlock.Loading
+          size="large"
+          message="Загрузка данных для редактирования..."
+        />
       </div>
     );
   }
@@ -136,7 +140,7 @@ const RandomMemeEditPage: React.FC = () => {
                   <ArrowLeft size={16} />
                   Вернуться
                 </Button>
-                <Button onClick={loadData}>Попробовать снова</Button>
+                <Button onClick={reloadData}>Попробовать снова</Button>
               </div>
             </div>
           }

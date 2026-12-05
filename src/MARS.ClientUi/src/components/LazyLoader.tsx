@@ -1,3 +1,5 @@
+import Spinner from "@/components/ui/Spinner";
+
 /**
  * Компонент загрузки для Suspense при lazy loading OBS компонентов
  */
@@ -11,7 +13,7 @@ export const OBSLazyLoader = () => (
       backgroundColor: "transparent",
     }}
   >
-    <div style={{ color: "white", fontSize: "24px" }}>Загрузка...</div>
+    <Spinner size="lg" />
   </div>
 );
 
@@ -28,6 +30,6 @@ export const PageLoader = () => (
       color: "var(--site-text-primary)",
     }}
   >
-    <div style={{ fontSize: "20px" }}>Загрузка страницы...</div>
+    <Spinner size="lg" />
   </div>
 );

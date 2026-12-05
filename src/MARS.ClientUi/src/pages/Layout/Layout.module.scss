@@ -14,4 +14,11 @@
   flex: 1;
   padding: 2rem 0;
   background-color: var(--site-bg-primary);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout {
+    transition: none;
+  }
 }

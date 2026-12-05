@@ -56,6 +56,25 @@ describe("разбор списка наград", () => {
     expect(read.ok === false && read.message).toBe("Нет прав");
   });
 
+  it("читает обёртку из data, когда result отсутствует", () => {
+    const read = readRewardsList({
+      success: true,
+      data: { data: [{ id: "reward-2" }] },
+    });
+
+    expect(read.ok).toBe(true);
+    expect(read.ok && read.rewards).toHaveLength(1);
+  });
+
+  it("без errorMessage отказ отдаёт message сервиса", () => {
+    const read = readRewardsList({
+      success: false,
+      message: "Сервис недоступен",
+    });
+
+    expect(read.ok === false && read.message).toBe("Сервис недоступен");
+  });
+
   it("мусор вместо ответа не выдаётся за список", () => {
     expect(readRewardsList("привет").ok).toBe(false);
     expect(readRewardsList(null).ok).toBe(false);

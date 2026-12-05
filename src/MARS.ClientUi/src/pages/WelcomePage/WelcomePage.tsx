@@ -1,162 +1,102 @@
 import { ReloadOutlined } from "@ant-design/icons";
-import {
-  Button,
-  Card,
-  Flex,
-  message,
-  Progress,
-  Spin,
-  Switch,
-  Tag,
-  Typography,
-} from "antd";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Button } from "antd";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { reactBitsBackgroundComponentRegistry } from "@/components/ReactBitsBackgroundsLegacy/registry";
+import { StateBlock } from "@/components/ui";
+import { useAsyncResource } from "@/shared/hooks";
+
+import ConnectionCard from "./components/ConnectionCard";
+import DashboardHeader from "./components/DashboardHeader";
+import QuickLinksCard from "./components/QuickLinksCard";
+import StatCard from "./components/StatCard";
+import WeddingAnniversaryCard from "./components/WeddingAnniversaryCard";
+import { loadServerStats } from "./welcomeApi";
+import {
+  formatBytes,
+  formatRelativeTime,
+  formatUptime,
+} from "./welcomeFormatters";
+import type { ServerStats } from "./WelcomePage.types";
 
 const ParticlesBg = reactBitsBackgroundComponentRegistry.Particles;
-
-interface ServerStats {
-  cpuUsagePercent: number;
-  memoryWorkingSetBytes: number;
-  memoryPrivateBytes: number;
-  memoryGcHeapBytes: number;
-  memoryTotalBytes: number;
-  uptimeSeconds: number;
-  threadCount: number;
-  activeServicesCount: number;
-  totalServicesCount: number;
-  osVersion: string;
-  runtimeVersion: string;
-  machineName: string;
-  processorCount: number;
-  isEventSubConnected: boolean;
-  isTwitchChatConnected: boolean;
-  isAudioControllerConnected: boolean;
-  isTtsConnected: boolean;
-  isPuntoSwitcherEnabled: boolean;
-  isTtsFilterEnabled: boolean;
-  isDiscordTtsRelayEnabled: boolean;
-  nearestWeddingAnniversaryName?: string;
-  nearestWeddingAnniversaryDate?: string;
-  nearestWeddingAnniversaryUser?: string;
-  danbooruAutoPostTotalPosts: number;
-  danbooruAutoPostLastPostedAtUtc?: string;
-  nsfwBooruAutoPostTotalPosts: number;
-  nsfwBooruAutoPostLastPostedAtUtc?: string;
-  telegramDiscordBridgeTotalBindings: number;
-  telegramDiscordBridgeLastProcessedAtUtc?: string;
-}
-
-const formatBytes = (bytes?: number | null): string => {
-  if (!bytes || bytes <= 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB", "TB"];
-  const index = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${Number.parseFloat((bytes / Math.pow(k, index)).toFixed(2))} ${sizes[index]}`;
-};
-
-const formatUptime = (seconds?: number | null): string => {
-  if (!seconds || seconds <= 0) return "0с";
-  const days = Math.floor(seconds / 86_400);
-  const hours = Math.floor((seconds % 86_400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60);
-  const parts: string[] = [];
-  if (days > 0) parts.push(`${days}д`);
-  if (hours > 0) parts.push(`${hours}ч`);
-  if (minutes > 0) parts.push(`${minutes}м`);
-  parts.push(`${secs}с`);
-  return parts.join(" ");
-};
-
-const formatRelativeTime = (isoDate?: string): string => {
-  if (!isoDate) return "нет данных";
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffSec = Math.floor(diffMs / 1000);
-  if (diffSec < 60) return `${diffSec}с назад`;
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}м назад`;
-  const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24) return `${diffH}ч назад`;
-  const diffD = Math.floor(diffH / 24);
-  return `${diffD}д назад`;
-};
+const POLL_INTERVAL_MS = 3000;
 
 const WelcomePage: React.FC = () => {
-  const [stats, setStats] = useState<ServerStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const intervalReference = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [liveStats, setLiveStats] = useState<ServerStats>();
+  const [pollError, setPollError] = useState<string>();
 
-  const fetchStats = async () => {
-    try {
-      const response = await fetch("/api/ServerStats");
-      const data = await response.json();
-      // Конверт сервиса — `{ success, result, errorMessage }`. Поле `data`
-      // добавляет транспорт HTTP-клиента, а страница зовёт `fetch` напрямую, и
-      // `data.data` был всегда `undefined`: тело страницы не рисовалось, а
-      // статус оставался зелёным «Онлайн», потому что ошибки тоже не было.
-      if (data.success && data.result) {
-        setStats(data.result);
-        setError(null);
-      } else {
-        setError(data.errorMessage ?? "Ошибка получения данных");
-      }
-    } catch {
-      setError("Сервер недоступен");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchStats = useCallback(
+    (signal: AbortSignal) => loadServerStats(signal),
+    []
+  );
 
-  // Обе переключалки вызывают `/api/ServerStats/toggle-*`, которых нет ни на
-  // одном сервисе: в swagger они есть, в коде контроллера — нет. Запрос даёт
-  // 404, тело не JSON, и `catch` показывает «Сервер недоступен». Ложного успеха
-  // тут нет, но и переключения не работают — это серверный пробел, а не клиентский.
-  // Переключатели временно отключены (эндпоинты не реализованы на бэкенде)
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  void useCallback(() => {
-    message.info("Переключение PuntoSwitcher временно недоступно");
-  }, []);
+  const { data, loading, error, retry } = useAsyncResource(fetchStats, []);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  void useCallback(() => {
-    message.info("Переключение TTS Filter временно недоступно");
-  }, []);
+  const stats = liveStats ?? data;
+  const errorMessage = error?.message ?? pollError;
 
+  // Первичную загрузку делает useAsyncResource; после неё раз в 3 секунды
+  // обновляем только данные, не переводя страницу в состояние загрузки.
   useEffect(() => {
-    fetchStats();
-    intervalReference.current = setInterval(fetchStats, 3000);
+    if (!data) return;
+
+    let isCancelled = false;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+
+      void loadServerStats()
+        .then(next => {
+          if (isCancelled) return;
+          setLiveStats(next);
+          setPollError(undefined);
+        })
+        .catch(() => {
+          if (!isCancelled) setPollError("Сервер недоступен");
+        });
+    }, POLL_INTERVAL_MS);
+
     return () => {
-      if (intervalReference.current) clearInterval(intervalReference.current);
+      isCancelled = true;
+      clearInterval(timer);
     };
-  }, []);
+  }, [data]);
 
-  const memoryUsedPercent =
-    stats && stats.memoryTotalBytes > 0
-      ? Math.round(
-          ((stats.memoryWorkingSetBytes ?? 0) / stats.memoryTotalBytes) * 100
-        )
-      : 0;
+  const memoryUsedPercent = useMemo(
+    () =>
+      stats && stats.memoryTotalBytes > 0
+        ? Math.round(
+            ((stats.memoryWorkingSetBytes ?? 0) / stats.memoryTotalBytes) * 100
+          )
+        : 0,
+    [stats]
+  );
 
-  const gcUsedPercent =
-    stats && stats.memoryTotalBytes > 0
-      ? Math.round(
-          ((stats.memoryGcHeapBytes ?? 0) / stats.memoryTotalBytes) * 100
-        )
-      : 0;
+  const gcUsedPercent = useMemo(
+    () =>
+      stats && stats.memoryTotalBytes > 0
+        ? Math.round(
+            ((stats.memoryGcHeapBytes ?? 0) / stats.memoryTotalBytes) * 100
+          )
+        : 0,
+    [stats]
+  );
+
+  const handleRetry = useCallback(() => {
+    setPollError(undefined);
+    retry();
+  }, [retry]);
+
+  const showLoading = loading && !stats;
+  const isErrorVisible = Boolean(errorMessage) && !stats && !loading;
 
   return (
-    <div
-      style={{ position: "relative", minHeight: "100vh" }}
-      data-testid="page-welcome"
-    >
-      <div style={{ position: "fixed", inset: 0, zIndex: -10 }}>
-        <Suspense fallback={null}>
+    <div className="relative min-h-screen" data-testid="page-welcome">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 hidden motion-safe:block"
+      >
+        <Suspense fallback={undefined}>
           <ParticlesBg
             style={{ position: "absolute", inset: 0 }}
             particleCount={80}
@@ -166,84 +106,35 @@ const WelcomePage: React.FC = () => {
           />
         </Suspense>
       </div>
+      <div className="mx-auto max-w-[1200px] px-6 py-8">
+        <DashboardHeader stats={stats} offline={Boolean(errorMessage)} />
 
-      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
-        <Flex
-          justify="space-between"
-          align="center"
-          wrap="wrap"
-          gap={16}
-          style={{ marginBottom: 32 }}
-        >
-          <Flex align="center" gap={12}>
-            <Typography.Title level={2} style={{ margin: 0 }}>
-              MARS Server Dashboard
-            </Typography.Title>
-            <Tag color={error ? "error" : "success"}>
-              {error ? "Офлайн" : "Онлайн"}
-            </Tag>
-          </Flex>
-          {stats && (
-            <Flex gap={8} align="center" wrap="wrap">
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {stats.machineName ?? "—"}
-              </Typography.Text>
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: 12, opacity: 0.4 }}
-              >
-                |
-              </Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {stats.osVersion ?? "—"}
-              </Typography.Text>
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: 12, opacity: 0.4 }}
-              >
-                |
-              </Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {stats.runtimeVersion ?? "—"}
-              </Typography.Text>
-            </Flex>
-          )}
-        </Flex>
-
-        {loading && (
-          <Flex
-            vertical
-            align="center"
-            justify="center"
-            gap={16}
-            style={{ padding: "64px 0" }}
-          >
-            <Spin size="large" />
-            <Typography.Text type="secondary">
-              Загрузка статистики...
-            </Typography.Text>
-          </Flex>
+        {loading && stats && (
+          <span role="status" className="sr-only">
+            Обновление статистики…
+          </span>
         )}
 
-        {error && !stats && (
-          <Flex
-            vertical
-            align="center"
-            justify="center"
-            gap={16}
-            style={{ padding: "64px 0" }}
-          >
-            <Typography.Text style={{ fontSize: 32 }}>⚠️</Typography.Text>
-            <Typography.Text type="secondary">{error}</Typography.Text>
-            <Button icon={<ReloadOutlined />} onClick={fetchStats}>
-              Повторить
-            </Button>
-          </Flex>
+        {showLoading && <StateBlock.Loading message="Загрузка статистики..." />}
+
+        {isErrorVisible && (
+          <StateBlock.Error
+            title="Не удалось загрузить статистику"
+            subTitle={errorMessage}
+            extra={
+              <Button icon={<ReloadOutlined />} onClick={handleRetry}>
+                Повторить
+              </Button>
+            }
+          />
         )}
 
         {stats && (
           <>
-            <Flex gap={12} wrap="wrap" style={{ marginBottom: 12 }}>
+            <section
+              aria-label="Основные метрики"
+              className="mb-3 flex flex-wrap gap-3"
+            >
               <StatCard
                 title="CPU"
                 value={`${stats.cpuUsagePercent}%`}
@@ -275,9 +166,12 @@ const WelcomePage: React.FC = () => {
                 icon="⏱️"
                 dataTestId="stat-uptime"
               />
-            </Flex>
+            </section>
 
-            <Flex gap={12} wrap="wrap">
+            <section
+              aria-label="Ресурсы и быстрые ссылки"
+              className="flex flex-wrap gap-3"
+            >
               <StatCard
                 title="Потоки"
                 value={String(stats.threadCount ?? 0)}
@@ -292,48 +186,13 @@ const WelcomePage: React.FC = () => {
                 icon="⚙️"
                 dataTestId="stat-services"
               />
-              <Card
-                data-testid="card-quick-links"
-                style={{
-                  flex: "1 1 300px",
-                  minWidth: 300,
-                }}
-              >
-                <Typography.Text
-                  type="secondary"
-                  style={{
-                    display: "block",
-                    marginBottom: 12,
-                    fontSize: 12,
-                    textTransform: "uppercase",
-                    letterSpacing: 1,
-                  }}
-                >
-                  Быстрые ссылки
-                </Typography.Text>
-                <Flex gap={8} wrap="wrap">
-                  {[
-                    { to: "/admin", icon: "🔧", label: "Панель управления" },
-                    { to: "/services", icon: "🔌", label: "Сервисы" },
-                    { to: "/routes", icon: "🗺️", label: "Маршруты" },
-                  ].map(link => (
-                    <Link
-                      key={link.to}
-                      to={link.to}
-                      style={{ textDecoration: "none" }}
-                      data-testid={`link-${link.label.toLowerCase().replaceAll(/\s/g, "-")}`}
-                    >
-                      <Button size="small" style={{ width: "100%" }}>
-                        <span style={{ marginRight: 6 }}>{link.icon}</span>
-                        {link.label}
-                      </Button>
-                    </Link>
-                  ))}
-                </Flex>
-              </Card>
-            </Flex>
+              <QuickLinksCard />
+            </section>
 
-            <Flex gap={12} wrap="wrap" style={{ marginTop: 12 }}>
+            <section
+              aria-label="Состояние подключений"
+              className="mt-3 flex flex-wrap gap-3"
+            >
               <ConnectionCard
                 title="Twitch EventSub"
                 connected={stats.isEventSubConnected}
@@ -382,9 +241,12 @@ const WelcomePage: React.FC = () => {
                 connectedText="Активно"
                 disconnectedText="Неактивно"
               />
-            </Flex>
+            </section>
 
-            <Flex gap={12} wrap="wrap" style={{ marginTop: 12 }}>
+            <section
+              aria-label="Активность автоматизаций"
+              className="mt-3 flex flex-wrap gap-3"
+            >
               <StatCard
                 title="Danbooru AutoPost"
                 value={String(stats.danbooruAutoPostTotalPosts ?? 0)}
@@ -406,49 +268,16 @@ const WelcomePage: React.FC = () => {
                 icon="🌉"
                 dataTestId="stat-telegram-discord-bridge"
               />
-            </Flex>
+            </section>
 
             {(stats.nearestWeddingAnniversaryName ||
               stats.nearestWeddingAnniversaryUser ||
               stats.nearestWeddingAnniversaryDate) && (
-              <Card
-                data-testid="card-wedding-anniversary"
-                style={{ marginTop: 12 }}
-              >
-                <Typography.Text
-                  type="secondary"
-                  style={{
-                    display: "block",
-                    marginBottom: 12,
-                    fontSize: 12,
-                    textTransform: "uppercase",
-                    letterSpacing: 1,
-                  }}
-                >
-                  Ближайшая годовщина свадьбы 💍
-                </Typography.Text>
-                <Typography.Text strong>
-                  @{stats.nearestWeddingAnniversaryUser ?? "—"}
-                </Typography.Text>
-                <Typography.Text> — </Typography.Text>
-                <Typography.Text>
-                  {stats.nearestWeddingAnniversaryName ?? "—"}
-                </Typography.Text>
-                <Typography.Text
-                  type="secondary"
-                  style={{ marginLeft: 8, fontSize: 12 }}
-                >
-                  {stats.nearestWeddingAnniversaryDate
-                    ? new Date(
-                        stats.nearestWeddingAnniversaryDate
-                      ).toLocaleDateString("ru-RU", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      })
-                    : ""}
-                </Typography.Text>
-              </Card>
+              <WeddingAnniversaryCard
+                user={stats.nearestWeddingAnniversaryUser}
+                name={stats.nearestWeddingAnniversaryName}
+                date={stats.nearestWeddingAnniversaryDate}
+              />
             )}
           </>
         )}
@@ -456,117 +285,5 @@ const WelcomePage: React.FC = () => {
     </div>
   );
 };
-
-interface StatCardProperties {
-  title: string;
-  value: string;
-  subtitle: string;
-  icon: string;
-  progress?: number;
-  dataTestId: string;
-}
-
-const StatCard: React.FC<StatCardProperties> = ({
-  title,
-  value,
-  subtitle,
-  icon,
-  progress,
-  dataTestId,
-}) => (
-  <Card style={{ flex: "1 1 200px", minWidth: 200 }} data-testid={dataTestId}>
-    <Flex align="center" gap={8} style={{ marginBottom: 8 }}>
-      <span style={{ fontSize: 18 }}>{icon}</span>
-      <Typography.Text
-        type="secondary"
-        style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: 1 }}
-      >
-        {title}
-      </Typography.Text>
-    </Flex>
-    <Typography.Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>
-      {value}
-    </Typography.Title>
-    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-      {subtitle}
-    </Typography.Text>
-    {progress !== undefined && (
-      <Progress
-        percent={Math.min(progress, 100)}
-        showInfo={false}
-        strokeColor={
-          progress > 80
-            ? "var(--site-text-danger)"
-            : progress > 60
-              ? "var(--site-text-warning)"
-              : "var(--site-text-success)"
-        }
-        size="small"
-        style={{ marginTop: 8 }}
-      />
-    )}
-  </Card>
-);
-
-interface ConnectionCardProperties {
-  title: string;
-  connected: boolean;
-  icon: string;
-  dataTestId: string;
-  onToggle?: () => void;
-  connectedText?: string;
-  disconnectedText?: string;
-}
-
-const ConnectionCard: React.FC<ConnectionCardProperties> = ({
-  title,
-  connected,
-  icon,
-  dataTestId,
-  onToggle,
-  connectedText = "Подключено",
-  disconnectedText = "Отключено",
-}) => (
-  <Card
-    data-testid={dataTestId}
-    style={{
-      flex: "1 1 180px",
-      minWidth: 180,
-      backgroundColor: connected
-        ? "var(--ant-color-success)"
-        : "var(--ant-color-error)",
-      borderColor: connected
-        ? "var(--ant-color-success-border)"
-        : "var(--ant-color-error-border)",
-    }}
-  >
-    <Flex align="center" gap={8} style={{ marginBottom: 8 }}>
-      <span style={{ fontSize: 18, color: "#fff" }}>{icon}</span>
-      <Typography.Text
-        style={{
-          fontSize: 12,
-          textTransform: "uppercase",
-          letterSpacing: 1,
-          color: "#fff",
-        }}
-      >
-        {title}
-      </Typography.Text>
-    </Flex>
-    <Flex align="center" gap={8} justify="space-between">
-      <Typography.Text style={{ fontWeight: 600, color: "#fff" }}>
-        {connected ? connectedText : disconnectedText}
-      </Typography.Text>
-      {onToggle && (
-        <Switch
-          checked={connected}
-          onChange={onToggle}
-          size="small"
-          data-testid={`switch-${dataTestId}`}
-        />
-      )}
-    </Flex>
-  </Card>
-);
 
 export default WelcomePage;

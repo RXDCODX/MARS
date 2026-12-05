@@ -1,15 +1,27 @@
 import { Menu } from "antd";
-import React, { useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 
 import Dashboard from "../Dashboard/Dashboard";
 import styles from "./AdminPanel.module.scss";
 import { AdminPanelProps as AdminPanelProperties } from "./AdminPanel.types";
 import SpotifyAuthManager from "./sections/SpotifyAuthManager";
 
+const menuDefinitions = [
+  { key: "dashboard", label: "Дашборд" },
+  { key: "spotify", label: "🎵 Spotify" },
+  { key: "servers", label: "Серверы" },
+  { key: "logs", label: "Логи" },
+  { key: "users", label: "Пользователи" },
+  { key: "performance", label: "Производительность" },
+  { key: "settings", label: "Настройки" },
+];
+
 const AdminPanel: React.FC<AdminPanelProperties> = () => {
   const [activeTab, setActiveTab] = useState("dashboard");
 
-  const renderContent = () => {
+  const menuItems = useMemo(() => menuDefinitions, []);
+
+  const renderContent = useCallback(() => {
     switch (activeTab) {
       case "dashboard": {
         return <Dashboard />;
@@ -61,17 +73,7 @@ const AdminPanel: React.FC<AdminPanelProperties> = () => {
         return <Dashboard />;
       }
     }
-  };
-
-  const menuItems = [
-    { key: "dashboard", label: "Дашборд" },
-    { key: "spotify", label: "🎵 Spotify" },
-    { key: "servers", label: "Серверы" },
-    { key: "logs", label: "Логи" },
-    { key: "users", label: "Пользователи" },
-    { key: "performance", label: "Производительность" },
-    { key: "settings", label: "Настройки" },
-  ];
+  }, [activeTab]);
 
   return (
     <div className={styles.adminPanel}>
@@ -101,6 +103,7 @@ const AdminPanel: React.FC<AdminPanelProperties> = () => {
           selectedKeys={[activeTab]}
           onClick={({ key }) => setActiveTab(key)}
           items={menuItems}
+          aria-label="Разделы админ панели"
           style={{ flex: 1, borderBottom: "none", background: "transparent" }}
         />
       </div>

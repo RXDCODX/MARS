@@ -11,6 +11,7 @@ import {
 } from "antd";
 import { ArrowLeft, Save } from "lucide-react";
 import { useEffect, useState } from "react";
+import { memo } from "react";
 
 import {
   MemeFormData,
@@ -361,4 +362,4 @@ const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
   );
 };
 
-export default RandomMemeForm;
+export default memo(RandomMemeForm);

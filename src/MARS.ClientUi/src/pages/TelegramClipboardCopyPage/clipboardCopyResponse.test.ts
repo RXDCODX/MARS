@@ -53,6 +53,21 @@ describe("разбор ответа буфера обмена Telegram", () => {
     expect(readClipboardUrls([]).ok).toBe(false);
   });
 
+  it("читает ссылки из data, когда result отсутствует", () => {
+    expect(
+      readClipboardUrls({ success: true, data: ["/telegram-copy/req-2"] })
+    ).toEqual({ ok: true, urls: ["/telegram-copy/req-2"] });
+  });
+
+  it("без errorMessage отказ отдаёт message сервиса", () => {
+    const read = readClipboardUrls({
+      success: false,
+      message: "Сервис недоступен",
+    });
+
+    expect(read.ok === false && read.message).toBe("Сервис недоступен");
+  });
+
   it("ссылки фильтруются: не-строки в разметку попасть не должны", () => {
     const read = readClipboardUrls({
       success: true,

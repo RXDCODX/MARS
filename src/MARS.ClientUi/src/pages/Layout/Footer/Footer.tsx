@@ -1,123 +1,44 @@
-import { Flex, Typography } from "antd";
-import { Link } from "react-router-dom";
+import { useMemo } from "react";
 
 import styles from "./Footer.module.scss";
+import FooterLinkSection from "./FooterLinkSection";
+import { FOOTER_LINK_SECTIONS } from "./footerNavigation";
+import FooterSocialLinks from "./FooterSocialLinks";
 
+/**
+ * Подвал сайта: бренд, навигационные колонки и правовая строка.
+ * Семантика `footer` даёт ориентир `contentinfo`.
+ */
 const Footer: React.FC = () => {
-  const currentYear = new Date().getFullYear();
-
-  const linkSections = [
-    {
-      title: "Быстрые ссылки",
-      links: [
-        { to: "/", label: "Главная" },
-        { to: "/about", label: "О проекте" },
-        { to: "/docs", label: "Документация" },
-        { to: "/contacts", label: "Контакты" },
-      ],
-    },
-    {
-      title: "OBS Компоненты",
-      links: [
-        { to: "/pyroalerts", label: "Pyro Alerts" },
-        { to: "/waifu", label: "Waifu Alerts" },
-        { to: "/chath", label: "Горизонтальный чат" },
-        { to: "/chatv", label: "Вертикальный чат" },
-      ],
-    },
-    {
-      title: "Панель управления",
-      links: [
-        { to: "/admin", label: "Админ панель" },
-        { to: "/dashboard", label: "Дашборд" },
-        { to: "/main", label: "Просмотр серверов" },
-        { to: "/services", label: "Сервисы" },
-      ],
-    },
-  ];
+  const currentYear = useMemo(() => new Date().getFullYear(), []);
 
   return (
-    <footer className={styles.footer} data-testid="footer">
-      <div className={styles.container}>
-        <div className={styles.content}>
+    <footer
+      className={`${styles.footer} mt-auto border-t border-[var(--site-border-primary)] bg-[var(--site-bg-secondary)] text-[var(--site-text-primary)]`}
+      data-testid="footer"
+    >
+      <div className="mx-auto max-w-[1200px] px-5 pt-10 pb-8">
+        <div className="mb-10 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <Typography.Title level={4} style={{ marginBottom: 12 }}>
+            <h2 className="mb-3 text-xl font-bold text-[var(--site-text-primary)]">
               🚀 MARS Client
-            </Typography.Title>
-            <Typography.Paragraph type="secondary" style={{ fontSize: 14 }}>
+            </h2>
+            <p className="max-w-[36ch] text-sm leading-relaxed text-[var(--site-text-secondary)]">
               Мощная платформа для управления стримингом и создания
               интерактивных компонентов для OBS.
-            </Typography.Paragraph>
+            </p>
           </div>
 
-          {linkSections.map(section => (
-            <div key={section.title}>
-              <Typography.Text
-                strong
-                style={{
-                  display: "block",
-                  marginBottom: 12,
-                  fontSize: 13,
-                  textTransform: "uppercase",
-                  letterSpacing: 1,
-                }}
-              >
-                {section.title}
-              </Typography.Text>
-              <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                {section.links.map(link => (
-                  <li key={link.to} style={{ marginBottom: 8 }}>
-                    <Link
-                      to={link.to}
-                      style={{
-                        color: "var(--site-text-secondary)",
-                        textDecoration: "none",
-                        fontSize: 14,
-                        transition: "color 0.2s",
-                      }}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {FOOTER_LINK_SECTIONS.map(section => (
+            <FooterLinkSection key={section.title} {...section} />
           ))}
         </div>
 
-        <hr
-          style={{
-            border: "none",
-            borderTop: "1px solid var(--site-border-primary)",
-            margin: "24px 0",
-          }}
-        />
-
-        <div className={styles.bottom}>
-          <Typography.Text type="secondary" style={{ fontSize: 14 }}>
+        <div className="flex flex-col items-center justify-between gap-5 border-t border-[var(--site-border-primary)] pt-6 text-center sm:flex-row sm:text-left">
+          <p className="m-0 text-sm text-[var(--site-text-muted)]">
             &copy; {currentYear} MARS Client. Все права защищены.
-          </Typography.Text>
-          <Flex gap={12}>
-            {[
-              { href: "#", label: "GitHub", icon: "🐙" },
-              { href: "#", label: "Discord", icon: "💬" },
-              { href: "#", label: "Twitter", icon: "🐦" },
-            ].map(social => (
-              <a
-                key={social.label}
-                href={social.href}
-                aria-label={social.label}
-                style={{
-                  fontSize: 18,
-                  color: "var(--site-text-secondary)",
-                  textDecoration: "none",
-                  transition: "transform 0.2s",
-                }}
-              >
-                {social.icon}
-              </a>
-            ))}
-          </Flex>
+          </p>
+          <FooterSocialLinks />
         </div>
       </div>
     </footer>

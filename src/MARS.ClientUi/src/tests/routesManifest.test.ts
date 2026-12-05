@@ -76,7 +76,10 @@ describe("генерация routes.generated.json", () => {
       `Нет файла ${OUTPUT}. Создайте его: ${UPDATE_VARIABLE}=1 npx vitest run src/tests/routesManifest.test.ts`
     ).toBe(true);
 
-    const committed = readFileSync(OUTPUT, "utf8");
+    // Файл может быть выгружен с разными переводами строк: git на Windows
+    // делает checkout с CRLF, а `serialize` всегда пишет LF. Сравниваем после
+    // нормализации, иначе один и тот же манифест считался бы разошедшимся.
+    const committed = readFileSync(OUTPUT, "utf8").replace(/\r\n/g, "\n");
 
     expect(
       committed,
