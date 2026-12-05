@@ -277,7 +277,11 @@ public class DashboardController(
             {
                 var from = start.AddHours(bucket);
                 response.Timeline.Add(
-                    new DashboardActivityTimelinePoint { TimestampUtc = from, Count = bucketCounts[bucket] }
+                    new DashboardActivityTimelinePoint
+                    {
+                        TimestampUtc = from,
+                        Count = bucketCounts[bucket],
+                    }
                 );
             }
 
