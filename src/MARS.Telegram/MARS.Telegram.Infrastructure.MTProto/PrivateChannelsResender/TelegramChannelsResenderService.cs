@@ -129,9 +129,7 @@ public class TelegramChannelsResenderService(
 
                     var batchProcessedCount = 0;
 
-                    var sortedMessages = messagesList
-                        .OfType<TLMessage>()
-                        .OrderBy(m => m.ID);
+                    var sortedMessages = messagesList.OfType<TLMessage>().OrderBy(m => m.ID);
 
                     foreach (var message in sortedMessages)
                     {
