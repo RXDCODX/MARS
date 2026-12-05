@@ -1,5 +1,4 @@
-import { useEffect } from "react";
-
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import DeleteConfirmModal from "./components/DeleteConfirmModal";
@@ -19,23 +18,14 @@ const WaifuRollPage: React.FC = () => {
   const loadWaifus = useWaifuRollStore(s => s.loadWaifus);
   const loadHusbands = useWaifuRollStore(s => s.loadHusbands);
 
-  useEffect(() => {
-    // `showToast: false` здесь означал «не трогать тост» — и действительно не
-    // трогал: стор на отказе при этом флаге возвращает `undefined`, а страница
-    // ждала результат, чтобы показать его. То есть при отказе загрузки
-    // пользователь видел пустой список без единого сообщения.
-    //
-    // Первичная загрузка идёт с дефолтным флагом, и отказ попадает в тост.
-    void loadWaifus().then(result => {
+  useAsyncResource(async () => {
+    const results = await Promise.all([loadWaifus(), loadHusbands()]);
+    for (const result of results) {
       if (result && !result.success) {
         showToast(result);
       }
-    });
-    void loadHusbands().then(result => {
-      if (result && !result.success) {
-        showToast(result);
-      }
-    });
+    }
+    return results;
   }, [loadWaifus, loadHusbands, showToast]);
 
   return (

@@ -8,22 +8,21 @@ import {
   List,
   Row,
   Select,
-  Skeleton,
   Space,
   Statistic,
-  Table,
   Tag,
   Typography,
 } from "antd";
 import {
-  AlertCircle,
   Activity,
+  AlertCircle,
   Cpu,
   Database,
   HardDrive,
   RefreshCw,
   Server,
 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -35,9 +34,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { dashboardApi } from "./dashboardApi";
+import { DataTable, StateBlock } from "@/components/ui";
+
+import styles from "./Dashboard.module.scss";
 import type {
   DashboardActivity,
   DashboardActivityStats,
@@ -45,7 +45,7 @@ import type {
   DashboardOverview,
   DashboardService,
 } from "./Dashboard.types";
-import styles from "./Dashboard.module.scss";
+import { dashboardApi } from "./dashboardApi";
 
 const HOURS_OPTIONS = [
   { value: 1, label: "1 час" },
@@ -58,17 +58,17 @@ const formatBytes = (bytes?: number | null): string => {
   if (!bytes || bytes <= 0) return "0 B";
   const k = 1024;
   const sizes = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(
+  const index = Math.min(
     sizes.length - 1,
     Math.floor(Math.log(bytes) / Math.log(k))
   );
-  return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
+  return `${(bytes / Math.pow(k, index)).toFixed(1)} ${sizes[index]}`;
 };
 
 const formatUptime = (seconds?: number | null): string => {
   if (!seconds || seconds <= 0) return "—";
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
+  const d = Math.floor(seconds / 86_400);
+  const h = Math.floor((seconds % 86_400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const parts: string[] = [];
   if (d > 0) parts.push(`${d}д`);
@@ -80,36 +80,48 @@ const formatUptime = (seconds?: number | null): string => {
 const statusColor = (status: string): string => {
   switch (status.toLowerCase()) {
     case "running":
-    case "online":
+    case "online": {
       return "green";
-    case "starting":
+    }
+    case "starting": {
       return "blue";
-    case "error":
+    }
+    case "error": {
       return "red";
+    }
     case "stopped":
-    case "offline":
+    case "offline": {
       return "default";
-    default:
+    }
+    default: {
       return "default";
+    }
   }
 };
 
 const statusLabel = (status: string): string => {
   switch (status.toLowerCase()) {
-    case "running":
+    case "running": {
       return "Работает";
-    case "online":
+    }
+    case "online": {
       return "Онлайн";
-    case "starting":
+    }
+    case "starting": {
       return "Запуск";
-    case "error":
+    }
+    case "error": {
       return "Ошибка";
-    case "stopped":
+    }
+    case "stopped": {
       return "Остановлен";
-    case "offline":
+    }
+    case "offline": {
       return "Офлайн";
-    default:
+    }
+    default: {
       return status || "Неизвестно";
+    }
   }
 };
 
@@ -249,10 +261,10 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     const controller = new AbortController();
     fetchOverview(controller.signal);
-    const timer = window.setInterval(() => fetchOverview(), 15000);
+    const timer = globalThis.setInterval(() => fetchOverview(), 15_000);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      globalThis.clearInterval(timer);
     };
   }, [fetchOverview]);
 
@@ -260,30 +272,30 @@ const Dashboard: React.FC = () => {
     const controller = new AbortController();
     setActivitiesLoading(true);
     fetchActivities(controller.signal);
-    const timer = window.setInterval(() => fetchActivities(), 5000);
+    const timer = globalThis.setInterval(() => fetchActivities(), 5000);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      globalThis.clearInterval(timer);
     };
   }, [fetchActivities]);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchStats(controller.signal);
-    const timer = window.setInterval(() => fetchStats(), 30000);
+    const timer = globalThis.setInterval(() => fetchStats(), 30_000);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      globalThis.clearInterval(timer);
     };
   }, [fetchStats]);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchMetrics(controller.signal);
-    const timer = window.setInterval(() => fetchMetrics(), 60000);
+    const timer = globalThis.setInterval(() => fetchMetrics(), 60_000);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      globalThis.clearInterval(timer);
     };
   }, [fetchMetrics]);
 
@@ -322,7 +334,7 @@ const Dashboard: React.FC = () => {
     Object.keys(stats?.byAction ?? {}).forEach(type => types.add(type));
     return [
       { value: "all", label: "Все типы" },
-      ...Array.from(types).map(type => ({
+      ...[...types].map(type => ({
         value: type,
         label: activityTypeLabel(type),
       })),
@@ -339,7 +351,7 @@ const Dashboard: React.FC = () => {
     );
     return [
       { value: "all", label: "Все платформы" },
-      ...Array.from(platforms).map(platform => ({
+      ...[...platforms].map(platform => ({
         value: platform,
         label: platform,
       })),
@@ -393,7 +405,7 @@ const Dashboard: React.FC = () => {
       dataIndex: "cpuPercent",
       key: "cpu",
       render: (value?: number | null) =>
-        value == null ? "—" : `${value.toFixed(1)}%`,
+        value == undefined ? "—" : `${value.toFixed(1)}%`,
     },
     {
       title: "RAM",
@@ -415,6 +427,49 @@ const Dashboard: React.FC = () => {
     },
   ];
 
+  const activityByTypeData = useMemo(
+    () =>
+      Object.entries(stats?.byAction ?? {}).map(([name, value]) => ({
+        name: activityTypeLabel(name),
+        value,
+      })),
+    [stats]
+  );
+
+  const activityByServiceData = useMemo(
+    () =>
+      Object.entries(stats?.byService ?? {}).map(([name, value]) => ({
+        name,
+        value,
+      })),
+    [stats]
+  );
+
+  const activityTimelineData = useMemo(
+    () =>
+      stats?.timeline.map(point => ({
+        time: new Date(point.timestampUtc).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        count: point.count,
+      })) ?? [],
+    [stats]
+  );
+
+  const metricsChartData = useMemo(
+    () =>
+      metrics?.points.map(point => ({
+        time: new Date(point.timestampUtc).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        cpu: point.cpuPercent,
+        memory: point.memoryBytes ? point.memoryBytes / 1024 / 1024 : null,
+      })) ?? [],
+    [metrics]
+  );
+
   if (overviewLoading && !overview) {
     return (
       <div className={styles.dashboard}>
@@ -426,7 +481,7 @@ const Dashboard: React.FC = () => {
             Загрузка мониторинга и бизнес-активностей...
           </Typography.Text>
         </div>
-        <Skeleton active paragraph={{ rows: 8 }} />
+        <StateBlock.Loading message="Загрузка мониторинга..." />
       </div>
     );
   }
@@ -543,7 +598,9 @@ const Dashboard: React.FC = () => {
           <Card size="small">
             <Statistic
               title="Средний CPU"
-              value={cpuAverage == null ? "—" : `${cpuAverage.toFixed(1)}%`}
+              value={
+                cpuAverage == undefined ? "—" : `${cpuAverage.toFixed(1)}%`
+              }
               prefix={<Cpu size={16} />}
             />
           </Card>
@@ -574,13 +631,14 @@ const Dashboard: React.FC = () => {
               />
             }
           >
-            <Table
+            <DataTable<DashboardService>
               size="small"
               rowKey="name"
               dataSource={overview?.services ?? []}
               columns={serviceColumns}
               pagination={{ pageSize: 8, hideOnSinglePage: true }}
               scroll={{ x: 760 }}
+              emptyText="Нет данных о сервисах"
             />
             {!overview?.metricsAvailable && (
               <Typography.Text
@@ -607,7 +665,9 @@ const Dashboard: React.FC = () => {
                     }
                   >
                     {item.name}: {statusLabel(item.status)}
-                    {item.latencyMs != null ? ` (${item.latencyMs} мс)` : ""}
+                    {item.latencyMs == undefined
+                      ? ""
+                      : ` (${item.latencyMs} мс)`}
                   </Tag>
                 ))}
               </Space>
@@ -651,17 +711,13 @@ const Dashboard: React.FC = () => {
         <Col xs={24} lg={12}>
           <Card title="Активность по типам" size="small">
             {statsError ? (
-              <Typography.Text type="danger">{statsError}</Typography.Text>
-            ) : !stats ? (
-              <Skeleton active paragraph={{ rows: 6 }} />
-            ) : (
+              <StateBlock.Error
+                title="Ошибка статистики"
+                subTitle={statsError}
+              />
+            ) : stats ? (
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart
-                  data={Object.entries(stats.byAction).map(([name, value]) => ({
-                    name: activityTypeLabel(name),
-                    value,
-                  }))}
-                >
+                <BarChart data={activityByTypeData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis
                     dataKey="name"
@@ -676,25 +732,21 @@ const Dashboard: React.FC = () => {
                   <Bar dataKey="value" fill="#1677ff" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
+            ) : (
+              <StateBlock.Loading message="Загрузка статистики..." />
             )}
           </Card>
         </Col>
         <Col xs={24} lg={12}>
           <Card title="Активность по сервисам" size="small">
             {statsError ? (
-              <Typography.Text type="danger">{statsError}</Typography.Text>
-            ) : !stats ? (
-              <Skeleton active paragraph={{ rows: 6 }} />
-            ) : (
+              <StateBlock.Error
+                title="Ошибка статистики"
+                subTitle={statsError}
+              />
+            ) : stats ? (
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart
-                  data={Object.entries(stats.byService).map(
-                    ([name, value]) => ({
-                      name,
-                      value,
-                    })
-                  )}
-                >
+                <BarChart data={activityByServiceData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis
                     dataKey="name"
@@ -709,6 +761,8 @@ const Dashboard: React.FC = () => {
                   <Bar dataKey="value" fill="#52c41a" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
+            ) : (
+              <StateBlock.Loading message="Загрузка статистики..." />
             )}
           </Card>
         </Col>
@@ -718,20 +772,13 @@ const Dashboard: React.FC = () => {
         <Col xs={24} lg={16}>
           <Card title="Динамика активности" size="small">
             {statsError ? (
-              <Typography.Text type="danger">{statsError}</Typography.Text>
-            ) : !stats ? (
-              <Skeleton active paragraph={{ rows: 6 }} />
-            ) : (
+              <StateBlock.Error
+                title="Ошибка статистики"
+                subTitle={statsError}
+              />
+            ) : stats ? (
               <ResponsiveContainer width="100%" height={240}>
-                <AreaChart
-                  data={stats.timeline.map(point => ({
-                    time: new Date(point.timestampUtc).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }),
-                    count: point.count,
-                  }))}
-                >
+                <AreaChart data={activityTimelineData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="time" tick={{ fontSize: 11 }} />
                   <YAxis allowDecimals={false} />
@@ -745,17 +792,20 @@ const Dashboard: React.FC = () => {
                   />
                 </AreaChart>
               </ResponsiveContainer>
+            ) : (
+              <StateBlock.Loading message="Загрузка статистики..." />
             )}
           </Card>
         </Col>
         <Col xs={24} lg={8}>
           <Card title="Активные пользователи" size="small">
             {statsError ? (
-              <Typography.Text type="danger">{statsError}</Typography.Text>
+              <StateBlock.Error
+                title="Ошибка статистики"
+                subTitle={statsError}
+              />
             ) : !stats || stats.topActors.length === 0 ? (
-              <Typography.Text type="secondary">
-                Пока нет бизнес-активностей с автором
-              </Typography.Text>
+              <StateBlock.Empty description="Пока нет бизнес-активностей с автором" />
             ) : (
               <List
                 size="small"
@@ -780,25 +830,12 @@ const Dashboard: React.FC = () => {
         <Col xs={24}>
           <Card title="Ресурсы за период" size="small">
             {metricsError ? (
-              <Typography.Text type="danger">{metricsError}</Typography.Text>
+              <StateBlock.Error title="Ошибка метрик" subTitle={metricsError} />
             ) : !metrics || metrics.points.length === 0 ? (
-              <Typography.Text type="secondary">
-                История метрик недоступна
-              </Typography.Text>
+              <StateBlock.Empty description="История метрик недоступна" />
             ) : (
               <ResponsiveContainer width="100%" height={260}>
-                <AreaChart
-                  data={metrics.points.map(point => ({
-                    time: new Date(point.timestampUtc).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }),
-                    cpu: point.cpuPercent,
-                    memory: point.memoryBytes
-                      ? point.memoryBytes / 1024 / 1024
-                      : null,
-                  }))}
-                >
+                <AreaChart data={metricsChartData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="time" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} />
@@ -874,13 +911,14 @@ const Dashboard: React.FC = () => {
         }
       >
         {activitiesError ? (
-          <Typography.Text type="danger">{activitiesError}</Typography.Text>
+          <StateBlock.Error
+            title="Ошибка активностей"
+            subTitle={activitiesError}
+          />
         ) : activitiesLoading && activities.length === 0 ? (
-          <Skeleton active paragraph={{ rows: 6 }} />
+          <StateBlock.Loading message="Загрузка активностей..." />
         ) : activities.length === 0 ? (
-          <Typography.Text type="secondary">
-            За выбранный период бизнес-активностей нет
-          </Typography.Text>
+          <StateBlock.Empty description="За выбранный период бизнес-активностей нет" />
         ) : (
           <List
             size="small"

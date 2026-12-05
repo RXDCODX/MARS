@@ -1,6 +1,8 @@
-import { Button, Input, Spin } from "antd";
+import { Button, Input } from "antd";
 import { ArrowUpDown, Edit3, HeartOff, Trash2, User } from "lucide-react";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
+
+import { StateBlock } from "@/components/ui";
 
 import { useWaifuRollStore } from "../store/useWaifuRollStore";
 import styles from "../WaifuRollPage.module.scss";
@@ -43,8 +45,8 @@ const HusbandList: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className={styles.loadingBox}>
-        <Spin data-testid="loading-spinner" />
+      <div className={styles.loadingBox} data-testid="loading-spinner">
+        <StateBlock.Loading tip="Загрузка мужей..." />
       </div>
     );
   }
@@ -70,9 +72,10 @@ const HusbandList: React.FC = () => {
       </div>
 
       {filteredHusbands.length === 0 ? (
-        <div className={styles.emptyState} data-testid="empty-state">
-          Мужи не найдены
-        </div>
+        <StateBlock.Empty
+          description="Мужи не найдены"
+          data-testid="empty-state"
+        />
       ) : (
         <div className={styles.cardGrid}>
           {filteredHusbands.map(husband => {
@@ -153,4 +156,4 @@ const HusbandList: React.FC = () => {
   );
 };
 
-export default HusbandList;
+export default memo(HusbandList);

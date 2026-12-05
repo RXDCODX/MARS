@@ -1,49 +1,68 @@
 import { Alert, Button, Card, Input, Spin } from "antd";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
+import { StateBlock } from "@/components/ui";
 import { SpotifyAuth } from "@/shared/api";
 import {
   OperationResult,
   SpotifyAuthStartResult,
   SpotifyAuthStatusResult,
 } from "@/shared/api/types/data-contracts";
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import styles from "./SpotifyAuthManager.module.scss";
 
+const MASKED_VALUE = "████████████";
+
 const SpotifyAuthManager: React.FC = () => {
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
-  const [status, setStatus] = useState<SpotifyAuthStatusResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isCheckingStatus, setIsCheckingStatus] = useState(true);
   const { showToast } = useToastModal();
 
   const apiClient = useMemo(() => new SpotifyAuth(), []);
 
-  const checkAuthStatus = useCallback(async () => {
-    setIsCheckingStatus(true);
-    try {
+  const resource = useAsyncResource<SpotifyAuthStatusResult | null>(
+    async signal => {
       const response = await apiClient.spotifyAuthStatusList();
-      const result = response.data;
-      if (result.success && result.data) {
-        setStatus(result.data);
-        setClientId(result.data.hasClientCredentials ? "████████████" : "");
-        setClientSecret(result.data.hasClientCredentials ? "████████████" : "");
+      if (signal.aborted) {
+        return null;
       }
-    } catch (error) {
-      console.error("Ошибка проверки статуса Spotify:", error);
-    } finally {
-      setIsCheckingStatus(false);
+      const result = response.data;
+      if (!result.success) {
+        throw new Error(
+          result.message || "Не удалось проверить статус Spotify"
+        );
+      }
+      return result.data ?? null;
+    },
+    [apiClient]
+  );
+
+  const status = resource.data ?? null;
+  const isCheckingStatus = resource.loading;
+
+  useEffect(() => {
+    if (status?.hasClientCredentials) {
+      setClientId(MASKED_VALUE);
+      setClientSecret(MASKED_VALUE);
+    } else {
+      setClientId("");
+      setClientSecret("");
     }
-  }, [apiClient]);
+  }, [status]);
+
+  const checkAuthStatus = useCallback(() => {
+    resource.retry();
+  }, [resource]);
 
   const handleStartAuth = async () => {
     if (
       !clientId ||
       !clientSecret ||
-      clientId === "████████████" ||
-      clientSecret === "████████████"
+      clientId === MASKED_VALUE ||
+      clientSecret === MASKED_VALUE
     ) {
       showToast({
         success: false,
@@ -102,9 +121,7 @@ const SpotifyAuthManager: React.FC = () => {
           success: true,
           message: "Spotify аккаунт отключен",
         });
-        setStatus(null);
-        setClientId("");
-        setClientSecret("");
+        resource.retry();
       } else {
         showToast({
           success: false,
@@ -122,16 +139,20 @@ const SpotifyAuthManager: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    checkAuthStatus();
-  }, [checkAuthStatus]);
-
   if (isCheckingStatus) {
     return (
       <Card className={styles.spotifyManager}>
-        <div style={{ textAlign: "center" }}>
-          <Spin />
-          <span style={{ marginLeft: 8 }}>Проверяю статус Spotify...</span>
+        <StateBlock.Loading message="Проверяю статус Spotify..." />
+      </Card>
+    );
+  }
+
+  if (resource.error) {
+    return (
+      <Card className={styles.spotifyManager}>
+        <StateBlock.Error title="Ошибка" subTitle={resource.error.message} />
+        <div className="mt-4 flex justify-center">
+          <Button onClick={checkAuthStatus}>Повторить</Button>
         </div>
       </Card>
     );

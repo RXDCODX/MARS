@@ -1,13 +1,14 @@
 import {
   Avatar,
   Button,
-  Card,
   Checkbox,
   Input,
   Select,
+  Space,
   Tag,
   Typography,
 } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import {
   ArrowUpDown,
   Plus,
@@ -16,10 +17,12 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useCallback, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 
+import { DataTable, StateBlock } from "@/components/ui";
+import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import TwitchUserDeleteModal from "./components/TwitchUserDeleteModal";
@@ -28,94 +31,21 @@ import {
   type SortField,
   useTwitchUsersStore,
 } from "./store/useTwitchUsersStore";
-import styles from "./TwitchUsersPage.module.scss";
 import type { TwitchUserViewModel } from "./TwitchUsersPage.types";
 
 const { Title, Text } = Typography;
-const { Meta } = Card;
 
-const roleClass = (user: TwitchUserViewModel): string => {
-  if (user.isInBlockList) return styles.cardBlocked;
-  if (user.isBroadcaster) return styles.cardBroadcaster;
-  if (user.isModerator) return styles.cardModerator;
-  if (user.isVip) return styles.cardVip;
-  return styles.cardFollower;
-};
-
-const UserCard: React.FC<{
-  user: TwitchUserViewModel;
-  onEdit: (id: string) => void;
-  onDelete: (id: string, name: string) => void;
-}> = ({ user, onEdit, onDelete }) => (
-  <div
-    className={`${styles.userCard} ${roleClass(user)}`}
-    onClick={() => onEdit(user.twitchId)}
-    data-testid={`card-user-${user.twitchId}`}
-  >
-    <Card bordered={false} className={styles.cardInner}>
-      <div className={styles.cardBody}>
-        <Avatar
-          src={user.profileImageUrl}
-          size={64}
-          icon={user.profileImageUrl ? undefined : <User size={32} />}
-          style={{
-            backgroundColor: user.profileImageUrl ? undefined : "#8c8c8c",
-          }}
-          data-testid={`avatar-user-${user.twitchId}`}
-        />
-
-        <Meta
-          title={
-            <span
-              style={user.chatColor ? { color: user.chatColor } : undefined}
-            >
-              {user.displayName}
-            </span>
-          }
-          description={
-            <div>
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                @{user.userLogin}
-              </Text>
-              {user.aliasNickname && (
-                <div style={{ marginTop: 4 }}>
-                  <Text
-                    type="secondary"
-                    style={{ fontSize: 11, fontStyle: "italic" }}
-                  >
-                    TTS: {user.aliasNickname}
-                  </Text>
-                </div>
-              )}
-            </div>
-          }
-        />
-
-        <div className={styles.roleTags}>
-          {user.isBroadcaster && <Tag color="red">Broadcaster</Tag>}
-          {user.isModerator && <Tag color="blue">Mod</Tag>}
-          {user.isVip && <Tag color="purple">VIP</Tag>}
-          {user.isInBlockList && <Tag color="red">Blocked</Tag>}
-          {!user.isBroadcaster && !user.isModerator && !user.isVip && (
-            <Tag>Follower</Tag>
-          )}
-        </div>
-      </div>
-    </Card>
-    <Button
-      danger
-      type="text"
-      className={styles.deleteButton}
-      icon={<Trash2 size={14} />}
-      onClick={e => {
-        e.stopPropagation();
-        onDelete(user.twitchId, user.displayName);
-      }}
-      data-testid={`button-delete-${user.twitchId}`}
-    >
-      Удалить
-    </Button>
-  </div>
+const roleTags = (user: TwitchUserViewModel) => (
+  <Space wrap size={[4, 4]}>
+    {user.isBroadcaster && <Tag color="red">Broadcaster</Tag>}
+    {user.isModerator && <Tag color="blue">Mod</Tag>}
+    {user.isVip && <Tag color="purple">VIP</Tag>}
+    {user.isInBlockList && <Tag color="red">Blocked</Tag>}
+    {!user.isBroadcaster &&
+      !user.isModerator &&
+      !user.isVip &&
+      !user.isInBlockList && <Tag>Follower</Tag>}
+  </Space>
 );
 
 const TwitchUsersPage: React.FC = () => {
@@ -124,6 +54,7 @@ const TwitchUsersPage: React.FC = () => {
 
   const loadUsers = useTwitchUsersStore(state => state.loadUsers);
   const isLoading = useTwitchUsersStore(state => state.isLoading);
+  const storeError = useTwitchUsersStore(state => state.error);
   const searchQuery = useTwitchUsersStore(state => state.searchQuery);
   const setSearchQuery = useTwitchUsersStore(state => state.setSearchQuery);
   const sortField = useTwitchUsersStore(state => state.sortField);
@@ -139,7 +70,19 @@ const TwitchUsersPage: React.FC = () => {
     state => state.openDeleteConfirm
   );
 
-  useEffect(() => {
+  const {
+    loading: resourceLoading,
+    error: resourceError,
+    retry,
+  } = useAsyncResource(async () => {
+    const result = await loadUsers();
+    if (result && !result.success) {
+      showToast(result);
+    }
+    return result;
+  }, [loadUsers, showToast]);
+
+  const handleRefresh = useCallback(() => {
     void loadUsers().then(result => {
       if (result && !result.success) {
         showToast(result);
@@ -147,117 +90,204 @@ const TwitchUsersPage: React.FC = () => {
     });
   }, [loadUsers, showToast]);
 
-  const handleRefresh = () => {
-    void loadUsers().then(result => {
-      if (result && !result.success) {
-        showToast(result);
-      }
-    });
-  };
+  const handleSortFieldChange = useCallback(
+    (value: SortField) => {
+      setSortField(value);
+    },
+    [setSortField]
+  );
 
-  const handleSortFieldChange = (value: SortField) => {
-    setSortField(value);
-  };
-
-  const handleSortDirectionToggle = () => {
+  const handleSortDirectionToggle = useCallback(() => {
     toggleSortDirection();
-  };
+  }, [toggleSortDirection]);
+
+  const columns = useMemo<ColumnsType<TwitchUserViewModel>>(
+    () => [
+      {
+        title: "Пользователь",
+        key: "user",
+        render: (_value, user) => (
+          <Space size="middle">
+            <Avatar
+              src={user.profileImageUrl ?? undefined}
+              size={48}
+              icon={user.profileImageUrl ? undefined : <User size={24} />}
+              style={{
+                backgroundColor: user.profileImageUrl ? undefined : "#8c8c8c",
+              }}
+              aria-label={`Аватар ${user.displayName}`}
+            />
+            <div>
+              <div
+                style={{ color: user.chatColor ?? undefined, fontWeight: 600 }}
+              >
+                {user.displayName}
+              </div>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                @{user.userLogin}
+              </Text>
+              {user.aliasNickname && (
+                <div>
+                  <Text
+                    type="secondary"
+                    style={{ fontSize: 11, fontStyle: "italic" }}
+                  >
+                    TTS: {user.aliasNickname}
+                  </Text>
+                </div>
+              )}
+            </div>
+          </Space>
+        ),
+      },
+      {
+        title: "Роль",
+        key: "role",
+        render: (_value, user) => roleTags(user),
+      },
+      {
+        title: "Действия",
+        key: "actions",
+        width: 220,
+        render: (_value, user) => (
+          <Space>
+            <Button
+              size="small"
+              onClick={() => navigate(`/twitch-users/${user.twitchId}/edit`)}
+              aria-label={`Редактировать ${user.displayName}`}
+              data-testid={`button-edit-${user.twitchId}`}
+            >
+              Редактировать
+            </Button>
+            <Button
+              size="small"
+              danger
+              icon={<Trash2 size={14} />}
+              onClick={() => openDeleteConfirm(user.twitchId, user.displayName)}
+              aria-label={`Удалить ${user.displayName}`}
+              data-testid={`button-delete-${user.twitchId}`}
+            >
+              Удалить
+            </Button>
+          </Space>
+        ),
+      },
+    ],
+    [navigate, openDeleteConfirm]
+  );
+
+  const loading = isLoading || resourceLoading;
+  const errorText = storeError || (resourceError ? resourceError.message : "");
+
+  if (errorText) {
+    return (
+      <div className="page-container" data-testid="twitch-users-page">
+        <StateBlock.Error
+          title="Ошибка загрузки пользователей"
+          subTitle={errorText}
+          extra={
+            <Button onClick={retry} aria-label="Повторить загрузку">
+              Повторить
+            </Button>
+          }
+          data-testid="error-state"
+        />
+        <TwitchUserDeleteModal />
+      </div>
+    );
+  }
 
   return (
-    <div className={styles.pageContainer} data-testid="twitch-users-page">
-      <div className={styles.header}>
-        <Title level={3} style={{ margin: 0 }}>
-          Пользователи Twitch
-        </Title>
-        <div className={styles.toolbar}>
-          <Input
-            placeholder="Поиск..."
-            prefix={<Search size={16} />}
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            style={{ width: 200 }}
-            allowClear
-            data-testid="input-search"
-          />
-          <Select
-            value={sortField}
-            onChange={handleSortFieldChange}
-            size="small"
-            style={{ width: 140 }}
-            data-testid="select-sort"
-            options={[
-              { value: "displayName", label: "По имени" },
-              { value: "userLogin", label: "По логину" },
-              { value: "role", label: "По роли" },
-            ]}
-          />
-          <Button
-            size="small"
-            icon={
-              <ArrowUpDown
-                size={14}
-                className={
-                  sortDirection === "desc" ? styles.sortIconFlipped : ""
-                }
-              />
-            }
-            onClick={handleSortDirectionToggle}
-            data-testid="button-sort-direction"
-          />
-          <Checkbox
-            checked={hideFollowers}
-            onChange={e => setHideFollowers(e.target.checked)}
-            data-testid="checkbox-hide-followers"
+    <div className="page-container" data-testid="twitch-users-page">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <Title level={3} style={{ margin: 0 }}>
+            Пользователи Twitch
+          </Title>
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="toolbar"
+            aria-label="Панель управления пользователями"
           >
-            Без фоловеров
-          </Checkbox>
-          <Button
-            size="small"
-            icon={<RefreshCw size={14} />}
-            onClick={handleRefresh}
-            loading={isLoading}
-            data-testid="button-refresh"
-          />
-          <Link to="/twitch-users/create">
-            <Button
-              type="primary"
-              size="small"
-              icon={<Plus size={14} />}
-              data-testid="button-create"
-            >
-              Создать
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {isLoading && processedUsers.length === 0 ? (
-        <div className={styles.loadingContainer} data-testid="loading-spinner">
-          <RefreshCw size={32} className={styles.spinner} />
-          <Text type="secondary">Загрузка пользователей...</Text>
-        </div>
-      ) : processedUsers.length === 0 ? (
-        <div className={styles.emptyState} data-testid="empty-state">
-          <User size={48} className={styles.emptyIcon} />
-          <Title level={4}>Пользователи не найдены</Title>
-          <Text type="secondary">
-            {searchQuery || hideFollowers
-              ? "Попробуйте изменить параметры фильтрации"
-              : "Пользователи Twitch пока не загружены"}
-          </Text>
-        </div>
-      ) : (
-        <div className={styles.cardGrid}>
-          {processedUsers.map(user => (
-            <UserCard
-              key={user.twitchId}
-              user={user}
-              onEdit={id => navigate(`/twitch-users/${id}/edit`)}
-              onDelete={openDeleteConfirm}
+            <Input
+              placeholder="Поиск..."
+              prefix={<Search size={16} aria-hidden="true" />}
+              value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)}
+              style={{ width: 200 }}
+              allowClear
+              data-testid="input-search"
+              aria-label="Поиск пользователей"
             />
-          ))}
+            <Select
+              value={sortField}
+              onChange={handleSortFieldChange}
+              size="small"
+              style={{ width: 140 }}
+              data-testid="select-sort"
+              aria-label="Поле сортировки"
+              options={[
+                { value: "displayName", label: "По имени" },
+                { value: "userLogin", label: "По логину" },
+                { value: "role", label: "По роли" },
+              ]}
+            />
+            <Button
+              size="small"
+              icon={
+                <ArrowUpDown
+                  size={14}
+                  className={sortDirection === "desc" ? "rotate-180" : ""}
+                  aria-hidden="true"
+                />
+              }
+              onClick={handleSortDirectionToggle}
+              data-testid="button-sort-direction"
+              aria-label="Переключить направление сортировки"
+            />
+            <Checkbox
+              checked={hideFollowers}
+              onChange={event => setHideFollowers(event.target.checked)}
+              data-testid="checkbox-hide-followers"
+            >
+              Без фоловеров
+            </Checkbox>
+            <Button
+              size="small"
+              icon={<RefreshCw size={14} aria-hidden="true" />}
+              onClick={handleRefresh}
+              loading={loading}
+              data-testid="button-refresh"
+              aria-label="Обновить список"
+            />
+            <Link to="/twitch-users/create">
+              <Button
+                type="primary"
+                size="small"
+                icon={<Plus size={14} aria-hidden="true" />}
+                data-testid="button-create"
+              >
+                Создать
+              </Button>
+            </Link>
+          </div>
         </div>
-      )}
+
+        <DataTable<TwitchUserViewModel>
+          rowKey="twitchId"
+          columns={columns}
+          dataSource={processedUsers}
+          loading={loading}
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+          emptyText={
+            searchQuery || hideFollowers
+              ? "Попробуйте изменить параметры фильтрации"
+              : "Пользователи Twitch пока не загружены"
+          }
+          data-testid="users-table"
+          aria-label="Список пользователей Twitch"
+        />
+      </div>
 
       <TwitchUserDeleteModal />
     </div>

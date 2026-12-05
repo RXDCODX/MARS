@@ -3,8 +3,9 @@ import { Button, Card, Flex, Input, Tag, Typography } from "antd";
 import { Suspense, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { allRoutes, RouteConfig } from "@/routes/config";
 import { reactBitsBackgroundComponentRegistry } from "@/components/ReactBitsBackgroundsLegacy/registry";
+import { StateBlock } from "@/components/ui";
+import { allRoutes, RouteConfig } from "@/routes/config";
 
 const GridMotionBg = reactBitsBackgroundComponentRegistry.GridMotion;
 
@@ -143,20 +144,7 @@ const RoutesPage: React.FC = () => {
         </Flex>
 
         {filteredRoutes.length === 0 ? (
-          <Flex
-            vertical
-            align="center"
-            justify="center"
-            gap={12}
-            style={{ padding: "64px 0" }}
-          >
-            <Typography.Text style={{ fontSize: 32, opacity: 0.5 }}>
-              🔍
-            </Typography.Text>
-            <Typography.Text type="secondary">
-              Маршруты не найдены
-            </Typography.Text>
-          </Flex>
+          <StateBlock.Empty description="Маршруты не найдены" />
         ) : (
           <Flex vertical gap={24}>
             {Object.entries(groupedFiltered).map(([type, routes]) => (

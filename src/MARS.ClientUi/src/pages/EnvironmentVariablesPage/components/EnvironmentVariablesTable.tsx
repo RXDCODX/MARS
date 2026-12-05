@@ -1,6 +1,7 @@
-import { Badge, Card, Spin, Table } from "antd";
-import { FileText, KeyRound } from "lucide-react";
+import { Badge, Card } from "antd";
+import { KeyRound } from "lucide-react";
 
+import { DataTable, StateBlock } from "@/components/ui";
 import { useSiteColors } from "@/shared/utils/useSiteColors";
 
 import styles from "../EnvironmentVariablesPage.module.scss";
@@ -66,6 +67,40 @@ const EnvironmentVariablesTable: React.FC = () => {
     },
   ];
 
+  if (isLoading) {
+    return (
+      <Card
+        className={styles.tableCard}
+        style={{
+          backgroundColor: colors.background.card,
+          borderColor: colors.border.primary,
+        }}
+      >
+        <StateBlock.Loading message="Загрузка переменных..." />
+      </Card>
+    );
+  }
+
+  if (filteredVariables.length === 0) {
+    return (
+      <Card
+        className={styles.tableCard}
+        style={{
+          backgroundColor: colors.background.card,
+          borderColor: colors.border.primary,
+        }}
+      >
+        <StateBlock.Empty
+          description={
+            searchQuery
+              ? `По запросу "${searchQuery}" ничего не найдено. Попробуйте изменить критерии поиска.`
+              : "Создайте первую переменную окружения, чтобы она появилась в списке."
+          }
+        />
+      </Card>
+    );
+  }
+
   return (
     <Card
       className={styles.tableCard}
@@ -88,45 +123,23 @@ const EnvironmentVariablesTable: React.FC = () => {
         />
       </div>
       <div className={styles.tableWrapper}>
-        {isLoading ? (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              padding: "2rem 0",
-            }}
-          >
-            <Spin tip="Загрузка переменных..." />
-          </div>
-        ) : filteredVariables.length === 0 ? (
-          <div className={styles.emptyState}>
-            <FileText size={48} />
-            <h4>Переменные не найдены</h4>
-            <p>
-              {searchQuery
-                ? `По запросу "${searchQuery}" ничего не найдено. Попробуйте изменить критерии поиска.`
-                : "Создайте первую переменную окружения, чтобы она появилась в списке."}
-            </p>
-          </div>
-        ) : (
-          <Table
-            dataSource={filteredVariables.map(v => ({ ...v, id: v.key }))}
-            columns={columns}
-            rowKey="key"
-            pagination={false}
-            onRow={record => ({
-              onClick: () => selectVariable(record.key),
-              style: {
-                cursor: "pointer",
-                backgroundColor:
-                  selectedKey === record.key
-                    ? "var(--chakra-colors-blue-50, #e6f4ff)"
-                    : undefined,
-              },
-            })}
-            className={styles.table}
-          />
-        )}
+        <DataTable
+          dataSource={filteredVariables.map(v => ({ ...v, id: v.key }))}
+          columns={columns}
+          rowKey="key"
+          pagination={false}
+          onRow={record => ({
+            onClick: () => selectVariable(record.key),
+            style: {
+              cursor: "pointer",
+              backgroundColor:
+                selectedKey === record.key
+                  ? "var(--chakra-colors-blue-50, #e6f4ff)"
+                  : undefined,
+            },
+          })}
+          className={styles.table}
+        />
       </div>
     </Card>
   );

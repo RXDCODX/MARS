@@ -1,9 +1,12 @@
-import { Alert, Button, Card, Col, Input, Row, Spin, Table } from "antd";
+import { Alert, Button, Card, Col, Input, Row, Spin } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { DataTable, StateBlock } from "@/components/ui";
 import { defaultApiConfig } from "@/shared/api/api-config";
 import { RootState } from "@/shared/api/http-clients/RootState";
 import type { RootState as RootStateDto } from "@/shared/api/types/data-contracts";
+import { useAsyncResource } from "@/shared/hooks";
 import type { OperationResult } from "@/shared/types/OperationResult";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
@@ -28,50 +31,60 @@ const RootStatePage: React.FC = () => {
   const appConfigService = useMemo(() => new RootState(defaultApiConfig), []);
 
   const [items, setItems] = useState<RootStateDto[]>([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingName, setDeletingName] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [editingName, setEditingName] = useState<string | null>(null);
   const [form, setForm] = useState<RootStateForm>(defaultForm);
 
-  const loadItems = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await appConfigService!.rootStateList();
+  const {
+    data: loadedItems,
+    loading: resourceLoading,
+    error: resourceError,
+    retry: reloadResource,
+  } = useAsyncResource<RootStateDto[]>(
+    async signal => {
+      const response = await appConfigService.rootStateList();
+      if (signal.aborted) {
+        return [];
+      }
       const operation = response.data;
 
-      if (operation.success) {
-        setItems(Array.isArray(operation.data) ? operation.data : []);
-      } else {
+      if (!operation.success) {
         const message = operation.message ?? "Не удалось загрузить RootState";
-        setItems([]);
-        setError(message);
-        showToast(operation);
+        throw new Error(message);
       }
-    } catch (error_) {
-      const message =
-        error_ instanceof Error
-          ? error_.message
-          : "Ошибка при загрузке RootState";
-      setItems([]);
-      setError(message);
-      showToast({ success: false, message });
-    } finally {
-      setLoading(false);
-    }
-  }, [appConfigService, showToast]);
+
+      return Array.isArray(operation.data) ? operation.data : [];
+    },
+    [appConfigService]
+  );
 
   useEffect(() => {
-    void loadItems();
-  }, [loadItems]);
+    if (loadedItems) {
+      setItems(loadedItems);
+    }
+  }, [loadedItems]);
 
-  const resetForm = () => {
+  const loadItems = useCallback(() => {
+    setError("");
+    reloadResource();
+  }, [reloadResource]);
+
+  useEffect(() => {
+    if (!resourceError) {
+      return;
+    }
+
+    const message = resourceError.message;
+    setError(message);
+    showToast({ success: false, message });
+  }, [resourceError, showToast]);
+
+  const resetForm = useCallback(() => {
     setForm(defaultForm);
     setEditingName(null);
-  };
+  }, []);
 
   const handleEdit = (item: RootStateDto) => {
     setEditingName(item.name);
@@ -103,7 +116,7 @@ const RootStatePage: React.FC = () => {
       let operation: OperationResult;
 
       if (editingName) {
-        const response = await appConfigService!.rootStateValuePartialUpdate(
+        const response = await appConfigService.rootStateValuePartialUpdate(
           editingName,
           {
             value: form.value,
@@ -111,7 +124,7 @@ const RootStatePage: React.FC = () => {
         );
         operation = response.data;
       } else {
-        const response = await appConfigService!.rootStateCreate({
+        const response = await appConfigService.rootStateCreate({
           name: trimmedName,
           value: form.value,
           description: form.description,
@@ -124,7 +137,7 @@ const RootStatePage: React.FC = () => {
 
       if (operation.success) {
         resetForm();
-        await loadItems();
+        loadItems();
       }
     } catch (error_) {
       const message =
@@ -149,7 +162,7 @@ const RootStatePage: React.FC = () => {
     setError("");
 
     try {
-      const response = await appConfigService!.rootStateDelete(name);
+      const response = await appConfigService.rootStateDelete(name);
       const operation = response.data;
       showToast(operation);
 
@@ -157,7 +170,7 @@ const RootStatePage: React.FC = () => {
         if (editingName === name) {
           resetForm();
         }
-        await loadItems();
+        loadItems();
       }
     } catch (error_) {
       const message =
@@ -171,54 +184,79 @@ const RootStatePage: React.FC = () => {
     }
   };
 
-  const columns = [
-    {
-      title: "Имя",
-      dataIndex: "name",
-      key: "name",
-      render: (text: string) => <span className={styles.nameCell}>{text}</span>,
-    },
-    {
-      title: "Значение",
-      dataIndex: "value",
-      key: "value",
-      render: (text: string) => (
-        <span className={styles.valueCell}>{text}</span>
-      ),
-    },
-    { title: "Описание", dataIndex: "description", key: "description" },
-    {
-      title: "Тип",
-      dataIndex: "typeDescription",
-      key: "typeDescription",
-    },
-    {
-      title: "Действия",
-      key: "actions",
-      align: "right" as const,
-      render: (_: unknown, record: RootStateDto) => (
-        <div className={styles.actionsRight}>
-          <Button
-            size="small"
-            type="primary"
-            ghost
-            onClick={() => handleEdit(record)}
-          >
-            Изменить
-          </Button>
-          <Button
-            size="small"
-            danger
-            ghost
-            disabled={deletingName === record.name}
-            onClick={() => void handleDelete(record.name)}
-          >
-            {deletingName === record.name ? "Удаление..." : "Удалить"}
-          </Button>
-        </div>
-      ),
-    },
-  ];
+  const columns: ColumnsType<RootStateDto> = useMemo(
+    () => [
+      {
+        title: "Имя",
+        dataIndex: "name",
+        key: "name",
+        render: (text: string) => (
+          <span className={styles.nameCell}>{text}</span>
+        ),
+      },
+      {
+        title: "Значение",
+        dataIndex: "value",
+        key: "value",
+        render: (text: string) => (
+          <span className={styles.valueCell}>{text}</span>
+        ),
+      },
+      { title: "Описание", dataIndex: "description", key: "description" },
+      {
+        title: "Тип",
+        dataIndex: "typeDescription",
+        key: "typeDescription",
+      },
+      {
+        title: "Действия",
+        key: "actions",
+        align: "right" as const,
+        render: (_: unknown, record: RootStateDto) => (
+          <div className={styles.actionsRight}>
+            <Button
+              size="small"
+              type="primary"
+              ghost
+              onClick={() => handleEdit(record)}
+              aria-label={`Изменить ${record.name}`}
+            >
+              Изменить
+            </Button>
+            <Button
+              size="small"
+              danger
+              ghost
+              disabled={deletingName === record.name}
+              onClick={() => void handleDelete(record.name)}
+              aria-label={`Удалить ${record.name}`}
+            >
+              {deletingName === record.name ? "Удаление..." : "Удалить"}
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [deletingName]
+  );
+
+  const loading = resourceLoading;
+
+  if (resourceError && items.length === 0) {
+    return (
+      <div className={styles.page}>
+        <StateBlock.Error
+          title="Ошибка загрузки RootState"
+          subTitle={resourceError.message}
+          extra={
+            <Button onClick={loadItems} aria-label="Повторить загрузку">
+              Повторить
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.page}>
@@ -327,11 +365,11 @@ const RootStatePage: React.FC = () => {
             <h5 style={{ marginBottom: 0 }}>Список RootState</h5>
             <div style={{ marginTop: 16 }}>
               {loading ? (
-                <div style={{ textAlign: "center", padding: "16px 0" }}>
-                  <Spin />
-                </div>
+                <StateBlock.Loading message="Загрузка RootState..." />
+              ) : items.length === 0 ? (
+                <StateBlock.Empty description="RootState не найдены" />
               ) : (
-                <Table
+                <DataTable<RootStateDto>
                   columns={columns}
                   dataSource={items}
                   rowKey="name"
