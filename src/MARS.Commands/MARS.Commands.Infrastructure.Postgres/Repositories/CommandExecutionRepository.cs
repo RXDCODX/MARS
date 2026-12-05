@@ -132,7 +132,8 @@ public sealed class CommandExecutionRepository(CommandsDbContext dbContext)
         CancellationToken cancellationToken
     ) =>
         dbContext
-            .CommandExecutions.Where(x =>
+            .CommandExecutions.AsNoTracking()
+            .Where(x =>
                 x.JobId == jobId && x.Status == CommandExecutionStatus.Running
             )
             .ToListAsync(cancellationToken)
@@ -146,7 +147,8 @@ public sealed class CommandExecutionRepository(CommandsDbContext dbContext)
     {
         var threshold = DateTimeOffset.UtcNow - olderThan;
         return dbContext
-            .CommandExecutions.Where(x =>
+            .CommandExecutions.AsNoTracking()
+            .Where(x =>
                 x.Status == CommandExecutionStatus.Running
                 && x.JobId != null
                 && x.StartedAtUtc != null
