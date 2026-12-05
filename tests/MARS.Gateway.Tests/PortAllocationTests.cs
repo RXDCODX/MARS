@@ -88,7 +88,6 @@ public sealed partial class PortAllocationTests
         ("ALERTS_GRPC", 36, 8081),
         ("MEDIA_STORAGE_GRPC", 37, 8081),
         ("SHIKIMORI_GRPC", 38, 8081),
-        ("EGRESS_PROXY", 39, 7890),
     ];
 
     /// <summary>Шаблоны сред: в каждом набор портов обязан быть одним и тем же.</summary>
@@ -225,8 +224,7 @@ public sealed partial class PortAllocationTests
     /// <para>
     /// Раньше вторым исключением был отдельный Telegram-прокси. Теперь MTProto
     /// идёт через egress-proxy (mihomo) внутри сети compose, и наружу ничего,
-    /// кроме Gateway, не публикуется. Dev-оверрайд публикует mixed-порт
-    /// egress-proxy только для host-run MARS.Telegram.
+    /// кроме Gateway, не публикуется.
     /// </para>
     /// </remarks>
     [Fact]

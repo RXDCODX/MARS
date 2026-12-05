@@ -118,6 +118,13 @@ public partial class ScriptsParityTests
     private static List<string> ScriptNames(string platform) =>
         Directory
             .EnumerateFiles(ScriptsRoot(platform))
+            .Where(path =>
+                string.Equals(
+                    Path.GetExtension(path),
+                    ExtensionOf(platform),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             .Select(Path.GetFileNameWithoutExtension)
             .OfType<string>()
             .OrderBy(name => name, StringComparer.Ordinal)
