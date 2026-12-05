@@ -178,10 +178,9 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
             if (_dbFactory != null)
             {
                 await using var dbRetry = await _dbFactory.CreateDbContextAsync(cancellationToken);
-                var created = await dbRetry.TwitchUsers.AsNoTracking().FirstOrDefaultAsync(
-                    u => u.TwitchId == twitchUser.TwitchId,
-                    cancellationToken
-                );
+                var created = await dbRetry
+                    .TwitchUsers.AsNoTracking()
+                    .FirstOrDefaultAsync(u => u.TwitchId == twitchUser.TwitchId, cancellationToken);
                 if (created != null)
                 {
                     return created;
