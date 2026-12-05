@@ -73,8 +73,8 @@ jobs:
         id: matrix
         shell: bash
         run: |
-          services="$(python3 .github/scripts/run-mutation-tests.py --list-services)"
-          echo "services=$services" >> "$GITHUB_OUTPUT"
+          matrix_json="$(python3 .github/scripts/run-mutation-tests.py --list-services)"
+          echo "services=$matrix_json" >> "$GITHUB_OUTPUT"
 
   mutation-testing-release:
     name: mutation-testing-release (${{ matrix.label }})
