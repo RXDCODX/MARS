@@ -191,11 +191,9 @@ public class ShikimoriService
 
         var shortest = titles
             .Where(title => !string.IsNullOrWhiteSpace(title))
-            .Select(title => new { Title = title!, Length = title!.Length })
-            .OrderBy(title => title.Length)
-            .FirstOrDefault();
+            .MinBy(title => title!.Length);
 
-        return shortest?.Title;
+        return shortest;
     }
 
     private string BuildUrl(string path)

@@ -21,16 +21,18 @@ public class StreamArchiveController(
     /// Получить все конфигурации архивирования
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<OperationResult<List<StreamArchiveConfig>>>> GetConfigurations()
+    public async Task<
+        ActionResult<AdminOperationResult<List<StreamArchiveConfig>>>
+    > GetConfigurations()
     {
-        ActionResult<OperationResult<List<StreamArchiveConfig>>> result;
+        ActionResult<AdminOperationResult<List<StreamArchiveConfig>>> result;
 
         try
         {
             await using var dbContext = await dbContextFactory.CreateDbContextAsync();
             var configs = await dbContext.StreamArchiveConfigs.AsNoTracking().ToListAsync();
             result = Ok(
-                OperationResult<List<StreamArchiveConfig>>.Ok(
+                AdminOperationResult<List<StreamArchiveConfig>>.Ok(
                     "Получены конфигурации архивирования",
                     configs
                 )
@@ -40,7 +42,7 @@ public class StreamArchiveController(
         {
             logger.LogError(ex, "Ошибка при получении конфигураций архивирования");
             result = Ok(
-                OperationResult<List<StreamArchiveConfig>>.Bad(
+                AdminOperationResult<List<StreamArchiveConfig>>.Bad(
                     "Ошибка при получении конфигураций",
                     []
                 )
@@ -54,9 +56,11 @@ public class StreamArchiveController(
     /// Получить конфигурацию по ID
     /// </summary>
     [HttpGet("{id}")]
-    public async Task<ActionResult<OperationResult<StreamArchiveConfig?>>> GetConfiguration(Guid id)
+    public async Task<ActionResult<AdminOperationResult<StreamArchiveConfig?>>> GetConfiguration(
+        Guid id
+    )
     {
-        ActionResult<OperationResult<StreamArchiveConfig?>> result;
+        ActionResult<AdminOperationResult<StreamArchiveConfig?>> result;
 
         try
         {
@@ -68,13 +72,13 @@ public class StreamArchiveController(
             if (config != null)
             {
                 result = Ok(
-                    OperationResult<StreamArchiveConfig?>.Ok("Конфигурация найдена", config)
+                    AdminOperationResult<StreamArchiveConfig?>.Ok("Конфигурация найдена", config)
                 );
             }
             else
             {
                 result = Ok(
-                    OperationResult<StreamArchiveConfig?>.Bad(
+                    AdminOperationResult<StreamArchiveConfig?>.Bad(
                         $"Конфигурация с ID {id} не найдена",
                         null
                     )
@@ -85,7 +89,10 @@ public class StreamArchiveController(
         {
             logger.LogError(ex, "Ошибка при получении конфигурации {Id}", id);
             result = Ok(
-                OperationResult<StreamArchiveConfig?>.Bad("Ошибка при получении конфигурации", null)
+                AdminOperationResult<StreamArchiveConfig?>.Bad(
+                    "Ошибка при получении конфигурации",
+                    null
+                )
             );
         }
 
@@ -96,24 +103,27 @@ public class StreamArchiveController(
     /// Создать новую конфигурацию архивирования
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<OperationResult<StreamArchiveConfig?>>> CreateConfiguration(
+    public async Task<ActionResult<AdminOperationResult<StreamArchiveConfig?>>> CreateConfiguration(
         [FromBody] StreamArchiveConfig config
     )
     {
-        ActionResult<OperationResult<StreamArchiveConfig?>> result;
+        ActionResult<AdminOperationResult<StreamArchiveConfig?>> result;
 
         try
         {
             if (!ModelState.IsValid)
             {
                 result = Ok(
-                    OperationResult<StreamArchiveConfig?>.Bad("Некорректные данные модели", null)
+                    AdminOperationResult<StreamArchiveConfig?>.Bad(
+                        "Некорректные данные модели",
+                        null
+                    )
                 );
             }
             else if (!Directory.Exists(config.FolderPath))
             {
                 result = Ok(
-                    OperationResult<StreamArchiveConfig?>.Bad(
+                    AdminOperationResult<StreamArchiveConfig?>.Bad(
                         $"Папка {config.FolderPath} не существует",
                         null
                     )
@@ -129,7 +139,10 @@ public class StreamArchiveController(
 
                 logger.LogInformation("Создана новая конфигурация архивирования {Id}", config.Id);
                 result = Ok(
-                    OperationResult<StreamArchiveConfig?>.Ok("Конфигурация успешно создана", config)
+                    AdminOperationResult<StreamArchiveConfig?>.Ok(
+                        "Конфигурация успешно создана",
+                        config
+                    )
                 );
             }
         }
@@ -137,7 +150,10 @@ public class StreamArchiveController(
         {
             logger.LogError(ex, "Ошибка при создании конфигурации архивирования");
             result = Ok(
-                OperationResult<StreamArchiveConfig?>.Bad("Ошибка при создании конфигурации", null)
+                AdminOperationResult<StreamArchiveConfig?>.Bad(
+                    "Ошибка при создании конфигурации",
+                    null
+                )
             );
         }
 
@@ -148,26 +164,26 @@ public class StreamArchiveController(
     /// Обновить конфигурацию архивирования
     /// </summary>
     [HttpPut("{id}")]
-    public async Task<ActionResult<OperationResult>> UpdateConfiguration(
+    public async Task<ActionResult<AdminOperationResult>> UpdateConfiguration(
         Guid id,
         [FromBody] StreamArchiveConfig config
     )
     {
-        ActionResult<OperationResult> result;
+        ActionResult<AdminOperationResult> result;
 
         try
         {
             if (id != config.Id)
             {
-                result = Ok(OperationResult.Bad("ID в URL не совпадает с ID в теле запроса"));
+                result = Ok(AdminOperationResult.Bad("ID в URL не совпадает с ID в теле запроса"));
             }
             else if (!ModelState.IsValid)
             {
-                result = Ok(OperationResult.Bad("Некорректные данные модели"));
+                result = Ok(AdminOperationResult.Bad("Некорректные данные модели"));
             }
             else if (!Directory.Exists(config.FolderPath))
             {
-                result = Ok(OperationResult.Bad($"Папка {config.FolderPath} не существует"));
+                result = Ok(AdminOperationResult.Bad($"Папка {config.FolderPath} не существует"));
             }
             else
             {
@@ -176,7 +192,7 @@ public class StreamArchiveController(
                 var existingConfig = await dbContext.StreamArchiveConfigs.FindAsync(id);
                 if (existingConfig == null)
                 {
-                    result = Ok(OperationResult.Bad($"Конфигурация с ID {id} не найдена"));
+                    result = Ok(AdminOperationResult.Bad($"Конфигурация с ID {id} не найдена"));
                 }
                 else
                 {
@@ -190,14 +206,14 @@ public class StreamArchiveController(
                     await dbContext.SaveChangesAsync();
 
                     logger.LogInformation("Обновлена конфигурация архивирования {Id}", id);
-                    result = Ok(OperationResult.Ok("Конфигурация успешно обновлена"));
+                    result = Ok(AdminOperationResult.Ok("Конфигурация успешно обновлена"));
                 }
             }
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при обновлении конфигурации {Id}", id);
-            result = Ok(OperationResult.Bad("Ошибка при обновлении конфигурации"));
+            result = Ok(AdminOperationResult.Bad("Ошибка при обновлении конфигурации"));
         }
 
         return result;
@@ -207,9 +223,9 @@ public class StreamArchiveController(
     /// Удалить конфигурацию архивирования
     /// </summary>
     [HttpDelete("{id}")]
-    public async Task<ActionResult<OperationResult>> DeleteConfiguration(Guid id)
+    public async Task<ActionResult<AdminOperationResult>> DeleteConfiguration(Guid id)
     {
-        ActionResult<OperationResult> result;
+        ActionResult<AdminOperationResult> result;
 
         try
         {
@@ -218,7 +234,7 @@ public class StreamArchiveController(
             var config = await dbContext.StreamArchiveConfigs.FindAsync(id);
             if (config == null)
             {
-                result = Ok(OperationResult.Bad($"Конфигурация с ID {id} не найдена"));
+                result = Ok(AdminOperationResult.Bad($"Конфигурация с ID {id} не найдена"));
             }
             else
             {
@@ -226,13 +242,13 @@ public class StreamArchiveController(
                 await dbContext.SaveChangesAsync();
 
                 logger.LogInformation("Удалена конфигурация архивирования {Id}", id);
-                result = Ok(OperationResult.Ok("Конфигурация успешно удалена"));
+                result = Ok(AdminOperationResult.Ok("Конфигурация успешно удалена"));
             }
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при удалении конфигурации {Id}", id);
-            result = Ok(OperationResult.Bad("Ошибка при удалении конфигурации"));
+            result = Ok(AdminOperationResult.Bad("Ошибка при удалении конфигурации"));
         }
 
         return result;
@@ -242,18 +258,18 @@ public class StreamArchiveController(
     /// Проверить доступность папки
     /// </summary>
     [HttpPost("validate-folder")]
-    public ActionResult<OperationResult<ValidateFolderResponse>> ValidateFolder(
+    public ActionResult<AdminOperationResult<ValidateFolderResponse>> ValidateFolder(
         [FromBody] ValidateFolderRequest request
     )
     {
-        ActionResult<OperationResult<ValidateFolderResponse>> result;
+        ActionResult<AdminOperationResult<ValidateFolderResponse>> result;
 
         try
         {
             if (string.IsNullOrWhiteSpace(request.FolderPath))
             {
                 result = Ok(
-                    OperationResult<ValidateFolderResponse>.Bad(
+                    AdminOperationResult<ValidateFolderResponse>.Bad(
                         "Путь к папке не может быть пустым",
                         new ValidateFolderResponse()
                     )
@@ -296,7 +312,7 @@ public class StreamArchiveController(
                 };
 
                 result = Ok(
-                    OperationResult<ValidateFolderResponse>.Ok("Папка проверена", response)
+                    AdminOperationResult<ValidateFolderResponse>.Ok("Папка проверена", response)
                 );
             }
         }
@@ -304,7 +320,7 @@ public class StreamArchiveController(
         {
             logger.LogError(ex, "Ошибка при проверке папки {FolderPath}", request.FolderPath);
             result = Ok(
-                OperationResult<ValidateFolderResponse>.Bad(
+                AdminOperationResult<ValidateFolderResponse>.Bad(
                     "Ошибка при проверке папки",
                     new ValidateFolderResponse()
                 )
@@ -318,9 +334,9 @@ public class StreamArchiveController(
     /// Получить статистику по файлам для конфигурации
     /// </summary>
     [HttpGet("{configId}/files")]
-    public async Task<ActionResult<OperationResult<object>>> GetFilesStatistics(Guid configId)
+    public async Task<ActionResult<AdminOperationResult<object>>> GetFilesStatistics(Guid configId)
     {
-        ActionResult<OperationResult<object>> result;
+        ActionResult<AdminOperationResult<object>> result;
 
         try
         {
@@ -373,7 +389,7 @@ public class StreamArchiveController(
                     .ToList(),
             };
 
-            result = Ok(OperationResult<object>.Ok("Получена статистика файлов", statistics));
+            result = Ok(AdminOperationResult<object>.Ok("Получена статистика файлов", statistics));
         }
         catch (Exception ex)
         {
@@ -383,7 +399,7 @@ public class StreamArchiveController(
                 configId
             );
             result = Ok(
-                OperationResult<object>.Bad("Ошибка при получении статистики файлов", new { })
+                AdminOperationResult<object>.Bad("Ошибка при получении статистики файлов", new { })
             );
         }
 
@@ -394,9 +410,9 @@ public class StreamArchiveController(
     /// Получить общую статистику по всем конфигурациям
     /// </summary>
     [HttpGet("statistics")]
-    public async Task<ActionResult<OperationResult<object>>> GetOverallStatistics()
+    public async Task<ActionResult<AdminOperationResult<object>>> GetOverallStatistics()
     {
-        ActionResult<OperationResult<object>> result;
+        ActionResult<AdminOperationResult<object>> result;
 
         try
         {
@@ -440,13 +456,13 @@ public class StreamArchiveController(
                     .ToList(),
             };
 
-            result = Ok(OperationResult<object>.Ok("Получена общая статистика", statistics));
+            result = Ok(AdminOperationResult<object>.Ok("Получена общая статистика", statistics));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при получении общей статистики");
             result = Ok(
-                OperationResult<object>.Bad("Ошибка при получении общей статистики", new { })
+                AdminOperationResult<object>.Bad("Ошибка при получении общей статистики", new { })
             );
         }
 

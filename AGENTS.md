@@ -118,6 +118,7 @@ dotnet csharpier format . && dotnet csharpier check .
 | `gateway-route-add` | Добавление внешнего маршрута YARP |
 | `mars-grpc-service-clients` | Межсервисные typed gRPC-контракты, провайдеры, `IMarsGrpcClient`, статусы и порты |
 | `frontend-type-check` | Проверка и сборка UI хранилища (npm) |
+| `mars-clientui-frontend` | Правила работы с `src/MARS.ClientUi` (React/Vite/TS) и обязательное использование frontend-скиллов |
 | `build-for-good-ux` | UX-состояния, обратная связь и доступность |
 | `make-no-mistake` | Финальная самопроверка по отдельному запросу |
 | `graphify` | Запросы к графу знаний репозитория |

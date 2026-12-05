@@ -8,7 +8,7 @@ using Moq;
 namespace MARS.WaifuGacha.Tests.Services;
 
 /// <summary>
-/// Кулдауны роллов из <c>waifu.RootState</c>.
+/// Кулдауны роллов из <c>waifu.WaifuGachaRootState</c>.
 ///
 /// Сервис нужен из-за исторической ошибки: ключи кулдаунов завёл MARS.Admin в
 /// своей схеме, WaifuGacha их не видел и всегда возвращал зашитые 20 минут.
@@ -29,7 +29,7 @@ public class RollCooldownConfigurationServiceTests
     public async Task MissingConfigurationFallsBackToTwentyMinutes()
     {
         var cooldown = await _service.GetCooldownAsync(
-            RootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeys.WaifuRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -39,10 +39,10 @@ public class RollCooldownConfigurationServiceTests
     [Fact]
     public async Task ConfiguredValueIsRead()
     {
-        await SeedAsync(RootStateKeys.FumoRollCooldownMinutes, "45");
+        await SeedAsync(WaifuGachaRootStateKeys.FumoRollCooldownMinutes, "45");
 
         var cooldown = await _service.GetCooldownAsync(
-            RootStateKeys.FumoRollType,
+            WaifuGachaRootStateKeys.FumoRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -60,10 +60,10 @@ public class RollCooldownConfigurationServiceTests
     [InlineData("")]
     public async Task UnusableValuesFallBackToDefault(string value)
     {
-        await SeedAsync(RootStateKeys.MikuRollCooldownMinutes, value);
+        await SeedAsync(WaifuGachaRootStateKeys.MikuRollCooldownMinutes, value);
 
         var cooldown = await _service.GetCooldownAsync(
-            RootStateKeys.MikuRollType,
+            WaifuGachaRootStateKeys.MikuRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -77,7 +77,7 @@ public class RollCooldownConfigurationServiceTests
     [Fact]
     public async Task UnknownRollTypeUsesWaifuKey()
     {
-        await SeedAsync(RootStateKeys.WaifuRollCooldownMinutes, "7");
+        await SeedAsync(WaifuGachaRootStateKeys.WaifuRollCooldownMinutes, "7");
 
         var cooldown = await _service.GetCooldownAsync(
             "что-то новое",
@@ -92,10 +92,10 @@ public class RollCooldownConfigurationServiceTests
         await using var db = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
         );
-        db.RootState.RemoveRange(db.RootState.Where(r => r.Name == name));
+        db.WaifuGachaRootState.RemoveRange(db.WaifuGachaRootState.Where(r => r.Name == name));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        db.RootState.Add(new RootState { Name = name, Value = value });
+        db.WaifuGachaRootState.Add(new WaifuGachaRootState { Name = name, Value = value });
 
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }

@@ -32,6 +32,7 @@ service TwitchControlService {
   rpc ResubscribeEventSub (google.protobuf.Empty) returns (StringResult);
   rpc TimeoutUser (TimeoutUserRequest) returns (BoolResult);
   rpc JoinChannelAndSend (JoinChannelAndSendRequest) returns (BoolResult);
+  rpc GetSevenTvEmotes (google.protobuf.Empty) returns (SevenTvEmotesResponse);
 }
 
 message GetUserByLoginRequest {
@@ -152,4 +153,8 @@ message TwitchConnectionState {
   string last_disconnect_reason = 6;
   int32 reconnect_attempts = 7;
   bool is_reconnecting = 8;
+}
+
+message SevenTvEmotesResponse {
+  repeated string names = 1;
 }

@@ -18,9 +18,14 @@ public static class QuotedWordSplitter
     /// <summary>
     /// Токены строки. <c>null</c>, если кавычка не закрыта.
     /// </summary>
+    private static readonly Regex WhitespaceRegex = new(
+        @"\s+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
     public static string[]? SplitWithQuotes(this string input)
     {
-        var text = Regex.Replace(input.Trim(), @"\s+", " ");
+        var text = WhitespaceRegex.Replace(input.Trim(), " ");
         var list = new List<string>();
         var builder = new StringBuilder();
         var isQuoted = false;

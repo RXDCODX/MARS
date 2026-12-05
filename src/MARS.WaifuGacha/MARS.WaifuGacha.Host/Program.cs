@@ -48,7 +48,7 @@ public class Program
         // Единственный владелец общего per-key лока сервиса (роллы + auto-hello)
         builder.Services.AddSingleton<KeyedAsyncLock>();
 
-        // Кудауны роллов читаются из waifu.RootState, а не зашиты в коде
+        // Кудауны роллов читаются из waifu.WaifuGachaRootState, а не зашиты в коде
         builder.Services.AddSingleton<RollCooldownConfigurationService>();
         builder.Services.AddSingleton<RollCooldownService>();
         builder.Services.AddSingleton<RollCooldownNotificationState>();

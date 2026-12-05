@@ -105,7 +105,8 @@ public class TwitchUserInfoService(
 
             for (var i = 0; i < userIdsList.Count; i += batchSize)
             {
-                var batch = userIdsList.Skip(i).Take(batchSize).ToList();
+                var batchSizeActual = Math.Min(batchSize, userIdsList.Count - i);
+                var batch = userIdsList.GetRange(i, batchSizeActual);
                 var response = await api.Helix.Users.GetUsersAsync(
                     ids: [.. batch],
                     accessToken: token.AccessToken

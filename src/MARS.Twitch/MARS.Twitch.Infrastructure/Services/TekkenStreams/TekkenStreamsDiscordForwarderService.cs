@@ -211,7 +211,7 @@ public class TekkenStreamsDiscordForwarderService(
     }
 
     /// <summary>
-    /// ID Discord-канала из <c>RootState</c>. Ноль означает «пересылка не
+    /// ID Discord-канала из <c>TwitchRootState</c>. Ноль означает «пересылка не
     /// настроена»: сообщения не отправляются, но сервис работает.
     /// </summary>
     private async Task<ulong> GetDiscordChannelIdAsync(CancellationToken cancellationToken)
@@ -225,9 +225,9 @@ public class TekkenStreamsDiscordForwarderService(
             );
 
             var state = await dbContext
-                .RootState.AsNoTracking()
+                .TwitchRootState.AsNoTracking()
                 .SingleOrDefaultAsync(
-                    key => key.Name == RootStateKeys.TekkenStreamsDiscordChannelId,
+                    key => key.Name == TwitchRootStateKeys.TekkenStreamsDiscordChannelId,
                     cancellationToken
                 );
 
@@ -238,8 +238,8 @@ public class TekkenStreamsDiscordForwarderService(
             else
             {
                 logger.LogDebug(
-                    "Ключ RootState '{Key}' не задан или имеет некорректное значение",
-                    RootStateKeys.TekkenStreamsDiscordChannelId
+                    "Ключ TwitchRootState '{Key}' не задан или имеет некорректное значение",
+                    TwitchRootStateKeys.TekkenStreamsDiscordChannelId
                 );
             }
         }
@@ -247,8 +247,8 @@ public class TekkenStreamsDiscordForwarderService(
         {
             logger.LogError(
                 ex,
-                "Ошибка чтения ключа RootState '{Key}'",
-                RootStateKeys.TekkenStreamsDiscordChannelId
+                "Ошибка чтения ключа TwitchRootState '{Key}'",
+                TwitchRootStateKeys.TekkenStreamsDiscordChannelId
             );
         }
 

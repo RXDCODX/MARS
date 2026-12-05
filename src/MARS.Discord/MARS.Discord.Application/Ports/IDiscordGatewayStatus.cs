@@ -9,7 +9,7 @@ public interface IDiscordGatewayStatus
 {
     bool IsConnected { get; }
 
-    Task<OperationResult> SendMessageAsync(
+    Task<DiscordOperationResult> SendMessageAsync(
         ulong channelId,
         string message,
         CancellationToken cancellationToken = default

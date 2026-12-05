@@ -925,12 +925,6 @@ services:
       # дважды — «Bind for 0.0.0.0:6021 failed».
       - "${MARS_PORT_ALLOY_OTLP}:4317"
 
-  egress-proxy:
-    ports:
-      # Mixed-порт нужен host-run MARS.Telegram: контейнеры используют
-      # egress-proxy:7890 по внутренней сети, а MARS.Local — localhost.
-      - "${MARS_PORT_EGRESS_PROXY}:7890"
-
 volumes:
   dev-alerts-MARS.Twitch.Infrastructure-obj:
   dev-alerts-MARS.Twitch.Infrastructure-bin:

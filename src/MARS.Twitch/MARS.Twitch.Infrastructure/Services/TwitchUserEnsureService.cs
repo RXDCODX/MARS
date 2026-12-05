@@ -36,18 +36,18 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
     public TwitchUserEnsureService()
         : this(null) { }
 
-    public virtual async Task<TwitchUser> EnsureUserExistsAsync(
+    public virtual async Task<TwitchUserEntity> EnsureUserExistsAsync(
         ChatMessage chatMessage,
         CancellationToken cancellationToken = default
     )
     {
         var twitchUser =
-            TwitchUser.FromChatMessage(chatMessage)
+            TwitchUserEntity.FromChatMessage(chatMessage)
             ?? throw new ArgumentException("Invalid ChatMessage data", nameof(chatMessage));
         return await EnsureUserExistsAsync(twitchUser, cancellationToken);
     }
 
-    public virtual async Task<TwitchUser> EnsureUserExistsAsync(
+    public virtual async Task<TwitchUserEntity> EnsureUserExistsAsync(
         string twitchId,
         CancellationToken cancellationToken = default
     )
@@ -79,7 +79,7 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
             if (response?.Users?.Length > 0)
             {
                 var twitchUser =
-                    TwitchUser.FromUser(response.Users.First())
+                    TwitchUserEntity.FromUser(response.Users.First())
                     ?? throw new ArgumentException("Invalid TwitchId", nameof(twitchId));
                 return await EnsureUserExistsAsync(twitchUser, cancellationToken);
             }
@@ -88,29 +88,29 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
         throw new ArgumentException("User not found", nameof(twitchId));
     }
 
-    public virtual async Task<TwitchUser> EnsureUserExistsAsync(
+    public virtual async Task<TwitchUserEntity> EnsureUserExistsAsync(
         OnMessageReceivedArgs args,
         CancellationToken cancellationToken = default
     )
     {
         var twitchUser =
-            TwitchUser.FromOnMessageReceivedArgs(args)
+            TwitchUserEntity.FromOnMessageReceivedArgs(args)
             ?? throw new ArgumentException("Invalid OnMessageReceivedArgs data", nameof(args));
         return await EnsureUserExistsAsync(twitchUser, cancellationToken);
     }
 
-    public virtual async Task<TwitchUser> EnsureUserExistsAsync(
+    public virtual async Task<TwitchUserEntity> EnsureUserExistsAsync(
         ChannelPointsCustomRewardRedemptionArgs args,
         CancellationToken cancellationToken = default
     )
     {
-        var twitchUser = TwitchUser.FromChannelPointsCustomRewardRedemptionArgs(args);
+        var twitchUser = TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(args);
         ArgumentNullException.ThrowIfNull(twitchUser);
         return await EnsureUserExistsAsync(twitchUser, cancellationToken);
     }
 
-    public virtual async Task<TwitchUser> EnsureUserExistsAsync(
-        TwitchUser? twitchUser,
+    public virtual async Task<TwitchUserEntity> EnsureUserExistsAsync(
+        TwitchUserEntity? twitchUser,
         CancellationToken cancellationToken = default
     )
     {
@@ -178,10 +178,9 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
             if (_dbFactory != null)
             {
                 await using var dbRetry = await _dbFactory.CreateDbContextAsync(cancellationToken);
-                var created = await dbRetry.TwitchUsers.FirstOrDefaultAsync(
-                    u => u.TwitchId == twitchUser.TwitchId,
-                    cancellationToken
-                );
+                var created = await dbRetry
+                    .TwitchUsers.AsNoTracking()
+                    .FirstOrDefaultAsync(u => u.TwitchId == twitchUser.TwitchId, cancellationToken);
                 if (created != null)
                 {
                     return created;
@@ -198,7 +197,7 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
         return null!;
     }
 
-    public virtual async Task<TwitchUser?> EnsureUserExistsByLoginAsync(
+    public virtual async Task<TwitchUserEntity?> EnsureUserExistsByLoginAsync(
         string login,
         CancellationToken cancellationToken = default
     )
@@ -233,7 +232,7 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
                 );
                 if (response?.Users?.Length > 0)
                 {
-                    var twitchUser = TwitchUser.FromUser(response.Users.First());
+                    var twitchUser = TwitchUserEntity.FromUser(response.Users.First());
                     if (twitchUser != null)
                     {
                         return await EnsureUserExistsAsync(twitchUser, cancellationToken);
@@ -249,7 +248,7 @@ public class TwitchUserEnsureService : ITwitchUserEnsureService
         return null;
     }
 
-    private async Task<TwitchUser> EnrichUserDataFromApiAsync(TwitchUser twitchUser)
+    private async Task<TwitchUserEntity> EnrichUserDataFromApiAsync(TwitchUserEntity twitchUser)
     {
         if (_tokenService?.Token?.AccessToken == null)
         {

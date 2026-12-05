@@ -22,11 +22,11 @@ public class ShikimoriRateLimiterController(
     /// Получает информацию о текущем состоянии рейт лимитера
     /// </summary>
     [HttpGet("info")]
-    public async Task<ActionResult<OperationResult<ShikimoriRateLimiterInfo?>>> GetRateLimiterInfo(
-        CancellationToken cancellationToken = default
-    )
+    public async Task<
+        ActionResult<AdminOperationResult<ShikimoriRateLimiterInfo?>>
+    > GetRateLimiterInfo(CancellationToken cancellationToken = default)
     {
-        ActionResult<OperationResult<ShikimoriRateLimiterInfo?>> result;
+        ActionResult<AdminOperationResult<ShikimoriRateLimiterInfo?>> result;
 
         try
         {
@@ -34,13 +34,13 @@ public class ShikimoriRateLimiterController(
 
             result = info is null
                 ? Ok(
-                    OperationResult<ShikimoriRateLimiterInfo?>.Bad(
+                    AdminOperationResult<ShikimoriRateLimiterInfo?>.Bad(
                         "MARS.Shikimori недоступен",
                         null
                     )
                 )
                 : Ok(
-                    OperationResult<ShikimoriRateLimiterInfo?>.Ok(
+                    AdminOperationResult<ShikimoriRateLimiterInfo?>.Ok(
                         "Информация о рейт лимитере получена",
                         info
                     )
@@ -50,7 +50,7 @@ public class ShikimoriRateLimiterController(
         {
             logger.LogError(ex, "Ошибка при получении информации о рейт лимитере");
             result = Ok(
-                OperationResult<ShikimoriRateLimiterInfo?>.Bad(
+                AdminOperationResult<ShikimoriRateLimiterInfo?>.Bad(
                     "Ошибка при получении информации о рейт лимитере",
                     null
                 )

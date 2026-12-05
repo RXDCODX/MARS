@@ -1220,7 +1220,7 @@ public partial class ImportLegacyWaifuData : Migration
             ('fedccfdb-3653-43f0-b139-f2379107a2d1','Если ты сейчас не обнимешь меня, я буду дуться целый час. И нет, босс в рейде не подождёт.','93')
             ON CONFLICT DO NOTHING;
 
-            INSERT INTO waifu."RootState" ("Name","Value","Description","TypeDescription")
+            INSERT INTO waifu."WaifuGachaRootState" ("Name","Value","Description","TypeDescription")
             VALUES ('WaifuRollCooldownMinutes','20','Кулдаун ролла вайфу в минутах','long')
             ON CONFLICT DO NOTHING;
             """

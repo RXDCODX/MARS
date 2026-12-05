@@ -19,10 +19,10 @@ public class EnvironmentVariableController(
 {
     [HttpGet]
     public async Task<
-        ActionResult<OperationResult<List<EnvironmentVariableEntity>>>
+        ActionResult<AdminOperationResult<List<EnvironmentVariableEntity>>>
     > GetAllVariables(CancellationToken cancellationToken = default)
     {
-        ActionResult<OperationResult<List<EnvironmentVariableEntity>>> result;
+        ActionResult<AdminOperationResult<List<EnvironmentVariableEntity>>> result;
 
         try
         {
@@ -33,7 +33,7 @@ public class EnvironmentVariableController(
                 .EnvironmentVariables.AsNoTracking()
                 .ToListAsync(cancellationToken);
             result = Ok(
-                OperationResult<List<EnvironmentVariableEntity>>.Ok(
+                AdminOperationResult<List<EnvironmentVariableEntity>>.Ok(
                     "Переменные окружения получены",
                     variables
                 )
@@ -43,7 +43,7 @@ public class EnvironmentVariableController(
         {
             logger.LogError(ex, "Ошибка при получении переменных окружения");
             result = Ok(
-                OperationResult<List<EnvironmentVariableEntity>>.Bad(
+                AdminOperationResult<List<EnvironmentVariableEntity>>.Bad(
                     "Ошибка при получении переменных окружения",
                     []
                 )
@@ -54,19 +54,19 @@ public class EnvironmentVariableController(
     }
 
     [HttpGet("{key}")]
-    public async Task<ActionResult<OperationResult<EnvironmentVariableEntity?>>> GetVariable(
+    public async Task<ActionResult<AdminOperationResult<EnvironmentVariableEntity?>>> GetVariable(
         [FromRoute] string key,
         CancellationToken cancellationToken = default
     )
     {
-        ActionResult<OperationResult<EnvironmentVariableEntity?>> result;
+        ActionResult<AdminOperationResult<EnvironmentVariableEntity?>> result;
 
         try
         {
             if (string.IsNullOrWhiteSpace(key))
             {
                 result = Ok(
-                    OperationResult<EnvironmentVariableEntity?>.Bad(
+                    AdminOperationResult<EnvironmentVariableEntity?>.Bad(
                         "Ключ переменной окружения не может быть пустым",
                         null
                     )
@@ -87,7 +87,7 @@ public class EnvironmentVariableController(
                 if (variable is not null)
                 {
                     result = Ok(
-                        OperationResult<EnvironmentVariableEntity?>.Ok(
+                        AdminOperationResult<EnvironmentVariableEntity?>.Ok(
                             "Переменная окружения найдена",
                             variable
                         )
@@ -96,7 +96,7 @@ public class EnvironmentVariableController(
                 else
                 {
                     result = Ok(
-                        OperationResult<EnvironmentVariableEntity?>.Bad(
+                        AdminOperationResult<EnvironmentVariableEntity?>.Bad(
                             "Переменная окружения не найдена",
                             null
                         )
@@ -108,7 +108,7 @@ public class EnvironmentVariableController(
         {
             logger.LogError(ex, "Ошибка при получении переменной окружения: Key={Key}", key);
             result = Ok(
-                OperationResult<EnvironmentVariableEntity?>.Bad(
+                AdminOperationResult<EnvironmentVariableEntity?>.Bad(
                     "Ошибка при получении переменной окружения",
                     null
                 )
@@ -119,18 +119,20 @@ public class EnvironmentVariableController(
     }
 
     [HttpPost]
-    public async Task<ActionResult<OperationResult>> SetVariable(
+    public async Task<ActionResult<AdminOperationResult>> SetVariable(
         [FromBody] SetEnvironmentVariableRequest request,
         CancellationToken cancellationToken = default
     )
     {
-        ActionResult<OperationResult> result;
+        ActionResult<AdminOperationResult> result;
 
         try
         {
             if (string.IsNullOrWhiteSpace(request.Key))
             {
-                result = Ok(OperationResult.Bad("Ключ переменной окружения не может быть пустым"));
+                result = Ok(
+                    AdminOperationResult.Bad("Ключ переменной окружения не может быть пустым")
+                );
             }
             else
             {
@@ -167,7 +169,7 @@ public class EnvironmentVariableController(
                 await dbContext.SaveChangesAsync(cancellationToken);
                 Environment.SetEnvironmentVariable(key, value);
 
-                result = Ok(OperationResult.Ok("Переменная окружения успешно установлена"));
+                result = Ok(AdminOperationResult.Ok("Переменная окружения успешно установлена"));
             }
         }
         catch (Exception ex)
@@ -177,25 +179,27 @@ public class EnvironmentVariableController(
                 "Ошибка при установке переменной окружения: Key={Key}",
                 request.Key
             );
-            result = Ok(OperationResult.Bad("Ошибка при установке переменной окружения"));
+            result = Ok(AdminOperationResult.Bad("Ошибка при установке переменной окружения"));
         }
 
         return result;
     }
 
     [HttpDelete("{key}")]
-    public async Task<ActionResult<OperationResult>> DeleteVariable(
+    public async Task<ActionResult<AdminOperationResult>> DeleteVariable(
         [FromRoute] string key,
         CancellationToken cancellationToken = default
     )
     {
-        ActionResult<OperationResult> result;
+        ActionResult<AdminOperationResult> result;
 
         try
         {
             if (string.IsNullOrWhiteSpace(key))
             {
-                result = Ok(OperationResult.Bad("Ключ переменной окружения не может быть пустым"));
+                result = Ok(
+                    AdminOperationResult.Bad("Ключ переменной окружения не может быть пустым")
+                );
             }
             else
             {
@@ -209,7 +213,7 @@ public class EnvironmentVariableController(
 
                 if (variable is null)
                 {
-                    result = Ok(OperationResult.Bad("Переменная окружения не найдена"));
+                    result = Ok(AdminOperationResult.Bad("Переменная окружения не найдена"));
                 }
                 else
                 {
@@ -220,25 +224,25 @@ public class EnvironmentVariableController(
 
                     Environment.SetEnvironmentVariable(key, null);
 
-                    result = Ok(OperationResult.Ok("Переменная окружения успешно удалена"));
+                    result = Ok(AdminOperationResult.Ok("Переменная окружения успешно удалена"));
                 }
             }
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при удалении переменной окружения: Key={Key}", key);
-            result = Ok(OperationResult.Bad("Ошибка при удалении переменной окружения"));
+            result = Ok(AdminOperationResult.Bad("Ошибка при удалении переменной окружения"));
         }
 
         return result;
     }
 
     [HttpPost("reload")]
-    public async Task<ActionResult<OperationResult>> ReloadVariables(
+    public async Task<ActionResult<AdminOperationResult>> ReloadVariables(
         CancellationToken cancellationToken = default
     )
     {
-        ActionResult<OperationResult> result;
+        ActionResult<AdminOperationResult> result;
 
         try
         {
@@ -257,12 +261,12 @@ public class EnvironmentVariableController(
                 }
             }
 
-            result = Ok(OperationResult.Ok("Переменные окружения успешно перезагружены"));
+            result = Ok(AdminOperationResult.Ok("Переменные окружения успешно перезагружены"));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при перезагрузке переменных окружения");
-            result = Ok(OperationResult.Bad("Ошибка при перезагрузке переменных окружения"));
+            result = Ok(AdminOperationResult.Bad("Ошибка при перезагрузке переменных окружения"));
         }
 
         return result;

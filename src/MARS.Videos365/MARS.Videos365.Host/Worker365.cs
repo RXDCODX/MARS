@@ -15,8 +15,7 @@ namespace MARS.Videos365.Host;
 /// (DNS + HTTP, пункт B4) и завершает работу. Обход списка, загрузка и отправка в
 /// Telegram не перенесены из монолита, поэтому таблица Videos365 пока только
 /// накапливается миграцией.
-/// TODO(365): восстановить обход источника и публикацию. Дедупликацию вести по
-/// SiteId через Videos365DbContext — уникальный индекс на SiteId уже создан.
+//// SiteId через Videos365DbContext — уникальный индекс на SiteId уже создан.
 /// </remarks>
 public class Worker365(
     IOptions<Config365> options,

@@ -96,4 +96,8 @@ public interface ITwitchApi
     );
 
     Task<bool> NotifyMissingTwitchTokenAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<string>> GetSevenTvEmotesAsync(
+        CancellationToken cancellationToken = default
+    );
 }

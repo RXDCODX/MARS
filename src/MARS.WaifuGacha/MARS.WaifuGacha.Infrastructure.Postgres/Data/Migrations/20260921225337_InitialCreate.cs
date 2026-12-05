@@ -294,7 +294,7 @@ public partial class InitialCreate : Migration
         );
 
         migrationBuilder.CreateTable(
-            name: "RootState",
+            name: "WaifuGachaRootState",
             schema: "waifu",
             columns: table => new
             {
@@ -598,7 +598,7 @@ public partial class InitialCreate : Migration
 
         migrationBuilder.DropTable(name: "RollCooldowns", schema: "waifu");
 
-        migrationBuilder.DropTable(name: "RootState", schema: "waifu");
+        migrationBuilder.DropTable(name: "WaifuGachaRootState", schema: "waifu");
 
         migrationBuilder.DropTable(name: "UserFumoCollections", schema: "waifu");
 

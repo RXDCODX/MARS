@@ -2,8 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MARS.SoundRequest.Domain.Entities;
 
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Domain.Entities.RootStateKeys"/>.
-public static class RootStateKeys
+public static class SoundRequestRootStateKeys
 {
     public const string SoundRequestProvider = "SoundRequestProvider";
     public const string SoundRequestSpotifyClientId = "SoundRequestSpotifyClientId";

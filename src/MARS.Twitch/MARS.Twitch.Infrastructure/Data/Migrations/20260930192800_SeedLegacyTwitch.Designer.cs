@@ -194,7 +194,7 @@ namespace MARS.Twitch.Infrastructure.Data.Migrations
                     b.ToTable("RollCooldowns", "twitch");
                 });
 
-            modelBuilder.Entity("MARS.Twitch.Domain.Entities.RootState", b =>
+            modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchRootState", b =>
                 {
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -213,7 +213,7 @@ namespace MARS.Twitch.Infrastructure.Data.Migrations
 
                     b.HasKey("Name");
 
-                    b.ToTable("RootState", "twitch");
+                    b.ToTable("TwitchRootState", "twitch");
                 });
 
             modelBuilder.Entity("MARS.Twitch.Domain.Entities.SevenTvEmote", b =>
@@ -331,57 +331,57 @@ namespace MARS.Twitch.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("MARS.Twitch.Domain.Entities.FollowerInfo", b =>
                 {
-                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUser")
+                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
                         .WithOne()
                         .HasForeignKey("MARS.Twitch.Domain.Entities.FollowerInfo", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("TwitchUser");
+                    b.Navigation("TwitchUserEntity");
                 });
 
             modelBuilder.Entity("MARS.Twitch.Domain.Entities.FumoUser", b =>
                 {
-                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUser")
+                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
                         .WithMany()
                         .HasForeignKey("TwitchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("TwitchUser");
+                    b.Navigation("TwitchUserEntity");
                 });
 
             modelBuilder.Entity("MARS.Twitch.Domain.Entities.HelloVideosUsers", b =>
                 {
-                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUser")
+                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
                         .WithMany()
                         .HasForeignKey("TwitchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("TwitchUser");
+                    b.Navigation("TwitchUserEntity");
                 });
 
             modelBuilder.Entity("MARS.Twitch.Domain.Entities.Husband", b =>
                 {
-                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUser")
+                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
                         .WithOne()
                         .HasForeignKey("MARS.Twitch.Domain.Entities.Husband", "TwitchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("TwitchUser");
+                    b.Navigation("TwitchUserEntity");
                 });
 
             modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchLeaderboardUser", b =>
                 {
-                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUser")
+                    b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
                         .WithMany()
                         .HasForeignKey("TwitchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("TwitchUser");
+                    b.Navigation("TwitchUserEntity");
                 });
 #pragma warning restore 612, 618
         }

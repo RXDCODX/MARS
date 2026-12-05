@@ -10,6 +10,7 @@ using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 
 namespace MARS.Admin.Api.Controllers;
@@ -25,14 +26,24 @@ public class DashboardController(
     IDbContextFactory<AdminDbContext> dbContextFactory,
     IConfiguration configuration,
     IMarsGrpcClient grpcClient,
-    ILogger<DashboardController> logger
+    ILogger<DashboardController> logger,
+    IMemoryCache memoryCache
 ) : ControllerBase
 {
     [HttpGet("overview")]
-    public async Task<ActionResult<OperationResult<DashboardOverviewResponse>>> GetOverview(
+    public async Task<ActionResult<AdminOperationResult<DashboardOverviewResponse>>> GetOverview(
         CancellationToken cancellationToken = default
     )
     {
+        const string cacheKey = "dashboard:overview";
+        if (
+            memoryCache.TryGetValue(cacheKey, out DashboardOverviewResponse? cached)
+            && cached is not null
+        )
+        {
+            return Ok(OperationResult<DashboardOverviewResponse>.Ok("Обзор получен", cached));
+        }
+
         var response = new DashboardOverviewResponse();
 
         try
@@ -86,17 +97,19 @@ public class DashboardController(
 
             // Connections: proxy twitch-core ServerStats.
             await PopulateConnectionsAsync(response, cancellationToken);
+
+            memoryCache.Set(cacheKey, response, TimeSpan.FromSeconds(8));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to build dashboard overview");
         }
 
-        return Ok(OperationResult<DashboardOverviewResponse>.Ok("Обзор получен", response));
+        return Ok(AdminOperationResult<DashboardOverviewResponse>.Ok("Обзор получен", response));
     }
 
     [HttpGet("events")]
-    public async Task<ActionResult<OperationResult<List<DashboardEventDto>>>> GetEvents(
+    public async Task<ActionResult<AdminOperationResult<List<DashboardEventDto>>>> GetEvents(
         [FromQuery] string? type,
         [FromQuery] int limit = 50,
         CancellationToken cancellationToken = default
@@ -124,17 +137,19 @@ public class DashboardController(
                 })
                 .ToList();
 
-            return Ok(OperationResult<List<DashboardEventDto>>.Ok("События получены", dto));
+            return Ok(AdminOperationResult<List<DashboardEventDto>>.Ok("События получены", dto));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load dashboard events");
-            return Ok(OperationResult<List<DashboardEventDto>>.Bad("Ошибка загрузки событий", []));
+            return Ok(
+                AdminOperationResult<List<DashboardEventDto>>.Bad("Ошибка загрузки событий", [])
+            );
         }
     }
 
     [HttpPost("events")]
-    public async Task<ActionResult<OperationResult>> PushEvent(
+    public async Task<ActionResult<AdminOperationResult>> PushEvent(
         [FromBody] DashboardEventDto dto,
         CancellationToken cancellationToken = default
     )
@@ -155,17 +170,17 @@ public class DashboardController(
 
             // Broadcast to live subscribers.
             // (hub context not injected here; clients polling /events will see it)
-            return Ok(OperationResult.Ok("Событие сохранено"));
+            return Ok(AdminOperationResult.Ok("Событие сохранено"));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to push dashboard event");
-            return Ok(OperationResult.Bad("Ошибка сохранения события"));
+            return Ok(AdminOperationResult.Bad("Ошибка сохранения события"));
         }
     }
 
     [HttpGet("activities")]
-    public async Task<ActionResult<OperationResult<List<DashboardActivityDto>>>> GetActivities(
+    public async Task<ActionResult<AdminOperationResult<List<DashboardActivityDto>>>> GetActivities(
         [FromQuery] int hours = 24,
         [FromQuery] string? service = null,
         [FromQuery] string? type = null,
@@ -206,13 +221,15 @@ public class DashboardController(
                 })
                 .ToList();
 
-            return Ok(OperationResult<List<DashboardActivityDto>>.Ok("Активности получены", dto));
+            return Ok(
+                AdminOperationResult<List<DashboardActivityDto>>.Ok("Активности получены", dto)
+            );
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load dashboard activities");
             return Ok(
-                OperationResult<List<DashboardActivityDto>>.Bad(
+                AdminOperationResult<List<DashboardActivityDto>>.Bad(
                     "Не удалось загрузить активности",
                     []
                 )
@@ -222,7 +239,7 @@ public class DashboardController(
 
     [HttpGet("activity-stats")]
     public async Task<
-        ActionResult<OperationResult<DashboardActivityStatsResponse>>
+        ActionResult<AdminOperationResult<DashboardActivityStatsResponse>>
     > GetActivityStats([FromQuery] int hours = 24, CancellationToken cancellationToken = default)
     {
         var response = new DashboardActivityStatsResponse();
@@ -261,14 +278,27 @@ public class DashboardController(
                 response.ByPlatform[group.Key] = group.Count();
             }
 
-            var start = DateTime.UtcNow.AddHours(-Math.Clamp(hours, 1, 168));
-            for (var bucket = 0; bucket < Math.Clamp(hours, 1, 168); bucket++)
+            var clampedHours = Math.Clamp(hours, 1, 168);
+            var start = DateTime.UtcNow.AddHours(-clampedHours);
+            var bucketCounts = new int[clampedHours];
+            foreach (var item in logs)
+            {
+                var bucketIndex = (int)(item.Timestamp - start).TotalHours;
+                if (bucketIndex >= 0 && bucketIndex < clampedHours)
+                {
+                    bucketCounts[bucketIndex]++;
+                }
+            }
+
+            for (var bucket = 0; bucket < clampedHours; bucket++)
             {
                 var from = start.AddHours(bucket);
-                var to = from.AddHours(1);
-                var count = logs.Count(item => item.Timestamp >= from && item.Timestamp < to);
                 response.Timeline.Add(
-                    new DashboardActivityTimelinePoint { TimestampUtc = from, Count = count }
+                    new DashboardActivityTimelinePoint
+                    {
+                        TimestampUtc = from,
+                        Count = bucketCounts[bucket],
+                    }
                 );
             }
 
@@ -291,7 +321,7 @@ public class DashboardController(
         }
 
         return Ok(
-            OperationResult<DashboardActivityStatsResponse>.Ok(
+            AdminOperationResult<DashboardActivityStatsResponse>.Ok(
                 "Статистика активностей получена",
                 response
             )
@@ -300,21 +330,23 @@ public class DashboardController(
 
     [HttpGet("metrics/history")]
     public async Task<
-        ActionResult<OperationResult<DashboardMetricsHistoryResponse>>
+        ActionResult<AdminOperationResult<DashboardMetricsHistoryResponse>>
     > GetMetricsHistory([FromQuery] int hours = 24, CancellationToken cancellationToken = default)
     {
         var response = await FetchMetricsHistoryAsync(hours, cancellationToken);
 
         return Ok(
-            OperationResult<DashboardMetricsHistoryResponse>.Ok("История метрик получена", response)
+            AdminOperationResult<DashboardMetricsHistoryResponse>.Ok(
+                "История метрик получена",
+                response
+            )
         );
     }
 
     [HttpGet("event-stats")]
-    public async Task<ActionResult<OperationResult<DashboardEventStatsResponse>>> GetEventStats(
-        [FromQuery] int hours = 24,
-        CancellationToken cancellationToken = default
-    )
+    public async Task<
+        ActionResult<AdminOperationResult<DashboardEventStatsResponse>>
+    > GetEventStats([FromQuery] int hours = 24, CancellationToken cancellationToken = default)
     {
         var stats = new DashboardEventStatsResponse();
         try
@@ -345,7 +377,9 @@ public class DashboardController(
             logger.LogError(ex, "Failed to compute event stats");
         }
 
-        return Ok(OperationResult<DashboardEventStatsResponse>.Ok("Статистика получена", stats));
+        return Ok(
+            AdminOperationResult<DashboardEventStatsResponse>.Ok("Статистика получена", stats)
+        );
     }
 
     private async Task<
@@ -374,25 +408,34 @@ public class DashboardController(
             };
 
             var responses = new Dictionary<string, JsonDocument?>();
-            foreach (var (key, q) in queries)
-            {
-                try
+            var queryLock = new object();
+            var queryTasks = queries
+                .Select(async kvp =>
                 {
-                    var url = $"{baseUrl}/api/v1/query?query={Uri.EscapeDataString(q)}";
-                    using var resp = await client.GetAsync(url, ct);
-                    if (resp.IsSuccessStatusCode)
+                    var (key, q) = kvp;
+                    try
                     {
-                        responses[key] = await JsonDocument.ParseAsync(
-                            await resp.Content.ReadAsStreamAsync(ct),
-                            cancellationToken: ct
-                        );
+                        var url = $"{baseUrl}/api/v1/query?query={Uri.EscapeDataString(q)}";
+                        using var resp = await client.GetAsync(url, ct);
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            var doc = await JsonDocument.ParseAsync(
+                                await resp.Content.ReadAsStreamAsync(ct),
+                                cancellationToken: ct
+                            );
+                            lock (queryLock)
+                            {
+                                responses[key] = doc;
+                            }
+                        }
                     }
-                }
-                catch (Exception ex)
-                {
-                    logger.LogDebug(ex, "Prometheus query {Key} failed", key);
-                }
-            }
+                    catch (Exception ex)
+                    {
+                        logger.LogDebug(ex, "Prometheus query {Key} failed", key);
+                    }
+                })
+                .ToArray();
+            await Task.WhenAll(queryTasks);
 
             // Parse each vector result into per-instance values.
             var memByInstance = ParseVector(responses.GetValueOrDefault("mem"));

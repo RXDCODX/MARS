@@ -19,6 +19,10 @@ public class DiscordPlayAudioCacheService(
     private const int MinBitrateKbps = 32;
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromDays(7);
     private static readonly int[] StandardBitratesKbps = [192, 160, 128, 96, 80, 64, 48, 32];
+    private static readonly Regex BitrateRegex = new(
+        @"_(\d+)kbps",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _cacheLocks = new(
         StringComparer.OrdinalIgnoreCase
     );
@@ -27,13 +31,13 @@ public class DiscordPlayAudioCacheService(
         "mars-discord-play-cache"
     );
 
-    public async Task<OperationResult<DiscordPreparedAudioFile>> PrepareAudioAsync(
+    public async Task<DiscordOperationResult<DiscordPreparedAudioFile>> PrepareAudioAsync(
         BaseTrackInfo track,
         long maxAttachmentSizeBytes,
         CancellationToken cancellationToken = default
     )
     {
-        var result = OperationResult<DiscordPreparedAudioFile>.Bad(
+        var result = DiscordOperationResult<DiscordPreparedAudioFile>.Bad(
             "Не удалось подготовить аудиофайл"
         );
 
@@ -52,7 +56,7 @@ public class DiscordPlayAudioCacheService(
                     var cachedFile = TryGetCachedFile(videoId, maxAttachmentSizeBytes);
                     if (cachedFile is not null)
                     {
-                        result = OperationResult<DiscordPreparedAudioFile>.Ok(
+                        result = DiscordOperationResult<DiscordPreparedAudioFile>.Ok(
                             "Аудиофайл взят из кэша",
                             cachedFile
                         );
@@ -74,7 +78,7 @@ public class DiscordPlayAudioCacheService(
                         "Ошибка подготовки Discord audio cache для {VideoId}",
                         videoId
                     );
-                    result = OperationResult<DiscordPreparedAudioFile>.Bad(
+                    result = DiscordOperationResult<DiscordPreparedAudioFile>.Bad(
                         $"Ошибка подготовки аудио: {ex.Message}"
                     );
                 }
@@ -85,14 +89,14 @@ public class DiscordPlayAudioCacheService(
             }
             else
             {
-                result = OperationResult<DiscordPreparedAudioFile>.Bad(
+                result = DiscordOperationResult<DiscordPreparedAudioFile>.Bad(
                     "Не удалось определить YouTube video id"
                 );
             }
         }
         else
         {
-            result = OperationResult<DiscordPreparedAudioFile>.Bad(
+            result = DiscordOperationResult<DiscordPreparedAudioFile>.Bad(
                 "Неверные параметры подготовки аудиофайла"
             );
         }
@@ -100,14 +104,14 @@ public class DiscordPlayAudioCacheService(
         return result;
     }
 
-    private async Task<OperationResult<DiscordPreparedAudioFile>> PrepareAndCacheAudioAsync(
+    private async Task<DiscordOperationResult<DiscordPreparedAudioFile>> PrepareAndCacheAudioAsync(
         BaseTrackInfo track,
         string videoId,
         long maxAttachmentSizeBytes,
         CancellationToken cancellationToken
     )
     {
-        var result = OperationResult<DiscordPreparedAudioFile>.Bad(
+        var result = DiscordOperationResult<DiscordPreparedAudioFile>.Bad(
             "Не удалось подготовить аудиофайл"
         );
         var tempDirectory = Path.Combine(
@@ -156,7 +160,7 @@ public class DiscordPlayAudioCacheService(
                             );
 
                             File.Copy(convertedFilePath, cachedFilePath, true);
-                            result = OperationResult<DiscordPreparedAudioFile>.Ok(
+                            result = DiscordOperationResult<DiscordPreparedAudioFile>.Ok(
                                 "Аудиофайл подготовлен",
                                 CreatePreparedAudioFile(cachedFilePath, false, bitrate)
                             );
@@ -176,14 +180,14 @@ public class DiscordPlayAudioCacheService(
                         );
 
                         File.Copy(sourceFilePath, cachedSourceFilePath, true);
-                        result = OperationResult<DiscordPreparedAudioFile>.Ok(
+                        result = DiscordOperationResult<DiscordPreparedAudioFile>.Ok(
                             "Аудиофайл подготовлен в исходном контейнере",
                             CreatePreparedAudioFile(cachedSourceFilePath, false, 0)
                         );
                     }
                     else
                     {
-                        result = OperationResult<DiscordPreparedAudioFile>.Bad(
+                        result = DiscordOperationResult<DiscordPreparedAudioFile>.Bad(
                             string.Concat(
                                 "Выбранный трек не помещается в лимит Discord ",
                                 FormatFileSize(maxAttachmentSizeBytes),
@@ -195,7 +199,7 @@ public class DiscordPlayAudioCacheService(
             }
             else
             {
-                result = OperationResult<DiscordPreparedAudioFile>.Bad(
+                result = DiscordOperationResult<DiscordPreparedAudioFile>.Bad(
                     "Не удалось скачать исходный аудиопоток"
                 );
             }
@@ -319,7 +323,7 @@ public class DiscordPlayAudioCacheService(
 
         foreach (var standardBitrate in StandardBitratesKbps)
         {
-            if (standardBitrate <= maxAllowedBitrate && !result.Contains(standardBitrate))
+            if (standardBitrate <= maxAllowedBitrate)
             {
                 result.Add(standardBitrate);
             }
@@ -352,7 +356,7 @@ public class DiscordPlayAudioCacheService(
     private static int ExtractBitrateFromFileName(string fileName)
     {
         var result = 0;
-        var match = Regex.Match(fileName, @"_(\d+)kbps", RegexOptions.IgnoreCase);
+        var match = BitrateRegex.Match(fileName);
 
         if (match.Success && int.TryParse(match.Groups[1].Value, out var bitrate))
         {

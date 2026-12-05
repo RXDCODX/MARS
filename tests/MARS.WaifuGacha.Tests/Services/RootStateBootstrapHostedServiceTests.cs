@@ -9,7 +9,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 /// <summary>
 /// Создание ключей состояния при старте.
 ///
-/// Ключи кулдаунов читаются из <c>waifu.RootState</c>. Если их нет, конфигурация
+/// Ключи кулдаунов читаются из <c>waifu.WaifuGachaRootState</c>. Если их нет, конфигурация
 /// молча мертва: команда работает со значениями по умолчанию, и администратор не
 /// понимает, почему кулдаун не применяется.
 /// </summary>
@@ -25,9 +25,12 @@ public class RootStateBootstrapHostedServiceTests
         await service.StartAsync(Token);
 
         await using var db = await _factory.CreateDbContextAsync(Token);
-        foreach (var (key, _) in RootStateKeys.Defaults)
+        foreach (var (key, _) in WaifuGachaRootStateKeys.Defaults)
         {
-            Assert.True(db.RootState.Any(state => state.Name == key), $"ключ {key} не создан");
+            Assert.True(
+                db.WaifuGachaRootState.Any(state => state.Name == key),
+                $"ключ {key} не создан"
+            );
         }
     }
 
@@ -41,10 +44,10 @@ public class RootStateBootstrapHostedServiceTests
         var service = Create();
         await service.StartAsync(Token);
 
-        var key = RootStateKeys.Defaults.Keys.First();
+        var key = WaifuGachaRootStateKeys.Defaults.Keys.First();
         await using (var db = await _factory.CreateDbContextAsync(Token))
         {
-            var state = db.RootState.Single(entry => entry.Name == key);
+            var state = db.WaifuGachaRootState.Single(entry => entry.Name == key);
             state.Value = "999";
             await db.SaveChangesAsync(Token);
         }
@@ -52,7 +55,7 @@ public class RootStateBootstrapHostedServiceTests
         await service.StartAsync(Token);
 
         await using var check = await _factory.CreateDbContextAsync(Token);
-        Assert.Equal("999", check.RootState.Single(state => state.Name == key).Value);
+        Assert.Equal("999", check.WaifuGachaRootState.Single(state => state.Name == key).Value);
     }
 
     /// <summary>

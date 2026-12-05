@@ -44,7 +44,7 @@ public class MainPlayer(
 
     async Task IHostedService.StartAsync(CancellationToken cancellationToken)
     {
-        // Аудит (runtime-проверка compose): MainPlayer читал media.RootState раньше,
+        // Аудит (runtime-проверка compose): MainPlayer читал media.SoundRequestRootState раньше,
         // чем MarsSchemaMigrationHostedService применял миграции, и сервис падал
         // с 42P01. Дожидаемся готовности схемы своей БД.
         await _schemaReady.WaitAsync(cancellationToken);
@@ -681,8 +681,11 @@ public class MainPlayer(
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var providerState = await db
-            .RootState.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Name == RootStateKeys.SoundRequestProvider, ct);
+            .SoundRequestRootState.AsNoTracking()
+            .SingleOrDefaultAsync(
+                s => s.Name == SoundRequestRootStateKeys.SoundRequestProvider,
+                ct
+            );
 
         if (
             providerState is { Value: not null }

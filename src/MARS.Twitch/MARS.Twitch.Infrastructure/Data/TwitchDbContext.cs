@@ -7,14 +7,14 @@ namespace MARS.Twitch.Infrastructure.Data;
 
 public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbContext(options)
 {
-    public DbSet<TwitchUser> TwitchUsers { get; set; } = null!;
+    public DbSet<TwitchUserEntity> TwitchUsers { get; set; } = null!;
     public DbSet<TokenInfo> TwitchToken { get; set; } = null!;
     public DbSet<ChannelRewardRecord> ChannelRewards { get; set; } = null!;
     public DbSet<AutoMessage> AutoMessages { get; set; } = null!;
     public DbSet<FollowerInfo> FollowersEntitys { get; set; } = null!;
     public DbSet<TwitchLeaderboardUser> TwitchLeaderboardUsers { get; set; } = null!;
     public DbSet<HelloVideosUsers> HelloVideosUsers { get; set; } = null!;
-    public DbSet<RootState> RootState { get; set; } = null!;
+    public DbSet<TwitchRootState> TwitchRootState { get; set; } = null!;
     public DbSet<SevenTvEmote> SevenTvEmotes { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -41,7 +41,7 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
 
         modelBuilder.HasDefaultSchema("twitch");
 
-        // FollowerInfo -> TwitchUser (one-to-one)
+        // FollowerInfo -> TwitchUserEntity (one-to-one)
         modelBuilder
             .Entity<FollowerInfo>()
             .HasOne(fi => fi.TwitchUser)
@@ -49,7 +49,7 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
             .HasForeignKey<FollowerInfo>(fi => fi.UserId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // TwitchLeaderboardUser -> TwitchUser
+        // TwitchLeaderboardUser -> TwitchUserEntity
         modelBuilder
             .Entity<TwitchLeaderboardUser>()
             .HasOne(tlu => tlu.TwitchUser)
@@ -57,7 +57,7 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
             .HasForeignKey(tlu => tlu.TwitchId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // HelloVideosUsers -> TwitchUser
+        // HelloVideosUsers -> TwitchUserEntity
         modelBuilder
             .Entity<HelloVideosUsers>()
             .HasOne(hvu => hvu.TwitchUser)

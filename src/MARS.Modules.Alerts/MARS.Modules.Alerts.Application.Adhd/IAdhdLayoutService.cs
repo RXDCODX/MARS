@@ -1,6 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
-using MARS.Modules.Alerts.Application.Adhd.Models;
+using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 
 namespace MARS.Modules.Alerts.Application.Adhd;

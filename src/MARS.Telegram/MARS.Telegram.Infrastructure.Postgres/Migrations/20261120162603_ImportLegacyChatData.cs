@@ -2279,14 +2279,14 @@ public partial class ImportLegacyChatData : Migration
             ('ffe1eb24-0733-4d0c-8ff5-09c318deb29f','Danbooru','7637024','1531195317356204184','2026-07-30 23:01:01.904511+04')
             ON CONFLICT DO NOTHING;
 
-            INSERT INTO chat."RootState" ("Name","Value","Description","TypeDescription")
-            VALUES ('GooglePhotosAccessToken','','Автосозданный ключ RootState','string'),
-            ('GooglePhotosAccessTokenExpiresAtUtc','','Автосозданный ключ RootState','string'),
-            ('GooglePhotosIsAuthorized','','Автосозданный ключ RootState','string'),
-            ('GooglePhotosOAuthState','','Автосозданный ключ RootState','string'),
-            ('GooglePhotosRefreshToken','','Автосозданный ключ RootState','string'),
-            ('WTelegramMtProxyUrl','https://t.me/proxy?server=91.132.196.12&port=27443&secret=ad427d94c8f4b926c16f7abbc9397bf0','Автосозданный ключ RootState','string'),
-            ('WTelegramProxyUrl','','Автосозданный ключ RootState','string')
+            INSERT INTO chat."TelegramRootState" ("Name","Value","Description","TypeDescription")
+            VALUES ('GooglePhotosAccessToken','','Автосозданный ключ TelegramRootState','string'),
+            ('GooglePhotosAccessTokenExpiresAtUtc','','Автосозданный ключ TelegramRootState','string'),
+            ('GooglePhotosIsAuthorized','','Автосозданный ключ TelegramRootState','string'),
+            ('GooglePhotosOAuthState','','Автосозданный ключ TelegramRootState','string'),
+            ('GooglePhotosRefreshToken','','Автосозданный ключ TelegramRootState','string'),
+            ('WTelegramMtProxyUrl','https://t.me/proxy?server=91.132.196.12&port=27443&secret=ad427d94c8f4b926c16f7abbc9397bf0','Автосозданный ключ TelegramRootState','string'),
+            ('WTelegramProxyUrl','','Автосозданный ключ TelegramRootState','string')
             ON CONFLICT DO NOTHING;
             """
         );

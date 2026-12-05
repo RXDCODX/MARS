@@ -7,32 +7,32 @@ namespace MARS.Twitch.Infrastructure.Services;
 
 public interface ITwitchUserEnsureService
 {
-    Task<TwitchUser> EnsureUserExistsAsync(
+    Task<TwitchUserEntity> EnsureUserExistsAsync(
         ChatMessage chatMessage,
         CancellationToken cancellationToken = default
     );
 
-    Task<TwitchUser> EnsureUserExistsAsync(
+    Task<TwitchUserEntity> EnsureUserExistsAsync(
         OnMessageReceivedArgs args,
         CancellationToken cancellationToken = default
     );
 
-    Task<TwitchUser> EnsureUserExistsAsync(
+    Task<TwitchUserEntity> EnsureUserExistsAsync(
         ChannelPointsCustomRewardRedemptionArgs args,
         CancellationToken cancellationToken = default
     );
 
-    Task<TwitchUser> EnsureUserExistsAsync(
+    Task<TwitchUserEntity> EnsureUserExistsAsync(
         string twitchId,
         CancellationToken cancellationToken = default
     );
 
-    Task<TwitchUser> EnsureUserExistsAsync(
-        TwitchUser? twitchUser,
+    Task<TwitchUserEntity> EnsureUserExistsAsync(
+        TwitchUserEntity? twitchUser,
         CancellationToken cancellationToken = default
     );
 
-    Task<TwitchUser?> EnsureUserExistsByLoginAsync(
+    Task<TwitchUserEntity?> EnsureUserExistsByLoginAsync(
         string login,
         CancellationToken cancellationToken = default
     );

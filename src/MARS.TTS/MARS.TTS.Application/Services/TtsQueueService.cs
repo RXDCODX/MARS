@@ -3,6 +3,7 @@ using MARS.Shared.Contracts.Messaging;
 using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Models;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -14,10 +15,17 @@ public sealed class TtsQueueService(
     VoiceAssignmentService voices,
     ITtsBroadcaster broadcaster,
     IOptions<TtsAssetsOptions> assetsOptions,
-    ILogger<TtsQueueService> logger
+    ILogger<TtsQueueService> logger,
+    ISevenTvEmoteService sevenTvEmoteService,
+    IConfiguration configuration
 ) : BackgroundService, ITtsQueue
 {
     private readonly string _onnxDirectory = assetsOptions.Value.OnnxDirectory;
+    private readonly bool _filterSevenTvEmotes = configuration.GetValue(
+        "Tts:FilterSevenTvEmotes",
+        true
+    );
+    private readonly ISevenTvEmoteService _sevenTvEmoteService = sevenTvEmoteService;
     private readonly ConcurrentQueue<ChatEventMessageEvent> _textQueue = new();
     private readonly ConcurrentDictionary<string, byte[]> _buffers = new();
     private readonly ConcurrentDictionary<string, DateTime> _dedup = new();
@@ -35,14 +43,28 @@ public sealed class TtsQueueService(
     public Task EnqueueAsync(ChatEventMessageEvent message, CancellationToken ct = default)
     {
         if (_isStopped)
+        {
+            logger.LogInformation("TTS queue is muted, dropping message {MessageId}", message.Id);
             return Task.CompletedTask;
+        }
         if (string.IsNullOrWhiteSpace(message.Message))
+        {
+            logger.LogInformation("TTS queue dropping empty message {MessageId}", message.Id);
             return Task.CompletedTask;
+        }
         if (!string.IsNullOrEmpty(message.Id) && _dedup.ContainsKey(message.Id))
+        {
+            logger.LogInformation("TTS queue dropping duplicate message {MessageId}", message.Id);
             return Task.CompletedTask;
+        }
         _textQueue.Enqueue(message);
         if (!string.IsNullOrEmpty(message.Id))
             _dedup[message.Id] = DateTime.UtcNow;
+        logger.LogInformation(
+            "TTS queue enqueued message {MessageId} from {UserName}",
+            message.Id,
+            message.UserName
+        );
         return Task.CompletedTask;
     }
 
@@ -125,8 +147,39 @@ public sealed class TtsQueueService(
         var prefix = isConsecutive
             ? string.Empty
             : $"{(string.IsNullOrWhiteSpace(msg.DisplayName) ? msg.UserName : msg.DisplayName)} пишет: ";
-        var text = prefix + msg.Message;
+        var filteredMessage = _filterSevenTvEmotes ? RemoveSevenTvEmotes(msg.Message) : msg.Message;
+        if (string.IsNullOrWhiteSpace(filteredMessage))
+        {
+            logger.LogInformation(
+                "TTS message {MessageId} became empty after filtering, skipping",
+                msg.Id
+            );
+            return;
+        }
+        var text = prefix + filteredMessage;
         await RenderAndPushAsync(msg, text, stylePath, ct);
+        logger.LogInformation(
+            "TTS rendered message {MessageId} for {UserName}",
+            msg.Id,
+            msg.UserName
+        );
+    }
+
+    private string RemoveSevenTvEmotes(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return string.Empty;
+        }
+
+        var words = message.Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        var filteredWords = words.Where(word => !_sevenTvEmoteService.IsEmote(word));
+
+        return string.Join(' ', filteredWords).Trim();
     }
 
     private async Task RenderAndPushAsync(

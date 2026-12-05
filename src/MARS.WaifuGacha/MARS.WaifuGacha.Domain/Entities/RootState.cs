@@ -2,8 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MARS.WaifuGacha.Domain.Entities;
 
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Domain.Entities.RootState"/>.
-public class RootState
+public class WaifuGachaRootState
 {
     [Key]
     public required string Name { get; set; }

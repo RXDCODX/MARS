@@ -12,16 +12,16 @@ public class DiscordController(
 ) : ControllerBase
 {
     [HttpGet("status")]
-    public ActionResult<OperationResult<object>> GetStatus()
+    public ActionResult<DiscordOperationResult<object>> GetStatus()
     {
         var isConnected = gatewayService.IsConnected;
         return Ok(
-            OperationResult<object>.Ok("Status retrieved", new { IsConnected = isConnected })
+            DiscordOperationResult<object>.Ok("Status retrieved", new { IsConnected = isConnected })
         );
     }
 
     [HttpPost("send")]
-    public async Task<ActionResult<OperationResult>> SendMessage(
+    public async Task<ActionResult<DiscordOperationResult>> SendMessage(
         [FromQuery] ulong channelId,
         [FromQuery] string message,
         CancellationToken cancellationToken = default

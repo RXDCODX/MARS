@@ -9,8 +9,7 @@ namespace MARS.Telegram.Domain.Entities;
 /// <see cref="BooruAutoPostConfig"/>), поэтому таблица пока только хранит
 /// расписание. Сами строки восстановимы из cron-выражений конфигураций, но
 /// переносятся, чтобы состояние «что уже запланировано» не потерялось.
-/// TODO(Booru): восстановить планировщик поверх этих таблиц.
-/// </remarks>
+//// </remarks>
 public class BooruScheduledPost
 {
     public Guid Id { get; set; } = Guid.NewGuid();

@@ -9,7 +9,6 @@ using MARS.Alerts.Infrastructure.Audio;
 using MARS.Alerts.Models.Overlay;
 using MARS.Alerts.Presentation.Overlay.Hubs;
 using MARS.Modules.Alerts.Application.Adhd;
-using MARS.Modules.Alerts.Application.Adhd.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.SoundRequest;
 using MARS.Platform.Infrastructure.Grpc.Tts;
@@ -133,7 +132,7 @@ public class OverlayHubTests
     [Fact]
     public async Task UpdateAdhdConfig_WritesAndNotifiesOtherOverlays()
     {
-        var config = new MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto
+        var config = new MARS.Shared.Contracts.Models.AdhdLayoutConfigDto
         {
             ShowRainEffect = false,
             DvdLogosCount = 5,
@@ -143,9 +142,7 @@ public class OverlayHubTests
         _adhdLayout
             .Setup(service => service.UpdateAsync(config, It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                OperationResult<MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto>.Ok(
-                    config
-                )
+                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Ok(config)
             );
         _clients
             .Setup(client => client.AdhdConfig(It.IsAny<AdhdConfigEvent>()))
@@ -182,21 +179,19 @@ public class OverlayHubTests
         _adhdLayout
             .Setup(service =>
                 service.UpdateAsync(
-                    It.IsAny<MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto>(),
+                    It.IsAny<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>(),
                     It.IsAny<CancellationToken>()
                 )
             )
             .ReturnsAsync(
-                OperationResult<MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto>.Fail(
+                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Fail(
                     "база недоступна",
                     HttpStatusCode.ServiceUnavailable
                 )
             );
 
         var saved = await CreateHub()
-            .UpdateAdhdConfig(
-                new MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto()
-            );
+            .UpdateAdhdConfig(new MARS.Shared.Contracts.Models.AdhdLayoutConfigDto());
 
         Assert.False(saved);
         _clients.Verify(client => client.AdhdConfig(It.IsAny<AdhdConfigEvent>()), Times.Never);
@@ -210,18 +205,13 @@ public class OverlayHubTests
     [Fact]
     public async Task OnConnectedAsync_SendsStoredConfigToCaller()
     {
-        var config = new MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto
-        {
-            ShowQuiz = false,
-        };
+        var config = new MARS.Shared.Contracts.Models.AdhdLayoutConfigDto { ShowQuiz = false };
         AdhdConfigEvent? sent = null;
 
         _adhdLayout
             .Setup(service => service.GetAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                OperationResult<MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto>.Ok(
-                    config
-                )
+                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Ok(config)
             );
         _clients
             .Setup(client => client.AdhdConfig(It.IsAny<AdhdConfigEvent>()))
@@ -249,7 +239,7 @@ public class OverlayHubTests
         _adhdLayout
             .Setup(service => service.GetAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                OperationResult<MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto>.Fail(
+                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Fail(
                     "база недоступна",
                     HttpStatusCode.ServiceUnavailable
                 )

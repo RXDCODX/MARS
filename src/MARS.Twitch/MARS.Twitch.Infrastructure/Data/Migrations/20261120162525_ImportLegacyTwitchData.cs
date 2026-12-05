@@ -7132,7 +7132,7 @@ public partial class ImportLegacyTwitchData : Migration
             ('89308929','0','0','0','0')
             ON CONFLICT DO NOTHING;
 
-            INSERT INTO twitch."RootState" ("Name","Value","Description","TypeDescription")
+            INSERT INTO twitch."TwitchRootState" ("Name","Value","Description","TypeDescription")
             VALUES ('PuntoSwitcherFilterEnabled','False','Флаг включения фильтра PuntoSwitcher','bool'),
             ('TtsFilterEnabled','True','Флаг включения фильтра дубликатов TTS сообщений','bool')
             ON CONFLICT DO NOTHING;

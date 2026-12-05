@@ -82,9 +82,77 @@ public class UnicodeProcessor
         return result.ToString();
     }
 
+    private static readonly Regex SpecialSymbolsRegex = new(
+        @"[♥☆♡©\\]",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex CommaSpacingRegex = new(
+        @" ,",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex PeriodSpacingRegex = new(
+        @" \.",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex ExclamationSpacingRegex = new(
+        @" !",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex QuestionSpacingRegex = new(
+        @" \?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex SemicolonSpacingRegex = new(
+        @" ;",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex ColonSpacingRegex = new(
+        @" :",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex ApostropheSpacingRegex = new(
+        @" '",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex WhitespaceCollapseRegex = new(
+        @"\s+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex EndPunctuationRegex = new(
+        @"[.!?;:,'\u0022\u201C\u201D\u2018\u2019)\]}…。」』】〉》›»]$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
+    private static readonly Dictionary<string, string> Replacements = new()
+    {
+        { "–", "-" }, // en dash
+        { "‑", "-" }, // non-breaking hyphen
+        { "—", "-" }, // em dash
+        { "_", " " }, // underscore
+        { "\u201C", "\"" }, // left double quote
+        { "\u201D", "\"" }, // right double quote
+        { "\u2018", "'" }, // left single quote
+        { "\u2019", "'" }, // right single quote
+        { "´", "'" }, // acute accent
+        { "`", "'" }, // grave accent
+        { "[", " " }, // left bracket
+        { "]", " " }, // right bracket
+        { "|", " " }, // vertical bar
+        { "/", " " }, // slash
+        { "#", " " }, // hash
+        { "→", " " }, // right arrow
+        { "←", " " }, // left arrow
+    };
+
+    private static readonly Dictionary<string, string> ExprReplacements = new()
+    {
+        { "@", " at " },
+        { "e.g.,", "for example, " },
+        { "i.e.,", "that is, " },
+    };
+
     private string PreprocessText(string text, string lang)
     {
-        // TODO: Need advanced normalizer for better performance
         text = text.Normalize(NormalizationForm.FormKD);
 
         // Remove emojis (wide Unicode range)
@@ -92,56 +160,28 @@ public class UnicodeProcessor
         text = RemoveEmojis(text);
 
         // Replace various dashes and symbols
-        var replacements = new Dictionary<string, string>
-        {
-            { "–", "-" }, // en dash
-            { "‑", "-" }, // non-breaking hyphen
-            { "—", "-" }, // em dash
-            { "_", " " }, // underscore
-            { "\u201C", "\"" }, // left double quote
-            { "\u201D", "\"" }, // right double quote
-            { "\u2018", "'" }, // left single quote
-            { "\u2019", "'" }, // right single quote
-            { "´", "'" }, // acute accent
-            { "`", "'" }, // grave accent
-            { "[", " " }, // left bracket
-            { "]", " " }, // right bracket
-            { "|", " " }, // vertical bar
-            { "/", " " }, // slash
-            { "#", " " }, // hash
-            { "→", " " }, // right arrow
-            { "←", " " }, // left arrow
-        };
-
-        foreach (var kvp in replacements)
+        foreach (var kvp in Replacements)
         {
             text = text.Replace(kvp.Key, kvp.Value);
         }
 
         // Remove special symbols
-        text = Regex.Replace(text, @"[♥☆♡©\\]", "");
+        text = SpecialSymbolsRegex.Replace(text, "");
 
         // Replace known expressions
-        var exprReplacements = new Dictionary<string, string>
-        {
-            { "@", " at " },
-            { "e.g.,", "for example, " },
-            { "i.e.,", "that is, " },
-        };
-
-        foreach (var kvp in exprReplacements)
+        foreach (var kvp in ExprReplacements)
         {
             text = text.Replace(kvp.Key, kvp.Value);
         }
 
         // Fix spacing around punctuation
-        text = Regex.Replace(text, @" ,", ",");
-        text = Regex.Replace(text, @" \.", ".");
-        text = Regex.Replace(text, @" !", "!");
-        text = Regex.Replace(text, @" \?", "?");
-        text = Regex.Replace(text, @" ;", ";");
-        text = Regex.Replace(text, @" :", ":");
-        text = Regex.Replace(text, @" '", "'");
+        text = CommaSpacingRegex.Replace(text, ",");
+        text = PeriodSpacingRegex.Replace(text, ".");
+        text = ExclamationSpacingRegex.Replace(text, "!");
+        text = QuestionSpacingRegex.Replace(text, "?");
+        text = SemicolonSpacingRegex.Replace(text, ";");
+        text = ColonSpacingRegex.Replace(text, ":");
+        text = ApostropheSpacingRegex.Replace(text, "'");
 
         // Remove duplicate quotes
         while (text.Contains("\"\""))
@@ -158,10 +198,10 @@ public class UnicodeProcessor
         }
 
         // Remove extra spaces
-        text = Regex.Replace(text, @"\s+", " ").Trim();
+        text = WhitespaceCollapseRegex.Replace(text, " ").Trim();
 
         // If text doesn't end with punctuation, quotes, or closing brackets, add a period
-        if (!Regex.IsMatch(text, @"[.!?;:,'\u0022\u201C\u201D\u2018\u2019)\]}…。」』】〉》›»]$"))
+        if (!EndPunctuationRegex.IsMatch(text))
         {
             text += ".";
         }

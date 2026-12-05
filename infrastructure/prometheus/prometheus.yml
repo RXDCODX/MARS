@@ -14,6 +14,7 @@ alerting:
 
 scrape_configs:
   - job_name: 'mars-services'
+    scrape_interval: 30s
     metrics_path: /metrics
     static_configs:
       - targets:
@@ -57,6 +58,7 @@ scrape_configs:
   # Задача идёт последней: файл целей сервис дописывает на ходу, и вставка
   # задачи в середину скрыла бы меняющийся каталог под чужим блоком.
   - job_name: 'mars-local'
+    scrape_interval: 30s
     metrics_path: /metrics
     file_sd_configs:
       - files:

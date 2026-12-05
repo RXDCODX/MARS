@@ -76,11 +76,13 @@ public class MikuMondayService(
                 return result;
             }
 
-            var usedTrackIds = await db
-                .MikuMondayActivations.AsNoTracking()
-                .Where(a => a.Year == weekInfo.Year && a.WeekOfYear == weekInfo.WeekOfYear)
-                .Select(a => a.MikuMondayTrackId)
-                .ToListAsync(cancellationToken);
+            var usedTrackIds = (
+                await db
+                    .MikuMondayActivations.AsNoTracking()
+                    .Where(a => a.Year == weekInfo.Year && a.WeekOfYear == weekInfo.WeekOfYear)
+                    .Select(a => a.MikuMondayTrackId)
+                    .ToListAsync(cancellationToken)
+            ).ToHashSet();
 
             var available = allTracks.Where(t => !usedTrackIds.Contains(t.Id)).ToList();
 
@@ -158,11 +160,13 @@ public class MikuMondayService(
             }
 
             var weekInfo = GetCurrentWeekOfYear();
-            var usedTrackIds = await db
-                .MikuMondayActivations.AsNoTracking()
-                .Where(a => a.Year == weekInfo.Year && a.WeekOfYear == weekInfo.WeekOfYear)
-                .Select(a => a.MikuMondayTrackId)
-                .ToListAsync(cancellationToken);
+            var usedTrackIds = (
+                await db
+                    .MikuMondayActivations.AsNoTracking()
+                    .Where(a => a.Year == weekInfo.Year && a.WeekOfYear == weekInfo.WeekOfYear)
+                    .Select(a => a.MikuMondayTrackId)
+                    .ToListAsync(cancellationToken)
+            ).ToHashSet();
 
             var preferred = allTracks.Where(t => !usedTrackIds.Contains(t.Id)).ToList();
             var pool = preferred.Count > 0 ? preferred : allTracks;
@@ -208,11 +212,13 @@ public class MikuMondayService(
                 .OrderBy(t => t.Number)
                 .ToListAsync(cancellationToken);
 
-            var usedTrackIds = await db
-                .MikuMondayActivations.AsNoTracking()
-                .Where(a => a.Year == weekInfo.Year && a.WeekOfYear == weekInfo.WeekOfYear)
-                .Select(a => a.MikuMondayTrackId)
-                .ToListAsync(cancellationToken);
+            var usedTrackIds = (
+                await db
+                    .MikuMondayActivations.AsNoTracking()
+                    .Where(a => a.Year == weekInfo.Year && a.WeekOfYear == weekInfo.WeekOfYear)
+                    .Select(a => a.MikuMondayTrackId)
+                    .ToListAsync(cancellationToken)
+            ).ToHashSet();
 
             result = allTracks.Where(t => !usedTrackIds.Contains(t.Id)).Select(ToDto).ToList();
         }

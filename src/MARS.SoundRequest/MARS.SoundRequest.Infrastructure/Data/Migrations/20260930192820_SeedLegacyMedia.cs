@@ -17,16 +17,16 @@ namespace MARS.SoundRequest.Infrastructure.Data.Migrations;
 /// ключу.
 /// </para>
 /// <para>
-/// <c>RootState</c> делится между сервисами: здесь едут только ключи
+/// <c>SoundRequestRootState</c> делится между сервисами: здесь едут только ключи
 /// SoundRequest/Spotify, полная копия всех 33 настроек остаётся в
-/// <c>admin.RootState</c>. Поэтому проверка количества сравнивает с семью
+/// <c>admin.SoundRequestRootState</c>. Поэтому проверка количества сравнивает с семью
 /// ожидаемыми строками, а не со всем staging.
 /// </para>
 /// </remarks>
 public partial class SeedLegacyMedia : Migration
 {
     /// <summary>
-    /// Ключи <c>RootState</c>, которые читает SoundRequest. Список из 13
+    /// Ключи <c>SoundRequestRootState</c>, которые читает SoundRequest. Список из 13
     /// имён задан явно: перенос «всех ключей, похожих на SoundRequest» означал
     /// бы, что новая настройка сервиса молча уедет в чужую базу при первом же
     /// совпадении по имени.
@@ -93,9 +93,9 @@ public partial class SeedLegacyMedia : Migration
                         )
                     ),
                     new LegacyDataSeed.TableCopy(
-                        StagingTable: "RootState",
+                        StagingTable: "SoundRequestRootState",
                         TargetSchema: "media",
-                        TargetTable: "RootState",
+                        TargetTable: "SoundRequestRootState",
                         Columns: LegacyDataSeed.Columns(
                             "Name",
                             "Value",

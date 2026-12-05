@@ -51,7 +51,7 @@ public class TwitchUserEnsureServiceTests
         }
 
         var created = await _service.EnsureUserExistsAsync(
-            (TwitchUser)User("123456789", login: "login", display: "Pyro"),
+            (TwitchUserEntity)User("123456789", login: "login", display: "Pyro"),
             TestContext.Current.CancellationToken
         );
 
@@ -210,7 +210,7 @@ public class TwitchUserEnsureServiceTests
     {
         Assert.Null(
             await _service.EnsureUserExistsAsync(
-                (TwitchUser?)null,
+                (TwitchUserEntity?)null,
                 TestContext.Current.CancellationToken
             )
         );
@@ -219,7 +219,7 @@ public class TwitchUserEnsureServiceTests
     [Fact]
     public async Task UserWithBlankIdIsIgnored()
     {
-        var blank = new TwitchUser
+        var blank = new TwitchUserEntity
         {
             TwitchId = "123456789",
             UserLogin = "login",
@@ -310,7 +310,7 @@ public class TwitchUserEnsureServiceTests
         );
     }
 
-    private static TwitchUser User(
+    private static TwitchUserEntity User(
         string twitchId,
         string login = "login",
         string display = "Pyro",

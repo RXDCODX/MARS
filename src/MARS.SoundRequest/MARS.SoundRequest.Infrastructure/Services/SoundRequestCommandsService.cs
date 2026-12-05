@@ -412,7 +412,8 @@ public class SoundRequestCommandsService(
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
             var userQueueItemsQuery = db
-                .QueueItems.Include(qi => qi.Track)
+                .QueueItems.AsNoTracking()
+                .Include(qi => qi.Track)
                 .Where(qi => qi.RequestedByTwitchId == twitchId && qi.QueueOrder >= 0)
                 .AsQueryable();
 

@@ -14,7 +14,6 @@ using MARS.Alerts.Application.TwitchRewards.Services.Validation;
 using MARS.Alerts.Infrastructure.Alerts;
 using MARS.Alerts.Infrastructure.Audio;
 using MARS.Alerts.Infrastructure.Overlay;
-using MARS.Alerts.Infrastructure.SevenTv;
 using MARS.Alerts.Models.Overlay;
 using MARS.Alerts.Presentation.Overlay.Hubs;
 using MARS.Modules.Alerts.Application.Adhd;
@@ -116,12 +115,6 @@ public class Program
 
         // Meme workers
         builder.Services.AddHostedService<RandomMemeWorker>();
-
-        // 7TV Emote service
-        builder.Services.AddSingleton<ISevenTvEmoteService, SevenTvEmoteService>();
-        builder.Services.AddHostedService(sp =>
-            (SevenTvEmoteService)sp.GetRequiredService<ISevenTvEmoteService>()
-        );
 
         // Worker365 и Config365 переехали в отдельный сервис MARS.Videos365
         // вместе с собственной базой mars_videos365. Здесь конвейера больше

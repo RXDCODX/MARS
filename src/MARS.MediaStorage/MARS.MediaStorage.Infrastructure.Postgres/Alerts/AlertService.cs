@@ -40,7 +40,9 @@ public sealed class AlertService(
     {
         await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
 
-        return await dbContext.Alerts.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        return await dbContext
+            .Alerts.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
     }
 
     public async Task<AlertFileLookup> GetFileAsync(
@@ -50,7 +52,9 @@ public sealed class AlertService(
     {
         await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
 
-        var alert = await dbContext.Alerts.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        var alert = await dbContext
+            .Alerts.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
         if (alert == null)
         {
@@ -390,7 +394,7 @@ public sealed class AlertService(
             return false;
         }
 
-        resolvedPath = normalized;
+        resolvedPath = relative;
         return true;
     }
 

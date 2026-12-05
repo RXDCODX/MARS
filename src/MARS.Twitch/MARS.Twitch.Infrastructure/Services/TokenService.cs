@@ -146,13 +146,13 @@ public class TokenService(
             token.AccessToken = result.AccessToken;
             token.ExpiresIn = TimeSpan.FromSeconds(result.ExpiresIn);
             token.RefreshToken = result.RefreshToken;
-            token.WhenCreated = DateTime.Now.AddSeconds(-30);
+            token.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
             dbContext.TwitchToken.Update(token);
 
             refreshToken.AccessToken = result.AccessToken;
             refreshToken.ExpiresIn = TimeSpan.FromSeconds(result.ExpiresIn);
             refreshToken.RefreshToken = result.RefreshToken;
-            refreshToken.WhenCreated = DateTime.Now.AddSeconds(-30);
+            refreshToken.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
 
             Token = refreshToken;
             api.Settings.AccessToken = result.AccessToken;
@@ -179,7 +179,7 @@ public class TokenService(
             token.AccessToken = accessToken;
             token.RefreshToken = refreshToken;
             token.ExpiresIn = TimeSpan.FromSeconds(expiresIn);
-            token.WhenCreated = DateTime.Now.AddSeconds(-30);
+            token.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
 
             Token = token;
 
@@ -192,7 +192,7 @@ public class TokenService(
                 AccessToken = accessToken,
                 RefreshToken = refreshToken,
                 ExpiresIn = TimeSpan.FromSeconds(expiresIn),
-                WhenCreated = DateTime.Now.AddSeconds(-30),
+                WhenCreated = DateTime.UtcNow.AddSeconds(-30),
             };
 
             await dbContext.AddAsync(tokenInfo);

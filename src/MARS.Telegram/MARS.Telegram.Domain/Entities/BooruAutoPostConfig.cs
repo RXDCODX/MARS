@@ -9,8 +9,7 @@ namespace MARS.Telegram.Domain.Entities;
 /// TelegramScheduleMatcher остались в MARS.Server. Пока сервиса нет, конфигурации
 /// никто не читает — они хранятся ради будущего восстановления и для ручного
 /// просмотра через psql.
-/// TODO(Booru): восстановить конвейер автопостинга. При переносе кода учесть,
-/// что ScheduledPosts ссылаются на эту таблицу каскадом.
+//// что ScheduledPosts ссылаются на эту таблицу каскадом.
 /// </remarks>
 public class BooruAutoPostConfig
 {
