@@ -110,7 +110,10 @@ public class GooglePhotosAuthService(
 
     public async Task<string?> GetValidAccessTokenAsync(CancellationToken ct)
     {
-        var accessToken = await GetStateValueAsync(TelegramRootStateKeys.GooglePhotosAccessToken, ct);
+        var accessToken = await GetStateValueAsync(
+            TelegramRootStateKeys.GooglePhotosAccessToken,
+            ct
+        );
         var expiresAtRaw = await GetStateValueAsync(
             TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             ct
@@ -142,7 +145,10 @@ public class GooglePhotosAuthService(
 
     private async Task<GooglePhotosTokens?> RefreshAccessTokenAsync(CancellationToken ct)
     {
-        var refreshToken = await GetStateValueAsync(TelegramRootStateKeys.GooglePhotosRefreshToken, ct);
+        var refreshToken = await GetStateValueAsync(
+            TelegramRootStateKeys.GooglePhotosRefreshToken,
+            ct
+        );
 
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
@@ -196,7 +202,11 @@ public class GooglePhotosAuthService(
     {
         var expiresAtUtc = DateTime.Now.AddSeconds(tokens.ExpiresIn - 60);
 
-        await SaveStateKeyAsync(TelegramRootStateKeys.GooglePhotosAccessToken, tokens.AccessToken, ct);
+        await SaveStateKeyAsync(
+            TelegramRootStateKeys.GooglePhotosAccessToken,
+            tokens.AccessToken,
+            ct
+        );
         await SaveStateKeyAsync(
             TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             expiresAtUtc.ToString("O"),
@@ -216,7 +226,10 @@ public class GooglePhotosAuthService(
     private async Task SaveStateKeyAsync(string key, string value, CancellationToken ct)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-        var state = await context.TelegramRootState.FindAsync(new object[] { key }, cancellationToken: ct);
+        var state = await context.TelegramRootState.FindAsync(
+            new object[] { key },
+            cancellationToken: ct
+        );
 
         if (state is null)
         {

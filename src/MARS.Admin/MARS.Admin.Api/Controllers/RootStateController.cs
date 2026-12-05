@@ -86,7 +86,10 @@ public class RootStateController(
         }
         else
         {
-            result = AdminOperationResult<RootState?>.Bad("Имя переменной не может быть пустым", null);
+            result = AdminOperationResult<RootState?>.Bad(
+                "Имя переменной не может быть пустым",
+                null
+            );
         }
 
         return Ok(result);

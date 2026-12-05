@@ -11,8 +11,10 @@ public class DiscordOperationResult<TData>(
     public static DiscordOperationResult<TData> Ok(string? message = null, TData data = default!) =>
         new(true, message, data);
 
-    public static DiscordOperationResult<TData> Bad(string? message = null, TData data = default!) =>
-        new(false, message, data);
+    public static DiscordOperationResult<TData> Bad(
+        string? message = null,
+        TData data = default!
+    ) => new(false, message, data);
 
     public static implicit operator TData(DiscordOperationResult<TData> DiscordOperationResult) =>
         DiscordOperationResult.Data;

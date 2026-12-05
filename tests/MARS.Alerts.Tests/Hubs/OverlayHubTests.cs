@@ -142,9 +142,7 @@ public class OverlayHubTests
         _adhdLayout
             .Setup(service => service.UpdateAsync(config, It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Ok(
-                    config
-                )
+                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Ok(config)
             );
         _clients
             .Setup(client => client.AdhdConfig(It.IsAny<AdhdConfigEvent>()))
@@ -193,9 +191,7 @@ public class OverlayHubTests
             );
 
         var saved = await CreateHub()
-            .UpdateAdhdConfig(
-                new MARS.Shared.Contracts.Models.AdhdLayoutConfigDto()
-            );
+            .UpdateAdhdConfig(new MARS.Shared.Contracts.Models.AdhdLayoutConfigDto());
 
         Assert.False(saved);
         _clients.Verify(client => client.AdhdConfig(It.IsAny<AdhdConfigEvent>()), Times.Never);
@@ -209,18 +205,13 @@ public class OverlayHubTests
     [Fact]
     public async Task OnConnectedAsync_SendsStoredConfigToCaller()
     {
-        var config = new MARS.Shared.Contracts.Models.AdhdLayoutConfigDto
-        {
-            ShowQuiz = false,
-        };
+        var config = new MARS.Shared.Contracts.Models.AdhdLayoutConfigDto { ShowQuiz = false };
         AdhdConfigEvent? sent = null;
 
         _adhdLayout
             .Setup(service => service.GetAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Ok(
-                    config
-                )
+                OperationResult<MARS.Shared.Contracts.Models.AdhdLayoutConfigDto>.Ok(config)
             );
         _clients
             .Setup(client => client.AdhdConfig(It.IsAny<AdhdConfigEvent>()))

@@ -61,13 +61,19 @@ public class ServiceManagerController(
             if (serviceInfo != null)
             {
                 result = Ok(
-                    AdminOperationResult<ServiceInfo?>.Ok("Получена информация о сервисе", serviceInfo)
+                    AdminOperationResult<ServiceInfo?>.Ok(
+                        "Получена информация о сервисе",
+                        serviceInfo
+                    )
                 );
             }
             else
             {
                 result = Ok(
-                    AdminOperationResult<ServiceInfo?>.Bad($"Service '{serviceName}' not found", null)
+                    AdminOperationResult<ServiceInfo?>.Bad(
+                        $"Service '{serviceName}' not found",
+                        null
+                    )
                 );
             }
         }
@@ -75,7 +81,10 @@ public class ServiceManagerController(
         {
             logger.LogError(ex, "Failed to get service info for {ServiceName}", serviceName);
             result = Ok(
-                AdminOperationResult<ServiceInfo?>.Bad("Ошибка при получении информации о сервисе", null)
+                AdminOperationResult<ServiceInfo?>.Bad(
+                    "Ошибка при получении информации о сервисе",
+                    null
+                )
             );
         }
 
@@ -92,7 +101,9 @@ public class ServiceManagerController(
 
             if (success)
             {
-                result = Ok(AdminOperationResult.Ok($"Service '{serviceName}' started successfully"));
+                result = Ok(
+                    AdminOperationResult.Ok($"Service '{serviceName}' started successfully")
+                );
             }
             else
             {
@@ -118,7 +129,9 @@ public class ServiceManagerController(
 
             if (success)
             {
-                result = Ok(AdminOperationResult.Ok($"Service '{serviceName}' stopped successfully"));
+                result = Ok(
+                    AdminOperationResult.Ok($"Service '{serviceName}' stopped successfully")
+                );
             }
             else
             {
@@ -144,7 +157,9 @@ public class ServiceManagerController(
 
             if (success)
             {
-                result = Ok(AdminOperationResult.Ok($"Service '{serviceName}' restarted successfully"));
+                result = Ok(
+                    AdminOperationResult.Ok($"Service '{serviceName}' restarted successfully")
+                );
             }
             else
             {
@@ -186,7 +201,9 @@ public class ServiceManagerController(
                 },
                 cancellationToken
             );
-            result = Ok(AdminOperationResult<IEnumerable<ServiceLog>>.Ok("Получены логи сервиса", logs));
+            result = Ok(
+                AdminOperationResult<IEnumerable<ServiceLog>>.Ok("Получены логи сервиса", logs)
+            );
         }
         catch (Exception ex)
         {
@@ -216,7 +233,9 @@ public class ServiceManagerController(
             if (success)
             {
                 result = Ok(
-                    AdminOperationResult.Ok($"Service '{serviceName}' active state set to {isActive}")
+                    AdminOperationResult.Ok(
+                        $"Service '{serviceName}' active state set to {isActive}"
+                    )
                 );
             }
             else

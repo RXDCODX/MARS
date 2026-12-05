@@ -27,7 +27,10 @@ public class RootStateBootstrapHostedServiceTests
         await using var db = await _factory.CreateDbContextAsync(Token);
         foreach (var (key, _) in WaifuGachaRootStateKeys.Defaults)
         {
-            Assert.True(db.WaifuGachaRootState.Any(state => state.Name == key), $"ключ {key} не создан");
+            Assert.True(
+                db.WaifuGachaRootState.Any(state => state.Name == key),
+                $"ключ {key} не создан"
+            );
         }
     }
 

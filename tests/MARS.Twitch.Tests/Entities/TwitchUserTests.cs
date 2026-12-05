@@ -172,7 +172,9 @@ public class TwitchUserTests
     public void RedemptionWithoutEventYieldsNoUser()
     {
         Assert.Null(
-            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(null)
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(
+                null
+            )
         );
         Assert.Null(
             MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(

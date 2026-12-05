@@ -682,7 +682,10 @@ public class MainPlayer(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var providerState = await db
             .SoundRequestRootState.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Name == SoundRequestRootStateKeys.SoundRequestProvider, ct);
+            .SingleOrDefaultAsync(
+                s => s.Name == SoundRequestRootStateKeys.SoundRequestProvider,
+                ct
+            );
 
         if (
             providerState is { Value: not null }

@@ -138,7 +138,11 @@ public sealed class SoundRequestControlGrpcService(
             .SoundRequestRootState.AsNoTracking()
             .Where(x =>
                 x.Name
-                == MARS.SoundRequest.Domain.Entities.SoundRequestRootStateKeys.SoundRequestSpotifyClientId
+                == MARS.SoundRequest
+                    .Domain
+                    .Entities
+                    .SoundRequestRootStateKeys
+                    .SoundRequestSpotifyClientId
             )
             .Select(x => x.Value)
             .FirstOrDefaultAsync(context.CancellationToken);
@@ -146,7 +150,11 @@ public sealed class SoundRequestControlGrpcService(
             .SoundRequestRootState.AsNoTracking()
             .Where(x =>
                 x.Name
-                == MARS.SoundRequest.Domain.Entities.SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret
+                == MARS.SoundRequest
+                    .Domain
+                    .Entities
+                    .SoundRequestRootStateKeys
+                    .SoundRequestSpotifyClientSecret
             )
             .Select(x => x.Value)
             .FirstOrDefaultAsync(context.CancellationToken);

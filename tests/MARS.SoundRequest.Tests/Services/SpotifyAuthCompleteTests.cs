@@ -50,8 +50,14 @@ public class SpotifyAuthCompleteTests
 
         Assert.True(result.Success);
         Assert.Equal("Pyro", result.DisplayName);
-        Assert.Equal("access-1", await ReadAsync(SoundRequestRootStateKeys.SoundRequestSpotifyAccessToken));
-        Assert.Equal("Pyro", await ReadAsync(SoundRequestRootStateKeys.SoundRequestSpotifyDisplayName));
+        Assert.Equal(
+            "access-1",
+            await ReadAsync(SoundRequestRootStateKeys.SoundRequestSpotifyAccessToken)
+        );
+        Assert.Equal(
+            "Pyro",
+            await ReadAsync(SoundRequestRootStateKeys.SoundRequestSpotifyDisplayName)
+        );
     }
 
     /// <summary>
@@ -148,14 +154,24 @@ public class SpotifyAuthCompleteTests
             SoundRequestRootStateKeys.SoundRequestSpotifyClientId,
             SoundRequestRootStateKeys.SoundRequestSpotifyClientSecret,
         };
-        db.SoundRequestRootState.RemoveRange(db.SoundRequestRootState.Where(r => keys.Contains(r.Name)));
+        db.SoundRequestRootState.RemoveRange(
+            db.SoundRequestRootState.Where(r => keys.Contains(r.Name))
+        );
         await db.SaveChangesAsync(Token);
 
         db.SoundRequestRootState.Add(
-            new SoundRequestRootState { Name = SoundRequestRootStateKeys.SoundRequestSpotifyOAuthState, Value = State }
+            new SoundRequestRootState
+            {
+                Name = SoundRequestRootStateKeys.SoundRequestSpotifyOAuthState,
+                Value = State,
+            }
         );
         db.SoundRequestRootState.Add(
-            new SoundRequestRootState { Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientId, Value = "client-1" }
+            new SoundRequestRootState
+            {
+                Name = SoundRequestRootStateKeys.SoundRequestSpotifyClientId,
+                Value = "client-1",
+            }
         );
         db.SoundRequestRootState.Add(
             new SoundRequestRootState

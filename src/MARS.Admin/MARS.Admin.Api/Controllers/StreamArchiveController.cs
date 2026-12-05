@@ -21,7 +21,9 @@ public class StreamArchiveController(
     /// Получить все конфигурации архивирования
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<AdminOperationResult<List<StreamArchiveConfig>>>> GetConfigurations()
+    public async Task<
+        ActionResult<AdminOperationResult<List<StreamArchiveConfig>>>
+    > GetConfigurations()
     {
         ActionResult<AdminOperationResult<List<StreamArchiveConfig>>> result;
 
@@ -54,7 +56,9 @@ public class StreamArchiveController(
     /// Получить конфигурацию по ID
     /// </summary>
     [HttpGet("{id}")]
-    public async Task<ActionResult<AdminOperationResult<StreamArchiveConfig?>>> GetConfiguration(Guid id)
+    public async Task<ActionResult<AdminOperationResult<StreamArchiveConfig?>>> GetConfiguration(
+        Guid id
+    )
     {
         ActionResult<AdminOperationResult<StreamArchiveConfig?>> result;
 
@@ -85,7 +89,10 @@ public class StreamArchiveController(
         {
             logger.LogError(ex, "Ошибка при получении конфигурации {Id}", id);
             result = Ok(
-                AdminOperationResult<StreamArchiveConfig?>.Bad("Ошибка при получении конфигурации", null)
+                AdminOperationResult<StreamArchiveConfig?>.Bad(
+                    "Ошибка при получении конфигурации",
+                    null
+                )
             );
         }
 
@@ -107,7 +114,10 @@ public class StreamArchiveController(
             if (!ModelState.IsValid)
             {
                 result = Ok(
-                    AdminOperationResult<StreamArchiveConfig?>.Bad("Некорректные данные модели", null)
+                    AdminOperationResult<StreamArchiveConfig?>.Bad(
+                        "Некорректные данные модели",
+                        null
+                    )
                 );
             }
             else if (!Directory.Exists(config.FolderPath))
@@ -129,7 +139,10 @@ public class StreamArchiveController(
 
                 logger.LogInformation("Создана новая конфигурация архивирования {Id}", config.Id);
                 result = Ok(
-                    AdminOperationResult<StreamArchiveConfig?>.Ok("Конфигурация успешно создана", config)
+                    AdminOperationResult<StreamArchiveConfig?>.Ok(
+                        "Конфигурация успешно создана",
+                        config
+                    )
                 );
             }
         }
@@ -137,7 +150,10 @@ public class StreamArchiveController(
         {
             logger.LogError(ex, "Ошибка при создании конфигурации архивирования");
             result = Ok(
-                AdminOperationResult<StreamArchiveConfig?>.Bad("Ошибка при создании конфигурации", null)
+                AdminOperationResult<StreamArchiveConfig?>.Bad(
+                    "Ошибка при создании конфигурации",
+                    null
+                )
             );
         }
 
