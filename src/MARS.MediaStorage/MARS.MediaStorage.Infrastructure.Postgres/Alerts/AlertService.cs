@@ -121,7 +121,7 @@ public sealed class AlertService(
             return AlertSaveResult.Fail(pathError);
         }
 
-        var fileInfo = await storage.SaveFileAsync(file, targetFilePath);
+        var fileInfo = await storage.SaveFileAsync(file, MediaPath.Normalize(targetFilePath));
 
         await PrepareFileAsync(fileInfo);
 
@@ -176,7 +176,10 @@ public sealed class AlertService(
                 return AlertSaveResult.Fail(pathError);
             }
 
-            resolvedFileInfo = await storage.SaveFileAsync(file, targetFilePath);
+            resolvedFileInfo = await storage.SaveFileAsync(
+                file,
+                MediaPath.Normalize(targetFilePath)
+            );
 
             await PrepareFileAsync(resolvedFileInfo);
 
