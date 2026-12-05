@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Platform.Infrastructure.Hosting.Middleware;
+
 public static class PolledEndpointsCacheExtensions
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new(
