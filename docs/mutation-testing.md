@@ -1,149 +1,140 @@
-# Мутационное тестирование
+# Mutation testing (Stryker.NET)
 
 В репозитории используется [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/)
-для проверки того, что тесты обнаруживают изменения поведения production-кода.
+для мутационного тестирования backend-проектов.
 
-## Общая конфигурация
+## Конфигурация
 
 Единый конфиг расположен в `.config/stryker-config.json`. Все target-сборки
-запускаются с ним через `--config-file`; проверяемая production-сборка выбирается
-параметром `--project`.
+используют один и тот же набор правил:
 
-| Настройка | Значение | Назначение |
+| Параметр | Значение | Назначение |
 |---|---|---|
-| `test-runner` | `mtp` | Microsoft Testing Platform для xUnit v3 |
-| `coverage-analysis` | `perTest` | Запускать против мутанта только покрывающие его тесты |
-| `concurrency` | `1` | Один worker внутри каждого процесса Stryker; общий parallel runner запускает до 4 target-процессов одновременно |
+| `test-runner` | `mtp` | Microsoft.Testing.Platform runner |
+| `coverage-analysis` | `perTest` | Перезапуск только тестов, покрывающих мутанта |
+| `concurrency` | `1` | Один worker внутри каждого процесса Stryker; общий runner запускает до 4 target-процессов одновременно |
 | `mutation-level` | `Advanced` | Расширенный набор операторов мутации |
-| `additional-timeout` | `30000` | Дополнительный timeout тестового прогона в миллисекундах |
-| `mutate` | `**/*.cs` с исключениями | Не мутировать миграции, Program.cs, generated/designer код и Protos |
-| `ignore-methods` | логирование, Console, Debug, ConfigureAwait, exception constructors | Исключить шумные инфраструктурные вызовы |
-| `reporters` | `html`, `json`, `cleartext`, `progress` | HTML/JSON, консольная сводка и прогресс |
-| `thresholds` | `80 / 60 / 0` | Пороговые зоны отчёта; `break: 0` пока не блокирует CI |
+| `additional-timeout` | `30000` | Дополнительный timeout для мутантов |
+| `mutate` | `**/*.cs` + исключения | Мутировать только production C# |
+| `ignore-methods` | logging/Debug/Trace/ConfigureAwait/ctor Exception | Не шуметь на логировании и инфраструктуре |
+| `reporters` | `html`, `json`, `cleartext`, `progress` | Локальный и CI-отчёт |
+| `thresholds` | `high: 80`, `low: 60`, `break: 0` | Пороги качества (пока без fail по score) |
 | `verbosity` | `info` | Подробность логов Stryker |
 
 Stryker MTP runner в upstream-документации всё ещё обозначен как preview.
-При обновлении версии нужно проверять обнаружение тестов и отчёты.
+Для этого репозитория он включён осознанно: MARS уже использует MTP для
+обычных тестов.
 
-## CI и порядок выполнения
+## Версия Stryker
 
-Мутационное тестирование встроено в `.github/workflows/ci.yml`, а не запускается
-отдельным workflow:
+В `.config/dotnet-tools.json` версия `dotnet-stryker` закреплена для локальной
+воспроизводимости. В CI mutation-скрипт **перед прогоном** выполняет
+`dotnet tool update dotnet-stryker`, чтобы использовать последнюю стабильную
+версию, и логирует фактическую версию из обновлённого `.config/dotnet-tools.json`.
+Обновлённый манифест копируется в каждый изолированный git worktree, после чего
+в worktree выполняется `dotnet tool restore`, поэтому все воркеры используют
+одну и ту же версию. При ошибке обновления/восстановления/чтения манифеста job
+падает громко (без тихого отката на пин).
 
-1. Сначала запускаются `build` и матрица обычных backend-тестов (`tests`).
-2. После их успешного завершения параллельно запускаются `mutation-testing`
-   и `tests-coverage` (`coverage`). Оба job используют один и тот же успешный
-   baseline обычных backend-тестов, но не ждут завершения друг друга.
-   Мутационное тестирование зависит только от `build` и `tests`: frontend и E2E
-   остаются независимыми обязательными CI-проверками, но не задерживают Stryker,
-   поскольку не входят в набор target-сборок мутационного тестирования.
-   Если сборка или любой backend test job завершится ошибкой, Stryker будет
-   пропущен.
-3. Внутри одного mutation job все 28 target-сборок отправляются в
-   асинхронный bounded worker pool: одновременно работают до 4 процессов
-   `dotnet stryker`, каждый с `concurrency = 1`. Как только один target
-   завершается, его worker берёт следующий из очереди. Каждый worker работает
-   в собственной изолированной Git worktree одного и того же commit SHA.
-   Поэтому даже 11 target-сборок, использующих общий `MARS.Shared.Tests`,
-   могут выполняться одновременно: их MSBuild не делят каталоги `obj/bin`.
-   Worktree создаются один раз на worker, а не на каждый target. Каждый target
-   пишет в отдельный каталог `stryker/<target>`, а orchestrator собирает все
-   exit codes в единый `status.tsv`.
-4. Job `ci-summary` запускается всегда, даже если тесты упали или mutation job
-   был пропущен. Он объединяет TRX обычных тестов и JSON-отчёты Stryker, пишет
-   полный отчёт в GitHub Actions Step Summary и публикует artifact `ci-summary`.
+## Как запускается в CI
 
-На pull request и push в `main` используется инкрементальный режим Stryker
-(`--since`). Ручной запуск **Actions → CI → Run workflow** выполняет полный
-прогон без `--since`. Еженедельного cron нет.
+Мутационное тестирование разделено на две джобы с одинаковым runner-скриптом
+(`.github/scripts/run-mutation-tests.sh` / `.github/scripts/run-mutation-tests.py`):
+
+1. **PR / push в `main`** — job `mutation-testing` в `.github/workflows/ci.yml`.
+   Имя job сохранено для branch protection. Запускается после успешных `build`
+   и `tests`. Инкрементальный режим (`--since`):
+   - pull request: `origin/<base_ref>`;
+   - push в `main`: `github.event.before` (пропускается для all-zero SHA).
+   Coverage/frontend/e2e не блокируют старт этой джобы.
+2. **Релиз по тегу** — job `mutation-testing-release` в
+   `.github/workflows/release-microservices.yml`. Запускается на `push` тега
+   `v*` и на `workflow_dispatch`, после `guard`. Эта джоба гейтит публикацию
+   образов: `publish` зависит от `mutation-testing-release`.
+   База для инкремента:
+   - тег релиза: предыдущий тег (`git describe --tags --abbrev=0 "<tag>^"`);
+   - если предыдущего тега нет — полный прогон без `--since`;
+   - `workflow_dispatch` без тега — последний достижимый тег, иначе полный прогон.
+
+Обе джобы используют один пул воркеров: до 4 target-процессов параллельно
+(`STRYKER_MAX_PARALLEL=4`), `timeout-minutes: 360`. Каждый worker получает
+изолированный git worktree, внутри процесса Stryker используется `concurrency=1`.
+Один упавший target не останавливает остальные; итоговый статус джобы
+агрегируется по всем target-ам.
+
+Всего runner обрабатывает 43 target-сборки (см. `TARGETS` в
+`.github/scripts/run-mutation-tests.py`).
+
+## Артефакты и отчёты
 
 Все отчёты Stryker сохраняются одним artifact `stryker-results` на 14 дней.
-Обычные TRX/Cobertura остаются в существующих `coverage-<test-project>` artifacts.
+Внутри артефакта есть `status.tsv` и отдельные каталоги по каждому target.
 
-## PR-комментарий с результатами CI
+- Для PR/main job `ci-summary` агрегирует TRX обычных тестов и JSON-отчёты
+  Stryker, пишет Markdown в job summary и сохраняет `ci-summary.md`. Для PR из
+  того же репозитория bot-комментарий создаётся/обновляется.
+- Для release job сводка (режим, baseline, счётчики по `status.tsv`) пишется в
+  `GITHUB_STEP_SUMMARY`; подробные HTML/JSON отчёты — в артефакте.
 
-После завершения обычных тестов, мутационного тестирования и остальных job workflow
-обновляет один комментарий GitHub Actions bot в PR. Комментарий помечен
-`<!-- MARS-CI-SUMMARY -->`: при следующем запуске workflow bot находит свой
-комментарий и редактирует его вместо создания нового.
-
-Для создания/обновления conversation comment job получает только
-`issues: write`; остальные jobs сохраняют минимальные permissions.
-Комментарии публикуются для PR из этого же репозитория. PR из fork и Dependabot
-пропускаются: GitHub ограничивает их `GITHUB_TOKEN` read-only на событии
-`pull_request`. Workflow не использует привилегированный `pull_request_target`
-и не запускает код PR с write-token.
-
-## Состав сводки
-
-Обычные тесты читаются из TRX, создаваемого `--report-xunit-trx`:
-
-- количество test cases, executed, passed, failed, errors, timeouts и skipped;
-- результат каждой из 18 test-project jobs;
-- имена и сообщения упавших тестов (до 50 записей).
+## Как читать отчёт
 
 Для Stryker сводка показывает:
 
-- все 28 target-сборок и соответствующие test projects;
-- обнаруженные test cases в каждом target run и тесты, которые убили мутанты,
-  только покрывали их или не покрыли ни одного;
-- Killed, Survived, Timeout, NoCoverage, CompileError, RuntimeError, Ignored,
-  Pending;
+- test cases и killed/covering-only/no-coverage счётчики, собранные из самих
+  mutant-результатов в JSON;
+- сколько target-сборок прошло/упало;
+- killed / survived / timeout / compile error / no coverage / ignored;
 - агрегированный mutation score, рассчитанный по сумме мутантов, а не среднему
-  арифметическому score отдельных сборок.
+  по проектам.
 
-У 11 общих target-сборок повторно используется `MARS.Shared.Tests`, поэтому
-сумма test cases в mutation-таблице — это количество test-case instances по
-target-run, а не число уникальных тестов. Уникальная статистика обычных тестов
-берётся отдельно из матрицы TRX.
-
-Если валидных мутантов нет, score показывается как `n/a`, а не как 0%.
+Примечание: `test cases` здесь не равно числу `[Test]`-методов в репозитории.
+Обычно это число выше, потому что один test method может давать несколько test
+cases (параметризованные/повторяющиеся тесты), а Stryker считает test-case
+instances по отчёту. Соответственно сумма test cases в mutation-таблице — это
+количество test-case instances по отчётам target-сборок, а не количество
+уникальных test methods в solution.
 
 ## Локальный запуск
 
-Из корня репозитория:
+Пример для одного проекта:
 
 ```bash
 dotnet tool restore
-```
-
-Для сервиса:
-
-```bash
-cd tests/MARS.SoundRequest.Tests
 dotnet stryker \
   --config-file ../../.config/stryker-config.json \
-  --project MARS.SoundRequest.csproj \
-  --configuration Release
+  --project MARS.Admin.Api.csproj \
+  --test-project ../MARS.Admin.Tests/MARS.Admin.Tests.csproj \
+  --concurrency 1
 ```
 
-Для общей инфраструктурной сборки:
+Инкрементальный запуск относительно `main`:
 
 ```bash
-cd tests/MARS.Shared.Tests
 dotnet stryker \
   --config-file ../../.config/stryker-config.json \
-  --project MARS.Platform.Infrastructure.RabbitMq.csproj \
-  --configuration Release
+  --project MARS.Admin.Api.csproj \
+  --test-project ../MARS.Admin.Tests/MARS.Admin.Tests.csproj \
+  --since:main \
+  --concurrency 1
 ```
 
-Для локального инкрементального прогона:
+Просмотр HTML-отчёта:
 
 ```bash
-git fetch origin main
 dotnet stryker \
   --config-file ../../.config/stryker-config.json \
-  --since:origin/main \
-  --project MARS.SoundRequest.csproj \
-  --configuration Release
+  --project MARS.Admin.Api.csproj \
+  --test-project ../MARS.Admin.Tests/MARS.Admin.Tests.csproj \
+  --open-report:html
 ```
 
 ## Порог mutation score
 
 На первом этапе CI **не блокирует слияние по mutation score**:
-`thresholds.break = 0`. Сначала нужно получить baseline для каждого проекта,
-а затем установить реалистичные пороги. Значения `high = 80` и `low = 60`
-задают зоны отображения результатов.
+
+- пороги в конфиге сохранены как ориентир (`high/low`);
+- `break` установлен в `0`, чтобы не валить пайплайн только из-за процента.
 
 Ошибки сборки, первоначального запуска тестов и самого Stryker по-прежнему
-завершают соответствующий mutation job с ошибкой.
+завершают соответствующий mutation job с ошибкой. Для релизного workflow это
+также блокирует публикацию образов.

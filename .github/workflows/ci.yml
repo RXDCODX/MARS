@@ -286,7 +286,10 @@ jobs:
       - tests
     # Mutation targets are backend assemblies: run once their build and regular
     # backend tests pass. Coverage aggregation and unrelated frontend/E2E jobs run
-    # independently, so they do not delay Stryker.
+    # independently, so they do not delay Stryker. This job covers PR and push to
+    # main; tag/release mutation runs in release-microservices.yml as a separate
+    # gated job. The runner script updates dotnet-stryker to the latest stable
+    # version before executing targets.
     if: >-
       needs.build.result == 'success' &&
       needs.tests.result == 'success'

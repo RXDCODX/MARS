@@ -7,6 +7,10 @@ name: Release Microservices Images
 # с ключами в docker-compose.yml, поэтому локальный стек и релизный registry
 # используют одну и ту же схему имён.
 #
+# Перед публикацией запускается отдельная release-джоба мутационного тестирования
+# (mutation-testing-release). Она гейтит publish: при провале образы не пушатся.
+# PR/main mutation остаётся в ci.yml (job mutation-testing).
+#
 # Триггер — появление тега. Ручной запуск (workflow_dispatch) нужен, чтобы
 # перевыпустить образы под тем же тегом без создания нового.
 on:
@@ -53,9 +57,132 @@ jobs:
             exit 1
           fi
 
+  mutation-testing-release:
+    name: mutation-testing-release
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    env:
+      STRYKER_MAX_PARALLEL: '4'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            Directory.Packages.props
+            .config/dotnet-tools.json
+
+      - name: Восстановить локальные инструменты
+        run: dotnet tool restore
+
+      - name: Определить базу для инкрементального прогона
+        id: diff-base
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          current_tag=""
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            current_tag="$REF_NAME"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$DISPATCH_TAG" ]]; then
+            current_tag="$DISPATCH_TAG"
+          fi
+
+          if [[ -n "$current_tag" ]]; then
+            previous_tag="$(git describe --tags --abbrev=0 "${current_tag}^" 2>/dev/null || true)"
+            if [[ -n "$previous_tag" ]]; then
+              echo "ref=$previous_tag" >> "$GITHUB_OUTPUT"
+              echo "mode=incremental-from-previous-tag" >> "$GITHUB_OUTPUT"
+              echo "base=$previous_tag" >> "$GITHUB_OUTPUT"
+              echo "Mutation baseline: previous tag $previous_tag"
+            else
+              echo "mode=full-no-previous-tag" >> "$GITHUB_OUTPUT"
+              echo "Mutation baseline: no previous tag found, running full mutation suite."
+            fi
+          else
+            previous_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+            if [[ -n "$previous_tag" ]]; then
+              echo "ref=$previous_tag" >> "$GITHUB_OUTPUT"
+              echo "mode=incremental-from-last-reachable-tag" >> "$GITHUB_OUTPUT"
+              echo "base=$previous_tag" >> "$GITHUB_OUTPUT"
+              echo "Mutation baseline: last reachable tag $previous_tag"
+            else
+              echo "mode=full-no-tag" >> "$GITHUB_OUTPUT"
+              echo "Mutation baseline: no reachable tag found, running full mutation suite."
+            fi
+          fi
+
+      # Release mutation gates image publication. The script updates dotnet-stryker
+      # to the latest stable version before running targets.
+      - name: Мутационное тестирование для релиза
+        env:
+          STRYKER_SINCE: ${{ steps.diff-base.outputs.ref }}
+          STRYKER_OUTPUT: ${{ runner.temp }}/stryker
+        run: bash .github/scripts/run-mutation-tests.sh
+
+      - name: Сохранить отчёты Stryker
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stryker-results
+          path: ${{ runner.temp }}/stryker
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Сформировать сводку мутационного тестирования
+        if: always()
+        shell: bash
+        env:
+          MUTATION_MODE: ${{ steps.diff-base.outputs.mode }}
+          MUTATION_BASE: ${{ steps.diff-base.outputs.base }}
+          STRYKER_OUTPUT: ${{ runner.temp }}/stryker
+        run: |
+          {
+            echo "## Mutation testing (release)"
+            echo ""
+            echo "- Mode: ${MUTATION_MODE:-unknown}"
+            if [[ -n "${MUTATION_BASE:-}" ]]; then
+              echo "- Baseline: ${MUTATION_BASE}"
+            else
+              echo "- Baseline: full run (no --since)"
+            fi
+            echo ""
+            if [[ -f "$STRYKER_OUTPUT/status.tsv" ]]; then
+              total=$(awk -F'\t' 'NR>1 {count++} END {print count+0}' "$STRYKER_OUTPUT/status.tsv")
+              ok=$(awk -F'\t' 'NR>1 && $3=="success" {count++} END {print count+0}' "$STRYKER_OUTPUT/status.tsv")
+              failed=$((total - ok))
+              echo "- Targets: ${total}"
+              echo "- Succeeded: ${ok}"
+              echo "- Failed: ${failed}"
+              echo ""
+              echo "| Target | Test project | Result | Exit code |"
+              echo "| --- | --- | --- | ---: |"
+              awk -F'\t' 'NR>1 {printf("| %s | %s | %s | %s |\n", $1, $2, $3, $4)}' "$STRYKER_OUTPUT/status.tsv"
+            else
+              echo "No mutation status file was found."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY" 
+
   publish:
     name: ${{ matrix.service }}
-    needs: guard
+    needs:
+      - guard
+      - mutation-testing-release
     runs-on: ubuntu-latest
     permissions:
       contents: read
