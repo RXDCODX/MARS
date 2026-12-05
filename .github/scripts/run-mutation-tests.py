@@ -80,6 +80,51 @@ def read_positive_int(name: str, default: int) -> int:
     return value
 
 
+def run_checked(command: list[str], *, cwd: Path, error_prefix: str) -> subprocess.CompletedProcess[str]:
+    completed = subprocess.run(
+        command,
+        cwd=cwd,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        details = (completed.stderr or completed.stdout).strip()
+        print(f"::error::{error_prefix}: {details}", file=sys.stderr, flush=True)
+        raise SystemExit(completed.returncode)
+    return completed
+
+
+def should_update_stryker_tool() -> bool:
+    raw = os.environ.get("STRYKER_UPDATE_TO_LATEST")
+    if raw is not None:
+        return raw.strip().lower() in {"1", "true", "yes"}
+    return os.environ.get("CI", "").strip().lower() == "true"
+
+
+def update_stryker_tool(workspace: Path) -> None:
+    print("Updating dotnet-stryker to the latest stable version...", flush=True)
+    run_checked(
+        ["dotnet", "tool", "update", "dotnet-stryker"],
+        cwd=workspace,
+        error_prefix="Could not update dotnet-stryker to the latest version",
+    )
+    version = run_checked(
+        ["dotnet", "stryker", "--version"],
+        cwd=workspace,
+        error_prefix="Could not resolve the installed dotnet-stryker version",
+    )
+    resolved = version.stdout.strip() or version.stderr.strip() or "unknown"
+    print(f"Using dotnet-stryker version: {resolved}", flush=True)
+
+
+def copy_updated_tool_manifest(workspace: Path, worktree: Path) -> None:
+    source = workspace / ".config" / "dotnet-tools.json"
+    destination = worktree / ".config" / "dotnet-tools.json"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(source.read_bytes())
+
+
 def create_worktree(workspace: Path, path: Path, commit: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -258,12 +303,24 @@ async def main() -> int:
         flush=True,
     )
 
+    update_latest = should_update_stryker_tool()
+    if update_latest:
+        update_stryker_tool(workspace)
+    else:
+        print(
+            "Using pinned dotnet-stryker from .config/dotnet-tools.json "
+            "(set STRYKER_UPDATE_TO_LATEST=true to force latest).",
+            flush=True,
+        )
+
     try:
         # A worker owns its worktree for its whole lifetime. This isolates bin/obj
-        # for targets that reuse MARS.Shared.Tests, while avoiding 28 full copies.
+        # for targets that reuse MARS.Shared.Tests, while avoiding full copies.
         for index in range(max_parallel):
             worktree = worktree_root / f"worker-{index + 1}"
             create_worktree(workspace, worktree, commit)
+            if update_latest:
+                copy_updated_tool_manifest(workspace, worktree)
             worktrees.append(worktree)
             print(f"Created isolated worktree: {worktree}", flush=True)
 
