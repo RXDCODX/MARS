@@ -120,7 +120,7 @@ describe("useAsyncResource", () => {
       resolve: (value: string) => void;
     }> = [];
 
-    const fetcher = vi.fn((_signal: AbortSignal) => {
+    const fetcher = vi.fn(() => {
       let resolveFn!: (value: string) => void;
       const promise = new Promise<string>((resolve) => {
         resolveFn = resolve;
@@ -130,7 +130,7 @@ describe("useAsyncResource", () => {
     });
 
     const { result, rerender } = renderHook(
-      ({ dep }: { dep: number }) => useAsyncResource(() => fetcher(new AbortController().signal), [dep]),
+      ({ dep }: { dep: number }) => useAsyncResource(() => fetcher(), [dep]),
       { initialProps: { dep: 1 } }
     );
 

@@ -26,7 +26,7 @@ describe("DataTable", () => {
       />
     );
 
-    expect(container.querySelectorAll("thead th")).toHaveLength(2);
+    expect(container.querySelectorAll(":scope thead th")).toHaveLength(2);
     expect(screen.getByText("Имя")).toBeTruthy();
     expect(screen.getByText("Альфа")).toBeTruthy();
     expect(screen.getByText("42")).toBeTruthy();

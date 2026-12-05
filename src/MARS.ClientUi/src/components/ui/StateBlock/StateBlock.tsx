@@ -1,4 +1,8 @@
-import type { EmptyProps as AntEmptyProps, ResultProps as AntResultProps, SpinProps as AntSpinProps } from "antd";
+import type {
+  EmptyProps as AntEmptyProps,
+  ResultProps as AntResultProps,
+  SpinProps as AntSpinProps,
+} from "antd";
 import { Empty as AntEmpty, Result as AntResult, Spin as AntSpin } from "antd";
 import type { ReactElement, ReactNode } from "react";
 
@@ -60,9 +64,7 @@ function StateBlockBase({ children, className }: StateBlockProps) {
   return <div className={className}>{children}</div>;
 }
 
-type StateBlockComponent = ((
-  props: StateBlockProps
-) => ReactElement | null) & {
+type StateBlockComponent = ((props: StateBlockProps) => ReactElement | null) & {
   Loading: typeof Loading;
   Empty: typeof EmptyState;
   Error: typeof ErrorState;
@@ -74,5 +76,9 @@ StateBlock.Loading = Loading;
 StateBlock.Empty = EmptyState;
 StateBlock.Error = ErrorState;
 
-export { Loading as StateBlockLoading, EmptyState as StateBlockEmpty, ErrorState as StateBlockError };
+export {
+  Loading as StateBlockLoading,
+  EmptyState as StateBlockEmpty,
+  ErrorState as StateBlockError,
+};
 export default StateBlock;

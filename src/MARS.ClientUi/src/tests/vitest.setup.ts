@@ -1,6 +1,5 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
-
 import { vi } from "vitest";
 
 /**
@@ -21,6 +20,16 @@ import { vi } from "vitest";
  */
 afterEach(() => {
   cleanup();
+});
+
+/**
+ * Ответ на любой вызов сгенерированного клиента.
+ *
+ * Конверт повторяет боевой: компоненты читают `response.data.data`, поэтому
+ * пустой массив должен лежать именно там.
+ */
+const emptyResult = async () => ({
+  data: { success: true, result: [], data: [] },
 });
 
 /**
@@ -52,19 +61,9 @@ afterEach(() => {
 vi.mock("@/shared/api", async importOriginal => {
   const actual = await importOriginal<typeof import("@/shared/api")>();
 
-  /**
-   * Ответ на любой вызов сгенерированного клиента.
-   *
-   * Конверт повторяет боевой: компоненты читают `response.data.data`, поэтому
-   * пустой массив должен лежать именно там.
-   */
-  const emptyResult = async (_: unknown) => ({
-    data: { success: true, result: [], data: [] },
-  });
-
   return {
     ...actual,
-    SoundRequest: new Proxy(function () {}, {
+    SoundRequest: new Proxy(() => {}, {
       get: () => emptyResult,
     }) as unknown as typeof actual.SoundRequest,
   };

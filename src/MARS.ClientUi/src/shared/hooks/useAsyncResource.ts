@@ -18,7 +18,7 @@ export interface UseAsyncResourceResult<T> {
  */
 export const useAsyncResource = <T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
-  deps: any[] = []
+  deps: unknown[] = []
 ): UseAsyncResourceResult<T> => {
   const [data, setData] = useState<T | undefined>(undefined);
   const [loading, setLoading] = useState<boolean>(true);

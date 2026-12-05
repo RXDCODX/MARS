@@ -1,7 +1,7 @@
 import { Tag } from "antd";
+import { memo } from "react";
 
 import { ApiMediaInfo, MediaType } from "@/shared/api";
-import { memo } from "react";
 
 import {
   formatMediaDuration,
@@ -30,7 +30,10 @@ export const MediaInfoPreviewCard: React.FC<MediaInfoPreviewCardProps> = ({
           : "unsupported";
 
   return (
-    <section className="preview-card card-shell" aria-label="Предпросмотр медиа">
+    <section
+      className="preview-card card-shell"
+      aria-label="Предпросмотр медиа"
+    >
       <div className="preview-card-header">
         <div>
           <p className="eyebrow">Сам алерт</p>
@@ -67,11 +70,19 @@ export const MediaInfoPreviewCard: React.FC<MediaInfoPreviewCardProps> = ({
         )}
 
         {previewKind === "audio" && (
-          <audio className="preview-media preview-audio" controls src={fileUrl} />
+          <audio
+            className="preview-media preview-audio"
+            controls
+            src={fileUrl}
+          />
         )}
 
         {previewKind === "video" && (
-          <video className="preview-media preview-video" controls src={fileUrl} />
+          <video
+            className="preview-media preview-video"
+            controls
+            src={fileUrl}
+          />
         )}
 
         {previewKind === "unsupported" && (
