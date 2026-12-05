@@ -394,7 +394,7 @@ public sealed class AlertService(
             return false;
         }
 
-        resolvedPath = relative;
+        resolvedPath = normalized;
         return true;
     }
 

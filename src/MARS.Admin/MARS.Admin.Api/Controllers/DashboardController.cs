@@ -41,7 +41,7 @@ public class DashboardController(
             && cached is not null
         )
         {
-            return Ok(OperationResult<DashboardOverviewResponse>.Ok("Обзор получен", cached));
+            return Ok(AdminOperationResult<DashboardOverviewResponse>.Ok("Обзор получен", cached));
         }
 
         var response = new DashboardOverviewResponse();
