@@ -261,14 +261,23 @@ public class DashboardController(
                 response.ByPlatform[group.Key] = group.Count();
             }
 
-            var start = DateTime.UtcNow.AddHours(-Math.Clamp(hours, 1, 168));
-            for (var bucket = 0; bucket < Math.Clamp(hours, 1, 168); bucket++)
+            var clampedHours = Math.Clamp(hours, 1, 168);
+            var start = DateTime.UtcNow.AddHours(-clampedHours);
+            var bucketCounts = new int[clampedHours];
+            foreach (var item in logs)
+            {
+                var bucketIndex = (int)(item.Timestamp - start).TotalHours;
+                if (bucketIndex >= 0 && bucketIndex < clampedHours)
+                {
+                    bucketCounts[bucketIndex]++;
+                }
+            }
+
+            for (var bucket = 0; bucket < clampedHours; bucket++)
             {
                 var from = start.AddHours(bucket);
-                var to = from.AddHours(1);
-                var count = logs.Count(item => item.Timestamp >= from && item.Timestamp < to);
                 response.Timeline.Add(
-                    new DashboardActivityTimelinePoint { TimestampUtc = from, Count = count }
+                    new DashboardActivityTimelinePoint { TimestampUtc = from, Count = bucketCounts[bucket] }
                 );
             }
 
