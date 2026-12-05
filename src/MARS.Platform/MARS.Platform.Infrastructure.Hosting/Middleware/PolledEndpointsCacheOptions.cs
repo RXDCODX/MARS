@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Platform.Infrastructure.Hosting.Middleware;
+
 public sealed class PolledEndpointsCacheOptions
 {
     public TimeSpan Ttl { get; set; } = TimeSpan.FromSeconds(2.5);
