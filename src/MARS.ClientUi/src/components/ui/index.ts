@@ -19,5 +19,7 @@ export { Navbar, NavTabs, NavLinks } from "./Nav";
 export { default as InputGroup } from "./InputGroup";
 export { default as ButtonGroup } from "./ButtonGroup";
 export { default as Stack } from "./Stack";
+export { default as StateBlock } from "./StateBlock";
+export { default as DataTable } from "./DataTable";
 
 export { default as ThemeProvider } from "./theme/ThemeProvider";

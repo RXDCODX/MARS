@@ -95,6 +95,7 @@ const OverlayTestPanel = lazy(overlayTestPanelLoader);
 // Регистрируем админ компоненты для фоновой загрузки
 registerPrefetchComponents([
   serverViewerLoader,
+  dashboardPageLoader,
   twitchRewardsPageLoader,
   autoMessagesPageLoader,
   telegramDiscordBridgePageLoader,
@@ -108,6 +109,7 @@ registerPrefetchComponents([
   twitchUserEditPageLoader,
   wTelegramPageLoader,
   twitchAuthPageLoader,
+  twitchAuthCallbackPageLoader,
   overlayTestPanelLoader,
 ]);
 

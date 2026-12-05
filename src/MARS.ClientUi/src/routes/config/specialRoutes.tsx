@@ -1,10 +1,22 @@
 import { lazy, Suspense } from "react";
 
-import ScoreboardAdminPanel from "@/overlays/Scoreboard/AdminPanel/AdminPanel";
 import { OBSLazyLoader } from "@/components/LazyLoader";
-import TelegramClipboardCopyPage from "@/pages/TelegramClipboardCopyPage";
+import { Spinner } from "@/components/ui";
 
+import { registerPrefetchComponents } from "../utils/prefetchRoutes";
 import { RouteConfig } from "./RouteConfig";
+
+const telegramClipboardCopyPageLoader = () =>
+  import("@/pages/TelegramClipboardCopyPage").then(m => ({
+    default: m.default,
+  }));
+const TelegramClipboardCopyPage = lazy(telegramClipboardCopyPageLoader);
+
+const scoreboardAdminPanelLoader = () =>
+  import("@/overlays/Scoreboard/AdminPanel/AdminPanel").then(m => ({
+    default: m.default,
+  }));
+const ScoreboardAdminPanel = lazy(scoreboardAdminPanelLoader);
 
 const adhdAdminPanelLoader = () =>
   import("@/overlays/ADHDLayout").then(m => ({
@@ -12,19 +24,33 @@ const adhdAdminPanelLoader = () =>
   }));
 const ADHDAdminPanel = lazy(adhdAdminPanelLoader);
 
+registerPrefetchComponents([
+  telegramClipboardCopyPageLoader,
+  scoreboardAdminPanelLoader,
+  adhdAdminPanelLoader,
+]);
+
 // Массив специальных маршрутов
 export const specialRoutes: RouteConfig[] = [
   {
     path: "/telegram-copy",
     name: "Telegram copy",
     type: "special",
-    element: <TelegramClipboardCopyPage />,
+    element: (
+      <Suspense fallback={<Spinner />}>
+        <TelegramClipboardCopyPage />
+      </Suspense>
+    ),
   },
   {
     path: "/scoreboard-admin",
     name: "Админ панель скорборда",
     type: "special",
-    element: <ScoreboardAdminPanel />,
+    element: (
+      <Suspense fallback={<OBSLazyLoader />}>
+        <ScoreboardAdminPanel />
+      </Suspense>
+    ),
   },
   {
     path: "/adhd-admin",
