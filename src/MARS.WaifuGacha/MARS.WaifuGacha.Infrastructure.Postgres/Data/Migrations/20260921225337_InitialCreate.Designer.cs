@@ -359,7 +359,7 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Data.Migrations
                     b.ToTable("RollCooldowns", "waifu");
                 });
 
-            modelBuilder.Entity("MARS.WaifuGacha.Domain.Entities.RootState", b =>
+            modelBuilder.Entity("MARS.WaifuGacha.Domain.Entities.WaifuGachaRootState", b =>
                 {
                     b.Property<string>("Name")
                         .HasColumnType("text");
@@ -378,7 +378,7 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Data.Migrations
 
                     b.HasKey("Name");
 
-                    b.ToTable("RootState", "waifu");
+                    b.ToTable("WaifuGachaRootState", "waifu");
                 });
 
             modelBuilder.Entity("MARS.WaifuGacha.Domain.Entities.UserFumoCollection", b =>

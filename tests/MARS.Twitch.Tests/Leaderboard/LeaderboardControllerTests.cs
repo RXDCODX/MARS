@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Moq;
-using TwitchUserEntity = MARS.Twitch.Domain.Entities.TwitchUser;
+using TwitchUser = MARS.Twitch.Domain.Entities.TwitchUserEntity;
 
 namespace MARS.Twitch.Tests.Leaderboard;
 
@@ -72,7 +72,7 @@ public class LeaderboardControllerTests
     }
 
     /// <summary>
-    /// Имя пользователя может отсутствовать: внешний ключ на TwitchUser
+    /// Имя пользователя может отсутствовать: внешний ключ на TwitchUserEntity
     /// необязателен, и клиент должен получить id, а не исключение.
     /// </summary>
     [Fact]

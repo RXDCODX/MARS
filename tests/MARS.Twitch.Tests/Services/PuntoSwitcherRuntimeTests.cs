@@ -105,15 +105,15 @@ public class PuntoSwitcherRuntimeTests
     private async Task SeedFilterAsync(string value)
     {
         await using var db = await _factory.CreateDbContextAsync(Token);
-        db.RootState.RemoveRange(
-            db.RootState.Where(r => r.Name == RootStateKeys.PuntoSwitcherFilterEnabled)
+        db.TwitchRootState.RemoveRange(
+            db.TwitchRootState.Where(r => r.Name == TwitchRootStateKeys.PuntoSwitcherFilterEnabled)
         );
         await db.SaveChangesAsync(Token);
 
-        db.RootState.Add(
-            new RootState
+        db.TwitchRootState.Add(
+            new TwitchRootState
             {
-                Name = RootStateKeys.PuntoSwitcherFilterEnabled,
+                Name = TwitchRootStateKeys.PuntoSwitcherFilterEnabled,
                 Value = value,
                 TypeDescription = "bool",
             }

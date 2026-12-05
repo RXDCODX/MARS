@@ -502,9 +502,9 @@ public sealed class TelegramBotSession(
                 cancellationToken
             );
             var row = await context
-                .RootState.AsNoTracking()
+                .TelegramRootState.AsNoTracking()
                 .FirstOrDefaultAsync(
-                    r => r.Name == RootStateKeys.WTelegramBotUpdatesState,
+                    r => r.Name == TelegramRootStateKeys.WTelegramBotUpdatesState,
                     cancellationToken
                 );
 
@@ -612,17 +612,17 @@ public sealed class TelegramBotSession(
             await using var context = await _dbContextFactory.CreateDbContextAsync(
                 cancellationToken
             );
-            var row = await context.RootState.FirstOrDefaultAsync(
-                r => r.Name == RootStateKeys.WTelegramBotUpdatesState,
+            var row = await context.TelegramRootState.FirstOrDefaultAsync(
+                r => r.Name == TelegramRootStateKeys.WTelegramBotUpdatesState,
                 cancellationToken
             );
 
             if (row is null)
             {
-                context.RootState.Add(
-                    new RootState
+                context.TelegramRootState.Add(
+                    new TelegramRootState
                     {
-                        Name = RootStateKeys.WTelegramBotUpdatesState,
+                        Name = TelegramRootStateKeys.WTelegramBotUpdatesState,
                         Value = json,
                         Description = "Состояние потока обновлений MTProto бота (pts/qts/seq).",
                         TypeDescription = "JSON Dictionary<long, MBoxState>",

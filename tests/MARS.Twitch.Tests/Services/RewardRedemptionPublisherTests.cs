@@ -108,7 +108,7 @@ public class RewardRedemptionPublisherTests
         );
         var mediaInfoId = Guid.NewGuid();
         context.TwitchUsers.Add(
-            new TwitchUser
+            new TwitchUserEntity
             {
                 TwitchId = "123456789",
                 UserLogin = "pyro",

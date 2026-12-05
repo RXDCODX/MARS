@@ -387,7 +387,7 @@ public class FollowerDbServiceTests
             TestContext.Current.CancellationToken
         );
         context.TwitchUsers.Add(
-            new TwitchUser
+            new TwitchUserEntity
             {
                 TwitchId = userId,
                 UserLogin = "login",
@@ -400,10 +400,10 @@ public class FollowerDbServiceTests
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private static FollowerInfo Follower(string userId, TwitchUser? user = null) =>
+    private static FollowerInfo Follower(string userId, TwitchUserEntity? user = null) =>
         new() { UserId = userId, TwitchUser = user };
 
-    private static TwitchUser TwitchUserOf(string twitchId, string login) =>
+    private static TwitchUserEntity TwitchUserOf(string twitchId, string login) =>
         new()
         {
             TwitchId = twitchId,

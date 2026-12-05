@@ -41,7 +41,7 @@ public class SwaggerDocumentTests
         var document = GenerateV1Document();
 
         Assert.NotNull(document.Components?.Schemas);
-        Assert.Contains("OperationResult", document.Components!.Schemas!.Keys);
+        Assert.Contains("DiscordOperationResult", document.Components!.Schemas!.Keys);
         Assert.DoesNotContain(
             "MARS_Shared_Kernel_OperationResult",
             document.Components.Schemas.Keys

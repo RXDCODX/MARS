@@ -201,7 +201,7 @@ public class TwitchUserInfoServiceTests
             new()
             {
                 UserId = "1",
-                TwitchUser = new TwitchUser
+                TwitchUser = new TwitchUserEntity
                 {
                     TwitchId = "1",
                     UserLogin = "без аватара",
@@ -212,7 +212,7 @@ public class TwitchUserInfoServiceTests
             new()
             {
                 UserId = "2",
-                TwitchUser = new TwitchUser
+                TwitchUser = new TwitchUserEntity
                 {
                     TwitchId = "2",
                     UserLogin = "с аватаром",

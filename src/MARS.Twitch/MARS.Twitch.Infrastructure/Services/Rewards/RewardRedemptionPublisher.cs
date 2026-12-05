@@ -165,7 +165,7 @@ public class RewardRedemptionPublisher(
             }
         }
 
-        MARS.Twitch.Domain.Entities.TwitchUser? user = null;
+        MARS.Twitch.Domain.Entities.TwitchUserEntity? user = null;
 
         try
         {
@@ -201,11 +201,11 @@ public class RewardRedemptionPublisher(
     }
 
     /// <summary>
-    /// Сущность <c>MARS.Twitch.Domain.Entities.TwitchUser</c> и контрактный
+    /// Сущность <c>MARS.Twitch.Domain.Entities.TwitchUserEntity</c> и контрактный
     /// <see cref="SevenTV.Types.Rest.TwitchUser"/> в MARS.Shared — разные типы, поэтому конвертируем явно.
     /// </summary>
     private static SharedTwitchUser? ToSharedUser(
-        MARS.Twitch.Domain.Entities.TwitchUser? entity,
+        MARS.Twitch.Domain.Entities.TwitchUserEntity? entity,
         ChannelPointsCustomRewardRedemptionArgs args
     )
     {

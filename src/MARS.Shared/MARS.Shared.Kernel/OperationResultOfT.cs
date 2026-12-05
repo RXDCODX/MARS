@@ -2,7 +2,6 @@ using System.Net;
 
 namespace MARS.Shared.Kernel;
 
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Api.Contracts.OperationResult`1"/>.
 public class OperationResult<T>
 {
     public bool Success { get; set; }

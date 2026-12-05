@@ -1,8 +1,7 @@
 using System.Text.Json;
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
-using AdhdContractConfig = MARS.Shared.Contracts.Models.AdhdLayoutConfigDto;
-using AdhdModuleConfig = MARS.Modules.Alerts.Application.Adhd.Models.AdhdLayoutConfigDto;
+using AdhdConfig = MARS.Shared.Contracts.Models.AdhdLayoutConfigDto;
 
 namespace MARS.Alerts.Presentation.Overlay.Hubs;
 
@@ -27,10 +26,10 @@ internal static class AdhdConfigPayload
     /// <summary>
     /// Собирает событие с раскладкой.
     /// </summary>
-    public static AdhdConfigEvent ToEvent(AdhdModuleConfig config) =>
+    public static AdhdConfigEvent ToEvent(AdhdConfig config) =>
         new()
         {
-            Config = new AdhdContractConfig
+            Config = new AdhdConfig
             {
                 ShowRainEffect = config.ShowRainEffect,
                 ShowDVDLogos = config.ShowDVDLogos,

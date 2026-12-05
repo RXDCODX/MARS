@@ -1,12 +1,11 @@
 namespace MARS.WaifuGacha.Domain.Entities;
 
 /// <summary>
-/// Ключи <c>waifu.RootState</c> — конфигурация, которой владеет MARS.WaifuGacha.
+/// Ключи <c>waifu.WaifuGachaRootState</c> — конфигурация, которой владеет MARS.WaifuGacha.
 /// Раньше эти ключи заводил только MARS.Admin в своей схеме <c>admin</c>, поэтому
 /// WaifuGacha их никогда не видел и всегда возвращал зашитые 20 минут.
 /// </summary>
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Domain.Entities.RootStateKeys"/>.
-public static class RootStateKeys
+public static class WaifuGachaRootStateKeys
 {
     public const string WaifuRollCooldownMinutes = "WaifuRollCooldownMinutes";
     public const string FumoRollCooldownMinutes = "FumoRollCooldownMinutes";

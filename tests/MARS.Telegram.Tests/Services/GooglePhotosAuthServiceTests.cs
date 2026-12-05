@@ -36,7 +36,7 @@ public class GooglePhotosAuthServiceTests
         Assert.Contains("state=", url);
         Assert.Contains("client_id=test-client", url);
         var state = url.Split("state=")[1].Split('&')[0];
-        Assert.Equal(state, await ReadAsync(RootStateKeys.GooglePhotosOAuthState));
+        Assert.Equal(state, await ReadAsync(TelegramRootStateKeys.GooglePhotosOAuthState));
     }
 
     /// <summary>
@@ -52,8 +52,8 @@ public class GooglePhotosAuthServiceTests
 
         Assert.NotNull(tokens);
         Assert.Equal("access-1", tokens!.AccessToken);
-        Assert.Equal("access-1", await ReadAsync(RootStateKeys.GooglePhotosAccessToken));
-        Assert.Equal("refresh-1", await ReadAsync(RootStateKeys.GooglePhotosRefreshToken));
+        Assert.Equal("access-1", await ReadAsync(TelegramRootStateKeys.GooglePhotosAccessToken));
+        Assert.Equal("refresh-1", await ReadAsync(TelegramRootStateKeys.GooglePhotosRefreshToken));
     }
 
     /// <summary>
@@ -85,9 +85,9 @@ public class GooglePhotosAuthServiceTests
     [Fact]
     public async Task FreshTokenIsUsedAsIs()
     {
-        await WriteAsync(RootStateKeys.GooglePhotosAccessToken, "access-1");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosAccessToken, "access-1");
         await WriteAsync(
-            RootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
+            TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             DateTime.UtcNow.AddHours(1).ToString("O")
         );
 
@@ -104,12 +104,12 @@ public class GooglePhotosAuthServiceTests
     [Fact]
     public async Task ExpiredTokenIsRefreshed()
     {
-        await WriteAsync(RootStateKeys.GooglePhotosAccessToken, "access-old");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosAccessToken, "access-old");
         await WriteAsync(
-            RootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
+            TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             DateTime.UtcNow.AddHours(-1).ToString("O")
         );
-        await WriteAsync(RootStateKeys.GooglePhotosRefreshToken, "refresh-1");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosRefreshToken, "refresh-1");
 
         var service = Create();
 
@@ -122,16 +122,16 @@ public class GooglePhotosAuthServiceTests
     [Fact]
     public async Task RefreshedTokenIsStored()
     {
-        await WriteAsync(RootStateKeys.GooglePhotosAccessToken, "access-old");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosAccessToken, "access-old");
         await WriteAsync(
-            RootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
+            TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             DateTime.UtcNow.AddHours(-1).ToString("O")
         );
-        await WriteAsync(RootStateKeys.GooglePhotosRefreshToken, "refresh-1");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosRefreshToken, "refresh-1");
 
         await Create().GetValidAccessTokenAsync(Token);
 
-        Assert.Equal("access-1", await ReadAsync(RootStateKeys.GooglePhotosAccessToken));
+        Assert.Equal("access-1", await ReadAsync(TelegramRootStateKeys.GooglePhotosAccessToken));
     }
 
     /// <summary>
@@ -140,9 +140,9 @@ public class GooglePhotosAuthServiceTests
     [Fact]
     public async Task WithoutRefreshTokenServiceIsNotAuthorized()
     {
-        await WriteAsync(RootStateKeys.GooglePhotosAccessToken, "access-old");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosAccessToken, "access-old");
         await WriteAsync(
-            RootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
+            TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             DateTime.UtcNow.AddHours(-1).ToString("O")
         );
 
@@ -160,12 +160,12 @@ public class GooglePhotosAuthServiceTests
     [Fact]
     public async Task FailedRefreshLeavesServiceUnauthorized()
     {
-        await WriteAsync(RootStateKeys.GooglePhotosAccessToken, "access-old");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosAccessToken, "access-old");
         await WriteAsync(
-            RootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
+            TelegramRootStateKeys.GooglePhotosAccessTokenExpiresAtUtc,
             DateTime.UtcNow.AddHours(-1).ToString("O")
         );
-        await WriteAsync(RootStateKeys.GooglePhotosRefreshToken, "refresh-1");
+        await WriteAsync(TelegramRootStateKeys.GooglePhotosRefreshToken, "refresh-1");
 
         var service = Create(status: HttpStatusCode.BadRequest);
 
@@ -206,10 +206,10 @@ public class GooglePhotosAuthServiceTests
     private async Task WriteAsync(string key, string value)
     {
         await using var db = await _factory.CreateDbContextAsync(Token);
-        var state = await db.RootState.FindAsync([key], Token);
+        var state = await db.TelegramRootState.FindAsync([key], Token);
         if (state is null)
         {
-            db.RootState.Add(new RootState { Name = key, Value = value });
+            db.TelegramRootState.Add(new TelegramRootState { Name = key, Value = value });
         }
         else
         {
@@ -222,7 +222,7 @@ public class GooglePhotosAuthServiceTests
     private async Task<string> ReadAsync(string key)
     {
         await using var db = await _factory.CreateDbContextAsync(Token);
-        var state = await db.RootState.FindAsync([key], Token);
+        var state = await db.TelegramRootState.FindAsync([key], Token);
 
         return state?.Value ?? string.Empty;
     }

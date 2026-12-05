@@ -31,7 +31,7 @@ public sealed class TwitchUsersControllerTests : IDisposable
             db.Database.ExecuteSqlRaw("TRUNCATE TABLE twitch.\"TwitchUsers\" CASCADE");
 
             db.TwitchUsers.Add(
-                new MARS.Twitch.Domain.Entities.TwitchUser
+                new MARS.Twitch.Domain.Entities.TwitchUserEntity
                 {
                     TwitchId = TwitchConstants.ChannelId,
                     UserLogin = "rxdcodx",
@@ -43,7 +43,7 @@ public sealed class TwitchUsersControllerTests : IDisposable
                 }
             );
             db.TwitchUsers.Add(
-                new MARS.Twitch.Domain.Entities.TwitchUser
+                new MARS.Twitch.Domain.Entities.TwitchUserEntity
                 {
                     TwitchId = "123456789",
                     UserLogin = "viewer",

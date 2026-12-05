@@ -31,15 +31,15 @@ public class TwitchBlackListServiceTests : IDisposable
         _ensure
             .Setup(instance =>
                 instance.EnsureUserExistsAsync(
-                    It.IsAny<MARS.Twitch.Domain.Entities.TwitchUser?>(),
+                    It.IsAny<MARS.Twitch.Domain.Entities.TwitchUserEntity?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns<MARS.Twitch.Domain.Entities.TwitchUser?, CancellationToken>(
+            .Returns<MARS.Twitch.Domain.Entities.TwitchUserEntity?, CancellationToken>(
                 (user, _) =>
                     Task.FromResult(
                         user
-                            ?? new MARS.Twitch.Domain.Entities.TwitchUser
+                            ?? new MARS.Twitch.Domain.Entities.TwitchUserEntity
                             {
                                 TwitchId = "123456789",
                                 UserLogin = "login",
@@ -54,7 +54,7 @@ public class TwitchBlackListServiceTests : IDisposable
             .Returns<string, CancellationToken>(
                 (id, _) =>
                     Task.FromResult(
-                        new MARS.Twitch.Domain.Entities.TwitchUser
+                        new MARS.Twitch.Domain.Entities.TwitchUserEntity
                         {
                             TwitchId = id,
                             UserLogin = "login",
@@ -169,7 +169,7 @@ public class TwitchBlackListServiceTests : IDisposable
             TestContext.Current.CancellationToken
         );
         db.TwitchUsers.Add(
-            new MARS.Twitch.Domain.Entities.TwitchUser
+            new MARS.Twitch.Domain.Entities.TwitchUserEntity
             {
                 TwitchId = twitchId,
                 UserLogin = "login",

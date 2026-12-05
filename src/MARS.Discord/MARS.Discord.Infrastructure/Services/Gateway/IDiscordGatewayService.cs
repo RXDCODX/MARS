@@ -23,13 +23,13 @@ public interface IDiscordGatewayService
     );
 
     Task<DiscordClient?> EnsureConnectedAsync(CancellationToken cancellationToken = default);
-    Task<OperationResult> SendMessageAsync(
+    Task<DiscordOperationResult> SendMessageAsync(
         ulong channelId,
         string message,
         CancellationToken cancellationToken = default
     );
 
-    Task<OperationResult> SendFileAsync(
+    Task<DiscordOperationResult> SendFileAsync(
         ulong channelId,
         Stream stream,
         string fileName,

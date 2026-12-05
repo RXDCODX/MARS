@@ -245,7 +245,7 @@ public class HelloVideoWorkerTests : IDisposable
                 TwitchId = "123456789",
                 MediaInfoId = Guid.NewGuid(),
                 LastTimeNotif = DateTime.Now.AddMonths(-monthsAgo),
-                TwitchUser = new TwitchUser
+                TwitchUser = new TwitchUserEntity
                 {
                     TwitchId = "123456789",
                     UserLogin = "pyro",

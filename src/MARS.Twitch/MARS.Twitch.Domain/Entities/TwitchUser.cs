@@ -10,10 +10,9 @@ using User = TwitchLib.Api.Helix.Models.Users.GetUsers.User;
 
 namespace MARS.Twitch.Domain.Entities;
 
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Shared.Kernel.TwitchUser"/>.
 [Table("TwitchUsers")]
 [DebuggerDisplay("{DisplayName} ({UserLogin}) - ID: {TwitchId}")]
-public class TwitchUser
+public class TwitchUserEntity
 {
     [Key]
     [Required]
@@ -74,7 +73,7 @@ public class TwitchUser
 
     public override bool Equals(object? obj)
     {
-        return obj is TwitchUser other && TwitchId == other.TwitchId;
+        return obj is TwitchUserEntity other && TwitchId == other.TwitchId;
     }
 
     public override int GetHashCode()
@@ -89,15 +88,15 @@ public class TwitchUser
 
     #region Static Factory Methods
 
-    public static TwitchUser? FromChatMessage(ChatMessage? chatMessage)
+    public static TwitchUserEntity? FromChatMessage(ChatMessage? chatMessage)
     {
-        TwitchUser? result = null;
+        TwitchUserEntity? result = null;
 
         if (chatMessage != null && !string.IsNullOrWhiteSpace(chatMessage.UserId))
         {
             if (IsValidTwitchId(chatMessage.UserId))
             {
-                result = new TwitchUser
+                result = new TwitchUserEntity
                 {
                     TwitchId = chatMessage.UserId,
                     UserLogin = chatMessage.Username,
@@ -114,23 +113,23 @@ public class TwitchUser
         return result;
     }
 
-    public static TwitchUser? FromOnMessageReceivedArgs(OnMessageReceivedArgs? args)
+    public static TwitchUserEntity? FromOnMessageReceivedArgs(OnMessageReceivedArgs? args)
     {
         return args?.ChatMessage != null ? FromChatMessage(args.ChatMessage) : null;
     }
 
-    public static TwitchUser? FromChannelPointsCustomRewardRedemptionArgs(
+    public static TwitchUserEntity? FromChannelPointsCustomRewardRedemptionArgs(
         ChannelPointsCustomRewardRedemptionArgs? args
     )
     {
-        TwitchUser? result = null;
+        TwitchUserEntity? result = null;
 
         if (args?.Payload?.Event != null)
         {
             var evt = args.Payload.Event;
             if (!string.IsNullOrWhiteSpace(evt.UserId) && IsValidTwitchId(evt.UserId))
             {
-                result = new TwitchUser
+                result = new TwitchUserEntity
                 {
                     TwitchId = evt.UserId,
                     UserLogin = evt.UserLogin,
@@ -146,9 +145,9 @@ public class TwitchUser
         return result;
     }
 
-    public static TwitchUser? FromUser(User user)
+    public static TwitchUserEntity? FromUser(User user)
     {
-        return new TwitchUser
+        return new TwitchUserEntity
         {
             TwitchId = user.Id,
             UserLogin = user.Login ?? $"user_{user.Id}",
@@ -161,9 +160,9 @@ public class TwitchUser
         };
     }
 
-    public static TwitchUser FromModerator(Moderator mod)
+    public static TwitchUserEntity FromModerator(Moderator mod)
     {
-        return new TwitchUser
+        return new TwitchUserEntity
         {
             TwitchId = mod.UserId,
             UserLogin = mod.UserLogin,
@@ -174,9 +173,9 @@ public class TwitchUser
         };
     }
 
-    public static TwitchUser? FromVip(ChannelVIPsResponseModel vip)
+    public static TwitchUserEntity? FromVip(ChannelVIPsResponseModel vip)
     {
-        return new TwitchUser
+        return new TwitchUserEntity
         {
             DisplayName = vip.UserName,
             TwitchId = vip.UserId,
@@ -187,9 +186,9 @@ public class TwitchUser
         };
     }
 
-    public static TwitchUser? FromApiUser(User apiuser)
+    public static TwitchUserEntity? FromApiUser(User apiuser)
     {
-        return new TwitchUser()
+        return new TwitchUserEntity()
         {
             DisplayName = apiuser.DisplayName,
             TwitchId = apiuser.Id,

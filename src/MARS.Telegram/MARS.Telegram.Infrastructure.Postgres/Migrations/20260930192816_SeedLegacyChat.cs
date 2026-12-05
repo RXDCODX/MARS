@@ -28,9 +28,9 @@ namespace MARS.Telegram.Infrastructure.Postgres.Migrations;
 public partial class SeedLegacyChat : Migration
 {
     /// <summary>
-    /// Ключи <c>RootState</c>, которые читает сервис Telegram: настройки
+    /// Ключи <c>TelegramRootState</c>, которые читает сервис Telegram: настройки
     /// Google Photos и прокси WTelegram. Остальные живут в своих сервисах,
-    /// а полная копия остаётся в <c>admin.RootState</c> для интерфейса.
+    /// а полная копия остаётся в <c>admin.TelegramRootState</c> для интерфейса.
     /// </summary>
     private const string ChatRootStateFilter =
         "\"Name\" IN ('GooglePhotosAccessToken', 'GooglePhotosAccessTokenExpiresAtUtc',"
@@ -151,9 +151,9 @@ public partial class SeedLegacyChat : Migration
                         )
                     ),
                     new LegacyDataSeed.TableCopy(
-                        StagingTable: "RootState",
+                        StagingTable: "TelegramRootState",
                         TargetSchema: "chat",
-                        TargetTable: "RootState",
+                        TargetTable: "TelegramRootState",
                         Columns: LegacyDataSeed.Columns(
                             "Name",
                             "Value",

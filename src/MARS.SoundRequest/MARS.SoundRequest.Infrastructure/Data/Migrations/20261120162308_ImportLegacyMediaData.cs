@@ -2627,20 +2627,20 @@ public partial class ImportLegacyMediaData : Migration
             ON CONFLICT DO NOTHING;
 
 
-            INSERT INTO media."RootState" ("Name","Value","Description","TypeDescription")
+            INSERT INTO media."SoundRequestRootState" ("Name","Value","Description","TypeDescription")
             VALUES ('SoundRequestProvider','YouTube','Активный провайдер SoundRequest (YouTube/Spotify)','enum: SoundRequestProvider'),
-            ('SoundRequestSpotifyAccessToken','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyAccessTokenExpiresAtUtc','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyAvatarUrl','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyClientId','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyClientSecret','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyDeviceId','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyDisplayName','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyOAuthState','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyProduct','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyRedirectUri','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyRefreshToken','','Автосозданный ключ RootState','string'),
-            ('SoundRequestSpotifyUserId','','Автосозданный ключ RootState','string')
+            ('SoundRequestSpotifyAccessToken','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyAccessTokenExpiresAtUtc','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyAvatarUrl','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyClientId','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyClientSecret','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyDeviceId','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyDisplayName','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyOAuthState','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyProduct','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyRedirectUri','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyRefreshToken','','Автосозданный ключ SoundRequestRootState','string'),
+            ('SoundRequestSpotifyUserId','','Автосозданный ключ SoundRequestRootState','string')
             ON CONFLICT DO NOTHING;
             """
         );

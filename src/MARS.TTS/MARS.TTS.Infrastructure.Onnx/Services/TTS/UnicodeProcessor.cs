@@ -84,7 +84,6 @@ public class UnicodeProcessor
 
     private string PreprocessText(string text, string lang)
     {
-        // TODO: Need advanced normalizer for better performance
         text = text.Normalize(NormalizationForm.FormKD);
 
         // Remove emojis (wide Unicode range)

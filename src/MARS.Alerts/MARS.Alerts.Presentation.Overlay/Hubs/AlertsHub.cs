@@ -3,7 +3,7 @@ using Grpc.Core;
 using MARS.Alerts.Infrastructure.Overlay;
 using MARS.Alerts.Models.Overlay;
 using MARS.Modules.Alerts.Application.Adhd;
-using MARS.Modules.Alerts.Application.Adhd.Models;
+using MARS.Shared.Contracts.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Messaging;
 using Microsoft.AspNetCore.SignalR;

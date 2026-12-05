@@ -322,12 +322,12 @@ public sealed class WaifuGachaGrpcService(
     )
     {
         var cooldown = await cooldownConfiguration.GetCooldownAsync(
-            RootStateKeys.FrogRollType,
+            WaifuGachaRootStateKeys.FrogRollType,
             context.CancellationToken
         );
         var (allowed, remaining) = await cooldownService.CheckAndUpdateCooldownAsync(
             request.TwitchUserId ?? string.Empty,
-            RootStateKeys.FrogRollType,
+            WaifuGachaRootStateKeys.FrogRollType,
             cooldown,
             context.CancellationToken
         );
@@ -342,7 +342,7 @@ public sealed class WaifuGachaGrpcService(
 
         await notificationState.AddPendingAsync(
             request.TwitchUserId ?? string.Empty,
-            RootStateKeys.FrogRollType,
+            WaifuGachaRootStateKeys.FrogRollType,
             cooldown,
             context.CancellationToken
         );
@@ -366,12 +366,12 @@ public sealed class WaifuGachaGrpcService(
     )
     {
         var cooldown = await cooldownConfiguration.GetCooldownAsync(
-            RootStateKeys.FumoRollType,
+            WaifuGachaRootStateKeys.FumoRollType,
             context.CancellationToken
         );
         var (allowed, remaining) = await cooldownService.CheckAndUpdateCooldownAsync(
             request.TwitchUserId ?? string.Empty,
-            RootStateKeys.FumoRollType,
+            WaifuGachaRootStateKeys.FumoRollType,
             cooldown,
             context.CancellationToken
         );
@@ -386,7 +386,7 @@ public sealed class WaifuGachaGrpcService(
 
         await notificationState.AddPendingAsync(
             request.TwitchUserId ?? string.Empty,
-            RootStateKeys.FumoRollType,
+            WaifuGachaRootStateKeys.FumoRollType,
             cooldown,
             context.CancellationToken
         );
@@ -416,12 +416,12 @@ public sealed class WaifuGachaGrpcService(
     )
     {
         var cooldown = await cooldownConfiguration.GetCooldownAsync(
-            RootStateKeys.MikuRollType,
+            WaifuGachaRootStateKeys.MikuRollType,
             context.CancellationToken
         );
         var (allowed, remaining) = await cooldownService.CheckAndUpdateCooldownAsync(
             request.TwitchUserId ?? string.Empty,
-            RootStateKeys.MikuRollType,
+            WaifuGachaRootStateKeys.MikuRollType,
             cooldown,
             context.CancellationToken
         );
@@ -436,7 +436,7 @@ public sealed class WaifuGachaGrpcService(
 
         await notificationState.AddPendingAsync(
             request.TwitchUserId ?? string.Empty,
-            RootStateKeys.MikuRollType,
+            WaifuGachaRootStateKeys.MikuRollType,
             cooldown,
             context.CancellationToken
         );
@@ -523,7 +523,7 @@ public sealed class WaifuGachaGrpcService(
             );
             await notificationState.AddPendingAsync(
                 r.Host.TwitchId,
-                RootStateKeys.WaifuRollType,
+                WaifuGachaRootStateKeys.WaifuRollType,
                 cooldownDuration,
                 context.CancellationToken
             );

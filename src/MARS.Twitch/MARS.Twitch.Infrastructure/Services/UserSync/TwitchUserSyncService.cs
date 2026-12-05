@@ -147,7 +147,7 @@ public class TwitchUserSyncService(
             }
         }
 
-        var newUser = new TwitchUser
+        var newUser = new TwitchUserEntity
         {
             TwitchId = userId,
             UserLogin = userName,
@@ -173,7 +173,7 @@ public class TwitchUserSyncService(
 
     private async Task UpdateUserAsync(
         TwitchDbContext db,
-        TwitchUser existingUser,
+        TwitchUserEntity existingUser,
         ChatMessage chatMessage
     )
     {

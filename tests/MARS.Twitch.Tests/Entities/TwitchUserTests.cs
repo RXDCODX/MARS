@@ -103,7 +103,7 @@ public class TwitchUserTests
     [Fact]
     public void UserIsBuiltFromChatMessage()
     {
-        var user = MARS.Twitch.Domain.Entities.TwitchUser.FromChatMessage(
+        var user = MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChatMessage(
             ChatMessage(userId: "123456789")
         );
 
@@ -121,20 +121,20 @@ public class TwitchUserTests
     public void ChatMessageWithoutUserIdYieldsNoUser()
     {
         Assert.Null(
-            MARS.Twitch.Domain.Entities.TwitchUser.FromChatMessage(ChatMessage(userId: "  "))
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChatMessage(ChatMessage(userId: "  "))
         );
     }
 
     [Fact]
     public void NullChatMessageYieldsNoUser()
     {
-        Assert.Null(MARS.Twitch.Domain.Entities.TwitchUser.FromChatMessage(null));
+        Assert.Null(MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChatMessage(null));
     }
 
     [Fact]
     public void UserIsBuiltFromMessageEvent()
     {
-        var user = MARS.Twitch.Domain.Entities.TwitchUser.FromOnMessageReceivedArgs(
+        var user = MARS.Twitch.Domain.Entities.TwitchUserEntity.FromOnMessageReceivedArgs(
             new OnMessageReceivedArgs(ChatMessage(userId: "123456789"))
         );
 
@@ -145,14 +145,14 @@ public class TwitchUserTests
     [Fact]
     public void NullEventYieldsNoUser()
     {
-        Assert.Null(MARS.Twitch.Domain.Entities.TwitchUser.FromOnMessageReceivedArgs(null));
+        Assert.Null(MARS.Twitch.Domain.Entities.TwitchUserEntity.FromOnMessageReceivedArgs(null));
     }
 
     [Fact]
     public void UserIsBuiltFromRedemption()
     {
         var user =
-            MARS.Twitch.Domain.Entities.TwitchUser.FromChannelPointsCustomRewardRedemptionArgs(
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(
                 RedemptionArgs("123456789")
             );
 
@@ -172,10 +172,10 @@ public class TwitchUserTests
     public void RedemptionWithoutEventYieldsNoUser()
     {
         Assert.Null(
-            MARS.Twitch.Domain.Entities.TwitchUser.FromChannelPointsCustomRewardRedemptionArgs(null)
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(null)
         );
         Assert.Null(
-            MARS.Twitch.Domain.Entities.TwitchUser.FromChannelPointsCustomRewardRedemptionArgs(
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(
                 new ChannelPointsCustomRewardRedemptionArgs()
             )
         );
@@ -185,7 +185,7 @@ public class TwitchUserTests
     public void RedemptionWithInvalidUserIdYieldsNoUser()
     {
         Assert.Null(
-            MARS.Twitch.Domain.Entities.TwitchUser.FromChannelPointsCustomRewardRedemptionArgs(
+            MARS.Twitch.Domain.Entities.TwitchUserEntity.FromChannelPointsCustomRewardRedemptionArgs(
                 RedemptionArgs("не-id")
             )
         );
@@ -194,7 +194,7 @@ public class TwitchUserTests
     [Fact]
     public void UserIsBuiltFromApiUser()
     {
-        var user = MARS.Twitch.Domain.Entities.TwitchUser.FromUser(
+        var user = MARS.Twitch.Domain.Entities.TwitchUserEntity.FromUser(
             TwitchLibModels.Create<GetUsers.User>(
                 ("Id", "123456789"),
                 ("Login", "login"),
@@ -217,7 +217,7 @@ public class TwitchUserTests
     [Fact]
     public void ApiUserWithoutNamesGetsGeneratedFallbacks()
     {
-        var user = MARS.Twitch.Domain.Entities.TwitchUser.FromUser(
+        var user = MARS.Twitch.Domain.Entities.TwitchUserEntity.FromUser(
             TwitchLibModels.Create<GetUsers.User>(("Id", "123456789"))
         );
 
@@ -228,7 +228,7 @@ public class TwitchUserTests
     [Fact]
     public void ModeratorIsBuiltWithModeratorFlag()
     {
-        var user = MARS.Twitch.Domain.Entities.TwitchUser.FromModerator(
+        var user = MARS.Twitch.Domain.Entities.TwitchUserEntity.FromModerator(
             TwitchLibModels.Create<GetModerators.Moderator>(
                 ("UserId", "123456789"),
                 ("UserLogin", "login"),
@@ -245,7 +245,7 @@ public class TwitchUserTests
     [Fact]
     public void VipIsBuiltWithVipFlag()
     {
-        var user = MARS.Twitch.Domain.Entities.TwitchUser.FromVip(
+        var user = MARS.Twitch.Domain.Entities.TwitchUserEntity.FromVip(
             TwitchLibModels.Create<GetChannelVIPs.ChannelVIPsResponseModel>(
                 ("UserId", "123456789"),
                 ("UserLogin", "login"),
@@ -263,7 +263,7 @@ public class TwitchUserTests
     {
         var createdAt = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
-        var user = MARS.Twitch.Domain.Entities.TwitchUser.FromApiUser(
+        var user = MARS.Twitch.Domain.Entities.TwitchUserEntity.FromApiUser(
             TwitchLibModels.Create<GetUsers.User>(
                 ("Id", "123456789"),
                 ("Login", "login"),
@@ -276,7 +276,7 @@ public class TwitchUserTests
         Assert.Equal("login", user.UserLogin);
     }
 
-    private static MARS.Twitch.Domain.Entities.TwitchUser User(
+    private static MARS.Twitch.Domain.Entities.TwitchUserEntity User(
         string twitchId,
         string login = "login",
         string display = "Pyro"

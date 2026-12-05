@@ -16,7 +16,7 @@ public class ChatDbContext : DbContext
         null!;
     public DbSet<TelegramDiscordChannelState> TelegramDiscordChannelStates { get; set; } = null!;
     public DbSet<ChannelProcessingState> ChannelProcessingStates { get; set; } = null!;
-    public DbSet<RootState> RootState { get; set; } = null!;
+    public DbSet<TelegramRootState> TelegramRootState { get; set; } = null!;
 
     public DbSet<TelegramChatReadState> TelegramChatReadStates { get; set; } = null!;
 

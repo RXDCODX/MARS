@@ -116,7 +116,7 @@ public class TwitchUsersController(
     /// <summary>
     /// Полная карточка пользователя по логину (через Helix).
     /// Используется межсервисными потребителями (MARS.Alerts) для восстановления
-    /// логики монолита (GaoAlert и подобные), где нужен полный TwitchUser.
+    /// логики монолита (GaoAlert и подобные), где нужен полный TwitchUserEntity.
     /// </summary>
     [HttpGet("by-login-full/{login}")]
     public async Task<ActionResult<OperationResult<TwitchUserDto?>>> GetFullUserByLogin(
@@ -311,7 +311,7 @@ public class TwitchUsersController(
                 return result;
             }
 
-            var user = new MARS.Twitch.Domain.Entities.TwitchUser
+            var user = new MARS.Twitch.Domain.Entities.TwitchUserEntity
             {
                 TwitchId = request.TwitchId,
                 UserLogin = request.UserLogin,

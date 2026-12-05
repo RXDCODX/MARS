@@ -37,7 +37,7 @@ public class LeaderboardServiceTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         using var context = _factory.CreateDbContext();
         context.TwitchUsers.Add(
-            new TwitchUser
+            new TwitchUserEntity
             {
                 TwitchId = twitchId,
                 UserLogin = twitchId,
@@ -55,7 +55,7 @@ public class LeaderboardServiceTests : IDisposable
         _ensureUser
             .Setup(s => s.EnsureUserExistsAsync("42", It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                new TwitchUser
+                new TwitchUserEntity
                 {
                     TwitchId = "42",
                     UserLogin = "42",
@@ -103,7 +103,7 @@ public class LeaderboardServiceTests : IDisposable
         _ensureUser
             .Setup(s => s.EnsureUserExistsAsync("42", It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                new TwitchUser
+                new TwitchUserEntity
                 {
                     TwitchId = "42",
                     UserLogin = "42",

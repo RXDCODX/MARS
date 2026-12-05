@@ -3,7 +3,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MARS.Twitch.Domain.Entities;
 
-// TODO(#0): rename duplicate model/contract; see <see cref="MARS.Admin.Domain.Entities.FollowerInfo"/>.
 public class FollowerInfo
 {
     [Key]
@@ -11,5 +10,5 @@ public class FollowerInfo
     public required string UserId { get; init; }
 
     [ForeignKey(nameof(UserId))]
-    public TwitchUser? TwitchUser { get; set; }
+    public TwitchUserEntity? TwitchUser { get; set; }
 }

@@ -11,7 +11,7 @@ public class TwitchLeaderboardUser
     public required string TwitchId { get; set; }
 
     [ForeignKey(nameof(TwitchId))]
-    public TwitchUser? TwitchUser { get; set; }
+    public TwitchUserEntity? TwitchUser { get; set; }
 
     [NotMapped]
     public int TotalWins => RussianRouletteWins + TriviaWins;
