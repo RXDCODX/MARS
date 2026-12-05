@@ -6,18 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Platform.Infrastructure.Hosting.Middleware;
-
-/// <summary>
-/// Кэширует ответы «горячих» эндпоинтов (<c>/metrics</c>, <c>/health*</c>), которые
-/// опрашиваются Prometheus, Docker healthcheck и панелью администратора с высокой
-/// частотой и одновременно. Без кэша каждая волна опроса заставляет сервис
-/// заново сериализовать все метрики и повторно выполнять проверки БД/RabbitMQ,
-/// что даёт пики CPU.
-///
-/// Кэш короткий (по умолчанию ~2.5с) и объединяет параллельные запросы
-/// (singleflight): пока идёт вычисление ответа, остальные ждут его результата,
-/// а не запускают второе вычисление.
-/// </summary>
 public sealed class PolledEndpointsCacheMiddleware
 {
     private readonly RequestDelegate _next;
@@ -146,35 +134,3 @@ public sealed class PolledEndpointsCacheMiddleware
 /// <summary>
 /// Настройки кэша «горячих» эндпоинтов.
 /// </summary>
-public sealed class PolledEndpointsCacheOptions
-{
-    public TimeSpan Ttl { get; set; } = TimeSpan.FromSeconds(2.5);
-
-    public string[] Paths { get; set; } = ["/metrics", "/health", "/health/ready", "/health/live"];
-}
-
-/// <summary>
-/// Точки расширения DI для кэша «горячих» эндпоинтов.
-/// </summary>
-public static class PolledEndpointsCacheExtensions
-{
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new(
-        StringComparer.Ordinal
-    );
-
-    internal static ConcurrentDictionary<string, SemaphoreSlim> PolledEndpointsCacheGates => Gates;
-
-    public static IServiceCollection AddPolledEndpointsCache(
-        this IServiceCollection services,
-        Action<PolledEndpointsCacheOptions>? configure = null
-    )
-    {
-        var options = new PolledEndpointsCacheOptions();
-        configure?.Invoke(options);
-        services.AddSingleton(options);
-        services.AddSingleton<IOptions<PolledEndpointsCacheOptions>>(
-            new OptionsWrapper<PolledEndpointsCacheOptions>(options)
-        );
-        return services;
-    }
-}
