@@ -23,6 +23,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Разметка плеера копируется в выход, чтобы тест сверял ссылки на
+         статику с реальными маршрутами static web assets. -->
+    <Content
+      Include="..\..\src\MARS.TTS\MARS.TTS.Presentation.Player\Pages\Player.cshtml"
+      Link="Player\Player.cshtml"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Общие проверки контракта публичной поверхности сборки. -->
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>
