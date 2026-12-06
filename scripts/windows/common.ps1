@@ -455,21 +455,23 @@ function Get-MarsComposeArgument {
         репозитории больше нет, молча взял бы значения по умолчанию из
         `${ПЕРЕМЕННАЯ:-}` и поднял стенд на пустых паролях.
 
-        `Local` — боевой файл из исходников; `Dev` — dev-оверрайд; `E2e` — тот же
-        боевой стенд плюс публикация RabbitMQ для сквозных тестов.
-        `docker-compose.dev.yml` подключается только явно: он назван не `override`,
-        чтобы обычный `docker compose up` не подхватывал hot-reload молча.
+        `Local` — боевой файл из исходников; `Dev` — dev-entrypoint (база через
+        `include`); `E2e` — entrypoint сквозных тестов (client-ui из артефакта и
+        RabbitMQ на 5672); `Release` — entrypoint опубликованных образов GHCR.
+        Каждый режим — ровно один `-f`: entrypoint сам подключает базу, поэтому
+        цепочка оверрайдов не может разъехаться.
     #>
     param(
-        [ValidateSet("Local", "Dev", "E2e")]
+        [ValidateSet("Local", "Dev", "E2e", "Release")]
         [string]$Mode = "Local"
     )
 
     $environment = if ($Mode -eq "Dev") { ".env.development" } else { ".env.production" }
 
     $files = switch ($Mode) {
-        "Dev" { @("docker-compose.yml", "docker-compose.dev.yml") }
-        "E2e" { @("docker-compose.yml", "docker-compose.test-ports.yml") }
+        "Dev" { @("docker-compose.dev.yml") }
+        "E2e" { @("docker-compose.e2e.yml") }
+        "Release" { @("docker-compose.release.yml") }
         default { @("docker-compose.yml") }
     }
 

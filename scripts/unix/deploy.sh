@@ -2,8 +2,8 @@
 #
 # Развёртывание стенда MARS из опубликованных образов GHCR.
 #
-# Использует deploy/docker-compose.release.yml как override поверх корневого
-# docker-compose.yml: вместо сборки из исходников подставляются образы
+# Использует docker-compose.release.yml как entrypoint: база подключена через
+# include, а вместо сборки из исходников подставляются образы
 # ghcr.io/<owner>/mars-<service>:<tag>. Это единственный путь развёртывания
 # релиза; stack образы не тянет и всегда собирает исходники.
 #
@@ -72,22 +72,18 @@ export MARS_IMAGE_TAG="${tag}"
 
 info "Registry: ${registry}/${owner}, tag: ${tag}"
 
-compose_files=(
-    --env-file .env.production
-    -f docker-compose.yml
-    -f deploy/docker-compose.release.yml
-)
-
+# Один entrypoint вместо цепочки оверрайдов: база подключена через include.
+# shellcheck disable=SC2046
 case "$action_lower" in
     pull)
-        docker compose "${compose_files[@]}" pull
+        docker compose $(compose_args release) pull
         ;;
     up)
-        docker compose "${compose_files[@]}" pull
+        docker compose $(compose_args release) pull
         # --remove-orphans обязателен: контейнеры, оставшиеся от прошлой
         # раскладки, иначе продолжают занимать имена и порты. Сборки здесь нет —
-        # release-override сбрасывает build у всех приложений.
-        docker compose "${compose_files[@]}" up -d --wait --wait-timeout "$wait_timeout" --remove-orphans
+        # release-entrypoint сбрасывает build у всех приложений.
+        docker compose $(compose_args release) up -d --wait --wait-timeout "$wait_timeout" --remove-orphans
         ;;
     *)
         fail "Неизвестное действие: $action (ожидается pull или up)"

@@ -80,11 +80,12 @@ REST и gRPC.
 ```bash
 # боевой стенд: docker-compose.yml, ASPNETCORE_ENVIRONMENT=Production
 cp .env.production.example .env.production   # заполнить секреты
-docker compose --env-file .env.production up -d --build
+docker compose --env-file .env.production -f docker-compose.yml up -d --build
 
-# стенд разработки: docker-compose.dev.yml, ASPNETCORE_ENVIRONMENT=Development
+# стенд разработки: docker-compose.dev.yml (подключает базу через include),
+# ASPNETCORE_ENVIRONMENT=Development
 cp .env.development.example .env.development
-docker compose --env-file .env.development -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+docker compose --env-file .env.development -f docker-compose.dev.yml up -d --build
 
 # В dev-режиме client-ui публикуется тем же статическим nginx-образом, что и в
 # production; отдельного Vite/HMR в контейнере больше нет. При запуске через
@@ -98,9 +99,15 @@ docker compose --env-file .env.development -f docker-compose.yml -f docker-compo
 выбор делают скрипты — по переключателю `-Dev`:
 
 ```powershell
-.\scripts\windows\stack.ps1 -Action Up          # боевой стенд
+.\scripts\windows\stack.ps1 -Action Up          # боевой стенд, сборка образов
 .\scripts\windows\stack.ps1 -Action Up -Dev     # стенд разработки
+.\scripts\windows\stack.ps1 -Action Up -NoBuild # образы уже собраны
 ```
+
+`stack up` собирает образы по умолчанию: `docker compose up` собирает образ
+только когда его нет, и после правки кода молча запускает предыдущую сборку.
+`deploy` — единственный путь запуска опубликованных образов, и он никогда не
+собирает.
 
 Стек поднимается на 25 сервисов. Проверка (боевой стенд, Gateway на `7001`):
 
@@ -598,9 +605,10 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    Stryker по 33 backend-целям с ограниченным пулом параллельных процессов.
 4. **`frontend`** — Node 24 + Yarn 4: установка lock-файла, проверка TypeScript,
    Vitest и production-сборка Vite.
-5. **`e2e`** — собирает и поднимает production Compose-стенд, ждёт health checks,
-   затем запускает Playwright-навигацию по Gateway и гарантированно останавливает
-   стенд после проверки.
+5. **`e2e`** — поднимает `docker-compose.e2e.yml` (client-ui из артефакта
+   frontend, RabbitMQ на `5672`), ждёт health checks, затем запускает
+   Playwright-навигацию по Gateway и гарантированно останавливает стенд после
+   проверки.
 6. **`tests-coverage`** — после успешных backend-тестов объединяет Cobertura-отчёты
    через ReportGenerator, прикладывает HTML-отчёт и проверяет порог **95% методов**.
 7. **`ci-summary`** — собирает результаты задач в сводку GitHub Actions и
@@ -687,8 +695,8 @@ cp .env.production.example .env.production
 ```
 
 Скрипт скачивает 16 образов `ghcr.io/rxdcodx/mars-<service>:v1.2.3` и поднимает стенд
-через `deploy/docker-compose.release.yml` поверх корневого `docker-compose.yml`
-(`pull` + `up -d --wait --remove-orphans`). Сборки из исходников здесь нет —
+через `docker-compose.release.yml` (база подключена через `include`,
+`pull` + `up -d --wait --remove-orphans`). Сборки из исходников здесь нет —
 `deploy` единственный путь запуска релиза, а `stack` — единственный, кто собирает.
 Образы публичные, `docker login` не требуется.
 

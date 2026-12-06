@@ -3,8 +3,8 @@
     Развёртывание стенда MARS из опубликованных образов GHCR.
 
 .DESCRIPTION
-    Использует `deploy/docker-compose.release.yml` как override поверх корневого
-    `docker-compose.yml`: вместо сборки из исходников подставляются образы
+    Использует `docker-compose.release.yml` как entrypoint: база подключена через
+    include, а вместо сборки из исходников подставляются образы
     `ghcr.io/<owner>/mars-<service>:<tag>`. Это единственный путь развёртывания
     релиза; `stack` образы не тянет и всегда собирает исходники.
 
@@ -80,17 +80,13 @@ try {
     $env:MARS_IMAGE_REGISTRY = "$Registry/$Owner"
     $env:MARS_IMAGE_TAG = $Tag
 
-    $composeFiles = @(
-        "-f", "docker-compose.yml",
-        "-f", "deploy/docker-compose.release.yml"
-    )
-
-    $environmentFiles = @("--env-file", ".env.production")
+    # Один entrypoint вместо цепочки оверрайдов: база подключена через include.
+    $compose = @("compose") + @(Get-MarsComposeArgument -Mode Release)
 
     Write-Host "Registry: $Registry/$Owner, tag: $Tag"
 
     if ($Action -eq "Pull" -or $Action -eq "Up") {
-        & docker compose @environmentFiles @composeFiles pull
+        & docker @compose pull
         if ($LASTEXITCODE -ne 0) { throw "docker compose pull завершился с ошибкой." }
     }
 
@@ -98,7 +94,7 @@ try {
         # --remove-orphans обязателен: контейнеры, оставшиеся от прошлой
         # раскладки, иначе продолжают занимать имена и порты. Сборки здесь нет —
         # release-override сбрасывает build у всех приложений.
-        & docker compose @environmentFiles @composeFiles up -d --wait --wait-timeout $WaitTimeout --remove-orphans
+        & docker @compose up -d --wait --wait-timeout $WaitTimeout --remove-orphans
         if ($LASTEXITCODE -ne 0) { throw "docker compose up завершился с ошибкой." }
     }
 }

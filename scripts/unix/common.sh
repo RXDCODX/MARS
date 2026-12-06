@@ -304,10 +304,10 @@ select_release_services() {
 # --- Инфраструктура --------------------------------------------------------
 
 # compose_args печатает аргументы `docker compose --env-file … -f …` для одного
-# режима стенда: local, dev или e2e.
+# режима стенда: local, dev, e2e или release.
 #
 # Режим — именованный, а не набор независимых переключателей: файл окружения и
-# compose-файлы выбираются одним значением. Это не совпадение: в
+# compose-файл выбираются одним значением. Это не совпадение: в
 # docker-compose.dev.yml стоит ASPNETCORE_ENVIRONMENT=Development (сервисы читают
 # appsettings.Development.json), а в docker-compose.yml — Production. Секреты среды
 # обязаны соответствовать той же среде, поэтому отдельного переключателя профиля
@@ -317,16 +317,20 @@ select_release_services() {
 # больше нет, молча взял бы значения по умолчанию из ${ПЕРЕМЕННАЯ:-} и поднял стенд
 # на пустых паролях.
 #
-# dev-оверрайд подключается только явно: он назван не `override`, чтобы обычный
-# `docker compose up` не подхватывал hot-reload (dotnet watch) молча.
+# Каждый режим — ровно один -f: entrypoint подключает базу через include, поэтому
+# цепочка оверрайдов не может разъехаться. Прямой `docker compose up` берёт только
+# базу и hot-reload молча не включает.
 
 compose_args() {
     case "${1:-local}" in
         dev)
-            printf '%s' "--env-file .env.development -f docker-compose.yml -f docker-compose.dev.yml"
+            printf '%s' "--env-file .env.development -f docker-compose.dev.yml"
             ;;
         e2e)
-            printf '%s' "--env-file .env.production -f docker-compose.yml -f docker-compose.test-ports.yml"
+            printf '%s' "--env-file .env.production -f docker-compose.e2e.yml"
+            ;;
+        release)
+            printf '%s' "--env-file .env.production -f docker-compose.release.yml"
             ;;
         *)
             printf '%s' "--env-file .env.production -f docker-compose.yml"

@@ -631,7 +631,7 @@ public partial class ScriptsParityTests
             checkedPlatforms++;
             Assert.Equal(0, windows.ExitCode);
             Assert.Contains(
-                "compose --env-file .env.development -f docker-compose.yml -f docker-compose.dev.yml up",
+                "compose --env-file .env.development -f docker-compose.dev.yml up",
                 windows.Output,
                 StringComparison.Ordinal
             );
@@ -644,7 +644,7 @@ public partial class ScriptsParityTests
             checkedPlatforms++;
             Assert.Equal(0, unix.ExitCode);
             Assert.Contains(
-                "compose --env-file .env.development -f docker-compose.yml -f docker-compose.dev.yml up",
+                "compose --env-file .env.development -f docker-compose.dev.yml up",
                 unix.Output,
                 StringComparison.Ordinal
             );
