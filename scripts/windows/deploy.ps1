@@ -15,6 +15,10 @@
                Волны снижают burst-нагрузку на встроенный DNS Docker: иначе все
                сервисы одновременно резолвят `postgres`, получают EAI_AGAIN и
                мигратор падает («Resource temporarily unavailable»).
+               Между волнами пароли сервисных ролей Postgres сверяются с
+               `.env.production` идемпотентными `ALTER ROLE`: смена
+               `MARS_*_PASSWORD` иначе не доходит до существующей БД и сервис
+               падает на `28P01`.
 
     Тег версии обязателен и берётся только из `-Tag` или переменной
     `MARS_IMAGE_TAG`; если ни того, ни другого нет — ошибка. Шаблон с зашитым
@@ -98,7 +102,7 @@ try {
         # Волновой старт: сначала инфраструктура, затем приложение порциями.
         # --remove-orphans выполняется только в первой волне. Сборки здесь нет —
         # release-override сбрасывает build у всех приложений.
-        Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout $WaitTimeout
+        Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout $WaitTimeout -PasswordEnvFile ".env.production"
     }
 }
 finally {
