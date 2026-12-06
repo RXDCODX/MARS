@@ -498,6 +498,107 @@ $script:MarsInfraServices = @("postgres", "rabbitmq")
 $script:MarsInfraBackgroundServices = @("tempo", "prometheus", "grafana", "loki", "alloy")
 $script:MarsInfraWaitTimeout = 600
 
+function Sync-MarsDatabasePasswords {
+    <#
+    .SYNOPSIS
+        Приводит пароли сервисных ролей Postgres в соответствие с файлом окружения.
+    .DESCRIPTION
+        `01-databases.sh` создаёт роли только при инициализации пустого тома. Если
+        `MARS_<SERVICE>_PASSWORD` в `.env.production` поменять, роль сохранит старый
+        пароль, и сервис упадёт на `28P01: password authentication failed`.
+        Идемпотентные `ALTER ROLE ... PASSWORD` от суперпользователя закрывают этот
+        разрыв.
+
+        SQL идёт в psql через stdin, а не в аргументах процесса: пароли не должны
+        попадать в список аргументов и логи. В `MARS_COMPOSE_DRY_RUN=1` печатается
+        только факт сверки, без значений. Роль без значения в файле пропускается.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [Parameter(Mandatory = $true)][string]$EnvFile
+    )
+
+    if (-not (Test-Path -LiteralPath $EnvFile)) {
+        Write-Note "Файл $EnvFile не найден — сверка паролей сервисных ролей пропущена."
+        return
+    }
+
+    $roleKeys = [ordered]@{
+        "mars_twitch"       = "MARS_TWITCH_PASSWORD"
+        "mars_waifu"        = "MARS_WAIFU_PASSWORD"
+        "mars_chat"         = "MARS_CHAT_PASSWORD"
+        "mars_media"        = "MARS_MEDIA_PASSWORD"
+        "mars_scoreboard"   = "MARS_SCOREBOARD_PASSWORD"
+        "mars_mediastorage" = "MARS_MEDIASTORAGE_PASSWORD"
+        "mars_shikimori"    = "MARS_SHIKIMORI_PASSWORD"
+        "mars_commands"     = "MARS_COMMANDS_PASSWORD"
+        "mars_admin"        = "MARS_ADMIN_PASSWORD"
+        "mars_alerts"       = "MARS_ALERTS_PASSWORD"
+        "mars_videos365"    = "MARS_VIDEOS365_PASSWORD"
+    }
+
+    $values = @{}
+
+    foreach ($line in Get-Content -LiteralPath $EnvFile) {
+        if ($line -match '^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$') {
+            $values[$Matches[1]] = $Matches[2].TrimEnd("`r")
+        }
+    }
+
+    $superUser = $values["POSTGRES_USER"]
+
+    if ([string]::IsNullOrWhiteSpace($superUser)) {
+        $superUser = "mars"
+    }
+
+    # Пустой POSTGRES_PASSWORD в шаблоне означает дефолт compose (`:-mars`).
+    $superPass = $values["POSTGRES_PASSWORD"]
+
+    if ([string]::IsNullOrEmpty($superPass)) {
+        $superPass = "mars"
+    }
+
+    $statements = @()
+
+    foreach ($role in $roleKeys.Keys) {
+        $key = $roleKeys[$role]
+
+        if (-not $values.ContainsKey($key)) {
+            continue
+        }
+
+        $value = $values[$key]
+
+        if ([string]::IsNullOrEmpty($value)) {
+            continue
+        }
+
+        $escaped = $value -replace "'", "''"
+        $statements += "ALTER ROLE `"$role`" PASSWORD '$escaped';"
+    }
+
+    if ($statements.Count -eq 0) {
+        return
+    }
+
+    if ($env:MARS_COMPOSE_DRY_RUN -eq "1") {
+        Write-Info "Сверка паролей сервисных ролей Postgres (dry-run) по $EnvFile."
+        return
+    }
+
+    $sql = ($statements -join "`n") + "`n"
+
+    $sql |
+        & docker @ComposeArgument exec -T -e "PGPASSWORD=$superPass" postgres psql -U $superUser -d postgres -v ON_ERROR_STOP=1 -q -f - 2>&1 |
+        Out-Null
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Синхронизация паролей сервисных ролей Postgres завершилась с ошибкой."
+    }
+
+    Write-Info "Пароли сервисных ролей Postgres сверены с $EnvFile."
+}
+
 function Invoke-MarsComposeUpInWaves {
     <#
     .SYNOPSIS
@@ -521,7 +622,8 @@ function Invoke-MarsComposeUpInWaves {
     param(
         [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
         [Parameter(Mandatory = $true)][int]$WaitTimeout,
-        [int]$WaveSize = 4
+        [int]$WaveSize = 4,
+        [string]$PasswordEnvFile
     )
 
     $override = $env:MARS_COMPOSE_SERVICES
@@ -561,6 +663,13 @@ function Invoke-MarsComposeUpInWaves {
         if ($LASTEXITCODE -ne 0) {
             throw "docker compose up (инфраструктура) завершился с ошибкой."
         }
+    }
+
+    # Сверка паролей ролей — после Postgres, но до первого сервиса приложения:
+    # иначе сервис стартует с новым паролем, роль ещё со старым, и мигратор
+    # падает на 28P01.
+    if (-not [string]::IsNullOrWhiteSpace($PasswordEnvFile)) {
+        Sync-MarsDatabasePasswords -ComposeArgument $ComposeArgument -EnvFile $PasswordEnvFile
     }
 
     $wave = 2
