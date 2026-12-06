@@ -52,13 +52,16 @@ x-service-defaults: &service-defaults
     Grpc__Endpoints__Alerts: http://alerts:8081
     Grpc__Endpoints__MediaStorage: http://media-storage:8081
     Grpc__Endpoints__Shikimori: http://shikimori:8081
-    # Egress-прокси: mihomo → 3x-ui на VPS. HTTP_PROXY/HTTPS_PROXY включаются только
-    # при заданном EGRESS_PROXY_SUB_URL (иначе пусто — прямой egress, как в CI).
+    # Egress идёт через локальный egress-proxy (мост fail-open), который всегда
+    # поднимается вместе со стеком. Мост слушает 7890 в mars-network и проксирует
+    # во внешний mihomo, а если тот остановлен или недоступен — уходит напрямую.
+    # Поэтому HTTP_PROXY задан всегда: endpoint моста не зависит от внешнего
+    # контейнера, и его остановка не лишает остальные сервисы исходящего трафика.
     # NO_PROXY держит внутри compose postgres/rabbitmq/межсервисные HTTP/gRPC/OTLP,
-    # иначе они ушли бы наружу через VPS.
-    HTTP_PROXY: "${EGRESS_PROXY_SUB_URL:+http://mihomo:7890}"
-    HTTPS_PROXY: "${EGRESS_PROXY_SUB_URL:+http://mihomo:7890}"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    # иначе они ушли бы через мост наружу.
+    HTTP_PROXY: "http://egress-proxy:7890"
+    HTTPS_PROXY: "http://egress-proxy:7890"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -314,12 +317,12 @@ services:
       Telegram__ApiHash: "${TELEGRAM_API_HASH:-}"
       Telegram__PhoneNumber: "${TELEGRAM_PHONE_NUMBER:-}"
       Telegram__Password: "${TELEGRAM_2FA_PASSWORD:-}"
-      # MTProto-клиент WTelegram идёт через egress-proxy (mihomo → 3x-ui на VPS):
-      # HTTP CONNECT на mixed-порт 7890. Режим Http уже реализован в
-      # WTelegramClientFactory. Прямой доступ к Telegram с хоста закрыт, поэтому
-      # без прокси (None) клиент не авторизуется.
+      # MTProto-клиент WTelegram идёт через локальный egress-proxy (мост
+      # fail-open → внешний mihomo → 3x-ui на VPS): HTTP CONNECT на mixed-порт
+      # 7890. Режим Http уже реализован в WTelegramClientFactory. Если внешний
+      # mihomo недоступен, мост уходит напрямую и клиент не теряет связь.
       Telegram__ProxyMode: "${TELEGRAM_PROXY_MODE:-Http}"
-      Telegram__ProxyServer: "${TELEGRAM_PROXY_SERVER:-mihomo}"
+      Telegram__ProxyServer: "${TELEGRAM_PROXY_SERVER:-egress-proxy}"
       Telegram__ProxyPort: "${TELEGRAM_PROXY_PORT:-7890}"
       Telegram__ProxyUser: "${TELEGRAM_PROXY_USER:-}"
       Telegram__ProxyPassword: "${TELEGRAM_PROXY_PASSWORD:-}"
@@ -691,11 +694,34 @@ services:
     networks:
       - mars-network
     
-  # egress-proxy удалён: используется внешний контейнер mihomo (порт 7890).
-  # Сеть проекта теперь своя у каждого стенда (<project>_mars-network), поэтому
-  # фиксированного имени mars-network больше нет: подключить mihomo к активному
-  # проекту — scripts/windows/network-attach.ps1 или scripts/unix/network-attach.sh
-  # (например, для mars-prod: docker network connect mars-prod_mars-network mihomo).
+  # Egress-мост (fail-open). Не тянет подписку сам: единственный upstream —
+  # внешний mihomo из отдельного стека egress-proxy, который публикует 7890 на
+  # хосте. Если внешний mihomo остановлен, недоступен или без рабочих узлов,
+  # мост переключается на DIRECT, поэтому mars-prod продолжает работать.
+  # Сервисы и Telegram всегда ходят на egress-proxy:7890 и не зависят от
+  # присутствия внешнего контейнера.
+  egress-proxy:
+    image: metacubex/mihomo:v1.19.34
+    restart: unless-stopped
+    command: ["/mihomo"]
+    configs:
+      - source: egress_proxy_config
+        target: /root/.config/mihomo/config.yaml
+    # Внешний mihomo слушает на хосте; host-gateway делает адрес доступным и в
+    # Docker Desktop, и на Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose: ["7890", "9090"]
+    # Живость процесса, а не внешней связности: nc слушает локальный порт и не
+    # требует загрузки UI или доступности upstream.
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z -w 2 127.0.0.1 7890"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - mars-network
 
 # ─── Networks ──────────────────────────────────────────────
 networks:
@@ -716,11 +742,56 @@ volumes:
   prometheus_data:
   tempo_data:
   alertmanager_data:
-  # egress_proxy_data: удалён (внешний mihomo)
 
 # ─── Configs ────────────────────────────────────────────────
 configs:
   alertmanager_service_api_key:
     content: "${SERVICE_API_KEY:-mars-dev-service-key}"
-  # egress_proxy_config: удалён (конфиг во внешнем mihomo)
+  # Конфиг моста: статический upstream на внешний mihomo и запасной DIRECT.
+  # Здесь намеренно нет подписки — её тянет внешний стек egress-proxy.
+  egress_proxy_config:
+    content: |
+      mixed-port: 7890
+      allow-lan: true
+      mode: rule
+      log-level: warning
+      ipv6: false
+      external-controller: 0.0.0.0:9090
+      secret: "${SERVICE_API_KEY:-mars-dev-service-key}"
+      external-ui: ui
+      external-ui-url: https://github.com/MetaCubeX/metacubexd/releases/latest/download/compressed-dist.tgz
+      dns:
+        enable: true
+        enhanced-mode: redir-host
+        nameserver:
+          - 1.1.1.1
+          - 8.8.8.8
+        proxy-server-nameserver:
+          - 1.1.1.1
+          - 8.8.8.8
+      proxies:
+        - name: UPSTREAM
+          type: http
+          server: host.docker.internal
+          port: 7890
+      proxy-groups:
+        # fallback проверяет UPSTREAM и при недоступности берёт DIRECT. Это и
+        # есть fail-open: остановка внешнего mihomo не рвёт исходящий трафик.
+        - name: EGRESS
+          type: fallback
+          proxies:
+            - UPSTREAM
+            - DIRECT
+          url: https://www.gstatic.com/generate_204
+          interval: 5
+          timeout: 3000
+          lazy: false
+      rules:
+        # Внутренние адреса никогда не отправляем во внешний прокси.
+        - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+        - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+        - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+        - DOMAIN-SUFFIX,localhost,DIRECT
+        - DOMAIN-SUFFIX,host.docker.internal,DIRECT
+        - MATCH,EGRESS
 

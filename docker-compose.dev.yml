@@ -40,6 +40,12 @@ x-dev-defaults: &dev-defaults
     start_period: 600s
 
 services:
+  # Egress-мост из базового compose публикует mixed-порт на хост: он нужен
+  # MARS.Telegram, запущенному на хосте (dotnet run), а не в контейнере.
+  egress-proxy:
+    ports:
+      - "${MARS_PORT_EGRESS_PROXY}:7890"
+
   gateway:
     <<: *dev-defaults
     volumes:
