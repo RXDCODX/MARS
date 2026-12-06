@@ -338,6 +338,86 @@ compose_args() {
     esac
 }
 
+# compose_up_in_waves поднимает стенд волнами, а не одним `up` сразу.
+#
+# При одновременном старте все сервисы наперегонки резолвят имена (`postgres`,
+# `rabbitmq`, ...) через встроенный DNS Docker (127.0.0.11). На свежесозданной
+# сети он на короткое время отдаёт EAI_AGAIN, а мигратор делает лишь несколько
+# быстрых попыток и падает с `Resource temporarily unavailable`. Волновой старт
+# снижает burst: сначала инфраструктура и фоновые сервисы (--remove-orphans
+# только здесь), затем приложение порциями по $wave_size.
+#
+# Порядок волн детерминирован порядком `docker compose config --services`; для
+# тестов список можно подменить переменной MARS_COMPOSE_SERVICES (пробелы или
+# запятые), чтобы не требовать Docker. MARS_COMPOSE_DRY_RUN=1 печатает команды
+# вместо выполнения.
+compose_up_wave() {
+    local mode="$1" wait_timeout="$2" wave="$3" chunk="$4" dry_run="$5"
+
+    info "Волна $wave:$chunk"
+
+    if [ "$dry_run" = "1" ]; then
+        printf 'docker compose %s up -d --wait --wait-timeout %s%s\n' "$(compose_args "$mode")" "$wait_timeout" "$chunk"
+    else
+        # shellcheck disable=SC2046
+        docker compose $(compose_args "$mode") up -d --wait --wait-timeout "$wait_timeout" $chunk
+    fi
+}
+
+compose_up_in_waves() {
+    local mode="${1:-release}"
+    local wait_timeout="${2:-900}"
+    local wave_size="${3:-4}"
+    local dry_run="${MARS_COMPOSE_DRY_RUN:-}"
+
+    local all_services
+    if [ -n "${MARS_COMPOSE_SERVICES:-}" ]; then
+        all_services="$(printf '%s' "$MARS_COMPOSE_SERVICES" | tr ',;' '  ')"
+    else
+        # shellcheck disable=SC2046
+        all_services="$(docker compose $(compose_args "$mode") config --services)"
+    fi
+
+    local infra="$MARS_INFRA_SERVICES $MARS_INFRA_BACKGROUND_SERVICES"
+    local app_services="" service
+    for service in $all_services; do
+        case " $infra " in
+            *" $service "*) ;;
+            *) app_services="$app_services $service" ;;
+        esac
+    done
+
+    if [ -z "$app_services" ]; then
+        fail "Не удалось определить сервисы приложения: в списке только инфраструктура."
+    fi
+
+    info "Волна 1: инфраструктура ($infra)"
+
+    if [ "$dry_run" = "1" ]; then
+        printf 'docker compose %s up -d --wait --wait-timeout %s --remove-orphans %s\n' "$(compose_args "$mode")" "$wait_timeout" "$infra"
+    else
+        # shellcheck disable=SC2046
+        docker compose $(compose_args "$mode") up -d --wait --wait-timeout "$wait_timeout" --remove-orphans $infra
+    fi
+
+    local wave=2 chunk="" count=0
+    for service in $app_services; do
+        chunk="$chunk $service"
+        count=$((count + 1))
+
+        if [ "$count" -ge "$wave_size" ]; then
+            compose_up_wave "$mode" "$wait_timeout" "$wave" "$chunk" "$dry_run"
+            wave=$((wave + 1))
+            chunk=""
+            count=0
+        fi
+    done
+
+    if [ -n "$chunk" ]; then
+        compose_up_wave "$mode" "$wait_timeout" "$wave" "$chunk" "$dry_run"
+    fi
+}
+
 # MARS_INFRA_SERVICES / MARS_INFRA_BACKGROUND_SERVICES — что поднимать сервису,
 # запущенному НА ХОСТЕ, если инфраструктуры нет. Значения повторяют
 # Dev__InfraServices/Dev__InfraBackgroundServices из scripts/local-launch.conf: там
