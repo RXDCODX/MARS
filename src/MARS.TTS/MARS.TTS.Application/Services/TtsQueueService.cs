@@ -14,6 +14,7 @@ public sealed class TtsQueueService(
     ITtsSynthesizer synthesizer,
     VoiceAssignmentService voices,
     ITtsBroadcaster broadcaster,
+    ITtsHubPresence hubPresence,
     IOptions<TtsAssetsOptions> assetsOptions,
     ILogger<TtsQueueService> logger,
     ISevenTvEmoteService sevenTvEmoteService,
@@ -50,6 +51,14 @@ public sealed class TtsQueueService(
         if (string.IsNullOrWhiteSpace(message.Message))
         {
             logger.LogInformation("TTS queue dropping empty message {MessageId}", message.Id);
+            return Task.CompletedTask;
+        }
+        if (hubPresence.ConnectedClients == 0)
+        {
+            logger.LogInformation(
+                "TTS queue dropping message {MessageId}: no players connected to the hub",
+                message.Id
+            );
             return Task.CompletedTask;
         }
         if (!string.IsNullOrEmpty(message.Id) && _dedup.ContainsKey(message.Id))
@@ -135,6 +144,17 @@ public sealed class TtsQueueService(
 
     private async Task ProcessAsync(ChatEventMessageEvent msg, CancellationToken ct)
     {
+        // Проверка повторяется перед синтезом: между enqueue и обработкой плеер
+        // мог отключиться, а ONNX-инференс дорогой и бессмысленный без слушателей.
+        if (hubPresence.ConnectedClients == 0)
+        {
+            logger.LogInformation(
+                "TTS skipping message {MessageId}: no players connected to the hub",
+                msg.Id
+            );
+            return;
+        }
+
         var userId = msg.UserId;
         var (stylePath, voiceName, isNew) = voices.Resolve(userId);
         if (isNew)
