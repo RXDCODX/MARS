@@ -9,20 +9,26 @@ namespace MARS.Platform.Infrastructure.Development;
 /// <c>scripts/windows/common.ps1</c>: это один и тот же стенд, и два источника
 /// строки не должны разойтись — сверку ведёт <c>ScriptsParityTests</c>.
 ///
-/// Оба compose-файла берутся обязательно: dev-оверрайд — единственный, кто
-/// публикует хостовые порты (<c>6017</c>, <c>6021</c>), то есть ровно те адреса,
-/// которые пробует профиль MARS.Local. Один базовый файл поднял бы стенд без
-/// портов снаружи, и сервис на хосте его бы не увидел.
+/// Оба файла на диске нужны: база — источник истины о сервисах, а dev-entrypoint
+/// подключает её через <c>include</c> и добавляет hot-reload и хостовые порты
+/// (<c>6017</c>, <c>6021</c>), то есть ровно те адреса, которые пробует профиль
+/// MARS.Local. Один базовый файл поднял бы стенд без портов снаружи, и сервис на
+/// хосте его бы не увидел.
 /// </remarks>
 public static class DevInfrastructureCompose
 {
     /// <summary>Команда.</summary>
     public const string Tool = "docker";
 
-    /// <summary>Базовый compose-файл.</summary>
+    /// <summary>Базовый compose-файл. Подключается dev-entrypoint'ом через include.</summary>
+    /// <remarks>
+    /// В командной строке его нет: <c>docker-compose.dev.yml</c> сам подключает базу,
+    /// и второй <c>-f</c> дал бы двойное слияние. Константа остаётся, потому что по
+    /// ней ищется корень репозитория и строится путь к базе для остальных читателей.
+    /// </remarks>
     public const string ComposeFile = "docker-compose.yml";
 
-    /// <summary>Dev-оверрайд: публикация хостовых портов и hot-reload.</summary>
+    /// <summary>Dev-entrypoint: публикация хостовых портов, hot-reload и include базы.</summary>
     public const string DevComposeFile = "docker-compose.dev.yml";
 
     /// <summary>Файл окружения dev-стенда. Не создаётся и не правится кодом: там секреты владельца.</summary>
@@ -48,8 +54,6 @@ public static class DevInfrastructureCompose
             "compose",
             "--env-file",
             DevEnvironmentFile,
-            "-f",
-            ComposeFile,
             "-f",
             DevComposeFile,
             "up",

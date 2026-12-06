@@ -725,9 +725,12 @@ services:
 
 # ─── Networks ──────────────────────────────────────────────
 networks:
+  # Без явного name: Compose создаёт <project>_mars-network. Фиксированное имя
+  # делало сеть общей для mars-prod и mars-dev, и одинаковые псевдонимы служб
+  # (gateway, postgres, …) разрешались в контейнеры чужого стенда. Имя проекта
+  # сохраняется (mars-prod/mars-dev), поэтому имена томов не меняются.
   mars-network:
     driver: bridge
-    name: mars-network
 
 # ─── Volumes ───────────────────────────────────────────────
 volumes:

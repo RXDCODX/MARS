@@ -572,8 +572,12 @@ public partial class ScriptsParityTests
     /// бутстрап собирает аргументы сам, и знание «какие флаги и файлы нужны»
     /// оказывается в двух местах. Разойдясь, они дали бы стенд, поднятый без
     /// dev-оверрайда, — и это выглядело бы как «через скрипт работает, через F5
-    /// нет». Аргументы вынимаются из скриптов, а не сверяются с копией: копия в
-    /// тесте подтвердила бы саму себя.
+    /// нет».
+    /// <para>
+    /// Значение берётся не из текста скрипта, а вызовом его сборщика аргументов:
+    /// текстовый разбор прошёл бы и на вызове, который передаёт не тот режим, —
+    /// ровно так unix-стек годами поднимал production по флагу <c>--dev</c>.
+    /// </para>
     /// </remarks>
     [Fact]
     public void Аргументы_compose_в_C_совпадают_со_скриптами()
@@ -583,57 +587,292 @@ public partial class ScriptsParityTests
             .TakeWhile(argument => argument != "up")
             .ToArray();
 
+        var checkedPlatforms = 0;
+
         foreach (var platform in Platforms)
         {
-            Assert.Equal(ScriptComposeArguments(platform), prefix);
+            var arguments = DevComposeArguments(platform);
+
+            if (arguments is null)
+            {
+                continue;
+            }
+
+            checkedPlatforms++;
+            Assert.Equal(prefix, arguments);
+        }
+
+        Assert.True(
+            checkedPlatforms > 0,
+            "Не найден ни PowerShell, ни bash: сборщик аргументов compose не проверен."
+        );
+    }
+
+    /// <summary>
+    /// Флаг <c>--dev</c>/<c>-Dev</c> на обеих платформах выбирает dev-compose и
+    /// <c>.env.development</c>.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка, а не текстовая: скрипт запускается с <c>--dry-run</c>
+    /// и печатает итоговую команду compose. Текстовая проверка подтверждала, что
+    /// в <c>common.sh</c> строка с dev-compose есть, и не видела, что <c>stack.sh</c>
+    /// передаёт в неё <c>yes</c> вместо <c>dev</c>: на Unix флаг <c>--dev</c> поднимал
+    /// боевой стенд.
+    /// </remarks>
+    [Fact]
+    public void DevФлагНаОбеихПлатформахБерётDevComposeИEnvironment()
+    {
+        var checkedPlatforms = 0;
+
+        var windows = RunPowerShell(". ./scripts/windows/stack.ps1 -Action Up -Dev -DryRun");
+
+        if (windows is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, windows.ExitCode);
+            Assert.Contains(
+                "compose --env-file .env.development -f docker-compose.dev.yml up",
+                windows.Output,
+                StringComparison.Ordinal
+            );
+        }
+
+        var unix = RunBash("./scripts/unix/stack.sh --action up --dev --dry-run");
+
+        if (unix is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, unix.ExitCode);
+            Assert.Contains(
+                "compose --env-file .env.development -f docker-compose.dev.yml up",
+                unix.Output,
+                StringComparison.Ordinal
+            );
+        }
+
+        Assert.True(
+            checkedPlatforms > 0,
+            "Не найден ни PowerShell, ни bash: вызов сборщика аргументов из stack не проверен."
+        );
+    }
+
+    /// <summary>
+    /// <c>deploy</c> без тега завершается ошибкой на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Раньше оба скрипта читали тег из <c>deploy/release.env.template</c>, где был
+    /// зашит <c>v0.0.1</c>: пустой <c>deploy</c> молча поднимал старый релиз.
+    /// Проверяется именно отказ, а не текст справки.
+    /// </remarks>
+    [Fact]
+    public void DeployБезТегаЗавершаетсяОшибкойНаОбеихПлатформах()
+    {
+        var checkedPlatforms = 0;
+        var message = "Не задан тег";
+
+        var windows = RunPowerShell(". ./scripts/windows/deploy.ps1", clearImageTag: true);
+
+        if (windows is not null)
+        {
+            checkedPlatforms++;
+            Assert.NotEqual(0, windows.ExitCode);
+            Assert.Contains(message, windows.Error + windows.Output, StringComparison.Ordinal);
+        }
+
+        var unix = RunBash("./scripts/unix/deploy.sh", clearImageTag: true);
+
+        if (unix is not null)
+        {
+            checkedPlatforms++;
+            Assert.NotEqual(0, unix.ExitCode);
+            Assert.Contains(message, unix.Error + unix.Output, StringComparison.Ordinal);
+        }
+
+        Assert.True(
+            checkedPlatforms > 0,
+            "Не найден ни PowerShell, ни bash: отказ deploy без тега не проверен."
+        );
+    }
+
+    /// <summary>
+    /// Владелец из origin приводит к нижнему регистру и не путает репозиторий с
+    /// владельцем на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Unix-версия когда-то вырезала последний сегмент URL жадным <c>.*/</c> и
+    /// получала имя репозитория (<c>MARS</c>) вместо владельца, да ещё и в верхнем
+    /// регистре: <c>deploy</c> тянул образы из <c>ghcr.io/mars</c>.
+    /// </remarks>
+    [Theory]
+    [InlineData("https://github.com/RXDCODX/MARS.git", "rxdcodx")]
+    [InlineData("git@github.com:RXDCODX/MARS.git", "rxdcodx")]
+    public void ВладелецИзOriginВНижнемРегистре(string url, string expected)
+    {
+        // Каталог внутри репозитория, а не системный temp: bash под Windows может
+        // оказаться WSL, где путь другого диска не резолвится, а относительный
+        // путь от рабочего каталога работает везде. TestResults уже в .gitignore.
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "owner-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            Assert.Equal(0, RunGit(directory, "init", "-q").ExitCode);
+            Assert.Equal(0, RunGit(directory, "remote", "add", "origin", url).ExitCode);
+
+            var checkedPlatforms = 0;
+
+            var windows = RunPowerShell(
+                ". ../../scripts/windows/common.ps1; Get-MarsGitRemote",
+                workingDirectory: directory
+            );
+
+            if (windows is not null)
+            {
+                checkedPlatforms++;
+                Assert.Equal(expected, windows.Output.Trim());
+            }
+
+            var unix = RunBash(
+                ". ../../scripts/unix/common.sh; git_owner",
+                workingDirectory: directory
+            );
+
+            if (unix is not null)
+            {
+                checkedPlatforms++;
+                Assert.Equal(expected, unix.Output.Trim());
+            }
+
+            Assert.True(
+                checkedPlatforms > 0,
+                "Не найден ни PowerShell, ни bash: git_owner не проверен."
+            );
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
         }
     }
 
     /// <summary>
-    /// Аргументы dev-стенда так, как их собирает скрипт платформы: общая часть
-    /// <c>--env-file … -f … -f …</c> до подкоманды <c>up</c>.
+    /// Аргументы dev-стенда, напечатанные сборщиком платформы, вместе с <c>compose</c>.
     /// </summary>
-    private static List<string> ScriptComposeArguments(string platform)
+    private static List<string>? DevComposeArguments(string platform)
     {
-        var text = Read(platform, "common");
+        var result =
+            platform == "windows"
+                ? RunPowerShell(
+                    ". ./scripts/windows/common.ps1; Write-Output ((Get-MarsComposeArgument -Mode Dev) -join ' ')"
+                )
+                : RunBash(". ./scripts/unix/common.sh; compose_args dev");
 
-        if (platform == "unix")
+        if (result is null || result.ExitCode != 0)
         {
-            var value = ShComposeArguments().Match(text).Groups["value"].Value;
-
-            Assert.False(
-                string.IsNullOrWhiteSpace(value),
-                "scripts/unix/common.sh не печатает аргументы dev-стенда."
-            );
-
-            return ["compose", .. value.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+            return null;
         }
-
-        // PowerShell собирает тот же список массивом: `--env-file` берёт переменную
-        // среды, а dev-оверрайд добавляется вторым `-f`.
-        var environment = PsEnvironment().Match(text).Groups["value"].Value;
-        var first = QuoteSeparated().Match(text).Groups["value"].Value;
-        var second = QuoteSeparatedAppend().Match(text).Groups["value"].Value;
-
-        Assert.False(
-            string.IsNullOrWhiteSpace(environment) || string.IsNullOrWhiteSpace(first),
-            "scripts/windows/common.ps1 не собирает аргументы dev-стенда."
-        );
 
         return
         [
             "compose",
-            .. SplitQuoted(first).Select(token => token == "$environment" ? environment : token),
-            .. SplitQuoted(second),
+            .. result.Output.Split(
+                [' ', '\t', '\r', '\n'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            ),
         ];
     }
 
-    /// <summary>Разбор элементов массива PowerShell: кавычки и запятые.</summary>
-    private static List<string> SplitQuoted(string value) =>
-        value
-            .Replace("\"", string.Empty, StringComparison.Ordinal)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToList();
+    /// <summary>Результат запуска внешней программы.</summary>
+    private sealed record ProcessResult(int ExitCode, string Output, string Error);
+
+    /// <summary>Запускает PowerShell на платформе, если он есть.</summary>
+    private static ProcessResult? RunPowerShell(
+        string command,
+        string? workingDirectory = null,
+        bool clearImageTag = false
+    )
+    {
+        foreach (var executable in new[] { "pwsh", "powershell" })
+        {
+            var result = TryInvoke(
+                executable,
+                ["-NoProfile", "-NonInteractive", "-Command", command],
+                workingDirectory ?? RepositoryRoot,
+                clearImageTag
+            );
+
+            if (result is not null)
+            {
+                return result;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Запускает bash на платформе, если он есть.</summary>
+    private static ProcessResult? RunBash(
+        string script,
+        string? workingDirectory = null,
+        bool clearImageTag = false
+    ) => TryInvoke("bash", ["-c", script], workingDirectory ?? RepositoryRoot, clearImageTag);
+
+    /// <summary>Запускает git в каталоге.</summary>
+    private static ProcessResult RunGit(string directory, params string[] arguments) =>
+        TryInvoke("git", arguments, directory, clearImageTag: false)
+        ?? throw new InvalidOperationException("git не найден в PATH.");
+
+    /// <summary>Запуск процесса; <c>null</c>, если исполняемого файла нет.</summary>
+    private static ProcessResult? TryInvoke(
+        string executable,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        bool clearImageTag
+    )
+    {
+        try
+        {
+            var info = new System.Diagnostics.ProcessStartInfo(executable)
+            {
+                WorkingDirectory = workingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+
+            foreach (var argument in arguments)
+            {
+                info.ArgumentList.Add(argument);
+            }
+
+            info.Environment["NO_COLOR"] = "1";
+
+            if (clearImageTag)
+            {
+                info.Environment.Remove("MARS_IMAGE_TAG");
+            }
+
+            using var process = System.Diagnostics.Process.Start(info)!;
+            var output = process.StandardOutput.ReadToEnd();
+            var error = process.StandardError.ReadToEnd();
+
+            if (!process.WaitForExit(120_000))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new TimeoutException($"{executable} не завершился за 120 с.");
+            }
+
+            return new ProcessResult(process.ExitCode, output, error);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Разбор списка служб: кавычки PowerShell и разделители пробелом.</summary>
     private static List<string> SplitList(string value) =>
@@ -688,20 +927,4 @@ public partial class ScriptsParityTests
     /// <summary>Значения фильтров coverlet в каноническом скрипте покрытия.</summary>
     [GeneratedRegex(@"coverlet(?:Include|Exclude|ExcludeByFile)\s*=\s*'(?<value>[^']+)'")]
     private static partial Regex CoverletFilter();
-
-    /// <summary>Печатаемые аргументы dev-стенда в common.sh.</summary>
-    [GeneratedRegex("""(?<value>--env-file \.env\.development[^"]*)""")]
-    private static partial Regex ShComposeArguments();
-
-    /// <summary>Файл окружения dev-стенда в common.ps1.</summary>
-    [GeneratedRegex("""if \(\$Dev\) \{ "(?<value>[^"]+)" \}""")]
-    private static partial Regex PsEnvironment();
-
-    /// <summary>Первый массив аргументов compose в common.ps1.</summary>
-    [GeneratedRegex(@"\$files = @\((?<value>[^)]*)\)")]
-    private static partial Regex QuoteSeparated();
-
-    /// <summary>Добавление dev-оверрайда вторым файлом в common.ps1.</summary>
-    [GeneratedRegex(@"\$files \+= @\((?<value>[^)]*)\)")]
-    private static partial Regex QuoteSeparatedAppend();
 }

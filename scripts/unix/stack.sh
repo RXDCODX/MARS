@@ -5,11 +5,14 @@
 # Обёртка над compose с осмысленными действиями вместо длинных строк. Тонкости,
 # которые она держит:
 #
-#   - docker-compose.dev.yml подключается только с --dev и вторым файлом. Он
-#     переименован из override намеренно, чтобы обычный `docker compose up` не
-#     подхватывал hot-reload (dotnet watch) молча. В dev-режиме client-ui тоже
-#     собирается как обычный статический nginx-образ и пересобирается
-#     автоматически при up/recreate;
+#   - docker-compose.dev.yml подключается только с --dev. Он переименован из
+#     override намеренно, чтобы обычный `docker compose up` не подхватывал
+#     hot-reload (dotnet watch) молча. В dev-режиме client-ui тоже собирается как
+#     обычный статический nginx-образ и пересобирается автоматически при
+#     up/recreate;
+#   - up собирает образы по умолчанию: compose собирает образ только тогда, когда
+#     его нет, и после правки кода молча запускал предыдущую сборку. Явный отказ —
+#     --no-build;
 #   - up всегда с --wait: compose возвращается, когда контейнеры запустились, а
 #     не когда готовы. Без него следующий шаг (или разработчик) полезет в
 #     Gateway, который ещё не слушает; --remove-orphans удаляет контейнеры
@@ -38,11 +41,13 @@
 # Опции:
 #   --action up|down|remove|restart|logs|ps|pull|config   что сделать (по умолчанию up)
 #   --service ИМЯ                                    ограничить сервисами
-#   --dev                                            подключить dev-оверлей
-#   --build                                          пересобрать образы при up
+#   --dev                                            стенд разработки: dev-оверрайд и hot-reload
+#   --build                                         (устарело) сборка теперь по умолчанию
+#   --no-build                                      не пересобирать образы при up/restart
 #   --volumes                                        снести тома при down
 #   --wait-timeout N                                 сколько ждать готовности
 #   --tail N                                         строк логов
+#   --dry-run                                        напечатать команду compose и выйти
 #   --help                                           эта справка
 
 set -euo pipefail
@@ -53,10 +58,12 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 action="up"
 services=""
-dev="no"
+mode="local"
 build="no"
+no_build="no"
 volumes="no"
 recreate="no"
+dry_run="no"
 wait_timeout=900
 tail=200
 
@@ -64,10 +71,12 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --action) action="$2"; shift 2 ;;
         --service) services="$services $2"; shift 2 ;;
-        --dev) dev="yes"; shift ;;
+        --dev) mode="dev"; shift ;;
         --build) build="yes"; shift ;;
+        --no-build) no_build="yes"; shift ;;
         --volumes) volumes="yes"; shift ;;
         --recreate) recreate="yes"; shift ;;
+        --dry-run) dry_run="yes"; shift ;;
         --wait-timeout) wait_timeout="$2"; shift 2 ;;
         --tail) tail="$2"; shift 2 ;;
         --help) mars_help "$0"; exit 0 ;;
@@ -75,11 +84,13 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+if [ "$build" = "yes" ] && [ "$no_build" = "yes" ]; then
+    fail "Опции --build и --no-build взаимоисключающие: сборка теперь по умолчанию, --build оставлен для совместимости."
+fi
+
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 
-need_cmd docker "Нужен Docker: стенд живёт в контейнерах."
-
-if [ "$dev" = "yes" ]; then
+if [ "$mode" = "dev" ]; then
     label="dev (hot-reload)"
 else
     label="production"
@@ -87,10 +98,33 @@ fi
 
 step "compose: $action, стенд $label"
 
+# Сборка — поведение по умолчанию: `docker compose up` собирает образ только
+# тогда, когда его нет, и после правки кода молча запускал предыдущую сборку.
+# `--no-build` — явный отказ для случая «образы уже собраны».
+build_images="yes"
+if [ "$no_build" = "yes" ]; then
+    build_images="no"
+fi
+
+if [ "$dry_run" = "yes" ]; then
+    dry_arguments="$action"
+    if [ "$action" = "up" ]; then
+        dry_arguments="up -d --remove-orphans"
+        if [ "$build_images" = "yes" ]; then
+            dry_arguments="$dry_arguments --build"
+        fi
+        dry_arguments="$dry_arguments --wait --wait-timeout $wait_timeout"
+    fi
+    printf 'docker compose %s %s\n' "$(compose_args "$mode")" "$dry_arguments"
+    exit 0
+fi
+
+need_cmd docker "Нужен Docker: стенд живёт в контейнерах."
+
 # Файл среды нужен любой команде compose, а не только `up`: с --env-file compose
 # падает с «couldn't find env file» на отсутствующем файле, то есть `logs` и `ps`
 # перестают работать, когда среду не поднимали этой машине.
-ensure_env_file "$dev"
+ensure_env_file "$mode"
 
 # Паритет ключей проверяется ДО compose: на пустой переменной compose не падает, а
 # поднимает стенд со случайным хост-портом (matoi, пять gRPC-портов, в бою —
@@ -106,7 +140,7 @@ case "$action" in
         # service_healthy, и на холодном томе postgres это минуты.
         arguments=(up -d --remove-orphans)
 
-        [ "$build" = "yes" ] && arguments+=(--build)
+        [ "$build_images" = "yes" ] && arguments+=(--build)
 
         [ "$recreate" = "yes" ] && arguments+=(--force-recreate)
 
@@ -129,7 +163,7 @@ case "$action" in
     restart)
         if [ "$recreate" = "yes" ]; then
             arguments=(up -d --remove-orphans)
-            [ "$build" = "yes" ] && arguments+=(--build)
+            [ "$build_images" = "yes" ] && arguments+=(--build)
             arguments+=(--force-recreate --wait --wait-timeout "$wait_timeout")
         else
             arguments=(restart)
@@ -147,7 +181,7 @@ esac
 # compose ждёт подкоманду сразу после -f.
 
 build_client_ui="no"
-if [ "$dev" = "yes" ] && [ "$build" = "no" ]; then
+if [ "$mode" = "dev" ] && [ "$build_images" = "yes" ]; then
     if [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; then
         if [ -z "$services" ]; then
             build_client_ui="yes"
@@ -161,11 +195,11 @@ fi
 
 if [ "$build_client_ui" = "yes" ]; then
     step "compose: build client-ui (dev static image)"
-    run_or_fail docker "compose build client-ui" compose $(compose_args "$dev") build client-ui
+    run_or_fail docker "compose build client-ui" compose $(compose_args "$mode") build client-ui
 fi
 
 # shellcheck disable=SC2086
-run_or_fail docker "compose $action" compose $(compose_args "$dev") "${arguments[@]}" $services
+run_or_fail docker "compose $action" compose $(compose_args "$mode") "${arguments[@]}" $services
 
 if [ "$action" = "up" ]; then
     gateway_port="$(env_value "$environment" MARS_PORT_GATEWAY)"

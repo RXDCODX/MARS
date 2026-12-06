@@ -3,23 +3,25 @@
     Развёртывание стенда MARS из опубликованных образов GHCR.
 
 .DESCRIPTION
-    Использует deploy/docker-compose.release.yml как override поверх корневого
-    docker-compose.yml: вместо сборки из исходников подставляются образы
-    ghcr.io/<owner>/mars-<service>:<tag>.
+    Использует `docker-compose.release.yml` как entrypoint: база подключена через
+    include, а вместо сборки из исходников подставляются образы
+    `ghcr.io/<owner>/mars-<service>:<tag>`. Это единственный путь развёртывания
+    релиза; `stack` образы не тянет и всегда собирает исходники.
 
     Действия:
-      - Pull — скачать образы (docker compose pull).
-      - Up   — скачать и поднять стенд (pull + up -d --wait).
+      - Pull — скачать образы (`docker compose pull`).
+      - Up   — скачать и поднять стенд (`pull` + `up -d --wait --remove-orphans`).
 
-    Тег версии обязателен: берётся из -Tag, иначе из MARS_IMAGE_TAG в
-    deploy/release.env.template / .env.release, иначе ошибка. Значение `latest`
-    не подставляется автоматически, чтобы стенд не обновился молча.
+    Тег версии обязателен и берётся только из `-Tag` или переменной
+    `MARS_IMAGE_TAG`; если ни того, ни другого нет — ошибка. Шаблон с зашитым
+    тегом не читается: раньше пустой `deploy` молча поднимал старый `v0.0.1`.
+    Значение `latest` не подставляется автоматически — только явным `-Tag latest`.
 
 .PARAMETER Action
     Pull или Up (по умолчанию Up).
 
 .PARAMETER Tag
-    Тег образов, например v0.0.1. Если не задан — берётся MARS_IMAGE_TAG.
+    Тег образов, например v1.2.3. Если не задан — берётся `MARS_IMAGE_TAG`.
 
 .PARAMETER Registry
     Корень registry (по умолчанию ghcr.io).
@@ -27,12 +29,15 @@
 .PARAMETER Owner
     Владелец пакетов (по умолчанию определяется из origin).
 
+.PARAMETER WaitTimeout
+    Сколько секунд ждать готовности `up --wait`.
+
 .EXAMPLE
-    .\scripts\windows\deploy.ps1 -Tag v0.0.1
+    .\scripts\windows\deploy.ps1 -Tag v1.2.3
     Скачать образы и поднять стенд.
 
 .EXAMPLE
-    .\scripts\windows\deploy.ps1 -Action Pull -Tag v0.0.1
+    .\scripts\windows\deploy.ps1 -Action Pull -Tag v1.2.3
     Только скачать образы.
 #>
 [CmdletBinding()]
@@ -44,15 +49,16 @@ param(
 
     [string]$Registry = "ghcr.io",
 
-    [string]$Owner
+    [string]$Owner,
+
+    [ValidateRange(30, 1800)]
+    [int]$WaitTimeout = 900
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot "common.ps1")
-
-$script:MarsRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 Push-Location $script:MarsRoot
 try {
@@ -61,20 +67,7 @@ try {
     }
 
     if ([string]::IsNullOrWhiteSpace($Tag)) {
-        # Попробовать прочитать из env-файла релиза.
-        $envFile = Join-Path $script:MarsRoot "deploy\release.env.template"
-        if (Test-Path -LiteralPath $envFile) {
-            foreach ($line in (Get-Content -LiteralPath $envFile)) {
-                if ($line -match '^\s*MARS_IMAGE_TAG\s*=\s*(?<v>.+?)\s*$') {
-                    $Tag = $Matches["v"]
-                    break
-                }
-            }
-        }
-    }
-
-    if ([string]::IsNullOrWhiteSpace($Tag)) {
-        throw "Не задан тег образов. Укажите -Tag v0.0.1 или MARS_IMAGE_TAG."
+        throw "Не задан тег образов. Укажите -Tag v1.2.3 или переменную окружения MARS_IMAGE_TAG; значение по умолчанию не подставляется."
     }
 
     if ([string]::IsNullOrWhiteSpace($Owner)) {
@@ -87,25 +80,21 @@ try {
     $env:MARS_IMAGE_REGISTRY = "$Registry/$Owner"
     $env:MARS_IMAGE_TAG = $Tag
 
-    $composeFiles = @(
-        "-f", "docker-compose.yml",
-        "-f", "deploy/docker-compose.release.yml"
-    )
-
-    $envFiles = @(
-        "--env-file", ".env.production",
-        "--env-file", "deploy/release.env.template"
-    )
+    # Один entrypoint вместо цепочки оверрайдов: база подключена через include.
+    $compose = @("compose") + @(Get-MarsComposeArgument -Mode Release)
 
     Write-Host "Registry: $Registry/$Owner, tag: $Tag"
 
     if ($Action -eq "Pull" -or $Action -eq "Up") {
-        & docker compose @envFiles @composeFiles pull
+        & docker @compose pull
         if ($LASTEXITCODE -ne 0) { throw "docker compose pull завершился с ошибкой." }
     }
 
     if ($Action -eq "Up") {
-        & docker compose @envFiles @composeFiles up -d --wait
+        # --remove-orphans обязателен: контейнеры, оставшиеся от прошлой
+        # раскладки, иначе продолжают занимать имена и порты. Сборки здесь нет —
+        # release-override сбрасывает build у всех приложений.
+        & docker @compose up -d --wait --wait-timeout $WaitTimeout --remove-orphans
         if ($LASTEXITCODE -ne 0) { throw "docker compose up завершился с ошибкой." }
     }
 }

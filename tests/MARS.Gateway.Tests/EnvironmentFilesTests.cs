@@ -136,6 +136,8 @@ public partial class EnvironmentFilesTests
     [
         "docker-compose.yml",
         "docker-compose.dev.yml",
+        "docker-compose.e2e.yml",
+        "docker-compose.release.yml",
         ".github/workflows/ci.yml",
         "README.md",
         "AGENTS.md",
@@ -410,6 +412,8 @@ public partial class EnvironmentFilesTests
         {
             "docker-compose.yml",
             "docker-compose.dev.yml",
+            "docker-compose.e2e.yml",
+            "docker-compose.release.yml",
             ".github/workflows/ci.yml",
         };
 

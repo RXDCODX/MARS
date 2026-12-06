@@ -55,7 +55,7 @@ docker-compose up -d postgres rabbitmq
 docker-compose up -d
 
 # Development mode (hot-reload)
-docker-compose -f docker-compose.yml -f docker-compose.override.yml up -d
+docker-compose -f docker-compose.dev.yml up -d
 ```
 
 ## Генерация API клиентов
