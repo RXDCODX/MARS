@@ -10,7 +10,11 @@
 
     Действия:
       - Pull — скачать образы (`docker compose pull`).
-      - Up   — скачать и поднять стенд (`pull` + `up -d --wait --remove-orphans`).
+      - Up   — скачать и поднять стенд (`pull` + волновой `up -d --wait`):
+               сначала инфраструктура, затем приложение порциями по 4 сервиса.
+               Волны снижают burst-нагрузку на встроенный DNS Docker: иначе все
+               сервисы одновременно резолвят `postgres`, получают EAI_AGAIN и
+               мигратор падает («Resource temporarily unavailable»).
 
     Тег версии обязателен и берётся только из `-Tag` или переменной
     `MARS_IMAGE_TAG`; если ни того, ни другого нет — ошибка. Шаблон с зашитым
@@ -91,11 +95,10 @@ try {
     }
 
     if ($Action -eq "Up") {
-        # --remove-orphans обязателен: контейнеры, оставшиеся от прошлой
-        # раскладки, иначе продолжают занимать имена и порты. Сборки здесь нет —
+        # Волновой старт: сначала инфраструктура, затем приложение порциями.
+        # --remove-orphans выполняется только в первой волне. Сборки здесь нет —
         # release-override сбрасывает build у всех приложений.
-        & docker @compose up -d --wait --wait-timeout $WaitTimeout --remove-orphans
-        if ($LASTEXITCODE -ne 0) { throw "docker compose up завершился с ошибкой." }
+        Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout $WaitTimeout
     }
 }
 finally {

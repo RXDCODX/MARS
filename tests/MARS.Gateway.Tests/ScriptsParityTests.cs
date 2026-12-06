@@ -695,6 +695,91 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>
+    /// <c>deploy</c> поднимает стенд волнами: инфраструктура отдельно и первой,
+    /// приложение — порциями по 4, а не одним <c>up</c> по всем сервисам.
+    /// </summary>
+    /// <remarks>
+    /// Одновременный старт всех сервисов перегружает встроенный DNS Docker
+    /// (127.0.0.11), тот на свежесозданной сети отдаёт EAI_AGAIN, и мигратор
+    /// падает с «Resource temporarily unavailable». Проверяется именно план волн:
+    /// <c>MARS_COMPOSE_SERVICES</c> подменяет список сервисов (Docker не нужен),
+    /// <c>MARS_COMPOSE_DRY_RUN=1</c> печатает команды вместо запуска.
+    /// </remarks>
+    [Fact]
+    public void DeployПоднимаетСтендВолнамиНаОбеихПлатформах()
+    {
+        const string services =
+            "postgres rabbitmq tempo prometheus grafana loki alloy "
+            + "gateway client-ui alpha beta gamma delta";
+        var checkedPlatforms = 0;
+
+        var windows = RunPowerShell(
+            "$env:MARS_COMPOSE_DRY_RUN='1'; "
+                + $"$env:MARS_COMPOSE_SERVICES='{services}'; "
+                + ". ./scripts/windows/common.ps1; "
+                + "$compose = @('compose') + (Get-MarsComposeArgument -Mode Release); "
+                + "Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout 5"
+        );
+
+        if (windows is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, windows.ExitCode);
+            AssertWaves(windows.Output);
+        }
+
+        var unix = RunBash(
+            $"export MARS_COMPOSE_DRY_RUN=1; export MARS_COMPOSE_SERVICES='{services}'; "
+                + ". ./scripts/unix/common.sh; compose_up_in_waves release 5"
+        );
+
+        if (unix is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, unix.ExitCode);
+            AssertWaves(unix.Output);
+        }
+
+        Assert.True(
+            checkedPlatforms > 0,
+            "Не найден ни PowerShell, ни bash: план волн deploy не проверен."
+        );
+    }
+
+    private static void AssertWaves(string output)
+    {
+        var waves = output
+            .Split(
+                ['\r', '\n'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
+            .Where(line => line.Contains(" up -d --wait", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(3, waves.Count);
+
+        // Первая волна — только инфраструктура, и именно она снимает orphans.
+        Assert.Contains("--remove-orphans", waves[0], StringComparison.Ordinal);
+        Assert.Contains("postgres", waves[0], StringComparison.Ordinal);
+        Assert.Contains("rabbitmq", waves[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("gateway", waves[0], StringComparison.Ordinal);
+
+        // Приложение — порциями по 4: сначала первые четыре, затем последние два.
+        foreach (var service in new[] { "gateway", "client-ui", "alpha", "beta" })
+        {
+            Assert.Contains(service, waves[1], StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("--remove-orphans", waves[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("gamma", waves[1], StringComparison.Ordinal);
+
+        foreach (var service in new[] { "gamma", "delta" })
+        {
+            Assert.Contains(service, waves[2], StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// Владелец из origin приводит к нижнему регистру и не путает репозиторий с
     /// владельцем на обеих платформах.
     /// </summary>

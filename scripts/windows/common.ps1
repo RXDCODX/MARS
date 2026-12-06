@@ -498,6 +498,95 @@ $script:MarsInfraServices = @("postgres", "rabbitmq")
 $script:MarsInfraBackgroundServices = @("tempo", "prometheus", "grafana", "loki", "alloy")
 $script:MarsInfraWaitTimeout = 600
 
+function Invoke-MarsComposeUpInWaves {
+    <#
+    .SYNOPSIS
+        Поднимает стенд волнами, а не одним `up` сразу.
+    .DESCRIPTION
+        При одновременном старте всех сервисов они наперегонки резолвят имена
+        (`postgres`, `rabbitmq`, …) через встроенный DNS Docker (127.0.0.11). На
+        свежесозданной сети он на короткое время отдаёт EAI_AGAIN, а мигратор
+        делает лишь несколько быстрых попыток и падает с `Resource temporarily
+        unavailable`. Волновой старт снижает burst: сначала инфраструктура и
+        фоновые сервисы (`--remove-orphans` только здесь), затем приложение
+        порциями по `-WaveSize`.
+
+        Порядок волн детерминирован порядком `docker compose config --services`;
+        для тестов список можно подменить переменной окружения
+        `MARS_COMPOSE_SERVICES` (пробелы/запятые), чтобы не требовать Docker.
+
+        `MARS_COMPOSE_DRY_RUN=1` печатает команды вместо выполнения — так
+        планировщик волн проверяется без поднятия контейнеров.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [Parameter(Mandatory = $true)][int]$WaitTimeout,
+        [int]$WaveSize = 4
+    )
+
+    $override = $env:MARS_COMPOSE_SERVICES
+
+    if ([string]::IsNullOrWhiteSpace($override)) {
+        $allServices = @(& docker @ComposeArgument config --services)
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "docker compose config --services завершился с ошибкой."
+        }
+    }
+    else {
+        $allServices = @($override -split '[\s,]+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    }
+
+    $infra = @($script:MarsInfraServices) + @($script:MarsInfraBackgroundServices)
+    $appServices = @($allServices | Where-Object { $infra -notcontains $_ })
+
+    if ($appServices.Count -eq 0) {
+        throw "Не удалось определить сервисы приложения: в списке только инфраструктура."
+    }
+
+    $dryRun = $env:MARS_COMPOSE_DRY_RUN -eq "1"
+
+    # Первая волна: база, брокер и фоновые сервисы. Только здесь --remove-orphans:
+    # он относится ко всему проекту и не должен выполняться на каждой порции.
+    $infraCommand = @($ComposeArgument) + @("up", "-d", "--wait", "--wait-timeout", "$WaitTimeout", "--remove-orphans") + $infra
+
+    Write-Info ("Волна 1/{0}: инфраструктура ({1})" -f ([Math]::Ceiling($appServices.Count / $WaveSize) + 1), ($infra -join ", "))
+
+    if ($dryRun) {
+        Write-Host ("docker " + ($infraCommand -join " "))
+    }
+    else {
+        & docker @infraCommand
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "docker compose up (инфраструктура) завершился с ошибкой."
+        }
+    }
+
+    $wave = 2
+
+    for ($i = 0; $i -lt $appServices.Count; $i += $WaveSize) {
+        $last = [Math]::Min($i + $WaveSize - 1, $appServices.Count - 1)
+        $chunk = @($appServices[$i..$last])
+        $command = @($ComposeArgument) + @("up", "-d", "--wait", "--wait-timeout", "$WaitTimeout") + $chunk
+
+        Write-Info ("Волна {0}: {1}" -f $wave, ($chunk -join ", "))
+
+        if ($dryRun) {
+            Write-Host ("docker " + ($command -join " "))
+        }
+        else {
+            & docker @command
+
+            if ($LASTEXITCODE -ne 0) {
+                throw "docker compose up (волна $wave) завершился с ошибкой."
+            }
+        }
+
+        $wave++
+    }
+}
+
 function Initialize-MarsEnvironmentFile {
     <#
     .SYNOPSIS
