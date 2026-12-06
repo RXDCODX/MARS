@@ -303,30 +303,39 @@ select_release_services() {
 
 # --- Инфраструктура --------------------------------------------------------
 
-# compose_args печатает аргументы `docker compose --env-file … -f …`: прод-стенд
-# или dev.
+# compose_args печатает аргументы `docker compose --env-file … -f …` для одного
+# режима стенда: local, dev, e2e или release.
 #
-# Файл окружения выбирается тем же аргументом, что и compose-файл, и это не
-# совпадение: в docker-compose.dev.yml стоит ASPNETCORE_ENVIRONMENT=Development
-# (сервисы читают appsettings.Development.json), а в docker-compose.yml —
-# Production. Секреты среды обязаны соответствовать той же среде, поэтому
-# отдельного переключателя профиля здесь нет: разъехаться могут только два
-# переключателя подряд, а их один.
+# Режим — именованный, а не набор независимых переключателей: файл окружения и
+# compose-файл выбираются одним значением. Это не совпадение: в
+# docker-compose.dev.yml стоит ASPNETCORE_ENVIRONMENT=Development (сервисы читают
+# appsettings.Development.json), а в docker-compose.yml — Production. Секреты среды
+# обязаны соответствовать той же среде, поэтому отдельного переключателя профиля
+# здесь нет: разъехаться могут только два переключателя подряд, а он один.
 #
-# --env-file обязателен: compose сам читает дефолтный .env, которого в
-# репозитории больше нет, молча взял бы значения по умолчанию из ${ПЕРЕМЕННАЯ:-}
-# и поднял стенд на пустых паролях.
+# --env-file обязателен: compose сам читает дефолтный .env, которого в репозитории
+# больше нет, молча взял бы значения по умолчанию из ${ПЕРЕМЕННАЯ:-} и поднял стенд
+# на пустых паролях.
 #
-# docker-compose.dev.yml подключается только явно и вторым файлом: он назван не
-# `override`, чтобы обычный `docker compose up` не подхватывал hot-reload
-# (`dotnet watch`) молча.
+# Каждый режим — ровно один -f: entrypoint подключает базу через include, поэтому
+# цепочка оверрайдов не может разъехаться. Прямой `docker compose up` берёт только
+# базу и hot-reload молча не включает.
 
 compose_args() {
-    if [ "${1:-}" = "dev" ]; then
-        printf '%s' "--env-file .env.development -f docker-compose.yml -f docker-compose.dev.yml"
-    else
-        printf '%s' "--env-file .env.production -f docker-compose.yml"
-    fi
+    case "${1:-local}" in
+        dev)
+            printf '%s' "--env-file .env.development -f docker-compose.dev.yml"
+            ;;
+        e2e)
+            printf '%s' "--env-file .env.production -f docker-compose.e2e.yml"
+            ;;
+        release)
+            printf '%s' "--env-file .env.production -f docker-compose.release.yml"
+            ;;
+        *)
+            printf '%s' "--env-file .env.production -f docker-compose.yml"
+            ;;
+    esac
 }
 
 # MARS_INFRA_SERVICES / MARS_INFRA_BACKGROUND_SERVICES — что поднимать сервису,
@@ -471,8 +480,10 @@ python_cmd() {
 # ghcr.io/<owner>/mars-<service>.
 #
 # Поддерживаются обе формы: https://github.com/<owner>/<repo> и
-# git@github.com:<owner>/<repo>.git. Регистр владельца в GHCR не важен —
-# сам workflow приводит его к нижнему.
+# git@github.com:<owner>/<repo>.git. Владелец — предпоследний сегмент URL, а не
+# имя репозитория: жадный `s,.*[:/],,` вырезал всё до последнего слэша и отдавал
+# `mars` вместо `rxdcodx`, поэтому образы уезжали не в тот namespace. Регистр
+# приводится к нижнему: так workflow публикует пакеты.
 
 git_owner() {
     local url
@@ -483,7 +494,13 @@ git_owner() {
         return 0
     fi
 
-    printf '%s' "$url" | sed -e 's,.*[:/],,' -e 's,\.git$,,' | tr '[:upper:]' '[:lower:]'
+    url="${url%.git}"
+    url="${url%/}"
+
+    # awk, а не sed: владелец — предпоследний сегмент, и для https://, и для
+    # scp-подобного git@host:owner/repo.
+    printf '%s' "$url" | awk -F'[/:]' '{ if (NF >= 2) print $(NF - 1) }' |
+        tr '[:upper:]' '[:lower:]'
 }
 
 # --- Поиск по файлам -------------------------------------------------------

@@ -29,8 +29,6 @@ public class DevInfrastructureComposeTests
                 "--env-file",
                 ".env.development",
                 "-f",
-                "docker-compose.yml",
-                "-f",
                 "docker-compose.dev.yml",
                 "up",
                 "-d",

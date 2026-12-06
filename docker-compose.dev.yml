@@ -1,5 +1,9 @@
-# Development overrides. Подключается явно:
-#   docker compose --env-file .env.development -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
+# Development entrypoint. Один файл, потому что база подключена через include:
+#   docker compose --env-file .env.development -f docker-compose.dev.yml up -d --build --wait
+#
+# Прямой вызов compose с одним базовым файлом hot-reload не подхватывает: этот
+# файл подключается только явно, чтобы `docker compose up` не менял поведение
+# молча.
 #
 # ... (весь блок комментариев из предыдущей версии сохранён без изменений) ...
 #
@@ -16,6 +20,11 @@
 #   работать для локального запуска.
 
 name: mars-dev
+
+# База — отдельный файл-библиотека (25 сервисов, якоря, healthcheck, build).
+# include делает этот entrypoint самостоятельным: один -f, без цепочки оверрайдов.
+include:
+  - path: docker-compose.yml
 
 x-dev-defaults: &dev-defaults
   build:

@@ -1,0 +1,27 @@
+# E2E entrypoint: тот же боевой стенд, что в CI, с двумя отличиями.
+#
+#   MARS_IMAGE_TAG не нужен: сборка из исходников.
+#   docker compose --env-file .env.production -f docker-compose.e2e.yml up -d --build --wait
+#
+# 1. client-ui собирается из минимального context ./.ci/client-ui: frontend-job
+#    CI уже собрал dist и передал его артефактом, пересобирать Vite незачем.
+# 2. rabbitmq публикует 5672: сквозные тесты идут в контейнер с --network host и
+#    обращаются к брокеру на localhost:5672. Без этого локальный e2e расходится
+#    с CI, и RewardAlertFlowTests не видит брокер.
+#
+# Это единственный e2e-файл: прежние docker-compose.ci.yml и
+# docker-compose.test-ports.yml свёрнуты сюда.
+name: mars-e2e
+
+include:
+  - path: docker-compose.yml
+
+services:
+  client-ui:
+    build:
+      context: ./.ci/client-ui
+      dockerfile: Dockerfile
+
+  rabbitmq:
+    ports:
+      - "5672:5672"
