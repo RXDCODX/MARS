@@ -88,6 +88,7 @@ public sealed partial class PortAllocationTests
         ("ALERTS_GRPC", 36, 8081),
         ("MEDIA_STORAGE_GRPC", 37, 8081),
         ("SHIKIMORI_GRPC", 38, 8081),
+        ("EGRESS_PROXY", 39, 7890),
     ];
 
     /// <summary>Шаблоны сред: в каждом набор портов обязан быть одним и тем же.</summary>

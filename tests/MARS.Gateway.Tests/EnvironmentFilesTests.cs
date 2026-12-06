@@ -669,6 +669,35 @@ public partial class EnvironmentFilesTests
         Assert.True(present, message + $" (ожидалась строка «{rule}»).");
     }
 
+    /// <summary>
+    /// Egress в mars-prod идёт через локальный мост, а не напрямую во внешний
+    /// mihomo: иначе остановка внешнего контейнера оставила бы сервисы без
+    /// исходящего трафика. Мост обязан иметь DIRECT как запасной путь и не
+    /// тянуть подписку сам.
+    /// </summary>
+    [Fact]
+    public void EgressИдётЧерезЛокальныйМостСFailOpen()
+    {
+        var compose = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.yml")
+        );
+
+        Assert.Contains(
+            "HTTP_PROXY: \"http://egress-proxy:7890\"",
+            compose,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "HTTPS_PROXY: \"http://egress-proxy:7890\"",
+            compose,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("server: host.docker.internal", compose, StringComparison.Ordinal);
+        Assert.Contains("type: fallback", compose, StringComparison.Ordinal);
+        Assert.Contains("- DIRECT", compose, StringComparison.Ordinal);
+        Assert.DoesNotContain("proxy-providers", compose, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(@"\$\{(?<name>[A-Za-z0-9_]+)")]
     private static partial Regex ComposeVariable();
 
