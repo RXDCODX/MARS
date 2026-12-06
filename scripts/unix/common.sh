@@ -364,10 +364,61 @@ compose_up_wave() {
     fi
 }
 
+# Связка «роль Postgres : ключ пароля в файле окружения». `01-databases.sh`
+# создаёт роли только на пустом томе, поэтому смена `MARS_<SERVICE>_PASSWORD`
+# оставляет у роли старый пароль и валит сервис на 28P01. Сверка ниже это чинит.
+MARS_DB_ROLE_PASSWORDS="mars_twitch:MARS_TWITCH_PASSWORD mars_waifu:MARS_WAIFU_PASSWORD mars_chat:MARS_CHAT_PASSWORD mars_media:MARS_MEDIA_PASSWORD mars_scoreboard:MARS_SCOREBOARD_PASSWORD mars_mediastorage:MARS_MEDIASTORAGE_PASSWORD mars_shikimori:MARS_SHIKIMORI_PASSWORD mars_commands:MARS_COMMANDS_PASSWORD mars_admin:MARS_ADMIN_PASSWORD mars_alerts:MARS_ALERTS_PASSWORD mars_videos365:MARS_VIDEOS365_PASSWORD"
+
+# sync_database_passwords приводит пароли сервисных ролей к файлу окружения.
+#
+# Идемпотентные ALTER ROLE от суперпользователя; SQL идёт в psql через stdin, а
+# не в аргументах процесса, чтобы пароли не попадали в список аргументов и логи.
+# MARS_COMPOSE_DRY_RUN=1 печатает только факт сверки, без значений.
+sync_database_passwords() {
+    local mode="$1" env_file="$2"
+
+    if [ ! -f "$env_file" ]; then
+        note "Файл $env_file не найден — сверка паролей сервисных ролей пропущена."
+        return 0
+    fi
+
+    local super_user super_pass
+    super_user="$(env_value "$env_file" POSTGRES_USER)"
+    [ -n "$super_user" ] || super_user="mars"
+    # Пустой POSTGRES_PASSWORD в шаблоне означает дефолт compose (`:-mars`).
+    super_pass="$(env_value "$env_file" POSTGRES_PASSWORD)"
+    [ -n "$super_pass" ] || super_pass="mars"
+
+    local sql="" pair role key value escaped
+    for pair in $MARS_DB_ROLE_PASSWORDS; do
+        role="${pair%%:*}"
+        key="${pair#*:}"
+        value="$(env_value "$env_file" "$key")"
+        [ -n "$value" ] || continue
+        escaped="$(printf '%s' "$value" | sed "s/'/''/g")"
+        sql="${sql}ALTER ROLE \"$role\" PASSWORD '$escaped';"$'\n'
+    done
+
+    if [ -z "$sql" ]; then
+        return 0
+    fi
+
+    if [ "${MARS_COMPOSE_DRY_RUN:-}" = "1" ]; then
+        info "Сверка паролей сервисных ролей Postgres (dry-run) по $env_file."
+        return 0
+    fi
+
+    # shellcheck disable=SC2046
+    printf '%s' "$sql" | docker compose $(compose_args "$mode") exec -T -e "PGPASSWORD=$super_pass" postgres psql -U "$super_user" -d postgres -v ON_ERROR_STOP=1 -q -f -
+
+    ok "Пароли сервисных ролей Postgres сверены с $env_file."
+}
+
 compose_up_in_waves() {
     local mode="${1:-release}"
     local wait_timeout="${2:-900}"
     local wave_size="${3:-4}"
+    local env_file="${4:-}"
     local dry_run="${MARS_COMPOSE_DRY_RUN:-}"
 
     local all_services
@@ -398,6 +449,13 @@ compose_up_in_waves() {
     else
         # shellcheck disable=SC2046
         docker compose $(compose_args "$mode") up -d --wait --wait-timeout "$wait_timeout" --remove-orphans $infra
+    fi
+
+    # Сверка паролей ролей — после Postgres, но до первого сервиса приложения:
+    # иначе сервис стартует с новым паролем, роль ещё со старым, и мигратор
+    # падает на 28P01.
+    if [ -n "$env_file" ]; then
+        sync_database_passwords "$mode" "$env_file"
     fi
 
     local wave=2 chunk="" count=0
