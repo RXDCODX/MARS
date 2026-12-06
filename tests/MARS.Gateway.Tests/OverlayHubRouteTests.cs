@@ -238,6 +238,42 @@ public class OverlayHubRouteTests
     }
 
     /// <summary>
+    /// Маршрут хаба обязан прокидывать путь как есть: SignalR договаривается по
+    /// <c>&lt;hub&gt;/negotiate</c>, и вырезанный префикс превращает запрос в
+    /// <c>/negotiate</c>, на который сервис отвечает 404. Именно так молча
+    /// умирал <c>/hubs/tts</c>: клиент получал 404 на negotiate и не подключался.
+    /// </summary>
+    [Theory]
+    [InlineData("overlay-hub")]
+    [InlineData("scoreboard-hub")]
+    [InlineData("sound-request-hub")]
+    [InlineData("media-storage-hub")]
+    [InlineData("tts-hub")]
+    public void Hub_route_does_not_rewrite_the_requested_path(string routeName)
+    {
+        using var settings = LoadGatewaySettings();
+
+        Assert.True(Routes(settings).TryGetProperty(routeName, out var route));
+
+        if (!route.TryGetProperty("Transforms", out var transforms))
+        {
+            return;
+        }
+
+        foreach (var transform in transforms.EnumerateArray())
+        {
+            foreach (var transformProperty in transform.EnumerateObject())
+            {
+                Assert.False(
+                    transformProperty.Name.StartsWith("Path", StringComparison.OrdinalIgnoreCase),
+                    $"Маршрут '{routeName}' содержит трансформацию '{transformProperty.Name}': "
+                        + "путь хаба должен уходить в сервис без изменений"
+                );
+            }
+        }
+    }
+
+    /// <summary>
     /// Ни один из защищённых префиксов не должен пересекаться с путём хаба или с
     /// корнем клиента.
     /// </summary>

@@ -10,8 +10,11 @@
     </style>
 </head>
 <body>
-    <script src="~/lib/signalr.min.js"></script>
-    <script src="~/lib/signalr-protocol-msgpack.min.js"></script>
-    <script src="~/player.js"></script>
+    @* Статика лежит в RCL и публикуется только под /_content/<сборка>/:
+       "~/" указывает на корень приложения, откуда эти файлы не раздаются,
+       и запрос уходил в catch-all клиента — HTML вместо скриптов. *@
+    <script src="~/_content/MARS.TTS.Presentation.Player/lib/signalr.min.js"></script>
+    <script src="~/_content/MARS.TTS.Presentation.Player/lib/signalr-protocol-msgpack.min.js"></script>
+    <script src="~/_content/MARS.TTS.Presentation.Player/player.js"></script>
 </body>
 </html>

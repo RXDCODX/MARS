@@ -10,6 +10,19 @@
     gainNode.connect(audioContext.destination);
     gainNode.gain.value = 2.0;
 
+    // Браузер создаёт AudioContext в состоянии "suspended" и не выпускает звук
+    // до первого жеста пользователя: сообщения декодируются, но тишина.
+    // Возобновляем контекст на первом жесте и перед каждой попыткой проиграть.
+    function resumeAudioContext() {
+        if (audioContext.state === "suspended") {
+            audioContext.resume().catch((e) => console.error("audio resume failed", e));
+        }
+    }
+
+    ["pointerdown", "keydown", "touchstart"].forEach((eventName) =>
+        window.addEventListener(eventName, resumeAudioContext)
+    );
+
     const queue = [];
     let playing = false;
 
@@ -23,6 +36,7 @@
         playing = true;
         const item = queue.shift();
         try {
+            resumeAudioContext();
             const buffer = await audioContext.decodeAudioData(item.wavBytes.slice(0).buffer);
             const src = audioContext.createBufferSource();
             src.buffer = buffer;
