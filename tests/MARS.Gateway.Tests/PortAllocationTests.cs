@@ -97,11 +97,20 @@ public sealed partial class PortAllocationTests
         ".env.production.example",
     ];
 
-    /// <summary>Compose-файлы: между ними и делится набор подставляемых переменных.</summary>
+    /// <summary>
+    /// Compose-файлы: между ними и делится набор подставляемых переменных.
+    /// </summary>
+    /// <remarks>
+    /// Каждый entrypoint — отдельный файл, и ни один не должен добавлять порт вне
+    /// схемы. База подключается в них через <c>include</c>, но её собственные
+    /// подстановки уже посчитаны в <c>docker-compose.yml</c>.
+    /// </remarks>
     private static readonly string[] ComposeFiles =
     [
         "docker-compose.yml",
         "docker-compose.dev.yml",
+        "docker-compose.e2e.yml",
+        "docker-compose.release.yml",
     ];
 
     /// <summary>
@@ -258,6 +267,26 @@ public sealed partial class PortAllocationTests
             .ToList();
 
         Assert.Equal(expected, published);
+    }
+
+    /// <summary>
+    /// Release-entrypoint наружу ничего не публикует: это те же контейнеры, что и
+    /// у боевого стенда, только из готовых образов.
+    /// </summary>
+    [Fact]
+    public void ReleaseEntrypointНеПубликуетПорты()
+    {
+        Assert.Empty(PublishedPorts("docker-compose.release.yml"));
+    }
+
+    /// <summary>
+    /// E2E-entrypoint публикует только брокер: тесты идут в контейнер с
+    /// <c>--network host</c> и обращаются к RabbitMQ на <c>localhost:5672</c>.
+    /// </summary>
+    [Fact]
+    public void E2eEntrypointПубликуетТолькоРаббит()
+    {
+        Assert.Equal(new[] { "5672:5672" }, PublishedPorts("docker-compose.e2e.yml"));
     }
 
     /// <summary>Базовый порт среды из файла окружения.</summary>

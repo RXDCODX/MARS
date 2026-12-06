@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+#
+# Подключает внешний контейнер mihomo к сети активного стенда MARS.
+#
+# Сеть стенда теперь своя у каждого проекта (<project>_mars-network), а не одна
+# общая mars-network: иначе одинаковые псевдонимы служб разрешались в контейнеры
+# чужого стенда. Плата за изоляцию — внешний контейнер egress-прокси (mihomo)
+# больше не оказывается в сети автоматически: его нужно подключить к тому
+# проекту, которому нужен прокси.
+#
+# Скрипт идемпотентен: уже подключённый контейнер — не ошибка, а сообщение.
+# Конфиг и секреты mihomo живут вне репозитория.
+#
+# Примеры:
+#   ./scripts/unix/network-attach.sh
+#   ./scripts/unix/network-attach.sh --mode dev
+#
+# Опции:
+#   --mode local|dev|release   какой стенд: local/release — mars-prod, dev — mars-dev
+#   --container ИМЯ            имя контейнера egress-прокси (по умолчанию mihomo)
+#   --help                     эта справка
+
+set -euo pipefail
+
+MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+. "$MARS_SCRIPT_DIR/common.sh"
+
+mode="local"
+container="mihomo"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --mode) mode="$2"; shift 2 ;;
+        --container) container="$2"; shift 2 ;;
+        --help) mars_help "$0"; exit 0 ;;
+        *) fail "Неизвестная опция: $1" ;;
+    esac
+done
+
+cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+need_cmd docker "Нужен Docker: сеть принадлежит compose-проекту."
+
+if [ "$mode" = "dev" ]; then
+    project="mars-dev"
+else
+    project="mars-prod"
+fi
+
+network="${project}_mars-network"
+
+if ! docker inspect --type container "$container" >/dev/null 2>&1; then
+    fail "Контейнер '$container' не найден. Поднимите egress-прокси или укажите --container."
+fi
+
+if ! docker network inspect "$network" >/dev/null 2>&1; then
+    fail "Сеть '$network' не найдена. Сначала поднимите стенд: ./scripts/unix/stack.sh --action up."
+fi
+
+if output="$(docker network connect "$network" "$container" 2>&1)"; then
+    ok "$container подключён к $network."
+else
+    case "$output" in
+        *"already exists"*)
+            info "$container уже подключён к $network."
+            ;;
+        *)
+            fail "Не удалось подключить $container к $network: $output"
+            ;;
+    esac
+fi

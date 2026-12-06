@@ -5,7 +5,7 @@
 # Две разные вещи, которые выглядят похоже, но требуют разных действий.
 #
 # Артефакты сборки (--action artifacts) — bin, obj, TestResults,
-# coverage-local, publish, dist и .vs. Удаляются без вопросов: всё
+# coverage-local, publish, dist, .vs и .e2e-media. Удаляются без вопросов: всё
 # воспроизводимо. node_modules и .yarn не трогаются без
 # --node-modules: их восстановление — это минуты и сеть.
 #
@@ -75,6 +75,7 @@ clean_artifacts() {
     remove_dir publish
     remove_dir artifacts
     remove_dir .vs
+    remove_dir .e2e-media
     remove_dir src/MARS.Gateway/ClientApp/dist
     remove_dir src/MARS.Gateway/ClientApp/storybook-static
     remove_dir src/MARS.Gateway/ClientApp/coverage

@@ -92,27 +92,24 @@ jobs:
       - name: Проверка Docker Compose конфигураций
         shell: bash
         run: |
+          # Каждый entrypoint самодостаточен: база подключена через include, поэтому
+          # проверяется ровно один -f на режим.
           docker compose --env-file .env.production.example \
             -f docker-compose.yml config --quiet
 
-          # E2E переопределяет только build context client-ui: production и dev
-          # Compose остаются независимыми от артефакта frontend job.
-          docker compose --env-file .env.production.example \
-            -f docker-compose.yml \
-            -f docker-compose.ci.yml config --quiet
-
           docker compose --env-file .env.development.example \
-            -f docker-compose.yml \
             -f docker-compose.dev.yml config --quiet
 
-          # Проверка override для запуска из опубликованных образов: битый
-          # deploy/docker-compose.release.yml не должен всплывать только при
+          # E2E: client-ui из артефакта frontend и опубликованный RabbitMQ.
+          docker compose --env-file .env.production.example \
+            -f docker-compose.e2e.yml config --quiet
+
+          # Release: тег передаётся переменной, а не файлом — шаблона с зашитой
+          # версией больше нет. Битый entrypoint не должен всплывать только при
           # развёртывании.
           MARS_IMAGE_TAG=v0.0.1 docker compose \
             --env-file .env.production.example \
-            --env-file deploy/release.env.template \
-            -f docker-compose.yml \
-            -f deploy/docker-compose.release.yml config --quiet
+            -f docker-compose.release.yml config --quiet
 
       - name: Проверить конфиг Prometheus
         shell: bash
@@ -644,9 +641,10 @@ jobs:
     # Ограничиваем полный цикл E2E, чтобы зависший Docker/healthcheck не держал CI часами.
     timeout-minutes: 90
     env:
-      # Все команды docker compose в этом job используют CI override:
-      # client-ui упаковывается из артефакта frontend, а не пересобирается.
-      COMPOSE_FILE: "docker-compose.yml:docker-compose.ci.yml:docker-compose.test-ports.yml"
+      # Все команды docker compose в этом job используют e2e-entrypoint:
+      # client-ui упаковывается из артефакта frontend, а RabbitMQ публикуется на
+      # 5672 для сквозных тестов.
+      COMPOSE_FILE: "docker-compose.e2e.yml"
       POSTGRES_PASSWORD: mars
       RABBITMQ_PASSWORD: mars
       RABBITMQ_USER: mars
@@ -685,7 +683,7 @@ jobs:
 
       # Файлы окружений в git не попадают, а compose получает нужный флагом
       # --env-file. Без этого шага compose взял бы дефолтный .env, которого в
-      # репозитории нет. Стенд боевой: docker-compose.yml, ASPNETCORE_ENVIRONMENT=Production.
+      # репозитории нет. Стенд боевой: docker-compose.e2e.yml, ASPNETCORE_ENVIRONMENT=Production.
       - name: Подготовить файл окружения
         run: cp .env.production.example .env.production
 

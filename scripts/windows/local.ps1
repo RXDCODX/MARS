@@ -101,7 +101,7 @@ try {
 
         Assert-MarsCommand -Name "docker" -Hint "Нужен Docker: инфраструктура живёт в контейнерах."
 
-        $compose = @("compose") + @(Get-MarsComposeArgument -Dev)
+        $compose = @("compose") + @(Get-MarsComposeArgument -Mode Dev)
 
         # Без базы и брокера сервис не проходит: миграции ждут базу ~50 с и
         # падают, а RabbitMQ пишет бесконечный реконнект. Поэтому фаза блокирующая:
