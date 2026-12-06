@@ -6,9 +6,12 @@
     Обёртка над compose с осмысленными действиями вместо длинных строк.
     Тонкости, которые она держит:
 
-    - `docker-compose.dev.yml` подключается только с `-Dev` и вторым файлом.
-      Он переименован из `override` намеренно, чтобы обычный
-      `docker compose up` не подхватывал hot-reload (`dotnet watch`) молча;
+    - `docker-compose.dev.yml` подключается только с `-Dev`. Он переименован из
+      `override` намеренно, чтобы обычный `docker compose up` не подхватывал
+      hot-reload (`dotnet watch`) молча;
+    - `up` собирает образы по умолчанию: compose собирает образ только тогда,
+      когда его нет, и после правки кода молча запускал предыдущую сборку.
+      Явный отказ — `-NoBuild`;
     - `up` всегда с `--wait`: compose возвращается, когда контейнеры запустились,
       а не когда готовы. Без него следующий шаг (или разработчик) полезет в
       Gateway, который ещё не слушает; `--remove-orphans` удаляет контейнеры
@@ -34,9 +37,18 @@
 .PARAMETER Dev
     Подключить `docker-compose.dev.yml`: backend с hot-reload через `dotnet watch`, client-ui как обычный статический nginx-образ. В dev-режиме client-ui пересобирается автоматически при `Up` и при `Restart -Recreate`.
 
+.PARAMETER Build
+    (Устарело) сборка теперь выполняется по умолчанию; переключатель оставлен для
+    совместимости.
+
+.PARAMETER NoBuild
+    Не пересобирать образы при `Up` и `Restart -Recreate`.
+
 .PARAMETER Recreate
-    Пересоздать контейнеры (force-recreate), а не просто restart. С `-Build`
-    пересобирает все выбранные образы. Полезно, когда dotnet watch не подхватил изменения.
+    Пересоздать контейнеры (force-recreate), а не просто restart.
+
+.PARAMETER DryRun
+    Напечатать команду compose с выбранными файлами и выйти, не трогая Docker.
 
 .EXAMPLE
     .\scripts\windows\stack.ps1 -Action Up
@@ -70,9 +82,13 @@ param(
 
     [switch]$Build,
 
+    [switch]$NoBuild,
+
     [switch]$Volumes,
 
     [switch]$Recreate,
+
+    [switch]$DryRun,
 
     [ValidateRange(30, 1800)]
     [int]$WaitTimeout = 900,
@@ -87,13 +103,41 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
-    Assert-MarsCommand -Name "docker" -Hint "Нужен Docker: стенд живёт в контейнерах."
+    $mode = if ($Dev) { "Dev" } else { "Local" }
 
-    $compose = @("compose") + @(Get-MarsComposeArgument -Dev:$Dev)
+    if ($Build -and $NoBuild) {
+        throw "Переключатели -Build и -NoBuild взаимоисключающие: сборка теперь по умолчанию, -Build оставлен для совместимости."
+    }
+
+    $compose = @("compose") + @(Get-MarsComposeArgument -Mode $mode)
     $label = if ($Dev) { "dev (hot-reload)" } else { "production" }
     $environment = if ($Dev) { ".env.development" } else { ".env.production" }
 
     Write-Step "compose: $Action, стенд $label, окружение $environment"
+
+    # Сборка — поведение по умолчанию. `-NoBuild` явно отказывается от неё,
+    # когда образы уже собраны.
+    $buildImages = -not $NoBuild
+
+    if ($DryRun) {
+        $dryArguments = @($Action.ToLowerInvariant())
+
+        if ($Action -eq "Up") {
+            $dryArguments = @("up", "-d")
+            $dryArguments += "--remove-orphans"
+
+            if ($buildImages) {
+                $dryArguments += "--build"
+            }
+
+            $dryArguments += @("--wait", "--wait-timeout", $WaitTimeout)
+        }
+
+        Write-Host ("docker " + (($compose + $dryArguments) -join " "))
+        return
+    }
+
+    Assert-MarsCommand -Name "docker" -Hint "Нужен Docker: стенд живёт в контейнерах."
 
     # Файл среды нужен любой команде compose, а не только `Up`: с `--env-file`
     # compose падает с «couldn't find env file» на отсутствующем файле, то есть
@@ -114,7 +158,7 @@ try {
         "Up" {
             $up = @("up", "-d", "--remove-orphans")
 
-            if ($Build) {
+            if ($buildImages) {
                 $up += "--build"
             }
 
@@ -147,7 +191,7 @@ try {
             if ($Recreate) {
                 $r = @("up", "-d", "--remove-orphans")
 
-                if ($Build) {
+                if ($buildImages) {
                     $r += "--build"
                 }
 
@@ -175,7 +219,7 @@ try {
     }
 
     $shouldBuildClientUi =
-        $Dev -and -not $Build -and
+        $Dev -and $buildImages -and
         ($Action -eq "Up" -or ($Action -eq "Restart" -and $Recreate)) -and
         (-not $Service -or $Service -contains "client-ui")
 

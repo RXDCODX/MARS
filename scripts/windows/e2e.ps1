@@ -3,9 +3,13 @@
     Навигационные тесты клиента: стенд целиком, от файла окружения до логов.
 
 .DESCRIPTION
-    Повторяет задачу `e2e` из `ci.yml` один в один. Каждый шаг здесь
+    Повторяет задачу `e2e` из `ci.yml`. Каждый шаг здесь
     обязателен по причинам, которые уже стоили прогона:
 
+    - стенд поднимается тем же набором файлов, что и в CI: боевой
+      `docker-compose.yml` плюс `docker-compose.test-ports.yml`, который публикует
+      RabbitMQ на `5672`. Без него `RewardAlertFlowTests` не видит брокер с
+      `--network host`, и локальный прогон расходится с CI;
     - `.env.production` создаётся из `.env.production.example`: файлы окружений
       в git не попадают, compose получает нужный флагом `--env-file`, а без
       файла стенд поднимается со значениями по умолчанию, то есть с пустыми
@@ -75,7 +79,7 @@ try {
     Assert-MarsCommand -Name "docker" -Hint "Нужен Docker: тесты ходят в Gateway, поднятый контейнерами."
     Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK — образ тестов собирается на SDK."
 
-    $compose = @("compose") + @(Get-MarsComposeArgument)
+    $compose = @("compose") + @(Get-MarsComposeArgument -Mode E2e)
 
     Write-Step "Навигационные тесты клиента"
 
@@ -120,8 +124,8 @@ try {
     Write-Step "Итог"
 
     if (-not $Keep -and -not $SkipUp) {
-        Write-Info "Гашение стенда: docker compose down -v"
-        $null = Invoke-MarsTool -FilePath "docker" -Arguments ($compose + @("down", "-v"))
+        Write-Info "Гашение стенда: docker compose down -v --remove-orphans"
+        $null = Invoke-MarsTool -FilePath "docker" -Arguments ($compose + @("down", "-v", "--remove-orphans"))
     }
     elseif ($Keep) {
         Write-Info "Стенд оставлен поднятым: снять его — .\scripts\windows\stack.ps1 -Action Down -Volumes"

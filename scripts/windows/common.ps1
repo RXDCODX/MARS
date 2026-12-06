@@ -441,33 +441,45 @@ function Get-MarsSearchFile {
 function Get-MarsComposeArgument {
     <#
     .SYNOPSIS
-        Аргументы `docker compose --env-file … -f …` для прод- или dev-стенда.
+        Аргументы `docker compose --env-file … -f …` для одного режима стенда.
     .DESCRIPTION
-        Файл окружения выбирается тем же переключателем `-Dev`, что и compose-файл,
-        и это не совпадение: в `docker-compose.dev.yml` стоит
-        ASPNETCORE_ENVIRONMENT=Development (сервисы читают appsettings.Development.json),
-        а в `docker-compose.yml` — Production. Секреты среды обязаны соответствовать
-        той же среде, поэтому отдельного переключателя профиля здесь нет: разъехаться
-        могут только два переключателя подряд, а их один.
+        Режим — именованный, а не набор независимых переключателей: файл окружения
+        и compose-файлы выбираются одним значением. Это не совпадение: в
+        `docker-compose.dev.yml` стоит ASPNETCORE_ENVIRONMENT=Development (сервисы
+        читают appsettings.Development.json), а в `docker-compose.yml` — Production.
+        Секреты среды обязаны соответствовать той же среде, поэтому отдельного
+        переключателя профиля здесь нет: разъехаться могут только два переключателя
+        подряд, а он один.
 
         `--env-file` обязателен: compose сам читает дефолтный `.env`, которого в
-        репозитории больше нет, молча взял бы значения по умолчанию из `${ПЕРЕМЕННАЯ:-}`
-        и поднял стенд на пустых паролях.
+        репозитории больше нет, молча взял бы значения по умолчанию из
+        `${ПЕРЕМЕННАЯ:-}` и поднял стенд на пустых паролях.
 
-        `docker-compose.dev.yml` подключается только явно и вторым файлом:
-        в `.gitignore` он назван не `override`, поэтому обычный
-        `docker compose up` hot-reload не подхватывает молча.
+        `Local` — боевой файл из исходников; `Dev` — dev-оверрайд; `E2e` — тот же
+        боевой стенд плюс публикация RabbitMQ для сквозных тестов.
+        `docker-compose.dev.yml` подключается только явно: он назван не `override`,
+        чтобы обычный `docker compose up` не подхватывал hot-reload молча.
     #>
-    param([switch]$Dev)
+    param(
+        [ValidateSet("Local", "Dev", "E2e")]
+        [string]$Mode = "Local"
+    )
 
-    $environment = if ($Dev) { ".env.development" } else { ".env.production" }
-    $files = @("--env-file", $environment, "-f", "docker-compose.yml")
+    $environment = if ($Mode -eq "Dev") { ".env.development" } else { ".env.production" }
 
-    if ($Dev) {
-        $files += @("-f", "docker-compose.dev.yml")
+    $files = switch ($Mode) {
+        "Dev" { @("docker-compose.yml", "docker-compose.dev.yml") }
+        "E2e" { @("docker-compose.yml", "docker-compose.test-ports.yml") }
+        default { @("docker-compose.yml") }
     }
 
-    return $files
+    $arguments = @("--env-file", $environment)
+
+    foreach ($file in $files) {
+        $arguments += @("-f", $file)
+    }
+
+    return $arguments
 }
 
 # --- Автостарт инфраструктуры (локальная отладка) ---------------------------

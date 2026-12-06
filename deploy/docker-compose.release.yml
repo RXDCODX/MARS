@@ -1,10 +1,10 @@
 # Override для запуска стенда из опубликованных образов GHCR.
 #
 # Использование:
-#   docker compose -f docker-compose.yml -f deploy/docker-compose.release.yml \
-#     --env-file .env.production --env-file deploy/release.env.template up -d --wait
+#   MARS_IMAGE_TAG=v1.2.3 docker compose -f docker-compose.yml -f deploy/docker-compose.release.yml \
+#     --env-file .env.production up -d --wait --remove-orphans
 #
-# MARS_IMAGE_TAG обязателен (например v0.0.1) — в override нет дефолта
+# MARS_IMAGE_TAG обязателен (например v1.2.3) — в override нет дефолта
 # `latest`, чтобы стенд не обновился молча на следующем релизе.
 # MARS_IMAGE_REGISTRY по умолчанию ghcr.io/rxdcodx.
 services:

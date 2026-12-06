@@ -692,13 +692,19 @@ services:
       - mars-network
     
   # egress-proxy удалён: используется внешний контейнер mihomo (порт 7890).
-  # Подключить к сети: docker network connect mars-network mihomo
+  # Сеть проекта теперь своя у каждого стенда (<project>_mars-network), поэтому
+  # фиксированного имени mars-network больше нет: подключить mihomo к активному
+  # проекту — scripts/windows/network-attach.ps1 или scripts/unix/network-attach.sh
+  # (например, для mars-prod: docker network connect mars-prod_mars-network mihomo).
 
 # ─── Networks ──────────────────────────────────────────────
 networks:
+  # Без явного name: Compose создаёт <project>_mars-network. Фиксированное имя
+  # делало сеть общей для mars-prod и mars-dev, и одинаковые псевдонимы служб
+  # (gateway, postgres, …) разрешались в контейнеры чужого стенда. Имя проекта
+  # сохраняется (mars-prod/mars-dev), поэтому имена томов не меняются.
   mars-network:
     driver: bridge
-    name: mars-network
 
 # ─── Volumes ───────────────────────────────────────────────
 volumes:

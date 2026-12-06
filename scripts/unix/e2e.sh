@@ -2,9 +2,13 @@
 #
 # Навигационные тесты клиента: стенд целиком, от файла окружения до логов.
 #
-# Повторяет задачу e2e из ci.yml один в один. Каждый шаг здесь обязателен по
-# причинам, которые уже стоили прогона:
+# Повторяет задачу e2e из ci.yml. Каждый шаг здесь обязателен по причинам,
+# которые уже стоили прогона:
 #
+#   - стенд поднимается тем же набором файлов, что и в CI: боевой
+#     docker-compose.yml плюс docker-compose.test-ports.yml, который публикует
+#     RabbitMQ на 5672. Без него RewardAlertFlowTests не видит брокер с
+#     --network host, и локальный прогон расходится с CI;
 #   - .env.production создаётся из .env.production.example: файлы окружений в git
 #     не попадают, compose получает нужный флагом --env-file, а без файла стенд
 #     поднимается со значениями по умолчанию, то есть с пустыми паролями, и
@@ -68,11 +72,11 @@ step "Навигационные тесты клиента"
 if [ "$skip_up" != "yes" ]; then
     ensure_env_file prod
 
-    info "Подъём стенда: docker compose $(compose_args prod) up -d --build --wait"
+    info "Подъём стенда: docker compose $(compose_args e2e) up -d --build --wait"
 
-    if ! run docker compose $(compose_args prod) up -d --build --wait --wait-timeout "$wait_timeout"; then
+    if ! run docker compose $(compose_args e2e) up -d --build --wait --wait-timeout "$wait_timeout"; then
         printf '    x Стенд не поднялся. Логи:\n' >&2
-        run docker compose $(compose_args prod) logs --no-color --tail 200 || true
+        run docker compose $(compose_args e2e) logs --no-color --tail 200 || true
         exit 1
     fi
 else
@@ -96,8 +100,8 @@ run docker run --rm \
 step "Итог"
 
 if [ "$keep" != "yes" ] && [ "$skip_up" != "yes" ]; then
-    info "Гашение стенда: docker compose $(compose_args prod) down -v"
-    run docker compose $(compose_args prod) down -v || true
+    info "Гашение стенда: docker compose $(compose_args e2e) down -v --remove-orphans"
+    run docker compose $(compose_args e2e) down -v --remove-orphans || true
 elif [ "$keep" = "yes" ]; then
     info "Стенд оставлен поднятым: снять его — ./scripts/unix/stack.sh --action down --volumes"
 fi

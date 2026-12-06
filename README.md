@@ -102,7 +102,7 @@ docker compose --env-file .env.development -f docker-compose.yml -f docker-compo
 .\scripts\windows\stack.ps1 -Action Up -Dev     # стенд разработки
 ```
 
-Стек поднимается на 22 сервиса. Проверка (боевой стенд, Gateway на `7001`):
+Стек поднимается на 25 сервисов. Проверка (боевой стенд, Gateway на `7001`):
 
 ```bash
 docker compose ps                          # все должны быть healthy
@@ -113,7 +113,11 @@ curl http://localhost:7001/               # клиент: оверлеи, адм
 Наружу боевой стенд открывает только Gateway на `7001`.
 Стенд разработки (`-Dev`,
 база `6001`) публикует ещё и все сервисы с инфраструктурой — чтобы оба стенда
-жили на одной машине и не спорили за порты. Клиент собирается в тот же
+жили на одной машине и не спорили за порты. У каждого стенда своя сеть
+(`mars-prod_mars-network` и `mars-dev_mars-network`): общая `mars-network` раньше
+позволяла одинаковым псевдонимам служб разрешаться в контейнеры чужого стенда.
+Внешний egress-прокси `mihomo` подключается к нужному проекту явно —
+`scripts/windows/network-attach.ps1` или `scripts/unix/network-attach.sh`. Клиент собирается в тот же
 статический nginx-образ (Node → Vite production build → nginx) и живёт в
 контейнере `client-ui`, который не публикует порт наружу; маршрут `spa` в
 `appsettings.json` отдаёт его с корня. В dev-режиме образ client-ui
@@ -669,19 +673,23 @@ git tag v1.0.0 && git push origin v1.0.0
 
 ## Развёртывание из опубликованных образов
 
-После публикации образов стенд можно поднять без сборки из исходников:
+После публикации образов стенд можно поднять без сборки из исходников. Тег
+версии обязателен: он передаётся флагом `-Tag`/`--tag` или переменной
+`MARS_IMAGE_TAG`. Без тега `deploy` завершается ошибкой — шаблона с зашитой
+версией больше нет, и молча подняться на старом релизе нельзя.
 
 ```bash
 cp .env.production.example .env.production
 # отредактируйте секреты и пути
-cp deploy/release.env.template deploy/.env.release  # или задайте MARS_IMAGE_TAG в окружении
-./scripts/unix/deploy.sh --tag v0.0.1
+./scripts/unix/deploy.sh --tag v1.2.3
 # Windows:
-# .\scripts\windows\deploy.ps1 -Tag v0.0.1
+# .\scripts\windows\deploy.ps1 -Tag v1.2.3
 ```
 
-Скрипт скачивает 16 образов `ghcr.io/rxdcodx/mars-<service>:v0.0.1` и поднимает стенд
-через `deploy/docker-compose.release.yml` поверх корневого `docker-compose.yml`.
+Скрипт скачивает 16 образов `ghcr.io/rxdcodx/mars-<service>:v1.2.3` и поднимает стенд
+через `deploy/docker-compose.release.yml` поверх корневого `docker-compose.yml`
+(`pull` + `up -d --wait --remove-orphans`). Сборки из исходников здесь нет —
+`deploy` единственный путь запуска релиза, а `stack` — единственный, кто собирает.
 Образы публичные, `docker login` не требуется.
 
 ## Архитектурные решения

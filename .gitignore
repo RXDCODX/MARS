@@ -111,6 +111,10 @@ ipch/
 # Visual Studio Trace Files
 *.e2e
 
+# Рабочая копия медиа для локального e2e: CI создаёт её шагом job'а e2e,
+# локальный прогон — e2e.ps1/e2e.sh. Данные одноразовые и в git не нужны.
+.e2e-media/
+
 # TFS 2012 Local Workspace
 $tf/
 

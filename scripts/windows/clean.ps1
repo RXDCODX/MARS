@@ -6,7 +6,7 @@
     Две разные вещи, которые выглядят похоже, но требуют разных действий.
 
     **Артефакты сборки** (`Artifacts`) — `bin`, `obj`, `TestResults`,
-    `coverage-local`, `publish`, `dist`, `.vs`. Удаляются
+    `coverage-local`, `publish`, `dist`, `.vs`, `.e2e-media`. Удаляются
     без вопросов: всё воспроизводимо. `node_modules` и `.yarn` не трогаются без
     `-NodeModules`: их восстановление — это минуты и сеть.
 
@@ -88,6 +88,7 @@ function Invoke-MarsCleanArtifacts {
         "publish",
         "artifacts",
         ".vs",
+        ".e2e-media",
         "src\MARS.Gateway\ClientApp\dist",
         "src\MARS.Gateway\ClientApp\storybook-static",
         "src\MARS.Gateway\ClientApp\coverage",
