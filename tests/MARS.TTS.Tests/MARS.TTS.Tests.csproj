@@ -30,6 +30,13 @@
       Link="Player\Player.cshtml"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <!-- Скрипт плеера анализируется статически: у RCL нет собственного
+         JS-раннера, а поведение resume AudioContext иначе не проверить. -->
+    <Content
+      Include="..\..\src\MARS.TTS\MARS.TTS.Presentation.Player\wwwroot\player.js"
+      Link="Player\player.js"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <ItemGroup>
