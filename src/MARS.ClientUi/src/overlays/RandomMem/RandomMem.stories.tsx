@@ -46,7 +46,7 @@ const meta: Meta<typeof RandomMem> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -67,13 +67,13 @@ export const Default: Story = {
     await userEvent.click(activate);
 
     expect(
-      await waitFor(() => () => canvasElement.querySelector("img, video"))
+      await waitFor(() => canvasElement.querySelector("img, video"))
     ).toBeTruthy();
 
     await userEvent.click(canvas.getByTestId("story-next"));
 
     expect(
-      await waitFor(() => () => canvasElement.querySelector("video"))
+      await waitFor(() => canvasElement.querySelector("video"))
     ).toBeTruthy();
   },
 };

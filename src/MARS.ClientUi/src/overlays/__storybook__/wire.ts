@@ -190,7 +190,7 @@ export function mikuTrack(overrides: Partial<MikuTrackDto> = {}): MikuTrackDto {
     id: "track-1",
     number: 1,
     title: "World is Mine",
-    url: "https://example.com/miku-track",
+    url: storyMedia.audio1,
     thumbnailUrl: prizeImages.miku[0],
     ...overrides,
   };

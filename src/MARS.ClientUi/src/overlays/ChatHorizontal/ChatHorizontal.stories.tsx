@@ -17,7 +17,7 @@ const meta: Meta<typeof ChatHorizontal> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
   decorators: [
     Story => (
       <div

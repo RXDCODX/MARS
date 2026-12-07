@@ -39,7 +39,7 @@ const meta: Meta<typeof WaifuAlerts> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -61,7 +61,7 @@ export const Roll: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(() => () => useOverlayHubStore.getState().currentMessage)
+      await waitFor(() => useOverlayHubStore.getState().currentMessage)
     ).toBeDefined();
   },
 };
@@ -91,8 +91,7 @@ export const Wedding: Story = {
 
     expect(
       await waitFor(
-        () => () =>
-          useOverlayHubStore.getState().currentMessage?.waifu?.isMerged
+        () => useOverlayHubStore.getState().currentMessage?.waifu?.isMerged
       )
     ).toBe(true);
   },

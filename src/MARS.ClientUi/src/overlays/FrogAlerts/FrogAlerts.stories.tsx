@@ -30,7 +30,7 @@ const meta: Meta<typeof FrogAlerts> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -48,17 +48,13 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(
-        () => () => useOverlayHubStore.getState().currentFrogMessage
-      )
+      await waitFor(() => useOverlayHubStore.getState().currentFrogMessage)
     ).toBeDefined();
 
     await userEvent.click(canvas.getByTestId("story-next"));
 
     expect(
-      await waitFor(
-        () => () => useOverlayHubStore.getState().frogMessages.length
-      )
+      await waitFor(() => useOverlayHubStore.getState().frogMessages.length)
     ).toBeGreaterThan(0);
   },
 };

@@ -31,7 +31,7 @@ const meta: Meta<typeof MikuMikuBeamComponent> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -53,7 +53,7 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(() => () => canvasElement.querySelector("video"))
+      await waitFor(() => canvasElement.querySelector("video"))
     ).toBeTruthy();
   },
 };

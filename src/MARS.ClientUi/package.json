@@ -130,7 +130,7 @@
     "husky": "^9.1.7",
     "jsdom": "^27.1.0",
     "lint-staged": "^16.2.6",
-    "msw": "^3.0.9",
+    "msw": "2.12.14",
     "msw-storybook-addon": "^3.0.3",
     "playwright": "^1.56.1",
     "prettier": "^3.6.2",

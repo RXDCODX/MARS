@@ -30,7 +30,7 @@ const meta: Meta<typeof FumoAlerts> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -48,17 +48,13 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(
-        () => () => useOverlayHubStore.getState().currentFumoMessage
-      )
+      await waitFor(() => useOverlayHubStore.getState().currentFumoMessage)
     ).toBeDefined();
 
     await userEvent.click(canvas.getByTestId("story-next"));
 
     expect(
-      await waitFor(
-        () => () => useOverlayHubStore.getState().fumoMessages.length
-      )
+      await waitFor(() => useOverlayHubStore.getState().fumoMessages.length)
     ).toBeGreaterThan(0);
   },
 };

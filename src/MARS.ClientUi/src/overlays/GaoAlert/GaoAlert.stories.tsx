@@ -34,7 +34,7 @@ const meta: Meta<typeof GaoAlertController> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;

@@ -3,7 +3,7 @@ import "react-roulette-pro/dist/index.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactPlayer from "react-player";
 
-import mikuBackgroundVideo from "@/assets/alerts/miku.mp4";
+import mikuBackgroundVideo from "@/assets/alerts/miku.webm";
 import type { MikuTrackDto } from "@/shared/api";
 
 import IntroStage from "./components/stages/IntroStage";

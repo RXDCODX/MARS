@@ -24,7 +24,7 @@ const meta: Meta<typeof FumoFridayController> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -46,11 +46,10 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(
-        () => () =>
-          canvasElement.querySelector(
-            '[data-testid="fumo-cirno"], [data-testid="fumo-reimu"]'
-          )
+      await waitFor(() =>
+        canvasElement.querySelector(
+          '[data-testid="fumo-cirno"], [data-testid="fumo-reimu"]'
+        )
       )
     ).toBeTruthy();
   },

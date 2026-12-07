@@ -15,7 +15,7 @@ const meta: Meta<typeof ChoosePath> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
   decorators: [
     Story => (
       <MemoryRouter initialEntries={["/sr"]}>

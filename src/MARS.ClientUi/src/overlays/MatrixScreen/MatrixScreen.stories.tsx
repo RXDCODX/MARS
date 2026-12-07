@@ -17,7 +17,7 @@ const meta: Meta<typeof MatrixScreen> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -31,7 +31,7 @@ export const Default: Story = {
   ),
   play: async ({ canvasElement }) => {
     expect(
-      await waitFor(() => () => canvasElement.querySelector("iframe"), {
+      await waitFor(() => canvasElement.querySelector("iframe"), {
         timeout: 3000,
       })
     ).toBeTruthy();

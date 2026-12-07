@@ -15,7 +15,7 @@ const meta: Meta<typeof AFKScreen> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;

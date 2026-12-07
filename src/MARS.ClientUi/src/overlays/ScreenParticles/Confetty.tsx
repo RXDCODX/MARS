@@ -1,8 +1,13 @@
 import { useEffect } from "react";
-import Fireworks from "react-canvas-confetti/dist/presets/fireworks";
-import SchoolPride from "react-canvas-confetti/dist/presets/pride";
+import FireworksModule from "react-canvas-confetti/dist/presets/fireworks";
+import SchoolPrideModule from "react-canvas-confetti/dist/presets/pride";
+
+import { interopDefault } from "@/shared/utils/interopDefault";
 
 import { randomInRange } from ".";
+
+const Fireworks = interopDefault(FireworksModule);
+const SchoolPride = interopDefault(SchoolPrideModule);
 const defaultOptions: confetti.Options = {
   spread: randomInRange(50, 70),
   particleCount: randomInRange(50, 100),

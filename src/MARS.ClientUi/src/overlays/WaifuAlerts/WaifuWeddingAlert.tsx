@@ -1,13 +1,16 @@
 import { useRef } from "react";
-import SchoolPride from "react-canvas-confetti/dist/presets/pride";
+import SchoolPrideModule from "react-canvas-confetti/dist/presets/pride";
 import { Textfit } from "react-textfit";
 
 import weddingAudio from "@/assets/alerts/svadba.mp3";
 import { WaifuAlertProps } from "@/overlays/WaifuAlerts/helper";
+import { interopDefault } from "@/shared/utils/interopDefault";
 
 import common from "../OBSCommon.module.scss";
 import { getMergeCongratulationText } from "./helper";
 import styles from "./WaifuAlerts.module.scss";
+
+const SchoolPride = interopDefault(SchoolPrideModule);
 
 interface Properties {
   message: WaifuAlertProps;

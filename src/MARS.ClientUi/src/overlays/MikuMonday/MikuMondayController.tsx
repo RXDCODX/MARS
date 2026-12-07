@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import mikuBackgroundVideo from "@/assets/alerts/miku.mp4";
+import mikuBackgroundVideo from "@/assets/alerts/miku.webm";
 import InjectStyles from "@/components/InjectStyles";
 import { createErrorResult } from "@/shared/types/OperationResult";
 import Announce from "@/shared/utils/Announce/Announce";

@@ -19,11 +19,11 @@ const meta: Meta<typeof MikuMondayController> = {
     docs: {
       description: {
         component:
-          "Miku Monday: рулетка треков. Событие `MikuMonday` выдаётся кнопкой через шину, фон `miku.mp4` лежит в бандле.",
+          "Miku Monday: рулетка треков. Событие `MikuMonday` выдаётся кнопкой через шину, фон `miku.webm` лежит в бандле.",
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -47,8 +47,8 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(() => () => useMikuMondayStore.getState().alerts.length)
-    ).toBeGreaterThan(0);
+      await waitFor(() => useMikuMondayStore.getState().currentAlert)
+    ).toBeDefined();
   },
 };
 

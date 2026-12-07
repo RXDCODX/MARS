@@ -29,8 +29,17 @@ const config: StorybookConfig = {
     "../src/assets/faces",
   ],
   viteFinal: async config => {
-    // Настройка для GitHub Pages
-    if (config.base === undefined) {
+    // Настройка для GitHub Pages.
+    //
+    // Storybook 10 больше не принимает `--base`, поэтому base приходит
+    // переменной окружения: `/MARS/` для project site и `./` для локальной
+    // сборки и разработки. `import.meta.env.BASE_URL` подхватывает его, и
+    // абсолютные адреса вроде MSW-воркера резолвятся правильно.
+    const storybookBase = process.env.STORYBOOK_BASE;
+
+    if (storybookBase !== undefined && storybookBase.length > 0) {
+      config.base = storybookBase;
+    } else if (config.base === undefined) {
       config.base = "./";
     }
 

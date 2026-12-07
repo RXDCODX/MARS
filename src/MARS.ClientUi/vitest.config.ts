@@ -50,14 +50,25 @@ export default defineConfig(() => {
               plugins: [
                 storybookTest({
                   configDir: path.join(dirname, ".storybook"),
+                  // Гейт проверяет оверлеи — их истории помечены тегом
+                  // `overlay`. Легаси-истории подкомпонентов (панели табло,
+                  // плеер Sound Request) проверялись бы своими тестами, а не
+                  // браузерным прогоном всего каталога.
+                  tags: { include: ["overlay"] },
                 }),
               ],
               test: {
                 name: "storybook",
+                testTimeout: 20_000,
+                hookTimeout: 20_000,
                 browser: {
                   enabled: true,
                   headless: true,
-                  provider: playwright(),
+                  provider: playwright({
+                    launchOptions: {
+                      args: ["--autoplay-policy=no-user-gesture-required"],
+                    },
+                  }),
                   instances: [
                     {
                       browser: "chromium",

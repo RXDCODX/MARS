@@ -30,7 +30,7 @@ const meta: Meta<typeof MikuAlerts> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -48,17 +48,13 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(
-        () => () => useOverlayHubStore.getState().currentMikuMessage
-      )
+      await waitFor(() => useOverlayHubStore.getState().currentMikuMessage)
     ).toBeDefined();
 
     await userEvent.click(canvas.getByTestId("story-next"));
 
     expect(
-      await waitFor(
-        () => () => useOverlayHubStore.getState().mikuMessages.length
-      )
+      await waitFor(() => useOverlayHubStore.getState().mikuMessages.length)
     ).toBeGreaterThan(0);
   },
 };

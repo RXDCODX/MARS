@@ -8,7 +8,7 @@ const meta: Meta<typeof AutoMessageBillboard> = {
   parameters: {
     layout: "fullscreen",
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
   argTypes: {},
 };
 

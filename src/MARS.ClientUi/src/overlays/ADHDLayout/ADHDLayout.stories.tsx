@@ -18,7 +18,7 @@ const meta: Meta<typeof ADHDController> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -40,9 +40,8 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(
-        () => () =>
-          canvasElement.querySelector('[data-testid="text-adhd-timer-value"]')
+      await waitFor(() =>
+        canvasElement.querySelector('[data-testid="text-adhd-timer-value"]')
       )
     ).toBeTruthy();
   },

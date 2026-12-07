@@ -47,7 +47,7 @@ const meta: Meta<typeof PyroAlerts> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -67,7 +67,7 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(() => () => canvasElement.querySelector("img, video"))
+      await waitFor(() => canvasElement.querySelector("img, video"))
     ).toBeTruthy();
   },
 };
@@ -99,7 +99,7 @@ export const Batch: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(() => () => canvasElement.querySelector("img"))
+      await waitFor(() => canvasElement.querySelector("img"))
     ).toBeTruthy();
   },
 };

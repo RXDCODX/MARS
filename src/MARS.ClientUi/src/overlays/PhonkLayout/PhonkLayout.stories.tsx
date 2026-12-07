@@ -18,7 +18,7 @@ const meta: Meta<typeof PhonkLayoutManager> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
@@ -40,7 +40,7 @@ export const Default: Story = {
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
-      await waitFor(() => () => canvasElement.querySelector("audio"))
+      await waitFor(() => canvasElement.querySelector("audio"))
     ).toBeTruthy();
   },
 };
