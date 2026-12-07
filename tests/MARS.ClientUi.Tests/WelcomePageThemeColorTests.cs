@@ -120,14 +120,18 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
     {
         var failures = new List<string>();
 
-        // Layout (page-welcome) — фон из --site-bg-primary.
-        var pageBg = await ComputedAsync(page, "page-welcome", "backgroundColor");
+        // Layout (layout) — фон из --site-bg-primary.
+        //
+        // Раньше здесь читался `page-welcome`, но у самой страницы главной
+        // фона нет: после выноса каркаса в Layout фон рисует `.layout`, а
+        // `page-welcome` остаётся прозрачным контейнером. Проверка прозрачного
+        // элемента сравнивала `rgba(0, 0, 0, 0)` с ожидаемым цветом темы и
+        // падала независимо от того, работает тема или нет.
+        var pageBg = await ComputedAsync(page, "layout", "backgroundColor");
         var expectedPageBg = dark ? DarkPageBg : LightPageBg;
         if (pageBg != expectedPageBg)
         {
-            failures.Add(
-                $"page-welcome backgroundColor: ожидалось {expectedPageBg}, факт {pageBg}"
-            );
+            failures.Add($"layout backgroundColor: ожидалось {expectedPageBg}, факт {pageBg}");
         }
 
         // Navbar — фон и нижняя граница из --site-*.

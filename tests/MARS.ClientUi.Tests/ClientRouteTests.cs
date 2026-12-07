@@ -95,6 +95,29 @@ public class ClientRouteTests(ClientUiFixture fixture)
             {
                 // Страница ошибки выглядит как пустой или сломанный экран, и
                 // утверждать, что маршрут открылся, было бы самообманом.
+                //
+                // Ждём текст, а не читаем его сразу после появления первого
+                // ребёнка `#root`: ленивые экраны (`/scoreboard-admin`,
+                // `/adhd-admin`) какое-то время показывают `OBSLazyLoader`, у
+                // которого текста нет. Немедленное чтение давало пустую строку
+                // на исправном маршруте, и падение зависело от того, успел ли
+                // чанк загрузиться до проверки.
+                try
+                {
+                    await page.WaitForFunctionAsync(
+                        "() => (document.body.innerText || '').trim().length > 0",
+                        null,
+                        new PageWaitForFunctionOptions { Timeout = 30_000 }
+                    );
+                }
+                catch (TimeoutException)
+                {
+                    Assert.Fail(
+                        $"Маршрут {path} открылся пустой страницей: за 30 секунд "
+                            + "в body не появилось ни одного видимого символа"
+                    );
+                }
+
                 var visibleText = await page.InnerTextAsync("body");
 
                 Assert.False(

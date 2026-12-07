@@ -94,6 +94,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
         );
 
     private static async Task WaitForOverlayConnectionAsync(
+        IPage page,
         Task<IRequest> negotiation,
         CancellationToken cancellationToken
     )
@@ -113,6 +114,28 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
 
         // Небольшая пауза, чтобы соединение успело открыться после negotiate.
         await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+
+        // Negotiate открывает соединение раньше, чем ленивый чанк `/pyroalerts`
+        // смонтируется и подпишется на шину событий. Шина не хранит последнее
+        // событие, поэтому алерт, опубликованный в этот промежуток, сервер
+        // показать успевал, а браузер терял его молча — публикация «уходила в
+        // пустоту» при полностью исправном стенде. Маркер выставляется после
+        // регистрации подписок и убирает эту гонку.
+        try
+        {
+            await page.WaitForFunctionAsync(
+                "() => document.querySelector('[data-testid=\"pyro-alerts-ready\"]') !== null",
+                null,
+                new PageWaitForFunctionOptions { Timeout = 30_000 }
+            );
+        }
+        catch (TimeoutException)
+        {
+            throw new InvalidOperationException(
+                "Оверлей /pyroalerts не подписался на события: маркер "
+                    + "pyro-alerts-ready не появился за 30 секунд."
+            );
+        }
     }
 
     private static string RabbitHost() =>
@@ -153,7 +176,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
                 new PageWaitForFunctionOptions { Timeout = 30_000 }
             );
 
-            await WaitForOverlayConnectionAsync(negotiation, cancellationToken);
+            await WaitForOverlayConnectionAsync(page, negotiation, cancellationToken);
 
             await using var publisher = await RewardEventPublisher.StartAsync(
                 RabbitHost(),
@@ -240,7 +263,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
                 new PageWaitForFunctionOptions { Timeout = 30_000 }
             );
 
-            await WaitForOverlayConnectionAsync(negotiation, cancellationToken);
+            await WaitForOverlayConnectionAsync(page, negotiation, cancellationToken);
 
             await using var publisher = await RewardEventPublisher.StartAsync(
                 RabbitHost(),
@@ -468,7 +491,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
                     null,
                     new PageWaitForFunctionOptions { Timeout = 30_000 }
                 );
-                await WaitForOverlayConnectionAsync(negotiation, cancellationToken);
+                await WaitForOverlayConnectionAsync(page, negotiation, cancellationToken);
 
                 await using var publisher = await RewardEventPublisher.StartAsync(
                     RabbitHost(),
@@ -583,7 +606,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
                     null,
                     new PageWaitForFunctionOptions { Timeout = 30_000 }
                 );
-                await WaitForOverlayConnectionAsync(negotiation, cancellationToken);
+                await WaitForOverlayConnectionAsync(page, negotiation, cancellationToken);
 
                 await using var publisher = await RewardEventPublisher.StartAsync(
                     RabbitHost(),

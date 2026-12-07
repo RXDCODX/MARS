@@ -21,6 +21,12 @@ export default function PyroAlerts() {
     useState<MediaDto | null>(null);
   const [announced, setAnnounced] = useState(false);
 
+  // Признак того, что подписки на события уже зарегистрированы. Шина оверлея
+  // не хранит последнее событие: алерт, пришедший до `useOverlayEvent`,
+  // теряется молча. Эффекты выполняются в порядке объявления, поэтому этот
+  // (объявленный после подписок) выставляется уже после их регистрации.
+  const [overlaySubscribed, setOverlaySubscribed] = useState(false);
+
   const handleAlert = useCallback((message: MediaDto) => {
     message.mediaInfo.id = uuidv4();
     const parsedMessage: MediaDto = {
@@ -127,8 +133,22 @@ export default function PyroAlerts() {
     }
   });
 
+  // См. `overlaySubscribed`: эффект идёт после двух подписок выше, поэтому
+  // при появлении маркера обработчики уже зарегистрированы на шине.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOverlaySubscribed(true);
+  }, []);
+
   return (
     <>
+      {overlaySubscribed && (
+        // Маркер готовности для сквозных тестов: гарантирует, что подписки на
+        // шину уже зарегистрированы и событие, опубликованное сразу после
+        // загрузки страницы, не потеряется.
+        <span data-testid="pyro-alerts-ready" hidden />
+      )}
+
       {!announced && (
         <Announce title={"PyroAlerts"} callback={() => setAnnounced(true)} />
       )}

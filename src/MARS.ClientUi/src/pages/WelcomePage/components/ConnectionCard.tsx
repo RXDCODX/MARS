@@ -1,4 +1,4 @@
-import { Card, Switch } from "antd";
+import { Card, Switch, theme } from "antd";
 import { memo } from "react";
 
 export interface ConnectionCardProperties {
@@ -24,13 +24,26 @@ const ConnectionCard = memo(
   }: ConnectionCardProperties) => {
     const stateText = connected ? connectedText : disconnectedText;
 
+    // Цвет состояния берётся из токенов темы и ставится inline. Раньше здесь
+    // были Tailwind-классы вида `bg-[var(--ant-color-error)]`, и они не
+    // работали: antd v6 не включает cssVar по умолчанию, переменных
+    // `--ant-color-*` в документе нет. Даже если их включить, css-in-js Card
+    // вставляет свой фон позже Tailwind при той же специфичности и перекрывает
+    // класс. Inline-стиль выигрывает у обоих и следует за активной темой
+    // (illustration/nord/…), а не за фиксированным цветом.
+    const { token } = theme.useToken();
+    const statusBackground = connected ? token.colorSuccess : token.colorError;
+    const statusBorder = connected
+      ? token.colorSuccessBorder
+      : token.colorErrorBorder;
+
     return (
       <Card
-        className={`min-w-[180px] flex-1 basis-[180px] ${
-          connected
-            ? "border-[var(--ant-color-success-border)] bg-[var(--ant-color-success)]"
-            : "border-[var(--ant-color-error-border)] bg-[var(--ant-color-error)]"
-        }`}
+        className="min-w-[180px] flex-1 basis-[180px]"
+        style={{
+          backgroundColor: statusBackground,
+          borderColor: statusBorder,
+        }}
         data-testid={dataTestId}
         aria-label={`${title}: ${stateText}`}
       >
