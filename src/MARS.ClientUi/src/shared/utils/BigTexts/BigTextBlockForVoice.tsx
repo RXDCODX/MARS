@@ -3,7 +3,7 @@ import { Textfit } from "react-textfit";
 
 import bellSource from "@/assets/alerts/bell.wav";
 import muteImage from "@/assets/alerts/mute.png";
-import { resolveLocalMediaUrl } from "@/overlays/PyroAlerts/resolveMediaUrl";
+import { resolveLocalMediaUrl } from "@/shared/utils/localMediaUrl";
 import { MediaDto } from "@/shared/api";
 
 import styles from "./aa.module.scss";

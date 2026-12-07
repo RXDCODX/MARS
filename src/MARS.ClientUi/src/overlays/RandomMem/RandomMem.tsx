@@ -7,7 +7,7 @@ import { useOverlayEvent } from "@/shared/api/realtime/useOverlayEvent";
 import Announce from "@/shared/utils/Announce/Announce";
 
 import Alert from "../PyroAlerts/Alert";
-import { resolveLocalMediaUrl } from "../PyroAlerts/resolveMediaUrl";
+import { resolveLocalMediaUrl } from "@/shared/utils/localMediaUrl";
 import HighPriorityAlert from "../PyroAlerts/HighPriorityAlert";
 
 export default function RandomMem() {

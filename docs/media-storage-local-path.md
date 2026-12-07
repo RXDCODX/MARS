@@ -5,8 +5,8 @@ MediaStorage использует отдельные значения для п�
 | Значение | Пример | Для чего |
 | --- | --- | --- |
 | Путь на Windows | `D:/MARS/Media/wwwroot` | Источник bind mount Docker |
-| Путь внутри контейнера | `/app/wwwroot/Alerts/bell.wav` | Физическое расположение файла для сервисов |
-| Публичный URL | `/Alerts/bell.wav` | Ссылка, которую использует браузер и оверлей |
+| Путь внутри контейнера | `/app/wwwroot/Alerts/random_meme/videos/file_2791.mp4` | Физическое расположение файла для сервисов |
+| Публичный URL | `/Alerts/random_meme/videos/file_2791.mp4` | Ссылка на динамическое медиа (статика алертов лежит в клиентском бандле) |
 | Git remote | `https://github.com/RXDCODX/random-memes.git` | Репозиторий, в котором хранится содержимое webroot |
 
 ## Обязательный путь на хосте
