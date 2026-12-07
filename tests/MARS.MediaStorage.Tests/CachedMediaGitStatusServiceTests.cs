@@ -98,6 +98,40 @@ public sealed class CachedMediaGitStatusServiceTests
         Assert.False(status.IsRepositoryReady);
     }
 
+    /// <summary>
+    /// Инвалидация во время идущего обхода не должна теряться: снимок,
+    /// полученный до «Обновить»/SyncAsync, уже устарел, поэтому обход обязан
+    /// повториться сразу, а не через TTL в 5 минут.
+    /// </summary>
+    [Fact]
+    public async Task Invalidate_DuringRefresh_RepeatsWalkInsteadOfWaitingForTtl()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var inner = new ControllableGitService();
+        using var cache = CreateCache(inner, clock);
+
+        // Первый обход уже идёт и ещё не завершился.
+        _ = cache.GetStatus();
+        Assert.Equal(1, inner.StatusCalls);
+        Assert.True(cache.IsRefreshing);
+
+        // Пользователь нажал «Обновить», пока Git обходил рабочую копию.
+        cache.Invalidate();
+
+        // Устаревший снимок публикуется, но обход повторяется сразу.
+        inner.Complete(new GitStatusResult(true, ["stale.txt"], "master", null));
+        await WaitForAsync(() => inner.StatusCalls >= 2);
+
+        inner.Complete(new GitStatusResult(true, ["fresh.txt"], "master", null));
+        await WaitForAsync(() => cache.GetStatus().PendingPaths.Contains("fresh.txt"));
+
+        var status = cache.GetStatus();
+        Assert.Contains("fresh.txt", status.PendingPaths, StringComparer.Ordinal);
+        Assert.DoesNotContain("stale.txt", status.PendingPaths, StringComparer.Ordinal);
+        Assert.False(cache.IsRefreshing);
+        Assert.Equal(2, inner.StatusCalls);
+    }
+
     private static CachedMediaGitStatusService CreateCache(
         IMediaGitService inner,
         TimeProvider? timeProvider = null
@@ -125,15 +159,25 @@ public sealed class CachedMediaGitStatusServiceTests
     {
         private readonly object _sync = new();
         private TaskCompletionSource<GitStatusResult> _pending = NewSource();
+        private int _calls;
 
-        public int StatusCalls { get; private set; }
+        public int StatusCalls
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _calls;
+                }
+            }
+        }
 
         public Task<GitStatusResult> GetStatusAsync(CancellationToken cancellationToken = default)
         {
             Task<GitStatusResult> status;
             lock (_sync)
             {
-                StatusCalls++;
+                _calls++;
                 status = _pending.Task;
             }
 

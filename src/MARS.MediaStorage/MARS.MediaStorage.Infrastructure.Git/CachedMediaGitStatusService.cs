@@ -39,7 +39,8 @@ public sealed class CachedMediaGitStatusService(
     private readonly CancellationTokenSource _stopping = new();
     private GitStatusResult? _current;
     private DateTimeOffset _lastAttemptAt;
-    private Task? _refreshTask;
+    private bool _refreshing;
+    private bool _refreshRequested;
     private bool _disposed;
 
     public bool IsRefreshing
@@ -48,7 +49,7 @@ public sealed class CachedMediaGitStatusService(
         {
             lock (_sync)
             {
-                return _refreshTask is { IsCompleted: false };
+                return _refreshing;
             }
         }
     }
@@ -95,6 +96,16 @@ public sealed class CachedMediaGitStatusService(
             }
 
             _lastAttemptAt = default;
+
+            // Идущий обход начался раньше инвалидации, поэтому его снимок уже
+            // устарел: повторяем обход сразу после завершения текущего, иначе
+            // инвалидация терялась бы до истечения TTL (5 минут).
+            if (_refreshing)
+            {
+                _refreshRequested = true;
+                return;
+            }
+
             StartRefreshLocked();
         }
     }
@@ -158,37 +169,62 @@ public sealed class CachedMediaGitStatusService(
 
     private void StartRefreshLocked()
     {
-        if (_disposed || _refreshTask is { IsCompleted: false })
+        if (_disposed || _refreshing)
         {
             return;
         }
 
-        _refreshTask = RefreshCoreAsync(_stopping.Token);
+        _refreshing = true;
+        _ = RefreshCoreAsync(_stopping.Token);
     }
 
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
     {
-        try
+        while (true)
         {
-            var status = await inner.GetStatusAsync(cancellationToken).ConfigureAwait(false);
-
-            lock (_sync)
+            try
             {
-                _current = status;
-                _lastAttemptAt = timeProvider.GetUtcNow();
+                var status = await inner.GetStatusAsync(cancellationToken).ConfigureAwait(false);
+
+                lock (_sync)
+                {
+                    _current = status;
+                    _lastAttemptAt = timeProvider.GetUtcNow();
+                }
             }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // Нормальная остановка хоста.
-        }
-        catch (Exception exception)
-        {
-            logger.LogWarning(exception, "MediaStorage Git status refresh failed.");
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Нормальная остановка хоста: незавершённый обход не публикуем.
+                lock (_sync)
+                {
+                    _refreshing = false;
+                    _refreshRequested = false;
+                }
+
+                return;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(exception, "MediaStorage Git status refresh failed.");
+
+                lock (_sync)
+                {
+                    _lastAttemptAt = timeProvider.GetUtcNow();
+                }
+            }
 
             lock (_sync)
             {
-                _lastAttemptAt = timeProvider.GetUtcNow();
+                if (!_refreshRequested || _disposed)
+                {
+                    _refreshing = false;
+                    _refreshRequested = false;
+                    return;
+                }
+
+                // За время обхода снимок инвалидировали (кнопка «Обновить» или
+                // успешный SyncAsync): повторяем обход, не дожидаясь TTL.
+                _refreshRequested = false;
             }
         }
     }

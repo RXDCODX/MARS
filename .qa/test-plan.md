@@ -140,3 +140,21 @@
 - Request: no body, no query parameters.
 - Response: `200 OK`. On a cold start `result.isRepositoryReady=false` and `result.error` carries the loading message; once the background refresh completes, `X-Git-Status-Refreshing` is `false` and the result carries the branch and pending paths. Repeated calls while `X-Git-Status-Refreshing: true` are cheap and return the last snapshot.
 - Covered by: `tests/MARS.MediaStorage.Tests/CachedMediaGitStatusServiceTests` and `MediaStorageUploadTests.GitStatusReturnsRepositoryState` (controller contract unchanged).
+
+### MediaStorage Git status cache — «Обновить»/Sync во время идущего обхода
+
+- Entry point: `POST /storage-ui/index.html?handler=Refresh`, `POST /api/storage/sync` (успешный `SyncAsync`), любая операция хранилища, вызывающая `IMediaGitService.SyncAsync`.
+- Change: `CachedMediaGitStatusService.Invalidate()` больше не теряется, если фоновый обход рабочей копии уже идёт: выставляется `_refreshRequested`, и обход повторяется сразу после завершения текущего, не дожидаясь TTL в 5 минут. `IsRefreshing` теперь отражает состояние под тем же lock, что и запуск обхода.
+- Steps:
+  1. Открыть `/storage-ui/index.html` на стенде с `MEDIA_GIT_ENABLED=true` и большой рабочей копией, дождаться, пока `RetrieveStatus` идёт в фоне (в заголовке `Git: Состояние Git обновляется…`).
+  2. Не дожидаясь конца обхода нажать «Обновить».
+  3. Дождаться, пока `X-Git-Status-Refreshing` станет `false`.
+- Expected outcome: счётчик «ожидают синхронизации» отражает состояние после нажатия (обход выполнен повторно), а не снимок, снятый до него; HTTP-ответ на «Обновить» по-прежнему мгновенный.
+- Covered by: `tests/MARS.MediaStorage.Tests/CachedMediaGitStatusServiceTests.Invalidate_DuringRefresh_RepeatsWalkInsteadOfWaitingForTtl`.
+
+### ClientUi header — кнопка `/static` не возвращается
+
+- Entry point: шапка `Layout` на любой странице (desktop, блок сервисных ссылок).
+- Steps: открыть любую страницу под `Layout`; проверить, что в правом блоке есть только «MediaStorage» и нет кнопки/иконки со ссылкой `/static`.
+- Expected outcome: `data-testid="nav-link-static"` и `href="/static"` в разметке шапки отсутствуют.
+- Covered by: `src/MARS.ClientUi/src/pages/Layout/Header/Header.test.tsx` (`has external link buttons` теперь проверяет отсутствие, а не только наличие MediaStorage).
