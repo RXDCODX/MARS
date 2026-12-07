@@ -1,4 +1,14 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+# VoiceNext грузит нативы по именам libsodium/libopus: в aspnet-образе их нет,
+# без них голосовой канал падает при первом же подключении. Пакеты дают только
+# версионированные soname, поэтому добавляем unversioned-симлинки, которые
+# ожидает dlopen.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsodium23 libopus0 \
+    && ln -sf "$(ldconfig -p | awk '/libsodium\.so/{print $NF; exit}')" /usr/local/lib/libsodium.so \
+    && ln -sf "$(ldconfig -p | awk '/libopus\.so/{print $NF; exit}')" /usr/local/lib/libopus.so \
+    && ldconfig \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 EXPOSE 8080 8081
 
@@ -86,6 +96,15 @@ RUN dotnet publish "MARS.Discord.Host/MARS.Discord.Host.csproj" -c Release -o /a
 
 # SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
+# Тот же набор нативов, что и в base: dev-стенд тоже запускает голосовой релей,
+# а VoiceNext грузит libsodium/libopus через dlopen. Имена пакетов проверены на
+# базе sdk:11.0 (Ubuntu 26.04), /usr/local/lib уже есть в ld.so.conf.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsodium23 libopus0 \
+    && ln -sf "$(ldconfig -p | awk '/libsodium\.so/{print $NF; exit}')" /usr/local/lib/libsodium.so \
+    && ln -sf "$(ldconfig -p | awk '/libopus\.so/{print $NF; exit}')" /usr/local/lib/libopus.so \
+    && ldconfig \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 
 ARG VERSION=0.0.0-dev

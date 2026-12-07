@@ -1,4 +1,4 @@
-# Test Plan
+﻿# Test Plan
 
 ## Surface area
 
@@ -158,3 +158,14 @@
 - Steps: открыть любую страницу под `Layout`; проверить, что в правом блоке есть только «MediaStorage» и нет кнопки/иконки со ссылкой `/static`.
 - Expected outcome: `data-testid="nav-link-static"` и `href="/static"` в разметке шапки отсутствуют.
 - Covered by: `src/MARS.ClientUi/src/pages/Layout/Header/Header.test.tsx` (`has external link buttons` теперь проверяет отсутствие, а не только наличие MediaStorage).
+### Discord TTS relay (`MARS.TTS` → `MARS.Discord`, gRPC `DiscordMessageService.PlaySpeech`)
+
+- Type: inter-service gRPC call with a Discord voice side effect; no external route (`discord:8081`, gRPC policy `ServiceAuth`/`X-Api-Key`).
+- Entry point: after synthesis, `TtsQueueService.RenderAndPushAsync` fire-and-forgets `ITtsDiscordRelay.RelayAsync`; `DiscordTtsRelay` calls `PlaySpeech` with `{ bytes wav; string text; }`, a 5 s timeout, and logs delivery failures instead of failing browser TTS playback.
+- Discord side: `PlaySpeech` rejects empty/oversized (>50 MB) or malformed WAV with `InvalidArgument`, acks and drops the phrase when routing is off, else converts PCM16 mono WAV to 48 kHz stereo s16le (`WavToPcmConverter`, NAudio.Core, managed) and enqueues `HandleRelayedAudioAsync`.
+- Routing gate: the bot joins `DiscordConfig:TtsRelayTargetVoiceChannelId` only while `DiscordConfig:TtsRelayTargetUserId` is in that channel; voice-state events plus a 5 s poll refresh the gate. The target leaving cancels the current phrase, clears the queue and disconnects.
+- Playback: sequential queue with an emergency 1 GB cap that drops the oldest chunks; a playback failure resets the voice connection and the next chunk reconnects.
+- Expected outcome: with `DISCORD_BOT_TOKEN`, `DISCORD_TTS_RELAY_TARGET_USER_ID` and `DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID` set and the target user in the channel, each synthesized phrase is audible in the channel; with an empty token or zero IDs the container stays healthy and the phrase is acked and dropped.
+- Transport limit: client `ConfigureChannel` and server `GrpcServiceOptions<DiscordMessageGrpcService>` both allow 50 MB; the server option must stay on the implementation type registered in `MapGrpcService`, otherwise long phrases fall back to the 4 MB default.
+- Covered by: `tests/MARS.Discord.Tests/Services/DiscordMessageGrpcServiceTests.cs`, `DiscordTtsVoiceRelayServiceTests.cs`, `WavToPcmConverterTests.cs`, `tests/MARS.TTS.Tests/DiscordTtsRelayTests.cs` (unit, MTP). Real Discord verification lives in `tests/MARS.Discord.Tests/Live` (Windows + `MARS_DISCORD_TTS_RELAY_*`, skipped elsewhere).
+- Docker: the final image installs `libsodium23`/`libopus0` and unversioned `libsodium.so`/`libopus.so` symlinks on Ubuntu 24.04 (`aspnet:10.0`), which VoiceNext's native imports require.

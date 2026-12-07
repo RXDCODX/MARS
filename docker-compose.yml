@@ -339,6 +339,13 @@ services:
     build:
       context: .
       dockerfile: src/MARS.Discord/Dockerfile
+    environment:
+      <<: *service-env
+      # Токен бота и параметры голосового релея TTS. Пустой токен отключает
+      # интеграцию: контейнер поднимается, но к Discord не подключается.
+      DiscordConfig__Token: ${DISCORD_BOT_TOKEN:-}
+      DiscordConfig__TtsRelayTargetUserId: ${DISCORD_TTS_RELAY_TARGET_USER_ID:-0}
+      DiscordConfig__TtsRelayTargetVoiceChannelId: ${DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID:-0}
 
   commands:
     <<: *service-defaults

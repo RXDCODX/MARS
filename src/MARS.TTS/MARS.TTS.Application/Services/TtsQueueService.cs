@@ -15,6 +15,7 @@ public sealed class TtsQueueService(
     VoiceAssignmentService voices,
     ITtsBroadcaster broadcaster,
     ITtsHubPresence hubPresence,
+    ITtsDiscordRelay discordRelay,
     IOptions<TtsAssetsOptions> assetsOptions,
     ILogger<TtsQueueService> logger,
     ISevenTvEmoteService sevenTvEmoteService,
@@ -247,5 +248,27 @@ public sealed class TtsQueueService(
             text,
             ct
         );
+
+        // Браузерный плеер остаётся основным путём; голосовой релей в Discord —
+        // дополнение. Отвязанный вызов не задерживает очередь TTS и не ломает её,
+        // если Discord недоступен.
+        _ = RelayToDiscordAsync(wav.Wav, text, ct);
+    }
+
+    private async Task RelayToDiscordAsync(
+        byte[] wav,
+        string text,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await discordRelay.RelayAsync(wav, text, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Ошибка отправки озвученной фразы в Discord");
+        }
     }
 }

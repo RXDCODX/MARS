@@ -3,8 +3,12 @@
     <PackageReference Include="DSharpPlus" />
     <PackageReference Include="DSharpPlus.VoiceNext" />
     <PackageReference Include="FFMpegCore" />
+    <PackageReference Include="NAudio.Core" />
     <PackageReference Include="SixLabors.ImageSharp" />
-    <PackageReference Include="System.Speech" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MARS.Discord.Tests" />
   </ItemGroup>
 
   <ItemGroup>

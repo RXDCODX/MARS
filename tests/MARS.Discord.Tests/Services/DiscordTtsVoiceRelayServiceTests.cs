@@ -1,48 +1,42 @@
-using System.Reflection;
-using System.Text;
+using System.Collections.Concurrent;
 using DSharpPlus;
-using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
+using MARS.Shared.Kernel.Observability;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
+using DiscordConfiguration = MARS.Discord.Application.Configuration.DiscordConfiguration;
 
 namespace MARS.Discord.Tests.Services;
 
 /// <summary>
 /// Пересылка TTS в голосовой канал Discord.
 ///
-/// Сервис включается, только когда заданный пользователь сидит в заданном voice-канале:
-/// иначе бот говорил бы в пустой канал и наполнял гилдию шумом. Проверяется это
-/// состояние (при отсутствии подключения — выключено), отмена монитора и разбор
-/// WAV-буфера перед отправкой в голосовой канал.
-///
-/// Синтез речи не проверяется: он зависит от установленных в системе голосов и
-/// занимает секунды, а проверять тут нужно разбор аудио, а не TTS.
+/// Сервис включается, только когда заданный пользователь сидит в заданном
+/// voice-канале: иначе бот говорил бы в пустой канал и наполнял гилдию шумом.
+/// Проверяются состояние маршрутизации, отбрасывание аудио при выключенном
+/// релее, формат PCM и порядок воспроизведения. Реальное подключение к Discord
+/// проверяют живые тесты, а не этот набор.
 /// </summary>
 public class DiscordTtsVoiceRelayServiceTests
 {
-    private readonly Mock<IDiscordGatewayService> _gateway = new();
-    private readonly DiscordTtsVoiceRelayService _service = new(
-        Mock.Of<IDiscordGatewayService>(),
-        NullLogger<DiscordTtsVoiceRelayService>.Instance
-    );
+    private const ulong TargetUser = 42;
+    private const ulong TargetChannel = 99;
 
-    public DiscordTtsVoiceRelayServiceTests() =>
-        _service = new DiscordTtsVoiceRelayService(
-            _gateway.Object,
-            NullLogger<DiscordTtsVoiceRelayService>.Instance
-        );
+    private readonly Mock<IDiscordGatewayService> _gateway = new();
+    private readonly Mock<IBusinessActivityLogger> _activities = new();
 
     /// <summary>
     /// Обработчик смены состояния голоса регистрируется при старте: иначе
-    /// переподключение пользователя осталось бы незамеченным, и бот продолжал бы
-    /// говорить в пустой канал.
+    /// переподключение пользователя осталось бы незамеченным.
     /// </summary>
     [Fact]
     public async Task StartSubscribesToVoiceState()
     {
-        await StartAsync();
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
 
         _gateway.Verify(
             instance =>
@@ -53,6 +47,8 @@ public class DiscordTtsVoiceRelayServiceTests
                 ),
             Times.Once
         );
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -62,27 +58,51 @@ public class DiscordTtsVoiceRelayServiceTests
     [Fact]
     public async Task RoutingIsOffWithoutClient()
     {
-        await StartAsync();
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
 
-        Assert.False(_service.IsVoiceRoutingEnabled);
+        Assert.False(service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public async Task StopTurnsRoutingOff()
-    {
-        await StartAsync();
-
-        await _service.StopAsync(TestContext.Current.CancellationToken);
-
-        Assert.False(_service.IsVoiceRoutingEnabled);
-    }
-
+    /// <summary>
+    /// Остановка до старта не должна падать: хост может не успеть поднять сервис.
+    /// </summary>
     [Fact]
     public async Task StopBeforeStartIsSafe()
     {
-        await _service.StopAsync(TestContext.Current.CancellationToken);
+        var service = CreateService();
 
-        Assert.False(_service.IsVoiceRoutingEnabled);
+        await service.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(service.IsVoiceRoutingEnabled);
+    }
+
+    /// <summary>
+    /// Без настроенных ID релей выключен и не пытается подключиться.
+    /// </summary>
+    [Fact]
+    public async Task UnconfiguredRelayStaysOff()
+    {
+        var service = CreateService(targetUser: 0, targetChannel: 0);
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        await service.HandleRelayedAudioAsync(
+            TestAudio.SinePcm(48000, 2, 50),
+            48000,
+            2,
+            "текст",
+            TestContext.Current.CancellationToken
+        );
+
+        _gateway.Verify(
+            instance => instance.EnsureConnectedAsync(It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        Assert.False(service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -92,212 +112,190 @@ public class DiscordTtsVoiceRelayServiceTests
     [Fact]
     public async Task SpeechIsSkippedWhenRoutingIsOff()
     {
-        await _service.PlaySpeechAsync(
-            "Алёна",
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        await service.HandleRelayedAudioAsync(
+            TestAudio.SinePcm(48000, 2, 50),
+            48000,
+            2,
             "текст",
-            cancellationToken: TestContext.Current.CancellationToken
+            TestContext.Current.CancellationToken
         );
 
         _gateway.Verify(
             instance => instance.EnsureConnectedAsync(It.IsAny<CancellationToken>()),
             Times.Never
         );
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>
-    /// WAV-обёртка снимается перед отправкой: Discord принимает только сырой PCM,
-    /// а заголовок RIFF в поток ушёл бы лишними 44 байтами и дал бы треск в начале.
+    /// Формат проверяется до постановки в очередь: VoiceNext принимает только
+    /// 48 kHz stereo s16le, и молча испорченный звук хуже явной ошибки.
     /// </summary>
     [Fact]
-    public void WaveHeaderIsStripped()
+    public async Task WrongPcmFormatIsRejected()
     {
-        // Буфер длиннее 44 байт: короче заголовок с заголовком блока не различим,
-        // и разбирать там нечего.
-        var payload = Enumerable.Range(1, 40).Select(value => (byte)value).ToArray();
-        var wave = Wave(payload);
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
 
-        var result = (byte[])InvokeStatic("ExtractPcmPayload", wave);
-
-        Assert.Equal(payload, result);
-    }
-
-    /// <summary>
-    /// Сырой PCM без заголовка уходит как есть: разбирать там нечего, а
-    /// «починка» испортила бы звук.
-    /// </summary>
-    [Fact]
-    public void RawPcmIsNotChanged()
-    {
-        var pcm = new byte[] { 9, 8, 7 };
-
-        Assert.Equal(pcm, (byte[])InvokeStatic("ExtractPcmPayload", pcm));
-    }
-
-    [Fact]
-    public void TooShortBufferIsNotChanged()
-    {
-        var tiny = new byte[] { (byte)'R', (byte)'I' };
-
-        Assert.Equal(tiny, (byte[])InvokeStatic("ExtractPcmPayload", tiny));
-    }
-
-    /// <summary>
-    /// Блок данных ищется по идентификатору <c>data</c> с учётом выравнивания
-    /// до чётной длины: без него заголовок искался бы не с того места.
-    /// </summary>
-    [Fact]
-    public void DataChunkOffsetIsFoundAfterOtherChunks()
-    {
-        var wave = Wave(Enumerable.Repeat((byte)7, 40).ToArray(), FormatChunk());
-
-        var offset = (int)InvokeStatic("FindDataChunkOffset", wave);
-
-        Assert.True(offset > 0);
-        Assert.All(
-            (byte[])InvokeStatic("ExtractPcmPayload", wave),
-            value => Assert.Equal(7, value)
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.HandleRelayedAudioAsync(
+                TestAudio.SinePcm(22050, 1, 50),
+                22050,
+                1,
+                "текст",
+                TestContext.Current.CancellationToken
+            )
         );
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>
-    /// Минимальный WAV: заголовок RIFF/WAVE, необязательный блок формата и блок
-    /// данных с самим PCM. Блок данных собирается по правилам RIFF — идентификатор
-    /// <c>data</c>, размер и выравнивание до чётной границы, — иначе поиск смещения
-    /// проверял бы не формат, а мою ошибку в сборке теста.
+    /// Пустой буфер — не ошибка: фраза могла отфильтроваться в пустоту.
     /// </summary>
-    private static byte[] Wave(byte[] payload, byte[]? formatChunk = null)
+    [Fact]
+    public async Task EmptyAudioIsIgnored()
     {
-        var body = new List<byte>();
-        body.AddRange("WAVE"u8);
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
 
-        if (formatChunk is not null)
+        await service.HandleRelayedAudioAsync(
+            [],
+            48000,
+            2,
+            "текст",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Фрагменты играются строго по очереди: иначе две фразы наложатся друг на
+    /// друга и речь станет неразборчивой.
+    /// </summary>
+    [Fact]
+    public async Task ChunksArePlayedInOrder()
+    {
+        var service = CreateRecordingService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(true);
+
+        await service.HandleRelayedAudioAsync(
+            TestAudio.SinePcm(48000, 2, 20),
+            48000,
+            2,
+            "первая",
+            TestContext.Current.CancellationToken
+        );
+        await service.HandleRelayedAudioAsync(
+            TestAudio.SinePcm(48000, 2, 20),
+            48000,
+            2,
+            "вторая",
+            TestContext.Current.CancellationToken
+        );
+
+        await WaitUntilAsync(() => service.Played.Count == 2, TimeSpan.FromSeconds(5));
+        Assert.Equal(["первая", "вторая"], service.Played.ToArray());
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// После выключения маршрутизации новые фрагменты не играются.
+    /// </summary>
+    [Fact]
+    public async Task ChunksAreDroppedAfterRoutingIsDisabled()
+    {
+        var service = CreateRecordingService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(false);
+
+        await service.HandleRelayedAudioAsync(
+            TestAudio.SinePcm(48000, 2, 20),
+            48000,
+            2,
+            "текст",
+            TestContext.Current.CancellationToken
+        );
+
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Empty(service.Played);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    private RecordingRelayService CreateRecordingService() =>
+        new(
+            _gateway.Object,
+            Options.Create(
+                new DiscordConfiguration
+                {
+                    TtsRelayTargetUserId = TargetUser,
+                    TtsRelayTargetVoiceChannelId = TargetChannel,
+                }
+            ),
+            _activities.Object,
+            NullLogger<DiscordTtsVoiceRelayService>.Instance
+        );
+
+    private DiscordTtsVoiceRelayService CreateService(
+        ulong targetUser = TargetUser,
+        ulong targetChannel = TargetChannel
+    ) =>
+        new(
+            _gateway.Object,
+            Options.Create(
+                new DiscordConfiguration
+                {
+                    TtsRelayTargetUserId = targetUser,
+                    TtsRelayTargetVoiceChannelId = targetChannel,
+                }
+            ),
+            _activities.Object,
+            NullLogger<DiscordTtsVoiceRelayService>.Instance
+        );
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (!condition())
         {
-            body.AddRange(formatChunk);
-        }
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("Условие не наступило за отведённое время.");
+            }
 
-        var dataSize = payload.Length + (payload.Length % 2);
-        body.AddRange("data"u8);
-        body.AddRange(BitConverter.GetBytes(dataSize));
-        body.AddRange(payload);
-        if (payload.Length % 2 != 0)
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private sealed class RecordingRelayService(
+        IDiscordGatewayService gatewayService,
+        IOptions<DiscordConfiguration> configuration,
+        IBusinessActivityLogger activityLogger,
+        ILogger<DiscordTtsVoiceRelayService> logger
+    ) : DiscordTtsVoiceRelayService(gatewayService, configuration, activityLogger, logger)
+    {
+        public ConcurrentQueue<string> Played { get; } = new();
+
+        internal override Task PlayRelayedAudioCoreAsync(
+            byte[] pcmAudio,
+            int sampleRate,
+            int channels,
+            string text,
+            CancellationToken cancellationToken = default
+        )
         {
-            body.Add(0);
+            Played.Enqueue(text);
+            return Task.CompletedTask;
         }
-
-        var result = new List<byte>();
-        result.AddRange("RIFF"u8);
-        result.AddRange(BitConverter.GetBytes(body.Count));
-        result.AddRange(body);
-
-        return [.. result];
-    }
-
-    /// <summary>
-    /// Блок формата <c>fmt </c> перед блоком данных: с ним смещение данных
-    /// находится не сразу после заголовка, и поиск по <c>data</c> это проверяет.
-    /// </summary>
-    private static byte[] FormatChunk()
-    {
-        var result = new List<byte>();
-        result.AddRange("fmt "u8);
-        result.AddRange(BitConverter.GetBytes(16));
-        result.AddRange([1, 0]);
-        result.AddRange([1, 0]);
-        result.AddRange(BitConverter.GetBytes(48000));
-        result.AddRange(BitConverter.GetBytes(192000));
-        result.AddRange([4, 0]);
-        result.AddRange([16, 0]);
-
-        return [.. result];
-    }
-
-    private Task StartAsync() => _service.StartAsync(TestContext.Current.CancellationToken);
-
-    private static object InvokeStatic(string method, params object[] arguments) =>
-        typeof(DiscordTtsVoiceRelayService)
-            .GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic)!
-            .Invoke(null, arguments)!;
-
-    /// <summary>
-    /// Без голосового канала подключение не создаётся: ждать канала приходится
-    /// позже, когда пользователь туда зайдёт.
-    /// </summary>
-    [Fact]
-    public async Task VoiceConnectionIsNotCreatedWithoutClient()
-    {
-        await StartAsync();
-
-        var connection = await InvokeAsync(
-            "EnsureVoiceConnectionAsync",
-            [TestContext.Current.CancellationToken]
-        );
-
-        Assert.Null(connection);
-    }
-
-    /// <summary>
-    /// Поиск голосового канала уступает по таймауту: иначе остановка сервиса ждала
-    /// бы его вечно.
-    /// </summary>
-    [Fact]
-    public async Task VoiceChannelSearchRespectsCancellation()
-    {
-        using var stopping = new CancellationTokenSource();
-        await stopping.CancelAsync();
-
-        // Клиент не нужен: цикл проверяет отмену до обращения к нему, поэтому
-        // поиск канала завершается сразу, а остановка сервиса не ждёт его вечно.
-        var channel = await InvokeStaticAsync(
-            "WaitForTargetVoiceChannelAsync",
-            [null!, stopping.Token]
-        );
-
-        Assert.Null(channel);
-    }
-
-    /// <summary>
-    /// Пустой текст не синтезируется: иначе бот молчал бы в VoiceNext-соединение
-    /// без единого слова.
-    /// </summary>
-    [Fact]
-    public void EmptyTextProducesNoAudio()
-    {
-        var pcm = (byte[])InvokeStatic("SynthesizeToPcm", "Голос", "   ", null!)!;
-
-        Assert.Empty(pcm);
-    }
-
-    private Task<object?> InvokeAsync(string name, object?[] arguments) =>
-        AwaitAsync(Invoke(name, BindingFlags.Instance, _service, arguments));
-
-    private static Task<object?> InvokeStaticAsync(string name, object?[] arguments) =>
-        AwaitAsync(Invoke(name, BindingFlags.Static, null, arguments));
-
-    private static Task<object?> Invoke(
-        string name,
-        BindingFlags flags,
-        object? target,
-        object?[] arguments
-    )
-    {
-        var method = typeof(DiscordTtsVoiceRelayService).GetMethod(
-            name,
-            flags | BindingFlags.NonPublic
-        )!;
-
-        // Возвращаемый тип у методов разный (Task<VoiceNextConnection?> и
-        // Task<DiscordChannel?>), поэтому результат достаётся отражением из
-        // обобщённого Task, а не приведением типа.
-        var task = (Task)method.Invoke(target, arguments)!;
-        return GetResultAsync(task);
-    }
-
-    private static async Task<object?> AwaitAsync(Task task) => await GetResultAsync(task);
-
-    private static async Task<object?> GetResultAsync(Task task)
-    {
-        await task;
-        var result = task.GetType().GetProperty("Result")!.GetValue(task);
-        return result;
     }
 }

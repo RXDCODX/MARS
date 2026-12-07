@@ -9,6 +9,11 @@ import "google/protobuf/empty.proto";
 service DiscordMessageService {
   rpc SendMessage (DiscordMessageSendRequest) returns (google.protobuf.Empty);
   rpc SendFile (DiscordFileSendRequest) returns (google.protobuf.Empty);
+
+  // Отправляет озвученный TTS фрагмент в голосовой канал. Сервер сам решает,
+  // играть ли его: при выключенной маршрутизации запрос подтверждается, но
+  // аудио отбрасывается. Возврат не ждёт окончания воспроизведения.
+  rpc PlaySpeech (DiscordPlaySpeechRequest) returns (google.protobuf.Empty);
 }
 
 message DiscordMessageSendRequest {
@@ -24,4 +29,12 @@ message DiscordFileSendRequest {
   string caption = 5;
   int64 reply_to_message_id = 6;
   int32 media_kind = 7;
+}
+
+message DiscordPlaySpeechRequest {
+  // WAV-файл в том виде, в котором его синтезировал TTS: PCM16, моно, частота
+  // модели. Приведение к формату Discord выполняет принимающая сторона.
+  bytes wav = 1;
+  // Текст фразы — только для журнала и диагностики.
+  string text = 2;
 }
