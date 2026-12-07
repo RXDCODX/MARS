@@ -71,10 +71,7 @@ public class HighlightedChatMessageListenerTests
             TestContext.Current.CancellationToken
         );
 
-        overlay.ClientsMock.Verify(
-            c => c.Highlite(It.IsAny<HighliteEvent>()),
-            Times.Never
-        );
+        overlay.ClientsMock.Verify(c => c.Highlite(It.IsAny<HighliteEvent>()), Times.Never);
     }
 
     [Fact]
@@ -120,12 +117,14 @@ public class HighlightedChatMessageListenerTests
             TestContext.Current.CancellationToken
         );
 
+        overlay.ClientsMock.Verify(c => c.Highlite(It.IsAny<HighliteEvent>()), Times.Never);
         overlay.ClientsMock.Verify(
-            c => c.Highlite(It.IsAny<HighliteEvent>()),
-            Times.Never
-        );
-        overlay.ClientsMock.Verify(
-            c => c.Alert(It.Is<AlertEvent>(e => e.Media!.Value.MediaInfo.FileInfo.FilePath == "Alerts/rickroll.mp4")),
+            c =>
+                c.Alert(
+                    It.Is<AlertEvent>(e =>
+                        e.Media!.Value.MediaInfo.FileInfo.FilePath == "Alerts/rickroll.mp4"
+                    )
+                ),
             Times.Once
         );
     }
@@ -137,10 +136,7 @@ public class HighlightedChatMessageListenerTests
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["AppSettings:RickRoll:Chance"] = rickRollChance,
-                }
+                new Dictionary<string, string?> { ["AppSettings:RickRoll:Chance"] = rickRollChance }
             )
             .Build();
 
