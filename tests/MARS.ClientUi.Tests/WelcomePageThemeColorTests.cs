@@ -37,19 +37,25 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
     private const string LightCardBg = "rgb(255, 240, 246)";
     private const string DarkCardBg = "rgb(31, 31, 31)";
     private const string LightSuccessBg = "rgb(81, 207, 102)";
-    private const string DarkSuccessBg = "rgb(115, 209, 61)";
+
+    // Тёмные значения — это уже результат darkAlgorithm, а не seed-токен:
+    // antd пересчитывает success/error в палитру для тёмного фона
+    // (`theme.getDesignToken`). Ожидать seed означало бы ожидать цвет, который
+    // браузер не рисует.
+    private const string DarkSuccessBg = "rgb(101, 181, 55)";
     private const string LightErrorBg = "rgb(250, 82, 82)";
-    private const string DarkErrorBg = "rgb(255, 107, 107)";
+    private const string DarkErrorBg = "rgb(220, 94, 94)";
 
     // Nord-палитра (modernThemes.ts, профиль nord)
     private const string NordLightCardBg = "rgb(255, 255, 255)";
     private const string NordDarkCardBg = "rgb(59, 66, 82)";
     private const string NordLightSuccessBg = "rgb(143, 188, 187)";
-    private const string NordDarkSuccessBg = "rgb(163, 190, 140)";
+    private const string NordDarkSuccessBg = "rgb(142, 165, 122)";
 
-    // #BF616A в обоих профилях nord: ошибка не меняется между светлой и тёмной.
+    // Светлая ошибка совпадает с seed (`#BF616A`), тёмная — палитра
+    // darkAlgorithm (`#A5555D`).
     private const string NordLightErrorBg = "rgb(191, 97, 106)";
-    private const string NordDarkErrorBg = "rgb(191, 97, 106)";
+    private const string NordDarkErrorBg = "rgb(165, 85, 93)";
 
     private static readonly string[] StatCardIds =
     {
