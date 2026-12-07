@@ -13,9 +13,15 @@ namespace MARS.MediaStorage.Tests;
 public class MediaGitAutoCommitterTests
 {
     private readonly Mock<IMediaGitService> _git = new(MockBehavior.Strict);
+    private readonly Mock<IMediaGitStatusCache> _statusCache = new(MockBehavior.Strict);
     private readonly Mock<ILogger<MediaGitAutoCommitter>> _logger = new();
 
-    private MediaGitAutoCommitter Create() => new(_git.Object, _logger.Object);
+    public MediaGitAutoCommitterTests()
+    {
+        _statusCache.SetupGet(cache => cache.IsRefreshing).Returns(false);
+    }
+
+    private MediaGitAutoCommitter Create() => new(_git.Object, _statusCache.Object, _logger.Object);
 
     private static GitStatusResult Status(params string[] pendingPaths) =>
         new(
@@ -157,6 +163,45 @@ public class MediaGitAutoCommitterTests
             .CommitPendingChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.False(committed);
+    }
+
+    /// <summary>
+    /// Первая сверка после старта видит ещё не прогретый кэш: заглушка
+    /// «Состояние Git обновляется…» — не ошибка, иначе каждый старт MediaStorage
+    /// писал бы ERROR и будил администратора в Telegram.
+    /// </summary>
+    [Fact]
+    public async Task CommitPendingChangesAsync_SkipsSilently_WhileStatusCacheIsLoading()
+    {
+        _git.Setup(service => service.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitStatusResult(false, [], null, "Состояние Git обновляется…"));
+        _statusCache.SetupGet(cache => cache.IsRefreshing).Returns(true);
+
+        var committed = await Create()
+            .CommitPendingChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(committed);
+        _git.Verify(
+            service =>
+                service.SyncAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>(),
+                    It.IsAny<IReadOnlyCollection<string>>()
+                ),
+            Times.Never
+        );
+        _logger.Verify(
+            logger =>
+                logger.Log(
+                    LogLevel.Error,
+                    It.IsAny<EventId>(),
+                    It.IsAny<It.IsAnyType>(),
+                    It.IsAny<Exception?>(),
+                    It.IsAny<Func<It.IsAnyType, Exception?, string>>()
+                ),
+            Times.Never
+        );
     }
 
     /// <summary>

@@ -20,6 +20,7 @@ namespace MARS.MediaStorage.Infrastructure.Git;
 /// </remarks>
 public sealed class MediaGitAutoCommitter(
     IMediaGitService gitService,
+    IMediaGitStatusCache statusCache,
     ILogger<MediaGitAutoCommitter> logger
 )
 {
@@ -49,6 +50,15 @@ public sealed class MediaGitAutoCommitter(
 
         if (!status.IsRepositoryReady)
         {
+            // Первая сверка после старта попадает в ещё не прогретый кэш:
+            // GetStatus отдаёт заглушку «Состояние Git обновляется…», пока
+            // фоновый обход не опубликовал снимок. Это не ошибка и не повод
+            // писать ERROR в Telegram — дождёмся следующего тика.
+            if (statusCache.IsRefreshing)
+            {
+                return false;
+            }
+
             if (!string.IsNullOrWhiteSpace(status.Error))
             {
                 LogFailure(status.Error);

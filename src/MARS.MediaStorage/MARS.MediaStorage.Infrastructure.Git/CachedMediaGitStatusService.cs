@@ -15,8 +15,10 @@ namespace MARS.MediaStorage.Infrastructure.Git;
 /// <para>
 /// Здесь <see cref="GetStatusAsync"/> и <see cref="GetStatus"/> всегда
 /// возвращаются сразу: отдают последний снимок (или заглушку «обновляется»),
-/// а дорогой вызов выполняется один раз в фоне и не чаще TTL. Свежий снимок
-/// гарантируется после успешной синхронизации и по явному <see cref="Invalidate"/>.
+/// а дорогой вызов выполняется один раз в фоне и не чаще TTL. Явный
+/// <see cref="Invalidate"/> запускает обход сразу, а успешная синхронизация лишь
+/// помечает снимок устаревшим: обход начнёт следующее чтение статуса, иначе
+/// серия загрузок выстраивалась бы в очередь за повторными сканированиями.
 /// </para>
 /// </remarks>
 public sealed class CachedMediaGitStatusService(
@@ -42,6 +44,10 @@ public sealed class CachedMediaGitStatusService(
     private bool _refreshing;
     private bool _refreshRequested;
     private bool _disposed;
+
+    // Растёт при каждой инвалидации. Обход, начатый до неё, не должен
+    // публиковать свой снимок как актуальный.
+    private int _invalidationGeneration;
 
     public bool IsRefreshing
     {
@@ -96,6 +102,7 @@ public sealed class CachedMediaGitStatusService(
             }
 
             _lastAttemptAt = default;
+            _invalidationGeneration++;
 
             // Идущий обход начался раньше инвалидации, поэтому его снимок уже
             // устарел: повторяем обход сразу после завершения текущего, иначе
@@ -108,6 +115,18 @@ public sealed class CachedMediaGitStatusService(
 
             StartRefreshLocked();
         }
+    }
+
+    /// <summary>
+    /// Помечает снимок устаревшим, но не запускает обход. Используется после
+    /// успешного <see cref="SyncAsync"/>: загрузки идут серией, и немедленный
+    /// полный обход рабочей копии конкурировал бы за тот же шлюз, что и коммиты.
+    /// Обход начнёт следующее чтение статуса.
+    /// </summary>
+    private void MarkStaleLocked()
+    {
+        _lastAttemptAt = default;
+        _invalidationGeneration++;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -160,8 +179,15 @@ public sealed class CachedMediaGitStatusService(
 
         if (result.Success)
         {
-            // После коммита/пуша количество ожидающих путей изменилось.
-            Invalidate();
+            // После коммита/пуша количество ожидающих путей изменилось, но
+            // обход не запускаем: следующее чтение статуса сделает это само.
+            lock (_sync)
+            {
+                if (!_disposed)
+                {
+                    MarkStaleLocked();
+                }
+            }
         }
 
         return result;
@@ -189,6 +215,12 @@ public sealed class CachedMediaGitStatusService(
     {
         while (true)
         {
+            int generation;
+            lock (_sync)
+            {
+                generation = _invalidationGeneration;
+            }
+
             try
             {
                 var status = await inner.GetStatusAsync(cancellationToken).ConfigureAwait(false);
@@ -196,7 +228,14 @@ public sealed class CachedMediaGitStatusService(
                 lock (_sync)
                 {
                     _current = status;
-                    _lastAttemptAt = timeProvider.GetUtcNow();
+
+                    // Инвалидация во время обхода означает, что полученный
+                    // снимок уже устарел. Оставляем _lastAttemptAt сброшенным,
+                    // чтобы следующий GetStatus запустил новый обход.
+                    if (generation == _invalidationGeneration)
+                    {
+                        _lastAttemptAt = timeProvider.GetUtcNow();
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -216,7 +255,10 @@ public sealed class CachedMediaGitStatusService(
 
                 lock (_sync)
                 {
-                    _lastAttemptAt = timeProvider.GetUtcNow();
+                    if (generation == _invalidationGeneration)
+                    {
+                        _lastAttemptAt = timeProvider.GetUtcNow();
+                    }
                 }
             }
 
@@ -229,8 +271,8 @@ public sealed class CachedMediaGitStatusService(
                     return;
                 }
 
-                // За время обхода снимок инвалидировали (кнопка «Обновить» или
-                // успешный SyncAsync): повторяем обход, не дожидаясь TTL.
+                // За время обхода снимок инвалидировали явно (кнопка
+                // «Обновить»): повторяем обход, не дожидаясь TTL.
                 _refreshRequested = false;
             }
         }

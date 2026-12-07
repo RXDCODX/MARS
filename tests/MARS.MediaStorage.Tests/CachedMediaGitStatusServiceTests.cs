@@ -63,7 +63,7 @@ public sealed class CachedMediaGitStatusServiceTests
     }
 
     [Fact]
-    public async Task SyncAsync_SuccessInvalidatesCachedStatus()
+    public async Task SyncAsync_SuccessMarksSnapshotStaleWithoutStartingWalk()
     {
         var inner = new ControllableGitService();
         using var cache = CreateCache(inner);
@@ -78,7 +78,42 @@ public sealed class CachedMediaGitStatusServiceTests
         );
 
         Assert.True(result.Success);
+        // Немедленного обхода нет: серия загрузок не должна выстраиваться за
+        // повторными сканированиями рабочей копии.
+        Assert.False(cache.IsRefreshing);
+        Assert.Equal(1, inner.StatusCalls);
+
+        // Следующее чтение статуса запускает обход и возвращает прежний снимок
+        // до его завершения.
+        var stale = cache.GetStatus();
         Assert.True(cache.IsRefreshing);
+        Assert.Equal(2, inner.StatusCalls);
+        Assert.Contains("a.txt", stale.PendingPaths, StringComparer.Ordinal);
+
+        inner.Complete(new GitStatusResult(true, [], "master", null));
+        await WaitForAsync(() => cache.GetStatus().PendingPaths.Count == 0);
+
+        Assert.False(cache.IsRefreshing);
+        Assert.Empty(cache.GetStatus().PendingPaths);
+    }
+
+    /// <summary>
+    /// Декоратор обязан пересылать не только статус, но и отправку/признак
+    /// отложенного push: иначе автофиксация не увидит коммит, оставшийся в HEAD
+    /// после неудачного push.
+    /// </summary>
+    [Fact]
+    public async Task PushAndPendingPushAreForwardedToInnerService()
+    {
+        var inner = new ControllableGitService { HasPendingPush = true };
+        using var cache = CreateCache(inner);
+
+        Assert.True(cache.HasPendingPush);
+
+        var result = await cache.PushAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.Attempted);
+        Assert.Equal(1, inner.PushCalls);
     }
 
     [Fact]
@@ -160,6 +195,7 @@ public sealed class CachedMediaGitStatusServiceTests
         private readonly object _sync = new();
         private TaskCompletionSource<GitStatusResult> _pending = NewSource();
         private int _calls;
+        private int _pushCalls;
 
         public int StatusCalls
         {
@@ -211,10 +247,28 @@ public sealed class CachedMediaGitStatusServiceTests
             IReadOnlyCollection<string>? paths = null
         ) => Task.FromResult(new GitSyncResult(true, true, true, true, null));
 
-        public Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new GitSyncResult(true, true, true, true, null));
+        public Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default)
+        {
+            lock (_sync)
+            {
+                _pushCalls++;
+            }
 
-        public bool HasPendingPush => false;
+            return Task.FromResult(new GitSyncResult(true, true, true, true, null));
+        }
+
+        public bool HasPendingPush { get; set; }
+
+        public int PushCalls
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _pushCalls;
+                }
+            }
+        }
 
         private static TaskCompletionSource<GitStatusResult> NewSource() =>
             new(TaskCreationOptions.RunContinuationsAsynchronously);
