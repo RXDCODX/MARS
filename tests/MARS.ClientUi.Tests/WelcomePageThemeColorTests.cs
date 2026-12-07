@@ -37,15 +37,26 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
     private const string LightCardBg = "rgb(255, 240, 246)";
     private const string DarkCardBg = "rgb(31, 31, 31)";
     private const string LightSuccessBg = "rgb(81, 207, 102)";
-    private const string DarkSuccessBg = "rgb(115, 209, 61)";
+
+    // Тёмные значения — это уже результат darkAlgorithm, а не seed-токен:
+    // antd (проверено на 6.4.4) пересчитывает success/error в палитру для
+    // тёмного фона (`theme.getDesignToken`). Ожидать seed означало бы ожидать
+    // цвет, который браузер не рисует. При обновлении antd эти константы нужно
+    // перепроверить тем же вызовом.
+    private const string DarkSuccessBg = "rgb(101, 181, 55)";
     private const string LightErrorBg = "rgb(250, 82, 82)";
-    private const string DarkErrorBg = "rgb(255, 107, 107)";
+    private const string DarkErrorBg = "rgb(220, 94, 94)";
 
     // Nord-палитра (modernThemes.ts, профиль nord)
     private const string NordLightCardBg = "rgb(255, 255, 255)";
     private const string NordDarkCardBg = "rgb(59, 66, 82)";
     private const string NordLightSuccessBg = "rgb(143, 188, 187)";
-    private const string NordDarkSuccessBg = "rgb(163, 190, 140)";
+    private const string NordDarkSuccessBg = "rgb(142, 165, 122)";
+
+    // Светлая ошибка совпадает с seed (`#BF616A`), тёмная — палитра
+    // darkAlgorithm (`#A5555D`).
+    private const string NordLightErrorBg = "rgb(191, 97, 106)";
+    private const string NordDarkErrorBg = "rgb(165, 85, 93)";
 
     private static readonly string[] StatCardIds =
     {
@@ -111,6 +122,11 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
             ? (dark ? NordDarkSuccessBg : NordLightSuccessBg)
             : (dark ? DarkSuccessBg : LightSuccessBg);
 
+    private static string ExpectedErrorBg(bool dark, string style) =>
+        style == "nord"
+            ? (dark ? NordDarkErrorBg : NordLightErrorBg)
+            : (dark ? DarkErrorBg : LightErrorBg);
+
     private async Task AssertThemeColorsAsync(
         IPage page,
         bool dark,
@@ -120,14 +136,18 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
     {
         var failures = new List<string>();
 
-        // Layout (page-welcome) — фон из --site-bg-primary.
-        var pageBg = await ComputedAsync(page, "page-welcome", "backgroundColor");
+        // Layout (layout) — фон из --site-bg-primary.
+        //
+        // Раньше здесь читался `page-welcome`, но у самой страницы главной
+        // фона нет: после выноса каркаса в Layout фон рисует `.layout`, а
+        // `page-welcome` остаётся прозрачным контейнером. Проверка прозрачного
+        // элемента сравнивала `rgba(0, 0, 0, 0)` с ожидаемым цветом темы и
+        // падала независимо от того, работает тема или нет.
+        var pageBg = await ComputedAsync(page, "layout", "backgroundColor");
         var expectedPageBg = dark ? DarkPageBg : LightPageBg;
         if (pageBg != expectedPageBg)
         {
-            failures.Add(
-                $"page-welcome backgroundColor: ожидалось {expectedPageBg}, факт {pageBg}"
-            );
+            failures.Add($"layout backgroundColor: ожидалось {expectedPageBg}, факт {pageBg}");
         }
 
         // Navbar — фон и нижняя граница из --site-*.
@@ -226,7 +246,7 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
 
             var expected = connected
                 ? ExpectedSuccessBg(dark, style)
-                : (dark ? DarkErrorBg : LightErrorBg);
+                : ExpectedErrorBg(dark, style);
 
             var bg = await ComputedAsync(page, id, "backgroundColor");
             if (bg != expected)

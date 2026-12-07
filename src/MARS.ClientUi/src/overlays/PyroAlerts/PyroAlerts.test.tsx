@@ -49,7 +49,10 @@ vi.mock("@/shared/utils/BigTexts/BigTextBlockForAudio", () => ({
 import PyroAlerts from "./PyroAlerts";
 import { setOverlayAdapter } from "@/shared/api/realtime/overlayHub";
 import { FakeHubAdapter } from "@/shared/api/realtime/FakeHubAdapter";
-import { buildOverlayBusHandlers } from "@/shared/api/realtime/overlayEventBus";
+import {
+  buildOverlayBusHandlers,
+  overlayEventSubscriberCount,
+} from "@/shared/api/realtime/overlayEventBus";
 import fixture from "./__fixtures__/reward-alert.wire.json";
 
 const EXPECTED_TEXT = "Pyro активировал Привет всем";
@@ -113,6 +116,17 @@ describe("PyroAlerts рендерит алерт по событию хаба", 
       expect(img).not.toBeNull();
       expect(img?.getAttribute("src")).toBe("/Alerts/uploaded_mems/local.png");
     });
+  });
+
+  it("выставляет маркер готовности после подписки на события", async () => {
+    const { findByTestId } = render(createElement(PyroAlerts));
+
+    await findByTestId("pyro-alerts-ready");
+
+    // Маркер обязан появляться только тогда, когда обработчики уже на шине:
+    // на этом держится отсутствие гонки с публикацией алерта в сквозных тестах.
+    expect(overlayEventSubscriberCount("Alert")).toBeGreaterThan(0);
+    expect(overlayEventSubscriberCount("Alerts")).toBeGreaterThan(0);
   });
 
   it("рендерит высокоприоритетный алерт", async () => {
