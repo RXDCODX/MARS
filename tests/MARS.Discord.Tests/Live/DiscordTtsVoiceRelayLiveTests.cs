@@ -38,10 +38,7 @@ public class DiscordTtsVoiceRelayLiveTests
     public async Task BotJoinsChannelAndPlaysPcm()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        if (!TryReadSettings(out var token, out var channelId))
-        {
-            return;
-        }
+        var (token, channelId) = ReadSettings();
 
         var gateway = CreateGateway(token);
         await gateway.StartAsync(cancellationToken);
@@ -114,10 +111,7 @@ public class DiscordTtsVoiceRelayLiveTests
     public async Task AudioIsDroppedWhenRoutingIsOff()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        if (!TryReadSettings(out var token, out var channelId))
-        {
-            return;
-        }
+        var (token, channelId) = ReadSettings();
 
         var gateway = CreateGateway(token);
         await gateway.StartAsync(cancellationToken);
@@ -163,17 +157,20 @@ public class DiscordTtsVoiceRelayLiveTests
         }
     }
 
-    private static bool TryReadSettings(out string token, out ulong channelId)
+    /// <summary>
+    /// Читает настройки живого прогона. Без Windows/токенов тест именно
+    /// скипается (<see cref="Assert.Skip(string)"/>), а не проходит вхолостую.
+    /// </summary>
+    private static LiveSettings ReadSettings()
     {
-        token = string.Empty;
-        channelId = 0;
+        var token = string.Empty;
+        ulong channelId = 0;
 
         if (!OperatingSystem.IsWindows())
         {
             Assert.Skip(
                 "Живые тесты голоса требуют Windows: нативы VoiceNext есть только под win-x64."
             );
-            return false;
         }
 
         var values = LiveTestEnvironment.Load();
@@ -181,7 +178,6 @@ public class DiscordTtsVoiceRelayLiveTests
         if (!LiveTestEnvironment.TryGet(values, TokenKey, out token))
         {
             Assert.Skip($"В .env.development не задан {TokenKey}.");
-            return false;
         }
 
         if (
@@ -191,7 +187,6 @@ public class DiscordTtsVoiceRelayLiveTests
         )
         {
             Assert.Skip($"В .env.development не задан корректный {ChannelKey}.");
-            return false;
         }
 
         // GuildId не обязателен: канал ищется по всем гильдиям бота, но если
@@ -202,11 +197,12 @@ public class DiscordTtsVoiceRelayLiveTests
         )
         {
             Assert.Skip($"В .env.development некорректный {GuildKey}.");
-            return false;
         }
 
-        return true;
+        return new LiveSettings(token, channelId);
     }
+
+    private readonly record struct LiveSettings(string Token, ulong ChannelId);
 
     private static DiscordGatewayService CreateGateway(string token) =>
         new(
