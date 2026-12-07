@@ -1,4 +1,4 @@
-﻿# Test Plan
+# Test Plan
 
 ## Surface area
 
@@ -89,6 +89,15 @@
 - Covered by: `src/MARS.ClientUi/src/pages/RoutesPage/RoutesPage.test.tsx` (SSR markup, `RoutesPage` module mocked) and `tests/MARS.Gateway.Tests/OverlayHubRouteTests.cs` (`Egress_proxy_ui_alias_points_to_egress_cluster`, `Egress_ui_route_is_preserved_next_to_the_alias`, plus `/egress-proxy` added to `YarpRoutedPrefixes`).
 - Scenarios: external group label/filter tab present, external card renders `href` + `target="_blank"` + `rel="noopener noreferrer"`, `↗` marker rendered, internal routes still render router links; Gateway config keeps the old `/egress/ui` route and points the alias at the existing `egress-proxy` cluster.
 
+### Follow-up: MediaStorage Git status, auto-commit and Discord relay docs
+
+- `src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/CachedMediaGitStatusService.cs`: post-`SyncAsync` invalidation defers the walk (`MarkStaleLocked`, generation guard); explicit `Invalidate()` still starts it. `PushAsync`/`HasPendingPush` forwarding is covered by `CachedMediaGitStatusServiceTests.PushAndPendingPushAreForwardedToInnerService`.
+- `src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MediaGitAutoCommitter.cs`: skips silently while the status cache is loading, so startup no longer logs ERROR/sends Telegram.
+- `src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MediaGitService.cs`: removed unreachable rename-details branch; rename is documented and tested as delete + untracked add.
+- `docs/media-storage-git-token.md`, `.env.production.example`: real auto-commit latency (cache TTL + tick) and in-process-only push retry.
+- `README.md`, `docs/SERVICE_MIGRATION_CHECKLIST.md`, `.qa/test-plan.md`: Discord TTS relay requires a client on `/hubs/tts`.
+- `tests/MARS.Discord.Tests/Live/DiscordTtsVoiceRelayLiveTests.cs`: live tests now go through one `ReadSettings()` helper that calls `Assert.Skip`; without keys or off Windows they are reported as skipped.
+
 ## UI Flows
 
 ### Header service links — removed leftover `/static` button (`src/MARS.ClientUi/src/pages/Layout/Header/Header.tsx`)
@@ -144,7 +153,7 @@
 ### MediaStorage Git status cache — «Обновить»/Sync во время идущего обхода
 
 - Entry point: `POST /storage-ui/index.html?handler=Refresh`, `POST /api/storage/sync` (успешный `SyncAsync`), любая операция хранилища, вызывающая `IMediaGitService.SyncAsync`.
-- Change: `CachedMediaGitStatusService.Invalidate()` больше не теряется, если фоновый обход рабочей копии уже идёт: выставляется `_refreshRequested`, и обход повторяется сразу после завершения текущего, не дожидаясь TTL в 5 минут. `IsRefreshing` теперь отражает состояние под тем же lock, что и запуск обхода.
+- Change: явный `Invalidate()` («Обновить») больше не теряется, если фоновый обход рабочей копии уже идёт: выставляется `_refreshRequested`, и обход повторяется сразу после завершения текущего, не дожидаясь TTL в 5 минут. Успешный `SyncAsync` больше не запускает обход: он только помечает снимок устаревшим через приватный `MarkStaleLocked()`, а обход начнёт следующее чтение статуса. `IsRefreshing` отражает состояние под тем же lock, что и запуск обхода.
 - Steps:
   1. Открыть `/storage-ui/index.html` на стенде с `MEDIA_GIT_ENABLED=true` и большой рабочей копией, дождаться, пока `RetrieveStatus` идёт в фоне (в заголовке `Git: Состояние Git обновляется…`).
   2. Не дожидаясь конца обхода нажать «Обновить».
@@ -152,18 +161,35 @@
 - Expected outcome: счётчик «ожидают синхронизации» отражает состояние после нажатия (обход выполнен повторно), а не снимок, снятый до него; HTTP-ответ на «Обновить» по-прежнему мгновенный.
 - Covered by: `tests/MARS.MediaStorage.Tests/CachedMediaGitStatusServiceTests.Invalidate_DuringRefresh_RepeatsWalkInsteadOfWaitingForTtl`.
 
-### ClientUi header — кнопка `/static` не возвращается
+### MediaStorage `SyncAsync` — обход статуса откладывается
 
-- Entry point: шапка `Layout` на любой странице (desktop, блок сервисных ссылок).
-- Steps: открыть любую страницу под `Layout`; проверить, что в правом блоке есть только «MediaStorage» и нет кнопки/иконки со ссылкой `/static`.
-- Expected outcome: `data-testid="nav-link-static"` и `href="/static"` в разметке шапки отсутствуют.
-- Covered by: `src/MARS.ClientUi/src/pages/Layout/Header/Header.test.tsx` (`has external link buttons` теперь проверяет отсутствие, а не только наличие MediaStorage).
+- Entry point: любой успешный `IMediaGitService.SyncAsync` (загрузка, выборочная синхронизация, автофиксация FileWatcher).
+- Change: после успешного коммита/пуша кэш помечается устаревшим без немедленного `RetrieveStatus`. Серия загрузок перестаёт выстраиваться в очередь за повторными полными обходами рабочей копии, которые держат `MediaGitService._gate` десятки секунд.
+- Steps: выполнить подряд несколько операций записи на большой рабочей копии; следующий рендер `/storage-ui/index.html` или `GET /api/MediaStorage/git/status` запускает фоновый обход, не блокируя ответ.
+- Expected outcome: между операциями нет запущенного обхода (`IsRefreshing=false`, inner `GetStatusAsync` не вызван), первый же следующий запрос статуса его запускает и отдаёт прежний снимок до завершения.
+- Covered by: `tests/MARS.MediaStorage.Tests/CachedMediaGitStatusServiceTests.SyncAsync_SuccessMarksSnapshotStaleWithoutStartingWalk`.
+
+### MediaStorage автофиксация — прогревающийся кэш не логируется как ошибка
+
+- Entry point: первая периодическая сверка `MediaStorageFileWatcher` после старта сервиса.
+- Change: `MediaGitAutoCommitter` получает `IMediaGitStatusCache` и молча пропускает проход, если снимок ещё не готов и кэш сообщает `IsRefreshing`. Заглушка «Состояние Git обновляется…» больше не пишет ERROR и не уходит в Telegram, в том числе при `MEDIA_GIT_ENABLED=false`. Настоящие ошибки (сломанный репозиторий, отказ push) логируются как раньше.
+- Expected outcome: старт MediaStorage не даёт ERROR/Telegram-алертов; после публикации первого снимка автофиксация работает штатно.
+- Covered by: `tests/MARS.MediaStorage.Tests/MediaGitAutoCommitterTests.CommitPendingChangesAsync_SkipsSilently_WhileStatusCacheIsLoading`.
+
+### MediaStorage git status — переименование приходит как удаление + добавление
+
+- Entry point: `GET /api/MediaStorage/git/status`, автофиксация FileWatcher.
+- Change: удалена недостижимая ветка `RenamedInIndex`/`RenamedInWorkdir` в `MediaGitService.GetStatusAsync`: обнаружение переименований по-прежнему выключено. Переименование приходит парой «удалён старый путь» + «новый путь не отслеживается», оба пути попадают в pending через `entry.FilePath` и коммитятся явным списком.
+- Expected outcome: после переименования файла в рабочей копии коммит содержит удаление старого и добавление нового пути (Git видит это как move).
+- Covered by: `tests/MARS.MediaStorage.Tests/MediaGitServiceTests.SyncAsync_WithPathFilter_CommitsRenameAsMove` и `MediaGitAutoCommitterIntegrationTests.CommitPendingChangesAsync_PublishesRenameAsMove`.
+
 ### Discord TTS relay (`MARS.TTS` → `MARS.Discord`, gRPC `DiscordMessageService.PlaySpeech`)
 
 - Type: inter-service gRPC call with a Discord voice side effect; no external route (`discord:8081`, gRPC policy `ServiceAuth`/`X-Api-Key`).
 - Entry point: after synthesis, `TtsQueueService.RenderAndPushAsync` fire-and-forgets `ITtsDiscordRelay.RelayAsync`; `DiscordTtsRelay` calls `PlaySpeech` with `{ bytes wav; string text; }`, a 5 s timeout, and logs delivery failures instead of failing browser TTS playback.
 - Discord side: `PlaySpeech` rejects empty/oversized (>50 MB) or malformed WAV with `InvalidArgument`, acks and drops the phrase when routing is off, else converts PCM16 mono WAV to 48 kHz stereo s16le (`WavToPcmConverter`, NAudio.Core, managed) and enqueues `HandleRelayedAudioAsync`.
 - Routing gate: the bot joins `DiscordConfig:TtsRelayTargetVoiceChannelId` only while `DiscordConfig:TtsRelayTargetUserId` is in that channel; voice-state events plus a 5 s poll refresh the gate. The target leaving cancels the current phrase, clears the queue and disconnects.
+- Listener requirement: the relay only receives audio while at least one client is connected to `/hubs/tts`. `TtsQueueService.EnqueueAsync`/`ProcessAsync` drop messages when `hubPresence.ConnectedClients == 0`, before synthesis, so with no player connected nothing reaches gRPC or Discord. This is a product gate, not a relay defect: open the TTS player before checking relay playback.
 - Playback: sequential queue with an emergency 1 GB cap that drops the oldest chunks; a playback failure resets the voice connection and the next chunk reconnects.
 - Expected outcome: with `DISCORD_BOT_TOKEN`, `DISCORD_TTS_RELAY_TARGET_USER_ID` and `DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID` set and the target user in the channel, each synthesized phrase is audible in the channel; with an empty token or zero IDs the container stays healthy and the phrase is acked and dropped.
 - Transport limit: client `ConfigureChannel` and server `GrpcServiceOptions<DiscordMessageGrpcService>` both allow 50 MB; the server option must stay on the implementation type registered in `MapGrpcService`, otherwise long phrases fall back to the 4 MB default.
