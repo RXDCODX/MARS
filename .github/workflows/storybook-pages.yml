@@ -54,6 +54,12 @@ jobs:
           STORYBOOK_BASE: /MARS/
         run: yarn build-storybook
 
+      # Не публикуем сломанный сайт: smoke проверяет base /MARS/, ассеты, MSW и
+      # кнопку активации уже на собранных файлах.
+      - name: Smoke собранного Storybook
+        working-directory: src/MARS.ClientUi
+        run: yarn test:storybook-static
+
       - name: Отключить Jekyll
         working-directory: src/MARS.ClientUi
         run: touch storybook-static/.nojekyll

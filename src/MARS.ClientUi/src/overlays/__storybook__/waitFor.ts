@@ -27,3 +27,52 @@ export async function waitFor<T>(
     await new Promise(resolve => setTimeout(resolve, interval));
   }
 }
+
+/**
+ * Ждёт, пока картинка действительно загрузится.
+ *
+ * Наличие `<img>` ничего не говорит: при 404 тег есть, а содержимого нет.
+ * Стори проверяют рендер статики, поэтому ждут `complete` и ненулевую
+ * натуральную ширину — иначе битый путь к ассету проходит зелёным.
+ */
+export async function waitForImageLoaded(
+  scope: ParentNode,
+  timeout = 5000
+): Promise<HTMLImageElement> {
+  return (await waitFor(
+    () => {
+      const image = scope.querySelector("img");
+
+      if (image === null || !image.complete || image.naturalWidth === 0) {
+        return null;
+      }
+
+      return image;
+    },
+    { timeout }
+  )) as HTMLImageElement;
+}
+
+/**
+ * Ждёт, пока видео загрузит первые кадры.
+ *
+ * `readyState >= 2` — HAVE_CURRENT_DATA: кодеки проверились и данные для
+ * текущей позиции есть. Элемент без поддерживаемого источника сюда не дойдёт.
+ */
+export async function waitForVideoReady(
+  scope: ParentNode,
+  timeout = 10000
+): Promise<HTMLVideoElement> {
+  return (await waitFor(
+    () => {
+      const video = scope.querySelector("video");
+
+      if (video === null || video.readyState < 2 || video.videoWidth === 0) {
+        return null;
+      }
+
+      return video;
+    },
+    { timeout }
+  )) as HTMLVideoElement;
+}

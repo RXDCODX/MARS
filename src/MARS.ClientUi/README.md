@@ -20,12 +20,15 @@ yarn build
 Storybook доступен для демонстрации и тестирования компонентов:
 
 ### Локальный запуск
+
 ```bash
 yarn storybook
 ```
+
 Откроется на http://localhost:6006
 
 ### Онлайн версия
+
 Storybook публикуется на GitHub Pages при выпуске релиза:
 [https://rxdcdx.github.io/MARS/](https://rxdcdx.github.io/MARS/)
 
@@ -35,6 +38,7 @@ Storybook публикуется на GitHub Pages при выпуске рел�
 `gh-pages` (branch), иначе сайт не поднимется.
 
 ### Сборка и развертывание
+
 ```bash
 # Сборка Storybook
 yarn build-storybook
@@ -44,6 +48,7 @@ yarn deploy-storybook
 ```
 
 ### Активация оверлеев в Storybook
+
 У каждого оверлея есть панель с кнопкой «Активировать»: она выдаёт событие хаба
 через фальшивый адаптер, поэтому проверяется настоящий путь «событие → шина →
 компонент». Динамичные медиа (`PyroAlerts`, `RandomMem`) используют пять
@@ -53,21 +58,25 @@ yarn deploy-storybook
 ## 🧩 Компоненты
 
 ### Чат
+
 - **ChatHorizontal** - Горизонтальный чат с анимацией
 - **ChatVertical** - Вертикальный чат
 - **Message** - Отдельное сообщение чата
 
 ### Алерты
+
 - **PyroAlerts** - Система алертов для стрима
 - **WaifuAlerts** - Вайфу-алерты с рулеткой
 - **FumoFriday** - Празднование Fumo Friday
 
 ### Частицы
+
 - **Manager** - Менеджер экранных частиц
 - **Confetty** - Конфетти эффекты
 - **Firework** - Фейерверки
 
 ### Анимации
+
 - **GradientText** - Текст с анимированным градиентом
 - **RainbowText** - Радужный текст
 
@@ -94,6 +103,9 @@ yarn deploy-storybook
 yarn test
 # Только unit-тесты (без поднятия Storybook/Playwright)
 SKIP_STORYBOOK_VITEST=1 yarn test
+# Smoke собранного Storybook под base /MARS/ (ассеты, MSW, кнопка активации)
+STORYBOOK_BASE=/MARS/ yarn build-storybook
+yarn test:storybook-static
 ```
 
 ## 🤝 Разработка

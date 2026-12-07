@@ -677,7 +677,16 @@ jobs:
 
       - name: Сборка Storybook
         working-directory: src/MARS.ClientUi
+        env:
+          STORYBOOK_BASE: /MARS/
         run: yarn build-storybook
+
+      # Проверяет то, чего не видят тесты историй: собранный сайт отдаётся под
+      # /MARS/, ассеты и MSW-воркер резолвятся, кнопка активации работает, а
+      # картинка действительно загружается.
+      - name: Smoke собранного Storybook
+        working-directory: src/MARS.ClientUi
+        run: yarn test:storybook-static
 
       - name: Тесты Storybook
         working-directory: src/MARS.ClientUi

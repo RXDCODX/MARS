@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { ADHDController } from "@/overlays/ADHDLayout";
@@ -24,6 +25,7 @@ import WaifuAlerts from "@/overlays/WaifuAlerts/WaifuAlerts";
 import { MediaAlertPriority, MediaType } from "@/shared/api";
 
 import { storyMedia } from "./media";
+import { waitFor } from "./waitFor";
 import { OverlayStoryStage } from "./OverlayStoryStage";
 import {
   alertMedia,
@@ -457,6 +459,7 @@ function GalleryPage() {
             <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
               <button
                 type="button"
+                data-testid="gallery-activate"
                 disabled={entry.node === undefined}
                 onClick={() => setSelected(entry.id)}
                 style={galleryButton(entry.node !== undefined)}
@@ -493,6 +496,7 @@ function GalleryPage() {
           {active.node}
           <button
             type="button"
+            data-testid="gallery-close"
             onClick={() => setSelected(null)}
             style={{
               ...galleryButton(true),
@@ -535,7 +539,7 @@ const meta: Meta = {
       },
     },
   },
-  tags: ["!test"],
+  tags: ["overlay"],
 };
 
 export default meta;
@@ -543,10 +547,32 @@ export default meta;
 export const Gallery: StoryObj = {
   render: () => <GalleryPage />,
   play: async ({ canvasElement }) => {
-    const buttons = canvasElement.querySelectorAll("button");
+    const canvas = within(canvasElement);
+    const activateButtons = canvasElement.querySelectorAll(
+      '[data-testid="gallery-activate"]'
+    );
 
-    if (buttons.length === 0) {
-      throw new Error("Галерея не отрисовала ни одной карточки");
-    }
+    expect(activateButtons.length).toBeGreaterThan(0);
+
+    // Первая карточка с активацией (ADHD) монтирует оверлей поверх галереи
+    // через тот же OverlayStoryStage, что и обычные истории.
+    const firstEnabled = Array.from(activateButtons).find(
+      button => !(button as HTMLButtonElement).disabled
+    );
+
+    expect(firstEnabled).toBeDefined();
+
+    await userEvent.click(firstEnabled as HTMLElement);
+
+    await waitFor(() =>
+      canvasElement.querySelector('[data-testid="story-controls"]')
+    );
+
+    await userEvent.click(canvas.getByTestId("gallery-close"));
+
+    await waitFor(
+      () =>
+        canvasElement.querySelector('[data-testid="story-controls"]') === null
+    );
   },
 };
