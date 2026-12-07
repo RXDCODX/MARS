@@ -39,9 +39,10 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
     private const string LightSuccessBg = "rgb(81, 207, 102)";
 
     // Тёмные значения — это уже результат darkAlgorithm, а не seed-токен:
-    // antd пересчитывает success/error в палитру для тёмного фона
-    // (`theme.getDesignToken`). Ожидать seed означало бы ожидать цвет, который
-    // браузер не рисует.
+    // antd (проверено на 6.4.4) пересчитывает success/error в палитру для
+    // тёмного фона (`theme.getDesignToken`). Ожидать seed означало бы ожидать
+    // цвет, который браузер не рисует. При обновлении antd эти константы нужно
+    // перепроверить тем же вызовом.
     private const string DarkSuccessBg = "rgb(101, 181, 55)";
     private const string LightErrorBg = "rgb(250, 82, 82)";
     private const string DarkErrorBg = "rgb(220, 94, 94)";

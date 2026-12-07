@@ -26,10 +26,10 @@ const ConnectionCard = memo(
 
     // Цвет состояния берётся из токенов темы и ставится inline. Раньше здесь
     // были Tailwind-классы вида `bg-[var(--ant-color-error)]`, и они не
-    // работали: antd v6 не включает cssVar по умолчанию, переменных
-    // `--ant-color-*` в документе нет. Даже если их включить, css-in-js Card
-    // вставляет свой фон позже Tailwind при той же специфичности и перекрывает
-    // класс. Inline-стиль выигрывает у обоих и следует за активной темой
+    // применялись: Tailwind v4 кладёт утилиты в `@layer utilities`, а фон
+    // antd-карточки объявлен вне слоёв (css-in-js), поэтому нелейерное правило
+    // выигрывает у слоёного независимо от специфичности. Inline-стиль
+    // применяется последним и следует за активной темой
     // (illustration/nord/…), а не за фиксированным цветом.
     const { token } = theme.useToken();
     const statusBackground = connected ? token.colorSuccess : token.colorError;
