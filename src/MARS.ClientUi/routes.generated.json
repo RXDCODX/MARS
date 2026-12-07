@@ -186,6 +186,11 @@
       "name": "Чат вертикальный"
     },
     {
+      "path": "/highlite",
+      "type": "obs",
+      "name": "Подсветка сообщений"
+    },
+    {
       "path": "/afkscreen",
       "type": "obs",
       "name": "AFK экран"

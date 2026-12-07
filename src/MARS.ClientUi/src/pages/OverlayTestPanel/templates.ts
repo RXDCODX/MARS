@@ -1,4 +1,7 @@
-﻿import { OVERLAY_EVENT_NAMES, type OverlayEventName } from "@/shared/api/realtime/overlayEvents";
+﻿import {
+  OVERLAY_EVENT_NAMES,
+  type OverlayEventName,
+} from "@/shared/api/realtime/overlayEvents";
 
 export interface OverlayTemplate {
   event: OverlayEventName;
@@ -10,10 +13,26 @@ export interface OverlayTemplate {
   buildPayload: () => unknown | null;
 }
 
-const uid = () => globalThis.crypto?.randomUUID?.() ?? `id-${Math.random().toString(16).slice(2)}`;
-const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
-const names = ["Pyro", "MikuFan", "WaifuLover", "Streamer", "ChatUser", "TestUser"];
-const colors = ["#FF6B6B", "#4ECDC4", "#FFD93D", "#6C5CE7", "#00B894", "#0984E3"];
+const uid = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `id-${Math.random().toString(16).slice(2)}`;
+const pick = <T>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+const names = [
+  "Pyro",
+  "MikuFan",
+  "WaifuLover",
+  "Streamer",
+  "ChatUser",
+  "TestUser",
+];
+const colors = [
+  "#FF6B6B",
+  "#4ECDC4",
+  "#FFD93D",
+  "#6C5CE7",
+  "#00B894",
+  "#0984E3",
+];
 
 const sampleTwitchUser = () => ({
   id: uid(),
@@ -21,7 +40,8 @@ const sampleTwitchUser = () => ({
   userLogin: pick(names).toLowerCase(),
   displayName: pick(names),
   chatColor: pick(colors),
-  profileImageUrl: "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+  profileImageUrl:
+    "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
   isOnline: true,
 });
 
@@ -88,12 +108,25 @@ const sampleWaifuInfo = () => ({
 const sampleHusbandInfo = () => ({
   id: uid(),
   displayName: pick(names),
-  avatarUrl: "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+  avatarUrl:
+    "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
 });
 
-const sampleFumo = () => ({ id: uid(), name: pick(["Cirno", "Reimu", "Marisa", "Flandre"]), imageUrl: "https://placekitten.com/200/200" });
-const sampleFrog = () => ({ id: uid(), name: pick(["Pepe", "Kermit", "Apu"]), imageUrl: "https://placekitten.com/200/200" });
-const sampleMikuModule = () => ({ id: uid(), name: pick(["Sakura Miku", "Snow Miku", "Classic Miku"]), imageUrl: "https://placekitten.com/200/200" });
+const sampleFumo = () => ({
+  id: uid(),
+  name: pick(["Cirno", "Reimu", "Marisa", "Flandre"]),
+  imageUrl: "https://placekitten.com/200/200",
+});
+const sampleFrog = () => ({
+  id: uid(),
+  name: pick(["Pepe", "Kermit", "Apu"]),
+  imageUrl: "https://placekitten.com/200/200",
+});
+const sampleMikuModule = () => ({
+  id: uid(),
+  name: pick(["Sakura Miku", "Snow Miku", "Classic Miku"]),
+  imageUrl: "https://placekitten.com/200/200",
+});
 
 export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
   {
@@ -126,21 +159,33 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     title: "Add New Waifu",
     description: "Добавление новой вайфу.",
     overlayRoutes: ["/waifu"],
-    buildPayload: () => ({ waifu: { ...sampleWaifuInfo(), isAdded: true }, displayName: pick(names), color: pick(colors) }),
+    buildPayload: () => ({
+      waifu: { ...sampleWaifuInfo(), isAdded: true },
+      displayName: pick(names),
+      color: pick(colors),
+    }),
   },
   {
     event: "ShowCurrentWife",
     title: "Show Current Wife",
     description: "Показать текущую жену.",
     overlayRoutes: ["/waifu"],
-    buildPayload: () => ({ waifu: sampleWaifuInfo(), husband: sampleHusbandInfo(), color: pick(colors) }),
+    buildPayload: () => ({
+      waifu: sampleWaifuInfo(),
+      husband: sampleHusbandInfo(),
+      color: pick(colors),
+    }),
   },
   {
     event: "MergeWaifu",
     title: "Merge Waifu",
     description: "Слияние вайфу.",
     overlayRoutes: ["/waifu"],
-    buildPayload: () => ({ waifu: { ...sampleWaifuInfo(), isMerged: true }, husband: sampleHusbandInfo(), color: pick(colors) }),
+    buildPayload: () => ({
+      waifu: { ...sampleWaifuInfo(), isMerged: true },
+      husband: sampleHusbandInfo(),
+      color: pick(colors),
+    }),
   },
   {
     event: "FumoFriday",
@@ -163,7 +208,12 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
           userId: user.twitchId,
           name: user.displayName,
           login: user.userLogin,
-          text: pick(["Привет стрим!", "Тестовое сообщение", "PogChamp", "Работает!"]),
+          text: pick([
+            "Привет стрим!",
+            "Тестовое сообщение",
+            "PogChamp",
+            "Работает!",
+          ]),
           color: user.chatColor,
           profileImageUrl: user.profileImageUrl,
           roles: [],
@@ -260,7 +310,12 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     buildPayload: () => ({
       id: uid(),
       twitchUser: sampleTwitchUser(),
-      selectedTrack: { id: uid(), name: "Miku Miku Beam", artist: "Hatsune Miku", url: "" },
+      selectedTrack: {
+        id: uid(),
+        name: "Miku Miku Beam",
+        artist: "Hatsune Miku",
+        url: "",
+      },
       availableTracks: [],
       skipAvailableTracksUpdate: false,
     }),
@@ -317,7 +372,10 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     title: "Frog Roll",
     description: "Ролл жабы.",
     overlayRoutes: ["/frogs"],
-    buildPayload: () => ({ frogJson: sampleFrog(), twitchUserJson: sampleTwitchUser() }),
+    buildPayload: () => ({
+      frogJson: sampleFrog(),
+      twitchUserJson: sampleTwitchUser(),
+    }),
   },
   {
     event: "MikuRoll",
@@ -329,6 +387,27 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
       twitchUserJson: sampleTwitchUser(),
       collectedCount: 2,
       totalCount: 10,
+    }),
+  },
+  {
+    event: "Highlite",
+    title: "Highlite",
+    description: "Подсвеченное сообщение чата в бабле.",
+    overlayRoutes: ["/highlite"],
+    buildPayload: () => ({
+      id: uid(),
+      color: pick(colors),
+      message: {
+        id: uid(),
+        userId: String(Math.floor(Math.random() * 1_000_000)),
+        userName: pick(names).toLowerCase(),
+        displayName: pick(names),
+        message: "Подсвеченное сообщение чата",
+        chatColor: pick(colors),
+        isModerator: false,
+        isVip: false,
+        isBroadcaster: false,
+      },
     }),
   },
   {
@@ -346,7 +425,9 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
   },
 ];
 
-export const TEMPLATE_BY_EVENT = new Map(OVERLAY_TEMPLATES.map(t => [t.event, t]));
+export const TEMPLATE_BY_EVENT = new Map(
+  OVERLAY_TEMPLATES.map(t => [t.event, t])
+);
 
 // Санити: покрыты все события манифеста
 const missing = OVERLAY_EVENT_NAMES.filter(n => !TEMPLATE_BY_EVENT.has(n));

@@ -19,8 +19,6 @@ public class RickRollerService(
     IHubContext<AlertsHub, IAlertsHub> overlaySink
 )
 {
-    private readonly Random _rnd = new();
-
     public double RickRollChance
     {
         get
@@ -61,7 +59,7 @@ public class RickRollerService(
 
     public async Task<bool> TryRickRollAsync(TwitchUserDto user, Func<Task> whenNotRickRolled)
     {
-        var roll = _rnd.NextDouble();
+        var roll = Random.Shared.NextDouble();
         if (roll < RickRollChance)
         {
             MediaInfo newDto = new()
