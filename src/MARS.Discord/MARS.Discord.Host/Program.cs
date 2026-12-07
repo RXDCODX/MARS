@@ -15,7 +15,6 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
-using MARS.Shared.Contracts.Discord.Control;
 
 namespace MARS.Discord.Host;
 
@@ -48,9 +47,12 @@ public class Program
 
         // Озвученная фраза приходит одним сообщением: дефолтных 4 МБ на
         // длинную фразу не хватает. Лимит точечный, остальные gRPC-сервисы
-        // Discord остаются с обычным пределом.
+        // Discord остаются с обычным пределом. Тип обязан быть реализацией,
+        // зарегистрированной в MapGrpcService: опции читаются как
+        // GrpcServiceOptions<DiscordMessageGrpcService>, и базовый класс
+        // DiscordMessageServiceBase их не получит.
         builder.Services.Configure<
-            GrpcServiceOptions<DiscordMessageService.DiscordMessageServiceBase>
+            GrpcServiceOptions<MARS.Discord.Api.Grpc.DiscordMessageGrpcService>
         >(options =>
             options.MaxReceiveMessageSize = GrpcClientExtensions.DiscordSpeechMaxMessageBytes
         );
