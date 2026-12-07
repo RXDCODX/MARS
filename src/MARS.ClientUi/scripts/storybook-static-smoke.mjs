@@ -15,7 +15,9 @@ import { chromium } from "playwright";
  */
 
 const rootDirectory = resolve(process.argv[2] ?? "storybook-static");
-const basePath = normalizeBase(process.argv[3] ?? "/MARS/");
+const basePath = normalizeBase(
+  process.argv[3] ?? process.env.STORYBOOK_BASE ?? "/MARS/"
+);
 const port = Number(process.argv[4] ?? 4173);
 const origin = `http://127.0.0.1:${port}`;
 
@@ -49,7 +51,14 @@ function normalizeBase(value) {
 }
 
 function resolveFile(urlPath) {
-  const withoutQuery = decodeURIComponent(urlPath.split("?")[0]);
+  let withoutQuery;
+
+  try {
+    withoutQuery = decodeURIComponent(urlPath.split("?")[0]);
+  } catch {
+    // Кривой `%` в пути — это 404, а не падение процесса в async-хендлере.
+    return null;
+  }
 
   if (!withoutQuery.startsWith(basePath)) {
     return null;
@@ -94,6 +103,24 @@ async function serveFile(request, response) {
   }
 }
 
+/**
+ * Шум, который не означает поломку собранного Storybook.
+ *
+ * favicon и sourcemap часто отсутствуют в статике, а MSW пишет свои сообщения.
+ * Настоящие ошибки скриптов и разметки приходят через `pageerror` и не
+ * фильтруются; сломанные картинки ловит проверка загрузки ниже.
+ */
+const IGNORED_CONSOLE_ERRORS = [
+  /favicon\.ico/i,
+  /\.map(\?|$)/i,
+  /sourcemap/i,
+  /Failed to load resource.*\b404\b/i,
+];
+
+function isIgnorableConsoleError(text) {
+  return IGNORED_CONSOLE_ERRORS.some(pattern => pattern.test(text));
+}
+
 async function main() {
   const server = createServer((request, response) => {
     void serveFile(request, response);
@@ -103,19 +130,22 @@ async function main() {
     server.listen(port, "127.0.0.1", resolveListen)
   );
 
-  const browser = await chromium.launch({
-    args: ["--autoplay-policy=no-user-gesture-required"],
-  });
-
   const failures = [];
+  let browser;
 
   try {
+    browser = await chromium.launch({
+      args: ["--autoplay-policy=no-user-gesture-required"],
+    });
+
     const page = await browser.newPage();
     const consoleErrors = [];
 
     page.on("console", message => {
-      if (message.type() === "error") {
-        consoleErrors.push(message.text());
+      const text = message.text();
+
+      if (message.type() === "error" && !isIgnorableConsoleError(text)) {
+        consoleErrors.push(text);
       }
     });
     page.on("pageerror", error => consoleErrors.push(String(error)));
@@ -169,7 +199,10 @@ async function main() {
       failures.push(`Ошибки в консоли:\n${consoleErrors.join("\n")}`);
     }
   } finally {
-    await browser.close();
+    if (browser !== undefined) {
+      await browser.close().catch(() => undefined);
+    }
+
     await new Promise(resolveClose => server.close(resolveClose));
   }
 

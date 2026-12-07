@@ -460,6 +460,7 @@ function GalleryPage() {
               <button
                 type="button"
                 data-testid="gallery-activate"
+                aria-label={`Активировать: ${entry.title}`}
                 disabled={entry.node === undefined}
                 onClick={() => setSelected(entry.id)}
                 style={galleryButton(entry.node !== undefined)}
@@ -470,6 +471,7 @@ function GalleryPage() {
                 href={`${import.meta.env.BASE_URL}?path=/story/${storyId(
                   entry.storyTitle
                 )}--${entry.storySuffix ?? "default"}`}
+                aria-label={`Открыть историю: ${entry.title}`}
                 target="_top"
                 style={{
                   ...galleryButton(true),
@@ -497,6 +499,7 @@ function GalleryPage() {
           <button
             type="button"
             data-testid="gallery-close"
+            aria-label="Закрыть активированный оверлей"
             onClick={() => setSelected(null)}
             style={{
               ...galleryButton(true),
@@ -564,15 +567,24 @@ export const Gallery: StoryObj = {
 
     await userEvent.click(firstEnabled as HTMLElement);
 
+    // Сцена появляется сразу, а содержимое — после события истории. Проверяем
+    // оба шага: и активацию из галереи, и кнопку внутри сцены.
     await waitFor(() =>
       canvasElement.querySelector('[data-testid="story-controls"]')
+    );
+
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    await waitFor(() =>
+      canvasElement.querySelector('[data-testid="text-adhd-timer-value"]')
     );
 
     await userEvent.click(canvas.getByTestId("gallery-close"));
 
     await waitFor(
       () =>
-        canvasElement.querySelector('[data-testid="story-controls"]') === null
+        canvasElement.querySelector('[data-testid="text-adhd-timer-value"]') ===
+        null
     );
   },
 };

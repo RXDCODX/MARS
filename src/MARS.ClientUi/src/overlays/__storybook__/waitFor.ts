@@ -37,20 +37,16 @@ export async function waitFor<T>(
  */
 export async function waitForImageLoaded(
   scope: ParentNode,
-  timeout = 5000
+  selector = "img",
+  timeout = 4000
 ): Promise<HTMLImageElement> {
-  return (await waitFor(
-    () => {
-      const image = scope.querySelector("img");
-
-      if (image === null || !image.complete || image.naturalWidth === 0) {
-        return null;
-      }
-
-      return image;
-    },
-    { timeout }
-  )) as HTMLImageElement;
+  return waitForElement<HTMLImageElement>(
+    scope,
+    selector,
+    image => image.complete && image.naturalWidth > 0,
+    timeout,
+    "Картинка не загрузилась"
+  );
 }
 
 /**
@@ -61,18 +57,35 @@ export async function waitForImageLoaded(
  */
 export async function waitForVideoReady(
   scope: ParentNode,
-  timeout = 10000
+  selector = "video",
+  timeout = 8000
 ): Promise<HTMLVideoElement> {
-  return (await waitFor(
-    () => {
-      const video = scope.querySelector("video");
+  return waitForElement<HTMLVideoElement>(
+    scope,
+    selector,
+    video => video.readyState >= 2 && video.videoWidth > 0,
+    timeout,
+    "Видео не загрузило первые кадры"
+  );
+}
 
-      if (video === null || video.readyState < 2 || video.videoWidth === 0) {
-        return null;
-      }
+async function waitForElement<T extends Element>(
+  scope: ParentNode,
+  selector: string,
+  isReady: (element: T) => boolean,
+  timeout: number,
+  label: string
+): Promise<T> {
+  try {
+    return (await waitFor(
+      () => {
+        const element = scope.querySelector<T>(selector);
 
-      return video;
-    },
-    { timeout }
-  )) as HTMLVideoElement;
+        return element !== null && isReady(element) ? element : null;
+      },
+      { timeout }
+    )) as T;
+  } catch {
+    throw new Error(`${label}: ${selector} не готов за ${timeout} мс`);
+  }
 }

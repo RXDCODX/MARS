@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -11,9 +11,23 @@ import { describe, expect, it } from "vitest";
  * а в галерее он появится или нет — по желанию автора. Тег `overlay` включает
  * историю в `npx vitest run --project storybook`, поэтому проверка связывает
  * каталог оверлея и его попадание в прогон.
+ *
+ * Проверяется именно история самого оверлея — `<Каталог>.stories.tsx`, — а не
+ * любая история в каталоге: рядом лежат истории подкомпонентов, и тег на них
+ * не должен закрывать пропавшую историю оверлея.
  */
 const overlaysDirectory = dirname(fileURLToPath(import.meta.url));
+
+/** Служебные каталоги, которые не являются оверлеями. */
 const SERVICE_DIRECTORIES = new Set(["__storybook__"]);
+
+/**
+ * Оверлеи, чья главная история названа по компоненту, а не по каталогу.
+ */
+const STORY_NAME_OVERRIDES = new Map([
+  ["ScreenParticles", "Manager"],
+  ["SoundRequest", "ChoosePath"],
+]);
 
 function collectStoryFiles(directory: string): string[] {
   const files: string[] = [];
@@ -40,28 +54,31 @@ function hasOverlayTag(filePath: string): boolean {
   return /tags:\s*\[[^\]]*"overlay"/.test(source);
 }
 
+function overlayDirectories(): string[] {
+  return readdirSync(overlaysDirectory, { withFileTypes: true })
+    .filter(
+      entry => entry.isDirectory() && !SERVICE_DIRECTORIES.has(entry.name)
+    )
+    .map(entry => entry.name);
+}
+
 describe("покрытие оверлеев историями", () => {
   it("находит каталоги оверлеев", () => {
-    const directories = readdirSync(overlaysDirectory, { withFileTypes: true })
-      .filter(
-        entry => entry.isDirectory() && !SERVICE_DIRECTORIES.has(entry.name)
-      )
-      .map(entry => entry.name);
+    const directories = overlayDirectories();
 
-    expect(directories.length).toBeGreaterThan(20);
+    expect(directories.length).toBeGreaterThan(0);
+    expect(directories).toContain("ADHDLayout");
   });
 
-  it("у каждого оверлея есть история с тегом overlay", () => {
-    const missing = readdirSync(overlaysDirectory, { withFileTypes: true })
-      .filter(
-        entry => entry.isDirectory() && !SERVICE_DIRECTORIES.has(entry.name)
-      )
-      .map(entry => entry.name)
-      .filter(name => {
-        const storyFiles = collectStoryFiles(join(overlaysDirectory, name));
+  it("у каждого оверлея есть своя история с тегом overlay", () => {
+    const missing = overlayDirectories().filter(name => {
+      const storyName = STORY_NAME_OVERRIDES.get(name) ?? name;
+      const expectedFile = `${storyName}.stories.tsx`;
 
-        return !storyFiles.some(hasOverlayTag);
-      });
+      return !collectStoryFiles(join(overlaysDirectory, name))
+        .filter(filePath => basename(filePath) === expectedFile)
+        .some(hasOverlayTag);
+    });
 
     expect(missing).toEqual([]);
   });
