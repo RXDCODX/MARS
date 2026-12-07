@@ -211,6 +211,11 @@ public sealed class CachedMediaGitStatusServiceTests
             IReadOnlyCollection<string>? paths = null
         ) => Task.FromResult(new GitSyncResult(true, true, true, true, null));
 
+        public Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GitSyncResult(true, true, true, true, null));
+
+        public bool HasPendingPush => false;
+
         private static TaskCompletionSource<GitStatusResult> NewSource() =>
             new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

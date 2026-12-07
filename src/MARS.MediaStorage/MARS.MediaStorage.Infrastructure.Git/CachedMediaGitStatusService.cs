@@ -167,6 +167,13 @@ public sealed class CachedMediaGitStatusService(
         return result;
     }
 
+    // Отправка не меняет набор ожидающих путей, поэтому кэш здесь не
+    // инвалидируется: успешный push лишь уменьшает признак «не отправлено».
+    public Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default) =>
+        inner.PushAsync(cancellationToken);
+
+    public bool HasPendingPush => inner.HasPendingPush;
+
     private void StartRefreshLocked()
     {
         if (_disposed || _refreshing)
