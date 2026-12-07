@@ -27,6 +27,7 @@ using MARS.Platform.Infrastructure.SoundCloud;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Telegram;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -43,6 +44,33 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         builder.AddMarsDefaults("MARS.MediaStorage", "MediaStorageDb");
+
+        // Ключи Data Protection шифруют antiforgery-токены Razor Pages: скрытые
+        // поля форм загрузки, удаления, перемещения и cookie
+        // `.AspNetCore.Antiforgery.*`. Дефолтный key ring лежит в домашнем
+        // каталоге процесса внутри контейнера и исчезает при каждом его
+        // пересоздании: старые cookie и уже отрисованные формы перестают
+        // расшифровываться («The key {…} was not found in the key ring»), а POST
+        // из них отклоняется с 400. Поэтому каталог задаётся явно и монтируется
+        // именованным volume в compose.
+        //
+        // Класть ключи внутрь wwwroot нельзя: это bind mount Git-репозитория
+        // медиа, и ключи попали бы в репозиторий, в коммиты и в публичную
+        // раздачу статики.
+        var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+        if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+        {
+            var dataProtectionKeysDirectory = new DirectoryInfo(dataProtectionKeysPath);
+            // Недоступный или неверно смонтированный каталог — фатальная ошибка
+            // старта, как и неверный bind mount wwwroot: иначе antiforgery молча
+            // уходил бы в эфемерный ring и ломал формы после каждого деплоя.
+            dataProtectionKeysDirectory.Create();
+            builder
+                .Services.AddDataProtection()
+                .SetApplicationName("MARS.MediaStorage")
+                .PersistKeysToFileSystem(dataProtectionKeysDirectory);
+        }
+
         builder.AddMarsGrpcHosting();
         builder.Services.AddMarsGrpcClient();
         builder.AddMarsWolverine("MARS.MediaStorage", typeof(Program).Assembly);

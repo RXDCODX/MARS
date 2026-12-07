@@ -753,6 +753,10 @@ services:
       - dev-media-storage-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
       - dev-media-storage-MARS.Platform.Infrastructure.YouTube-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/bin
       - /src/src/MARS.MediaStorage/MARS.MediaStorage.Host/Properties
+      # Ключи Data Protection переживают пересоздание dev-контейнера и
+      # перезапуск dotnet watch: иначе формы storage-ui ломаются с
+      # «The key {…} was not found in the key ring».
+      - media-storage-dataprotection:/app/dataprotection-keys
     build:
       context: .
       dockerfile: src/MARS.MediaStorage/Dockerfile
@@ -760,6 +764,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_WEBROOT: /app/wwwroot
+      # Ключи antiforgery форм storage-ui: на именованном volume выше, чтобы
+      # переживать пересоздание контейнера.
+      DataProtection__KeysPath: /app/dataprotection-keys
       # Docker bind mounts (в частности Windows/WSL2) могут не доставлять inotify.
       # Polling обязателен, чтобы dotnet watch видел изменения .cshtml и StorageUiAssets.
       DOTNET_USE_POLLING_FILE_WATCHER: "1"
@@ -941,6 +948,10 @@ services:
       - "${MARS_PORT_ALLOY_OTLP}:4317"
 
 volumes:
+  # Ключи Data Protection MediaStorage (antiforgery форм storage-ui). Том тот же,
+  # что в базовом compose; здесь объявлен повторно, потому что
+  # check_dev_volumes.py сверяет top-level volumes именно dev-файла.
+  media-storage-dataprotection:
   dev-alerts-MARS.Twitch.Infrastructure-obj:
   dev-alerts-MARS.Twitch.Infrastructure-bin:
   dev-alerts-MARS.Platform.Infrastructure.YouTube-obj:
