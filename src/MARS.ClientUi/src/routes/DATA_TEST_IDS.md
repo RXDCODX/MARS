@@ -82,6 +82,7 @@ This file contains the full list of route-level components where `data-test-id` 
 | `/scoreboard`       | Скорборд            | `Scoreboard`               |
 | `/chath`            | Чат горизонтальный  | `ChatHorizontal`           |
 | `/chatv`            | Чат вертикальный    | `ChatVertical`             |
+| `/highlite`         | Подсветка сообщений | `HighliteMessage`          |
 | `/afkscreen`        | AFK экран           | `AFKScreen`                |
 | `/explosion`        | Explosion           | `ExplosionVideo`           |
 

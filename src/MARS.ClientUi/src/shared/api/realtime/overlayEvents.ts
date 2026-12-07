@@ -20,6 +20,7 @@ export const OVERLAY_EVENT_NAMES = [
   "FumoFriday",
   "NewMessage",
   "DeleteMessage",
+  "Highlite",
   "MakeScreenParticles",
   "MakeScreenEmojisParticles",
   "RandomMem",
@@ -68,6 +69,7 @@ export type OverlayEventArgs = {
   FumoFriday: [payload: OverlayPayload];
   NewMessage: [payload: OverlayPayload];
   DeleteMessage: [payload: OverlayPayload];
+  Highlite: [payload: OverlayPayload];
   MakeScreenParticles: [payload: OverlayPayload];
   MakeScreenEmojisParticles: [payload: OverlayPayload];
   RandomMem: [payload: OverlayPayload];

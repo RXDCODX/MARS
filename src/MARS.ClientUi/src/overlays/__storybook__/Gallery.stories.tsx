@@ -9,6 +9,7 @@ import FrogAlerts from "@/overlays/FrogAlerts/FrogAlerts";
 import FumoAlerts from "@/overlays/FumoAlerts/FumoAlerts";
 import { FumoFridayController } from "@/overlays/FumoFriday";
 import GaoAlertController from "@/overlays/GaoAlert/GaoAlertController";
+import HighliteMessage from "@/overlays/HighliteMessage/HighliteMessage";
 import MichaelJackson from "@/overlays/MichaelJackson";
 import MikuAlerts from "@/overlays/MikuAlerts/MikuAlerts";
 import { MikuMikuBeamComponent } from "@/overlays/MikuMikuBeam";
@@ -153,6 +154,38 @@ const entries: GalleryEntry[] = [
         label="FumoFriday"
       >
         <FumoFridayController />
+      </OverlayStoryStage>
+    ),
+  },
+  {
+    id: "highlite",
+    title: "Подсветка сообщения",
+    storyTitle: "OBS Components/HighliteMessage",
+    node: (
+      <OverlayStoryStage
+        event="Highlite"
+        variants={[
+          [
+            {
+              id: "gallery-highlite",
+              color: "#FF7F50",
+              message: {
+                id: "gallery-highlite",
+                userId: "1001",
+                userName: "viewer",
+                displayName: "Viewer",
+                message: "Подсвеченное сообщение",
+                chatColor: "#FF7F50",
+                isModerator: false,
+                isVip: false,
+                isBroadcaster: false,
+              },
+            },
+          ],
+        ]}
+        label="Highlite"
+      >
+        <HighliteMessage />
       </OverlayStoryStage>
     ),
   },
