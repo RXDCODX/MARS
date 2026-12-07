@@ -3,6 +3,7 @@ import "react-roulette-pro/dist/index.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactPlayer from "react-player";
 
+import mikuBackgroundVideo from "@/assets/alerts/miku.mp4";
 import type { MikuTrackDto } from "@/shared/api";
 
 import IntroStage from "./components/stages/IntroStage";
@@ -397,7 +398,7 @@ function MikuMondayContent() {
     >
       <video
         ref={videoReference}
-        src="/static/miku.mp4"
+        src={mikuBackgroundVideo}
         preload="auto"
         muted
         playsInline

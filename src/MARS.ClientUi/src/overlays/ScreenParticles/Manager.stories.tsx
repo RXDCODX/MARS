@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
+
+import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
+import { waitFor } from "@/overlays/__storybook__/waitFor";
 
 import Manager from "./Manager";
 
@@ -11,80 +14,63 @@ const meta: Meta<typeof Manager> = {
     docs: {
       description: {
         component:
-          "Менеджер экранных частиц для создания различных визуальных эффектов (конфетти, фейерверки, эмодзи).",
+          "Менеджер экранных частиц. События `MakeScreenParticles` и `MakeScreenEmojisParticles` выдаются кнопками.",
       },
     },
   },
   tags: ["autodocs"],
-  decorators: [
-    Story => (
-      <div
-        style={{
-          width: "100vw",
-          height: "100vh",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        <Story />
-      </div>
-    ),
-  ],
 };
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
-  args: {},
+export const Confetti: Story = {
+  render: () => (
+    <OverlayStoryStage
+      event="MakeScreenParticles"
+      variants={[[{ particles: "Confetty" }], [{ particles: "Fireworks" }]]}
+      label="Частицы"
+    >
+      <Manager />
+    </OverlayStoryStage>
+  ),
   play: async ({ canvasElement }) => {
-    // const canvas = within(canvasElement); // Unused variable
+    const canvas = within(canvasElement);
 
-    // Ждем появления компонента
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await userEvent.click(canvas.getByTestId("story-activate"));
 
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
+    expect(
+      await waitFor(() => () => canvasElement.querySelector("canvas"))
+    ).toBeTruthy();
+  },
+};
 
-    // Проверяем, что нет активных частиц изначально
-    const particles = canvasElement.querySelectorAll("canvas");
-    expect(particles.length).toBe(0);
+export const Emojis: Story = {
+  render: () => (
+    <OverlayStoryStage
+      event="MakeScreenEmojisParticles"
+      variants={[[{ message: "🎉🎊🎈" }], [{ message: "😂🔥💀" }]]}
+      label="Эмодзи-частицы"
+    >
+      <Manager />
+    </OverlayStoryStage>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
 
-    // Проверяем, что нет эмодзи-частиц
-    const emojiParticles = canvasElement.querySelectorAll('[class*="emoji"]');
-    expect(emojiParticles.length).toBe(0);
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    expect(
+      await waitFor(() => () => canvasElement.querySelector("canvas"))
+    ).toBeTruthy();
   },
 };
 
 export const Empty: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Пустой менеджер частиц без активных эффектов.",
-      },
-    },
-  },
+  render: () => <Manager />,
   play: async ({ canvasElement }) => {
-    // const canvas = within(canvasElement); // Unused variable
-
-    // Ждем появления компонента
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
-
-    // Проверяем, что нет частиц
-    const particles = canvasElement.querySelectorAll("canvas");
-    expect(particles.length).toBe(0);
-
-    // Проверяем, что нет конфетти
-    const confetti = canvasElement.querySelectorAll('[class*="confetti"]');
-    expect(confetti.length).toBe(0);
-
-    // Проверяем, что нет фейерверков
-    const fireworks = canvasElement.querySelectorAll('[class*="firework"]');
-    expect(fireworks.length).toBe(0);
+    expect(canvasElement.querySelectorAll("canvas").length).toBe(0);
   },
 };

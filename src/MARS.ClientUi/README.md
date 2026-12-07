@@ -26,16 +26,29 @@ yarn storybook
 Откроется на http://localhost:6006
 
 ### Онлайн версия
-Storybook развернут на GitHub Pages: [https://your-username.github.io/mars.client](https://your-username.github.io/mars.client)
+Storybook публикуется на GitHub Pages при выпуске релиза:
+[https://rxdcdx.github.io/MARS/](https://rxdcdx.github.io/MARS/)
+
+Публикация выполняется workflow `.github/workflows/storybook-pages.yml`
+(событие `release: published` и ручной запуск). Собранные файлы лежат в ветке
+`gh-pages`; в настройках репозитория **Pages → Source** должен быть указан
+`gh-pages` (branch), иначе сайт не поднимется.
 
 ### Сборка и развертывание
 ```bash
 # Сборка Storybook
 yarn build-storybook
 
-# Развертывание на GitHub Pages
+# Локальная публикация в gh-pages (нужны git-права)
 yarn deploy-storybook
 ```
+
+### Активация оверлеев в Storybook
+У каждого оверлея есть панель с кнопкой «Активировать»: она выдаёт событие хаба
+через фальшивый адаптер, поэтому проверяется настоящий путь «событие → шина →
+компонент». Динамичные медиа (`PyroAlerts`, `RandomMem`) используют пять
+локальных сэмплов из `src/overlays/__storybook__/media`, каталоги призов
+приходят из MSW-моков. Стори открываются галереей `OBS Components/Галерея`.
 
 ## 🧩 Компоненты
 

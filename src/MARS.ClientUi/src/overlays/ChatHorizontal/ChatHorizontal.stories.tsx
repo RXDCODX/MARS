@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fireEvent } from "@storybook/testing-library";
+import { fireEvent } from "storybook/test";
 import { expect } from "storybook/test";
 
 import ChatHorizontal from "./ChatHorizontal";

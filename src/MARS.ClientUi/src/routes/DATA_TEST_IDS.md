@@ -59,34 +59,31 @@ This file contains the full list of route-level components where `data-test-id` 
 
 ## OBS component routes
 
-| Path                 | Route name             | Component                  |
-| -------------------- | ---------------------- | -------------------------- |
-| `/all-refund`        | All Refund             | `AllRefundManager`         |
-| `/tik-tok-manager`   | TikTok Manager         | `TikTokLayoutManager`      |
-| `/phonk-manager`     | Phonk Manager          | `PhonkLayoutManager`       |
-| `/MikuMonday`        | Miku Monday            | `MikuMonday`               |
-| `/mikumikubeam`      | Miku Miku Beam         | `MikuMikuBeam`             |
-| `/sr/*`              | SR: SoundRequest       | `ChoosePath`               |
-| `/MichaelJackson`    | Michael Jackson        | `MichaelJackson`           |
-| `/credits`           | Титры (RXDCODX)        | `Credits`                  |
-| `/gaoalert`          | Гао алертс             | `GaoAlertController`       |
-| `/adhd`              | ADHD Layout            | `ADHDController`           |
-| `/automessage`       | Автосообщения          | `AutoMessageBillboard`     |
-| `/automessage-test`  | Тест автосообщений     | `AutoMessageBillboardTest` |
-| `/pyroalerts`        | Pyro Алерты            | `PyroAlerts`               |
-| `/randommem`         | Случайные мемы         | `RandomMem`                |
-| `/waifu`             | Waifu Алерты           | `WaifuAlerts`              |
-| `/fumofriday`        | Fumo Friday            | `FumoFriday`               |
-| `/highlite`          | Подсветка сообщений    | `HighliteMessage`          |
-| `/confetti`          | Конфетти               | `Manager`                  |
-| `/scoreboard`        | Скорборд               | `Scoreboard`               |
-| `/chath`             | Чат горизонтальный     | `ChatHorizontal`           |
-| `/chatv`             | Чат вертикальный       | `ChatVertical`             |
-| `/afkscreen`         | AFK экран              | `AFKScreen`                |
-| `/avatarka`          | PNG Tuber              | `PNGTuber`                 |
-| `/avatarka-fire`     | Аватарка с огнем       | `AvatarWithFire`           |
-| `/avatarka-fire-svg` | Аватарка с огнем (SVG) | `AvatarWithFireSvg`        |
-| `/explosion`         | Explosion              | `ExplosionVideo`           |
+| Path                | Route name          | Component                  |
+| ------------------- | ------------------- | -------------------------- |
+| `/all-refund`       | All Refund          | `AllRefundManager`         |
+| `/tik-tok-manager`  | TikTok Manager      | `TikTokLayoutManager`      |
+| `/phonk-manager`    | Phonk Manager       | `PhonkLayoutManager`       |
+| `/MikuMonday`       | Miku Monday         | `MikuMonday`               |
+| `/mikumikubeam`     | Miku Miku Beam      | `MikuMikuBeam`             |
+| `/sr/*`             | SR: SoundRequest    | `ChoosePath`               |
+| `/MichaelJackson`   | Michael Jackson     | `MichaelJackson`           |
+| `/credits`          | Титры (RXDCODX)     | `Credits`                  |
+| `/gaoalert`         | Гао алертс          | `GaoAlertController`       |
+| `/adhd`             | ADHD Layout         | `ADHDController`           |
+| `/automessage`      | Автосообщения       | `AutoMessageBillboard`     |
+| `/automessage-test` | Тест автосообщений  | `AutoMessageBillboardTest` |
+| `/pyroalerts`       | Pyro Алерты         | `PyroAlerts`               |
+| `/randommem`        | Случайные мемы      | `RandomMem`                |
+| `/waifu`            | Waifu Алерты        | `WaifuAlerts`              |
+| `/fumofriday`       | Fumo Friday         | `FumoFriday`               |
+| `/highlite`         | Подсветка сообщений | `HighliteMessage`          |
+| `/confetti`         | Конфетти            | `Manager`                  |
+| `/scoreboard`       | Скорборд            | `Scoreboard`               |
+| `/chath`            | Чат горизонтальный  | `ChatHorizontal`           |
+| `/chatv`            | Чат вертикальный    | `ChatVertical`             |
+| `/afkscreen`        | AFK экран           | `AFKScreen`                |
+| `/explosion`        | Explosion           | `ExplosionVideo`           |
 
 ## Practical recommendations
 

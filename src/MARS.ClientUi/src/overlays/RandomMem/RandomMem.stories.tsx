@@ -1,7 +1,38 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
+
+import { storyMedia } from "@/overlays/__storybook__/media";
+import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
+import { waitFor } from "@/overlays/__storybook__/waitFor";
+import { alertMedia } from "@/overlays/__storybook__/wire";
+import { MediaAlertPriority, MediaType } from "@/shared/api";
 
 import RandomMem from "./RandomMem";
+
+const variants = [
+  [alertMedia({ type: MediaType.Image, filePath: storyMedia.image1 })],
+  [
+    alertMedia({
+      type: MediaType.Video,
+      filePath: storyMedia.video1,
+      duration: 60,
+    }),
+  ],
+  [
+    alertMedia({
+      type: MediaType.Image,
+      filePath: storyMedia.image2,
+      text: "Длинный текст в рандомном меме",
+    }),
+  ],
+  [
+    alertMedia({
+      type: MediaType.Image,
+      filePath: storyMedia.image1,
+      priority: MediaAlertPriority.High,
+    }),
+  ],
+];
 
 const meta: Meta<typeof RandomMem> = {
   title: "Stream Components/RandomMem",
@@ -10,38 +41,39 @@ const meta: Meta<typeof RandomMem> = {
     layout: "fullscreen",
     docs: {
       description: {
-        component: "Компонент для отображения случайных мемов в OBS.",
+        component:
+          "Случайный мем. Событие хаба `RandomMem` выдаётся кнопкой — так же, как его присылает сервер после награды.",
       },
     },
   },
   tags: ["autodocs"],
-  decorators: [
-    Story => (
-      <div
-        style={{
-          width: "100vw",
-          height: "100vh",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        <Story />
-      </div>
-    ),
-  ],
 };
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  args: {},
+  render: () => (
+    <OverlayStoryStage event="RandomMem" variants={variants} label="RandomMem">
+      <RandomMem />
+    </OverlayStoryStage>
+  ),
   play: async ({ canvasElement }) => {
-    // Ждем появления компонента
-    await new Promise(resolve => setTimeout(resolve, 100));
+    const canvas = within(canvasElement);
+    const activate = canvas.getByTestId("story-activate");
 
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
+    expect(activate).toBeInTheDocument();
+
+    await userEvent.click(activate);
+
+    expect(
+      await waitFor(() => () => canvasElement.querySelector("img, video"))
+    ).toBeTruthy();
+
+    await userEvent.click(canvas.getByTestId("story-next"));
+
+    expect(
+      await waitFor(() => () => canvasElement.querySelector("video"))
+    ).toBeTruthy();
   },
 };

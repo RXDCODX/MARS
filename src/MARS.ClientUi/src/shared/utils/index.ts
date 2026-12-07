@@ -16,6 +16,9 @@ export { FullText } from "./FullText/FullText";
 // Экспорт утилит для работы с лицами
 export * from "./faceUtils";
 
+// Адреса файлов из public с учётом base сборки
+export * from "./publicAsset";
+
 // Экспорт утилит для цветовых переменных сайта
 export type * from "./siteColors.types";
 export { useSiteColors } from "./useSiteColors";

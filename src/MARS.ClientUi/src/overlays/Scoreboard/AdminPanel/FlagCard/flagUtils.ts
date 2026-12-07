@@ -1,4 +1,5 @@
 import countriesData from "@/shared/flags/countries.json";
+import { assetUrl } from "@/shared/utils/publicAsset";
 
 export type Country = {
   code: string;
@@ -16,7 +17,7 @@ export const countries: Country[] = Object.entries(countriesData).map(
 // Функция для получения пути к флагу
 export const getFlagPath = (countryCode: string): string => {
   if (!countryCode) return "";
-  return `/flags/${countryCode.toLowerCase()}.svg`;
+  return assetUrl(`flags/${countryCode.toLowerCase()}.svg`);
 };
 
 // Функция для поиска стран по названию

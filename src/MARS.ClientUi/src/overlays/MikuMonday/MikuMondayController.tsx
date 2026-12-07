@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import mikuBackgroundVideo from "@/assets/alerts/miku.mp4";
 import InjectStyles from "@/components/InjectStyles";
 import { createErrorResult } from "@/shared/types/OperationResult";
 import Announce from "@/shared/utils/Announce/Announce";
@@ -61,7 +62,7 @@ export default function MikuMondayController() {
 
   useEffect(() => {
     const preloadVideo = document.createElement("video");
-    preloadVideo.src = "/static/miku.mp4";
+    preloadVideo.src = mikuBackgroundVideo;
     preloadVideo.preload = "auto";
     preloadVideo.muted = true;
     preloadVideo.playsInline = true;

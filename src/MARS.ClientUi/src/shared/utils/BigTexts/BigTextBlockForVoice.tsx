@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import { Textfit } from "react-textfit";
 
+import bellSource from "@/assets/alerts/bell.wav";
+import muteImage from "@/assets/alerts/mute.png";
 import { MediaDto } from "@/shared/api";
 
 import styles from "./aa.module.scss";
@@ -12,7 +14,6 @@ interface Properties {
 
 export function BigTextBlockForVoice({ mediaInfo, callback }: Properties) {
   const { metaInfo, fileInfo, textInfo } = mediaInfo.mediaInfo;
-  const bellSource = import.meta.env.VITE_BASE_PATH + "Alerts/bell.wav";
   const voiceSource = import.meta.env.VITE_BASE_PATH + fileInfo.filePath;
 
   const [isBellPlayed, setIsBellPlayed] = useState(false);
@@ -62,7 +63,7 @@ export function BigTextBlockForVoice({ mediaInfo, callback }: Properties) {
             </Textfit>
           </div>
           <div className={styles.block_image}>
-            <img src={import.meta.env.VITE_BASE_PATH + "Alerts/mute.png"} />
+            <img src={muteImage} />
           </div>
           <div className={styles.block}>
             <Textfit
