@@ -60,24 +60,12 @@ jobs:
         working-directory: src/MARS.ClientUi
         run: yarn test:storybook-static
 
-      - name: Отключить Jekyll
-        working-directory: src/MARS.ClientUi
-        run: touch storybook-static/.nojekyll
-
-      # Публикация одним коммитом в gh-pages: ветка не растёт историей
-      # артефактов, а сайт всегда соответствует последнему релизу.
+      # Публикация одним коммитом в gh-pages: скрипт общий для CI и локального
+      # запуска, ветка не растёт историей артефактов, `.nojekyll` создаёт он же.
       - name: Опубликовать в gh-pages
-        working-directory: src/MARS.ClientUi/storybook-static
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          git init -q
-          git checkout -q -b gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -qm "docs: publish Storybook for ${GITHUB_REF_NAME}"
-          git push -q --force \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            gh-pages
+        run: >-
+          bash scripts/unix/deploy-storybook-pages.sh
+          --dir src/MARS.ClientUi/storybook-static
+          --message "docs: publish Storybook for ${{ github.ref_name }}"

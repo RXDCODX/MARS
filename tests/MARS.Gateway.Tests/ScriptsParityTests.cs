@@ -257,6 +257,22 @@ public partial class ScriptsParityTests
     }
 
     [Fact]
+    public void Storybook_pages_публикует_через_общий_скрипт()
+    {
+        var workflow = File.ReadAllText(
+            Path.Combine(RepositoryRoot, ".github", "workflows", "storybook-pages.yml")
+        );
+
+        Assert.Contains(
+            "scripts/unix/deploy-storybook-pages.sh",
+            workflow,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("GITHUB_TOKEN", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("git init", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void У_обеих_платформ_есть_общий_код()
     {
         foreach (var platform in Platforms)
