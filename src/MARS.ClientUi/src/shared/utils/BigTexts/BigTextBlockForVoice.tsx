@@ -3,6 +3,7 @@ import { Textfit } from "react-textfit";
 
 import bellSource from "@/assets/alerts/bell.wav";
 import muteImage from "@/assets/alerts/mute.png";
+import { resolveLocalMediaUrl } from "@/overlays/PyroAlerts/resolveMediaUrl";
 import { MediaDto } from "@/shared/api";
 
 import styles from "./aa.module.scss";
@@ -14,7 +15,10 @@ interface Properties {
 
 export function BigTextBlockForVoice({ mediaInfo, callback }: Properties) {
   const { metaInfo, fileInfo, textInfo } = mediaInfo.mediaInfo;
-  const voiceSource = import.meta.env.VITE_BASE_PATH + fileInfo.filePath;
+  const voiceSource = resolveLocalMediaUrl(
+    import.meta.env.BASE_URL,
+    fileInfo.filePath
+  );
 
   const [isBellPlayed, setIsBellPlayed] = useState(false);
 

@@ -23,11 +23,7 @@ const config: StorybookConfig = {
     name: "@storybook/react-vite",
     options: {},
   },
-  staticDirs: [
-    "../public",
-    "../src/overlays/FumoFriday/FumosVideos",
-    "../src/assets/faces",
-  ],
+  staticDirs: ["../public", "../src/overlays/FumoFriday/FumosVideos"],
   viteFinal: async config => {
     // Настройка для GitHub Pages.
     //

@@ -7,6 +7,7 @@ import { useOverlayEvent } from "@/shared/api/realtime/useOverlayEvent";
 import Announce from "@/shared/utils/Announce/Announce";
 
 import Alert from "../PyroAlerts/Alert";
+import { resolveLocalMediaUrl } from "../PyroAlerts/resolveMediaUrl";
 import HighPriorityAlert from "../PyroAlerts/HighPriorityAlert";
 
 export default function RandomMem() {
@@ -28,7 +29,10 @@ export default function RandomMem() {
             fileInfo: {
               ...message.mediaInfo.fileInfo,
               filePath: message.mediaInfo.fileInfo.isLocalFile
-                ? import.meta.env.BASE_URL + message.mediaInfo.fileInfo.filePath
+                ? resolveLocalMediaUrl(
+                    import.meta.env.BASE_URL,
+                    message.mediaInfo.fileInfo.filePath
+                  )
                 : message.mediaInfo.fileInfo.filePath,
             },
           },
@@ -47,7 +51,10 @@ export default function RandomMem() {
             fileInfo: {
               ...message.mediaInfo.fileInfo,
               filePath: message.mediaInfo.fileInfo.isLocalFile
-                ? import.meta.env.BASE_URL + message.mediaInfo.fileInfo.filePath
+                ? resolveLocalMediaUrl(
+                    import.meta.env.BASE_URL,
+                    message.mediaInfo.fileInfo.filePath
+                  )
                 : message.mediaInfo.fileInfo.filePath,
             },
           },

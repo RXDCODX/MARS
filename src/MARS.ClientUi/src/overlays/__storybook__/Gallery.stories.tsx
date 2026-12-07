@@ -50,6 +50,8 @@ interface GalleryEntry {
   id: string;
   title: string;
   storyTitle: string;
+  /** Суффикс истории, если первая называется не `Default`. */
+  storySuffix?: string;
   /** Узел, который монтируется поверх галереи при активации. */
   node?: ReactNode;
   /** Почему активация недоступна. */
@@ -284,6 +286,7 @@ const entries: GalleryEntry[] = [
     id: "screen-particles",
     title: "Частицы",
     storyTitle: "Stream Components/ScreenParticles/Manager",
+    storySuffix: "confetti",
     node: (
       <OverlayStoryStage
         event="MakeScreenParticles"
@@ -312,6 +315,7 @@ const entries: GalleryEntry[] = [
     id: "waifu-alerts",
     title: "Вайфу-алерты",
     storyTitle: "Stream Components/WaifuAlerts",
+    storySuffix: "roll",
     node: (
       <OverlayStoryStage
         event="WaifuRoll"
@@ -427,7 +431,9 @@ function GalleryPage() {
                 Активировать
               </button>
               <a
-                href={`?path=/story/${storyId(entry.storyTitle)}--default`}
+                href={`${import.meta.env.BASE_URL}?path=/story/${storyId(
+                  entry.storyTitle
+                )}--${entry.storySuffix ?? "default"}`}
                 target="_top"
                 style={{
                   ...galleryButton(true),

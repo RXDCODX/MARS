@@ -64,11 +64,19 @@ git -C D:/MARS/Media/wwwroot branch --show-current
 
 ## Почему публичный URL не меняется
 
-В базе и файловых операциях хранится относительный путь, например `Alerts/bell.wav`. MediaStorage раздаёт его из webroot, а Gateway проксирует маршрут `/Alerts/{**remainder}` к MediaStorage. Публичная ссылка остаётся:
+В базе и файловых операциях хранится относительный путь, например
+`Alerts/random_meme/videos/file_2791.mp4`. MediaStorage раздаёт его из webroot, а
+Gateway проксирует маршрут `/Alerts/{**remainder}` к MediaStorage. Публичная
+ссылка на динамические медиа остаётся:
 
 ```text
-https://<адрес-Gateway>/Alerts/bell.wav
+https://<адрес-Gateway>/Alerts/random_meme/videos/file_2791.mp4
 ```
+
+Статические файлы алертов (`bell.wav`, `mute.png`, `svadba.mp3`, фон MikuMonday)
+больше не запрашиваются по этому маршруту: клиент держит их в своём бандле
+(`src/MARS.ClientUi/src/assets/alerts`). Маршрут `/Alerts/*` при этом нужен —
+через него приходят мемы, звуки и загруженные файлы.
 
 Путь `D:/MARS/Media/wwwroot` никогда не попадает в базу, HTML или URL. Он нужен только Docker для подключения локального каталога.
 
