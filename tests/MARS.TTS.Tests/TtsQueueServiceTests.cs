@@ -163,12 +163,19 @@ public class TtsQueueServiceTests
             .Build();
         var emotes = new Mock<ISevenTvEmoteService>();
         emotes.Setup(e => e.IsEmote(It.IsAny<string>())).Returns(false);
+        var discordRelay = new Mock<ITtsDiscordRelay>();
+        discordRelay
+            .Setup(r =>
+                r.RelayAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(Task.CompletedTask);
 
         return new TtsQueueService(
             synthesizer.Object,
             new VoiceAssignmentService(Options.Create(new TtsAssetsOptions())),
             broadcaster.Object,
             presence,
+            discordRelay.Object,
             Options.Create(new TtsAssetsOptions()),
             NullLogger<TtsQueueService>.Instance,
             emotes.Object,
