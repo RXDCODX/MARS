@@ -527,8 +527,14 @@ services:
       # Хранилище: лимит одного файла и срок жизни корзины.
       MediaStorage__MaxUploadSizeMb: "${MEDIA_STORAGE__MAXUPLOAD_SIZEMB:-95}"
       MediaStorage__TrashRetentionDays: "${MEDIA_STORAGE__TRASHRETENTIONDAYS:-30}"
+      # Ключи Data Protection, которыми шифруются antiforgery-токены форм
+      # storage-ui. Каталог обязан быть на volume: дефолтный key ring живёт
+      # внутри контейнера и исчезает при его пересоздании, после чего старые
+      # cookie и формы перестают расшифровываться.
+      DataProtection__KeysPath: /app/dataprotection-keys
     volumes:
       - "${MEDIA_STORAGE_HOST_PATH:?Set MEDIA_STORAGE_HOST_PATH to the pre-cloned media repository}:/app/wwwroot"
+      - media-storage-dataprotection:/app/dataprotection-keys
 
   admin:
     <<: *service-defaults
@@ -742,6 +748,10 @@ volumes:
   prometheus_data:
   tempo_data:
   alertmanager_data:
+  # Ключи Data Protection MediaStorage (antiforgery форм storage-ui). Том
+  # переживает пересоздание контейнера, поэтому cookie и отрисованные формы
+  # остаются валидными после деплоя.
+  media-storage-dataprotection:
 
 # ─── Configs ────────────────────────────────────────────────
 configs:
