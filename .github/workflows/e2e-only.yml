@@ -1,0 +1,175 @@
+name: E2E
+
+# Быстрая полоса только для сквозных тестов клиента.
+#
+# Зачем отдельный workflow: полный CI запускает e2e лишь после сборки решения,
+# семнадцати матричных тестов и frontend, поэтому один цикл правки теста стоит
+# около получаса и половина времени уходит на проверки, которые к e2e отношения
+# не имеют. Здесь те же шаги стенда, что и в ci.yml, но без остальных задач.
+#
+# Триггеры намеренно узкие: ручной запуск и push в ветки e2e/* и fix/e2e-*.
+# В main и в PR этот workflow не участвует и статусы branch protection не
+# подменяет — единственный авторитетный прогон остаётся в ci.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      filter_class:
+        description: 'MTP --filter-class (например, *WelcomePageThemeColorTests*)'
+        required: false
+        default: ''
+      filter_method:
+        description: 'MTP --filter-method'
+        required: false
+        default: ''
+  push:
+    branches:
+      - 'e2e/**'
+      - 'fix/e2e-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  client-ui:
+    name: e2e / client-ui
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      # Полному CI нужны ещё typecheck и vitest; e2e проверяет развёрнутый
+      # стенд, поэтому здесь достаточно production-сборки.
+      - name: Сборка
+        working-directory: src/MARS.ClientUi
+        run: yarn build
+
+      - name: Сохранить production-сборку клиента
+        uses: actions/upload-artifact@v4
+        with:
+          name: mars-client-ui-dist
+          path: src/MARS.ClientUi/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    needs: client-ui
+    timeout-minutes: 90
+    env:
+      COMPOSE_FILE: 'docker-compose.e2e.yml'
+      POSTGRES_PASSWORD: mars
+      RABBITMQ_PASSWORD: mars
+      RABBITMQ_USER: mars
+      MARS_TWITCH_PASSWORD: mars
+      MARS_WAIFU_PASSWORD: mars
+      MARS_CHAT_PASSWORD: mars
+      MARS_MEDIA_PASSWORD: mars
+      MARS_SCOREBOARD_PASSWORD: mars
+      MARS_MEDIASTORAGE_PASSWORD: mars
+      MARS_SHIKIMORI_PASSWORD: mars
+      MARS_ADMIN_PASSWORD: mars
+      MARS_ALERTS_PASSWORD: mars
+      MARS_COMMANDS_PASSWORD: mars
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Скачать production-сборку клиента
+        uses: actions/download-artifact@v4
+        with:
+          name: mars-client-ui-dist
+          path: src/MARS.ClientUi/dist
+
+      - name: Подготовить минимальный Docker context для client-ui
+        run: bash .github/scripts/prepare-client-ui-e2e-image.sh
+
+      - name: Подготовить файл окружения
+        run: cp .env.production.example .env.production
+
+      - name: Подготовить локальный media repository
+        run: |
+          mkdir .e2e-media
+          git -C .e2e-media init --initial-branch=master
+          git -C .e2e-media remote add origin https://github.com/RXDCODX/random-memes.git
+          sudo chown -R root:root .e2e-media
+          sed -i 's|^MEDIA_STORAGE_HOST_PATH=.*|MEDIA_STORAGE_HOST_PATH=./.e2e-media|' .env.production
+
+      - name: Собрать сервисы стенда
+        timeout-minutes: 60
+        run: docker compose --progress plain --env-file .env.production build
+
+      - name: Поднять стенд
+        timeout-minutes: 15
+        run: docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
+
+      - name: Собрать образ тестов
+        run: docker build -f tests/MARS.ClientUi.Tests/Dockerfile -t mars-clientui-tests .
+
+      - name: Навигационные тесты
+        env:
+          MARS_CLIENTUI_BASE_URL: http://localhost:7001
+          RABBITMQ_USER: mars
+          RABBITMQ_PASSWORD: mars
+          FILTER_CLASS: ${{ inputs.filter_class }}
+          FILTER_METHOD: ${{ inputs.filter_method }}
+        run: |
+          # Пустые inputs означают полный прогон. Фильтры нужны для быстрой
+          # проверки одной падающей группы без ожидания остальных тестов.
+          extra_args=()
+          if [[ -n "$FILTER_CLASS" ]]; then
+            extra_args+=("--filter-class" "$FILTER_CLASS")
+          fi
+          if [[ -n "$FILTER_METHOD" ]]; then
+            extra_args+=("--filter-method" "$FILTER_METHOD")
+          fi
+          docker run --rm \
+            --network host \
+            --shm-size=1g \
+            -e MARS_CLIENTUI_BASE_URL \
+            -e RABBITMQ_USER \
+            -e RABBITMQ_PASSWORD \
+            mars-clientui-tests \
+            "${extra_args[@]}"
+
+      - name: Логи стенда при ошибке
+        if: failure()
+        continue-on-error: true
+        run: |
+          docker compose --env-file .env.production ps --all
+          docker compose --env-file .env.production logs --no-color --tail 200
+
+      - name: Погасить стенд
+        if: always()
+        run: docker compose --env-file .env.production down -v --remove-orphans
