@@ -6,6 +6,7 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Contracts.Alerts;
+using MARS.TTS.Api.Hub.Hubs;
 using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
@@ -58,6 +59,10 @@ public class Program
         builder.Services.AddSingleton<ITtsMessageFilterService, TtsMessageFilterService>();
         builder.Services.AddSingleton<ITtsNotifier, TtsNotifier>();
         builder.Services.AddSingleton<ISevenTvEmoteService, SevenTvEmoteService>();
+        builder.Services.AddSingleton<TtsHubPresence>();
+        builder.Services.AddSingleton<ITtsHubPresence>(sp =>
+            sp.GetRequiredService<TtsHubPresence>()
+        );
         builder.Services.AddSingleton<ITtsBroadcaster, TtsHubBroadcaster>();
         builder.Services.AddSingleton<ITtsQueue, TtsQueueService>();
         builder.Services.AddSingleton<ITtsSynthesizer, TtsSynthesizer>();
@@ -78,7 +83,7 @@ public class Program
 
         app.MapGrpcService<MARS.TTS.Api.Grpc.Grpc.TtsControlGrpcService>()
             .RequireAuthorization(ServiceAuthExtensions.PolicyName);
-        app.MapHub<MARS.TTS.Api.Hub.Hubs.TtsHub>("/hubs/tts");
+        app.MapHub<TtsHub>("/hubs/tts");
         app.MapGet("/", () => "MARS.TTS is running");
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают
