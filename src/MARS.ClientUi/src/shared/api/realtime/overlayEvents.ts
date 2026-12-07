@@ -39,7 +39,7 @@ export const OVERLAY_EVENT_NAMES = [
   "AdhdConfig",
 ] as const;
 
-/** Имя одного из 36 методов хаба. Вне списка — ошибка компиляции. */
+/** Имя одного из 26 методов хаба. Вне списка — ошибка компиляции. */
 export type OverlayEventName = (typeof OVERLAY_EVENT_NAMES)[number];
 
 /**

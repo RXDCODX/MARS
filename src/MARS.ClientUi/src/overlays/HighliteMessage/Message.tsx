@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { Textfit } from "react-textfit";
 import { useShallow } from "zustand/react/shallow";
 
 import type { ChatMessage } from "@/shared/api";
-import { normalizeChatMessage } from "@/shared/api/realtime/chatMessage";
-import { readHighliteText } from "@/shared/api/realtime/highliteMessage";
+import { readHighlitePayload } from "@/shared/api/realtime/highlitePayload";
 import { useOverlayEvent } from "@/shared/api/realtime/useOverlayEvent";
 import InjectStyles from "@/components/InjectStyles";
 import animate from "@/shared/styles/animate.module.scss";
@@ -27,6 +26,9 @@ import styles from "./Message.module.scss";
  * повторной активации каждые семь секунд.
  */
 const MESSAGE_LIFETIME_MS = import.meta.env.DEV ? 12_000 : 7000;
+
+/** Длительность затухания перед удалением плашки. */
+const FADE_OUT_MS = 700;
 
 const DEFAULT_COLOR = "#ffffff";
 
@@ -54,6 +56,17 @@ function reducer(
 ): State {
   switch (action.type) {
     case StateStatus.add: {
+      // Доставка RabbitMQ/Wolverine — at-least-once, а ключ рендера — id
+      // сообщения. Без проверки дубль дал бы две одинаковые плашки и
+      // повторяющийся DOM id.
+      const isDuplicate =
+        state.current?.id === action.payload.id ||
+        state.queue.some(message => message.id === action.payload.id);
+
+      if (isDuplicate) {
+        return state;
+      }
+
       if (!state.isShowing) {
         return {
           queue: state.queue,
@@ -81,77 +94,23 @@ function reducer(
   }
 }
 
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-
-/**
- * Разбирает ветку события в сообщение чата.
- *
- * На проводе лежит `{ id, message: ChatMessageEvent, color }`. Старый формат
- * (`message` — строка текста) остаётся рабочим: при откате сервера плашка
- * покажет текст без ника, а не пропадёт целиком.
- */
-function readHighlitePayload(payload: unknown): HighliteMessageProps | null {
-  const branch = asRecord(payload);
-
-  if (branch === undefined) {
-    return null;
-  }
-
-  const branchId = typeof branch.id === "string" ? branch.id : undefined;
-  const rawMessage = branch.message;
-  const decoded = asRecord(rawMessage) ?? readHighliteText(rawMessage);
-
-  const normalized =
-    normalizeChatMessage(rawMessage, branchId) ??
-    normalizeChatMessage({ message: decoded }, branchId) ??
-    normalizeChatMessage({ message: readHighliteText(rawMessage) }, branchId);
-
-  if (normalized === null) {
-    return null;
-  }
-
-  // `normalizeChatMessage` берёт ник из `userName`, а событие присылает
-  // отдельное `displayName`. Показываем отображаемое имя, если оно есть.
-  const decodedRecord = asRecord(rawMessage);
-
-  if (
-    decodedRecord !== undefined &&
-    typeof decodedRecord.displayName === "string" &&
-    decodedRecord.displayName.length > 0
-  ) {
-    normalized.displayName = decodedRecord.displayName;
-  }
-
-  const color =
-    typeof branch.color === "string" && branch.color.length > 0
-      ? branch.color
-      : normalized.hexColor || DEFAULT_COLOR;
-
-  return {
-    id: branchId ?? normalized.id,
-    message: normalized,
-    color,
-    face: getRandomFace(),
-  };
-}
-
 export default function Message() {
   const [{ current }, dispatch] = useReducer(reducer, {
     queue: [],
     current: undefined,
     isShowing: false,
   });
+  const [isLeaving, setIsLeaving] = useState(false);
   const badges = useTwitchStore(useShallow(state => state.badges));
-  const containerReference = useRef<HTMLDivElement>(null);
 
   useOverlayEvent("Highlite", payload => {
     const parsed = readHighlitePayload(payload);
 
     if (parsed !== null) {
-      dispatch({ type: StateStatus.add, payload: parsed });
+      dispatch({
+        type: StateStatus.add,
+        payload: { ...parsed, face: getRandomFace() },
+      });
     }
   });
 
@@ -159,22 +118,31 @@ export default function Message() {
     dispatch({ type: StateStatus.remove, payload: message });
   }, []);
 
+  // Показ: таймер до начала затухания. Класс живёт в состоянии, а не в DOM,
+  // иначе любой ре-рендер React перезаписал бы `className` и плашка зависла.
   useEffect(() => {
-    const element = containerReference.current;
+    setIsLeaving(false);
 
-    if (current === undefined || element === null) {
+    if (current === undefined) {
       return;
     }
 
-    const timer = setTimeout(() => {
-      element.addEventListener("animationend", () => handleRemove(current), {
-        once: true,
-      });
-      element.className = `${styles.container} ${animate.fadeOut} ${animate.animated}`;
-    }, MESSAGE_LIFETIME_MS);
+    const timer = setTimeout(() => setIsLeaving(true), MESSAGE_LIFETIME_MS);
 
     return () => clearTimeout(timer);
-  }, [current, handleRemove]);
+  }, [current]);
+
+  // Затухание: удаляем плашку после анимации. Отдельный таймер — страховка от
+  // того, что `animationend` не придёт (вкладка в фоне, reduced motion).
+  useEffect(() => {
+    if (!isLeaving || current === undefined) {
+      return;
+    }
+
+    const timer = setTimeout(() => handleRemove(current), FADE_OUT_MS);
+
+    return () => clearTimeout(timer);
+  }, [current, handleRemove, isLeaving]);
 
   return (
     <>
@@ -190,25 +158,17 @@ export default function Message() {
         <div
           key={current.id}
           id={current.id}
-          className={`${styles.container} ${animate.fadeIn} ${animate.animated}`}
-          ref={containerReference}
+          className={`${styles.container} ${
+            isLeaving ? animate.fadeOut : animate.fadeIn
+          } ${animate.animated}`}
           data-testid="highlite-message-content"
         >
           <div className={styles["buble-image"]}>
             {current.face.type === "image" && (
-              <img
-                alt={`Face: ${current.face.name}`}
-                src={current.face.url}
-              />
+              <img alt={`Face: ${current.face.name}`} src={current.face.url} />
             )}
             {current.face.type === "video" && (
-              <video
-                src={current.face.url}
-                autoPlay
-                loop
-                muted
-                playsInline
-              />
+              <video src={current.face.url} autoPlay loop muted playsInline />
             )}
           </div>
 
@@ -216,9 +176,7 @@ export default function Message() {
             className={`${styles.bubble} ${styles.right}`}
             style={{
               background: `linear-gradient(135deg, ${
-                isWhiteColor(current.color)
-                  ? getNotWhiteColor()
-                  : DEFAULT_COLOR
+                isWhiteColor(current.color) ? getNotWhiteColor() : DEFAULT_COLOR
               }, ${current.color}) border-box`,
             }}
           >
@@ -232,7 +190,9 @@ export default function Message() {
                   style={{ fontWeight: "bold", color: current.color }}
                   className={`${styles.name} ${commonStyles.textStrokeShadow}`}
                 >
-                  {current.message.displayName}:
+                  {current.message.displayName.length > 0
+                    ? `${current.message.displayName}:`
+                    : ""}
                 </Textfit>
                 <div>{replaceBadges(badges, current.message)}</div>
               </div>

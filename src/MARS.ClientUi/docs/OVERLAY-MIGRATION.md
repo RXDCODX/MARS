@@ -10,21 +10,21 @@
 Из 22 подписок **переведены все 22**. Таблица ниже — что переведено и что при
 этом оказалось не тем, за что принимали.
 
-| Подписка | Файл | Что вскрылось при переносе |
-|---|---|---|
-| `Credits`, `MichaelJackson`, `PhonkEdit`, `explosion` | четыре компонента | без полезной нагрузки; имя `explosion` → `Explosion` |
-| `adhd` | `ADHDLayout/ADHDController.tsx` | имя в нижнем регистре; число из поля `seconds` |
-| `fumofriday` | `FumoFriday/FumoFridayController.tsx` | имя в нижнем регистре **и** поле `color` против читаемого `chatColor` |
-| `AutoMessage` | `AutoMessageBillboard/…` | строка лежит в поле `message` |
-| `AllRefund`, `GaoAlert` | два компонента | полезная нагрузка в `bytes` |
-| `MikuMikuBeam` | `MikuMikuBeam/…` | `repeated bytes` — список списков |
-| `NewMessage`, `DeleteMessage` | `ChatHorizontal`, `ChatVertical` | ждали два аргумента; `deletemessage` в нижнем регистре |
-| `Highlite` | `HighliteMessage/Message.tsx` | ждал два аргумента |
-| `alert`, `alerts` | `PyroAlerts/PyroAlerts.tsx` | имена в нижнем регистре; `alerts` несёт список |
-| `RandomMem` | `RandomMem/RandomMem.tsx` | полезная нагрузка — `MediaPayload` |
-| `MakeScreenParticles`, `MakeScreenEmojisParticles` | `ScreenParticles/Manager.tsx` | обе в `bytes` |
-| `TiktokEdit` | `TikTokBigEdit/TikTokLayoutManager.tsx` | имя в нижнем регистре; ждал два аргумента |
-| `TunaMusicInfo` | `SoundRequest/CurrentTrack/…` | хаба Tuna на сервере не было |
+| Подписка                                              | Файл                                    | Что вскрылось при переносе                                            |
+| ----------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- |
+| `Credits`, `MichaelJackson`, `PhonkEdit`, `explosion` | четыре компонента                       | без полезной нагрузки; имя `explosion` → `Explosion`                  |
+| `adhd`                                                | `ADHDLayout/ADHDController.tsx`         | имя в нижнем регистре; число из поля `seconds`                        |
+| `fumofriday`                                          | `FumoFriday/FumoFridayController.tsx`   | имя в нижнем регистре **и** поле `color` против читаемого `chatColor` |
+| `AutoMessage`                                         | `AutoMessageBillboard/…`                | строка лежит в поле `message`                                         |
+| `AllRefund`, `GaoAlert`                               | два компонента                          | полезная нагрузка в `bytes`                                           |
+| `MikuMikuBeam`                                        | `MikuMikuBeam/…`                        | `repeated bytes` — список списков                                     |
+| `NewMessage`, `DeleteMessage`                         | `ChatHorizontal`, `ChatVertical`        | ждали два аргумента; `deletemessage` в нижнем регистре                |
+| `Highlite`                                            | `HighliteMessage/Message.tsx`           | ждал два аргумента                                                    |
+| `alert`, `alerts`                                     | `PyroAlerts/PyroAlerts.tsx`             | имена в нижнем регистре; `alerts` несёт список                        |
+| `RandomMem`                                           | `RandomMem/RandomMem.tsx`               | полезная нагрузка — `MediaPayload`                                    |
+| `MakeScreenParticles`, `MakeScreenEmojisParticles`    | `ScreenParticles/Manager.tsx`           | обе в `bytes`                                                         |
+| `TiktokEdit`                                          | `TikTokBigEdit/TikTokLayoutManager.tsx` | имя в нижнем регистре; ждал два аргумента                             |
+| `TunaMusicInfo`                                       | `SoundRequest/CurrentTrack/…`           | хаба Tuna на сервере не было                                          |
 
 Отдельно переведены четыре прямых `.build()` и обёртки: `wrapper.tsx`,
 `mikuMondayStore.ts`, `twitchStore.ts`, `VideoScreen.stories.tsx`.
@@ -41,12 +41,12 @@
 **нельзя**: на них остались четыре потребителя, и все — через бочку
 `@/shared/api`, а не прямым путём, поэтому поиск по путям их не находит.
 
-| Файл | Нужен хаб | Есть на сервере (до переноса) |
-|---|---|---|
-| `Scoreboard/AdminPanel/store/scoreboardStore.ts` | Scoreboard | нет |
-| `SoundRequest/Player/hooks/useSoundRequestPlayer.ts` | SoundRequest | нет |
-| `SoundRequest/VideoScreen/store/useVideoScreenStore.ts` | SoundRequest | нет |
-| `Site/Pages/LogsPage/hooks/useLogsData.ts` | Logger | нет |
+| Файл                                                    | Нужен хаб    | Есть на сервере (до переноса) |
+| ------------------------------------------------------- | ------------ | ----------------------------- |
+| `Scoreboard/AdminPanel/store/scoreboardStore.ts`        | Scoreboard   | нет                           |
+| `SoundRequest/Player/hooks/useSoundRequestPlayer.ts`    | SoundRequest | нет                           |
+| `SoundRequest/VideoScreen/store/useVideoScreenStore.ts` | SoundRequest | нет                           |
+| `Site/Pages/LogsPage/hooks/useLogsData.ts`              | Logger       | нет                           |
 
 `AudioControllerHub` и `VoiceRecognitionHub` не используются нигде и могут быть
 удалены сразу — они ни на что не подписаны.
@@ -94,13 +94,13 @@
 
 Работали только потому, что резолвер SignalR регистронезависим:
 
-| В коде было | В контракте | Файл |
-|---|---|---|
-| `adhd` | `Adhd` | `ADHDLayout/ADHDController.tsx` |
-| `explosion` | `Explosion` | `ADHDLayout/ExplosionVideo.tsx` |
-| `fumofriday` | `FumoFriday` | `FumoFriday/FumoFridayController.tsx` |
-| `alert`, `alerts` | `Alert`, `Alerts` | `PyroAlerts/PyroAlerts.tsx` |
-| `deletemessage` | `DeleteMessage` | `ChatVertical/ChatVertical.tsx` |
+| В коде было       | В контракте       | Файл                                  |
+| ----------------- | ----------------- | ------------------------------------- |
+| `adhd`            | `Adhd`            | `ADHDLayout/ADHDController.tsx`       |
+| `explosion`       | `Explosion`       | `ADHDLayout/ExplosionVideo.tsx`       |
+| `fumofriday`      | `FumoFriday`      | `FumoFriday/FumoFridayController.tsx` |
+| `alert`, `alerts` | `Alert`, `Alerts` | `PyroAlerts/PyroAlerts.tsx`           |
+| `deletemessage`   | `DeleteMessage`   | `ChatVertical/ChatVertical.tsx`       |
 
 Само по себе это полезно: с типизированным хуком расхождение видно на сборке.
 
@@ -109,13 +109,13 @@
 Сервер отдаёт **одно** proto-сообщение на событие. Клиент написан под другую
 форму — местами два аргумента:
 
-| Подписка | Ожидает компонент | Приходит |
-|---|---|---|
-| `NewMessage` | `(id: string, message: ChatMessage)` | `{ id, messageJson }` |
-| `Highlite` | `(message: ChatMessage, color: string)` | `{ messageJson, color, faceUrlJson }` |
-| `DeleteMessage` | `(id: string)` | `{ id }` — совпадает |
-| `AutoMessage` | `(message: string)` | `{ message }` — не совпадает |
-| `Adhd` | `(seconds?: number)` | `{ seconds }` — не совпадает |
+| Подписка        | Ожидает компонент                       | Приходит                     |
+| --------------- | --------------------------------------- | ---------------------------- |
+| `NewMessage`    | `(id: string, message: ChatMessage)`    | `{ id, messageJson }`        |
+| `Highlite`      | `(message: ChatMessage, color: string)` | `{ id, message, color }`     |
+| `DeleteMessage` | `(id: string)`                          | `{ id }` — совпадает         |
+| `AutoMessage`   | `(message: string)`                     | `{ message }` — не совпадает |
+| `Adhd`          | `(seconds?: number)`                    | `{ seconds }` — не совпадает |
 
 Расхождение прикрывалось тем, что полезная нагрузка объявлена как `unknown`:
 компилятор не мог проверить форму, и всё, что оставалось, — поверить сигнатуре
@@ -146,13 +146,13 @@ base64-строкой, и клиент, написанный на это пре�
 
 Фактическая форма события `NewMessage`, одним замером:
 
-| Поле | Форма |
-|---|---|
-| `id` | строка |
-| `messageJson` | массив байт |
-| `adhd.seconds` | число |
-| `gaoAlert` | имя ветки в camelCase |
-| остальные 35 веток | `null` |
+| Поле               | Форма                 |
+| ------------------ | --------------------- |
+| `id`               | строка                |
+| `messageJson`      | массив байт           |
+| `adhd.seconds`     | число                 |
+| `gaoAlert`         | имя ветки в camelCase |
+| остальные 35 веток | `null`                |
 
 ### 4. Восемь команд не имеют серверной реализации
 
@@ -215,6 +215,7 @@ REST-эндпоинта логов в `MARS.Admin` нет by design.
 не превращается в «Unhandled promise rejection»: `useHubInvoke` пишет одно
 сообщение на метод, а перечень и его контракт сторожит
 `OverlayHubContractTests` на стороне C#.
+
 ### События без издателя
 
 Девятнадцать событий из тридцати шести веток `oneof` не публикуются ниоткуда:
@@ -228,38 +229,36 @@ REST-эндпоинта логов в `MARS.Admin` нет by design.
 таблице, а реально не хватало шести; теперь число совпадает с перечислением и
 пересчитывается тем же поиском.
 
-| Событие | Что читает клиент |
-|---|---|
-| `WaifuRoll`, `AddNewWaifu`, `ShowCurrentWife`, `MergeWaifu`, `UpdateWaifuPrizes` | `/waifu` |
-| `FumoRoll`, `UpdateFumoPrizes` | `/fumo` |
-| `FrogRoll`, `UpdateFrogPrizes` | `/frogs` |
-| `MikuRoll`, `UpdateMikuPrizes` | `/miku-roll` |
-| `MikuMonday` | `/MikuMonday` |
-| `AutoMessage` | `/auto-message` |
-| `AudioQuizStart`, `AudioQuizStop` | `/audio-quiz` |
-| `LeroyAlert` | `/leroy` |
-| `PostTwitchInfo` | ключи Twitch API для чата |
-| `MakeScreenEmojisParticles` | `/confetti` |
-| `AdhdConfig` | `/adhd` |
+| Событие                                                                          | Что читает клиент         |
+| -------------------------------------------------------------------------------- | ------------------------- |
+| `WaifuRoll`, `AddNewWaifu`, `ShowCurrentWife`, `MergeWaifu`, `UpdateWaifuPrizes` | `/waifu`                  |
+| `FumoRoll`, `UpdateFumoPrizes`                                                   | `/fumo`                   |
+| `FrogRoll`, `UpdateFrogPrizes`                                                   | `/frogs`                  |
+| `MikuRoll`, `UpdateMikuPrizes`                                                   | `/miku-roll`              |
+| `MikuMonday`                                                                     | `/MikuMonday`             |
+| `AutoMessage`                                                                    | `/auto-message`           |
+| `AudioQuizStart`, `AudioQuizStop`                                                | `/audio-quiz`             |
+| `LeroyAlert`                                                                     | `/leroy`                  |
+| `PostTwitchInfo`                                                                 | ключи Twitch API для чата |
+| `MakeScreenEmojisParticles`                                                      | `/confetti`               |
+| `AdhdConfig`                                                                     | `/adhd`                   |
 
 ### Отдельно про `Highlite`
 
-У события есть вызов `notifier.Highlite(`, поэтому в таблице выше оно и не
-значится, но вызова `HighlitedMessage.HandleHighlightedMessage` нет **нигде** в
-`src/`: обработчик зарегистрирован в DI (`Program.cs`) и не вызывается. Значит
-`/highlite` не получит событие при любом состоянии остальных сервисов, и число
-недостреленных событий по критерию достижимости — двадцать, а не девятнадцать.
+Событие доставляется: `HighlightedChatMessageListener` в
+`MARS.Alerts.Application.TwitchRewards` реагирует на
+`ChatEventMessageEvent.IsHighlighted` и отправляет `Highlite` через хаб. RickRoll
+из монолита сохранён: с вероятностью из `AppSettings:RickRoll:Chance` вместо
+бабла уходит обычный алерт.
 
-Разбор клиента при этом приведён к фактической форме: в `message_json` сервер
-кладёт **строку** (текст подсвеченного сообщения), а не объект чата. Экран
-делал `decoded as ChatMessage` и читал `.displayName`, `.message` и `.id`, то
-есть на строке всё это `undefined`. Ника на проводе нет вовсе, поэтому заголовок
-с ником и значки убраны: показывать «имя: » с пустым именем было бы враньём на
-экране. Лицо берётся локально из бандла, а не из `face_url_json`: сервер это поле не
-заполняет — это исходная форма экрана, а не потеря при переносе.
+`HighliteEvent` несёт `{ id, message, color }`, где `message` — объект
+сообщения чата. Клиент читает его через `normalizeChatMessage`, поэтому ник и
+цвет рисуются из тех же полей, что и в чат-экранах. Старый строковый payload
+(`message` — строка текста) остаётся рабочим фолбэком: плашка покажет текст без
+ника, а не исчезнет.
 
-Чтобы `/highlite` заработал, нужен вызов обработчика на стороне сервиса, который
-получает отметку о подсвеченном сообщении. Переносом клиента это не решается.
+Лицо берётся локально из бандла (`getRandomFace()`), а не с сервера: поле
+`faceUrl` сервер не заполняет, и второй набор лиц в `wwwroot` не нужен.
 
 Клиентская часть этих экранов написана, типизирована и покрыта тестами на
 разбор формы, но сами события не придут, пока сервис, который их порождает, не

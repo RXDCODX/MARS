@@ -345,6 +345,23 @@
         "responses": { }
       }
     },
+    "/hubs/overlay/Highlite": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "highlite",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/HighliteEvent"
+            }
+          }
+        ],
+        "responses": { }
+      }
+    },
     "/hubs/overlay/MakeScreenEmojisParticles": {
       "post": {
         "tags": [
@@ -561,7 +578,7 @@
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Waifu"
+                "$ref": "#/components/schemas/WaifuDto"
               }
             ],
             "nullable": true
@@ -569,7 +586,7 @@
           "user": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -589,7 +606,7 @@
           "config": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MARS_Shared_Contracts_Models_AdhdLayoutConfigDto"
+                "$ref": "#/components/schemas/AdhdLayoutConfigDto"
               }
             ],
             "nullable": true
@@ -718,7 +735,7 @@
           "user": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -845,6 +862,14 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUser"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -861,7 +886,7 @@
         },
         "additionalProperties": false
       },
-      "Frog": {
+      "FrogDto": {
         "required": [
           "commonName",
           "lastOrder",
@@ -878,47 +903,35 @@
             "format": "int32"
           },
           "commonName": {
-            "maxLength": 200,
-            "minLength": 1,
             "type": "string"
           },
           "scientificName": {
-            "maxLength": 200,
-            "minLength": 1,
             "type": "string"
           },
           "family": {
-            "maxLength": 100,
             "type": "string",
             "nullable": true
           },
           "russianName": {
-            "maxLength": 200,
             "type": "string",
             "nullable": true
           },
           "thumbnailUrl": {
-            "maxLength": 200,
-            "minLength": 1,
             "type": "string"
           },
           "size": {
-            "maxLength": 50,
             "type": "string",
             "nullable": true
           },
           "status": {
-            "maxLength": 100,
             "type": "string",
             "nullable": true
           },
           "category": {
-            "maxLength": 50,
             "type": "string",
             "nullable": true
           },
           "habits": {
-            "maxLength": 500,
             "type": "string",
             "nullable": true
           },
@@ -943,7 +956,7 @@
           "frog": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Frog"
+                "$ref": "#/components/schemas/FrogDto"
               }
             ],
             "nullable": true
@@ -951,7 +964,7 @@
           "user": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -959,7 +972,7 @@
         },
         "additionalProperties": false
       },
-      "Fumo": {
+      "FumoDto": {
         "required": [
           "character",
           "lastOrder",
@@ -978,28 +991,20 @@
             "format": "int32"
           },
           "name": {
-            "maxLength": 300,
-            "minLength": 1,
             "type": "string"
           },
           "character": {
-            "maxLength": 100,
-            "minLength": 1,
             "type": "string"
           },
           "characterTranslit": {
-            "maxLength": 100,
             "type": "string",
             "nullable": true
           },
           "origin": {
-            "maxLength": 100,
             "type": "string",
             "nullable": true
           },
           "thumbnailUrl": {
-            "maxLength": 200,
-            "minLength": 1,
             "type": "string"
           },
           "rating": {
@@ -1031,7 +1036,7 @@
           "user": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -1049,7 +1054,7 @@
           "fumo": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Fumo"
+                "$ref": "#/components/schemas/FumoDto"
               }
             ],
             "nullable": true
@@ -1057,7 +1062,7 @@
           "user": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -1087,7 +1092,7 @@
           "twitchUser": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -1102,10 +1107,76 @@
         },
         "additionalProperties": false
       },
-      "Husband": {
+      "HighliteEvent": {
         "required": [
-          "husbandCoolDown",
-          "husbandGreetings",
+          "color",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatEventMessageEvent"
+              }
+            ],
+            "nullable": true
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "HusbandAutoHelloDto": {
+        "required": [
+          "guid",
+          "husbandId",
+          "time"
+        ],
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "husbandId": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "HusbandCoolDownDto": {
+        "required": [
+          "guid",
+          "husbandId",
+          "time"
+        ],
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "husbandId": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "HusbandDto": {
+        "required": [
           "isAutoHelloEnabled",
           "isPrivated",
           "orderCount",
@@ -1141,22 +1212,6 @@
             "format": "date-time",
             "nullable": true
           },
-          "husbandGreetings": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/HusbandAutoHello"
-              }
-            ],
-            "nullable": true
-          },
-          "husbandCoolDown": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/HusbandCoolDown"
-              }
-            ],
-            "nullable": true
-          },
           "lastWeddingCongratulatedMonths": {
             "type": "integer",
             "format": "int32",
@@ -1165,146 +1220,29 @@
           "isAutoHelloEnabled": {
             "type": "boolean"
           },
+          "husbandGreetings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HusbandAutoHelloDto"
+              }
+            ],
+            "nullable": true
+          },
+          "husbandCoolDown": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HusbandCoolDownDto"
+              }
+            ],
+            "nullable": true
+          },
           "twitchUser": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "HusbandAutoHello": {
-        "required": [
-          "guid",
-          "husbandId",
-          "time"
-        ],
-        "type": "object",
-        "properties": {
-          "guid": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "husbandId": {
-            "type": "string"
-          },
-          "husband": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Husband"
-              }
-            ],
-            "nullable": true
-          },
-          "time": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
-      },
-      "HusbandCoolDown": {
-        "required": [
-          "guid",
-          "husbandId",
-          "time"
-        ],
-        "type": "object",
-        "properties": {
-          "guid": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "husbandId": {
-            "type": "string"
-          },
-          "husband": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Husband"
-              }
-            ],
-            "nullable": true
-          },
-          "time": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
-      },
-      "MARS_Shared_Contracts_Models_AdhdLayoutConfigDto": {
-        "required": [
-          "dvdLogosCount",
-          "showBreakingNews",
-          "showCatisa",
-          "showDVDLogos",
-          "showFitnessVideo",
-          "showGTAVideo",
-          "showHydraulicMobileVideo",
-          "showLOFIGirl",
-          "showMukbangVideo",
-          "showNotifications",
-          "showQuiz",
-          "showRainEffect",
-          "showSlimeVideo",
-          "showStreamerVideo",
-          "showSurfer",
-          "showTimer"
-        ],
-        "type": "object",
-        "properties": {
-          "showRainEffect": {
-            "type": "boolean"
-          },
-          "showDVDLogos": {
-            "type": "boolean"
-          },
-          "showBreakingNews": {
-            "type": "boolean"
-          },
-          "showStreamerVideo": {
-            "type": "boolean"
-          },
-          "showFitnessVideo": {
-            "type": "boolean"
-          },
-          "showGTAVideo": {
-            "type": "boolean"
-          },
-          "showHydraulicMobileVideo": {
-            "type": "boolean"
-          },
-          "showSlimeVideo": {
-            "type": "boolean"
-          },
-          "showMukbangVideo": {
-            "type": "boolean"
-          },
-          "showQuiz": {
-            "type": "boolean"
-          },
-          "showSurfer": {
-            "type": "boolean"
-          },
-          "showLOFIGirl": {
-            "type": "boolean"
-          },
-          "showCatisa": {
-            "type": "boolean"
-          },
-          "showNotifications": {
-            "type": "boolean"
-          },
-          "showTimer": {
-            "type": "boolean"
-          },
-          "dvdLogosCount": {
-            "type": "integer",
-            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -1590,7 +1528,7 @@
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Waifu"
+                "$ref": "#/components/schemas/WaifuDto"
               }
             ],
             "nullable": true
@@ -1598,7 +1536,7 @@
           "husband": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Husband"
+                "$ref": "#/components/schemas/HusbandDto"
               }
             ],
             "nullable": true
@@ -1615,13 +1553,13 @@
           "users": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TwitchUser"
+              "$ref": "#/components/schemas/TwitchUserDto"
             }
           }
         },
         "additionalProperties": false
       },
-      "MikuModule": {
+      "MikuModuleDto": {
         "required": [
           "lastOrder",
           "orderCount",
@@ -1637,32 +1575,24 @@
             "format": "int32"
           },
           "title": {
-            "maxLength": 300,
-            "minLength": 1,
             "type": "string"
           },
           "japaneseName": {
-            "maxLength": 300,
             "type": "string",
             "nullable": true
           },
           "designer": {
-            "maxLength": 200,
             "type": "string",
             "nullable": true
           },
           "thumbnailUrl": {
-            "maxLength": 500,
-            "minLength": 1,
             "type": "string"
           },
           "description": {
-            "maxLength": 2000,
             "type": "string",
             "nullable": true
           },
           "songs": {
-            "maxLength": 500,
             "type": "string",
             "nullable": true
           },
@@ -1695,7 +1625,7 @@
           "twitchUser": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -1731,7 +1661,7 @@
           "module": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MikuModule"
+                "$ref": "#/components/schemas/MikuModuleDto"
               }
             ],
             "nullable": true
@@ -1739,7 +1669,7 @@
           "user": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/TwitchUser"
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
@@ -1857,7 +1787,7 @@
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Waifu"
+                "$ref": "#/components/schemas/WaifuDto"
               }
             ],
             "nullable": true
@@ -1865,7 +1795,7 @@
           "husband": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Husband"
+                "$ref": "#/components/schemas/HusbandDto"
               }
             ],
             "nullable": true
@@ -1948,7 +1878,74 @@
         },
         "additionalProperties": false
       },
-      "Waifu": {
+      "TwitchUserDto": {
+        "required": [
+          "displayName",
+          "isBroadcaster",
+          "isInBlockList",
+          "isModerator",
+          "isSimpleUser",
+          "isVip",
+          "twitchId",
+          "userLogin"
+        ],
+        "type": "object",
+        "properties": {
+          "twitchId": {
+            "type": "string"
+          },
+          "userLogin": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "profileImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "chatColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "isModerator": {
+            "type": "boolean"
+          },
+          "isVip": {
+            "type": "boolean"
+          },
+          "isBroadcaster": {
+            "type": "boolean"
+          },
+          "isSimpleUser": {
+            "type": "boolean"
+          },
+          "aliasNickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "isInBlockList": {
+            "type": "boolean"
+          },
+          "followedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastUpdated": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaifuDto": {
         "required": [
           "age",
           "imageUrl",
@@ -1964,13 +1961,9 @@
         "type": "object",
         "properties": {
           "shikiId": {
-            "maxLength": 20,
-            "minLength": 1,
             "type": "string"
           },
           "name": {
-            "maxLength": 200,
-            "minLength": 1,
             "type": "string"
           },
           "age": {
@@ -2001,8 +1994,6 @@
             "type": "boolean"
           },
           "imageUrl": {
-            "maxLength": 200,
-            "minLength": 1,
             "type": "string"
           },
           "audioId": {
@@ -2010,12 +2001,8 @@
             "format": "uuid",
             "nullable": true
           },
-          "audio": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/WaifuRollAudio"
-              }
-            ],
+          "audioName": {
+            "type": "string",
             "nullable": true
           },
           "isMerged": {
@@ -2027,48 +2014,13 @@
         },
         "additionalProperties": false
       },
-      "WaifuRollAudio": {
-        "required": [
-          "audioData",
-          "createdAt",
-          "fileExtension",
-          "id",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          },
-          "audioData": {
-            "type": "string",
-            "format": "byte"
-          },
-          "fileExtension": {
-            "maxLength": 20,
-            "minLength": 1,
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
-      },
       "WaifuRollEvent": {
         "type": "object",
         "properties": {
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Waifu"
+                "$ref": "#/components/schemas/WaifuDto"
               }
             ],
             "nullable": true
@@ -2076,7 +2028,7 @@
           "husband": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Husband"
+                "$ref": "#/components/schemas/HusbandDto"
               }
             ],
             "nullable": true
