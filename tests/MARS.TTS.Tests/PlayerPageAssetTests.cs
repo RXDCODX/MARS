@@ -27,6 +27,47 @@ public class PlayerPageAssetTests
         RegexTimeout
     );
 
+    /// <summary>
+    /// Ссылки на внешние ресурсы из тегов, которые браузер загружает сам.
+    /// </summary>
+    private static readonly Regex AssetReferencePattern = new(
+        "<(?:script|link|img|source)\\b[^>]*\\b(?:src|href)=\"(?<reference>[^\"]+)\"",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        RegexTimeout
+    );
+
+    /// <summary>
+    /// Любая локальная ссылка страницы обязана вести в статику RCL.
+    /// </summary>
+    /// <remarks>
+    /// Проверка не привязана к тегу <c>script</c>: та же ошибка в <c>link</c>,
+    /// <c>img</c> или <c>source</c> с <c>~/</c> или корневым путём вернула бы
+    /// HTML клиента с кодом 200 вместо файла. Внешние URL и data-URI не
+    /// относятся к раздаче RCL и пропускаются.
+    /// </remarks>
+    [Fact]
+    public void Player_page_asset_references_stay_under_the_rcl_content_prefix()
+    {
+        var markup = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Player", "Player.cshtml")
+        );
+
+        var references = AssetReferencePattern
+            .Matches(markup)
+            .Select(match => match.Groups["reference"].Value)
+            .Where(reference => !IsExternalReference(reference))
+            .ToArray();
+
+        Assert.NotEmpty(references);
+
+        foreach (var reference in references)
+        {
+            var path = ResolveAppPath(reference).TrimStart('/');
+
+            Assert.StartsWith(PlayerContentPrefix, path, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void Player_page_scripts_are_served_by_static_web_assets()
     {
@@ -61,6 +102,15 @@ public class PlayerPageAssetTests
     /// </summary>
     private static string ResolveAppPath(string source) =>
         source.StartsWith("~/", StringComparison.Ordinal) ? source[1..] : source;
+
+    /// <summary>
+    /// Внешние адреса и встроенные данные браузер не запрашивает у хоста.
+    /// </summary>
+    private static bool IsExternalReference(string reference) =>
+        reference.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        || reference.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        || reference.StartsWith("//", StringComparison.Ordinal)
+        || reference.StartsWith("data:", StringComparison.OrdinalIgnoreCase);
 
     private static HashSet<string> LoadHostAssetRoutes()
     {

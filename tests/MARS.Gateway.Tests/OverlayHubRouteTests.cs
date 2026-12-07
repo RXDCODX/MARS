@@ -274,6 +274,130 @@ public class OverlayHubRouteTests
     }
 
     /// <summary>
+    /// TTS-хаб обязан сохранять путь <c>negotiate</c> и вести в сервис tts.
+    /// </summary>
+    /// <remarks>
+    /// Отдельная проверка нужна из-за истории этого маршрута: трансформация
+    /// <c>PathRemovePrefix: /hubs/tts</c> превращала
+    /// <c>POST /hubs/tts/negotiate</c> в <c>/negotiate</c>, сервис отвечал 404,
+    /// и клиент плеера молча не подключался. Поэтому здесь проверяется не
+    /// только шаблон пути, но и адрес кластера: опечатка в <c>ClusterId</c>
+    /// дала бы 502 на negotiate при формально верном шаблоне.
+    /// </remarks>
+    [Fact]
+    public void Tts_hub_keeps_the_negotiate_path_and_points_to_tts()
+    {
+        using var settings = LoadGatewaySettings();
+
+        Assert.True(
+            Routes(settings).TryGetProperty("tts-hub", out var route),
+            "Маршрут tts-hub не объявлен: плеер не подключится к /hubs/tts"
+        );
+
+        var clusterId = route.GetProperty("ClusterId").GetString();
+        Assert.Equal("tts", clusterId);
+
+        var path = route.GetProperty("Match").GetProperty("Path").GetString();
+
+        Assert.True(
+            HubPathMatcher.IsMatch(path!, "/hubs/tts/negotiate"),
+            $"Маршрут '{path}' не покрывает /hubs/tts/negotiate"
+        );
+
+        Assert.False(
+            route.TryGetProperty("Transforms", out _),
+            "У tts-hub не должно быть трансформаций: путь negotiate обязан уходить в сервис как есть"
+        );
+
+        var address = Clusters(settings)
+            .GetProperty(clusterId!)
+            .GetProperty("Destinations")
+            .GetProperty("destination1")
+            .GetProperty("Address")
+            .GetString();
+
+        Assert.Equal("http://tts:8080/", address);
+    }
+
+    /// <summary>
+    /// Статика плеера из RCL обязана проксироваться в tts без изменения пути.
+    /// </summary>
+    /// <remarks>
+    /// Скрипты страницы живут под <c>/_content/MARS.TTS.Presentation.Player/</c>.
+    /// Если маршрут исчезнет, запрос уйдёт в catch-all клиента и вернёт
+    /// <c>index.html</c> с кодом 200 вместо JS. Если появится
+    /// <c>PathRemovePrefix</c>, сервис получит путь без префикса и ответит 404.
+    /// Оба случая браузер воспринимает как сломанный плеер, а не как ошибку
+    /// загрузки.
+    /// </remarks>
+    [Theory]
+    [InlineData("/_content/MARS.TTS.Presentation.Player/player.js")]
+    [InlineData("/_content/MARS.TTS.Presentation.Player/lib/signalr.min.js")]
+    [InlineData("/_content/MARS.TTS.Presentation.Player/lib/signalr-protocol-msgpack.min.js")]
+    public void Tts_player_assets_route_serves_rcl_files_from_tts(string requestedPath)
+    {
+        using var settings = LoadGatewaySettings();
+
+        Assert.True(
+            Routes(settings).TryGetProperty("tts-content", out var route),
+            "Маршрут tts-content не объявлен: статика плеера уйдёт в catch-all клиента"
+        );
+
+        Assert.Equal("tts", route.GetProperty("ClusterId").GetString());
+
+        var path = route.GetProperty("Match").GetProperty("Path").GetString();
+
+        Assert.True(
+            HubPathMatcher.IsMatch(path!, requestedPath),
+            $"Маршрут '{path}' не покрывает '{requestedPath}'"
+        );
+
+        Assert.False(
+            route.TryGetProperty("Transforms", out _),
+            "У tts-content не должно быть трансформаций: путь /_content/... обязан сохраниться"
+        );
+    }
+
+    /// <summary>
+    /// Страница плеера открывается по <c>/tts-player/player</c>.
+    /// </summary>
+    /// <remarks>
+    /// Gateway обязан срезать свой префикс, иначе сервис tts получит
+    /// <c>/tts-player/player</c> и ответит 404. Проверка фиксирует связку
+    /// «маршрут + трансформация»: по отдельности каждая строка выглядит
+    /// корректно, а вместе они и дают рабочую страницу.
+    /// </remarks>
+    [Fact]
+    public void Tts_player_page_route_strips_the_gateway_prefix()
+    {
+        using var settings = LoadGatewaySettings();
+
+        Assert.True(
+            Routes(settings).TryGetProperty("tts-player", out var route),
+            "Маршрут tts-player не объявлен: GET /tts-player/player вернёт index.html клиента"
+        );
+
+        Assert.Equal("tts", route.GetProperty("ClusterId").GetString());
+
+        var path = route.GetProperty("Match").GetProperty("Path").GetString();
+
+        Assert.True(
+            HubPathMatcher.IsMatch(path!, "/tts-player/player"),
+            $"Маршрут '{path}' не покрывает /tts-player/player"
+        );
+
+        var stripPrefix = route
+            .GetProperty("Transforms")
+            .EnumerateArray()
+            .FirstOrDefault(transform =>
+                transform.TryGetProperty("PathRemovePrefix", out var prefix)
+                && prefix.GetString() == "/tts-player"
+            );
+
+        Assert.NotEqual(JsonValueKind.Undefined, stripPrefix.ValueKind);
+    }
+
+    /// <summary>
     /// Ни один из защищённых префиксов не должен пересекаться с путём хаба или с
     /// корнем клиента.
     /// </summary>
