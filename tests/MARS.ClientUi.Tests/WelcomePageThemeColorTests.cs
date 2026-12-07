@@ -47,6 +47,10 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
     private const string NordLightSuccessBg = "rgb(143, 188, 187)";
     private const string NordDarkSuccessBg = "rgb(163, 190, 140)";
 
+    // #BF616A в обоих профилях nord: ошибка не меняется между светлой и тёмной.
+    private const string NordLightErrorBg = "rgb(191, 97, 106)";
+    private const string NordDarkErrorBg = "rgb(191, 97, 106)";
+
     private static readonly string[] StatCardIds =
     {
         "stat-cpu",
@@ -110,6 +114,11 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
         style == "nord"
             ? (dark ? NordDarkSuccessBg : NordLightSuccessBg)
             : (dark ? DarkSuccessBg : LightSuccessBg);
+
+    private static string ExpectedErrorBg(bool dark, string style) =>
+        style == "nord"
+            ? (dark ? NordDarkErrorBg : NordLightErrorBg)
+            : (dark ? DarkErrorBg : LightErrorBg);
 
     private async Task AssertThemeColorsAsync(
         IPage page,
@@ -230,7 +239,7 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
 
             var expected = connected
                 ? ExpectedSuccessBg(dark, style)
-                : (dark ? DarkErrorBg : LightErrorBg);
+                : ExpectedErrorBg(dark, style);
 
             var bg = await ComputedAsync(page, id, "backgroundColor");
             if (bg != expected)
