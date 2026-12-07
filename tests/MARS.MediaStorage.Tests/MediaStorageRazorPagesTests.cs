@@ -4,6 +4,7 @@ using System.Text;
 using MARS.MediaStorage.Application.Git;
 using MARS.MediaStorage.Application.Storage;
 using MARS.MediaStorage.Domain.Entities;
+using MARS.MediaStorage.Infrastructure.Git;
 using MARS.MediaStorage.Models;
 using MARS.MediaStorage.Presentation.Storage.Pages.Storage;
 using MARS.MediaStorage.Presentation.Storage.Services;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace MARS.MediaStorage.Tests;
@@ -60,6 +62,8 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
     private string _webRoot = string.Empty;
     private WebApplication _app = null!;
     private HttpClient _client = null!;
+    private CachedMediaGitStatusService _gitStatusCache = null!;
+    private TimeSpan _gitStatusDelay = TimeSpan.Zero;
 
     public async ValueTask InitializeAsync()
     {
@@ -119,7 +123,18 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         builder.Services.AddMemoryCache();
         builder.Services.AddSingleton<IMediaStorageService>(_storage.Object);
         builder.Services.AddSingleton<IMediaStorageBrowserService>(_browser.Object);
-        builder.Services.AddSingleton<IMediaGitService>(_git.Object);
+        builder.Services.AddKeyedSingleton<IMediaGitService>("git-inner", _git.Object);
+        builder.Services.AddSingleton(provider => new CachedMediaGitStatusService(
+            provider.GetRequiredKeyedService<IMediaGitService>("git-inner"),
+            TimeProvider.System,
+            NullLogger<CachedMediaGitStatusService>.Instance
+        ));
+        builder.Services.AddSingleton<IMediaGitService>(provider =>
+            provider.GetRequiredService<CachedMediaGitStatusService>()
+        );
+        builder.Services.AddSingleton<IMediaGitStatusCache>(provider =>
+            provider.GetRequiredService<CachedMediaGitStatusService>()
+        );
         builder.Services.AddSingleton<MediaStorageDirectoryTreeCache>();
 
         _app = builder.Build();
@@ -127,12 +142,19 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         _app.MapRazorPages();
 
         await _app.StartAsync(cancellationToken);
+        _gitStatusCache = _app.Services.GetRequiredService<CachedMediaGitStatusService>();
         _client = _app.GetTestServer().CreateClient();
     }
 
     public async ValueTask DisposeAsync()
     {
         _client?.Dispose();
+
+        if (_gitStatusCache is not null)
+        {
+            // Останавливаем фоновый обход Git, иначе тестовый хост ждёт его.
+            await _gitStatusCache.StopAsync(CancellationToken.None);
+        }
 
         if (_app is not null)
         {
@@ -219,6 +241,37 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         Assert.Contains("Корзина", trashHtml, StringComparison.Ordinal);
         Assert.Contains("deleted.txt", trashHtml, StringComparison.Ordinal);
         Assert.Contains("Восстановить", trashHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetRequest_RendersWithoutWaitingForSlowGitStatus()
+    {
+        // 30 секунд — примерно стоимость RetrieveStatus на рабочей копии
+        // в несколько гигабайт. Страница обязана отрендериться, не дожидаясь её.
+        _gitStatusDelay = TimeSpan.FromSeconds(30);
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        using var response = await _client.GetAsync(
+            "/storage-ui/index.html",
+            TestContext.Current.CancellationToken
+        );
+        stopwatch.Stop();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var decodedHtml = WebUtility.HtmlDecode(html);
+        Assert.Contains("Хранилище медиа", decodedHtml, StringComparison.Ordinal);
+        var gitIndex = decodedHtml.IndexOf("Git:", StringComparison.Ordinal);
+        Assert.True(gitIndex >= 0, "В разметке нет строки Git.");
+        Assert.Contains(
+            "Состояние Git обновляется",
+            decodedHtml[gitIndex..Math.Min(decodedHtml.Length, gitIndex + 160)],
+            StringComparison.Ordinal
+        );
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(5),
+            $"Страница ждала Git-статус {stopwatch.Elapsed}."
+        );
     }
 
     [Fact]
@@ -530,7 +583,17 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
             );
 
         _git.Setup(service => service.GetStatusAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GitStatusResult(true, new[] { "Sub/notes.txt" }, "master", null));
+            .Returns(
+                async (CancellationToken cancellationToken) =>
+                {
+                    if (_gitStatusDelay > TimeSpan.Zero)
+                    {
+                        await Task.Delay(_gitStatusDelay, cancellationToken);
+                    }
+
+                    return new GitStatusResult(true, new[] { "Sub/notes.txt" }, "master", null);
+                }
+            );
         _git.Setup(service =>
                 service.SyncAsync(
                     It.IsAny<string>(),

@@ -162,13 +162,17 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                         return new GitStatusResult(false, [], null, "Git repository is bare.");
                     }
 
+                    // Rename detection перебирает похожесть всех изменённых
+                    // файлов и на медиа-копии в несколько гигабайт занимает
+                    // десятки секунд. Интерфейс показывает только количество
+                    // ожидающих путей, поэтому переименования не нужны.
                     var status = repository.RetrieveStatus(
                         new StatusOptions
                         {
                             IncludeUntracked = true,
                             RecurseUntrackedDirs = true,
-                            DetectRenamesInIndex = true,
-                            DetectRenamesInWorkDir = true,
+                            DetectRenamesInIndex = false,
+                            DetectRenamesInWorkDir = false,
                         }
                     );
 

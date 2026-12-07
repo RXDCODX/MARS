@@ -23,6 +23,7 @@ public sealed partial class IndexModel(
     IMediaStorageService storage,
     IMediaStorageBrowserService browser,
     IMediaGitService gitService,
+    IMediaGitStatusCache gitStatusCache,
     IWebHostEnvironment environment,
     IMemoryCache memoryCache,
     MediaStorageDirectoryTreeCache directoryTreeCache,
@@ -113,6 +114,12 @@ public sealed partial class IndexModel(
     public IReadOnlyList<MediaStorageEntry> TrashEntries { get; private set; } = [];
 
     public GitStatusResult? GitStatus { get; private set; }
+
+    /// <summary>
+    /// Фоновое обновление Git-статуса ещё не завершено; браузер дотянет его
+    /// через <c>/api/MediaStorage/git/status</c> после рендера страницы.
+    /// </summary>
+    public bool IsGitStatusPending { get; private set; }
 
     public MediaStorageBrowseFile? PreviewFile { get; private set; }
 
@@ -231,7 +238,10 @@ public sealed partial class IndexModel(
 
         try
         {
-            GitStatus = await gitService.GetStatusAsync(cancellationToken);
+            // Никакого ожидания Git: отдаём последний снимок, а обновление
+            // выполняется в фоне (см. CachedMediaGitStatusService).
+            GitStatus = gitStatusCache.GetStatus();
+            IsGitStatusPending = gitStatusCache.IsRefreshing;
         }
         catch (Exception exception)
         {

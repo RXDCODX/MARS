@@ -16,7 +16,22 @@ vi.mock("@/routes/config", () => ({
     { path: "/pyroalerts", name: "Pyro Alerts", type: "obs" },
     { path: "/chath", name: "Горизонтальный чат", type: "obs" },
   ],
+  externalRoutes: [
+    {
+      path: "/storage-ui/index.html",
+      name: "MediaStorage UI",
+      href: "/storage-ui/index.html",
+      type: "external",
+    },
+    {
+      path: "/swagger",
+      name: "Swagger UI",
+      href: "/swagger",
+      type: "external",
+    },
+  ],
   RouteConfig: {},
+  ExternalRouteConfig: {},
 }));
 
 vi.mock("@/components/ReactBitsBackgroundsLegacy/registry", () => ({
@@ -72,5 +87,27 @@ describe("RoutesPage", () => {
     expect(markup).toContain("Страницы сайта");
     expect(markup).toContain("OBS Компоненты");
     expect(markup).toContain("Панель управления");
+  });
+
+  it("shows the external routes group", async () => {
+    const { default: RoutesPage } = await import("./RoutesPage");
+    const markup = renderToStaticMarkup(createElement(RoutesPage));
+
+    expect(markup).toContain("Внешние страницы");
+    expect(markup).toContain('data-testid="filter-tab-external"');
+    expect(markup).toContain("MediaStorage UI");
+    expect(markup).toContain("Swagger UI");
+  });
+
+  it("renders external routes as new-tab anchors instead of router links", async () => {
+    const { default: RoutesPage } = await import("./RoutesPage");
+    const markup = renderToStaticMarkup(createElement(RoutesPage));
+
+    expect(markup).toContain(
+      'href="/storage-ui/index.html" target="_blank" rel="noopener noreferrer"'
+    );
+    expect(markup).toContain('data-testid="route-card-storage-ui-index.html"');
+    expect(markup).toContain('href="/swagger" target="_blank"');
+    expect(markup).toContain("↗");
   });
 });

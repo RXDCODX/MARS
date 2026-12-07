@@ -5,15 +5,26 @@ import { Link } from "react-router-dom";
 
 import { reactBitsBackgroundComponentRegistry } from "@/components/ReactBitsBackgroundsLegacy/registry";
 import { StateBlock } from "@/components/ui";
-import { allRoutes, RouteConfig } from "@/routes/config";
+import {
+  allRoutes,
+  ExternalRouteConfig,
+  externalRoutes,
+  RouteConfig,
+} from "@/routes/config";
 
 const GridMotionBg = reactBitsBackgroundComponentRegistry.GridMotion;
+
+/** Маршрут в том виде, в каком его показывает страница. */
+type DisplayRoute = RouteConfig | ExternalRouteConfig;
+
+const displayRoutes: DisplayRoute[] = [...allRoutes, ...externalRoutes];
 
 const typeLabels: Record<string, string> = {
   site: "Страницы сайта",
   obs: "OBS Компоненты",
   "control panel": "Панель управления",
   special: "Специальные",
+  external: "Внешние страницы",
 };
 
 const typeIcons: Record<string, string> = {
@@ -21,6 +32,7 @@ const typeIcons: Record<string, string> = {
   obs: "📹",
   "control panel": "⚙️",
   special: "⭐",
+  external: "🔗",
 };
 
 const typeColors: Record<string, string> = {
@@ -28,6 +40,7 @@ const typeColors: Record<string, string> = {
   obs: "green",
   "control panel": "orange",
   special: "purple",
+  external: "cyan",
 };
 
 const RoutesPage: React.FC = () => {
@@ -35,12 +48,12 @@ const RoutesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
 
   const types = useMemo(() => {
-    const uniqueTypes = [...new Set(allRoutes.map(r => r.type))];
+    const uniqueTypes = [...new Set(displayRoutes.map(r => r.type))];
     return ["all", ...uniqueTypes];
   }, []);
 
   const filteredRoutes = useMemo(() => {
-    let routes = allRoutes;
+    let routes = displayRoutes;
     if (activeFilter !== "all") {
       routes = routes.filter(r => r.type === activeFilter);
     }
@@ -64,14 +77,14 @@ const RoutesPage: React.FC = () => {
           accumulator[route.type].push(route);
           return accumulator;
         },
-        {} as Record<string, RouteConfig[]>
+        {} as Record<string, DisplayRoute[]>
       ),
     [filteredRoutes]
   );
 
   const typeCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const route of allRoutes) {
+    for (const route of displayRoutes) {
       counts[route.type] = (counts[route.type] || 0) + 1;
     }
     return counts;
@@ -93,7 +106,7 @@ const RoutesPage: React.FC = () => {
           <Typography.Title level={2} style={{ margin: 0 }}>
             Все маршруты
           </Typography.Title>
-          <Tag color="purple">{allRoutes.length}</Tag>
+          <Tag color="purple">{displayRoutes.length}</Tag>
         </Flex>
 
         <Flex
@@ -161,17 +174,11 @@ const RoutesPage: React.FC = () => {
                   </Tag>
                 </Flex>
                 <Flex gap={8} wrap="wrap">
-                  {routes.map(route => (
-                    <Link
-                      key={route.path}
-                      to={route.path}
-                      style={{
-                        flex: "1 1 280px",
-                        maxWidth: "100%",
-                        textDecoration: "none",
-                      }}
-                      data-testid={`route-card-${route.path.replaceAll("/", "-").replace(/^-/, "")}`}
-                    >
+                  {routes.map(route => {
+                    const testId = `route-card-${route.path
+                      .replaceAll("/", "-")
+                      .replace(/^-/, "")}`;
+                    const card = (
                       <Card hoverable size="small" style={{ height: "100%" }}>
                         <Flex justify="space-between" align="center">
                           <Flex
@@ -203,12 +210,47 @@ const RoutesPage: React.FC = () => {
                               opacity: 0.3,
                             }}
                           >
-                            →
+                            {route.type === "external" ? "↗" : "→"}
                           </Typography.Text>
                         </Flex>
                       </Card>
-                    </Link>
-                  ))}
+                    );
+
+                    if (route.type === "external") {
+                      return (
+                        <a
+                          key={route.path}
+                          href={route.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Открывается в новой вкладке"
+                          style={{
+                            flex: "1 1 280px",
+                            maxWidth: "100%",
+                            textDecoration: "none",
+                          }}
+                          data-testid={testId}
+                        >
+                          {card}
+                        </a>
+                      );
+                    }
+
+                    return (
+                      <Link
+                        key={route.path}
+                        to={route.path}
+                        style={{
+                          flex: "1 1 280px",
+                          maxWidth: "100%",
+                          textDecoration: "none",
+                        }}
+                        data-testid={testId}
+                      >
+                        {card}
+                      </Link>
+                    );
+                  })}
                 </Flex>
               </div>
             ))}

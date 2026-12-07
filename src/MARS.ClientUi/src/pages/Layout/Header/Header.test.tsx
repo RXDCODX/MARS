@@ -61,7 +61,9 @@ describe("Header", () => {
     const markup = renderToStaticMarkupWithProviders(createElement(Header));
     expect(markup).toContain('data-testid="nav-link-mediastorage"');
     expect(markup).toContain('href="/storage-ui/index.html"');
-    expect(markup).toContain('data-testid="nav-link-static"');
+    // Кнопка /static убрана из сервисного блока: тест должен ловить её возврат.
+    expect(markup).not.toContain('data-testid="nav-link-static"');
+    expect(markup).not.toContain('href="/static"');
   });
 
   it("has mobile toggle button", async () => {

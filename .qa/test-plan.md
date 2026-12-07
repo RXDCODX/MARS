@@ -80,3 +80,81 @@
 - Covered by: `src/MARS.ClientUi/src/pages/Layout/Header/Header.test.tsx` and `src/MARS.ClientUi/src/pages/WelcomePage/WelcomePage.test.tsx` (Vitest unit, jsdom, fetch and router mocked).
 - Scenarios: header testids and MARS brand, WelcomePage loading text, dashboard title, quick-link testids after stats load, page testid.
 - No network access; fetch returns a mocked `{ success, result }` envelope.
+
+### Routes catalogue now lists external (non-React) Gateway pages (`src/MARS.ClientUi/src/pages/RoutesPage`, `src/MARS.ClientUi/src/routes/config/externalRoutes.ts`, `src/MARS.Gateway/appsettings.json`)
+
+- Entry point: `/routes`.
+- Surface: `RoutesPage` merges `allRoutes` with a new `externalRoutes` array (`{ path, name, href, type: "external" }`). External entries are shown in their own "Внешние страницы" group with filter tab, icon, colour and counts, and render as plain `<a href target="_blank" rel="noopener noreferrer">` cards (marker `↗`) instead of react-router `<Link>`. `allRoutes`/`Routes.tsx` are untouched, so the SPA router and YARP catch-all behaviour do not change.
+- External entries added: `/storage-ui/index.html` (MediaStorage Razor UI), `/egress-proxy/ui` (mihomo dashboard, new YARP alias `egress-proxy-ui` → cluster `egress-proxy`, `PathRemovePrefix: /egress-proxy`; existing `/egress/ui` kept), `/tts-player/Player` (TTS Razor player; `/tts-player` prefix + `Pages/Player.cshtml`), `/swagger` (Gateway Swagger aggregator UI).
+- Covered by: `src/MARS.ClientUi/src/pages/RoutesPage/RoutesPage.test.tsx` (SSR markup, `RoutesPage` module mocked) and `tests/MARS.Gateway.Tests/OverlayHubRouteTests.cs` (`Egress_proxy_ui_alias_points_to_egress_cluster`, `Egress_ui_route_is_preserved_next_to_the_alias`, plus `/egress-proxy` added to `YarpRoutedPrefixes`).
+- Scenarios: external group label/filter tab present, external card renders `href` + `target="_blank"` + `rel="noopener noreferrer"`, `↗` marker rendered, internal routes still render router links; Gateway config keeps the old `/egress/ui` route and points the alias at the existing `egress-proxy` cluster.
+
+## UI Flows
+
+### Header service links — removed leftover `/static` button (`src/MARS.ClientUi/src/pages/Layout/Header/Header.tsx`)
+
+- Entry point: global app header on every `Layout`-wrapped route (e.g. `/`), desktop service-link cluster.
+- Change: deleted the second service `Button` that pointed to `/static` (`data-testid="nav-link-static"`, `AppstoreOutlined` icon) and its orphaned icon import/assertion. No route, link, or behavior was added.
+- Steps: open any page rendered inside `Layout` at desktop width; inspect the right-hand service links next to the theme/style/swagger controls.
+- Expected outcome: only the "MediaStorage" button (`data-testid="nav-link-mediastorage"`, `href="/storage-ui/index.html"`, opens in a new tab) is present; there is no button or icon linking to `/static` (`data-testid="nav-link-static"` must be absent). MediaStorage still opens the storage UI.
+- Covered by: `src/MARS.ClientUi/src/pages/Layout/Header/Header.test.tsx` (Vitest unit, `renderToStaticMarkupWithProviders`); asserts `nav-link-mediastorage`/`href="/storage-ui/index.html"` and no static-link assertion remains.
+- No network access; router/theme are mocked in tests.
+
+### `/routes` — external Gateway pages are listed and open in a new tab
+
+- Entry point: open `/routes` (main site, `Layout`-wrapped), then use the "Внешние страницы" filter tab (`data-testid="filter-tab-external"`) or search.
+- Steps:
+  1. Open `/routes` and confirm the total counter includes the four external entries.
+  2. Click the `Внешние страницы` filter tab; only the four external cards remain.
+  3. Hover/click each card: `MediaStorage UI`, `Egress Proxy (mihomo)`, `TTS Player`, `Swagger UI`.
+  4. Search for `swagger` or `storage` and confirm the matching external card stays visible.
+- Expected outcome: each external card is an `<a>` with `target="_blank"` and `rel="noopener noreferrer"` (opens in a new tab, marker `↗`) and lands on a real page served through the Gateway: `/storage-ui/index.html` renders the storage UI, `/egress-proxy/ui` renders the mihomo dashboard, `/tts-player/Player` renders the TTS player, `/swagger` renders the Swagger UI. Internal cards still navigate inside the SPA without a full page load.
+- Covered by: `src/MARS.ClientUi/src/pages/RoutesPage/RoutesPage.test.tsx`; Gateway routing by `tests/MARS.Gateway.Tests/OverlayHubRouteTests.cs`.
+- No network access in unit tests; external `href`s are asserted from SSR markup only.
+
+### MediaStorage storage UI — page renders without waiting for Git status (`/storage-ui/index.html`)
+
+- Entry point: `GET /storage-ui/index.html` (MARS.MediaStorage Razor Pages; also linked from the ClientUi header/routes page and reachable through the Gateway).
+- Change: `IndexModel.OnGetAsync` no longer awaits `IMediaGitService.GetStatusAsync`. Git status is served from a TTL cache (`IMediaGitStatusCache` / `CachedMediaGitStatusService`) refreshed in the background; the header shows `Git: Состояние Git обновляется…` until the first snapshot is ready.
+- Steps:
+  1. Open `/storage-ui/index.html` on a stack with `MEDIA_GIT_ENABLED=true` and the large media working copy.
+  2. Measure time to first byte/full HTML: expected well under ~2 s (previously 6–135 s).
+  3. Watch the header `Git:` line: during the first background refresh it may read `Состояние Git обновляется…`; the page script then polls `/api/MediaStorage/git/status` and replaces it with `Git: <branch> · ожидают синхронизации: <count>` without a reload.
+  4. Navigate directories, search, open a preview and trash; these flows are unchanged.
+- Expected outcome: page HTML returns promptly; directory tree, file panel and preview work as before; Git badge eventually shows branch and pending count; no console errors.
+- Covered by: `tests/MARS.MediaStorage.Tests/MediaStorageRazorPagesTests.GetRequest_RendersWithoutWaitingForSlowGitStatus` (fake Git status delays 30 s, page renders in < 5 s and shows the loading placeholder) and `CachedMediaGitStatusServiceTests` (non-blocking snapshot, TTL background refresh, sync invalidation).
+
+### MediaStorage "Обновить" button — Git refresh stays non-blocking
+
+- Entry point: `POST /storage-ui/index.html?handler=Refresh` (header "Обновить" and tree "↻" buttons).
+- Change: the handler invalidates the cached Git status and redirects immediately instead of awaiting the full `RetrieveStatus` walk.
+- Steps: click `Обновить`; confirm the redirect returns immediately; the header may briefly show the loading text, then the polled status updates.
+- Expected outcome: browse cache/tree invalidation still works; Git badge updates after the background refresh; the POST does not hang for tens of seconds.
+
+## API Endpoints
+
+### GET /api/MediaStorage/git/status
+
+- Auth: same as the other MediaStorage REST endpoints (no additional auth added; Gateway/proxy policy unchanged).
+- Change: still returns `OperationResult<GitStatusResult>` with the same payload shape (`success`, `result.isRepositoryReady`, `result.pendingPaths`, `result.currentBranch`, `result.error`), but now serves the cached Git snapshot instead of running a full `RetrieveStatus` on every request. Adds response header `X-Git-Status-Refreshing: true|false`.
+- Request: no body, no query parameters.
+- Response: `200 OK`. On a cold start `result.isRepositoryReady=false` and `result.error` carries the loading message; once the background refresh completes, `X-Git-Status-Refreshing` is `false` and the result carries the branch and pending paths. Repeated calls while `X-Git-Status-Refreshing: true` are cheap and return the last snapshot.
+- Covered by: `tests/MARS.MediaStorage.Tests/CachedMediaGitStatusServiceTests` and `MediaStorageUploadTests.GitStatusReturnsRepositoryState` (controller contract unchanged).
+
+### MediaStorage Git status cache — «Обновить»/Sync во время идущего обхода
+
+- Entry point: `POST /storage-ui/index.html?handler=Refresh`, `POST /api/storage/sync` (успешный `SyncAsync`), любая операция хранилища, вызывающая `IMediaGitService.SyncAsync`.
+- Change: `CachedMediaGitStatusService.Invalidate()` больше не теряется, если фоновый обход рабочей копии уже идёт: выставляется `_refreshRequested`, и обход повторяется сразу после завершения текущего, не дожидаясь TTL в 5 минут. `IsRefreshing` теперь отражает состояние под тем же lock, что и запуск обхода.
+- Steps:
+  1. Открыть `/storage-ui/index.html` на стенде с `MEDIA_GIT_ENABLED=true` и большой рабочей копией, дождаться, пока `RetrieveStatus` идёт в фоне (в заголовке `Git: Состояние Git обновляется…`).
+  2. Не дожидаясь конца обхода нажать «Обновить».
+  3. Дождаться, пока `X-Git-Status-Refreshing` станет `false`.
+- Expected outcome: счётчик «ожидают синхронизации» отражает состояние после нажатия (обход выполнен повторно), а не снимок, снятый до него; HTTP-ответ на «Обновить» по-прежнему мгновенный.
+- Covered by: `tests/MARS.MediaStorage.Tests/CachedMediaGitStatusServiceTests.Invalidate_DuringRefresh_RepeatsWalkInsteadOfWaitingForTtl`.
+
+### ClientUi header — кнопка `/static` не возвращается
+
+- Entry point: шапка `Layout` на любой странице (desktop, блок сервисных ссылок).
+- Steps: открыть любую страницу под `Layout`; проверить, что в правом блоке есть только «MediaStorage» и нет кнопки/иконки со ссылкой `/static`.
+- Expected outcome: `data-testid="nav-link-static"` и `href="/static"` в разметке шапки отсутствуют.
+- Covered by: `src/MARS.ClientUi/src/pages/Layout/Header/Header.test.tsx` (`has external link buttons` теперь проверяет отсутствие, а не только наличие MediaStorage).
