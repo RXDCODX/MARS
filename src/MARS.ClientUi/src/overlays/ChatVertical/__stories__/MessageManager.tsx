@@ -42,7 +42,7 @@ export function MessageManager({ children }: MessageManagerProperties) {
       <button
         onClick={generateMessages}
         style={{
-          position: "absolute",
+          position: "fixed",
           top: "20px",
           right: "20px",
           zIndex: 1000,

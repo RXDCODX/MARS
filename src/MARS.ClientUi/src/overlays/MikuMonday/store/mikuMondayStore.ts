@@ -76,24 +76,29 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         set({ status: "connecting", error: undefined });
 
         if (unsubscribeFromHub === null) {
-          unsubscribeFromHub = subscribeToOverlayEvent("MikuMonday", payload => {
-            const branch = readBranch(payload);
-            const decoded = (branch ?? undefined) as MikuMondayDto | undefined;
+          unsubscribeFromHub = subscribeToOverlayEvent(
+            "MikuMonday",
+            payload => {
+              const branch = readBranch(payload);
+              const decoded = (branch ?? undefined) as
+                | MikuMondayDto
+                | undefined;
 
-            if (
-              decoded !== undefined &&
-              decoded.selectedTrack !== undefined &&
-              typeof decoded.selectedTrack.id === "string" &&
-              typeof decoded.twitchUser?.twitchId === "string"
-            ) {
-              get().handleIncomingAlert(decoded);
-            } else if (decoded !== undefined) {
-              console.warn(
-                "[MikuMonday] Некорректная форма payload, алерт пропущен",
-                decoded
-              );
+              if (
+                decoded !== undefined &&
+                decoded.selectedTrack !== undefined &&
+                typeof decoded.selectedTrack.id === "string" &&
+                typeof decoded.twitchUser?.twitchId === "string"
+              ) {
+                get().handleIncomingAlert(decoded);
+              } else if (decoded !== undefined) {
+                console.warn(
+                  "[MikuMonday] Некорректная форма payload, алерт пропущен",
+                  decoded
+                );
+              }
             }
-          });
+          );
         }
 
         unsubscribeFromStatus?.();
@@ -193,7 +198,9 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
           return;
         }
         try {
-          await useOverlayHubStore.getState().invoke("DecrementAvailableMikuTrack");
+          await useOverlayHubStore
+            .getState()
+            .invoke("DecrementAvailableMikuTrack");
           const newCount = Math.max(0, availableTracksCount - 1);
           set({ availableTracksCount: newCount });
           if (newCount === 0) {
@@ -310,7 +317,14 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         unsubscribeFromHub = null;
         unsubscribeFromStatus?.();
         unsubscribeFromStatus = null;
-        set({ ...initialState });
+        // `set({ ...initialState })` сливается с текущим состоянием, а в
+        // initialState нет `currentAlert`: без явного сброса старый алерт
+        // остаётся, и следующий такой же трек отбрасывается как дубликат.
+        set({
+          ...initialState,
+          currentAlert: undefined,
+          error: undefined,
+        });
       },
     }),
     { name: "MikuMondayStore" }

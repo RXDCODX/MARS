@@ -4,6 +4,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
 import { waitFor } from "@/overlays/__storybook__/waitFor";
 import { fumo, storyUsers } from "@/overlays/__storybook__/wire";
+import useFumoPrizesStore from "@/shared/stores/fumoPrizesStore";
 import useOverlayHubStore from "@/shared/stores/overlayHubStore";
 
 import FumoAlerts from "./FumoAlerts";
@@ -45,6 +46,12 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
+    await waitFor(
+      () =>
+        useFumoPrizesStore.getState().status === "ready" &&
+        useFumoPrizesStore.getState().prizes.length > 0
+    );
+
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
@@ -56,5 +63,19 @@ export const Default: Story = {
     expect(
       await waitFor(() => useOverlayHubStore.getState().fumoMessages.length)
     ).toBeGreaterThan(0);
+
+    await userEvent.click(canvas.getByTestId("story-clear"));
+
+    await waitFor(
+      () =>
+        useFumoPrizesStore.getState().status === "ready" &&
+        useFumoPrizesStore.getState().prizes.length > 0
+    );
+
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    expect(
+      await waitFor(() => useOverlayHubStore.getState().currentFumoMessage)
+    ).toBeDefined();
   },
 };

@@ -4,6 +4,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
 import { waitFor } from "@/overlays/__storybook__/waitFor";
 import { frog, storyUsers } from "@/overlays/__storybook__/wire";
+import useFrogPrizesStore from "@/shared/stores/frogPrizesStore";
 import useOverlayHubStore from "@/shared/stores/overlayHubStore";
 
 import FrogAlerts from "./FrogAlerts";
@@ -45,6 +46,14 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
+    // Каталог призов должен реально загрузиться через MSW: без него рулетка
+    // не крутится, и плашка уходит в фолбэк.
+    await waitFor(
+      () =>
+        useFrogPrizesStore.getState().status === "ready" &&
+        useFrogPrizesStore.getState().prizes.length > 0
+    );
+
     await userEvent.click(canvas.getByTestId("story-activate"));
 
     expect(
@@ -56,5 +65,21 @@ export const Default: Story = {
     expect(
       await waitFor(() => useOverlayHubStore.getState().frogMessages.length)
     ).toBeGreaterThan(0);
+
+    // Очистить → активировать: повторная активация обязана снова поднять и
+    // хаб, и загрузку призов.
+    await userEvent.click(canvas.getByTestId("story-clear"));
+
+    await waitFor(
+      () =>
+        useFrogPrizesStore.getState().status === "ready" &&
+        useFrogPrizesStore.getState().prizes.length > 0
+    );
+
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    expect(
+      await waitFor(() => useOverlayHubStore.getState().currentFrogMessage)
+    ).toBeDefined();
   },
 };

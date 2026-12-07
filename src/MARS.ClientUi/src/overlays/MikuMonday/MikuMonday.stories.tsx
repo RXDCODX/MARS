@@ -49,6 +49,20 @@ export const Default: Story = {
     expect(
       await waitFor(() => useMikuMondayStore.getState().currentAlert)
     ).toBeDefined();
+
+    // Очистить → активировать: стор сбрасывается, подписка на шину должна
+    // восстановиться, иначе второй алерт не доходит.
+    await userEvent.click(canvas.getByTestId("story-clear"));
+
+    await waitFor(
+      () => useMikuMondayStore.getState().currentAlert === undefined
+    );
+
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    expect(
+      await waitFor(() => useMikuMondayStore.getState().currentAlert)
+    ).toBeDefined();
   },
 };
 

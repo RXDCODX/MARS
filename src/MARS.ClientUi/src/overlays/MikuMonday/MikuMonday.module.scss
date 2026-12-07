@@ -180,6 +180,12 @@
   font-size: clamp(3.2rem, 5.5vw, 4.5rem);
   font-weight: 800;
   color: #fff;
+  text-shadow:
+    -2px -2px 0 #000,
+    2px -2px 0 #000,
+    -2px 2px 0 #000,
+    2px 2px 0 #000,
+    0 0 12px rgb(0 0 0 / 75%);
 }
 
 .intro-login {
@@ -188,6 +194,12 @@
   color: rgb(255 255 255 / 85%);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  text-shadow:
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    1px 1px 0 #000,
+    0 0 8px rgb(0 0 0 / 70%);
 }
 
 .intro-subtitle {
@@ -195,9 +207,15 @@
   margin: 8px auto 0;
   font-size: 1.4rem;
   font-weight: 500;
-  color: rgb(255 255 255 / 82%);
+  color: rgb(255 255 255 / 92%);
   max-width: 520px;
   line-height: 1.5;
+  text-shadow:
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    1px 1px 0 #000,
+    0 0 8px rgb(0 0 0 / 70%);
 }
 
 .waiting-stage {

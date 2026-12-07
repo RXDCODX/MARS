@@ -38,5 +38,23 @@ export const Default: Story = {
     expect(
       await waitFor(() => canvasElement.querySelector("audio"))
     ).toBeTruthy();
+
+    // Титры не пустые: MSW отдаёт стримера и двадцать зрителей.
+    await waitFor(() =>
+      canvasElement.querySelector('[data-testid="text-streamer-name"]')
+    );
+
+    expect(
+      canvasElement.querySelector('[data-testid="text-streamer-name"]')
+        ?.textContent ?? ""
+    ).toContain("RXDCODX");
+    expect(
+      canvasElement.querySelector('[data-testid="credits-moderators"]')
+        ?.textContent ?? ""
+    ).toContain("MikuFan");
+    expect(
+      canvasElement.querySelector('[data-testid="credits-followers"]')
+        ?.textContent ?? ""
+    ).toContain("NightOwl");
   },
 };

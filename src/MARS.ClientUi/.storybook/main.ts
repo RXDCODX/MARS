@@ -50,6 +50,11 @@ const config: StorybookConfig = {
       ...config.define,
       "import.meta.env.PROD": false,
       "import.meta.env.DEV": true,
+      // API в Storybook живёт под тем же base, что и сайт: MSW-воркер
+      // зарегистрирован в /MARS/ и не перехватывает запросы к корню домена.
+      "import.meta.env.VITE_API_BASE_URL": JSON.stringify(
+        process.env.STORYBOOK_BASE ?? "/"
+      ),
     };
 
     // Алиасы берутся из tsconfig.app.json через vite-tsconfig-paths
