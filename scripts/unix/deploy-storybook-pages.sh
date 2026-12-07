@@ -100,8 +100,7 @@ if [ -n "$token" ]; then
             # Токен уже в URL: не дублируем.
             ;;
         *)
-            echo "deploy-storybook-pages: токен задан, но remote не GitHub HTTPS: $remote" >&2
-            exit 1
+            echo "deploy-storybook-pages: токен задан, но remote не GitHub; публикую без него." >&2
             ;;
     esac
 fi

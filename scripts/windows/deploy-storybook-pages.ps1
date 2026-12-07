@@ -80,7 +80,7 @@ if (-not [string]::IsNullOrWhiteSpace($token)) {
         $Remote = "https://x-access-token:$token@github.com/$path"
     }
     elseif ($Remote -notlike "https://*@github.com/*") {
-        throw "deploy-storybook-pages: токен задан, но remote не GitHub HTTPS: $Remote"
+        Write-Warning "deploy-storybook-pages: токен задан, но remote не GitHub; публикую без него."
     }
 }
 
