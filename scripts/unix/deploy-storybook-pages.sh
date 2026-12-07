@@ -7,38 +7,49 @@
 #
 # Примеры:
 #   GITHUB_TOKEN=... ./scripts/unix/deploy-storybook-pages.sh
-#   ./scripts/unix/deploy-storybook-pages.sh --dir storybook-static --dry-run
+#   ./scripts/unix/deploy-storybook-pages.sh --dir src/MARS.ClientUi/storybook-static --dry-run
 #   ./scripts/unix/deploy-storybook-pages.sh --remote git@github.com:owner/repo.git
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MARS_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # shellcheck source=common.sh
-. "$SCRIPT_DIR/common.sh"
+. "$MARS_SCRIPT_DIR/common.sh"
 
-deploy_dir="$MARS_ROOT/src/MARS.ClientUi/storybook-static"
+cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+deploy_dir="src/MARS.ClientUi/storybook-static"
 branch="gh-pages"
 remote=""
 message="docs: publish Storybook"
 dry_run=false
 
+require_value() {
+    if [ "$#" -lt 2 ]; then
+        fail "опция $1 требует значение"
+    fi
+}
+
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --dir)
+            require_value "$@"
             deploy_dir="$2"
             shift 2
             ;;
         --branch)
+            require_value "$@"
             branch="$2"
             shift 2
             ;;
         --remote)
+            require_value "$@"
             remote="$2"
             shift 2
             ;;
         --message)
+            require_value "$@"
             message="$2"
             shift 2
             ;;
@@ -47,32 +58,27 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         -h | --help)
-            sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+            mars_help "$0"
             exit 0
             ;;
         *)
-            echo "Неизвестный аргумент: $1" >&2
-            exit 1
+            fail "неизвестный аргумент: $1"
             ;;
     esac
 done
 
 case "$branch" in
     main | master)
-        echo "deploy-storybook-pages: отказываюсь публиковать в $branch." >&2
-        exit 1
+        fail "отказываюсь публиковать в $branch"
         ;;
 esac
 
 if [ ! -d "$deploy_dir" ]; then
-    echo "deploy-storybook-pages: каталог сборки не найден: $deploy_dir" >&2
-    echo "Сначала: cd src/MARS.ClientUi && STORYBOOK_BASE=/MARS/ yarn build-storybook" >&2
-    exit 1
+    fail "каталог сборки не найден: $deploy_dir. Сначала: cd src/MARS.ClientUi && STORYBOOK_BASE=/MARS/ yarn build-storybook"
 fi
 
 if [ ! -f "$deploy_dir/index.html" ] || [ ! -f "$deploy_dir/iframe.html" ]; then
-    echo "deploy-storybook-pages: $deploy_dir не похож на сборку Storybook (нет index.html/iframe.html)." >&2
-    exit 1
+    fail "$deploy_dir не похож на сборку Storybook (нет index.html/iframe.html)"
 fi
 
 token="${GITHUB_TOKEN:-${GH_PAGES_TOKEN:-}}"
@@ -82,13 +88,12 @@ if [ -z "$remote" ]; then
     if [ -n "$repository" ]; then
         remote="https://github.com/$repository.git"
     else
-        remote="$(git -C "$MARS_ROOT" remote get-url origin 2>/dev/null || true)"
+        remote="$(git remote get-url origin 2>/dev/null || true)"
     fi
 fi
 
 if [ -z "$remote" ]; then
-    echo "deploy-storybook-pages: не удалось определить remote (--remote, GITHUB_REPOSITORY или origin)." >&2
-    exit 1
+    fail "не удалось определить remote (--remote, GITHUB_REPOSITORY или origin)"
 fi
 
 if [ -n "$token" ]; then
@@ -105,8 +110,6 @@ if [ -n "$token" ]; then
     esac
 fi
 
-touch "$deploy_dir/.nojekyll"
-
 if [ "$dry_run" = true ]; then
     echo "deploy-storybook-pages: dry-run"
     echo "  каталог: $deploy_dir"
@@ -114,6 +117,12 @@ if [ "$dry_run" = true ]; then
     echo "  remote:  $(printf '%s' "$remote" | sed -E 's#(x-access-token:)[^@]+@#\1***@#')"
     exit 0
 fi
+
+touch "$deploy_dir/.nojekyll"
+
+# Ветка публикации — один коммит: прежняя история не нужна, а переиспользование
+# `.git` после повторной сборки росло бы историей артефактов.
+rm -rf "$deploy_dir/.git"
 
 git -C "$deploy_dir" init -q
 git -C "$deploy_dir" checkout -q -B "$branch"

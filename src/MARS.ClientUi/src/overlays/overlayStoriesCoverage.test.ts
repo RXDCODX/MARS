@@ -71,14 +71,19 @@ describe("покрытие оверлеев историями", () => {
   });
 
   it("у каждого оверлея есть своя история с тегом overlay", () => {
-    const missing = overlayDirectories().filter(name => {
-      const storyName = STORY_NAME_OVERRIDES.get(name) ?? name;
-      const expectedFile = `${storyName}.stories.tsx`;
+    const missing = overlayDirectories()
+      .map(name => {
+        const storyName = STORY_NAME_OVERRIDES.get(name) ?? name;
+        const expectedFile = `${storyName}.stories.tsx`;
+        const found = collectStoryFiles(join(overlaysDirectory, name))
+          .filter(filePath => basename(filePath) === expectedFile)
+          .some(hasOverlayTag);
 
-      return !collectStoryFiles(join(overlaysDirectory, name))
-        .filter(filePath => basename(filePath) === expectedFile)
-        .some(hasOverlayTag);
-    });
+        return found
+          ? null
+          : `${name} (ожидался ${expectedFile} с тегом overlay)`;
+      })
+      .filter((value): value is string => value !== null);
 
     expect(missing).toEqual([]);
   });

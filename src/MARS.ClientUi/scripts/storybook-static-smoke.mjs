@@ -9,9 +9,10 @@ import { chromium } from "playwright";
  *
  * Проверяет то, чего не видят тесты историй: сборка отдаётся под base `/MARS/`,
  * ассеты и MSW-воркер резолвятся, история открывается, кнопка активации
- * работает, а статичное изображение действительно загружается.
+ * работает, статичные изображение и видео действительно загружаются.
  *
- * Аргументы: <dir> <base> <port>, по умолчанию `storybook-static /MARS/ 4173`.
+ * Аргументы: <dir> <base> <port>, по умолчанию `storybook-static`, затем
+ * `STORYBOOK_BASE` или `/MARS/`, затем `4173`.
  */
 
 const rootDirectory = resolve(process.argv[2] ?? "storybook-static");
@@ -110,12 +111,7 @@ async function serveFile(request, response) {
  * Настоящие ошибки скриптов и разметки приходят через `pageerror` и не
  * фильтруются; сломанные картинки ловит проверка загрузки ниже.
  */
-const IGNORED_CONSOLE_ERRORS = [
-  /favicon\.ico/i,
-  /\.map(\?|$)/i,
-  /sourcemap/i,
-  /Failed to load resource.*\b404\b/i,
-];
+const IGNORED_CONSOLE_ERRORS = [/favicon\.ico/i, /\.map(\?|$)/i, /sourcemap/i];
 
 function isIgnorableConsoleError(text) {
   return IGNORED_CONSOLE_ERRORS.some(pattern => pattern.test(text));
@@ -195,9 +191,31 @@ async function main() {
       { timeout: 15_000 }
     );
 
+    // Следующий вариант RandomMem — видео. В статике проверяется и оно:
+    // headless Chromium без нужного кодека не дойдёт до HAVE_CURRENT_DATA.
+    await page.click('[data-testid="story-next"]');
+
+    await page.waitForFunction(
+      () => {
+        const video = document.querySelector("video");
+
+        return (
+          video !== null &&
+          video.readyState >= 2 &&
+          video.videoWidth > 0 &&
+          video.videoHeight > 0
+        );
+      },
+      { timeout: 20_000 }
+    );
+
     if (consoleErrors.length > 0) {
       failures.push(`Ошибки в консоли:\n${consoleErrors.join("\n")}`);
     }
+  } catch (error) {
+    // Проверки ниже по потоку бросают исключения; уже накопленные failures
+    // должны быть напечатаны, иначе причина теряется.
+    failures.push(String(error));
   } finally {
     if (browser !== undefined) {
       await browser.close().catch(() => undefined);

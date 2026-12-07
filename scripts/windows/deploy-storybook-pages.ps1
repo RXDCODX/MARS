@@ -27,10 +27,9 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-$scriptDirectory = $PSScriptRoot
-$marsRoot = Resolve-Path (Join-Path $scriptDirectory "..\..")
+. (Join-Path $PSScriptRoot "common.ps1")
 
-. (Join-Path $scriptDirectory "common.ps1")
+$marsRoot = $script:MarsRoot
 
 if ([string]::IsNullOrWhiteSpace($Dir)) {
     $Dir = Join-Path $marsRoot "src\MARS.ClientUi\storybook-static"
@@ -84,8 +83,6 @@ if (-not [string]::IsNullOrWhiteSpace($token)) {
     }
 }
 
-New-Item -ItemType File -Path (Join-Path $Dir ".nojekyll") -Force | Out-Null
-
 if ($DryRun) {
     $masked = $Remote -replace "x-access-token:[^@]+@", "x-access-token:***@"
     Write-Host "deploy-storybook-pages: dry-run"
@@ -95,6 +92,15 @@ if ($DryRun) {
     return
 }
 
+New-Item -ItemType File -Path (Join-Path $Dir ".nojekyll") -Force | Out-Null
+
+# Ветка публикации — один коммит: прежняя история не нужна, а переиспользование
+# `.git` после повторной сборки росло бы историей артефактов.
+$gitDirectory = Join-Path $Dir ".git"
+if (Test-Path -LiteralPath $gitDirectory) {
+    Remove-Item -LiteralPath $gitDirectory -Recurse -Force
+}
+
 & git -C $Dir init -q
 if ($LASTEXITCODE -ne 0) { throw "git init failed" }
 
@@ -102,15 +108,21 @@ if ($LASTEXITCODE -ne 0) { throw "git init failed" }
 if ($LASTEXITCODE -ne 0) { throw "git checkout failed" }
 
 & git -C $Dir config user.name "github-actions[bot]"
+if ($LASTEXITCODE -ne 0) { throw "git config user.name failed" }
+
 & git -C $Dir config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+if ($LASTEXITCODE -ne 0) { throw "git config user.email failed" }
+
 & git -C $Dir add -A
 if ($LASTEXITCODE -ne 0) { throw "git add failed" }
 
 & git -C $Dir diff --cached --quiet
-if ($LASTEXITCODE -eq 0) {
+$diffExit = $LASTEXITCODE
+if ($diffExit -eq 0) {
     Write-Host "deploy-storybook-pages: изменений нет, публикация не нужна."
     return
 }
+if ($diffExit -ne 1) { throw "git diff --cached завершился с кодом $diffExit" }
 
 & git -C $Dir commit -qm $Message
 if ($LASTEXITCODE -ne 0) { throw "git commit failed" }

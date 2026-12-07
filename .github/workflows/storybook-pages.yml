@@ -74,7 +74,8 @@ jobs:
       - name: Опубликовать в gh-pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_MESSAGE: "docs: publish Storybook for ${{ github.ref_name }}"
         run: >-
           bash scripts/unix/deploy-storybook-pages.sh
           --dir src/MARS.ClientUi/storybook-static
-          --message "docs: publish Storybook for ${{ github.ref_name }}"
+          --message "$COMMIT_MESSAGE"

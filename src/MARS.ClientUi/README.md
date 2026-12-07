@@ -105,9 +105,12 @@ yarn test
 SKIP_STORYBOOK_VITEST=1 yarn test
 # Smoke собранного Storybook под base /MARS/ (ассеты, MSW, кнопка активации)
 STORYBOOK_BASE=/MARS/ yarn build-storybook
-yarn test:storybook-static
-# То же в PowerShell
-$env:STORYBOOK_BASE="/MARS/"; yarn build-storybook
+STORYBOOK_BASE=/MARS/ yarn test:storybook-static
+```
+
+```powershell
+$env:STORYBOOK_BASE = "/MARS/"
+yarn build-storybook
 yarn test:storybook-static
 ```
 

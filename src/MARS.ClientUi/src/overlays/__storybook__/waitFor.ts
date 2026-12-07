@@ -85,7 +85,9 @@ async function waitForElement<T extends Element>(
       },
       { timeout }
     )) as T;
-  } catch {
-    throw new Error(`${label}: ${selector} не готов за ${timeout} мс`);
+  } catch (error) {
+    throw new Error(`${label}: ${selector} не готов за ${timeout} мс`, {
+      cause: error,
+    });
   }
 }

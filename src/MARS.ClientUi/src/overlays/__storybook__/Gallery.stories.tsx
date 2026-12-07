@@ -460,6 +460,7 @@ function GalleryPage() {
               <button
                 type="button"
                 data-testid="gallery-activate"
+                data-gallery-id={entry.id}
                 aria-label={`Активировать: ${entry.title}`}
                 disabled={entry.node === undefined}
                 onClick={() => setSelected(entry.id)}
@@ -471,7 +472,7 @@ function GalleryPage() {
                 href={`${import.meta.env.BASE_URL}?path=/story/${storyId(
                   entry.storyTitle
                 )}--${entry.storySuffix ?? "default"}`}
-                aria-label={`Открыть историю: ${entry.title}`}
+                aria-label={`Story: ${entry.title}`}
                 target="_top"
                 style={{
                   ...galleryButton(true),
@@ -557,15 +558,16 @@ export const Gallery: StoryObj = {
 
     expect(activateButtons.length).toBeGreaterThan(0);
 
-    // Первая карточка с активацией (ADHD) монтирует оверлей поверх галереи
-    // через тот же OverlayStoryStage, что и обычные истории.
-    const firstEnabled = Array.from(activateButtons).find(
-      button => !(button as HTMLButtonElement).disabled
-    );
+    // Конкретная карточка, а не «первая включённая»: иначе перестановка
+    // entries сломает ожидание ADHD-таймера невнятным таймаутом.
+    const adhdCard = canvasElement.querySelector(
+      '[data-gallery-id="adhd"]'
+    ) as HTMLButtonElement | null;
 
-    expect(firstEnabled).toBeDefined();
+    expect(adhdCard).not.toBeNull();
+    expect(adhdCard!.disabled).toBe(false);
 
-    await userEvent.click(firstEnabled as HTMLElement);
+    await userEvent.click(adhdCard!);
 
     // Сцена появляется сразу, а содержимое — после события истории. Проверяем
     // оба шага: и активацию из галереи, и кнопку внутри сцены.
