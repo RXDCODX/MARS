@@ -15,6 +15,7 @@ import { defaultApiConfig } from "@/shared/api/api-config";
 import { RootState } from "@/shared/api/http-clients/RootState";
 import type { SpotifyAuthStatusResult } from "@/shared/api/types/data-contracts";
 import type { OperationResult } from "@/shared/types/OperationResult";
+import { assetUrl } from "@/shared/utils/publicAsset";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import { usePlayerStore } from "../../stores/usePlayerStore";
@@ -37,8 +38,8 @@ const SOUND_REQUEST_PROVIDER_KEY = "SoundRequestProvider";
 const PROVIDER_YOUTUBE = "YouTube";
 const PROVIDER_SPOTIFY = "Spotify";
 const PROVIDER_ICONS = {
-  [PROVIDER_YOUTUBE]: "/icons/providers/youtube.svg",
-  [PROVIDER_SPOTIFY]: "/icons/providers/spotify.svg",
+  [PROVIDER_YOUTUBE]: assetUrl("icons/providers/youtube.svg"),
+  [PROVIDER_SPOTIFY]: assetUrl("icons/providers/spotify.svg"),
 } as const;
 
 type ProviderName = typeof PROVIDER_YOUTUBE | typeof PROVIDER_SPOTIFY;

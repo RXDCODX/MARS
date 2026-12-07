@@ -119,7 +119,7 @@ export default function ChatVertical({
       )}
       <div className={styles.chatContainer} data-testid="obs-chat-vertical">
         <AnimatePresence initial={false} mode="popLayout">
-          {internalMessages.map((message: ChatMessageWithPending) => (
+          {messages.map((message: ChatMessageWithPending) => (
             <motion.div
               key={message.id}
               layout="position"
@@ -134,9 +134,7 @@ export default function ChatVertical({
                   ease: "easeOut",
                   duration: MOTION.ENTRY.DURATION_MS / 1000,
                   delay:
-                    message === internalMessages[0]
-                      ? MOTION.ENTRY.DELAY_MS / 1000
-                      : 0,
+                    message === messages[0] ? MOTION.ENTRY.DELAY_MS / 1000 : 0,
                 },
                 opacity: {
                   duration: MOTION.OPACITY_DURATION_MS / 1000,

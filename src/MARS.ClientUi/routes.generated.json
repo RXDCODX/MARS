@@ -191,21 +191,6 @@
       "name": "AFK экран"
     },
     {
-      "path": "/avatarka",
-      "type": "obs",
-      "name": "PNG Tuber"
-    },
-    {
-      "path": "/avatarka-fire",
-      "type": "obs",
-      "name": "Аватарка с огнем"
-    },
-    {
-      "path": "/avatarka-fire-svg",
-      "type": "obs",
-      "name": "Аватарка с огнем (SVG)"
-    },
-    {
       "path": "/matrix",
       "type": "obs",
       "name": "Matrix Screen"

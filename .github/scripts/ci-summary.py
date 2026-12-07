@@ -254,6 +254,7 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "Backend test matrix": args.tests_result,
         "Mutation testing": args.mutation_result,
         "Frontend tests": args.frontend_result,
+        "Storybook": args.storybook_result,
         "E2E": args.e2e_result,
         "Coverage gate": args.coverage_result,
     }
@@ -370,6 +371,7 @@ def main() -> int:
     parser.add_argument("--tests-result", default="unknown")
     parser.add_argument("--mutation-result", default="unknown")
     parser.add_argument("--frontend-result", default="unknown")
+    parser.add_argument("--storybook-result", default="unknown")
     parser.add_argument("--e2e-result", default="unknown")
     parser.add_argument("--coverage-result", default="unknown")
     parser.add_argument("--commit", default="unknown")

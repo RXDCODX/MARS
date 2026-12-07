@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fireEvent } from "@storybook/testing-library";
+import { fireEvent } from "storybook/test";
 import { expect } from "storybook/test";
 
 import ChatHorizontal from "./ChatHorizontal";
@@ -17,7 +17,7 @@ const meta: Meta<typeof ChatHorizontal> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
   decorators: [
     Story => (
       <div

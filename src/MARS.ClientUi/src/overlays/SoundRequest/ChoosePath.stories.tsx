@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { MemoryRouter } from "react-router-dom";
 import { expect } from "storybook/test";
 
 import { ChoosePath } from "./ChoosePath";
@@ -14,21 +15,23 @@ const meta: Meta<typeof ChoosePath> = {
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
   decorators: [
     Story => (
-      <div
-        style={{
-          width: "400px",
-          height: "300px",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          position: "relative",
-          overflow: "hidden",
-          padding: "20px",
-        }}
-      >
-        <Story />
-      </div>
+      <MemoryRouter initialEntries={["/sr"]}>
+        <div
+          style={{
+            width: "400px",
+            height: "300px",
+            background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+            position: "relative",
+            overflow: "hidden",
+            padding: "20px",
+          }}
+        >
+          <Story />
+        </div>
+      </MemoryRouter>
     ),
   ],
 };

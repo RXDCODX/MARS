@@ -1,8 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
+import { useScoreboardStore } from "./AdminPanel";
 import Scoreboard from "./Scoreboard";
 
+/**
+ * Табло рисует себя из стора, поэтому каждая стори сначала сбрасывает
+ * состояние, а затем выставляет нужные поля. Соединение с хабом табло в стори
+ * не поднимается до сервера: `useScoreboardHub` пытается, получает отказ и
+ * оставляет значения по умолчанию, что и нужно для визуальной проверки.
+ */
 const meta: Meta<typeof Scoreboard> = {
   title: "Stream Components/Scoreboard",
   component: Scoreboard,
@@ -11,11 +18,11 @@ const meta: Meta<typeof Scoreboard> = {
     docs: {
       description: {
         component:
-          "Компонент скорборда для отображения информации о матчах в OBS. Поддерживает настройку игроков, счетов, цветов и анимаций.",
+          "Табло для OBS: игроки, счета, флаги, заголовок и режим боя. Состояние читается из стора, значения по умолчанию дают заполненный экран.",
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
   decorators: [
     Story => (
       <div
@@ -31,151 +38,81 @@ const meta: Meta<typeof Scoreboard> = {
       </div>
     ),
   ],
+  beforeEach: () => {
+    useScoreboardStore.getState().reset();
+    useScoreboardStore.setState({ hasReceivedInitialState: true });
+  },
 };
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  args: {},
   play: async ({ canvasElement }) => {
-    // Ждем появления компонента
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
-
-    // Проверяем наличие основных элементов скорборда
-    const centerDiv = canvasElement.querySelector('[class*="centerDiv"]');
-    expect(centerDiv).toBeInTheDocument();
-
-    const leftDiv = canvasElement.querySelector('[class*="leftDiv"]');
-    expect(leftDiv).toBeInTheDocument();
-
-    const rightDiv = canvasElement.querySelector('[class*="rightDiv"]');
-    expect(rightDiv).toBeInTheDocument();
+    expect(
+      canvasElement.querySelector('[data-testid="obs-scoreboard"]')
+    ).not.toBeNull();
+    expect(
+      canvasElement.querySelector('[data-testid="scoreboard-player-1"]')
+    ).not.toBeNull();
+    expect(
+      canvasElement.querySelector('[data-testid="scoreboard-player-2"]')
+    ).not.toBeNull();
+    expect(
+      canvasElement.querySelector('[data-testid="text-player-1-name"]')
+        ?.textContent
+    ).toContain("RXDCODX");
   },
 };
 
 export const TournamentMatch: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Скорборд для турнирного матча с полной информацией об игроках.",
-      },
-    },
-  },
   play: async ({ canvasElement }) => {
+    useScoreboardStore.getState().setMeta({ title: "EVO 2026" });
+
     await new Promise(resolve => setTimeout(resolve, 100));
-    expect(canvasElement).toBeInTheDocument();
 
-    // Проверяем наличие игроков
-    const playerNames = canvasElement.querySelectorAll('[class*="playerName"]');
-    expect(playerNames.length).toBeGreaterThan(0);
-
-    // Проверяем наличие счетов
-    const scores = canvasElement.querySelectorAll("h2");
-    expect(scores.length).toBeGreaterThan(0);
+    expect(
+      canvasElement.querySelector('[data-testid="text-tournament-title"]')
+        ?.textContent
+    ).toContain("EVO 2026");
   },
 };
 
-export const GrandFinals: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Скорборд для гранд-финала с настроенными цветами и анимациями.",
-      },
-    },
-  },
+export const FightMode: Story = {
   play: async ({ canvasElement }) => {
+    useScoreboardStore.getState().setMeta({ fightRule: "FT3" });
+
     await new Promise(resolve => setTimeout(resolve, 100));
-    expect(canvasElement).toBeInTheDocument();
 
-    // Проверяем наличие режима драки
-    const fightModeDiv = canvasElement.querySelector('[class*="fightModeDiv"]');
-    expect(fightModeDiv).toBeInTheDocument();
-  },
-};
-
-export const Hidden: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Скрытый скорборд (не отображается на экране).",
-      },
-    },
-  },
-  play: async ({ canvasElement }) => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-    expect(canvasElement).toBeInTheDocument();
-
-    // В данном случае компонент может быть скрыт через SignalR
-    // Проверяем базовую структуру
-    const container = canvasElement.querySelector(
-      '[class*="scoreboard-container"]'
-    );
-    expect(container).toBeInTheDocument();
+    expect(
+      canvasElement.querySelector('[data-testid="text-fight-mode"]')
+        ?.textContent
+    ).toContain("FT3");
   },
 };
 
 export const WithFlags: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Скорборд с отображением флагов стран игроков.",
-      },
-    },
-  },
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
-    expect(canvasElement).toBeInTheDocument();
 
-    // Проверяем наличие флагов
-    const flags = canvasElement.querySelectorAll('[class*="flag"] img');
-    expect(flags.length).toBeGreaterThan(0);
-  },
-};
-
-export const WinnerLoser: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Скорборд с отмеченными победителем и проигравшим.",
-      },
-    },
-  },
-  play: async ({ canvasElement }) => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-    expect(canvasElement).toBeInTheDocument();
-
-    // Проверяем наличие меток победителя/проигравшего
-    const playerNames = canvasElement.querySelectorAll('[class*="playerName"]');
-    expect(playerNames.length).toBeGreaterThan(0);
-  },
-};
-
-export const CustomColors: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Скорборд с кастомными цветами и неоновыми эффектами.",
-      },
-    },
-  },
-  play: async ({ canvasElement }) => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-    expect(canvasElement).toBeInTheDocument();
-
-    // Проверяем наличие элементов с кастомными стилями
-    const styledElements = canvasElement.querySelectorAll(
-      '[style*="box-shadow"]'
+    const flag = canvasElement.querySelector(
+      '[data-testid="img-player-1-flag"]'
     );
-    expect(styledElements.length).toBeGreaterThan(0);
+
+    expect(flag?.getAttribute("src")).toContain("flags/ru.svg");
+  },
+};
+
+export const Hidden: Story = {
+  play: async ({ canvasElement }) => {
+    useScoreboardStore.getState().setVisibility(false);
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    expect(
+      canvasElement.querySelector('[data-testid="obs-scoreboard"]')
+    ).toBeNull();
   },
 };

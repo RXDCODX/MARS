@@ -390,6 +390,7 @@ jobs:
       - tests
       - mutation
       - frontend
+      - storybook
       - e2e
       - coverage
     if: always()
@@ -437,6 +438,7 @@ jobs:
           TESTS_RESULT: ${{ needs.tests.result }}
           MUTATION_RESULT: ${{ needs.mutation.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          STORYBOOK_RESULT: ${{ needs.storybook.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
           COVERAGE_RESULT: ${{ needs.coverage.result }}
         run: |
@@ -451,6 +453,7 @@ jobs:
             --tests-result "$TESTS_RESULT" \
             --mutation-result "$MUTATION_RESULT" \
             --frontend-result "$FRONTEND_RESULT" \
+            --storybook-result "$STORYBOOK_RESULT" \
             --e2e-result "$E2E_RESULT" \
             --coverage-result "$COVERAGE_RESULT" \
             --commit "$GITHUB_SHA" \
@@ -633,6 +636,52 @@ jobs:
           path: src/MARS.ClientUi/dist
           if-no-files-found: error
           retention-days: 1
+
+  storybook:
+    name: tests / Storybook
+    # Playwright 1.58.2 не поддерживает ubuntu26.04, на который сейчас
+    # указывает ubuntu-latest: установка Chromium падает на «Playwright does not
+    # support chromium on ubuntu26.04-x64». Для этой задачи пинним 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      # Браузерный проект vitest поднимает Playwright, поэтому Chromium
+      # ставится явно: без него сборка стори проходит, а тесты падают на
+      # запуске браузера.
+      - name: Установить Chromium для Playwright
+        working-directory: src/MARS.ClientUi
+        run: npx playwright install --with-deps chromium
+
+      - name: Сборка Storybook
+        working-directory: src/MARS.ClientUi
+        run: yarn build-storybook
+
+      - name: Тесты Storybook
+        working-directory: src/MARS.ClientUi
+        run: npx vitest run --project storybook
 
   e2e:
     name: tests / e2e
