@@ -86,6 +86,10 @@ jobs:
     timeout-minutes: 90
     env:
       COMPOSE_FILE: 'docker-compose.e2e.yml'
+      # Сборка двадцати сервисов в параллель на 4-ядерном раннере упирается в
+      # память, и агент GitHub теряет связь с сервером. Ограничение держит пик
+      # потребления ниже, платя несколькими минутами сборки.
+      COMPOSE_PARALLEL_LIMIT: '4'
       POSTGRES_PASSWORD: mars
       RABBITMQ_PASSWORD: mars
       RABBITMQ_USER: mars
