@@ -167,6 +167,7 @@
          на Linux-SDK сборка падает с NETSDK1073, и роняется весь CI build.
          Для работы с микрофоном/микшером WinForms не нужен, поэтому берём
          только WASAPI-пакет (его актив — портативный net9.0). -->
+    <PackageVersion Include="NAudio.Core" Version="3.0.1" />
     <PackageVersion Include="NAudio.Wasapi" Version="3.0.1" />
   </ItemGroup>
   <ItemGroup Label="Git">

@@ -1,54 +1,99 @@
-using System.Runtime.Versioning;
-using System.Speech.AudioFormat;
-using System.Speech.Synthesis;
+using System.Threading.Channels;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using DSharpPlus.VoiceNext;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Shared.Kernel.Observability;
+using Microsoft.Extensions.Options;
+using DiscordConfiguration = MARS.Discord.Application.Configuration.DiscordConfiguration;
 
 namespace MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
 
-[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+/// <summary>
+/// Пересылает озвученный TTS звук в голосовой канал Discord.
+/// </summary>
+/// <remarks>
+/// Бот заходит в канал и говорит только пока в нём находится заданный
+/// пользователь: иначе он наполнял бы гилдию речью в пустоту. Готовый PCM
+/// приходит из TTS через gRPC, ставится в очередь и проигрывается
+/// последовательно, чтобы фразы не перекрывали друг друга.
+/// </remarks>
 public class DiscordTtsVoiceRelayService(
     IDiscordGatewayService gatewayService,
+    IOptions<DiscordConfiguration> configuration,
+    IBusinessActivityLogger activityLogger,
     ILogger<DiscordTtsVoiceRelayService> logger
 ) : IDiscordTtsVoiceRelayService, IHostedService
 {
-    private const ulong TargetDiscordUserId = 260383142903414785;
-    private const ulong TargetDiscordVoiceChannelId = 1406679380369080481;
-    private static readonly TimeSpan GuildCachePollInterval = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan RoutingRefreshInterval = TimeSpan.FromSeconds(5);
+    /// <summary>Частота, которую ожидает VoiceNext.</summary>
+    public const int PcmSampleRate = 48000;
 
-    private readonly SemaphoreSlim _playbackLock = new(1, 1);
+    /// <summary>Число каналов, которое ожидает VoiceNext.</summary>
+    public const int PcmChannels = 2;
+
+    /// <summary>
+    /// Аварийный потолок очереди. Обычно очередь не ограничена, но синтез идёт
+    /// быстрее реального времени, и зависшее воспроизведение не должно съесть
+    /// всю память процесса.
+    /// </summary>
+    public const long MaxQueuedBytes = 1024L * 1024 * 1024;
+
+    private static readonly TimeSpan RoutingRefreshInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PlaybackStartTimeout = TimeSpan.FromSeconds(2);
+
+    private readonly DiscordConfiguration _configuration = configuration.Value;
     private readonly SemaphoreSlim _stateLock = new(1, 1);
+    private readonly SemaphoreSlim _connectionLock = new(1, 1);
+    private readonly Lock _queueLock = new();
+    private readonly Channel<PcmChunk> _queue = Channel.CreateUnbounded<PcmChunk>(
+        new UnboundedChannelOptions { SingleReader = false, SingleWriter = false }
+    );
+    private readonly CancellationTokenSource _lifetime = new();
 
     private VoiceNextConnection? _voiceConnection;
-    private CancellationTokenSource? _monitorCancellationSource;
+    private CancellationTokenSource? _monitorCancellation;
     private Task? _monitorTask;
+    private Task? _playbackTask;
+    private CancellationTokenSource? _playbackCancellation;
+    private Task _currentPlaybackTask = Task.CompletedTask;
+    private long _queuedBytes;
+    private volatile bool _isVoiceRoutingEnabled;
 
-    public bool IsVoiceRoutingEnabled { get; private set; }
+    public bool IsVoiceRoutingEnabled => _isVoiceRoutingEnabled;
+
+    internal VoiceNextConnection? VoiceConnection => _voiceConnection;
+
+    internal Task CurrentPlaybackTask => _currentPlaybackTask;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        if (
+            _configuration.TtsRelayTargetUserId == 0
+            || _configuration.TtsRelayTargetVoiceChannelId == 0
+        )
+        {
+            logger.LogWarning(
+                "Discord TTS relay не настроен: задайте TtsRelayTargetUserId и TtsRelayTargetVoiceChannelId"
+            );
+        }
+
         gatewayService.RegisterVoiceStateUpdatedHandler(HandleVoiceStateUpdatedAsync);
-        _monitorCancellationSource = CancellationTokenSource.CreateLinkedTokenSource(
+        _playbackTask = PlaybackLoopAsync(_lifetime.Token);
+        _monitorCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            _lifetime.Token,
             cancellationToken
         );
-        _monitorTask = MonitorRoutingStateAsync(_monitorCancellationSource.Token);
+        _monitorTask = MonitorRoutingStateAsync(_monitorCancellation.Token);
+
         await RefreshRoutingStateAsync(cancellationToken);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        // Проверка обязательна: `await _monitorCancellationSource?.CancelAsync()!`
-        // разыменовывает null, когда сервис остановили до старта (например, хост
-        // не успел подняться), и остановка падала вместо тихого выхода.
-        if (_monitorCancellationSource is not null)
-        {
-            await _monitorCancellationSource.CancelAsync();
-        }
+        await _lifetime.CancelAsync();
+        _queue.Writer.TryComplete();
 
         if (_monitorTask is not null)
         {
@@ -63,10 +108,31 @@ public class DiscordTtsVoiceRelayService(
             }
         }
 
+        if (_playbackTask is not null)
+        {
+            try
+            {
+                await _playbackTask.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            }
+            catch (OperationCanceledException) { }
+            catch (TimeoutException)
+            {
+                logger.LogWarning(
+                    "Очередь воспроизведения Discord TTS не завершилась за 10 секунд"
+                );
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Ошибка остановки воспроизведения Discord TTS");
+            }
+        }
+
         await _stateLock.WaitAsync(cancellationToken);
         try
         {
-            IsVoiceRoutingEnabled = false;
+            SetRouting(false);
+            StopCurrentPlayback();
+            ClearQueue();
             DisconnectVoiceIfConnected();
         }
         finally
@@ -75,49 +141,233 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
-    public async Task PlaySpeechAsync(
-        string voiceName,
+    public Task HandleRelayedAudioAsync(
+        byte[] pcmAudio,
+        int sampleRate,
+        int channels,
         string text,
-        string? additionalText = null,
         CancellationToken cancellationToken = default
     )
     {
-        if (!OperatingSystem.IsWindows())
+        if (pcmAudio is null || pcmAudio.Length == 0)
         {
-            return;
+            return Task.CompletedTask;
+        }
+
+        if (sampleRate != PcmSampleRate || channels != PcmChannels)
+        {
+            throw new ArgumentException(
+                $"Ожидается PCM {PcmSampleRate} Hz stereo, получено {sampleRate} Hz / {channels} канал(ов)."
+            );
         }
 
         if (!IsVoiceRoutingEnabled)
         {
+            logger.LogDebug("Discord TTS relay: аудио отброшено, маршрутизация выключена");
+            return Task.CompletedTask;
+        }
+
+        Enqueue(new PcmChunk(pcmAudio, text));
+
+        return Task.CompletedTask;
+    }
+
+    internal virtual async Task PlayRelayedAudioCoreAsync(
+        byte[] pcmAudio,
+        int sampleRate,
+        int channels,
+        string text,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (pcmAudio.Length == 0)
+        {
             return;
         }
 
-        await _playbackLock.WaitAsync(cancellationToken);
+        if (sampleRate != PcmSampleRate || channels != PcmChannels)
+        {
+            throw new ArgumentException(
+                $"Ожидается PCM {PcmSampleRate} Hz stereo, получено {sampleRate} Hz / {channels} канал(ов)."
+            );
+        }
+
+        var connection = await EnsureVoiceConnectionAsync(cancellationToken);
+        if (connection is null)
+        {
+            throw new InvalidOperationException("Нет подключения к голосовому каналу Discord.");
+        }
+
         try
         {
-            var connection = await EnsureVoiceConnectionAsync(cancellationToken);
-            if (connection is not null)
+            var transmitSink = connection.GetTransmitSink();
+            await connection.SendSpeakingAsync(true);
+            await transmitSink.WriteAsync(pcmAudio, cancellationToken);
+            await transmitSink.FlushAsync(cancellationToken);
+            await WaitForPlaybackStartAsync(connection, cancellationToken);
+            await connection.WaitForPlaybackFinishAsync().WaitAsync(cancellationToken);
+            await connection.SendSpeakingAsync(false);
+        }
+        catch
+        {
+            ResetVoiceConnection();
+            throw;
+        }
+    }
+
+    internal async Task RefreshRoutingStateAsync(CancellationToken cancellationToken = default)
+    {
+        await _stateLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (IsTargetUserInTargetChannel())
             {
-                var pcm = SynthesizeToPcm(voiceName, text, additionalText);
-                if (pcm.Length > 0)
+                var connection = await EnsureVoiceConnectionAsync(cancellationToken);
+                SetRouting(connection is not null);
+
+                if (connection is null)
                 {
-                    var transmitSink = connection.GetTransmitSink(20);
-                    await connection.SendSpeakingAsync(true);
-                    await transmitSink.WriteAsync(pcm, 0, pcm.Length, cancellationToken);
-                    await transmitSink.FlushAsync(cancellationToken);
-                    await connection.WaitForPlaybackFinishAsync();
-                    await connection.SendSpeakingAsync(false);
+                    StopCurrentPlayback();
+                    ClearQueue();
                 }
             }
+            else
+            {
+                SetRouting(false);
+                StopCurrentPlayback();
+                ClearQueue();
+                DisconnectVoiceIfConnected();
+            }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Ошибка отправки TTS в Discord voice");
+            logger.LogError(ex, "Ошибка обновления состояния Discord TTS routing");
+            SetRouting(false);
+            StopCurrentPlayback();
+            ClearQueue();
+            DisconnectVoiceIfConnected();
         }
         finally
         {
-            _playbackLock.Release();
+            _stateLock.Release();
         }
+    }
+
+    internal async Task<VoiceNextConnection?> EnsureVoiceConnectionAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = _voiceConnection;
+        if (result is not null)
+        {
+            return result;
+        }
+
+        await _connectionLock.WaitAsync(cancellationToken);
+        try
+        {
+            result = _voiceConnection;
+            if (result is null)
+            {
+                var client = gatewayService.Client;
+                var channel = client is null ? null : FindTargetVoiceChannel(client);
+
+                if (channel is not null)
+                {
+                    try
+                    {
+                        result = await channel.ConnectAsync();
+                        _voiceConnection = result;
+                        logger.LogInformation(
+                            "Discord бот подключился к voice каналу {ChannelId}",
+                            _configuration.TtsRelayTargetVoiceChannelId
+                        );
+                        activityLogger.Log(
+                            new BusinessActivity
+                            {
+                                Category = "discord-tts-relay",
+                                Action = "voice-connected",
+                                Outcome = BusinessActivityOutcome.Succeeded,
+                                ActorType = "service",
+                                ActorDisplayName = "MARS.Discord",
+                                Platform = "Discord",
+                                SubjectType = "voice-channel",
+                                SubjectId = _configuration.TtsRelayTargetVoiceChannelId.ToString(),
+                                Summary = "бот подключился к голосовому каналу",
+                            }
+                        );
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(
+                            ex,
+                            "Ошибка подключения к голосовому каналу Discord {ChannelId}",
+                            _configuration.TtsRelayTargetVoiceChannelId
+                        );
+                        activityLogger.Log(
+                            new BusinessActivity
+                            {
+                                Category = "discord-tts-relay",
+                                Action = "voice-connected",
+                                Outcome = BusinessActivityOutcome.Failed,
+                                ActorType = "service",
+                                ActorDisplayName = "MARS.Discord",
+                                Platform = "Discord",
+                                SubjectType = "voice-channel",
+                                SubjectId = _configuration.TtsRelayTargetVoiceChannelId.ToString(),
+                                Summary = "не удалось подключиться к голосовому каналу",
+                            },
+                            ex
+                        );
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _connectionLock.Release();
+        }
+
+        return result;
+    }
+
+    internal DiscordChannel? FindTargetVoiceChannel(DiscordClient client)
+    {
+        DiscordChannel? result = null;
+
+        if (_configuration.TtsRelayTargetVoiceChannelId != 0)
+        {
+            foreach (var guild in client.Guilds.Values)
+            {
+                if (
+                    guild.Channels.TryGetValue(
+                        _configuration.TtsRelayTargetVoiceChannelId,
+                        out var channel
+                    )
+                )
+                {
+                    result = channel;
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private bool IsTargetUserInTargetChannel()
+    {
+        var client = gatewayService.Client;
+        if (client is null || _configuration.TtsRelayTargetUserId == 0)
+        {
+            return false;
+        }
+
+        var channel = FindTargetVoiceChannel(client);
+
+        return channel is not null
+            && channel.Users.Any(user => user.Id == _configuration.TtsRelayTargetUserId);
     }
 
     private async Task MonitorRoutingStateAsync(CancellationToken cancellationToken)
@@ -135,219 +385,208 @@ public class DiscordTtsVoiceRelayService(
         VoiceStateUpdatedEventArgs args
     )
     {
-        if (args.UserId == TargetDiscordUserId)
+        if (
+            _configuration.TtsRelayTargetUserId != 0
+            && args.UserId == _configuration.TtsRelayTargetUserId
+        )
         {
             await RefreshRoutingStateAsync();
         }
     }
 
-    private async Task RefreshRoutingStateAsync(CancellationToken cancellationToken = default)
+    private async Task PlaybackLoopAsync(CancellationToken cancellationToken)
     {
-        await _stateLock.WaitAsync(cancellationToken);
         try
         {
-            var shouldEnable = await IsTargetUserInTargetChannelAsync(cancellationToken);
+            await foreach (var chunk in _queue.Reader.ReadAllAsync(cancellationToken))
+            {
+                using var playbackCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken
+                );
+                _playbackCancellation = playbackCancellation;
+                _currentPlaybackTask = PlayChunkAsync(chunk, playbackCancellation.Token);
 
-            if (shouldEnable)
-            {
-                IsVoiceRoutingEnabled = true;
-                await EnsureVoiceConnectionAsync(cancellationToken);
+                try
+                {
+                    await _currentPlaybackTask;
+                }
+                finally
+                {
+                    _playbackCancellation = null;
+                    CompleteChunk(chunk);
+                }
             }
-            else
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Очередь воспроизведения Discord TTS остановилась с ошибкой");
+        }
+    }
+
+    private async Task PlayChunkAsync(PcmChunk chunk, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!IsVoiceRoutingEnabled)
             {
-                IsVoiceRoutingEnabled = false;
-                DisconnectVoiceIfConnected();
+                return;
             }
+
+            await PlayRelayedAudioCoreAsync(
+                chunk.Pcm,
+                PcmSampleRate,
+                PcmChannels,
+                chunk.Text,
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Ошибка воспроизведения TTS в Discord voice");
+            activityLogger.Log(
+                new BusinessActivity
+                {
+                    Category = "discord-tts-relay",
+                    Action = "playback-failed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Discord",
+                    Platform = "Discord",
+                    SubjectType = "voice-channel",
+                    SubjectId = _configuration.TtsRelayTargetVoiceChannelId.ToString(),
+                    Summary = "не удалось воспроизвести фразу TTS в голосовом канале",
+                },
+                ex
+            );
+            ResetVoiceConnection();
+        }
+    }
+
+    private static async Task WaitForPlaybackStartAsync(
+        VoiceNextConnection connection,
+        CancellationToken cancellationToken
+    )
+    {
+        var deadline = DateTime.UtcNow + PlaybackStartTimeout;
+
+        while (!connection.IsPlaying && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10, cancellationToken);
+        }
+    }
+
+    private void Enqueue(PcmChunk chunk)
+    {
+        lock (_queueLock)
+        {
+            if (chunk.Pcm.Length > MaxQueuedBytes)
+            {
+                logger.LogWarning(
+                    "Discord TTS relay: фрагмент {Bytes} байт больше предела очереди {Limit}, отброшен",
+                    chunk.Pcm.Length,
+                    MaxQueuedBytes
+                );
+                return;
+            }
+
+            while (
+                _queuedBytes + chunk.Pcm.Length > MaxQueuedBytes
+                && _queue.Reader.TryRead(out var dropped)
+            )
+            {
+                _queuedBytes -= dropped.Pcm.Length;
+                logger.LogWarning(
+                    "Discord TTS relay: очередь достигла {Limit} байт, старейший фрагмент отброшен",
+                    MaxQueuedBytes
+                );
+            }
+
+            if (!_queue.Writer.TryWrite(chunk))
+            {
+                logger.LogWarning("Discord TTS relay: очередь закрыта, фрагмент отброшен");
+                return;
+            }
+
+            _queuedBytes += chunk.Pcm.Length;
+        }
+    }
+
+    private void CompleteChunk(PcmChunk chunk)
+    {
+        lock (_queueLock)
+        {
+            _queuedBytes = Math.Max(0, _queuedBytes - chunk.Pcm.Length);
+        }
+    }
+
+    private void ClearQueue()
+    {
+        lock (_queueLock)
+        {
+            while (_queue.Reader.TryRead(out var dropped))
+            {
+                _queuedBytes = Math.Max(0, _queuedBytes - dropped.Pcm.Length);
+            }
+        }
+    }
+
+    private void StopCurrentPlayback()
+    {
+        try
+        {
+            _playbackCancellation?.Cancel();
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    internal void SetRouting(bool enabled)
+    {
+        if (_isVoiceRoutingEnabled == enabled)
+        {
+            return;
+        }
+
+        _isVoiceRoutingEnabled = enabled;
+
+        activityLogger.Log(
+            new BusinessActivity
+            {
+                Category = "discord-tts-relay",
+                Action = enabled ? "relay-enabled" : "relay-disabled",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.Discord",
+                Platform = "Discord",
+                SubjectType = "voice-channel",
+                SubjectId = _configuration.TtsRelayTargetVoiceChannelId.ToString(),
+                Summary = enabled
+                    ? "включил релей TTS в голосовой канал"
+                    : "выключил релей TTS в голосовом канале",
+            }
+        );
+    }
+
+    private void ResetVoiceConnection()
+    {
+        var connection = Interlocked.Exchange(ref _voiceConnection, null);
+        if (connection is null)
+        {
+            return;
+        }
+
+        try
+        {
+            connection.Dispose();
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Ошибка обновления состояния Discord TTS routing");
-            IsVoiceRoutingEnabled = false;
-            DisconnectVoiceIfConnected();
-        }
-        finally
-        {
-            _stateLock.Release();
+            logger.LogWarning(ex, "Ошибка отключения от Discord voice канала");
         }
     }
 
-    private async Task<bool> IsTargetUserInTargetChannelAsync(
-        CancellationToken cancellationToken = default
-    )
-    {
-        var result = false;
+    private void DisconnectVoiceIfConnected() => ResetVoiceConnection();
 
-        var client = gatewayService.Client;
-        if (client is not null)
-        {
-            var channel = await WaitForTargetVoiceChannelAsync(client, cancellationToken);
-            if (channel is not null)
-            {
-                result = channel.Users.Any(x => x.Id == TargetDiscordUserId);
-            }
-        }
-
-        return result;
-    }
-
-    private static async Task<DiscordChannel?> WaitForTargetVoiceChannelAsync(
-        DiscordClient client,
-        CancellationToken cancellationToken = default
-    )
-    {
-        DiscordChannel? result = null;
-
-        while (result is null && !cancellationToken.IsCancellationRequested)
-        {
-            result = client
-                .Guilds.Values.Select(guild =>
-                    guild.Channels.GetValueOrDefault(TargetDiscordVoiceChannelId)
-                )
-                .FirstOrDefault(channel => channel is not null);
-
-            if (result is null)
-            {
-                await Task.Delay(GuildCachePollInterval, cancellationToken);
-            }
-        }
-
-        return result;
-    }
-
-    private async Task<VoiceNextConnection?> EnsureVoiceConnectionAsync(
-        CancellationToken cancellationToken = default
-    )
-    {
-        VoiceNextConnection? result = _voiceConnection;
-
-        if (result is null)
-        {
-            var client = gatewayService.Client;
-            if (client is not null)
-            {
-                var channel = await WaitForTargetVoiceChannelAsync(client, cancellationToken);
-                if (channel is not null)
-                {
-                    result = await channel.ConnectAsync();
-                    _voiceConnection = result;
-                    logger.LogInformation(
-                        "Discord бот подключился к voice каналу {ChannelId}",
-                        TargetDiscordVoiceChannelId
-                    );
-                }
-            }
-        }
-
-        return result;
-    }
-
-    private void DisconnectVoiceIfConnected()
-    {
-        if (_voiceConnection is not null)
-        {
-            try
-            {
-                _voiceConnection.Disconnect();
-                _voiceConnection.Dispose();
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Ошибка отключения от Discord voice канала");
-            }
-            finally
-            {
-                _voiceConnection = null;
-            }
-        }
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static byte[] SynthesizeToPcm(string voiceName, string text, string? additionalText)
-    {
-        byte[] result = [];
-
-        if (!string.IsNullOrWhiteSpace(text))
-        {
-            using var speech = new SpeechSynthesizer();
-            using var audioStream = new MemoryStream();
-
-            var formatInfo = new SpeechAudioFormatInfo(
-                48000,
-                AudioBitsPerSample.Sixteen,
-                AudioChannel.Stereo
-            );
-
-            speech.SetOutputToAudioStream(audioStream, formatInfo);
-            if (!string.IsNullOrWhiteSpace(voiceName))
-            {
-                speech.SelectVoice(voiceName);
-            }
-
-            speech.Speak(text);
-            if (!string.IsNullOrWhiteSpace(additionalText))
-            {
-                speech.Speak(additionalText);
-            }
-
-            var bytes = audioStream.ToArray();
-            result = ExtractPcmPayload(bytes);
-        }
-
-        return result;
-    }
-
-    private static byte[] ExtractPcmPayload(byte[] source)
-    {
-        var result = source;
-
-        if (
-            source.Length > 44
-            && source[0] == 'R'
-            && source[1] == 'I'
-            && source[2] == 'F'
-            && source[3] == 'F'
-        )
-        {
-            var dataChunkOffset = FindDataChunkOffset(source);
-            if (dataChunkOffset >= 0)
-            {
-                var dataLength = BitConverter.ToInt32(source, dataChunkOffset + 4);
-                var payloadOffset = dataChunkOffset + 8;
-
-                if (payloadOffset + dataLength <= source.Length && dataLength > 0)
-                {
-                    result = new byte[dataLength];
-                    Buffer.BlockCopy(source, payloadOffset, result, 0, dataLength);
-                }
-            }
-        }
-
-        return result;
-    }
-
-    private static int FindDataChunkOffset(byte[] source)
-    {
-        var result = -1;
-        var offset = 12;
-
-        while (offset + 8 <= source.Length)
-        {
-            var chunkId = BitConverter.ToInt32(source, offset);
-            var chunkSize = BitConverter.ToInt32(source, offset + 4);
-
-            if (chunkId == 0x61746164)
-            {
-                result = offset;
-                break;
-            }
-
-            offset += 8 + chunkSize;
-            if (offset % 2 != 0)
-            {
-                offset++;
-            }
-        }
-
-        return result;
-    }
+    private sealed record PcmChunk(byte[] Pcm, string Text);
 }

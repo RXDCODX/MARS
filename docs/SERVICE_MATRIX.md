@@ -180,7 +180,7 @@
 | `L5` | `DiscordPlayAudioCacheService` | [x] | полностью | `MARS.Discord` | коду |
 | `L6` | `DiscordPlaySelectionSession` | [x] | полностью | `MARS.Discord` | коду |
 | `L7` | `DiscordPreparedAudioFile` | [x] | полностью | `MARS.Discord` | коду |
-| `L8` | `IDiscordTtsVoiceRelayService` / `DiscordTtsVoiceRelayService` | [x] | полностью | `MARS.Discord` | коду |
+| `L8` | `IDiscordTtsVoiceRelayService` / `DiscordTtsVoiceRelayService` | [x] | переработано | `MARS.Discord` + `MARS.TTS` | коду |
 | `M1` | `EnvironmentVariable` (сущность) | [x] | полностью | `MARS.Admin` + `MARS.Shared` | коду |
 | `N1` | `IKeyboardHookService`, `KeyboardHookService`, `NullKeyboardHookService`, `KeyboardHookFactory`, `KeyboardHookServiceCollectionExtensions` | [x] | исключено | — | нет адресата |
 | `N2` | `KeyboardHookController` | [x] | исключено | — | нет адресата |

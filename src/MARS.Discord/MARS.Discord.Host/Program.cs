@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Grpc.AspNetCore.Server;
 using MARS.Discord.Application.Configuration;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.CommandForwarder;
@@ -14,6 +15,7 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Contracts.Discord.Control;
 
 namespace MARS.Discord.Host;
 
@@ -42,6 +44,16 @@ public class Program
         builder.Services.AddSingleton<IYouTubeResolver, YouTubeResolver>();
         builder.Services.AddSingleton<DiscordPlayAudioCacheService>();
         builder.Services.AddSingleton<IDiscordTtsVoiceRelayService, DiscordTtsVoiceRelayService>();
+        builder.Services.AddSingleton<IWavToPcmConverter, WavToPcmConverter>();
+
+        // Озвученная фраза приходит одним сообщением: дефолтных 4 МБ на
+        // длинную фразу не хватает. Лимит точечный, остальные gRPC-сервисы
+        // Discord остаются с обычным пределом.
+        builder.Services.Configure<
+            GrpcServiceOptions<DiscordMessageService.DiscordMessageServiceBase>
+        >(options =>
+            options.MaxReceiveMessageSize = GrpcClientExtensions.DiscordSpeechMaxMessageBytes
+        );
 
         // Сжатие вложений: ffmpeg запускается отдельным сервисом, чтобы
         // логика сжатия проверялась тестами без бинарников на машине.

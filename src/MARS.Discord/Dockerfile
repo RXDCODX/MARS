@@ -1,4 +1,14 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+# VoiceNext грузит нативы по именам libsodium/libopus: в aspnet-образе их нет,
+# без них голосовой канал падает при первом же подключении. Пакеты дают только
+# версионированные soname, поэтому добавляем unversioned-симлинки, которые
+# ожидает dlopen.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsodium23 libopus0 \
+    && ln -sf "$(ldconfig -p | awk '/libsodium\.so/{print $NF; exit}')" /usr/local/lib/libsodium.so \
+    && ln -sf "$(ldconfig -p | awk '/libopus\.so/{print $NF; exit}')" /usr/local/lib/libopus.so \
+    && ldconfig \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 EXPOSE 8080 8081
 
