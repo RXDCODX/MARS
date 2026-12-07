@@ -28,7 +28,7 @@ import styles from "./Message.module.scss";
 const MESSAGE_LIFETIME_MS = import.meta.env.DEV ? 12_000 : 7000;
 
 /** Длительность затухания перед удалением плашки. */
-const FADE_OUT_MS = 700;
+const FADE_OUT_MS = 1000;
 
 const DEFAULT_COLOR = "#ffffff";
 
@@ -100,8 +100,9 @@ export default function Message() {
     current: undefined,
     isShowing: false,
   });
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [leavingId, setLeavingId] = useState<string | null>(null);
   const badges = useTwitchStore(useShallow(state => state.badges));
+  const isLeaving = current !== undefined && leavingId === current.id;
 
   useOverlayEvent("Highlite", payload => {
     const parsed = readHighlitePayload(payload);
@@ -121,13 +122,16 @@ export default function Message() {
   // Показ: таймер до начала затухания. Класс живёт в состоянии, а не в DOM,
   // иначе любой ре-рендер React перезаписал бы `className` и плашка зависла.
   useEffect(() => {
-    setIsLeaving(false);
+    setLeavingId(null);
 
     if (current === undefined) {
       return;
     }
 
-    const timer = setTimeout(() => setIsLeaving(true), MESSAGE_LIFETIME_MS);
+    const timer = setTimeout(
+      () => setLeavingId(current.id),
+      MESSAGE_LIFETIME_MS
+    );
 
     return () => clearTimeout(timer);
   }, [current]);

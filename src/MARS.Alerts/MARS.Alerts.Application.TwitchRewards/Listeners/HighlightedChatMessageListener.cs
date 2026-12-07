@@ -22,9 +22,16 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// <c>TwitchMessagesPublisher</c> из TwitchLib, отдельных подписок не нужно.
 /// </para>
 /// <para>
+/// Фильтр намеренно только <see cref="ChatEventMessageEvent.IsHighlighted"/>,
+/// без проверки VIP/модератора из монолита: признак уже означает, что сообщение
+/// подсвечено (Twitch выставляет его на «Highlight My Message» и ручную
+/// подсветку), а ролевой фильтр отбрасывал бы подсветку обычного зрителя.
+/// </para>
+/// <para>
 /// RickRoll сохранён как в монолите: с вероятностью из конфигурации вместо
-/// бабла уходит обычный алерт. Проверка «а не RickRoll ли это» — на стороне
-/// <see cref="RickRollerService"/>, а отправка Highlite становится колбэком.
+/// подсвеченного сообщения уходит обычный алерт. Проверка «а не RickRoll ли
+/// это» — на стороне <see cref="RickRollerService"/>, а отправка Highlite
+/// становится колбэком.
 /// </para>
 /// </remarks>
 public sealed class HighlightedChatMessageListener(

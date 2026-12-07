@@ -249,7 +249,7 @@ REST-эндпоинта логов в `MARS.Admin` нет by design.
 `MARS.Alerts.Application.TwitchRewards` реагирует на
 `ChatEventMessageEvent.IsHighlighted` и отправляет `Highlite` через хаб. RickRoll
 из монолита сохранён: с вероятностью из `AppSettings:RickRoll:Chance` вместо
-бабла уходит обычный алерт.
+подсвеченного сообщения уходит обычный алерт.
 
 `HighliteEvent` несёт `{ id, message, color }`, где `message` — объект
 сообщения чата. Клиент читает его через `normalizeChatMessage`, поэтому ник и
