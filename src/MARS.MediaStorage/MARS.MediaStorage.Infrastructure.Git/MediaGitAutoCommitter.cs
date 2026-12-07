@@ -64,8 +64,7 @@ public sealed class MediaGitAutoCommitter(
 
         if (paths.Length == 0)
         {
-            _lastLoggedError = null;
-            return false;
+            return await RetryPendingPushAsync(cancellationToken);
         }
 
         try
@@ -99,6 +98,51 @@ public sealed class MediaGitAutoCommitter(
             }
 
             return result.Committed;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            LogFailure(ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Предыдущий push мог не доехать: коммит уже в локальном HEAD, поэтому
+    /// git status пуст. Повторяем отправку HEAD, иначе изменение останется
+    /// только на этом хосте.
+    /// </summary>
+    private async Task<bool> RetryPendingPushAsync(CancellationToken cancellationToken)
+    {
+        if (!gitService.HasPendingPush)
+        {
+            _lastLoggedError = null;
+            return false;
+        }
+
+        try
+        {
+            var result = await gitService.PushAsync(cancellationToken);
+
+            if (!result.Attempted)
+            {
+                return false;
+            }
+
+            if (!result.Success)
+            {
+                LogFailure(result.Error ?? "неизвестная ошибка git");
+                return false;
+            }
+
+            _lastLoggedError = null;
+            logger.LogInformation("Отложенный push изменений хранилища выполнен");
+
+            // Нового коммита при повторной отправке нет.
+            return false;
         }
         catch (OperationCanceledException)
         {

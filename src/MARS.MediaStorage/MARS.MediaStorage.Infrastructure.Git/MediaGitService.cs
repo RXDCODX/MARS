@@ -17,8 +17,13 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    private volatile bool _pendingPush;
+
     private string WorkDir { get; } =
         string.IsNullOrWhiteSpace(workDirectory) ? Directory.GetCurrentDirectory() : workDirectory;
+
+    /// <inheritdoc />
+    public bool HasPendingPush => _pendingPush;
 
     public async Task<GitSyncResult> ValidateRepositoryAsync(
         CancellationToken cancellationToken = default
@@ -70,6 +75,57 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 
             return await Task.Run(
                 () => SyncCore(message, allowEmptyCommit, paths, cancellationToken),
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return GitSyncResult.Failed(SanitizeError(ex), isRepositoryReady: true);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default)
+    {
+        if (!options.Enabled)
+        {
+            return GitSyncResult.NotAttempted(IsWorkDirRepository());
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var validation = ValidateRepositoryCore();
+            if (!validation.Success)
+            {
+                return validation;
+            }
+
+            return await Task.Run(
+                () =>
+                {
+                    using var repository = new Repository(WorkDir);
+                    using var remote =
+                        repository.Network.Remotes[options.RemoteName]
+                        ?? throw new InvalidOperationException(
+                            $"Git remote '{options.RemoteName}' отсутствует в локальном репозитории."
+                        );
+
+                    return PushHead(
+                        repository,
+                        remote,
+                        repository.Head.Tip?.Id,
+                        committed: false,
+                        cancellationToken
+                    );
+                },
                 cancellationToken
             );
         }
@@ -413,10 +469,30 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 
         // Если предыдущий push завершился ошибкой, локальный HEAD уже содержит
         // коммит. Повторный вызов без новых изменений должен уметь отправить его.
-        var headId = newCommitId ?? repository.Head.Tip?.Id;
+        return PushHead(
+            repository,
+            remote,
+            newCommitId ?? repository.Head.Tip?.Id,
+            committed,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Отправляет указанный коммит в <c>refs/heads/{Branch}</c>. Общая часть для
+    /// полной синхронизации и повторной отправки после неудачного push.
+    /// </summary>
+    private GitSyncResult PushHead(
+        Repository repository,
+        Remote remote,
+        ObjectId? headId,
+        bool committed,
+        CancellationToken cancellationToken
+    )
+    {
         if (headId is null)
         {
-            return new GitSyncResult(true, true, false, true, null);
+            return new GitSyncResult(true, true, committed, true, null);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -435,6 +511,7 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (Exception ex)
         {
+            _pendingPush = true;
             return new GitSyncResult(
                 true,
                 false,
@@ -444,6 +521,7 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
             );
         }
 
+        _pendingPush = false;
         return new GitSyncResult(true, true, committed, true, null);
     }
 

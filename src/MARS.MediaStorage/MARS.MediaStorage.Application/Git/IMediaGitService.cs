@@ -13,5 +13,18 @@ public interface IMediaGitService
         IReadOnlyCollection<string>? paths = null
     );
 
+    /// <summary>
+    /// Отправляет текущий HEAD, не создавая коммит. Нужен, когда предыдущий
+    /// push завершился ошибкой и новых изменений в рабочей копии уже нет.
+    /// </summary>
+    Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Есть ли локальный коммит, который не удалось отправить в удалённый
+    /// репозиторий. Живёт в пределах процесса: после рестарта отправка
+    /// повторится при следующем изменении хранилища.
+    /// </summary>
+    bool HasPendingPush { get; }
+
     Task<GitStatusResult> GetStatusAsync(CancellationToken cancellationToken = default);
 }

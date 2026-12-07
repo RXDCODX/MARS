@@ -148,6 +148,11 @@ public class MediaGitInitializerTests
             IReadOnlyCollection<string>? paths = null
         ) => Task.FromResult(GitSyncResult.NotAttempted());
 
+        public Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Git push не должен вызываться.");
+
+        public bool HasPendingPush => false;
+
         public Task<GitStatusResult> GetStatusAsync(
             CancellationToken cancellationToken = default
         ) => Task.FromResult(new GitStatusResult(false, [], null, null));
@@ -181,6 +186,11 @@ public class MediaGitInitializerTests
             CancellationToken cancellationToken = default,
             IReadOnlyCollection<string>? paths = null
         ) => Task.FromResult(validationResult);
+
+        public Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(GitSyncResult.NotAttempted());
+
+        public bool HasPendingPush => false;
 
         public Task<GitStatusResult> GetStatusAsync(
             CancellationToken cancellationToken = default

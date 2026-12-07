@@ -25,9 +25,12 @@ public class MediaGitAutoCommitterTests
             Error: null
         );
 
-    private void SetupStatus(params string[] pendingPaths) =>
+    private void SetupStatus(params string[] pendingPaths)
+    {
         _git.Setup(service => service.GetStatusAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Status(pendingPaths));
+        _git.SetupGet(service => service.HasPendingPush).Returns(false);
+    }
 
     private void SetupSync(
         GitSyncResult result,
@@ -154,6 +157,33 @@ public class MediaGitAutoCommitterTests
             .CommitPendingChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.False(committed);
+    }
+
+    /// <summary>
+    /// Неудачный push оставляет коммит в локальном HEAD, поэтому status пуст.
+    /// Без повторной отправки изменение не доедет до GitHub.
+    /// </summary>
+    [Fact]
+    public async Task CommitPendingChangesAsync_RetriesPush_WhenPreviousPushFailed()
+    {
+        SetupStatus("faces/new.gif");
+        SetupSync(GitSyncResult.Failed("push rejected", isRepositoryReady: true));
+        var committer = Create();
+
+        Assert.False(
+            await committer.CommitPendingChangesAsync(TestContext.Current.CancellationToken)
+        );
+
+        SetupStatus();
+        _git.Setup(service => service.PushAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitSyncResult(true, true, false, true, null));
+        _git.SetupGet(service => service.HasPendingPush).Returns(true);
+
+        Assert.False(
+            await committer.CommitPendingChangesAsync(TestContext.Current.CancellationToken)
+        );
+
+        _git.Verify(service => service.PushAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>
