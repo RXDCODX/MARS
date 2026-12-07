@@ -587,7 +587,14 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
     public async Task CostMatchedRewardRendersMediaStorageAlert()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var (alertId, _) = await CreateMediaStorageAlertAsync(fixture, 182, cancellationToken);
+        // Цена должна быть уникальной. Стенд содержит импортированные алерты, и
+        // у части уже есть TwitchPointsCost (например, 182 у sizif.webm).
+        // Диспетчер среди совпавших по цене выбирает случайный алерт, поэтому
+        // фиксированная цена из сида иногда приводила к показу чужого алерта —
+        // текст ожидаемого так и не появлялся, и тест падал по таймауту на
+        // исправном стенде. Диапазон заведомо выше сидовых цен.
+        var cost = Random.Shared.Next(100_000, 1_000_000);
+        var (alertId, _) = await CreateMediaStorageAlertAsync(fixture, cost, cancellationToken);
 
         try
         {
@@ -621,7 +628,7 @@ public class RewardAlertFlowTests(ClientUiFixture fixture)
                     {
                         RewardId = "e2e-cost",
                         RewardTitle = "E2E cost probe",
-                        Cost = 182,
+                        Cost = cost,
                         UserId = "123456789",
                         UserName = "Pyro",
                         RedeemedAt = DateTime.UtcNow,
