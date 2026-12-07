@@ -59,9 +59,7 @@ public sealed class HighlightedChatMessageListener(
         );
 
         var user = ToUser(message);
-        var color = string.IsNullOrWhiteSpace(message.ChatColor)
-            ? "#ffffff"
-            : message.ChatColor;
+        var color = string.IsNullOrWhiteSpace(message.ChatColor) ? "#ffffff" : message.ChatColor;
 
         await rickRoller.TryRickRollAsync(
             user,
