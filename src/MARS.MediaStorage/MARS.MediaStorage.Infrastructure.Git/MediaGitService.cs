@@ -17,8 +17,13 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    private volatile bool _pendingPush;
+
     private string WorkDir { get; } =
         string.IsNullOrWhiteSpace(workDirectory) ? Directory.GetCurrentDirectory() : workDirectory;
+
+    /// <inheritdoc />
+    public bool HasPendingPush => _pendingPush;
 
     public async Task<GitSyncResult> ValidateRepositoryAsync(
         CancellationToken cancellationToken = default
@@ -87,6 +92,57 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
     }
 
+    public async Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default)
+    {
+        if (!options.Enabled)
+        {
+            return GitSyncResult.NotAttempted(IsWorkDirRepository());
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var validation = ValidateRepositoryCore();
+            if (!validation.Success)
+            {
+                return validation;
+            }
+
+            return await Task.Run(
+                () =>
+                {
+                    using var repository = new Repository(WorkDir);
+                    using var remote =
+                        repository.Network.Remotes[options.RemoteName]
+                        ?? throw new InvalidOperationException(
+                            $"Git remote '{options.RemoteName}' отсутствует в локальном репозитории."
+                        );
+
+                    return PushHead(
+                        repository,
+                        remote,
+                        repository.Head.Tip?.Id,
+                        committed: false,
+                        cancellationToken
+                    );
+                },
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return GitSyncResult.Failed(SanitizeError(ex), isRepositoryReady: true);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<GitStatusResult> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         if (!options.Enabled)
@@ -116,19 +172,33 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                         }
                     );
 
-                    var pending = status
-                        .Where(entry => entry.State != FileStatus.Unaltered)
-                        .Select(entry => entry.FilePath)
-                        .Where(path => !string.IsNullOrWhiteSpace(path))
-                        .Distinct(StringComparer.Ordinal)
-                        .OrderBy(path => path, StringComparer.Ordinal)
-                        .ToArray();
+                    // Переименование существует только в виде пары путей. Если
+                    // отдать вызывающему лишь новый путь, частичная синхронизация
+                    // добавит новый файл, но оставит старый.
+                    var pending = new SortedSet<string>(StringComparer.Ordinal);
+
+                    foreach (
+                        var entry in status.Where(entry => entry.State != FileStatus.Unaltered)
+                    )
+                    {
+                        AddPendingPath(pending, entry.FilePath);
+
+                        if (entry.State.HasFlag(FileStatus.RenamedInIndex))
+                        {
+                            AddPendingPath(pending, entry.HeadToIndexRenameDetails?.OldFilePath);
+                        }
+
+                        if (entry.State.HasFlag(FileStatus.RenamedInWorkdir))
+                        {
+                            AddPendingPath(pending, entry.IndexToWorkDirRenameDetails?.OldFilePath);
+                        }
+                    }
 
                     var branch = repository.Info.IsHeadDetached
                         ? null
                         : repository.Head.FriendlyName;
 
-                    return new GitStatusResult(true, pending, branch, null);
+                    return new GitStatusResult(true, pending.ToArray(), branch, null);
                 },
                 cancellationToken
             );
@@ -399,10 +469,30 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 
         // Если предыдущий push завершился ошибкой, локальный HEAD уже содержит
         // коммит. Повторный вызов без новых изменений должен уметь отправить его.
-        var headId = newCommitId ?? repository.Head.Tip?.Id;
+        return PushHead(
+            repository,
+            remote,
+            newCommitId ?? repository.Head.Tip?.Id,
+            committed,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Отправляет указанный коммит в <c>refs/heads/{Branch}</c>. Общая часть для
+    /// полной синхронизации и повторной отправки после неудачного push.
+    /// </summary>
+    private GitSyncResult PushHead(
+        Repository repository,
+        Remote remote,
+        ObjectId? headId,
+        bool committed,
+        CancellationToken cancellationToken
+    )
+    {
         if (headId is null)
         {
-            return new GitSyncResult(true, true, false, true, null);
+            return new GitSyncResult(true, true, committed, true, null);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -421,6 +511,7 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (Exception ex)
         {
+            _pendingPush = true;
             return new GitSyncResult(
                 true,
                 false,
@@ -430,6 +521,7 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
             );
         }
 
+        _pendingPush = false;
         return new GitSyncResult(true, true, committed, true, null);
     }
 
@@ -527,6 +619,14 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 
     private static string NormalizeDirectory(string path) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    private static void AddPendingPath(ISet<string> paths, string? path)
+    {
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            paths.Add(path);
+        }
+    }
 
     private static bool IsHttpRepositoryUrl(string? value) =>
         value?.StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true

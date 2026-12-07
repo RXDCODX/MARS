@@ -118,9 +118,8 @@ public class MediaTranscoder(
 
     private string GetCacheTempFilePath(string sourceFilePath, MediaType mediaType)
     {
-        // Аудит: временный файл писался в WebRootPath/Alerts/_converted, а итоговый
-        // кэш — в _converted рядом с источником. При переносе файлов в подпапки это
-        // давало два разных корня. Используем тот же каталог, что и итоговый кэш.
+        // Временный файл пишется в скрытый .tmp: пока ffmpeg не закончил,
+        // файл не должен попасть в индекс хранилища, в UI и в автокоммит git.
         var cacheDirectory = Path.GetDirectoryName(GetTranscodedCachePath(sourceFilePath));
         Directory.CreateDirectory(cacheDirectory ?? env.WebRootPath);
 
@@ -136,10 +135,12 @@ public class MediaTranscoder(
             .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))
             .ToLowerInvariant();
 
-        var cacheRoot = cacheDirectory ?? env.WebRootPath;
+        var tempDirectory = MediaTranscodePathPolicy.GetTranscodeTempDirectory(
+            cacheDirectory ?? env.WebRootPath
+        );
         var extension = Path.GetExtension(sourceFilePath);
 
-        return Path.Combine(cacheRoot, hash + extension);
+        return Path.Combine(tempDirectory, hash + extension);
     }
 
     private static string GetConversionMessage(

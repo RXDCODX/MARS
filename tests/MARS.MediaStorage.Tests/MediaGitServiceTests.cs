@@ -654,4 +654,113 @@ public class MediaGitServiceTests : IDisposable
         Assert.False(result.Success);
         Assert.NotNull(result.Error);
     }
+
+    /// <summary>
+    /// Частичная синхронизация должна фиксировать и удаления: FileWatcher
+    /// передаёт пути из git status, а не из операций хранилища.
+    /// </summary>
+    [Fact]
+    public async Task SyncAsync_WithPathFilter_RecordsDeletedFiles()
+    {
+        Arrange();
+        await PrepareWorkingRepositoryAsync();
+        var service = new MediaGitService(EnabledOptions(), _workDir);
+        await service.EnsureInitializedAsync(CancellationToken.None);
+
+        await WriteFileAsync("Alerts/videos/victim.mp4", "meme");
+        var added = await service.SyncAsync(
+            "add victim",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        Assert.True(added.Success, added.Error);
+
+        File.Delete(Path.Combine(_workDir, "Alerts", "videos", "victim.mp4"));
+
+        var result = await service.SyncAsync(
+            "remove victim",
+            cancellationToken: TestContext.Current.CancellationToken,
+            paths: ["Alerts/videos/victim.mp4"]
+        );
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.Committed);
+
+        var remoteFiles = await new GitTestCommandExecutor().RunAsync(
+            _root,
+            ["--git-dir", _remote, "ls-tree", "-r", "--name-only", "master"],
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        Assert.True(remoteFiles.Success, remoteFiles.StandardError);
+        Assert.Equal(string.Empty, remoteFiles.StandardOutput.Trim());
+    }
+
+    /// <summary>
+    /// Переименование приходит из status одним путём. Без старого пути частичный
+    /// коммит добавил бы новый файл, но оставил старый в репозитории.
+    /// </summary>
+    [Fact]
+    public async Task GetStatusAsync_ReportsOldAndNewPathsForRename()
+    {
+        Arrange();
+        await PrepareWorkingRepositoryAsync();
+        var service = new MediaGitService(EnabledOptions(), _workDir);
+        await service.EnsureInitializedAsync(CancellationToken.None);
+
+        await WriteFileAsync("Alerts/videos/old.mp4", "meme");
+        var added = await service.SyncAsync(
+            "add old",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        Assert.True(added.Success, added.Error);
+
+        File.Move(
+            Path.Combine(_workDir, "Alerts", "videos", "old.mp4"),
+            Path.Combine(_workDir, "Alerts", "videos", "new.mp4")
+        );
+
+        var status = await service.GetStatusAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(status.IsRepositoryReady);
+        Assert.Contains("Alerts/videos/old.mp4", status.PendingPaths);
+        Assert.Contains("Alerts/videos/new.mp4", status.PendingPaths);
+    }
+
+    [Fact]
+    public async Task SyncAsync_WithPathFilter_CommitsRenameAsMove()
+    {
+        Arrange();
+        await PrepareWorkingRepositoryAsync();
+        var service = new MediaGitService(EnabledOptions(), _workDir);
+        await service.EnsureInitializedAsync(CancellationToken.None);
+
+        await WriteFileAsync("Alerts/videos/old.mp4", "meme");
+        var added = await service.SyncAsync(
+            "add old",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        Assert.True(added.Success, added.Error);
+
+        File.Move(
+            Path.Combine(_workDir, "Alerts", "videos", "old.mp4"),
+            Path.Combine(_workDir, "Alerts", "videos", "new.mp4")
+        );
+
+        var status = await service.GetStatusAsync(TestContext.Current.CancellationToken);
+        var result = await service.SyncAsync(
+            "rename old to new",
+            cancellationToken: TestContext.Current.CancellationToken,
+            paths: status.PendingPaths
+        );
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.Committed);
+
+        var remoteFiles = await new GitTestCommandExecutor().RunAsync(
+            _root,
+            ["--git-dir", _remote, "ls-tree", "-r", "--name-only", "master"],
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        Assert.True(remoteFiles.Success, remoteFiles.StandardError);
+        Assert.Equal("Alerts/videos/new.mp4", remoteFiles.StandardOutput.Trim());
+    }
 }
