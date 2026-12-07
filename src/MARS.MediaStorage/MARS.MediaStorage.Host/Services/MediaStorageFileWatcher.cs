@@ -3,6 +3,7 @@ using System.Text;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.Storage;
 using MARS.MediaStorage.Host.Hubs;
+using MARS.MediaStorage.Infrastructure.Git;
 using Microsoft.AspNetCore.SignalR;
 
 namespace MARS.MediaStorage.Host.Services;
@@ -14,12 +15,18 @@ namespace MARS.MediaStorage.Host.Services;
 /// FileSystemWatcher не является надёжным журналом изменений: события могут
 /// теряться, а Linux-контейнеры не всегда получают inotify от Windows bind mount.
 /// Поэтому дополнительно сравнивается снимок структуры каталогов раз в минуту.
+/// <para>
+/// На периодической сверке файлы, появившиеся в обход API хранилища, ещё и
+/// фиксируются в git. Делается это не на каждое событие, а раз в минуту:
+/// перекодирование пишет файлы подряд, и коммит на файл засорял бы историю.
+/// </para>
 /// </remarks>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class MediaStorageFileWatcher(
     IWebHostEnvironment environment,
     IServiceScopeFactory scopeFactory,
     IHubContext<MediaStorageHub> hubContext,
+    MediaGitAutoCommitter autoCommitter,
     ILogger<MediaStorageFileWatcher> logger
 ) : BackgroundService
 {
@@ -45,7 +52,7 @@ public sealed class MediaStorageFileWatcher(
 
         // Первичная сверка подхватывает файлы, появившиеся до запуска watcher.
         _directorySnapshot = CaptureDirectorySnapshot();
-        await ReconcileAsync(stoppingToken);
+        await ReconcileAsync(stoppingToken, synchronizeGit: true);
 
         var signalWait = _refreshSignal.WaitAsync(stoppingToken);
         var timerWait = timer.WaitForNextTickAsync(stoppingToken).AsTask();
@@ -53,6 +60,7 @@ public sealed class MediaStorageFileWatcher(
         while (!stoppingToken.IsCancellationRequested)
         {
             var completed = await Task.WhenAny(signalWait, timerWait);
+            var synchronizeGit = false;
 
             if (completed == signalWait)
             {
@@ -68,10 +76,14 @@ public sealed class MediaStorageFileWatcher(
                     break;
                 }
 
+                // Коммит изменений — только на периодической сверке: события
+                // перекодирования идут очередью, и коммит на каждое из них
+                // раздувал бы историю и гонял push на каждый файл.
+                synchronizeGit = true;
                 timerWait = timer.WaitForNextTickAsync(stoppingToken).AsTask();
             }
 
-            await ReconcileAsync(stoppingToken);
+            await ReconcileAsync(stoppingToken, synchronizeGit);
         }
     }
 
@@ -195,7 +207,10 @@ public sealed class MediaStorageFileWatcher(
         }
     }
 
-    private async Task ReconcileAsync(CancellationToken cancellationToken)
+    private async Task ReconcileAsync(
+        CancellationToken cancellationToken,
+        bool synchronizeGit = false
+    )
     {
         try
         {
@@ -247,6 +262,13 @@ public sealed class MediaStorageFileWatcher(
                     0,
                     requestedStructureRefresh
                 );
+            }
+
+            if (synchronizeGit)
+            {
+                // Файлы, созданные в обход API (кэш перекодирования, ручное
+                // копирование), иначе остались бы только на этом хосте.
+                await autoCommitter.CommitPendingChangesAsync(cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

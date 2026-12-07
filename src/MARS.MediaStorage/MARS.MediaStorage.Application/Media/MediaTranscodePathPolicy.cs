@@ -17,6 +17,16 @@ public static class MediaTranscodePathPolicy
     public const string ConvertedExtension = ".mp4";
 
     /// <summary>
+    /// Временный каталог перекодирования внутри кэша. Скрытый (начинается с
+    /// точки), поэтому частично записанный файл не попадает ни в индекс
+    /// хранилища, ни в автокоммит git, ни в файловый браузер.
+    /// </summary>
+    public const string TempFolderName = ".tmp";
+
+    public static string GetTranscodeTempDirectory(string convertedRoot) =>
+        Path.Combine(convertedRoot, TempFolderName);
+
+    /// <summary>
     /// Детерминированный путь кэша: одинаковый источник → один и тот же файл,
     /// независимо от времени модификации (время идёт в ключ проверки актуальности).
     /// </summary>

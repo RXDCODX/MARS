@@ -88,6 +88,21 @@ public class MediaTranscodePathPolicyTests
         Assert.False(result);
     }
 
+    [Fact]
+    public void GetTranscodeTempDirectory_IsHiddenFromIndexAndGit()
+    {
+        // Пока ffmpeg пишет файл, он не должен появляться в индексе хранилища,
+        // в UI и в автокоммите git: каталог обязан быть скрытым сегментом.
+        var convertedRoot = Path.Combine("C:", "mars", "Alerts", "_converted");
+
+        var tempDirectory = MediaTranscodePathPolicy.GetTranscodeTempDirectory(convertedRoot);
+        var relativeFile = Path.GetRelativePath("C:", Path.Combine(tempDirectory, "abc.mp4"))
+            .Replace('\\', '/');
+
+        Assert.Equal(Path.Combine(convertedRoot, ".tmp"), tempDirectory);
+        Assert.False(MediaPath.IsVisibleRelativePath(relativeFile));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

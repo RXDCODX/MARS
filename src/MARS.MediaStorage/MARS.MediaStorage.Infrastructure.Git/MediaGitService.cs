@@ -116,19 +116,33 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                         }
                     );
 
-                    var pending = status
-                        .Where(entry => entry.State != FileStatus.Unaltered)
-                        .Select(entry => entry.FilePath)
-                        .Where(path => !string.IsNullOrWhiteSpace(path))
-                        .Distinct(StringComparer.Ordinal)
-                        .OrderBy(path => path, StringComparer.Ordinal)
-                        .ToArray();
+                    // Переименование существует только в виде пары путей. Если
+                    // отдать вызывающему лишь новый путь, частичная синхронизация
+                    // добавит новый файл, но оставит старый.
+                    var pending = new SortedSet<string>(StringComparer.Ordinal);
+
+                    foreach (
+                        var entry in status.Where(entry => entry.State != FileStatus.Unaltered)
+                    )
+                    {
+                        AddPendingPath(pending, entry.FilePath);
+
+                        if (entry.State.HasFlag(FileStatus.RenamedInIndex))
+                        {
+                            AddPendingPath(pending, entry.HeadToIndexRenameDetails?.OldFilePath);
+                        }
+
+                        if (entry.State.HasFlag(FileStatus.RenamedInWorkdir))
+                        {
+                            AddPendingPath(pending, entry.IndexToWorkDirRenameDetails?.OldFilePath);
+                        }
+                    }
 
                     var branch = repository.Info.IsHeadDetached
                         ? null
                         : repository.Head.FriendlyName;
 
-                    return new GitStatusResult(true, pending, branch, null);
+                    return new GitStatusResult(true, pending.ToArray(), branch, null);
                 },
                 cancellationToken
             );
@@ -527,6 +541,14 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
 
     private static string NormalizeDirectory(string path) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    private static void AddPendingPath(ISet<string> paths, string? path)
+    {
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            paths.Add(path);
+        }
+    }
 
     private static bool IsHttpRepositoryUrl(string? value) =>
         value?.StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true

@@ -132,6 +132,10 @@ public class Program
             provider.GetRequiredService<IOptions<MediaGitOptions>>().Value,
             provider.GetRequiredService<IWebHostEnvironment>().WebRootPath
         ));
+        // Автофиксация изменений, появившихся в обход API хранилища (кэш
+        // перекодирования, ручное копирование, не удавшийся ранее коммит).
+        // Вызывается периодической сверкой MediaStorageFileWatcher.
+        builder.Services.AddSingleton<MediaGitAutoCommitter>();
         // Файловое хранилище: индексация wwwroot, мягкое удаление, массовые
         // операции. Метаданные лежат в отдельной таблице MediaEntries, общий
         // контракт алертов MediaInfo не трогаем.
