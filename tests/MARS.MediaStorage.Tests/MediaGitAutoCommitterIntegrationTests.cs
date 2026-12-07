@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.MediaStorage.Tests;
 
@@ -106,7 +107,11 @@ public class MediaGitAutoCommitterIntegrationTests : IDisposable
     }
 
     private static MediaGitAutoCommitter CreateCommitter(IMediaGitService gitService) =>
-        new(gitService, NullLogger<MediaGitAutoCommitter>.Instance);
+        new(
+            gitService,
+            Mock.Of<IMediaGitStatusCache>(),
+            NullLogger<MediaGitAutoCommitter>.Instance
+        );
 
     private async Task<MediaGitService> CreateInitializedGitServiceAsync()
     {
