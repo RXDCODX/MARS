@@ -214,5 +214,45 @@
         }
     }
 
+    function initGitStatus() {
+        const container = document.querySelector("[data-git-status]");
+        const text = container?.querySelector("[data-git-status-text]");
+        const url = container?.dataset.gitStatusUrl;
+        if (!container || !text || !url || container.dataset.gitStatusPending !== "true") return;
+
+        const maxAttempts = 24;
+        const intervalMs = 5000;
+        let attempts = 0;
+
+        const render = status => {
+            if (!status || typeof status !== "object") return;
+            text.textContent = status.isRepositoryReady
+                ? `Git: ${status.currentBranch || "—"} · ожидают синхронизации: ${status.pendingPaths?.length ?? 0}`
+                : `Git: ${status.error || "репозиторий не готов"}`;
+        };
+
+        // Git-обход идёт в фоне на сервере; опрос возвращает последний снимок
+        // мгновенно и завершается, когда фоновое обновление закончилось.
+        const poll = async () => {
+            attempts += 1;
+            try {
+                const response = await fetch(url, {
+                    headers: { Accept: "application/json" },
+                    cache: "no-store",
+                });
+                const payload = await response.json();
+                render(payload?.result);
+                if (response.headers.get("X-Git-Status-Refreshing") !== "true" || attempts >= maxAttempts) return;
+            } catch {
+                if (attempts >= maxAttempts) return;
+            }
+            window.setTimeout(poll, intervalMs);
+        };
+
+        window.setTimeout(poll, 1000);
+    }
+
+    initGitStatus();
+
     revealActiveTreeNode();
 })();

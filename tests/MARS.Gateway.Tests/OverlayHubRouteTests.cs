@@ -43,6 +43,7 @@ public class OverlayHubRouteTests
         "/fumos",
         "/frogs",
         "/egress",
+        "/egress-proxy",
     ];
 
     /// <summary>
@@ -595,6 +596,51 @@ public class OverlayHubRouteTests
         using var settings = LoadGatewaySettings();
 
         Assert.False(Routes(settings).TryGetProperty("media-storage-ui-next", out _));
+    }
+
+    /// <summary>
+    /// Дашборд egress-прокси открывается по <c>/egress-proxy/ui</c>: тот же
+    /// кластер, что у <c>/egress/ui</c>, но без переписывания чужого префикса.
+    /// Без маршрута путь уходил бы в catch-all клиента и отдавал index.html.
+    /// </summary>
+    [Fact]
+    public void Egress_proxy_ui_alias_points_to_egress_cluster()
+    {
+        using var settings = LoadGatewaySettings();
+
+        var route = Routes(settings).GetProperty("egress-proxy-ui");
+        Assert.Equal("egress-proxy", route.GetProperty("ClusterId").GetString());
+        Assert.Equal(
+            "/egress-proxy/{**remainder}",
+            route.GetProperty("Match").GetProperty("Path").GetString()
+        );
+
+        var transforms = route.GetProperty("Transforms");
+        Assert.Contains(
+            transforms.EnumerateArray(),
+            transform =>
+                transform.TryGetProperty("PathRemovePrefix", out var prefix)
+                && prefix.GetString() == "/egress-proxy"
+        );
+
+        Assert.True(Clusters(settings).TryGetProperty("egress-proxy", out _));
+    }
+
+    /// <summary>
+    /// Существующий маршрут <c>/egress/ui</c> остаётся нетронутым: на нём
+    /// держится текущая ссылка на дашборд.
+    /// </summary>
+    [Fact]
+    public void Egress_ui_route_is_preserved_next_to_the_alias()
+    {
+        using var settings = LoadGatewaySettings();
+
+        var route = Routes(settings).GetProperty("egress-ui");
+        Assert.Equal("egress-proxy", route.GetProperty("ClusterId").GetString());
+        Assert.Equal(
+            "/egress/{**remainder}",
+            route.GetProperty("Match").GetProperty("Path").GetString()
+        );
     }
 
     [Fact]

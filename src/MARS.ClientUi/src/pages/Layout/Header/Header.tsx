@@ -1,8 +1,4 @@
-import {
-  AppstoreOutlined,
-  DatabaseOutlined,
-  MenuOutlined,
-} from "@ant-design/icons";
+import { DatabaseOutlined, MenuOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import {
   Suspense,
@@ -172,17 +168,6 @@ const Header: React.FC = () => {
           >
             MediaStorage
           </Button>
-          <Button
-            type="text"
-            size="small"
-            icon={<AppstoreOutlined />}
-            href="/static"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Static files"
-            aria-label="Открыть статические файлы"
-            data-testid="nav-link-static"
-          />
         </div>
       </div>
 

@@ -156,13 +156,37 @@ public class Program
         builder.Services.AddSingleton(provider =>
             provider.GetRequiredService<IOptions<MediaGitOptions>>().Value
         );
-        builder.Services.AddSingleton<IMediaGitService>(provider => new MediaGitService(
-            provider.GetRequiredService<IOptions<MediaGitOptions>>().Value,
-            provider.GetRequiredService<IWebHostEnvironment>().WebRootPath
-        ));
+        builder.Services.AddKeyedSingleton<IMediaGitService>(
+            "media-git-inner",
+            (provider, _) =>
+                new MediaGitService(
+                    provider.GetRequiredService<IOptions<MediaGitOptions>>().Value,
+                    provider.GetRequiredService<IWebHostEnvironment>().WebRootPath
+                )
+        );
+        // Дорогой Git-статус кэшируется и обновляется в фоне: иначе страница
+        // хранилища ждёт обход 4.9 ГБ рабочей копии до рендера.
+        builder.Services.AddSingleton<CachedMediaGitStatusService>(
+            provider => new CachedMediaGitStatusService(
+                provider.GetRequiredKeyedService<IMediaGitService>("media-git-inner"),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<CachedMediaGitStatusService>>()
+            )
+        );
+        builder.Services.AddSingleton<IMediaGitService>(provider =>
+            provider.GetRequiredService<CachedMediaGitStatusService>()
+        );
+        builder.Services.AddSingleton<IMediaGitStatusCache>(provider =>
+            provider.GetRequiredService<CachedMediaGitStatusService>()
+        );
+        builder.Services.AddHostedService(provider =>
+            provider.GetRequiredService<CachedMediaGitStatusService>()
+        );
         // Автофиксация изменений, появившихся в обход API хранилища (кэш
         // перекодирования, ручное копирование, не удавшийся ранее коммит).
-        // Вызывается периодической сверкой MediaStorageFileWatcher.
+        // Вызывается периодической сверкой MediaStorageFileWatcher. Читает
+        // Git-статус через декоратор выше, поэтому сверка не запускает
+        // дорогой обход рабочей копии на каждый тик.
         builder.Services.AddSingleton<MediaGitAutoCommitter>();
         // Файловое хранилище: индексация wwwroot, мягкое удаление, массовые
         // операции. Метаданные лежат в отдельной таблице MediaEntries, общий

@@ -5,14 +5,17 @@
         <span class="brand-mark" aria-hidden="true">M</span>
         <div>
             <h1>Хранилище медиа</h1>
-            <p class="muted">
+            <p class="muted"
+               data-git-status
+               data-git-status-url="/api/MediaStorage/git/status"
+               data-git-status-pending="@(Model.IsGitStatusPending ? "true" : "false")">
                 @if (Model.GitStatus is { IsRepositoryReady: true } gitStatus)
                 {
-                    <span>Git: @gitStatus.CurrentBranch · ожидают синхронизации: @gitStatus.PendingPaths.Count</span>
+                    <span data-git-status-text>Git: @gitStatus.CurrentBranch · ожидают синхронизации: @gitStatus.PendingPaths.Count</span>
                 }
                 else
                 {
-                    <span>Git: @(Model.GitStatus?.Error ?? "репозиторий не готов")</span>
+                    <span data-git-status-text>Git: @(Model.GitStatus?.Error ?? "репозиторий не готов")</span>
                 }
             </p>
         </div>

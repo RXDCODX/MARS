@@ -24,7 +24,8 @@ public class MediaStorageController(
     IMediaStorageService storage,
     IWebHostEnvironment webHostEnvironment,
     IMediaGitService gitService,
-    IMediaStorageBrowserService? browser = null
+    IMediaStorageBrowserService? browser = null,
+    IMediaGitStatusCache? gitStatusCache = null
 ) : ControllerBase
 {
     [HttpGet("entries")]
@@ -96,6 +97,16 @@ public class MediaStorageController(
         try
         {
             var status = await gitService.GetStatusAsync(cancellationToken);
+
+            // Браузер опрашивает эндпоинт, пока идёт фоновое обновление, и
+            // останавливается, как только снимок готов. В модульных тестах
+            // контроллера без HttpContext заголовки недоступны.
+            if (gitStatusCache is not null && HttpContext is not null)
+            {
+                Response.Headers["X-Git-Status-Refreshing"] = gitStatusCache.IsRefreshing
+                    ? "true"
+                    : "false";
+            }
 
             return Ok(OperationResult<GitStatusResult>.Ok(status));
         }
