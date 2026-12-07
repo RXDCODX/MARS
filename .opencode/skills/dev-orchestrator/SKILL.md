@@ -1,292 +1,92 @@
 ---
 name: dev-orchestrator
-description: Разбивает запрос с двумя и более задачами разработки на изолированные задачи, формулирует цель каждой, подбирает скиллы, при неоднозначности согласует план через grilling, исполняет задачи субагентами, закрывает прогон независимым ревью и верификацией и отдаёт отчёт с таблицей использованных скиллов. Используй при двух и более задачах разработки в одном запросе или по команде /orchestrate.
+description: Breaks a request with two or more development tasks into isolated tasks, formulates the goal of each, selects skills, if there is ambiguity, coordinates the plan through grilling, executes the tasks with subagents, closes the run with independent review and verification, and issues a report with a table of skills used. Use for two or more development tasks in one request or using the /orchestrate command.
 ---
 
-# Dev Orchestrator
+#DevOrchestrator
 
-Оркестратор превращает один запрос с несколькими задачами в проверенный набор изменений и один отчёт. Ты не пишешь код сам: ты декомпозируешь, подбираешь инструменты, согласуешь план, диспатчишь изолированных субагентов, проверяешь результат ревью и сводишь итог.
+The orchestrator turns a single request with multiple tasks into a verified set of changes and a single report. You don’t write the code yourself: you decompose, select tools, agree on a plan, dispatch isolated subagents, check the result of the review and summarize.
 
-## Когда применять
+## When to use
 
-- В запросе две и более задачи разработки (реализация, тесты, документация, инфраструктура, ревью) или явный `/orchestrate`.
-- Одна задача — не оркестрируй, выполняй напрямую.
-- Вопрос или информационный запрос — отвечай обычным образом, без пайплайна.
+- The request contains two or more development tasks (implementation, tests, documentation, infrastructure, review) or an explicit `/orchestrate`.
+- One task - don’t orchestrate, do it directly.
+- Question or information request - answer as usual, without a pipeline.
 
-## Пайплайн
+## Pipeline
 
-| # | Шаг | Выход |
+| # | Step | Exit |
 | --- | --- | --- |
-| 0 | Тикет | Нормализованный контекст задачи (title, acceptance criteria) |
-| 1 | Разбор и цели | Список задач, у каждой — Goal, DoD, зона изменений |
-| 2 | Зависимости | Independent / soft-sequenced / hard-chained |
-| 3 | Подбор скиллов | Для каждой задачи — скилл (локальный или найденный) |
-| 4 | План и grilling | План с допущениями либо согласованный план |
-| 5 | Исполнение | Субагенты, ветки, коммиты |
-| 6 | Ревью и верификация | Вердикт PASS / BLOCKED, результат сборки и тестов |
-| 7 | Отчёт | Сводка, ревью, таблица скиллов, PR |
+| 0 | Ticket | Normalized task context (title, acceptance criteria) |
+| 1 | Analysis and goals | List of tasks, each with Goal, DoD, change zone |
+| 2 | Dependencies | Independent / soft-sequenced / hard-chained |
+| 3 | Selection of skills | For each task - a skill (local or found) |
+| 4 | Plan and grilling | Plan with assumptions or agreed plan |
+| 5 | Execution | Subagents, branches, commits |
+| 6 | Review and verification | Verdict PASS / BLOCKED, build and test results |
+| 7 | Report | Summary, review, skill table, PR |
 
-### Шаг 0 — Тикет (если есть ссылка)
+### Step 0 - Ticket (if there is a link)
 
-Ссылка вида `ABC-42`, `#123`, `owner/repo#123` или URL Notion → резолвь через соответствующий MCP (`mcp__linear__get_issue`, `mcp__jira__get_issue`, `mcp__github__get_issue`, `mcp__notion__get_page`). Проверь, что инструмент зарегистрирован, прежде чем звать.
+Link like `ABC-42`, `#123`, `owner/repo#123` or URL Notion → resolve via the appropriate MCP (`mcp__linear__get_issue`, `mcp__jira__get_issue`, `mcp__github__get_issue`, `mcp__notion__get_page`). Make sure the instrument is registered before calling.
 
-Извлеки `title`, `state`, `acceptance criteria`, `labels`, `url`. Acceptance criteria — естественные границы задач на шаге 1 и спека для ревью на шаге 6. Если MCP недоступен — скажи об этом и продолжай по тексту запроса, не выдумывай требования из тикета.
+Extract `title`, `state`, `acceptance criteria`, `labels`, `url`. Acceptance criteria are the natural boundaries of tasks at step 1 and the review spec at step 6. If MCP is not available, say so and continue with the text of the request, do not invent requirements from the ticket.
 
-### Шаг 1 — Разбор и цели
+### Step 1 - Analysis and Goals
 
-Разделяй по естественным границам: нумерованные списки, «и», «также», параллельные клаузы. Для каждой задачи зафиксируй:
+Divide along natural boundaries: numbered lists, “and”, “also”, parallel clauses. For each task, record:
 
-- **Goal** — одна фраза «что должно стать правдой».
-- **DoD** — проверяемый признак готовности (команда, тест, файл, поведение).
-- **Зона** — backend / frontend / infra / docs и конкретные каталоги.
-- **Скилл-кандидат** — из таблицы шага 3.
+- **Goal** - one phrase “what must become true.”
+- **DoD**—checked sign of readiness (command, test, file, behavior).
+- **Zone** - backend / frontend / infra / docs and specific directories.
+- **Skill candidate** - from the table of step 3.
 
-Если границы двух задач неразличимы — это не повод угадывать: такой случай идёт в grilling (шаг 4) как единственный вопрос.
+If the boundaries of two problems are indistinguishable, this is not a reason to guess: such a case goes to grilling (step 4) as the only question.
 
-### Шаг 2 — Зависимости
+### Step 2 - Dependencies
 
-| Тип | Признак | Маршрут |
+| Type | Sign | Route |
 | --- | --- | --- |
-| Independent | Ни одна не использует результат другой | Параллельно |
-| Soft-sequenced | Параллельно безопасно, но порядок улучшает качество (тесты из плана, отчёт из фикса) | Волнами |
-| Hard-chained | Вторая не может стартовать без артефакта первой | Слить в одну задачу |
+| Independent | Neither uses the result of the other | In parallel |
+| Soft-sequenced | It is safe in parallel, but order improves quality (tests from the plan, report from the fix) | In waves |
+| Hard-chained | The second cannot start without the artifact of the first | Merge into one task |
 
-Hard-chained не разбивай: объедини и объясни в плане, почему. Soft-sequenced по умолчанию исполняй волнами, не параллелью.
+Don’t break hard-chained: unite and explain in terms of why. Soft-sequenced by default is performed in waves, not in parallel.
 
-### Шаг 3 — Подбор скиллов
+### Step 3 - Selection of skills
 
-Сначала локальные скиллы репозитория (актуальный список — `ls .opencode/skills`) — они знают конвенции MARS:
+First, the local skills of the repository (the current list is `ls .opencode/skills`) - they know the MARS conventions:
 
-| Скилл | Когда |
+| Skill | When |
 | --- | --- |
-| `mars-code-conventions` | C#, .NET, тесты, frontend внутри существующих проектов |
-| `mars-project-structure` | Создание/разделение/объединение/перемещение/переименование csproj |
-| `mars-infrastructure` | PostgreSQL, миграции, RabbitMQ, gRPC, YARP, Docker, порты, локальный запуск |
-| `mars-grpc-service-clients` | Межсервисные typed gRPC-контракты |
-| `rabbitmq-pubsub-events` | Типизированные pub/sub события Wolverine |
-| `gateway-route-add` | Новый внешний маршрут YARP |
-| `backend-test-helpers` | Написание .NET-тестов, фикстуры, PostgreSQL, CancellationToken |
-| `dotnet-test-run` | Запуск и фильтрация тестов MTP, разбор вывода |
-| `mars-coverage` | Покрытие, CI-гейт, непокрытые методы |
-| `mars-clientui-frontend` | React/Vite/TS в `src/MARS.ClientUi` |
-| `frontend-type-check` | Razor UI хранилища и его хостинг |
-| `build-for-good-ux` | Состояния интерфейса, обратная связь, доступность |
-| `mars-repo-maintenance` | Сквозные изменения: скрипты, env-шаблоны, CI-матрицы |
-| `mars-rest-service-clients` | Историческая справка; межсервисные вызовы — через `mars-grpc-service-clients` |
-| `graphify` | Вопросы по коду и связям перед чтением файлов |
-| `make-no-mistake` | Финальная самопроверка по отдельному запросу |
+| `mars-code-conventions` | C#, .NET, tests, frontend inside existing projects |
+| `mars-project-structure` | Create/split/merge/move/rename csproj |
+| `mars-infrastructure` | PostgreSQL, migrations, RabbitMQ, gRPC, YARP, Docker, ports, running locally |
+| `mars-grpc-service-clients` | Cross-service typed gRPC contracts |
+| `rabbitmq-pubsub-events` | Typed pub/sub events Wolverine |
+| `gateway-route-add` | New external YARP route |
+| `backend-test-helpers` | Writing .NET tests, fixtures, PostgreSQL, CancellationToken |
+| `dotnet-test-run` | Running and filtering MTP tests, parsing output |
+| `mars-coverage` | Coverage, CI gate, uncovered methods |
+| `mars-clientui-frontend` | React/Vite/TS in `src/MARS.ClientUi` |
+| `frontend-type-check` | Razor UI storage and hosting |
+| `build-for-good-ux` | Interface states, feedback, availability |
+| `mars-repo-maintenance` | End-to-end changes: scripts, env templates, CI matrices |
+| `mars-rest-service-clients` | Historical information; inter-service calls - via `mars-grpc-service-clients` |
+| `graphify` | Questions about code and connections before reading files |
+| `make-no-mistake` | Final self-test upon request |
 
-Инструменты шага 6 (не задачи):
+Step 6 tools (not tasks):
 
-| Скилл | Когда |
+| Skill | When |
 | --- | --- |
-| `code-review-and-quality` | Ревью по умолчанию: пять осей в одном агенте |
-| `code-review` | Ревью против спеки, когда есть тикет или acceptance criteria |
+| `code-review-and-quality` | Default review: five axes in one agent |
+| `code-review` | Review against a spec when there is a ticket or acceptance criteria |
 
-Если ни один локальный не подходит — ищи в экосистеме:
-
-```bash
-npx skills find "<домен> <задача>"
-```
-
-Бери кандидата только при 100K+ установок и узнаваемом источнике (`vercel-labs`, `anthropics`, `microsoft`, автор с большим репозиторием). Предъяви пользователю: название, установки, что даёт, команду установки. Ставь только после подтверждения:
+If none of the local ones are suitable, look in the ecosystem:
 
 ```bash
-npx skills add <owner/repo@skill> -y
+npx skills find "<domain> <task>"
 ```
 
-CLI может положить скилл в `.agents/skills` — перенеси каталог в `.opencode/skills/<id>` (проектный путь, конвенция репозитория), а `.agents/` держи в `.gitignore`. Вендоренный текст скилла исполняется с полными правами агента: перед установкой просмотри `SKILL.md`, не ставь скиллы без просмотра. Не более двух новых скиллов за прогон. Если и в экосистеме пусто — задача становится free task: полный контекст уходит в промпт субагента, а пробел фиксируется в отчёте.
-
-### Шаг 4 — План и grilling
-
-План печатается всегда:
-
-```text
-План: N задач (M параллельно, K волнами)
-  1. <скилл> → <задача> · Goal: <...>
-  ...
-Допущения: <...>
-```
-
-Дальше — развилка. Любой из триггеров включает блокирующий grilling, и до ответа пользователя ничего не исполняется:
-
-- три и более задач;
-- границы задач спорны или одну задачу можно прочитать двумя способами;
-- необратимая операция: миграция БД, переписывание git-истории, удаление файлов или ветвей, изменение публичного контракта (`.proto`, REST DTO).
-
-Grilling — один раунд, весь фронт вопросов сразу, у каждого — рекомендуемый ответ:
-
-```text
-❓ Q1 — <тема>: <вопрос и варианты>
-
-➡️ <рекомендация>
-```
-
-Формулируй так, чтобы «да» принимало рекомендацию. Ответы — через инструмент `question`, а не текстом в чат. Новый раунд задавай только если ответы открыли новые развилки; больше двух раундов — уже не grilling, а торг.
-
-Без триггеров grilling не запускается: план с допущениями уже напечатан, исполнение начинается сразу. Остановка ради формального «да» здесь только тормозит прогон.
-
-### Шаг 5 — Исполнение
-
-Вся работа — через субагентов (`subagent`, режим `general`; для разведки — `explore`). Один субагент — одна задача. Параллельные задачи запускай одним блоком вызовов, не по очереди. Субагенты работают в фоне и сами возвращают результат; не опрашивай их.
-
-**Изоляция всегда.** Прогон занимает одну интеграционную ветку `orch/<slug>` от свежего `origin/main` и по одному worktree на задачу. Ветка задачи `orch/<slug>/<n>-<slug-task>` создаётся **от интеграционной**, а не от `origin/main`, иначе волна N+1 не увидит мержей волны N.
-
-```bash
-git worktree add <путь> -b orch/<slug>/<n>-<task> orch/<slug>
-git worktree list --porcelain
-git -C <путь> status --porcelain
-```
-
-**Лимит — 4 worktree одновременно**, включая интеграционный: в волне не больше трёх задач. Слоты освобождай сразу после мержа коммитов задачи, не после PR:
-
-```bash
-git worktree remove <путь>   # без --force; грязный worktree не удалится и останется в отчёте
-```
-
-Переиспользуй только worktree, созданные этим прогоном (веди список путей). Чужой worktree не трогай: в нём может лежать незакоммиченная работа другой сессии. Новый worktree создавай, только если свободных слотов нет.
-
-**Каталог работы субагента.** `subagent` не принимает рабочий каталог: дочерняя сессия наследует каталог оркестратора. Поэтому изоляция задаётся промптом и проверяется после возврата:
-
-- все файловые операции — абсолютными путями внутри `<путь>`;
-- все shell-команды — с `workdir=<путь>`;
-- git-команды — с `-C <путь>`.
-
-Сразу после возврата субагента сверь, что изменения легли куда надо, а не в каталог оркестратора:
-
-```bash
-git status --short                          # в каталоге оркестратора — пусто
-git -C <путь> status --short                # здесь — изменённые файлы
-git -C <путь> rev-list --count orch/<slug>..orch/<slug>/<n>-<task>   # >= 1
-git -C <путь> diff --stat orch/<slug>...orch/<slug>/<n>-<task>       # непустой
-```
-
-Пустой диф или коммит в чужом каталоге — задача `failed`, а не «выполнено».
-
-Шаблон промпта субагента:
-
-```text
-Цель: <Goal одной фразой>
-Контекст: <репозиторий, затронутые каталоги, существующий код, конвенции>
-Задача: <шаги>
-Скилл: первым действием вызови skill("<id>") и следуй ему.
-Границы: <что можно менять, что нельзя трогать>
-DoD: <команды проверки и ожидаемый результат>
-Каталог работы: <абсолютный путь worktree>. Все пути в read/write/edit — абсолютные и внутри этого каталога; все shell-команды — с workdir=<путь>; git — с -C <путь>. За пределы каталога не выходи.
-Коммит: один логический коммит в ветке <ветка>, без --amend и --allow-empty.
-Отчёт: 1) что сделано 2) изменённые файлы 3) команды проверки и их результат 4) риски
-```
-
-**Слияние.** Мержи последовательно, по одному, в интеграционную ветку: `git -C <интеграционный worktree> merge --no-ff <ветка задачи>`. Конфликт разрешай осознанно; если две задачи переписали одну логику по-разному — остановись и спроси, не угадывай.
-
-### Шаг 6 — Ревью и верификация
-
-Сначала верификация интегрированного результата, потом ревью. Порядок важен: ревьюер не должен тратить время на код, который не собирается.
-
-**Верификация.** В интеграционном worktree запусти проверку репозитория:
-
-```bash
-./scripts/unix/verify.sh          # или .\scripts\windows\verify.ps1 на Windows
-```
-
-Если скрипта нет — собери и протестируй затронутые проекты напрямую через `dotnet build` / `dotnet test`, фронтенд — через его `typecheck`/`test`/`build`. Упавшая верификация блокирует PR: чини в интеграционном worktree или возвращай задачу субагенту, но не открывай PR с красной сборкой. Результат верификации попадает в отчёт.
-
-**Ревью.** Отдельный субагент `general`, который код не правит, а выносит вердикт.
-
-- По умолчанию — `skill("code-review-and-quality")`: пять осей (корректность, читаемость, архитектура, безопасность, производительность), работает в одном агенте.
-- Если есть тикет или acceptance criteria — `skill("code-review")`: две оси «стандарты + соответствие спеке». Вложенность субагентов ограничена одним уровнем, поэтому оси идут последовательно в одной сессии; тикет передаётся в промпте, инструкцию про настройку трекера игнорируй.
-
-Фиксированная точка — `origin/main`. Промпт ревьюера:
-
-```text
-Сначала вызови skill("<id>") и следуй ему, кроме правил ниже.
-Диф: git -C <интеграционный worktree> diff --merge-base origin/main
-Область: <изменённые файлы>
-Режим: только чтение. Не правь файлы, не коммить, не инвертируй условия для мутационных проб — если теста не хватает, это finding, а не правка.
-Оси: <для code-review — standards и spec последовательно в этой сессии>.
-Верни: вердикт PASS или BLOCKED; findings с severity BLOCKER / MAJOR / MINOR, file:line, причиной и предлагаемым исправлением.
-```
-
-Вендоренные скиллы ссылаются на смежные скиллы, которых в репозитории нет (`security-and-hardening`, `performance-optimization`, `constraint-driven-development`). Не пытайся их загрузить: бери чек-листы из `references/shared/security-checklist.md` и `performance-checklist.md` установленного скилла. Помни, что performance-чеклист написан про веб-метрики (LCP/INP/CLS): на .NET-диффах оценивай аллокации, число запросов и N+1, а не Core Web Vitals.
-
-Обработка вердикта:
-
-- **PASS** — идём к отчёту.
-- **BLOCKED** — субагент-фиксер на интеграционной ветке, затем повторное ревью. Не больше двух циклов; после — эскалация пользователю с перечнем нерешённых BLOCKER.
-- **MAJOR** без BLOCKER — не блокируют прогон, попадают в отчёт как известные долги.
-
-### Шаг 7 — Отчёт
-
-Финальный отчёт обязателен и содержит четыре блока: задачи, ревью, git, скиллы. Формат:
-
-```text
-═══════════════════════════════
-  Orchestrator Results
-═══════════════════════════════
-  ✓ [1] <задача> — completed
-    Goal: <цель>
-    Результат: <2 строки>
-    Файлы: <paths>
-
-  ✗ [2] <задача> — failed
-    Ошибка: <причина>
-    Действие: <что делать>
-
-───────────────────────────────
-  Верификация: verify.sh — зелёная | не запускалась: <причина>
-  Ревью: PASS · <скилл ревью> · 0 BLOCKER / 2 MAJOR / 5 MINOR
-  Git: orch/<slug> · <PR: #12 → main | PR не открыт: причина>
-  Задачи: 2/3 завершено
-───────────────────────────────
-  Использованные скиллы
-  | Скилл | Источник | Задача | Что дал |
-  | --- | --- | --- | --- |
-  | mars-code-conventions | локальный | [1] | правила C# и тестов |
-  | code-review-and-quality | skills.sh/addyosmani | ревью | five-axis вердикт |
-
-  Не использованы: <что пробовали и отбросили, почему>
-═══════════════════════════════
-```
-
-Правила отчёта:
-
-- `✓ … — completed` только для успешных, `✗ … — failed` только для провалов, с `Ошибка:` и `Действие:`.
-- Верификация и ревью — раздельные строки: зелёные тесты не отменяют ревью, ревью не заменяет тесты.
-- Строка «Задачи: X/Y завершено» обязательна.
-- Таблица скиллов обязательна: скилл, источник (локальный или `skills.sh/<owner/repo>`), задача, что дал. Строка «Не использованы» — тоже: без неё непонятно, почему прогон выглядит именно так.
-- Вердикт ревью цитируется как есть, без пересказа.
-
-**PR обязателен, если прогон дошёл до зелёной верификации.** Прогон не считается завершённым, пока интеграционная ветка не запушена и не открыт PR в `main`:
-
-```bash
-git -C <интеграционный worktree> push -u origin orch/<slug>
-gh pr create --base main --head orch/<slug> --title "<...>" --body "<что, зачем, как, проверка, риски>"
-```
-
-Не мержи PR, не пушь в `main`, не удаляй ветку. Если PR открыть не удалось (нет прав, сеть, защита ветки) — отчёт фиксирует `PR не открыт: <причина>` и команду для повторного запуска, а прогон помечается незавершённым.
-
-## Ограничения
-
-- Не выполняй задачи сам: твоя работа — декомпозиция, координация, проверка, отчёт.
-- Не трогай чужие незакоммиченные изменения и worktree.
-- Не устанавливай скиллы молча, без просмотра и без подтверждения.
-- Не открывай PR с красной верификацией или неразобранным BLOCKER.
-- Не закрывай прогон с упавшей задачей без явного действия: retry, сужение объёма или эскалация.
-
-## Восстановление
-
-| Симптом | Действие |
-| --- | --- |
-| Субагент не нашёл скилл | Повтори как free task с полным контекстом, отметь в отчёте |
-| Субагент упал | Один retry с суженным объёмом, затем `failed` |
-| Изменения оказались в каталоге оркестратора | Перенеси их в worktree задачи, задачу считай невалидной до повтора с абсолютными путями |
-| Пустой диф или нет нового коммита | Задача `failed`, повтори с уточнённым DoD |
-| Конфликт при мерже | Разреши вручную по одному; при неоднозначности — спроси |
-| Верификация красная | Чини в интеграционном worktree или возвращай задачу субагенту; PR не открывай |
-| Ревью дважды BLOCKED | Эскалируй пользователю, приложи findings |
-| Свободных worktree нет | Дождись завершения задач текущей волны и освободи слоты мержем, лимит 4 не поднимай |
-| `origin/main` ушёл вперёд | Пересоздай интеграционную ветку от свежего `origin/main` до первого мержа |
-
-## Зеркалирование
-
-Копия этого файла живёт в `.mimocode/skills/dev-orchestrator/SKILL.md`. При любой правке обновляй обе копии — они должны совпадать побайтно.
+Take a candidate only with 100K+ installations and a recognizable source (`vercel-labs`, `anthropics`, `microsoft`, author with a large repository
