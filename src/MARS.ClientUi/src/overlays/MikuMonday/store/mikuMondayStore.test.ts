@@ -99,6 +99,27 @@ describe("стор понедельника Miku", () => {
     expect(useMikuMondayStore.getState().currentAlert?.id).toBe("alert-1");
   });
 
+  it("сбрасывает currentAlert при reset", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+
+    shared.emitEvent("MikuMonday", {
+      id: "alert-reset",
+      selectedTrack: { id: "track-reset", number: 2, title: "Сброс" },
+      twitchUser: { twitchId: "43", displayName: "Стример" },
+    });
+
+    expect(useMikuMondayStore.getState().currentAlert).toBeDefined();
+
+    useMikuMondayStore.getState().reset();
+
+    // Иначе следующий такой же трек от того же зрителя считается дубликатом
+    // и второй алерт после «Очистить → Активировать» не показывается.
+    expect(useMikuMondayStore.getState().currentAlert).toBeUndefined();
+    expect(useMikuMondayStore.getState().status).toBe("idle");
+  });
+
   it("не разрывает чужое соединение при остановке", async () => {
     const shared = new FakeHubAdapter();
     await useOverlayHubStore.getState().start(shared);

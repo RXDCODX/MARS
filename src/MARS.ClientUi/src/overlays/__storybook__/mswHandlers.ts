@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 
+import { STORY_COLORS, STORY_NAMES } from "./fixtures";
 import { prizeImages, storyMedia } from "./media";
 
 /**
@@ -36,40 +37,6 @@ async function binaryResponse(url: string | null, fallbackType: string) {
 
 const ISO_NOW = "2026-01-01T00:00:00.000Z";
 
-const NAMES = [
-  "RXDCODX",
-  "MikuFan",
-  "WaifuLover",
-  "FrogKing",
-  "FumoEnjoyer",
-  "Pyro",
-  "ChatUser",
-  "TestUser",
-  "NightOwl",
-  "PixelCat",
-  "Kitsune",
-  "Sakura",
-  "Dragon",
-  "Luna",
-  "Neko",
-  "Tenshi",
-  "Akuma",
-  "Hikari",
-  "Yuki",
-  "Ren",
-];
-
-const COLORS = [
-  "#FF6B6B",
-  "#4ECDC4",
-  "#FFD93D",
-  "#6C5CE7",
-  "#00B894",
-  "#0984E3",
-  "#E17055",
-  "#FD79A8",
-];
-
 const AVATARS = [
   ...prizeImages.frogs,
   ...prizeImages.fumos,
@@ -78,7 +45,7 @@ const AVATARS = [
 ];
 
 function follower(index: number, role: "moderator" | "vip" | "viewer") {
-  const name = NAMES[index % NAMES.length];
+  const name = STORY_NAMES[index % STORY_NAMES.length];
 
   return {
     userId: String(10_000 + index),
@@ -87,7 +54,7 @@ function follower(index: number, role: "moderator" | "vip" | "viewer") {
       userLogin: name.toLowerCase(),
       displayName: name,
       profileImageUrl: AVATARS[index % AVATARS.length],
-      chatColor: COLORS[index % COLORS.length],
+      chatColor: STORY_COLORS[index % STORY_COLORS.length],
       isModerator: role === "moderator",
       isVip: role === "vip",
       isBroadcaster: false,
@@ -102,17 +69,23 @@ function follower(index: number, role: "moderator" | "vip" | "viewer") {
 
 const CREDITS_FOLLOWERS = Array.from({ length: 20 }, (_, index) => {
   if (index < 3) {
-    return follower(index, "moderator");
+    return follower(index + 1, "moderator");
   }
 
   if (index < 7) {
-    return follower(index, "vip");
+    return follower(index + 1, "vip");
   }
 
-  return follower(index, "viewer");
+  return follower(index + 1, "viewer");
 });
 
-const STREAMER = follower(0, "viewer").twitchUser;
+const STREAMER = {
+  ...follower(0, "viewer").twitchUser,
+  twitchId: "1",
+  userLogin: "rxdcodx",
+  displayName: "RXDCODX",
+  isBroadcaster: true,
+};
 
 /**
  * Моки REST, которые нужны стори оверлеев.

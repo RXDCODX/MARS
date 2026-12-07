@@ -6,7 +6,6 @@
 
 - **ChatVertical.stories.tsx** - истории для основного компонента ChatVertical
 - **Message.stories.tsx** - истории для компонента Message
-- **MessageManager.tsx** - вспомогательный компонент для управления сообщениями в демо
 
 ## Использование
 

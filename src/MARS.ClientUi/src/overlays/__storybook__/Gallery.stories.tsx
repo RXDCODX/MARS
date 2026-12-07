@@ -24,7 +24,7 @@ import Manager from "@/overlays/ScreenParticles/Manager";
 import TikTokLayoutManager from "@/overlays/TikTokBigEdit";
 import WaifuAlerts from "@/overlays/WaifuAlerts/WaifuAlerts";
 import { MediaAlertPriority, MediaType } from "@/shared/api";
-import { createTestMessage } from "@/shared/utils/testMessageUtils";
+import { createGalleryChatMessages } from "./fixtures";
 
 import { storyMedia } from "./media";
 import { OverlayStoryStage } from "./OverlayStoryStage";
@@ -50,65 +50,7 @@ function storyId(title: string): string {
     .replaceAll(/^-+|-+$/g, "");
 }
 
-const CHAT_NAMES = [
-  "RXDCODX",
-  "MikuFan",
-  "WaifuLover",
-  "FrogKing",
-  "FumoEnjoyer",
-  "Pyro",
-  "ChatUser",
-  "TestUser",
-  "NightOwl",
-  "PixelCat",
-  "Kitsune",
-  "Sakura",
-  "Dragon",
-  "Luna",
-  "Neko",
-  "Tenshi",
-  "Akuma",
-  "Hikari",
-  "Yuki",
-  "Ren",
-];
-
-const CHAT_TEXTS = [
-  "Привет всем! 👋",
-  "Как дела на стриме?",
-  "Отличный момент!",
-  "Спасибо за контент 🎮",
-  "Вау, круто!",
-  "Проверка связи.",
-  "Модератор на месте.",
-  "VIP тут!",
-  "Что нового?",
-  "Последнее сообщение!",
-];
-
-const CHAT_COLORS = [
-  "#FF6B6B",
-  "#4ECDC4",
-  "#FFD93D",
-  "#6C5CE7",
-  "#00B894",
-  "#0984E3",
-  "#E17055",
-  "#FD79A8",
-];
-
-/** Двадцать сообщений с разными ролями и цветами ников для превью чатов. */
-const GALLERY_CHAT_MESSAGES = Array.from({ length: 20 }, (_, index) =>
-  createTestMessage(
-    `gallery-chat-${index}`,
-    CHAT_TEXTS[index % CHAT_TEXTS.length],
-    CHAT_NAMES[index % CHAT_NAMES.length],
-    CHAT_COLORS[index % CHAT_COLORS.length],
-    index % 4 === 0,
-    index % 3 === 0,
-    index === 0
-  )
-);
+const GALLERY_CHAT_MESSAGES = createGalleryChatMessages();
 
 interface GalleryEntry {
   id: string;

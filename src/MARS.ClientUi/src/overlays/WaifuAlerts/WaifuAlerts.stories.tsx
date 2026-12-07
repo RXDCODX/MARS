@@ -4,8 +4,8 @@ import { expect, userEvent, within } from "storybook/test";
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
 import { waitFor } from "@/overlays/__storybook__/waitFor";
 import { husband, storyUsers, waifu } from "@/overlays/__storybook__/wire";
-import useWaifuPrizesStore from "@/shared/stores/waifuPrizesStore";
 import useOverlayHubStore from "@/shared/stores/overlayHubStore";
+import useWaifuPrizesStore from "@/shared/stores/waifuPrizesStore";
 
 import WaifuAlerts from "./WaifuAlerts";
 

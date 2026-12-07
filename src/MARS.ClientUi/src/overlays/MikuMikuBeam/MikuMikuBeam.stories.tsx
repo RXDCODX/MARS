@@ -8,6 +8,12 @@ import { FACE_ASSETS } from "@/shared/utils/faceUtils";
 import MikuMikuBeamComponent from "./MikuMikuBeamComponent";
 
 const FACE_IMAGES = FACE_ASSETS.filter(face => face.type === "image");
+
+if (FACE_IMAGES.length === 0) {
+  throw new Error(
+    "MikuMikuBeam.stories: в assets/faces нет статичных изображений — аватарки показать нечем."
+  );
+}
 const BEAM_COLORS = [
   "#FF6B6B",
   "#4ECDC4",
@@ -66,6 +72,13 @@ export const Default: Story = {
 
     expect(
       await waitFor(() => canvasElement.querySelector("video"))
+    ).toBeTruthy();
+
+    // Бегущие строки с аватарками появляются после TICKER_START_TIME (9.28 с).
+    expect(
+      await waitFor(() => canvasElement.querySelectorAll("img").length > 0, {
+        timeout: 14_000,
+      })
     ).toBeTruthy();
   },
 };
