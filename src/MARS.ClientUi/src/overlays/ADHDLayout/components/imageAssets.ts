@@ -1,11 +1,9 @@
 // Импорт всех ассетов для использования в компонентах ADHDLayout
 
 // Данные
-import breakingTxt from "../content/breaking.txt";
 // Изображения
 import catisaGif from "../content/Catisa.gif";
 import duolingoWebp from "../content/duolingo-normal.webp";
-import dvdSvg from "../content/dvd.svg";
 import emailWebp from "../content/email.webp";
 // Видео
 import fitnessWebm from "../content/fitness-small.webm";
@@ -27,14 +25,12 @@ export interface OwlQuestion {
 
 // Экспорт всех ассетов
 export const dataAssets = {
-  breaking: breakingTxt,
   owl: owlJson as OwlQuestion[],
 };
 
 export const imageAssets = {
   catisa: catisaGif,
   duolingo: duolingoWebp,
-  dvd: dvdSvg,
   email: emailWebp,
   lofiGirl: lofiGirlGif,
 };

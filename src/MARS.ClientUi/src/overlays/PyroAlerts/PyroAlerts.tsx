@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 
-import { MediaDto, MediaAlertPriority } from "@/shared/api";
-import { useInjectStyles } from "@/shared/hooks";
+import { MediaAlertPriority, MediaDto } from "@/shared/api";
 import {
   readMediaBranch,
   readMediaListBranch,
 } from "@/shared/api/realtime/overlayPayload";
 import { useOverlayEvent } from "@/shared/api/realtime/useOverlayEvent";
+import { useInjectStyles } from "@/shared/hooks";
 import Announce from "@/shared/utils/Announce/Announce";
 
 import Alert from "./Alert";
-import { resolveLocalMediaUrl } from "./resolveMediaUrl";
 import HighPriorityAlert from "./HighPriorityAlert";
+import { resolveLocalMediaUrl } from "./resolveMediaUrl";
 
 export default function PyroAlerts() {
   const [messages, setMessages] = useState<MediaDto[]>([]);
@@ -37,7 +37,7 @@ export default function PyroAlerts() {
           ...message.mediaInfo.fileInfo,
           filePath: message.mediaInfo.fileInfo.isLocalFile
             ? resolveLocalMediaUrl(
-                import.meta.env.VITE_BASE_PATH,
+                import.meta.env.BASE_URL,
                 message.mediaInfo.fileInfo.filePath
               )
             : message.mediaInfo.fileInfo.filePath,

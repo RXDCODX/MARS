@@ -40,6 +40,7 @@ public class OverlayTestEventController(
         "FumoFriday",
         "NewMessage",
         "DeleteMessage",
+        "Highlite",
         "MakeScreenParticles",
         "MakeScreenEmojisParticles",
         "RandomMem",

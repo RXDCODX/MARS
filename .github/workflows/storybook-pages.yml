@@ -1,0 +1,77 @@
+name: Storybook Pages
+
+# Сайт обновляется при выпуске релиза и вручную; каждый пуш в main его не
+# пересобирает — публикация привязана к релизу, как и просили.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: storybook-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: publish / Storybook
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      # Project site живёт по /MARS/, поэтому base передаётся явно: с base "/"
+      # html ссылался бы на корень домена и ассеты давали бы 404.
+      #
+      # Storybook 10 не принимает `--base`, поэтому base приходит переменной
+      # окружения, которую читает `.storybook/main.ts`.
+      - name: Сборка Storybook
+        working-directory: src/MARS.ClientUi
+        env:
+          STORYBOOK_BASE: /MARS/
+        run: yarn build-storybook
+
+      - name: Отключить Jekyll
+        working-directory: src/MARS.ClientUi
+        run: touch storybook-static/.nojekyll
+
+      # Публикация одним коммитом в gh-pages: ветка не растёт историей
+      # артефактов, а сайт всегда соответствует последнему релизу.
+      - name: Опубликовать в gh-pages
+        working-directory: src/MARS.ClientUi/storybook-static
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git init -q
+          git checkout -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "docs: publish Storybook for ${GITHUB_REF_NAME}"
+          git push -q --force \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            gh-pages

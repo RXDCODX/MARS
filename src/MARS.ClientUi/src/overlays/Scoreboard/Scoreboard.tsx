@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { type CSSProperties } from "react";
 
 import InjectStyles from "@/components/InjectStyles";
+import { assetUrl } from "@/shared/utils/publicAsset";
 
 import commonStyles from "../OBSCommon.module.scss";
 import { useScoreboardStore } from "./AdminPanel";
@@ -24,7 +25,7 @@ const ScoreboardContent: React.FC = () => {
   // Функция для получения пути к флагу
   const getFlagPath = (countryCode: string): string => {
     if (!countryCode) return "";
-    return `/flags/${countryCode.toLowerCase()}.svg`;
+    return assetUrl(`flags/${countryCode.toLowerCase()}.svg`);
   };
 
   // Состояние берётся из стора, а не держится локально.

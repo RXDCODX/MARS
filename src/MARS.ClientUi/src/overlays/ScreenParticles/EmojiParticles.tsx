@@ -1,11 +1,14 @@
 import { JSX, useEffect, useState } from "react";
-import Fireworks from "react-canvas-confetti/dist/presets/fireworks";
+import FireworksModule from "react-canvas-confetti/dist/presets/fireworks";
 
 import { ChatMessage } from "@/shared/api";
 import useTwitchStore from "@/shared/stores/twitchStore";
 import { getEmojisSrcFromText } from "@/shared/utils";
+import { interopDefault } from "@/shared/utils/interopDefault";
 
 import { randomInRange } from ".";
+
+const Fireworks = interopDefault(FireworksModule);
 
 interface imageData {
   src: string;

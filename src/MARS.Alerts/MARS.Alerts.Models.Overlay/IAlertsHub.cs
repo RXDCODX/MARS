@@ -58,6 +58,9 @@ public interface IAlertsHub
     /// <summary>Сообщение чата удалено.</summary>
     Task DeleteMessage(DeleteMessageEvent deleteMessage);
 
+    /// <summary>Подсвеченное сообщение чата с локальным лицом в бабле.</summary>
+    Task Highlite(HighliteEvent highlite);
+
     /// <summary>Частицы на экране.</summary>
     Task MakeScreenParticles(ScreenParticlesEvent makeScreenParticles);
 

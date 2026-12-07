@@ -1446,8 +1446,8 @@ export interface GaoAlertEvent {
 
 export interface HighliteEvent {
   color?: string;
-  faceUrlJson?: number[];
-  messageJson?: number[];
+  id?: string;
+  message?: Record<string, any>;
 }
 
 export interface HusbandInfo {

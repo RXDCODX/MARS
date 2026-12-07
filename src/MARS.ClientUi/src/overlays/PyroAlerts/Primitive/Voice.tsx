@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 import { Textfit } from "react-textfit";
 
+import bellSource from "@/assets/alerts/bell.wav";
+import muteImage from "@/assets/alerts/mute.png";
 import { MediaDto, Obs } from "@/shared/api";
+import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 
+import { resolveLocalMediaUrl } from "../resolveMediaUrl";
 import styles from "./Media.module.scss";
 
 declare global {
@@ -20,9 +23,11 @@ interface Properties {
 
 export function Voice({ mediaInfo, callback, isHighPrior }: Properties) {
   const { metaInfo, fileInfo, textInfo } = mediaInfo.mediaInfo;
-  const bellSource = import.meta.env.VITE_BASE_PATH + "Alerts/bell.wav";
   const voiceSource = fileInfo.filePath;
-  const imageSource = import.meta.env.VITE_BASE_PATH + textInfo.text;
+  const imageSource = resolveLocalMediaUrl(
+    import.meta.env.BASE_URL,
+    textInfo.text ?? ""
+  );
 
   const [isBellPlayed, setIsBellPlayed] = useState(false);
   const invoke = useOverlayHubInvoke();
@@ -61,13 +66,13 @@ export function Voice({ mediaInfo, callback, isHighPrior }: Properties) {
 
   const freeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsFreezeCreate().catch(() => undefined);
+      new Obs().obsFreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
   const unfreeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsUnfreezeCreate().catch(() => undefined);
+      new Obs().obsUnfreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
@@ -226,7 +231,7 @@ export function Voice({ mediaInfo, callback, isHighPrior }: Properties) {
             </Textfit>
           </div>
           <div className={styles.block_image}>
-            <img src={import.meta.env.VITE_BASE_PATH + "Alerts/mute.png"} />
+            <img src={muteImage} />
           </div>
           <div className={styles.block}>
             <Textfit forceSingleModeWidth max={2000} min={1}>
@@ -239,4 +244,3 @@ export function Voice({ mediaInfo, callback, isHighPrior }: Properties) {
     </>
   );
 }
-

@@ -1,7 +1,10 @@
 import { lazy, Suspense } from "react";
 
-import { OBSComponentWrapper, OBSComponentWrapperNoHub } from "@/overlays/wrapper";
 import { OBSLazyLoader } from "@/components/LazyLoader";
+import {
+  OBSComponentWrapper,
+  OBSComponentWrapperNoHub,
+} from "@/overlays/wrapper";
 
 import { registerPrefetchComponents } from "../utils/prefetchRoutes";
 import { RouteConfig } from "./RouteConfig";
@@ -29,6 +32,9 @@ const ChatHorizontal = lazy(chatHorizontalLoader);
 const chatVerticalLoader = () => import("@/overlays/ChatVertical/ChatVertical");
 const ChatVertical = lazy(chatVerticalLoader);
 
+const highliteMessageLoader = () =>
+  import("@/overlays/HighliteMessage/HighliteMessage");
+const HighliteMessage = lazy(highliteMessageLoader);
 
 const choosePathLoader = () =>
   import("@/overlays/SoundRequest/ChoosePath").then(m => ({
@@ -46,11 +52,9 @@ const adhdControllerLoader = () =>
   }));
 const ADHDController = lazy(adhdControllerLoader);
 
-
 const autoMessageBillboardLoader = () =>
   import("@/overlays/AutoMessageBillboard/AutoMessageBillboard");
 const AutoMessageBillboard = lazy(autoMessageBillboardLoader);
-
 
 const fumoFridayLoader = () =>
   import("@/overlays/FumoFriday").then(m => ({
@@ -74,24 +78,6 @@ const mikuMikuBeamLoader = () =>
     default: m.MikuMikuBeamComponent,
   }));
 const MikuMikuBeam = lazy(mikuMikuBeamLoader);
-
-const pngTuberLoader = () =>
-  import("@/overlays/PNGTuber").then(m => ({
-    default: m.PNGTuber,
-  }));
-const PNGTuber = lazy(pngTuberLoader);
-
-const avatarWithFireLoader = () =>
-  import("@/overlays/PNGTuber").then(m => ({
-    default: m.AvatarWithFire,
-  }));
-const AvatarWithFire = lazy(avatarWithFireLoader);
-
-const avatarWithFireSvgLoader = () =>
-  import("@/overlays/PNGTuber").then(m => ({
-    default: m.AvatarWithFireSvg,
-  }));
-const AvatarWithFireSvg = lazy(avatarWithFireSvgLoader);
 
 const pyroAlertsLoader = () => import("@/overlays/PyroAlerts/PyroAlerts");
 const PyroAlerts = lazy(pyroAlertsLoader);
@@ -134,6 +120,7 @@ registerPrefetchComponents([
   afkScreenLoader,
   chatHorizontalLoader,
   chatVerticalLoader,
+  highliteMessageLoader,
   matrixScreenLoader,
   matrixConfiguratorLoader,
   // Тяжелые компоненты
@@ -146,9 +133,6 @@ registerPrefetchComponents([
   michaelJacksonLoader,
   mikuMondayLoader,
   mikuMikuBeamLoader,
-  pngTuberLoader,
-  avatarWithFireLoader,
-  avatarWithFireSvgLoader,
   pyroAlertsLoader,
   randomMemLoader,
   scoreboardLoader,
@@ -425,6 +409,18 @@ export const obsComponentRoutes: RouteConfig[] = [
     ),
   },
   {
+    path: "/highlite",
+    name: "Подсветка сообщений",
+    type: "obs",
+    element: (
+      <OBSComponentWrapper>
+        <Suspense fallback={<OBSLazyLoader />}>
+          <HighliteMessage />
+        </Suspense>
+      </OBSComponentWrapper>
+    ),
+  },
+  {
     path: "/afkscreen",
     name: "AFK экран",
     type: "obs",
@@ -432,42 +428,6 @@ export const obsComponentRoutes: RouteConfig[] = [
       <OBSComponentWrapperNoHub>
         <Suspense fallback={<OBSLazyLoader />}>
           <AFKScreen />
-        </Suspense>
-      </OBSComponentWrapperNoHub>
-    ),
-  },
-  {
-    path: "/avatarka",
-    name: "PNG Tuber",
-    type: "obs",
-    element: (
-      <OBSComponentWrapperNoHub>
-        <Suspense fallback={<OBSLazyLoader />}>
-          <PNGTuber />
-        </Suspense>
-      </OBSComponentWrapperNoHub>
-    ),
-  },
-  {
-    path: "/avatarka-fire",
-    name: "Аватарка с огнем",
-    type: "obs",
-    element: (
-      <OBSComponentWrapperNoHub>
-        <Suspense fallback={<OBSLazyLoader />}>
-          <AvatarWithFire />
-        </Suspense>
-      </OBSComponentWrapperNoHub>
-    ),
-  },
-  {
-    path: "/avatarka-fire-svg",
-    name: "Аватарка с огнем (SVG)",
-    type: "obs",
-    element: (
-      <OBSComponentWrapperNoHub>
-        <Suspense fallback={<OBSLazyLoader />}>
-          <AvatarWithFireSvg />
         </Suspense>
       </OBSComponentWrapperNoHub>
     ),

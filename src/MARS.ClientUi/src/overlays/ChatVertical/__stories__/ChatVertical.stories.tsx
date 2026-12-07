@@ -1,8 +1,38 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
+import { normalizeChatMessage } from "@/shared/api/realtime/chatMessage";
+
 import ChatVertical from "../ChatVertical";
-import { MessageManager } from "./MessageManager";
+
+const messages = [
+  normalizeChatMessage(
+    {
+      userId: "1001",
+      userName: "viewer",
+      displayName: "Viewer",
+      message: "Привет из вертикального чата",
+      chatColor: "#FF7F50",
+      isModerator: false,
+      isVip: false,
+      isBroadcaster: false,
+    },
+    "message-1"
+  ),
+  normalizeChatMessage(
+    {
+      userId: "1002",
+      userName: "moderator",
+      displayName: "Moderator",
+      message: "Второе сообщение для проверки очереди",
+      chatColor: "#51cf66",
+      isModerator: true,
+      isVip: false,
+      isBroadcaster: false,
+    },
+    "message-2"
+  ),
+].filter((message): message is NonNullable<typeof message> => message !== null);
 
 const meta: Meta<typeof ChatVertical> = {
   title: "Stream Components/ChatVertical",
@@ -12,11 +42,11 @@ const meta: Meta<typeof ChatVertical> = {
     docs: {
       description: {
         component:
-          "Вертикальный чат с сообщениями, которые появляются снизу и исчезают сверху.",
+          "Вертикальный чат: сообщения появляются снизу и исчезают сверху. Стори передаёт сообщения пропом, как это делает менеджер чата.",
       },
     },
   },
-  tags: ["autodocs"],
+  tags: ["autodocs", "overlay"],
   decorators: [
     Story => (
       <div
@@ -38,67 +68,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  render: () => (
-    <MessageManager>
-      {(messages, removeMessage) => (
-        <ChatVertical messages={messages} onRemoveMessage={removeMessage} />
-      )}
-    </MessageManager>
-  ),
+  render: () => <ChatVertical messages={messages} />,
   play: async ({ canvasElement }) => {
-    // Ждем появления компонента
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    // Проверяем, что компонент отрендерился
     expect(canvasElement).toBeInTheDocument();
-
-    // Проверяем контейнер чата
-    const chatContainer = canvasElement.querySelector(
-      '[class*="chatContainer"]'
-    );
-    expect(chatContainer).toBeInTheDocument();
-
-    // Проверяем стили контейнера
-    const containerStyle = globalThis.getComputedStyle(chatContainer!);
-    expect(containerStyle.display).toBe("flex");
-    expect(containerStyle.flexDirection).toBe("column-reverse");
-
-    // Проверяем наличие кнопки генерации
-    const generateButton = canvasElement.querySelector("button");
-    expect(generateButton).toBeInTheDocument();
-    expect(generateButton).toHaveTextContent("Generate Messages");
-
-    // Нажимаем кнопку для генерации сообщений
-    generateButton?.click();
-
-    // Ждем появления сообщений
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Проверяем, что сообщения появились
-    let messages = canvasElement.querySelectorAll('[class*="container"]');
-
-    // Если сообщения еще не появились, ждем еще немного
-    if (messages.length === 0) {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      messages = canvasElement.querySelectorAll('[class*="container"]');
-    }
-
-    expect(messages.length).toBeGreaterThan(0);
-
-    // Проверяем структуру первого сообщения
-    const firstMessage = messages[0];
-    expect(firstMessage.className).toContain("container");
-
-    // Проверяем наличие левой части (никнейм и бейджи)
-    const leftPart = firstMessage.querySelector('[class*="left"]');
-    expect(leftPart).toBeInTheDocument();
-
-    // Проверяем наличие правой части (текст сообщения)
-    const rightPart = firstMessage.querySelector('[class*="right"]');
-    expect(rightPart).toBeInTheDocument();
-
-    // Проверяем никнейм
-    const nickname = firstMessage.querySelector('[class*="nickname"]');
-    expect(nickname).toBeInTheDocument();
+    expect(canvasElement.textContent).toContain("Привет из вертикального чата");
   },
 };

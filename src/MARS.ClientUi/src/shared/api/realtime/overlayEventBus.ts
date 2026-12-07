@@ -94,7 +94,7 @@ export function overlayEventSubscriberCount(event: OverlayEventName): number {
  *
  * Единственная регистрация на соединении: каждое событие имеет ровно один
  * обработчик, который логирует и рассылает. Тип `OverlayHandlers` (mapped)
- * заставляет перечислить все 24 события — пропуск не компилируется, как и
+ * заставляет перечислить все 26 событий — пропуск не компилируется, как и
  * раньше для карты стора.
  */
 export function buildOverlayBusHandlers(): OverlayHandlers {

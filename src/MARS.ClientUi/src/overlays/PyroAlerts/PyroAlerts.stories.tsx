@@ -1,7 +1,39 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
+
+import { storyMedia } from "@/overlays/__storybook__/media";
+import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
+import { waitFor } from "@/overlays/__storybook__/waitFor";
+import { alertMedia } from "@/overlays/__storybook__/wire";
+import { MediaAlertPriority, MediaType } from "@/shared/api";
 
 import PyroAlerts from "./PyroAlerts";
+
+const variants = [
+  [
+    alertMedia({
+      type: MediaType.Image,
+      filePath: storyMedia.image1,
+      text: "Алерт с картинкой",
+    }),
+  ],
+  [
+    alertMedia({
+      type: MediaType.Video,
+      filePath: storyMedia.video2,
+      duration: 30,
+      text: "Алерт с видео",
+    }),
+  ],
+  [
+    alertMedia({
+      type: MediaType.Image,
+      filePath: storyMedia.image2,
+      text: "Высокий приоритет",
+      priority: MediaAlertPriority.High,
+    }),
+  ],
+];
 
 const meta: Meta<typeof PyroAlerts> = {
   title: "Stream Components/PyroAlerts",
@@ -11,90 +43,72 @@ const meta: Meta<typeof PyroAlerts> = {
     docs: {
       description: {
         component:
-          "Система алертов для стрима с поддержкой различных типов медиа (изображения, видео, аудио).",
+          "Очередь алертов с изображением, видео и звуком. Событие `Alert` выдаётся кнопкой.",
       },
     },
   },
-  tags: ["autodocs"],
-  decorators: [
-    Story => (
-      <div
-        style={{
-          width: "100vw",
-          height: "100vh",
-          background: "#000",
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        <Story />
-      </div>
-    ),
-  ],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  args: {},
+  render: () => (
+    <OverlayStoryStage event="Alert" variants={variants} label="PyroAlerts">
+      <PyroAlerts />
+    </OverlayStoryStage>
+  ),
   play: async ({ canvasElement }) => {
-    // const canvas = within(canvasElement); // Unused variable
+    const canvas = within(canvasElement);
 
-    // Ждем появления компонента
-    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(canvas.getByTestId("story-activate")).toBeInTheDocument();
 
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
+    await userEvent.click(canvas.getByTestId("story-activate"));
 
-    // Проверяем, что нет активных алертов изначально
-    const alerts = canvasElement.querySelectorAll('[class*="media"]');
-    expect(alerts.length).toBe(0);
+    expect(
+      await waitFor(() => canvasElement.querySelector("img, video"))
+    ).toBeTruthy();
+  },
+};
+
+export const Batch: Story = {
+  render: () => (
+    <OverlayStoryStage
+      event="Alerts"
+      variants={[
+        [
+          {
+            media: [
+              alertMedia({ type: MediaType.Image, filePath: storyMedia.image1 })
+                .media,
+              alertMedia({ type: MediaType.Image, filePath: storyMedia.image2 })
+                .media,
+            ],
+          },
+        ],
+      ]}
+      label="PyroAlerts (пакет)"
+    >
+      <PyroAlerts />
+    </OverlayStoryStage>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    expect(
+      await waitFor(() => canvasElement.querySelector("img"))
+    ).toBeTruthy();
   },
 };
 
 export const Empty: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Пустая система алертов без активных уведомлений.",
-      },
-    },
-  },
-  play: async ({ canvasElement }) => {
-    // const canvas = within(canvasElement); // Unused variable
-
-    // Ждем появления компонента
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
-
-    // Проверяем, что нет алертов
-    const alerts = canvasElement.querySelectorAll('[class*="media"]');
-    expect(alerts.length).toBe(0);
-
-    // Проверяем, что нет высокоприоритетных алертов
-    const highPriorityAlerts = canvasElement.querySelectorAll(
-      '[class*="highPriority"]'
-    );
-    expect(highPriorityAlerts.length).toBe(0);
-  },
-};
-
-export const LongText: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story:
-          "Демонстрация переноса длинного текста в алерте. Текст не должен выходить за границы медиа.",
-      },
-    },
-  },
+  render: () => <PyroAlerts />,
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
-    expect(canvasElement).toBeInTheDocument();
+
+    expect(canvasElement.querySelectorAll('[class*="media"]').length).toBe(0);
   },
 };

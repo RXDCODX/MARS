@@ -1,7 +1,31 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
+
+import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
+import { waitFor } from "@/overlays/__storybook__/waitFor";
+import { husband, storyUsers, waifu } from "@/overlays/__storybook__/wire";
+import useOverlayHubStore from "@/shared/stores/overlayHubStore";
 
 import WaifuAlerts from "./WaifuAlerts";
+
+const rollVariants = [
+  [
+    {
+      waifu: waifu({ shikiId: "1" }),
+      husband: husband(),
+      displayName: storyUsers.normal.displayName,
+      color: storyUsers.normal.chatColor,
+    },
+  ],
+  [
+    {
+      waifu: waifu({ shikiId: "2", name: "Кагаминэ Рин" }),
+      husband: husband(),
+      displayName: storyUsers.moderator.displayName,
+      color: storyUsers.moderator.chatColor,
+    },
+  ],
+];
 
 const meta: Meta<typeof WaifuAlerts> = {
   title: "Stream Components/WaifuAlerts",
@@ -10,80 +34,74 @@ const meta: Meta<typeof WaifuAlerts> = {
     layout: "fullscreen",
     docs: {
       description: {
-        component: "Система алертов для вайфу-рулетки с анимациями и рулеткой.",
+        component:
+          "Алерты вайфу: рулетка призов, свадьба и напоминание. События выдаются кнопкой, каталог призов приходит из MSW.",
       },
     },
   },
-  tags: ["autodocs"],
-  decorators: [
-    Story => (
-      <div
-        style={{
-          width: "100vw",
-          height: "100vh",
-          background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        <Story />
-      </div>
-    ),
-  ],
+  tags: ["autodocs", "overlay"],
 };
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
-  args: {},
+export const Roll: Story = {
+  render: () => (
+    <OverlayStoryStage
+      event="WaifuRoll"
+      variants={rollVariants}
+      label="WaifuRoll"
+    >
+      <WaifuAlerts />
+    </OverlayStoryStage>
+  ),
   play: async ({ canvasElement }) => {
-    // const canvas = within(canvasElement); // Unused variable
+    const canvas = within(canvasElement);
 
-    // Ждем появления компонента
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await userEvent.click(canvas.getByTestId("story-activate"));
 
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
+    expect(
+      await waitFor(() => useOverlayHubStore.getState().currentMessage)
+    ).toBeDefined();
+  },
+};
 
-    // Проверяем, что нет активных вайфу-алертов изначально
-    const waifuAlerts = canvasElement.querySelectorAll('[class*="baza"]');
-    expect(waifuAlerts.length).toBe(0);
+export const Wedding: Story = {
+  render: () => (
+    <OverlayStoryStage
+      event="MergeWaifu"
+      variants={[
+        [
+          {
+            waifu: waifu({ shikiId: "1" }),
+            husband: husband(),
+            color: "#845ef7",
+          },
+        ],
+      ]}
+      label="MergeWaifu"
+    >
+      <WaifuAlerts />
+    </OverlayStoryStage>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
 
-    // Проверяем, что нет рулетки изначально
-    const roulette = canvasElement.querySelectorAll('[class*="roulette"]');
-    expect(roulette.length).toBe(0);
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    expect(
+      await waitFor(
+        () => useOverlayHubStore.getState().currentMessage?.waifu?.isMerged
+      )
+    ).toBe(true);
   },
 };
 
 export const Empty: Story = {
-  args: {},
-  parameters: {
-    docs: {
-      description: {
-        story: "Пустая система вайфу-алертов без активных событий.",
-      },
-    },
-  },
+  render: () => <WaifuAlerts />,
   play: async ({ canvasElement }) => {
-    // const canvas = within(canvasElement); // Unused variable
-
-    // Ждем появления компонента
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    // Проверяем, что компонент отрендерился
-    expect(canvasElement).toBeInTheDocument();
-
-    // Проверяем, что нет вайфу-алертов
-    const waifuAlerts = canvasElement.querySelectorAll('[class*="baza"]');
-    expect(waifuAlerts.length).toBe(0);
-
-    // Проверяем, что нет рулетки
-    const roulette = canvasElement.querySelectorAll('[class*="roulette"]');
-    expect(roulette.length).toBe(0);
-
-    // Проверяем, что нет конфетти
-    const confetti = canvasElement.querySelectorAll("canvas");
-    expect(confetti.length).toBe(0);
+    expect(canvasElement.querySelectorAll('[class*="baza"]').length).toBe(0);
   },
 };

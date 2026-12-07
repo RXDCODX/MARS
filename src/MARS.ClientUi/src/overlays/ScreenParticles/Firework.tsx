@@ -1,5 +1,9 @@
 import { useEffect } from "react";
-import Fireworks from "react-canvas-confetti/dist/presets/fireworks";
+import FireworksModule from "react-canvas-confetti/dist/presets/fireworks";
+
+import { interopDefault } from "@/shared/utils/interopDefault";
+
+const Fireworks = interopDefault(FireworksModule);
 
 interface Properties {
   callback: () => void;
