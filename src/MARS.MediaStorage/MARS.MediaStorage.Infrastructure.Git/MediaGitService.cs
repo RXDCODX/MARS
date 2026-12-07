@@ -162,10 +162,11 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                         return new GitStatusResult(false, [], null, "Git repository is bare.");
                     }
 
-                    // Rename detection перебирает похожесть всех изменённых
-                    // файлов и на медиа-копии в несколько гигабайт занимает
-                    // десятки секунд. Интерфейс показывает только количество
-                    // ожидающих путей, поэтому переименования не нужны.
+                    // DetectRenames выключен: он перебирает похожесть всех
+                    // изменённых файлов и на медиа-копии в несколько гигабайт
+                    // занимает десятки секунд. Переименование приходит как пара
+                    // «удалён старый путь» + «новый путь не отслеживается»,
+                    // поэтому оба пути уже попадают в pending через entry.FilePath.
                     var status = repository.RetrieveStatus(
                         new StatusOptions
                         {
@@ -176,9 +177,8 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                         }
                     );
 
-                    // Переименование существует только в виде пары путей. Если
-                    // отдать вызывающему лишь новый путь, частичная синхронизация
-                    // добавит новый файл, но оставит старый.
+                    // Каждый изменённый путь (включая обе стороны переименования)
+                    // передаётся в коммит явным списком.
                     var pending = new SortedSet<string>(StringComparer.Ordinal);
 
                     foreach (
@@ -186,16 +186,6 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                     )
                     {
                         AddPendingPath(pending, entry.FilePath);
-
-                        if (entry.State.HasFlag(FileStatus.RenamedInIndex))
-                        {
-                            AddPendingPath(pending, entry.HeadToIndexRenameDetails?.OldFilePath);
-                        }
-
-                        if (entry.State.HasFlag(FileStatus.RenamedInWorkdir))
-                        {
-                            AddPendingPath(pending, entry.IndexToWorkDirRenameDetails?.OldFilePath);
-                        }
                     }
 
                     var branch = repository.Info.IsHeadDetached
