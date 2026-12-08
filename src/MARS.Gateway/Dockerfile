@@ -78,7 +78,7 @@ RUN dotnet build -c Release -o /app/build
 FROM build AS publish
 RUN dotnet publish -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# Dev-образ закреплён на SDK 10; prod-стейджи остаются на LTS 10.0.
+# Prod-стейджи и dev-образ на .NET 11.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
 WORKDIR /src

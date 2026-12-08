@@ -628,9 +628,11 @@ Loki, Grafana, Grafana Alloy), `src/MARS.Shared` (gRPC, RabbitMQ-шина, те�
   при недоступной базе.
 - Миграции применяются асинхронно: `await app.RunMarsSchemaMigrationsAsync()`
   до `await app.RunAsync()`, иначе фоновые службы получат 42P01.
-- Новый `.csproj` обязан скопировать **оба** `PropertyGroup` из соседнего проекта
-  (`net11.0-windows` и `TreatWarningsAsErrors`/`WarningsAsErrors`/`NoWarn`/`CSharpier_Bypass`):
-  общего `Directory.Build.props` в репозитории нет.
+- Новый `.csproj` наследует целевую платформу и общие свойства из корневого
+  `Directory.Build.props` (`net11.0-windows`, `TreatWarningsAsErrors`,
+  `WarningsAsErrors`, `NoWarn`, `CSharpier_Bypass`) — копировать их в проект не нужно.
+  `TargetFramework` переопределяй только если проект действительно не может
+  следовать общему `net11.0-windows`.
 - Пространство имён — `MARS.*`. Пакеты — только CPM. Форматирование — CSharpier.
 
 ## 7. Покрытие тестами

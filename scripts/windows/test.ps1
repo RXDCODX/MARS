@@ -121,9 +121,6 @@ function Invoke-MarsSingleTestProject {
 
     if ($UseTestHost) {
         $dll = "tests\$Name\bin\$Configuration\net11.0-windows\$Name.dll"
-        if (-not (Test-Path -LiteralPath $dll)) {
-            $dll = "tests\$Name\bin\$Configuration\net10.0-windows\$Name.dll"
-        }
 
         if (-not (Test-Path -LiteralPath $dll)) {
             throw "Нет собранного теста: $dll. -UseTestHost требует собранный проект: уберите -NoBuild."

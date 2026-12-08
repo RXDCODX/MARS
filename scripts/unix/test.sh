@@ -171,16 +171,12 @@ mkdir -p "$log_root"
 # красный, 2 — тесты не нашлись. Вердикт отдельным кодом, потому что «не
 # нашлись» и «красные» требуют разных действий: первое — поправить фильтр,
 # второе — чинить тест.
-# resolve_test_dll выбирает TFM собранного теста: у большинства проектов
-# net10.0-windows, у MARS.Discord.Tests — net11.0-windows.
+# resolve_test_dll возвращает путь собранного теста: все тест-проекты
+# целятся в net11.0-windows.
 resolve_test_dll() {
     local name="$1"
     local configuration="$2"
-    local tfm="net11.0-windows"
-    if [ ! -f "tests/$name/bin/$configuration/$tfm/$name.dll" ]; then
-        tfm="net10.0-windows"
-    fi
-    printf 'tests/%s/bin/%s/%s/%s.dll' "$name" "$configuration" "$tfm" "$name"
+    printf 'tests/%s/bin/%s/net11.0-windows/%s.dll' "$name" "$configuration" "$name"
 }
 
 run_project() {
