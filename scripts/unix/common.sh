@@ -708,7 +708,20 @@ search_files() {
 # выключенный ими диалог молча брал бы значение по умолчанию.
 
 mars_noninteractive_env() {
-    case "$(printf '%s' "${MARS_NONINTERACTIVE:-}" | tr '[:upper:]' '[:lower:]')" in
+    local value="${MARS_NONINTERACTIVE:-}"
+
+    # Пробелы по краям обрезаются так же, как в Python и PowerShell: их
+    # `strip()`/`Trim()` делают « 0 » и « false » незаданным значением. Иначе
+    # bash выключил бы диалог там, где две другие платформы его оставляют.
+    while [ "${value#[[:space:]]}" != "$value" ]; do
+        value="${value#[[:space:]]}"
+    done
+
+    while [ "${value%[[:space:]]}" != "$value" ]; do
+        value="${value%[[:space:]]}"
+    done
+
+    case "$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" in
         '' | 0 | false | no)
             return 1
             ;;

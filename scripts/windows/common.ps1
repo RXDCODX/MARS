@@ -1087,6 +1087,9 @@ function Read-MarsChoice {
             }
 
             if ($exit -eq 0) {
+                # Диалог завершился успешно: код нативной команды не должен
+                # утекать вызывающему как «код шага гейта».
+                $global:LASTEXITCODE = 0
                 return [IO.File]::ReadAllText($temp, [Text.Encoding]::UTF8)
             }
         }
@@ -1098,12 +1101,15 @@ function Read-MarsChoice {
         }
     }
 
-    return Read-MarsChoiceNumbered `
+    $value = Read-MarsChoiceNumbered `
         -Prompt $Prompt `
         -Option $Option `
         -Default $Default `
         -AllowCustom:$AllowCustom `
         -CustomLabel $CustomLabel
+
+    $global:LASTEXITCODE = 0
+    return $value
 }
 
 function Read-MarsText {
@@ -1168,6 +1174,9 @@ function Read-MarsText {
             }
 
             if ($exit -eq 0) {
+                # Диалог завершился успешно: код нативной команды не должен
+                # утекать вызывающему как «код шага гейта».
+                $global:LASTEXITCODE = 0
                 return [IO.File]::ReadAllText($temp, [Text.Encoding]::UTF8)
             }
         }
@@ -1182,9 +1191,11 @@ function Read-MarsText {
     $answer = Read-Host $Prompt
 
     if ([string]::IsNullOrEmpty($answer)) {
+        $global:LASTEXITCODE = 0
         return $Default
     }
 
+    $global:LASTEXITCODE = 0
     return $answer
 }
 
@@ -1247,11 +1258,16 @@ function Read-MarsConfirm {
 
             if ($exit -eq 3) {
                 Write-Host "Отменено."
+
+                # «Нет» — легальный ответ, а не сбой: код 3 не должен остаться
+                # в $LASTEXITCODE и покрасить следующий шаг гейта.
+                $global:LASTEXITCODE = 0
                 return $false
             }
 
             if ($exit -eq 0) {
                 $value = [IO.File]::ReadAllText($temp, [Text.Encoding]::UTF8)
+                $global:LASTEXITCODE = 0
                 return [bool]($value -eq "yes")
             }
         }
@@ -1267,8 +1283,10 @@ function Read-MarsConfirm {
     $answer = Read-Host $question
 
     if ([string]::IsNullOrWhiteSpace($answer)) {
+        $global:LASTEXITCODE = 0
         return [bool]$DefaultYes
     }
 
+    $global:LASTEXITCODE = 0
     return [bool]($answer -match '^(д|да|y|yes)$')
 }

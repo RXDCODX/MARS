@@ -563,16 +563,23 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>
-    /// С <c>MARS_NONINTERACTIVE=1</c> выбор сразу пишет значение по умолчанию.
+    /// С <c>MARS_NONINTERACTIVE=1</c> и закрытым stdin выбор сразу пишет значение
+    /// по умолчанию.
     /// </summary>
     /// <remarks>
     /// Поведенческая проверка, а не текстовая: помощник запускается с закрытым
     /// stdin. Файл результата должен содержать ровно <c>B</c>, без перевода
     /// строки, а код возврата — 0; ожидание клавиши здесь означало бы зависший
     /// прогон.
+    /// <para>
+    /// Переменную окружения этот прогон не изолирует: закрытый stdin уже делает
+    /// режим неинтерактивным. Отдельную ветку <c>disabled_by_env</c> исполняет
+    /// <c>--selftest</c> помощника, а парный тест ниже повторяет тот же путь без
+    /// переменной.
+    /// </para>
     /// </remarks>
     [Fact]
-    public void Выбор_по_переменной_окружения_пишет_значение_по_умолчанию()
+    public void Выбор_с_переменной_окружения_и_закрытым_stdin_пишет_значение_по_умолчанию()
     {
         var python = FindPython();
 
@@ -654,6 +661,96 @@ public partial class ScriptsParityTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    /// <summary>
+    /// Отмена в <c>mars_read_choice</c>/<c>mars_read_text</c> возвращает 130,
+    /// оставляет stdout пустым и пишет «Отменено.» в stderr.
+    /// </summary>
+    /// <remarks>
+    /// Регрессия из ревью: при отмене диалога под <c>set -e</c> присваивание
+    /// <c>out="$(…)"</c> обязано прервать скрипт кодом 130, а уведомление не
+    /// должно попасть в stdout — иначе вызывающий принял бы его за выбранное
+    /// значение. Поддельный <c>python3</c> в начале PATH выходит кодом 3, как
+    /// настоящий помощник при Esc/Ctrl-C. Тест идёт только там, где есть bash:
+    /// unix-скрипты на Windows не исполняются.
+    /// </remarks>
+    [Fact]
+    public void Отмена_в_помощниках_диалога_возвращает_130_и_пустой_stdout()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("bash not available");
+            return;
+        }
+
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            "mars-cancel-" + Guid.NewGuid().ToString("N")
+        );
+        var fakeBin = Path.Combine(directory, "bin");
+        Directory.CreateDirectory(fakeBin);
+
+        try
+        {
+            // python_cmd ищет python3 первым: подделка в начале PATH перекрывает
+            // настоящий интерпретатор, и помощник получает отмену.
+            var fakePython = Path.Combine(fakeBin, "python3");
+            File.WriteAllText(fakePython, "#!/bin/sh\nexit 3\n");
+            File.SetUnixFileMode(
+                fakePython,
+                UnixFileMode.UserRead
+                    | UnixFileMode.UserWrite
+                    | UnixFileMode.UserExecute
+                    | UnixFileMode.GroupRead
+                    | UnixFileMode.GroupExecute
+                    | UnixFileMode.OtherRead
+                    | UnixFileMode.OtherExecute
+            );
+
+            AssertPromptCancellation("mars_read_choice t d no a b", fakeBin);
+            AssertPromptCancellation("mars_read_text t d", fakeBin);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Запускает вызов помощника под <c>set -e</c> и проверяет отмену.
+    /// </summary>
+    /// <remarks>
+    /// stdin процесса — канал, поэтому настоящий <c>[ -t 0 ]</c> ложно; для
+    /// проверки ветки отмены помощник объявляется интерактивным. Само
+    /// определение терминала проверяют тесты <c>Выбор_*</c>.
+    /// </remarks>
+    private static void AssertPromptCancellation(string call, string fakeBin)
+    {
+        var common = Path.Combine(ScriptsRoot("unix"), "common.sh");
+        var script =
+            "set -e\n"
+            + $"export MARS_SCRIPT_DIR={QuotePosix(ScriptsRoot("unix"))}\n"
+            + "unset MARS_NONINTERACTIVE\n"
+            + $". {QuotePosix(common)}\n"
+            + "mars_is_interactive() { return 0; }\n"
+            + $"export PATH={QuotePosix(fakeBin)}:\"$PATH\"\n"
+            + $"out=\"$({call})\"\n"
+            + "echo \"rc=$? out=[$out]\"\n";
+
+        // Переменную окружения убираем явно: закрытый stdin не должен дополняться
+        // MARS_NONINTERACTIVE, иначе помощник ушёл бы в неинтерактивную ветку.
+        var result = RunBash(script, nonInteractiveEnvironment: false);
+
+        Assert.NotNull(result);
+        Assert.Equal(130, result!.ExitCode);
+        Assert.Equal(string.Empty, result.Output);
+        Assert.Contains("Отменено.", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Отменено.", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Строка в одинарных кавычках для bash.</summary>
+    private static string QuotePosix(string value) =>
+        "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
 
     /// <summary>
     /// Общий помощник диалога и <c>env-sync</c> не содержат путей машины.
@@ -1372,8 +1469,16 @@ public partial class ScriptsParityTests
     private static ProcessResult? RunBash(
         string script,
         string? workingDirectory = null,
-        bool clearImageTag = false
-    ) => TryInvoke("bash", ["-c", script], workingDirectory ?? RepositoryRoot, clearImageTag);
+        bool clearImageTag = false,
+        bool nonInteractiveEnvironment = true
+    ) =>
+        TryInvoke(
+            "bash",
+            ["-c", script],
+            workingDirectory ?? RepositoryRoot,
+            clearImageTag,
+            nonInteractiveEnvironment
+        );
 
     /// <summary>Запускает git в каталоге.</summary>
     private static ProcessResult RunGit(string directory, params string[] arguments) =>
