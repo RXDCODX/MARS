@@ -683,3 +683,350 @@ search_files() {
         -type d \( "${skip[@]}" \) -prune -o \
         -type f \( "${expression[@]}" \) -print 2>/dev/null
 }
+
+# --- Интерактивный ввод ----------------------------------------------------
+#
+# Диалог рисует scripts/mars_prompt.py — одна реализация на обе платформы, как
+# local_launch.py: две копии меню разошлись бы молча, а ловить это пришлось бы
+# уже на чужой машине. Здесь только поиск Python, временный файл результата и
+# запасное нумерованное меню, если Python недоступен.
+
+# mars_is_interactive: 0, если stdin — терминал и MARS_NONINTERACTIVE не задан.
+#
+# Проверка стоит до любого read и до запуска Python. В CI и в конвейере stdin —
+# не терминал, и диалог ждал бы нажатия клавиши вечно; MARS_NONINTERACTIVE
+# выключает его и при живом терминале, например в тестах.
+
+mars_is_interactive() {
+    if [ -n "${MARS_NONINTERACTIVE:-}" ]; then
+        return 1
+    fi
+
+    if [ -t 0 ]; then
+        return 0
+    fi
+
+    return 1
+}
+
+# mars_prompt_root печатает корень репозитория: scripts/unix -> scripts -> корень.
+#
+# Опора — MARS_SCRIPT_DIR, который каждый скрипт вычисляет от BASH_SOURCE. Если
+# common.sh подключили напрямую, каталог берётся от самого файла, поэтому путь
+# не зависит от текущего каталога.
+
+mars_prompt_root() {
+    local dir="${MARS_SCRIPT_DIR:-}"
+
+    if [ -z "$dir" ]; then
+        dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    fi
+
+    dirname "$(dirname "$dir")"
+}
+
+# mars_run_prompt ВЫХОД РЕЖИМ [АРГУМЕНТЫ...] запускает mars_prompt.py.
+#
+# Результат остаётся в файле ВЫХОД. Код 127 означает «Python не найден»:
+# вызывающий в этом случае уходит в нумерованное меню. python_cmd зовётся в
+# подоболочке, иначе его fail завершил бы весь скрипт вместо запасного пути.
+
+mars_run_prompt() {
+    local output="$1"
+    shift
+
+    local python=""
+    python="$(python_cmd 2>/dev/null)" || python=""
+
+    if [ -z "$python" ]; then
+        return 127
+    fi
+
+    "$python" "$(mars_prompt_root)/scripts/mars_prompt.py" "$@" --output "$output"
+}
+
+# mars_read_choice_numbered — запасное меню, когда Python недоступен.
+#
+# Поведение то же, что у диалога: пустой ввод берёт вариант по умолчанию, а
+# строка «своё значение» принимает произвольный текст. Меню нужно только на
+# машине без Python; штатный путь — mars_prompt.py.
+
+mars_read_choice_numbered() {
+    local title="${1:-}"
+    local default="${2:-}"
+    local allow_custom="${3:-no}"
+
+    if [ "$#" -ge 3 ]; then
+        shift 3
+    else
+        shift "$#"
+    fi
+
+    local -a options=("$@")
+    local count="${#options[@]}"
+    local index=0
+    local default_index=0
+    local suffix=""
+
+    printf '\n==> %s\n' "$title"
+
+    for ((index = 0; index < count; index++)); do
+        suffix=""
+
+        if [ -n "$default" ] && [ "${options[$index]}" = "$default" ]; then
+            suffix=" (по умолчанию)"
+            default_index="$index"
+        fi
+
+        printf '    %d. %s%s\n' "$((index + 1))" "${options[$index]}" "$suffix"
+    done
+
+    if [ "$allow_custom" = "yes" ]; then
+        printf '    %d. ввести своё значение\n' "$((count + 1))"
+    fi
+
+    while true; do
+        local answer=""
+        printf 'Выбор [%d]: ' "$((default_index + 1))"
+        IFS= read -r answer || true
+
+        if [ -z "$answer" ]; then
+            printf '%s' "${options[$default_index]}"
+            return 0
+        fi
+
+        case "$answer" in
+            *[!0-9]*)
+                ;;
+            *)
+                if [ "$answer" -ge 1 ] && [ "$answer" -le "$count" ]; then
+                    printf '%s' "${options[$((answer - 1))]}"
+                    return 0
+                fi
+
+                if [ "$allow_custom" = "yes" ] && [ "$answer" -eq "$((count + 1))" ]; then
+                    local custom=""
+                    printf 'Введите значение: '
+                    IFS= read -r custom || true
+
+                    if [ -n "$custom" ]; then
+                        printf '%s' "$custom"
+                        return 0
+                    fi
+                fi
+                ;;
+        esac
+
+        printf 'Введите номер из списка.\n'
+    done
+}
+
+# mars_read_choice ЗАГОЛОВОК DEFAULT ALLOW_CUSTOM("yes"|"no") ВАРИАНТ...
+#
+# Печатает выбранное значение в stdout. Неинтерактивно сразу отдаёт default,
+# иначе первый вариант. На отмене (Esc/Ctrl-C) печатает «Отменено.» и
+# завершается кодом 0, чтобы прерванный выбор не выглядел падением скрипта.
+
+mars_read_choice() {
+    local title="${1:-}"
+    local default="${2:-}"
+    local allow_custom="${3:-no}"
+
+    if [ "$#" -ge 3 ]; then
+        shift 3
+    else
+        shift "$#"
+    fi
+
+    if [ "$#" -eq 0 ]; then
+        fail "mars_read_choice: не передан ни один вариант."
+    fi
+
+    if ! mars_is_interactive; then
+        if [ -n "$default" ]; then
+            printf '%s' "$default"
+        else
+            printf '%s' "$1"
+        fi
+
+        return 0
+    fi
+
+    local output=""
+    output="$(mktemp "${TMPDIR:-/tmp}/mars-choice.XXXXXX" 2>/dev/null)" || output=""
+
+    if [ -n "$output" ]; then
+        local status=0
+        local -a arguments=(select --title "$title")
+
+        if [ -n "$default" ]; then
+            arguments+=(--default "$default")
+        fi
+
+        if [ "$allow_custom" = "yes" ]; then
+            arguments+=(--allow-custom)
+        fi
+
+        local option=""
+        for option in "$@"; do
+            arguments+=(--option "$option")
+        done
+
+        mars_run_prompt "$output" "${arguments[@]}" || status=$?
+
+        if [ "$status" -eq 3 ]; then
+            rm -f "$output"
+            printf 'Отменено.\n'
+            exit 0
+        fi
+
+        if [ "$status" -eq 0 ] && [ -f "$output" ]; then
+            local value=""
+            value="$(cat "$output")"
+            rm -f "$output"
+            printf '%s' "$value"
+            return 0
+        fi
+
+        rm -f "$output"
+    fi
+
+    mars_read_choice_numbered "$title" "$default" "$allow_custom" "$@"
+}
+
+# mars_read_text ЗАГОЛОВОК DEFAULT PLACEHOLDER — однострочный ввод.
+#
+# Печатает введённый текст. Пустой Enter даёт default, а без default — пустую
+# строку: диалог не должен зависать на обязательном поле. На отмене —
+# «Отменено.» и код 0.
+
+mars_read_text() {
+    local title="${1:-}"
+    local default="${2:-}"
+    local placeholder="${3:-}"
+
+    if ! mars_is_interactive; then
+        printf '%s' "$default"
+        return 0
+    fi
+
+    local output=""
+    output="$(mktemp "${TMPDIR:-/tmp}/mars-text.XXXXXX" 2>/dev/null)" || output=""
+
+    if [ -n "$output" ]; then
+        local status=0
+        local -a arguments=(text --title "$title" --allow-empty)
+
+        if [ -n "$default" ]; then
+            arguments+=(--default "$default")
+        fi
+
+        if [ -n "$placeholder" ]; then
+            arguments+=(--placeholder "$placeholder")
+        fi
+
+        mars_run_prompt "$output" "${arguments[@]}" || status=$?
+
+        if [ "$status" -eq 3 ]; then
+            rm -f "$output"
+            printf 'Отменено.\n'
+            exit 0
+        fi
+
+        if [ "$status" -eq 0 ] && [ -f "$output" ]; then
+            local value=""
+            value="$(cat "$output")"
+            rm -f "$output"
+            printf '%s' "$value"
+            return 0
+        fi
+
+        rm -f "$output"
+    fi
+
+    local answer=""
+    printf '%s: ' "$title"
+    IFS= read -r answer || true
+
+    if [ -z "$answer" ]; then
+        printf '%s' "$default"
+    else
+        printf '%s' "$answer"
+    fi
+}
+
+# mars_confirm ЗАГОЛОВОК DEFAULT_YES("yes"|"no") MESSAGE — подтверждение.
+#
+# 0 — да, 1 — нет. Неинтерактивно сразу отдаёт default_yes. На отмене —
+# «Отменено.» и код 0: интерфейс не должен выглядеть упавшим из-за Esc.
+
+mars_confirm() {
+    local title="${1:-}"
+    local default_yes="${2:-no}"
+    local message="${3:-}"
+
+    if ! mars_is_interactive; then
+        if [ "$default_yes" = "yes" ]; then
+            return 0
+        fi
+
+        return 1
+    fi
+
+    local output=""
+    output="$(mktemp "${TMPDIR:-/tmp}/mars-confirm.XXXXXX" 2>/dev/null)" || output=""
+
+    if [ -n "$output" ]; then
+        local status=0
+        local flag="no"
+
+        if [ "$default_yes" = "yes" ]; then
+            flag="yes"
+        fi
+
+        local -a arguments=(confirm --title "$title" --default "$flag")
+
+        if [ -n "$message" ]; then
+            arguments+=(--message "$message")
+        fi
+
+        mars_run_prompt "$output" "${arguments[@]}" || status=$?
+
+        if [ "$status" -eq 3 ]; then
+            rm -f "$output"
+            printf 'Отменено.\n'
+            exit 0
+        fi
+
+        if [ "$status" -eq 0 ] && [ -f "$output" ]; then
+            local value=""
+            value="$(cat "$output")"
+            rm -f "$output"
+
+            if [ "$value" = "yes" ]; then
+                return 0
+            fi
+
+            return 1
+        fi
+
+        rm -f "$output"
+    fi
+
+    local answer=""
+    printf '%s (д/н): ' "$title"
+    IFS= read -r answer || true
+
+    if [ -z "$answer" ]; then
+        if [ "$default_yes" = "yes" ]; then
+            return 0
+        fi
+
+        return 1
+    fi
+
+    case "$answer" in
+        д|да|y|yes|Y|Yes|YES) return 0 ;;
+        *) return 1 ;;
+    esac
+}
