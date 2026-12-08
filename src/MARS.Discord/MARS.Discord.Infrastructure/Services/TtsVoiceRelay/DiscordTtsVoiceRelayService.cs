@@ -241,7 +241,7 @@ public class DiscordTtsVoiceRelayService(
         {
             var writer = connection.CreateAudioWriter(AudioFormat.S16LE48KHzStereoPCM);
             await writer.WriteAsync(pcmAudio, cancellationToken);
-            writer.SignalCompletion();
+            FinishPhrase(writer);
             await WaitForPlaybackFinishAsync(connection, pcmAudio.Length, cancellationToken);
         }
         catch
@@ -250,6 +250,29 @@ public class DiscordTtsVoiceRelayService(
             throw;
         }
     }
+
+    /// <summary>
+    /// Помечает фразу завершённой, оставляя аудиоканал соединения открытым.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Нужен именно <see cref="AudioWriter.SignalSilence"/>, а не
+    /// <see cref="AudioWriter.SignalCompletion"/>: completion терминирует канал
+    /// соединения навсегда. После этого <c>VoiceConnection.SendAudioAsync</c>
+    /// крутится вхолостую — на каждой итерации создаёт <c>PeriodicTimer</c> и
+    /// арендует буфер в <c>ArrayPool</c>, который уже не возвращается, — а
+    /// <c>TryWrite</c> всех последующих writer'ов возвращает <c>false</c>,
+    /// поэтому в канал не попадает ни одного кадра. В живом стенде это выглядело
+    /// как «бот в канале, микрофон горит, звука нет» вместе с ростом RSS до
+    /// десятков гигабайт и загрузкой всех ядер.
+    /// </para>
+    /// <para>
+    /// Silence вместо этого дофлашивает хвост энкодера, ставит пять кадров
+    /// тишины и переводит канал в <c>Paused</c>: следующая фраза играется в том
+    /// же соединении.
+    /// </para>
+    /// </remarks>
+    internal static void FinishPhrase(AudioWriter writer) => writer.SignalSilence();
 
     internal async Task LeaveVoiceChannelAsync(
         string reason,
