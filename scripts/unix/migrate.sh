@@ -74,7 +74,12 @@ factory_projects() {
 # вопроса.
 if mars_is_interactive; then
     if [ "$action_set" != "yes" ]; then
-        action="$(mars_read_choice "Что сделать с миграциями?" "list" "no" add remove update script list)"
+        action="$(mars_read_choice "Что сделать с миграциями?" "list" "no" \
+            "add|Создать новую миграцию" \
+            "remove|Удалить последнюю миграцию" \
+            "update|Применить миграции к базе" \
+            "script|Сгенерировать SQL-скрипт" \
+            "list|Показать список миграций")"
     fi
 
     if [ "$project_set" != "yes" ] && [ -z "$project" ]; then
@@ -92,7 +97,12 @@ if mars_is_interactive; then
                 default_project="${options[0]}"
             fi
 
-            project="$(mars_read_choice "Проект сервиса" "$default_project" "yes" "${options[@]}")"
+            displays=()
+            for candidate in "${options[@]}"; do
+                displays+=("$candidate|сервис с миграциями")
+            done
+
+            project="$(mars_read_choice "Проект сервиса" "$default_project" "yes" "${displays[@]}")"
         fi
     fi
 

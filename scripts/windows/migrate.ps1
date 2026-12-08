@@ -97,7 +97,13 @@ try {
         if (-not $PSBoundParameters.ContainsKey("Action")) {
             $Action = Read-MarsChoice `
                 -Prompt "Что сделать с миграциями?" `
-                -Option @("Add", "Remove", "Update", "Script", "List") `
+                -Option @(
+                    "Add|Создать новую миграцию"
+                    "Remove|Удалить последнюю миграцию"
+                    "Update|Применить миграции к базе"
+                    "Script|Сгенерировать SQL-скрипт"
+                    "List|Показать список миграций"
+                ) `
                 -Default "List"
         }
 
@@ -112,7 +118,7 @@ try {
 
                 $Project = Read-MarsChoice `
                     -Prompt "Проект сервиса" `
-                    -Option $factoryProjects `
+                    -Option ($factoryProjects | ForEach-Object { "$_|сервис с миграциями" }) `
                     -Default $defaultProject `
                     -AllowCustom
             }

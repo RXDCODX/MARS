@@ -85,12 +85,12 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # вопроса.
 if mars_is_interactive; then
     if [ "$requested_set" != "yes" ]; then
-        options=("все тестовые проекты")
+        displays=("все тестовые проекты|без ограничения")
         while IFS= read -r name; do
-            options+=("$name")
+            displays+=("$name|тестовый проект")
         done < <(test_projects)
 
-        selection="$(mars_read_choice "Какие тестовые проекты?" "все тестовые проекты" "yes" "${options[@]}")"
+        selection="$(mars_read_choice "Какие тестовые проекты?" "все тестовые проекты" "yes" "${displays[@]}")"
 
         # «все …» — пустой список: ниже берётся полный набор из tests/.
         if [ "$selection" = "все тестовые проекты" ]; then

@@ -110,16 +110,24 @@ services_from_compose() {
 }
 
 if [ "$action_set" = "no" ] && mars_is_interactive; then
-    action="$(mars_read_choice "Действие со стендом" "up" no up down remove restart logs ps pull config)"
+    action="$(mars_read_choice "Действие со стендом" "up" no \
+        "up|Поднять стенд и дождаться готовности" \
+        "down|Погасить стенд, тома сохранить" \
+        "remove|Удалить контейнеры, тома сохранить" \
+        "restart|Перезапустить контейнеры" \
+        "logs|Смотреть логи (follow)" \
+        "ps|Список контейнеров стенда" \
+        "pull|Скачать образы" \
+        "config|Напечатать итоговый compose-конфиг")"
 fi
 
 if [ "$service_set" = "no" ] && mars_is_interactive; then
     case "$action" in
         logs|restart|remove|ps)
-            service_choices=("все сервисы")
+            service_choices=("все сервисы|без ограничения")
 
             for service in $(services_from_compose); do
-                service_choices+=("$service")
+                service_choices+=("$service|сервис compose")
             done
 
             service_choice="$(mars_read_choice "Сервис" "все сервисы" yes "${service_choices[@]}")"

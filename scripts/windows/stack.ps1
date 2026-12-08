@@ -108,7 +108,16 @@ try {
     if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
         $Action = Read-MarsChoice `
             -Prompt "Действие со стендом" `
-            -Option @("Up", "Down", "Remove", "Restart", "Logs", "Ps", "Pull", "Config") `
+            -Option @(
+                "Up|Поднять стенд и дождаться готовности"
+                "Down|Погасить стенд, тома сохранить"
+                "Remove|Удалить контейнеры, тома сохранить"
+                "Restart|Перезапустить контейнеры"
+                "Logs|Смотреть логи (follow)"
+                "Ps|Список контейнеров стенда"
+                "Pull|Скачать образы"
+                "Config|Напечатать итоговый compose-конфиг"
+            ) `
             -Default $Action
     }
 
@@ -117,7 +126,7 @@ try {
     if (-not $PSBoundParameters.ContainsKey("Service") -and
         (Test-MarsInteractive) -and
         ($Action -in @("Logs", "Restart", "Remove", "Ps"))) {
-        $serviceChoices = @("все сервисы")
+        $serviceChoices = @("все сервисы|без ограничения")
         $inServices = $false
 
         foreach ($line in Get-Content -LiteralPath (Join-Path $script:MarsRoot "docker-compose.yml")) {
@@ -134,7 +143,7 @@ try {
                 $name = $Matches["name"]
 
                 if ($name -notin @("build", "healthcheck", "networks", "dns")) {
-                    $serviceChoices += $name
+                    $serviceChoices += "$name|сервис compose"
                 }
             }
         }
