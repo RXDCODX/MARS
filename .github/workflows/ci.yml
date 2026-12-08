@@ -683,6 +683,8 @@ jobs:
 
       - name: Тесты Storybook
         working-directory: src/MARS.ClientUi
+        env:
+          STORYBOOK_BASE: /MARS/
         run: npx vitest run --project storybook
 
       # Проверяет то, чего не видят тесты историй: собранный сайт отдаётся под

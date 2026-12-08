@@ -13,18 +13,6 @@ import { RouteConfig } from "./RouteConfig";
 const afkScreenLoader = () => import("@/overlays/AFKScreen/AFKScreen");
 const AFKScreen = lazy(afkScreenLoader);
 
-const matrixScreenLoader = () =>
-  import("@/overlays/MatrixScreen/MatrixScreen").then(m => ({
-    default: m.default,
-  }));
-const MatrixScreen = lazy(matrixScreenLoader);
-
-const matrixConfiguratorLoader = () =>
-  import("@/overlays/MatrixScreen/MatrixConfigurator").then(m => ({
-    default: m.default,
-  }));
-const MatrixConfigurator = lazy(matrixConfiguratorLoader);
-
 const chatHorizontalLoader = () =>
   import("@/overlays/ChatHorizontal/ChatHorizontal");
 const ChatHorizontal = lazy(chatHorizontalLoader);
@@ -121,8 +109,6 @@ registerPrefetchComponents([
   chatHorizontalLoader,
   chatVerticalLoader,
   highliteMessageLoader,
-  matrixScreenLoader,
-  matrixConfiguratorLoader,
   // Тяжелые компоненты
   // choosePathLoader, - убрано из предзагрузки, чтобы CSS загружался только при рендере компонента
   creditsLoader,
@@ -428,30 +414,6 @@ export const obsComponentRoutes: RouteConfig[] = [
       <OBSComponentWrapperNoHub>
         <Suspense fallback={<OBSLazyLoader />}>
           <AFKScreen />
-        </Suspense>
-      </OBSComponentWrapperNoHub>
-    ),
-  },
-  {
-    path: "/matrix",
-    name: "Matrix Screen",
-    type: "obs",
-    element: (
-      <OBSComponentWrapperNoHub>
-        <Suspense fallback={<OBSLazyLoader />}>
-          <MatrixScreen />
-        </Suspense>
-      </OBSComponentWrapperNoHub>
-    ),
-  },
-  {
-    path: "/matrix-configurator",
-    name: "Matrix Конфигуратор",
-    type: "obs",
-    element: (
-      <OBSComponentWrapperNoHub>
-        <Suspense fallback={<OBSLazyLoader />}>
-          <MatrixConfigurator />
         </Suspense>
       </OBSComponentWrapperNoHub>
     ),

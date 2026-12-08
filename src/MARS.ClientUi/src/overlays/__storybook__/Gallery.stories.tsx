@@ -5,6 +5,8 @@ import { type CSSProperties, type ReactNode, useState } from "react";
 import { ADHDController } from "@/overlays/ADHDLayout";
 import AllRefund from "@/overlays/AllRefund";
 import AutoMessageBillboard from "@/overlays/AutoMessageBillboard";
+import ChatHorizontal from "@/overlays/ChatHorizontal/ChatHorizontal";
+import ChatVertical from "@/overlays/ChatVertical/ChatVertical";
 import Credits from "@/overlays/Credits/Credits";
 import FrogAlerts from "@/overlays/FrogAlerts/FrogAlerts";
 import FumoAlerts from "@/overlays/FumoAlerts/FumoAlerts";
@@ -23,6 +25,7 @@ import Manager from "@/overlays/ScreenParticles/Manager";
 import TikTokLayoutManager from "@/overlays/TikTokBigEdit";
 import WaifuAlerts from "@/overlays/WaifuAlerts/WaifuAlerts";
 import { MediaAlertPriority, MediaType } from "@/shared/api";
+import { createGalleryChatMessages } from "./fixtures";
 
 import { storyMedia } from "./media";
 import { waitFor } from "./waitFor";
@@ -48,6 +51,8 @@ function storyId(title: string): string {
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-+|-+$/g, "");
 }
+
+const GALLERY_CHAT_MESSAGES = createGalleryChatMessages();
 
 interface GalleryEntry {
   id: string;
@@ -377,12 +382,6 @@ const entries: GalleryEntry[] = [
     note: "Внешний YouTube",
   },
   {
-    id: "matrix",
-    title: "Матрица",
-    storyTitle: "OBS Components/MatrixScreen",
-    note: "Внешний iframe",
-  },
-  {
     id: "scoreboard",
     title: "Табло",
     storyTitle: "Stream Components/Scoreboard",
@@ -398,13 +397,13 @@ const entries: GalleryEntry[] = [
     id: "chat-horizontal",
     title: "Чат горизонтальный",
     storyTitle: "Stream Components/ChatHorizontal",
-    note: "Нужны сообщения чата",
+    node: <ChatHorizontal messages={GALLERY_CHAT_MESSAGES} />,
   },
   {
     id: "chat-vertical",
     title: "Чат вертикальный",
     storyTitle: "Stream Components/ChatVertical",
-    note: "Нужны сообщения чата",
+    node: <ChatVertical messages={GALLERY_CHAT_MESSAGES} />,
   },
 ];
 

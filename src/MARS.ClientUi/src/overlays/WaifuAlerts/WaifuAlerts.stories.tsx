@@ -5,6 +5,7 @@ import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
 import { waitFor } from "@/overlays/__storybook__/waitFor";
 import { husband, storyUsers, waifu } from "@/overlays/__storybook__/wire";
 import useOverlayHubStore from "@/shared/stores/overlayHubStore";
+import useWaifuPrizesStore from "@/shared/stores/waifuPrizesStore";
 
 import WaifuAlerts from "./WaifuAlerts";
 
@@ -57,6 +58,26 @@ export const Roll: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+
+    await waitFor(
+      () =>
+        useWaifuPrizesStore.getState().status === "ready" &&
+        useWaifuPrizesStore.getState().prizes.length > 0
+    );
+
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    expect(
+      await waitFor(() => useOverlayHubStore.getState().currentMessage)
+    ).toBeDefined();
+
+    await userEvent.click(canvas.getByTestId("story-clear"));
+
+    await waitFor(
+      () =>
+        useWaifuPrizesStore.getState().status === "ready" &&
+        useWaifuPrizesStore.getState().prizes.length > 0
+    );
 
     await userEvent.click(canvas.getByTestId("story-activate"));
 

@@ -71,6 +71,7 @@ vi.mock("@/shared/api", async importOriginal => {
 
 vi.mock("@/shared/api/api-config", () => ({
   defaultApiConfig: { baseURL: "" },
+  getApiBaseUrl: () => "",
 }));
 
 /**

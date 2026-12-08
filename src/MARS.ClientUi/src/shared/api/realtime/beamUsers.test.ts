@@ -54,6 +54,21 @@ describe("участники луча MikuMikuBeam", () => {
     expect(normalizeBeamUsers([])).toEqual([]);
   });
 
+  it("сохраняет аватарки для списка из 20 участников", () => {
+    const users = Array.from({ length: 20 }, (_, index) => ({
+      twitchId: String(2000 + index),
+      profileImageUrl: `/faces/face-${index}.gif`,
+      chatColor: "#FF6B6B",
+    }));
+
+    const normalized = normalizeBeamUsers(users);
+
+    expect(normalized).toHaveLength(20);
+    expect(
+      normalized.every(user => user.profileImageUrl?.startsWith("/faces/"))
+    ).toBe(true);
+  });
+
   it("у участника всегда есть непустой заголовок для заглушки аватарки", () => {
     normalizeBeamUsers(wireUsers).forEach(user => {
       expect(user.initial.length).toBeGreaterThan(0);

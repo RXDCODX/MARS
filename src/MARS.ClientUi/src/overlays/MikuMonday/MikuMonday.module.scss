@@ -182,22 +182,20 @@
   color: #fff;
 }
 
-.intro-login {
-  font-size: clamp(1.6rem, 3vw, 2rem);
-  font-weight: 600;
-  color: rgb(255 255 255 / 85%);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .intro-subtitle {
   display: block;
   margin: 8px auto 0;
   font-size: 1.4rem;
   font-weight: 500;
-  color: rgb(255 255 255 / 82%);
+  color: rgb(255 255 255 / 92%);
   max-width: 520px;
   line-height: 1.5;
+  text-shadow:
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    1px 1px 0 #000,
+    0 0 8px rgb(0 0 0 / 70%);
 }
 
 .waiting-stage {

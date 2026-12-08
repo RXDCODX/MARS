@@ -225,10 +225,10 @@ export const Generator: Story = {
       setMessages(previous => previous.filter(m => m.id !== id));
     };
     return (
-      <div style={{ position: "relative", width: "100%", minHeight: 300 }}>
+      <div style={{ width: "100%", minHeight: "100vh", paddingTop: 72 }}>
         <button
           style={{
-            position: "absolute",
+            position: "fixed",
             top: 20,
             right: 20,
             zIndex: 1000,
@@ -248,8 +248,10 @@ export const Generator: Story = {
           style={{
             display: "flex",
             flexDirection: "column",
+            alignItems: "center",
             gap: 8,
-            marginTop: 60,
+            width: "100%",
+            paddingBottom: 40,
           }}
         >
           {messages.map(message => (

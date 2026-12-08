@@ -1,10 +1,12 @@
+import { getApiBaseUrl } from "@/shared/api/api-config";
+
 import type { RoulettePrize } from "@/shared/utils/roulettePrizeCatalog";
 
 export const ROULETTE_PLACEHOLDER_IMAGE =
   "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiPjwvc3ZnPg==";
 
 function buildProxyUrl(url: string): string {
-  return `/api/WaifuRoll/images/proxy?url=${encodeURIComponent(url)}`;
+  return `${getApiBaseUrl()}/api/WaifuRoll/images/proxy?url=${encodeURIComponent(url)}`;
 }
 
 const dataUrlCache = new Map<string, string>();
@@ -46,7 +48,10 @@ function readFileAsDataUrl(blob: Blob): Promise<string> {
         reject(new Error("Image could not be converted to base64."));
       }
     };
-    reader.onerror = () => reject(reader.error ?? new Error("Image could not be converted to base64."));
+    reader.onerror = () =>
+      reject(
+        reader.error ?? new Error("Image could not be converted to base64.")
+      );
     reader.readAsDataURL(blob);
   });
 }

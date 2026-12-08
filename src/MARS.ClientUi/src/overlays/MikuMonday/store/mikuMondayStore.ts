@@ -62,6 +62,19 @@ const initialState: MikuMondayState = {
   isAlertShowing: false,
 };
 
+/**
+ * Сброс к initialState для `stop` и `reset`.
+ *
+ * `set({ ...initialState })` сливается с текущим состоянием, а в initialState
+ * нет `currentAlert` и `error`: без явной очистки старый алерт переживает
+ * остановку, и следующий такой же трек отбрасывается как дубликат.
+ */
+const clearedState: Partial<MikuMondayState> = {
+  ...initialState,
+  currentAlert: undefined,
+  error: undefined,
+};
+
 export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
   devtools(
     (set, get) => ({
@@ -76,24 +89,29 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         set({ status: "connecting", error: undefined });
 
         if (unsubscribeFromHub === null) {
-          unsubscribeFromHub = subscribeToOverlayEvent("MikuMonday", payload => {
-            const branch = readBranch(payload);
-            const decoded = (branch ?? undefined) as MikuMondayDto | undefined;
+          unsubscribeFromHub = subscribeToOverlayEvent(
+            "MikuMonday",
+            payload => {
+              const branch = readBranch(payload);
+              const decoded = (branch ?? undefined) as
+                | MikuMondayDto
+                | undefined;
 
-            if (
-              decoded !== undefined &&
-              decoded.selectedTrack !== undefined &&
-              typeof decoded.selectedTrack.id === "string" &&
-              typeof decoded.twitchUser?.twitchId === "string"
-            ) {
-              get().handleIncomingAlert(decoded);
-            } else if (decoded !== undefined) {
-              console.warn(
-                "[MikuMonday] Некорректная форма payload, алерт пропущен",
-                decoded
-              );
+              if (
+                decoded !== undefined &&
+                decoded.selectedTrack !== undefined &&
+                typeof decoded.selectedTrack.id === "string" &&
+                typeof decoded.twitchUser?.twitchId === "string"
+              ) {
+                get().handleIncomingAlert(decoded);
+              } else if (decoded !== undefined) {
+                console.warn(
+                  "[MikuMonday] Некорректная форма payload, алерт пропущен",
+                  decoded
+                );
+              }
             }
-          });
+          );
         }
 
         unsubscribeFromStatus?.();
@@ -132,7 +150,7 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         unsubscribeFromStatus?.();
         unsubscribeFromStatus = null;
 
-        set({ ...initialState, adapter: undefined, status: "idle" });
+        set({ ...clearedState, adapter: undefined, status: "idle" });
       },
 
       // Имена методов остаются строками: карты вызовов для них нет, а
@@ -193,7 +211,9 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
           return;
         }
         try {
-          await useOverlayHubStore.getState().invoke("DecrementAvailableMikuTrack");
+          await useOverlayHubStore
+            .getState()
+            .invoke("DecrementAvailableMikuTrack");
           const newCount = Math.max(0, availableTracksCount - 1);
           set({ availableTracksCount: newCount });
           if (newCount === 0) {
@@ -310,7 +330,7 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         unsubscribeFromHub = null;
         unsubscribeFromStatus?.();
         unsubscribeFromStatus = null;
-        set({ ...initialState });
+        set(clearedState);
       },
     }),
     { name: "MikuMondayStore" }

@@ -99,6 +99,27 @@ describe("стор понедельника Miku", () => {
     expect(useMikuMondayStore.getState().currentAlert?.id).toBe("alert-1");
   });
 
+  it("сбрасывает currentAlert при reset", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+
+    shared.emitEvent("MikuMonday", {
+      id: "alert-reset",
+      selectedTrack: { id: "track-reset", number: 2, title: "Сброс" },
+      twitchUser: { twitchId: "43", displayName: "Стример" },
+    });
+
+    expect(useMikuMondayStore.getState().currentAlert).toBeDefined();
+
+    useMikuMondayStore.getState().reset();
+
+    // Иначе следующий такой же трек от того же зрителя считается дубликатом
+    // и второй алерт после «Очистить → Активировать» не показывается.
+    expect(useMikuMondayStore.getState().currentAlert).toBeUndefined();
+    expect(useMikuMondayStore.getState().status).toBe("idle");
+  });
+
   it("не разрывает чужое соединение при остановке", async () => {
     const shared = new FakeHubAdapter();
     await useOverlayHubStore.getState().start(shared);
@@ -109,6 +130,31 @@ describe("стор понедельника Miku", () => {
     // MikuMonday не владеет соединением: его остановка не закрывает общий хаб.
     expect(shared.disconnectCalls).toBe(0);
     expect(useMikuMondayStore.getState().status).toBe("idle");
+  });
+
+  it("сбрасывает currentAlert и error при stop, а не только в reset", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+
+    shared.emitEvent("MikuMonday", {
+      id: "alert-stop",
+      selectedTrack: { id: "track-stop", number: 3, title: "Стоп" },
+      twitchUser: { twitchId: "44", displayName: "Стример" },
+    });
+
+    useMikuMondayStore.setState({ error: "Ошибка запроса треков" });
+
+    await useMikuMondayStore.getState().stop();
+
+    // reset() в продакшене не вызывается: оверлей размонтируется через stop().
+    // Без очистки здесь старый алерт переживает размонтирование, и следующий
+    // такой же трек отбрасывается как дубликат.
+    expect(useMikuMondayStore.getState().currentAlert).toBeUndefined();
+    expect(useMikuMondayStore.getState().error).toBeUndefined();
+    expect(useMikuMondayStore.getState().status).toBe("idle");
+    expect(useMikuMondayStore.getState().adapter).toBeUndefined();
+    expect(overlayEventSubscriberCount("MikuMonday")).toBe(0);
   });
 
   it("снимает свою подписку при остановке", async () => {

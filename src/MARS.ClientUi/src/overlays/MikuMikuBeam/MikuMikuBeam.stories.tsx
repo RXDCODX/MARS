@@ -2,21 +2,42 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
-import { waitForVideoReady } from "@/overlays/__storybook__/waitFor";
+import {
+  waitForImageLoaded,
+  waitForVideoReady,
+} from "@/overlays/__storybook__/waitFor";
+import { FACE_ASSETS } from "@/shared/utils/faceUtils";
 
 import MikuMikuBeamComponent from "./MikuMikuBeamComponent";
 
+const FACE_IMAGES = FACE_ASSETS.filter(face => face.type === "image");
+
+if (FACE_IMAGES.length === 0) {
+  throw new Error(
+    "MikuMikuBeam.stories: в assets/faces нет статичных изображений — аватарки показать нечем."
+  );
+}
+const BEAM_COLORS = [
+  "#FF6B6B",
+  "#4ECDC4",
+  "#FFD93D",
+  "#6C5CE7",
+  "#00B894",
+  "#0984E3",
+  "#E17055",
+  "#FD79A8",
+];
+
+const beamUsers = Array.from({ length: 20 }, (_, index) => ({
+  twitchId: String(2000 + index),
+  chatColor: BEAM_COLORS[index % BEAM_COLORS.length],
+  profileImageUrl: FACE_IMAGES[index % FACE_IMAGES.length].url,
+}));
+
 const variants = [
-  [{ users: [{ twitchId: "1001", chatColor: "#FF7F50" }] }],
-  [
-    {
-      users: [
-        { twitchId: "1001", chatColor: "#FF7F50" },
-        { twitchId: "1002", chatColor: "#51cf66" },
-        { twitchId: "1003", chatColor: "#845ef7" },
-      ],
-    },
-  ],
+  [{ users: beamUsers }],
+  [{ users: beamUsers.slice(0, 1) }],
+  [{ users: beamUsers.slice(0, 5) }],
 ];
 
 const meta: Meta<typeof MikuMikuBeamComponent> = {
@@ -52,6 +73,11 @@ export const Default: Story = {
 
     await userEvent.click(canvas.getByTestId("story-activate"));
 
-    await waitForVideoReady(canvasElement);
+    await Promise.all([
+      waitForVideoReady(canvasElement),
+      // Бегущие строки с аватарками появляются после TICKER_START_TIME (9.28 с).
+      // Ждём именно загрузку: наличие <img> при 404 ничего не доказывает.
+      waitForImageLoaded(canvasElement, "img", 14_000),
+    ]);
   },
 };

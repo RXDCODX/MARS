@@ -196,16 +196,6 @@
       "name": "AFK экран"
     },
     {
-      "path": "/matrix",
-      "type": "obs",
-      "name": "Matrix Screen"
-    },
-    {
-      "path": "/matrix-configurator",
-      "type": "obs",
-      "name": "Matrix Конфигуратор"
-    },
-    {
       "path": "/admin",
       "type": "control panel",
       "name": "Админ панель"
