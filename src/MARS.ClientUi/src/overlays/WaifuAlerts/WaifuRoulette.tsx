@@ -12,6 +12,7 @@ import {
 import { PrizeType, TwitchUser } from "@/shared/api";
 import animate from "@/shared/styles/animate.module.scss";
 import { RoulettePro } from "@/shared/utils/reactRoulettePro";
+import { buildRouletteSpinList } from "@/shared/utils/rouletteSpinList";
 
 import styles2 from "../OBSCommon.module.scss";
 import {
@@ -56,10 +57,6 @@ export default function WaifuRoulette({
   shuffle,
   size = "l",
 }: Properties) {
-  if (prizes.length === 0) {
-    throw new Error("Prizes is empty");
-  }
-
   const [rouletteStart, setRouletteStart] = useState(false);
   const rouletteDiv = useRef<HTMLDivElement>(null);
   const heightDiv = useRef<HTMLDivElement>(null);
@@ -88,6 +85,14 @@ export default function WaifuRoulette({
     [size]
   );
 
+  // Библиотека показывает ровно те карточки, что ей передали, и не наполняет
+  // ленту сама. Без размножения короткий каталог (3 приза в Storybook) даёт
+  // «мёртвую» рулетку: три карточки, победитель почти в начале.
+  const spinList = useMemo(
+    () => buildRouletteSpinList(prizes, rouletteIndex),
+    [prizes, rouletteIndex]
+  );
+
   const designPlugin = useCallback(
     () => ({
       topChildren: null,
@@ -99,7 +104,7 @@ export default function WaifuRoulette({
     [preset.width, preset.height]
   );
 
-useEffect(() => {
+  useEffect(() => {
     startTimerRef.current = setTimeout(() => {
       if (!startedRef.current) {
         startedRef.current = true;
@@ -138,11 +143,18 @@ useEffect(() => {
     shuffle();
   }, [shuffle]);
 
+  if (spinList.prizes.length === 0) {
+    return null;
+  }
+
   return (
     <div
       ref={rouletteDiv}
       className={
-        " " + animate.animated + " " + (isExiting ? animate.fadeOut : animate.fadeIn)
+        " " +
+        animate.animated +
+        " " +
+        (isExiting ? animate.fadeOut : animate.fadeIn)
       }
       onAnimationEnd={event => {
         if (event.target !== event.currentTarget) {
@@ -200,8 +212,8 @@ useEffect(() => {
         )}
         <RoulettePro
           start={rouletteStart}
-          prizes={prizes}
-          prizeIndex={rouletteIndex}
+          prizes={spinList.prizes}
+          prizeIndex={spinList.prizeIndex}
           spinningTime={20}
           type="horizontal"
           options={{ withoutAnimation: true, stopInCenter: true }}
