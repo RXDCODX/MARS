@@ -28,17 +28,45 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 mode="local"
 container="mihomo"
+mode_set="no"
+container_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --mode) mode="$2"; shift 2 ;;
-        --container) container="$2"; shift 2 ;;
+        --mode) mode="$2"; mode_set="yes"; shift 2 ;;
+        --container) container="$2"; container_set="yes"; shift 2 ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Стенд и контейнер спрашиваются только когда не заданы явно: скрипт зовут из
+# CI и из конвейера, и диалог ждал бы там нажатия клавиши вечно.
+if [ "$mode_set" = "no" ] && mars_is_interactive; then
+    mode="$(mars_read_choice "Какой стенд" "local" no local dev release)"
+fi
+
+if [ "$container_set" = "no" ] && mars_is_interactive; then
+    if command -v docker >/dev/null 2>&1; then
+        containers=()
+
+        while IFS= read -r name; do
+            if [ -n "$name" ]; then
+                containers+=("$name")
+            fi
+        done < <(docker ps --format '{{.Names}}' 2>/dev/null || true)
+
+        if [ "${#containers[@]}" -gt 0 ]; then
+            container="$(mars_read_choice "Имя контейнера egress-прокси" "mihomo" yes "${containers[@]}")"
+        else
+            container="$(mars_read_text "Имя контейнера egress-прокси" "mihomo" "")"
+        fi
+    else
+        container="$(mars_read_text "Имя контейнера egress-прокси" "mihomo" "")"
+    fi
+fi
 
 need_cmd docker "Нужен Docker: сеть принадлежит compose-проекту."
 

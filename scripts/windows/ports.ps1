@@ -157,6 +157,33 @@ function Update-MarsPortFile {
 
 Push-Location $script:MarsRoot
 try {
+    # Файлы и база спрашиваются только когда не заданы явно: скрипт зовут из CI
+    # и из конвейера, и диалог ждал бы там нажатия клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Path") -and (Test-MarsInteractive)) {
+        $pathChoice = Read-MarsChoice `
+            -Prompt "Какие файлы обработать" `
+            -Option @(".env.production.example", ".env.development.example", "оба шаблона") `
+            -Default "оба шаблона" `
+            -AllowCustom `
+            -CustomLabel "ввести путь"
+
+        if ($pathChoice -eq "оба шаблона") {
+            $Path = @(".env.production.example", ".env.development.example")
+        }
+        else {
+            $Path = @($pathChoice)
+        }
+    }
+
+    if ($Base -le 0 -and (Test-MarsInteractive)) {
+        $baseAnswer = Read-MarsText -Prompt "MARS_PORT_BASE (Enter — взять из файла)" -Default ""
+        $parsedBase = 0
+
+        if ([int]::TryParse($baseAnswer, [ref]$parsedBase) -and $parsedBase -gt 0) {
+            $Base = $parsedBase
+        }
+    }
+
     Write-Step "Порты: база $(if ($Base -gt 0) { $Base } else { 'из файла' })"
 
     $changed = 0

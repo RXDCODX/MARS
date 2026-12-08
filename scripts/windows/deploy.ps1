@@ -70,8 +70,34 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
+    # Действие спрашивается только когда не задано явно: скрипт зовут из CI и из
+    # конвейера, и диалог ждал бы там нажатия клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $Action = Read-MarsChoice `
+            -Prompt "Действие развёртывания" `
+            -Option @("Pull", "Up") `
+            -Default $Action
+    }
+
     if ([string]::IsNullOrWhiteSpace($Tag)) {
         $Tag = $env:MARS_IMAGE_TAG
+    }
+
+    # Тег выбирается из локальных git-тегов: набирать версию руками — источник
+    # опечаток, а произвольный тег остаётся доступен строкой «ввести тег».
+    if ([string]::IsNullOrWhiteSpace($Tag) -and (Test-MarsInteractive)) {
+        $tags = @(& git tag --list 2>$null | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+
+        if ($tags.Count -gt 0) {
+            $Tag = Read-MarsChoice `
+                -Prompt "Тег образов" `
+                -Option $tags `
+                -AllowCustom `
+                -CustomLabel "ввести тег"
+        }
+        else {
+            $Tag = Read-MarsText -Prompt "Тег образов (например v1.2.3)"
+        }
     }
 
     if ([string]::IsNullOrWhiteSpace($Tag)) {
