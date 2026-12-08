@@ -96,7 +96,7 @@ if mars_is_interactive; then
         fi
     fi
 
-    if [ "$name_set" != "yes" ] && [ -z "$name" ] && { [ "$action" = "add" ] || [ "$action" = "remove" ]; }; then
+    if [ "$name_set" != "yes" ] && [ -z "$name" ] && { [ "$action" = "add" ] || [ "$action" = "script" ]; }; then
         name="$(mars_read_text "Имя миграции" "" "")"
     fi
 fi

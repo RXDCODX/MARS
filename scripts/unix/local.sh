@@ -59,6 +59,18 @@ done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 
+# Таблица «имена:проект». Первое имя до `|` — пункт меню, остальные имена —
+# совместимые алиасы --run. Меню и запуск читают одну таблицу, поэтому новый
+# сервис не может появиться в одном месте и выпасть из другого.
+service_projects='
+MARS.Admin.Api|MARS.Admin:src/MARS.Admin/MARS.Admin.Api/MARS.Admin.Api.csproj
+MARS.Alerts.Api|MARS.Alerts:src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj
+MARS.MediaStorage.Host|MARS.MediaStorage:src/MARS.MediaStorage/MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj
+MARS.Telegram.Host|MARS.Telegram:src/MARS.Telegram/MARS.Telegram.Host/MARS.Telegram.Host.csproj
+MARS.WaifuGacha.Host|MARS.WaifuGacha:src/MARS.WaifuGacha/MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj
+MARS.TwitchCore:src/MARS.Twitch/MARS.Twitch.Host/MARS.Twitch.Host.csproj
+'
+
 # Что делать, спрашивается только когда не задан ни --check, ни --run: скрипт
 # зовут из CI, из конвейера и из IDE, и диалог ждал бы там клавиши вечно.
 if [ "$check" = "no" ] && [ -z "$service" ] && [ "${#service_args[@]}" -eq 0 ] && mars_is_interactive; then
@@ -66,11 +78,16 @@ if [ "$check" = "no" ] && [ -z "$service" ] && [ "${#service_args[@]}" -eq 0 ] &
         "Пересобрать профиль MARS.Local" "Запустить сервис на хосте")"
 
     if [ "$goal" = "Запустить сервис на хосте" ]; then
-        # Список — из case "$service" ниже: имя, забытое здесь, выпало бы
-        # и из меню, и это было бы молчаливо.
-        service="$(mars_read_choice "Сервис" "" no \
-            MARS.Admin.Api MARS.Alerts.Api MARS.MediaStorage.Host \
-            MARS.Telegram.Host MARS.WaifuGacha.Host MARS.TwitchCore)"
+        # Список — из той же таблицы, что и выбор проекта ниже: имя, забытое
+        # здесь, выпало бы и из меню, и это было бы молчаливо.
+        service_options=()
+        while IFS= read -r entry; do
+            [ -n "$entry" ] || continue
+            service_options+=("${entry%%[:|]*}")
+        done <<EOF
+$service_projects
+EOF
+        service="$(mars_read_choice "Сервис" "" no "${service_options[@]}")"
     fi
 fi
 
@@ -85,29 +102,26 @@ fi
 "$python" "${arguments[@]}"
 
 if [ -n "$service" ]; then
-    case "$service" in
-        MARS.Admin|MARS.Admin.Api)
-            project="src/MARS.Admin/MARS.Admin.Api/MARS.Admin.Api.csproj"
-            ;;
-        MARS.Alerts|MARS.Alerts.Api)
-            project="src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj"
-            ;;
-        MARS.MediaStorage|MARS.MediaStorage.Host)
-            project="src/MARS.MediaStorage/MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj"
-            ;;
-        MARS.Telegram|MARS.Telegram.Host)
-            project="src/MARS.Telegram/MARS.Telegram.Host/MARS.Telegram.Host.csproj"
-            ;;
-        MARS.WaifuGacha|MARS.WaifuGacha.Host)
-            project="src/MARS.WaifuGacha/MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj"
-            ;;
-        MARS.TwitchCore)
-            project="src/MARS.Twitch/MARS.Twitch.Host/MARS.Twitch.Host.csproj"
-            ;;
-        *)
-            project="src/$service/$service.csproj"
-            ;;
-    esac
+    project=""
+
+    while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        names="${entry%%:*}"
+        candidate="${entry#*:}"
+
+        case "|$names|" in
+            *"|$service|"*)
+                project="$candidate"
+                break
+                ;;
+        esac
+    done <<EOF
+$service_projects
+EOF
+
+    if [ -z "$project" ]; then
+        project="src/$service/$service.csproj"
+    fi
 
     if [ ! -f "$project" ]; then
         fail "Нет проекта для $service. Укажите имя проекта или runtime ID сервиса."

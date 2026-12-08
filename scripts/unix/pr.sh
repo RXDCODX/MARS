@@ -149,7 +149,10 @@ if [ "$skip_checks" != "yes" ]; then
     info "Гейт перед пушем: ./scripts/unix/verify.sh"
 
     gate_exit=0
-    "$MARS_SCRIPT_DIR/verify.sh" || gate_exit=$?
+    # Гейт зовётся без аргументов: на живом терминале он иначе спросил бы, какой
+    # прогон нужен, а из pr эти вопросы уже заданы. Отменённый гейт возвращает
+    # ненулевой код, поэтому проверка ниже обязательна.
+    MARS_NONINTERACTIVE=1 "$MARS_SCRIPT_DIR/verify.sh" || gate_exit=$?
 
     if [ "$gate_exit" -ne 0 ]; then
         fail "Гейт не пройден — пуш не делаем. Поправить и повторить."

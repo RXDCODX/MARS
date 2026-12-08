@@ -117,7 +117,7 @@ try {
             }
         }
 
-        if ([string]::IsNullOrWhiteSpace($Name) -and $Action -in @("Add", "Remove")) {
+        if ([string]::IsNullOrWhiteSpace($Name) -and $Action -in @("Add", "Script")) {
             $Name = Read-MarsText -Prompt "Имя миграции"
         }
     }
