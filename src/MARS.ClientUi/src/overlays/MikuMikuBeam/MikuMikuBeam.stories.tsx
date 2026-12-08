@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
-import { waitFor } from "@/overlays/__storybook__/waitFor";
+import { waitFor, waitForVideoReady } from "@/overlays/__storybook__/waitFor";
 import { FACE_ASSETS } from "@/shared/utils/faceUtils";
 
 import MikuMikuBeamComponent from "./MikuMikuBeamComponent";
@@ -70,9 +70,7 @@ export const Default: Story = {
 
     await userEvent.click(canvas.getByTestId("story-activate"));
 
-    expect(
-      await waitFor(() => canvasElement.querySelector("video"))
-    ).toBeTruthy();
+    await waitForVideoReady(canvasElement);
 
     // Бегущие строки с аватарками появляются после TICKER_START_TIME (9.28 с).
     expect(

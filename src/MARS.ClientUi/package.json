@@ -30,6 +30,7 @@
     "pre-commit": "lint-staged",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static",
+    "test:storybook-static": "node scripts/storybook-static-smoke.mjs",
     "deploy-storybook": "yarn build-storybook && gh-pages -d storybook-static"
   },
   "dependencies": {
