@@ -17,7 +17,9 @@ concurrency:
 jobs:
   publish:
     name: publish / Storybook
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 не поддерживает ubuntu26.04, на который указывает
+    # ubuntu-latest: установка Chromium падает до запуска smoke.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     steps:
@@ -54,24 +56,26 @@ jobs:
           STORYBOOK_BASE: /MARS/
         run: yarn build-storybook
 
-      - name: Отключить Jekyll
+      # Не публикуем сломанный сайт: smoke проверяет base /MARS/, ассеты, MSW и
+      # кнопку активации уже на собранных файлах. Браузер ставится явно:
+      # playwright не скачивает его на postinstall.
+      - name: Установить Chromium для Playwright
         working-directory: src/MARS.ClientUi
-        run: touch storybook-static/.nojekyll
+        run: npx playwright install --with-deps chromium
 
-      # Публикация одним коммитом в gh-pages: ветка не растёт историей
-      # артефактов, а сайт всегда соответствует последнему релизу.
+      - name: Smoke собранного Storybook
+        working-directory: src/MARS.ClientUi
+        env:
+          STORYBOOK_BASE: /MARS/
+        run: yarn test:storybook-static
+
+      # Публикация одним коммитом в gh-pages: скрипт общий для CI и локального
+      # запуска, ветка не растёт историей артефактов, `.nojekyll` создаёт он же.
       - name: Опубликовать в gh-pages
-        working-directory: src/MARS.ClientUi/storybook-static
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          git init -q
-          git checkout -q -b gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -qm "docs: publish Storybook for ${GITHUB_REF_NAME}"
-          git push -q --force \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            gh-pages
+          COMMIT_MESSAGE: "docs: publish Storybook for ${{ github.ref_name }}"
+        run: >-
+          bash scripts/unix/deploy-storybook-pages.sh
+          --dir src/MARS.ClientUi/storybook-static
+          --message "$COMMIT_MESSAGE"

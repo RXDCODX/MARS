@@ -3,7 +3,10 @@ import { expect, userEvent, within } from "storybook/test";
 
 import { storyMedia } from "@/overlays/__storybook__/media";
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
-import { waitFor } from "@/overlays/__storybook__/waitFor";
+import {
+  waitForImageLoaded,
+  waitForVideoReady,
+} from "@/overlays/__storybook__/waitFor";
 import { alertMedia } from "@/overlays/__storybook__/wire";
 import { MediaAlertPriority, MediaType } from "@/shared/api";
 
@@ -66,9 +69,11 @@ export const Default: Story = {
 
     await userEvent.click(canvas.getByTestId("story-activate"));
 
-    expect(
-      await waitFor(() => canvasElement.querySelector("img, video"))
-    ).toBeTruthy();
+    await waitForImageLoaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("story-next"));
+
+    await waitForVideoReady(canvasElement);
   },
 };
 
@@ -98,9 +103,7 @@ export const Batch: Story = {
 
     await userEvent.click(canvas.getByTestId("story-activate"));
 
-    expect(
-      await waitFor(() => canvasElement.querySelector("img"))
-    ).toBeTruthy();
+    await waitForImageLoaded(canvasElement);
   },
 };
 
