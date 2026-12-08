@@ -82,11 +82,16 @@ service_projects() {
 # вопроса.
 if mars_is_interactive; then
     if [ "$action_set" != "yes" ]; then
-        action="$(mars_read_choice "Что сделать?" "build" "no" restore build publish)"
+        action="$(mars_read_choice "Что сделать?" "build" "no" \
+            "restore|Восстановить NuGet-пакеты" \
+            "build|Собрать решение или проект" \
+            "publish|Опубликовать проект в publish/")"
     fi
 
     if [ "$configuration_set" != "yes" ]; then
-        configuration="$(mars_read_choice "Конфигурация" "Release" "no" Debug Release)"
+        configuration="$(mars_read_choice "Конфигурация" "Release" "no" \
+            "Debug|Отладочная сборка" \
+            "Release|Оптимизированная сборка")"
     fi
 
     if [ "$project_set" != "yes" ] && { [ "$action" = "build" ] || [ "$action" = "publish" ]; }; then
@@ -99,13 +104,18 @@ if mars_is_interactive; then
             fail "В src/ не найдено ни одного проекта MARS.* — выбирать не из чего."
         fi
 
+        displays=()
+        for name in "${options[@]}"; do
+            displays+=("$name|проект сервиса")
+        done
+
         if [ "$action" = "publish" ]; then
             # Публиковать решение целиком нечего: только сервисы, с «своим» вводом.
-            project="$(mars_read_choice "Какой проект публиковать?" "" "yes" "${options[@]}")"
+            project="$(mars_read_choice "Какой проект публиковать?" "" "yes" "${displays[@]}")"
         else
             # «всё решение» — пустой project: ниже собирается MARS.slnx.
-            options=("всё решение (MARS.slnx)" "${options[@]}")
-            selection="$(mars_read_choice "Что собирать?" "всё решение (MARS.slnx)" "no" "${options[@]}")"
+            solution_display="всё решение (MARS.slnx)|собрать всё решение"
+            selection="$(mars_read_choice "Что собирать?" "всё решение (MARS.slnx)" "no" "$solution_display" "${displays[@]}")"
 
             if [ "$selection" = "всё решение (MARS.slnx)" ]; then
                 project=""

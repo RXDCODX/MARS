@@ -57,14 +57,18 @@ try {
         if (-not $PSBoundParameters.ContainsKey("Action")) {
             $Action = Read-MarsChoice `
                 -Prompt "Что сделать?" `
-                -Option @("Restore", "Build", "Publish") `
+                -Option @(
+                    "Restore|Восстановить NuGet-пакеты"
+                    "Build|Собрать решение или проект"
+                    "Publish|Опубликовать проект в publish/"
+                ) `
                 -Default "Build"
         }
 
         if (-not $PSBoundParameters.ContainsKey("Configuration")) {
             $Configuration = Read-MarsChoice `
                 -Prompt "Конфигурация" `
-                -Option @("Debug", "Release") `
+                -Option @("Debug|Отладочная сборка", "Release|Оптимизированная сборка") `
                 -Default "Release"
         }
     }
@@ -87,14 +91,14 @@ try {
             # Публиковать решение целиком нечего: только сервисы, с «своим» вводом.
             $Project = Read-MarsChoice `
                 -Prompt "Какой проект публиковать?" `
-                -Option $serviceProjects `
+                -Option ($serviceProjects | ForEach-Object { "$_|проект сервиса" }) `
                 -AllowCustom
         }
         else {
             $solutionOption = "всё решение (MARS.slnx)"
             $selection = Read-MarsChoice `
                 -Prompt "Что собирать?" `
-                -Option (@($solutionOption) + $serviceProjects) `
+                -Option (@("$solutionOption|собрать всё решение") + @($serviceProjects | ForEach-Object { "$_|проект сервиса" })) `
                 -Default $solutionOption
 
             # «всё решение» — пустой -Project: ниже собирается MARS.slnx.

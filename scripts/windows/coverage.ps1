@@ -73,9 +73,10 @@ try {
     # прежним — ни одного вопроса.
     if ((Test-MarsInteractive) -and (-not $PSBoundParameters.ContainsKey("Project"))) {
         $allOption = "все тестовые проекты"
+        $testProjects = @(Get-MarsTestProject)
         $selection = Read-MarsChoice `
             -Prompt "Какие тестовые проекты?" `
-            -Option (@($allOption) + @(Get-MarsTestProject)) `
+            -Option (@("$allOption|без ограничения") + @($testProjects | ForEach-Object { "$_|тестовый проект" })) `
             -Default $allOption `
             -AllowCustom
 
