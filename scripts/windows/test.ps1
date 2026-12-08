@@ -121,6 +121,9 @@ function Invoke-MarsSingleTestProject {
 
     if ($UseTestHost) {
         $dll = "tests\$Name\bin\$Configuration\net10.0-windows\$Name.dll"
+        if (-not (Test-Path -LiteralPath $dll)) {
+            $dll = "tests\$Name\bin\$Configuration\net11.0-windows\$Name.dll"
+        }
 
         if (-not (Test-Path -LiteralPath $dll)) {
             throw "Нет собранного теста: $dll. -UseTestHost требует собранный проект: уберите -NoBuild."
@@ -187,7 +190,7 @@ try {
         }
     }
 
-    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
+    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK, указанный в global.json."
 
     # Resolve-MarsTestProject требует непустой список: у Mandatory-массива
     # PowerShell считает пустой массив «не переданным» и пытается спросить

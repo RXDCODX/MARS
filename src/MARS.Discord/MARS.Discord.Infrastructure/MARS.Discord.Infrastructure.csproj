@@ -1,7 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="DSharpPlus" />
-    <PackageReference Include="DSharpPlus.VoiceNext" />
+    <PackageReference Include="DSharpPlus.Voice" />
     <PackageReference Include="FFMpegCore" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" />

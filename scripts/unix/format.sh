@@ -66,7 +66,7 @@ if [ "$path_set" = "no" ] && mars_is_interactive; then
     fi
 fi
 
-need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
+need_cmd dotnet "Нужен .NET SDK, указанный в global.json."
 
 dotnet_tool_restore
 

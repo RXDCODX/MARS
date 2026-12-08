@@ -2,7 +2,7 @@ using System.Threading.Channels;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
-using DSharpPlus.VoiceNext;
+using DSharpPlus.Voice;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Shared.Contracts.TTS;
@@ -55,7 +55,7 @@ public class DiscordTtsVoiceRelayService(
     );
     private readonly CancellationTokenSource _lifetime = new();
 
-    private VoiceNextConnection? _voiceConnection;
+    private VoiceConnection? _voiceConnection;
     private CancellationTokenSource? _monitorCancellation;
     private Task? _monitorTask;
     private Task? _playbackTask;
@@ -67,7 +67,7 @@ public class DiscordTtsVoiceRelayService(
 
     public bool IsVoiceRoutingEnabled => _isVoiceRoutingEnabled;
 
-    internal VoiceNextConnection? VoiceConnection => _voiceConnection;
+    internal VoiceConnection? VoiceConnection => _voiceConnection;
 
     internal Task CurrentPlaybackTask => _currentPlaybackTask;
 
@@ -214,13 +214,10 @@ public class DiscordTtsVoiceRelayService(
 
         try
         {
-            var transmitSink = connection.GetTransmitSink();
-            await connection.SendSpeakingAsync(true);
-            await transmitSink.WriteAsync(pcmAudio, cancellationToken);
-            await transmitSink.FlushAsync(cancellationToken);
-            await WaitForPlaybackStartAsync(connection, cancellationToken);
-            await connection.WaitForPlaybackFinishAsync().WaitAsync(cancellationToken);
-            await connection.SendSpeakingAsync(false);
+            var writer = connection.CreateAudioWriter(AudioFormat.S16LE48KHzStereoPCM);
+            await writer.WriteAsync(pcmAudio, cancellationToken);
+            writer.SignalCompletion();
+            await WaitForPlaybackFinishAsync(connection, pcmAudio.Length, cancellationToken);
         }
         catch
         {
@@ -409,7 +406,7 @@ public class DiscordTtsVoiceRelayService(
             }
         );
 
-    internal async Task<VoiceNextConnection?> EnsureVoiceConnectionAsync(
+    internal async Task<VoiceConnection?> EnsureVoiceConnectionAsync(
         CancellationToken cancellationToken = default
     )
     {
@@ -619,14 +616,30 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
-    private static async Task WaitForPlaybackStartAsync(
-        VoiceNextConnection connection,
+    /// <summary>
+    /// Новый Voice сам объявляет speaking при отправке первого кадра и
+    /// заканчивает после пяти кадров тишины. Ждём реального завершения,
+    /// ограничивая ожидание длительностью фразы.
+    /// </summary>
+    private static async Task WaitForPlaybackFinishAsync(
+        VoiceConnection connection,
+        int pcmBytes,
         CancellationToken cancellationToken
     )
     {
-        var deadline = DateTime.UtcNow + PlaybackStartTimeout;
+        var duration = TimeSpan.FromMilliseconds(
+            pcmBytes / (double)(PcmSampleRate * PcmChannels * 2) * 1000
+        );
 
-        while (!connection.IsPlaying && DateTime.UtcNow < deadline)
+        // Короткая фраза может завершиться раньше, чем мы заметим speaking.
+        var startDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(1);
+        while (!connection.IsSpeaking && DateTime.UtcNow < startDeadline)
+        {
+            await Task.Delay(10, cancellationToken);
+        }
+
+        var deadline = DateTime.UtcNow + duration + TimeSpan.FromSeconds(2);
+        while (connection.IsSpeaking && DateTime.UtcNow < deadline)
         {
             await Task.Delay(10, cancellationToken);
         }
@@ -731,9 +744,19 @@ public class DiscordTtsVoiceRelayService(
             return;
         }
 
+        _ = DisposeVoiceConnectionAsync(connection);
+    }
+
+    /// <summary>
+    /// Новый Voice закрывает соединение асинхронно, но сетевое закрытие всё
+    /// равно может затянуться. Не ждём его в реконсиляции.
+    /// </summary>
+    private async Task DisposeVoiceConnectionAsync(VoiceConnection connection)
+    {
         try
         {
-            connection.Dispose();
+            await connection.DisconnectAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await connection.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
         }
         catch (Exception ex)
         {

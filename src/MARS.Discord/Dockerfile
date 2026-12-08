@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 # VoiceNext грузит нативы по именам libsodium/libopus: в aspnet-образе их нет,
 # без них голосовой канал падает при первом же подключении. Пакеты дают только
 # версионированные soname, поэтому добавляем unversioned-симлинки, которые
@@ -12,7 +12,7 @@ RUN apt-get update \
 WORKDIR /app
 EXPOSE 8080 8081
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 ARG VERSION=0.0.0-dev

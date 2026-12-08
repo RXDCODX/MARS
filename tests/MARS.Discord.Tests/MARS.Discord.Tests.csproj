@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <!-- xunit.v3: тест-проект сам является исполняемым файлом. -->
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
