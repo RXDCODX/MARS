@@ -5,8 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MARS.Telegram.Application.Media;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Domain.Entities;
+using MARS.Telegram.Infrastructure.MTProto.Media;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -653,11 +655,12 @@ public class TelegramChannelsResenderService(
 
             var buffer = new byte[Math.Max(1, largestSize.FileSize)];
             await using var stream = new MemoryStream(buffer);
-            await _client.DownloadFileAsync(photo, stream, largestSize);
+            var fileType = await _client.DownloadFileAsync(photo, stream, largestSize);
 
             stream.Position = 0;
 
-            var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}.jpg");
+            var extension = PhotoFileExtensions.FromStorageFileType(fileType);
+            var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}{extension}");
 
             return new InputMediaUploadedPhoto { file = inputFile };
         }
@@ -683,10 +686,7 @@ public class TelegramChannelsResenderService(
 
             stream.Position = 0;
 
-            var fileName =
-                document.attributes.OfType<DocumentAttributeFilename>().FirstOrDefault()?.file_name
-                ?? $"file_{document.id}";
-
+            var fileName = BuildDocumentFileName(document);
             var inputFile = await _client.UploadFileAsync(stream, fileName);
             var attributes = document.attributes.ToArray();
 
@@ -702,6 +702,35 @@ public class TelegramChannelsResenderService(
             logger.LogError(ex, "Ошибка при подготовке документа для альбома");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Имя документа: имя из атрибутов, иначе <c>file_{id}</c>; в обоих случаях
+    /// с расширением по MIME, если его ещё нет. Telegram присылает имена без
+    /// расширения, и без него получатель не понимает, что за файл.
+    /// </summary>
+    private static string BuildDocumentFileName(TLDocument document)
+    {
+        var fileName = document
+            .attributes.OfType<DocumentAttributeFilename>()
+            .FirstOrDefault()
+            ?.file_name;
+        var extension = MimeFileExtensions.FromMimeType(document.mime_type);
+
+        if (string.IsNullOrEmpty(fileName))
+        {
+            return $"file_{document.id}{extension}";
+        }
+
+        if (
+            !string.IsNullOrEmpty(extension)
+            && !fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return fileName + extension;
+        }
+
+        return fileName;
     }
 
     private string FormatGroupedCaption(TLMessage originalMessage)
@@ -807,7 +836,8 @@ public class TelegramChannelsResenderService(
             fileType
         );
 
-        var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}.jpg");
+        var extension = PhotoFileExtensions.FromStorageFileType(fileType);
+        var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}{extension}");
 
         var originalCaption = string.IsNullOrWhiteSpace(originalMessage.message)
             ? string.Empty
@@ -873,9 +903,7 @@ public class TelegramChannelsResenderService(
             document.mime_type
         );
 
-        var fileName =
-            document.attributes.OfType<DocumentAttributeFilename>().FirstOrDefault()?.file_name
-            ?? $"file_{document.id}";
+        var fileName = BuildDocumentFileName(document);
 
         var inputFile = await _client.UploadFileAsync(stream, fileName);
 

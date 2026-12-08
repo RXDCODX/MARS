@@ -5,8 +5,10 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Application.Media;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.Services;
+using MARS.Telegram.Infrastructure.MTProto.Media;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
 using Microsoft.EntityFrameworkCore;
@@ -206,19 +208,15 @@ public class TelegramRandomMemService(
                 break;
 
             case MessageMediaDocument document when document.document is Document doc:
-                var typeFile = doc.mime_type.Split('/')[1];
-                if (Enum.TryParse(typeof(Storage_FileType), typeFile, true, out var value))
+                // Тип определяется по MIME: разбор подтипа в Storage_FileType
+                // ошибался на video/quicktime и молча выключал видео.
+                if (doc.mime_type?.StartsWith("image/", StringComparison.Ordinal) == true)
                 {
-                    var fileType = (Storage_FileType)value;
-                    switch (fileType)
-                    {
-                        case Storage_FileType.jpeg or Storage_FileType.png or Storage_FileType.webp:
-                            await ProcessPhotoDocumentAsync(doc, message.message);
-                            break;
-                        case Storage_FileType.gif or Storage_FileType.mov or Storage_FileType.mp4:
-                            await ProcessVideoDocumentAsync(doc, message.message);
-                            break;
-                    }
+                    await ProcessPhotoDocumentAsync(doc, message.message);
+                }
+                else if (doc.mime_type?.StartsWith("video/", StringComparison.Ordinal) == true)
+                {
+                    await ProcessVideoDocumentAsync(doc, message.message);
                 }
                 break;
         }
@@ -228,9 +226,9 @@ public class TelegramRandomMemService(
     {
         var buffer = new byte[doc.size];
         await using var fs = new MemoryStream(buffer);
-        var fileInfo = await _client!.DownloadFileAsync(doc, fs);
-        var extension = fileInfo.Split('/')[1];
-        var fileName = $"{doc.id}.{extension}";
+        var mimeType = await _client!.DownloadFileAsync(doc, fs);
+        var extension = MimeFileExtensions.FromMimeType(mimeType).TrimStart('.');
+        var fileName = extension.Length == 0 ? $"{doc.id}" : $"{doc.id}.{extension}";
 
         var path = await _uploader.UploadAsync(fileName, buffer);
         if (string.IsNullOrWhiteSpace(path))
@@ -267,8 +265,9 @@ public class TelegramRandomMemService(
     {
         var buffer = new byte[size.FileSize];
         await using var fs = new MemoryStream(buffer);
-        var fileInfo = await _client!.DownloadFileAsync(photo, fs, size);
-        var fileName = $"{photo.id}.jpeg";
+        var fileType = await _client!.DownloadFileAsync(photo, fs, size);
+        var extension = PhotoFileExtensions.FromStorageFileType(fileType);
+        var fileName = $"{photo.id}{extension}";
 
         var path = await _uploader.UploadAsync(fileName, buffer);
         if (string.IsNullOrWhiteSpace(path))
@@ -282,7 +281,7 @@ public class TelegramRandomMemService(
             FileInfo = new MediaFileInfo
             {
                 FilePath = relativePath,
-                Extension = "jpeg",
+                Extension = extension.TrimStart('.'),
                 FileName = fileName,
                 Type = MediaType.Image,
             },
@@ -304,9 +303,9 @@ public class TelegramRandomMemService(
     {
         var buffer = new byte[document.size];
         await using var fs = new MemoryStream(buffer);
-        var fileInfo = await _client!.DownloadFileAsync(document, fs);
-        var extension = fileInfo.Split('/')[1];
-        var fileName = $"{document.id}.{extension}";
+        var mimeType = await _client!.DownloadFileAsync(document, fs);
+        var extension = MimeFileExtensions.FromMimeType(mimeType).TrimStart('.');
+        var fileName = extension.Length == 0 ? $"{document.id}" : $"{document.id}.{extension}";
 
         var path = await _uploader.UploadAsync(fileName, buffer);
         if (string.IsNullOrWhiteSpace(path))

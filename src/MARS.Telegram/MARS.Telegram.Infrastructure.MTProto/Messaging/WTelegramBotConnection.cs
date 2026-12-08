@@ -21,7 +21,7 @@ public sealed class WTelegramBotConnection(WTelegramClient client) : ITelegramBo
     ) => await client.DownloadFileAsync(document, output);
 
     /// <inheritdoc />
-    public async Task DownloadFileAsync(
+    public async Task<Storage_FileType> DownloadFileAsync(
         Photo photo,
         Stream output,
         PhotoSize size,

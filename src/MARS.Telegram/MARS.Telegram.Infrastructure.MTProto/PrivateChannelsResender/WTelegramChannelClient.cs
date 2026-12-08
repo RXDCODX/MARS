@@ -70,13 +70,9 @@ public sealed class WTelegramChannelClient(
     public Task<string> DownloadFileAsync(Document document, Stream output) =>
         GuardAsync(() => client.DownloadFileAsync(document, output));
 
-    /// <summary>
-    /// Тип файла приходит перечислением, а сервис использует его как часть имени
-    /// файла, поэтому наружу отдаётся строка — иначе в имя файла попало бы
-    /// «photo/Jpeg».
-    /// </summary>
-    public async Task<string> DownloadFileAsync(Photo photo, Stream output, PhotoSize size) =>
-        (await GuardAsync(() => client.DownloadFileAsync(photo, output, size))).ToString();
+    /// <summary>Скачивает фото и отдаёт его фактический тип для расширения имени.</summary>
+    public Task<Storage_FileType> DownloadFileAsync(Photo photo, Stream output, PhotoSize size) =>
+        GuardAsync(() => client.DownloadFileAsync(photo, output, size));
 
     /// <inheritdoc />
     public Task Updates_GetState() =>
