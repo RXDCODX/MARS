@@ -16,6 +16,7 @@ bash 3.2+. Запускаются из любого каталога — кор�
 | `coverage.sh` | локальный замер покрытия |
 | `deploy.sh` | развёртывание стенда из опубликованных образов GHCR (pull/up) |
 | `e2e.sh` | стенд целиком и навигационные тесты клиента |
+| `env-sync.sh` | сверка и пересборка `.env.development`/`.env.production` по шаблону с сохранением значений |
 | `format.sh` | CSharpier format / check |
 | `frontend.sh` | сборка фронтендов (gateway client, MediaStorage) |
 | `generate-contracts.sh` | офлайн-снимки контрактов MARS.Alerts |
