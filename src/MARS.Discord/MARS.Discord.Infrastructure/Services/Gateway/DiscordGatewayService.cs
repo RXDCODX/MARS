@@ -3,7 +3,8 @@ using System.IO;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
-using DSharpPlus.VoiceNext;
+using DSharpPlus.Voice;
+using DSharpPlus.Net.Abstractions;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using Microsoft.Extensions.Options;
@@ -33,6 +34,74 @@ public class DiscordGatewayService(
 
     public bool IsConnected { get; private set; }
     public DiscordClient? Client { get; private set; }
+
+    public ulong? GetUserVoiceChannelId(ulong userId)
+    {
+        var client = Client;
+        if (client is null)
+        {
+            return null;
+        }
+
+        foreach (var guild in client.Guilds.Values)
+        {
+            if (guild.VoiceStates.TryGetValue(userId, out var state))
+            {
+                return state.ChannelId;
+            }
+        }
+
+        return null;
+    }
+
+    public ulong? GetGuildIdWithChannel(ulong channelId)
+    {
+        var client = Client;
+        if (client is null)
+        {
+            return null;
+        }
+
+        foreach (var guild in client.Guilds.Values)
+        {
+            if (guild.Channels.ContainsKey(channelId))
+            {
+                return guild.Id;
+            }
+        }
+
+        return null;
+    }
+
+    public async Task SendVoiceLeaveAsync(
+        ulong guildId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var client = Client;
+        if (client is null || guildId == 0)
+        {
+            return;
+        }
+
+        // SendPayloadAsync помечен как experimental, но это единственный
+        // публичный путь попросить gateway выйти из голосового канала.
+#pragma warning disable DSP0004
+        await client
+            .SendPayloadAsync(
+                GatewayOpCode.VoiceStateUpdate,
+                new
+                {
+                    guild_id = guildId,
+                    channel_id = (ulong?)null,
+                    self_deaf = false,
+                    self_mute = false,
+                },
+                guildId
+            )
+            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+#pragma warning restore DSP0004
+    }
 
     public void RegisterMessageCreatedHandler(
         Func<DiscordClient, MessageCreatedEventArgs, Task> handler
@@ -250,7 +319,7 @@ public class DiscordGatewayService(
                                 HandleComponentInteractionCreatedAsync
                             );
                         })
-                        .UseVoiceNext(new VoiceNextConfiguration())
+                        .UseVoice()
                         .SetLogLevel(LogLevel.Information);
 
                     result = builder.Build();

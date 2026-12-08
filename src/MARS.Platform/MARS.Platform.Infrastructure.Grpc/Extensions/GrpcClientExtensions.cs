@@ -31,9 +31,6 @@ namespace MARS.Platform.Infrastructure.Grpc.Extensions;
 [ExcludeFromCodeCoverage]
 public static class GrpcClientExtensions
 {
-    /// <summary>Предел сообщения для озвученного TTS фрагмента.</summary>
-    public const int DiscordSpeechMaxMessageBytes = 50 * 1024 * 1024;
-
     public static IServiceCollection AddMarsGrpcClient(this IServiceCollection services)
     {
         services.AddSingleton<ServiceApiKeyGrpcClientInterceptor>();
@@ -166,13 +163,6 @@ public static class GrpcClientExtensions
                     options.Address = new Uri(ResolveEndpoint(endpoints, "Discord"));
                 }
             )
-            .ConfigureChannel(options =>
-            {
-                // PlaySpeech передаёт озвученный WAV целиком: дефолтные 4 МБ
-                // ниже длинной фразы TTS.
-                options.MaxSendMessageSize = DiscordSpeechMaxMessageBytes;
-                options.MaxReceiveMessageSize = DiscordSpeechMaxMessageBytes;
-            })
             .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
 
         services

@@ -15,7 +15,6 @@ public sealed class TtsQueueService(
     VoiceAssignmentService voices,
     ITtsBroadcaster broadcaster,
     ITtsHubPresence hubPresence,
-    ITtsDiscordRelay discordRelay,
     IOptions<TtsAssetsOptions> assetsOptions,
     ILogger<TtsQueueService> logger,
     ISevenTvEmoteService sevenTvEmoteService,
@@ -28,7 +27,7 @@ public sealed class TtsQueueService(
         true
     );
     private readonly ISevenTvEmoteService _sevenTvEmoteService = sevenTvEmoteService;
-    private readonly ConcurrentQueue<ChatEventMessageEvent> _textQueue = new();
+    private readonly ConcurrentQueue<QueuedMessage> _textQueue = new();
     private readonly ConcurrentDictionary<string, byte[]> _buffers = new();
     private readonly ConcurrentDictionary<string, DateTime> _dedup = new();
     private readonly ConcurrentDictionary<string, string> _assigned = new(
@@ -40,7 +39,41 @@ public sealed class TtsQueueService(
     private string? _lastSpeakerId;
     private const int MaxRendered = 64;
     private const long MaxBytes = 256 * 1024 * 1024;
+    private const int MaxBufferedMessages = 50;
+    private const int MaxBufferedChars = 4_000;
     private long _bufferBytes;
+    private int _bufferedChars;
+
+    /// <summary>
+    /// Сколько фраза может ждать появления первого слушателя. Вход в голосовой
+    /// канал Discord и handshake хаба занимают секунды; без этого окна ранний
+    /// чат терялся бы целиком.
+    /// </summary>
+    internal TimeSpan ListenerGrace { get; set; } = TimeSpan.FromSeconds(5);
+
+    internal int BufferedCount => _textQueue.Count;
+
+    public bool IsStopped
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _isStopped;
+            }
+        }
+    }
+
+    public double Volume
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _volume;
+            }
+        }
+    }
 
     public Task EnqueueAsync(ChatEventMessageEvent message, CancellationToken ct = default)
     {
@@ -54,20 +87,24 @@ public sealed class TtsQueueService(
             logger.LogInformation("TTS queue dropping empty message {MessageId}", message.Id);
             return Task.CompletedTask;
         }
-        if (hubPresence.ConnectedClients == 0)
-        {
-            logger.LogInformation(
-                "TTS queue dropping message {MessageId}: no players connected to the hub",
-                message.Id
-            );
-            return Task.CompletedTask;
-        }
         if (!string.IsNullOrEmpty(message.Id) && _dedup.ContainsKey(message.Id))
         {
             logger.LogInformation("TTS queue dropping duplicate message {MessageId}", message.Id);
             return Task.CompletedTask;
         }
-        _textQueue.Enqueue(message);
+
+        if (!HasRoomFor(message.Message.Length))
+        {
+            logger.LogInformation(
+                "TTS queue dropping message {MessageId}: buffer limit {LimitChars} characters exceeded",
+                message.Id,
+                MaxBufferedChars
+            );
+            return Task.CompletedTask;
+        }
+
+        _textQueue.Enqueue(new QueuedMessage(message, DateTime.UtcNow));
+        Interlocked.Add(ref _bufferedChars, message.Message.Length);
         if (!string.IsNullOrEmpty(message.Id))
             _dedup[message.Id] = DateTime.UtcNow;
         logger.LogInformation(
@@ -81,14 +118,19 @@ public sealed class TtsQueueService(
     public Task HandleDeletedAsync(string messageId, CancellationToken ct = default)
     {
         // remove from text queue by rebuilding (ConcurrentQueue has no Remove)
-        var kept = new List<ChatEventMessageEvent>();
-        while (_textQueue.TryDequeue(out var m))
+        var kept = new List<QueuedMessage>();
+        var removedChars = 0;
+        while (_textQueue.TryDequeue(out var queued))
         {
-            if (m.Id != messageId)
-                kept.Add(m);
+            if (queued.Message.Id != messageId)
+                kept.Add(queued);
+            else
+                removedChars += queued.Message.Message.Length;
         }
-        foreach (var m in kept)
-            _textQueue.Enqueue(m);
+        foreach (var queued in kept)
+            _textQueue.Enqueue(queued);
+        if (removedChars > 0)
+            Interlocked.Add(ref _bufferedChars, -removedChars);
         // buffers for already-rendered deleted messages are left to TTL (finish playing)
         return Task.CompletedTask;
     }
@@ -103,6 +145,7 @@ public sealed class TtsQueueService(
         if (isMuted)
         {
             while (_textQueue.TryDequeue(out _)) { }
+            Interlocked.Exchange(ref _bufferedChars, 0);
         }
         _ = broadcaster.BroadcastStateChangedAsync(isMuted, _volume, ct);
         if (isMuted)
@@ -125,37 +168,54 @@ public sealed class TtsQueueService(
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (_textQueue.TryDequeue(out var msg))
-            {
-                try
-                {
-                    await ProcessAsync(msg, stoppingToken);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "TTS failed for {User}", msg.UserName);
-                }
-            }
-            else
+            if (!_textQueue.TryPeek(out var queued))
             {
                 await Task.Delay(50, stoppingToken);
+                continue;
+            }
+
+            // Сообщения, пришедшие до первого слушателя, ждут его в пределах
+            // ListenerGrace. Синтез не запускается, пока слушателя нет: ONNX
+            // без получателя — потраченное впустую время.
+            if (hubPresence.ConnectedClients == 0)
+            {
+                if (DateTime.UtcNow - queued.EnqueuedAt < ListenerGrace)
+                {
+                    await Task.Delay(50, stoppingToken);
+                    continue;
+                }
+
+                if (_textQueue.TryDequeue(out var expired))
+                {
+                    Interlocked.Add(ref _bufferedChars, -expired.Message.Message.Length);
+                    logger.LogInformation(
+                        "TTS dropping message {MessageId}: no listeners within {GraceSeconds} seconds",
+                        expired.Message.Id,
+                        ListenerGrace.TotalSeconds
+                    );
+                }
+                continue;
+            }
+
+            if (!_textQueue.TryDequeue(out var msg))
+            {
+                continue;
+            }
+            Interlocked.Add(ref _bufferedChars, -msg.Message.Message.Length);
+
+            try
+            {
+                await ProcessAsync(msg.Message, stoppingToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "TTS failed for {User}", msg.Message.UserName);
             }
         }
     }
 
     private async Task ProcessAsync(ChatEventMessageEvent msg, CancellationToken ct)
     {
-        // Проверка повторяется перед синтезом: между enqueue и обработкой плеер
-        // мог отключиться, а ONNX-инференс дорогой и бессмысленный без слушателей.
-        if (hubPresence.ConnectedClients == 0)
-        {
-            logger.LogInformation(
-                "TTS skipping message {MessageId}: no players connected to the hub",
-                msg.Id
-            );
-            return;
-        }
-
         var userId = msg.UserId;
         var (stylePath, voiceName, isNew) = voices.Resolve(userId);
         if (isNew)
@@ -248,27 +308,42 @@ public sealed class TtsQueueService(
             text,
             ct
         );
-
-        // Браузерный плеер остаётся основным путём; голосовой релей в Discord —
-        // дополнение. Отвязанный вызов не задерживает очередь TTS и не ломает её,
-        // если Discord недоступен.
-        _ = RelayToDiscordAsync(wav.Wav, text, ct);
     }
 
-    private async Task RelayToDiscordAsync(
-        byte[] wav,
-        string text,
-        CancellationToken cancellationToken
-    )
+    /// <summary>
+    /// Держит буфер текста в разумных пределах: при переполнении выбрасывается
+    /// самое старое сообщение, а не свежий чат.
+    /// </summary>
+    private bool HasRoomFor(int incomingLength)
     {
-        try
+        if (incomingLength > MaxBufferedChars)
         {
-            await discordRelay.RelayAsync(wav, text, cancellationToken);
+            return false;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch (Exception ex)
+
+        while (true)
         {
-            logger.LogWarning(ex, "Ошибка отправки озвученной фразы в Discord");
+            var chars = Volatile.Read(ref _bufferedChars);
+            if (
+                _textQueue.Count < MaxBufferedMessages
+                && chars + incomingLength <= MaxBufferedChars
+            )
+            {
+                return true;
+            }
+
+            if (!_textQueue.TryDequeue(out var dropped))
+            {
+                return true;
+            }
+
+            Interlocked.Add(ref _bufferedChars, -dropped.Message.Message.Length);
+            logger.LogInformation(
+                "TTS queue buffer is full, dropping oldest message {MessageId}",
+                dropped.Message.Id
+            );
         }
     }
+
+    private sealed record QueuedMessage(ChatEventMessageEvent Message, DateTime EnqueuedAt);
 }

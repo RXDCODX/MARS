@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using DSharpPlus;
+using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
+using MARS.Shared.Contracts.TTS;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,6 +29,7 @@ public class DiscordTtsVoiceRelayServiceTests
 
     private readonly Mock<IDiscordGatewayService> _gateway = new();
     private readonly Mock<IBusinessActivityLogger> _activities = new();
+    private readonly FakeTtsHubClient _hub = new();
 
     /// <summary>
     /// Обработчик смены состояния голоса регистрируется при старте: иначе
@@ -62,6 +65,47 @@ public class DiscordTtsVoiceRelayServiceTests
         await service.StartAsync(TestContext.Current.CancellationToken);
 
         Assert.False(service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Присутствие Target User берётся из голосового состояния gateway, а не из
+    /// списка участников канала: устаревший список удерживал бы бота в канале.
+    /// </summary>
+    [Fact]
+    public void PresenceUsesGatewayVoiceState()
+    {
+        _gateway.Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser)).Returns(TargetChannel);
+        var service = CreateService();
+
+        Assert.True(service.IsTargetUserInTargetChannel());
+
+        _gateway
+            .Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser))
+            .Returns(TargetChannel + 1);
+        Assert.False(service.IsTargetUserInTargetChannel());
+
+        _gateway.Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser)).Returns((ulong?)null);
+        Assert.False(service.IsTargetUserInTargetChannel());
+    }
+
+    /// <summary>
+    /// Выход по Target User выключает релей и снимает hub-соединение, не
+    /// дожидаясь реконсиляции. Повторный выход безопасен.
+    /// </summary>
+    [Fact]
+    public async Task LeaveRequestDisablesRoutingAndDisconnectsHub()
+    {
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(true);
+
+        await service.LeaveVoiceChannelAsync("target-left", TestContext.Current.CancellationToken);
+        await service.LeaveVoiceChannelAsync("target-left", TestContext.Current.CancellationToken);
+
+        Assert.False(service.IsVoiceRoutingEnabled);
+        Assert.True(_hub.DisconnectCalls >= 1);
 
         await service.StopAsync(TestContext.Current.CancellationToken);
     }
@@ -232,9 +276,97 @@ public class DiscordTtsVoiceRelayServiceTests
         await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// Аудио из хаба TTS проходит тот же путь, что и прежний gRPC: при
+    /// включённой маршрутизации фраза встаёт в очередь и играется.
+    /// </summary>
+    [Fact]
+    public async Task HubAudioIsPlayedWhenRoutingIsOn()
+    {
+        var service = CreateRecordingService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(true);
+
+        _hub.RaiseAudio(TestAudio.SinePcm(48000, 2, 20), "из хаба");
+
+        await WaitUntilAsync(() => service.Played.Count == 1, TimeSpan.FromSeconds(5));
+        Assert.Equal("из хаба", service.Played.Single());
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Общий mute плеера TTS действует и на Discord: новые фразы не играются,
+    /// пока состояние снова не станет «не заглушён».
+    /// </summary>
+    [Fact]
+    public async Task HubMuteBlocksNewAudioUntilUnmute()
+    {
+        var service = CreateRecordingService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(true);
+
+        _hub.RaiseStateChanged(true);
+        _hub.RaiseAudio(TestAudio.SinePcm(48000, 2, 20), "заглушено");
+
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Empty(service.Played);
+
+        _hub.RaiseStateChanged(false);
+        _hub.RaiseAudio(TestAudio.SinePcm(48000, 2, 20), "снова слышно");
+
+        await WaitUntilAsync(() => service.Played.Count == 1, TimeSpan.FromSeconds(5));
+        Assert.Equal("снова слышно", service.Played.Single());
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Явный stop от плеера TTS замолкает Discord до следующего unmute: фразы,
+    /// пришедшие после стопа, не должны проигрываться.
+    /// </summary>
+    [Fact]
+    public async Task HubStopBlocksAudioUntilExplicitUnmute()
+    {
+        var service = CreateRecordingService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(true);
+
+        _hub.RaiseStopped();
+        _hub.RaiseAudio(TestAudio.SinePcm(48000, 2, 20), "после стопа");
+
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Empty(service.Played);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// После реконнекта состояние плеера запрашивается заново: за время обрыва
+    /// TTS мог замьютиться.
+    /// </summary>
+    [Fact]
+    public async Task ReconnectRefreshesMutedState()
+    {
+        _hub.State = new TtsPlaybackState { IsStopped = true };
+        var service = CreateRecordingService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(true);
+
+        _hub.RaiseReconnected();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        _hub.RaiseAudio(TestAudio.SinePcm(48000, 2, 20), "после реконнекта");
+
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Empty(service.Played);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     private RecordingRelayService CreateRecordingService() =>
         new(
             _gateway.Object,
+            _hub,
             Options.Create(
                 new DiscordConfiguration
                 {
@@ -252,6 +384,7 @@ public class DiscordTtsVoiceRelayServiceTests
     ) =>
         new(
             _gateway.Object,
+            _hub,
             Options.Create(
                 new DiscordConfiguration
                 {
@@ -279,10 +412,18 @@ public class DiscordTtsVoiceRelayServiceTests
 
     private sealed class RecordingRelayService(
         IDiscordGatewayService gatewayService,
+        ITtsHubClient ttsHubClient,
         IOptions<DiscordConfiguration> configuration,
         IBusinessActivityLogger activityLogger,
         ILogger<DiscordTtsVoiceRelayService> logger
-    ) : DiscordTtsVoiceRelayService(gatewayService, configuration, activityLogger, logger)
+    )
+        : DiscordTtsVoiceRelayService(
+            gatewayService,
+            ttsHubClient,
+            configuration,
+            activityLogger,
+            logger
+        )
     {
         public ConcurrentQueue<string> Played { get; } = new();
 

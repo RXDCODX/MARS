@@ -9,5 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="../MARS.TTS.Application/MARS.TTS.Application.csproj" />
     <ProjectReference Include="../MARS.TTS.Models/MARS.TTS.Models.csproj" />
+    <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts.TTS/MARS.Shared.Contracts.TTS.csproj" />
   </ItemGroup>
 </Project>

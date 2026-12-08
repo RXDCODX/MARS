@@ -172,8 +172,8 @@
     <PackageVersion Include="WTelegramClient" Version="4.4.6" />
   </ItemGroup>
   <ItemGroup Label="Discord">
-    <PackageVersion Include="DSharpPlus" Version="5.0.0-nightly-02572" />
-    <PackageVersion Include="DSharpPlus.VoiceNext" Version="5.0.0-nightly-02572" />
+    <PackageVersion Include="DSharpPlus" Version="5.0.0-nightly-02624" />
+    <PackageVersion Include="DSharpPlus.Voice" Version="5.0.0-nightly-02624" />
   </ItemGroup>
   <ItemGroup Label="Аудио">
     <!-- NAudio.Wasapi, а не метапакет NAudio: Core Audio API
@@ -198,6 +198,9 @@
     <PackageVersion Include="SoundCloudExplode" Version="1.6.7" />
     <PackageVersion Include="SevenTV-lib" Version="1.2.5" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="11.0.0" />
+    <!-- Клиент хаба TTS: Discord слушает TtsAudioReady/TtsStopped через тот же
+         хаб, что и браузерный плеер. Версия синхронна с Protocols.MessagePack. -->
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.31.1" />
     <PackageVersion Include="ShikimoriSharp" Version="1.3.4" />
     <!-- Разбор CRON-выражений расписания автопостинга (BooruValidationHelper). -->

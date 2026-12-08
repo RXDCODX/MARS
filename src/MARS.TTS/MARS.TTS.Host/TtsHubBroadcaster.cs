@@ -1,3 +1,4 @@
+using MARS.Shared.Contracts.TTS;
 using MARS.TTS.Api.Hub.Hubs;
 using MARS.TTS.Application.Ports;
 using Microsoft.AspNetCore.SignalR;
@@ -18,7 +19,7 @@ public sealed class TtsHubBroadcaster(IHubContext<TtsHub> hub) : ITtsBroadcaster
         CancellationToken ct = default
     ) =>
         hub.Clients.All.SendAsync(
-            "TtsAudioReady",
+            TtsHubEvents.AudioReady,
             id,
             messageId,
             wav,
@@ -33,8 +34,8 @@ public sealed class TtsHubBroadcaster(IHubContext<TtsHub> hub) : ITtsBroadcaster
         bool isStopped,
         double volume,
         CancellationToken ct = default
-    ) => hub.Clients.All.SendAsync("TtsStateChanged", isStopped, volume, ct);
+    ) => hub.Clients.All.SendAsync(TtsHubEvents.StateChanged, isStopped, volume, ct);
 
     public Task BroadcastStoppedAsync(CancellationToken ct = default) =>
-        hub.Clients.All.SendAsync("TtsStopped", ct);
+        hub.Clients.All.SendAsync(TtsHubEvents.Stopped, ct);
 }

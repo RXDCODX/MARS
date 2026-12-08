@@ -12,7 +12,9 @@ namespace MARS.TTS.Tests;
 /// <summary>
 /// Очередь TTS не должна синтезировать звук, который никто не слушает:
 /// ONNX-инференс — самая дорогая операция конвейера, и при пустом хабе
-/// результат отдавать некому.
+/// результат отдавать некому. При этом фраза, пришедшая за секунды до
+/// подключения слушателя, должна подождать его в пределах grace-окна, а не
+/// пропасть.
 /// </summary>
 public class TtsQueueServiceTests
 {
@@ -23,7 +25,7 @@ public class TtsQueueServiceTests
     );
 
     [Fact]
-    public async Task MessagesAreDroppedBeforeSynthesisWhenNoPlayersConnected()
+    public async Task MessagesAreNotSynthesizedBeforeSynthesisWhenNoPlayersConnected()
     {
         var ct = TestContext.Current.CancellationToken;
         var presence = new FakeTtsHubPresence();
@@ -150,6 +152,170 @@ public class TtsQueueServiceTests
         );
     }
 
+    /// <summary>
+    /// Фраза, пришедшая за секунды до подключения Discord, должна дождаться
+    /// слушателя и сыграть, а не пропасть в логе "no players connected".
+    /// </summary>
+    [Fact]
+    public async Task BufferedMessageIsSynthesizedWhenListenerAppearsWithinGrace()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var presence = new FakeTtsHubPresence();
+        var synthesizer = new Mock<ITtsSynthesizer>();
+        synthesizer
+            .Setup(s =>
+                s.SynthesizeAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<float>(),
+                    It.IsAny<float>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(Rendered);
+        var broadcaster = CreateBroadcaster();
+        var queue = CreateQueue(presence, synthesizer, broadcaster);
+
+        await queue.StartAsync(ct);
+        try
+        {
+            await queue.EnqueueAsync(CreateMessage("m4"), ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(200), ct);
+            presence.ConnectedClients = 1;
+            await WaitUntilAsync(() => synthesizer.Invocations.Count > 0, ct);
+        }
+        finally
+        {
+            await queue.StopAsync(ct);
+        }
+
+        broadcaster.Verify(
+            b =>
+                b.BroadcastAudioReadyAsync(
+                    It.IsAny<string>(),
+                    "m4",
+                    It.IsAny<byte[]>(),
+                    It.IsAny<int>(),
+                    It.IsAny<int>(),
+                    It.IsAny<object>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.AtLeastOnce
+        );
+    }
+
+    /// <summary>
+    /// Слушатель так и не появился: по истечении окна фраза выбрасывается,
+    /// чтобы буфер не рос бесконечно.
+    /// </summary>
+    [Fact]
+    public async Task ExpiredMessageIsDroppedWithoutListeners()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var presence = new FakeTtsHubPresence();
+        var synthesizer = new Mock<ITtsSynthesizer>();
+        var broadcaster = CreateBroadcaster();
+        var queue = CreateQueue(presence, synthesizer, broadcaster);
+        queue.ListenerGrace = TimeSpan.FromMilliseconds(100);
+
+        await queue.StartAsync(ct);
+        try
+        {
+            await queue.EnqueueAsync(CreateMessage("m5"), ct);
+            await WaitUntilAsync(() => queue.BufferedCount == 0, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(150), ct);
+        }
+        finally
+        {
+            await queue.StopAsync(ct);
+        }
+
+        synthesizer.Verify(
+            s =>
+                s.SynthesizeAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<float>(),
+                    It.IsAny<float>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    /// <summary>
+    /// Буфер ограничен: при переполнении выбрасывается самое старое сообщение,
+    /// чтобы свежий чат не вытеснялся.
+    /// </summary>
+    [Fact]
+    public async Task BufferDropsOldestMessageWhenLimitIsReached()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var presence = new FakeTtsHubPresence();
+        var synthesizer = new Mock<ITtsSynthesizer>();
+        var broadcaster = CreateBroadcaster();
+        var queue = CreateQueue(presence, synthesizer, broadcaster);
+        queue.ListenerGrace = TimeSpan.FromHours(1);
+
+        await queue.StartAsync(ct);
+        try
+        {
+            for (var index = 0; index < 55; index++)
+            {
+                await queue.EnqueueAsync(CreateMessage($"m-{index}"), ct);
+            }
+        }
+        finally
+        {
+            await queue.StopAsync(ct);
+        }
+
+        Assert.Equal(50, queue.BufferedCount);
+    }
+
+    [Fact]
+    public async Task MuteClearsBufferedMessages()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var presence = new FakeTtsHubPresence();
+        var synthesizer = new Mock<ITtsSynthesizer>();
+        var broadcaster = CreateBroadcaster();
+        var queue = CreateQueue(presence, synthesizer, broadcaster);
+
+        await queue.EnqueueAsync(CreateMessage("m6"), ct);
+        Assert.Equal(1, queue.BufferedCount);
+
+        await queue.SetMutedAsync(true, 1.0, ct);
+
+        Assert.Equal(0, queue.BufferedCount);
+        Assert.True(queue.IsStopped);
+    }
+
+    [Fact]
+    public async Task StateIsExposedForLateListeners()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var presence = new FakeTtsHubPresence();
+        var synthesizer = new Mock<ITtsSynthesizer>();
+        var broadcaster = CreateBroadcaster();
+        var queue = CreateQueue(presence, synthesizer, broadcaster);
+
+        await queue.SetVolumeAsync(0.5, ct);
+        Assert.False(queue.IsStopped);
+        Assert.Equal(0.5, queue.Volume);
+
+        await queue.SetMutedAsync(true, 0.5, ct);
+        Assert.True(queue.IsStopped);
+        Assert.Equal(0.5, queue.Volume);
+    }
+
     private static TtsQueueService CreateQueue(
         ITtsHubPresence presence,
         Mock<ITtsSynthesizer> synthesizer,
@@ -163,19 +329,12 @@ public class TtsQueueServiceTests
             .Build();
         var emotes = new Mock<ISevenTvEmoteService>();
         emotes.Setup(e => e.IsEmote(It.IsAny<string>())).Returns(false);
-        var discordRelay = new Mock<ITtsDiscordRelay>();
-        discordRelay
-            .Setup(r =>
-                r.RelayAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>())
-            )
-            .Returns(Task.CompletedTask);
 
         return new TtsQueueService(
             synthesizer.Object,
             new VoiceAssignmentService(Options.Create(new TtsAssetsOptions())),
             broadcaster.Object,
             presence,
-            discordRelay.Object,
             Options.Create(new TtsAssetsOptions()),
             NullLogger<TtsQueueService>.Instance,
             emotes.Object,

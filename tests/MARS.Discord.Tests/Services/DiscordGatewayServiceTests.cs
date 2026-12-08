@@ -40,6 +40,19 @@ public class DiscordGatewayServiceTests
     }
 
     /// <summary>
+    /// Новые запросы голосового состояния не должны падать без клиента: сервис
+    /// живёт и до подключения, а выход из канала вызывается из обработчиков.
+    /// </summary>
+    [Fact]
+    public async Task VoiceStateQueriesAreSafeWithoutClient()
+    {
+        Assert.Null(_service.GetUserVoiceChannelId(42));
+        Assert.Null(_service.GetGuildIdWithChannel(99));
+
+        await _service.SendVoiceLeaveAsync(1, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Без канала или текста сообщение не отправляется: в Discord есть канал 0
     /// (системный), и отправка туда ушла бы в пустоту.
     /// </summary>

@@ -97,7 +97,7 @@ if [ "$bare" = "yes" ] && mars_is_interactive; then
     fi
 fi
 
-need_cmd dotnet "Нужен .NET SDK версии из global.json (11.0.x)."
+need_cmd dotnet "Нужен .NET SDK, указанный в global.json."
 need_cmd git "Нужен git: гейт сверяет ветку и состояние дерева."
 
 summary=""

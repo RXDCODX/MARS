@@ -218,7 +218,7 @@ try {
         }
     }
 
-    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (11.0.x)."
+    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK, указанный в global.json."
     Assert-MarsCommand -Name "git" -Hint "Нужен git: гейт сверяет ветку и состояние дерева."
 
     Write-Step "Состояние репозитория"

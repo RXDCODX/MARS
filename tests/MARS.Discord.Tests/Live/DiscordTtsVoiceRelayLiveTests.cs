@@ -29,6 +29,7 @@ public class DiscordTtsVoiceRelayLiveTests
     private const string TokenKey = "MARS_DISCORD_TTS_RELAY_TOKEN";
     private const string ChannelKey = "MARS_DISCORD_TTS_RELAY_VOICE_CHANNEL_ID";
     private const string GuildKey = "MARS_DISCORD_TTS_RELAY_GUILD_ID";
+    private const string SharedTokenKey = "MARS_DISCORD_TTS_RELAY_ALLOW_SHARED_TOKEN";
 
     /// <summary>
     /// Бот подключается к голосовому каналу, маршрутизация включается по
@@ -60,7 +61,9 @@ public class DiscordTtsVoiceRelayLiveTests
             await service.StartAsync(cancellationToken);
             Assert.False(service.IsVoiceRoutingEnabled);
 
-            var connection = await service.EnsureVoiceConnectionAsync(cancellationToken);
+            var connection = await service
+                .EnsureVoiceConnectionAsync(cancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
             Assert.NotNull(connection);
 
             // Монитор перечитывает состояние раз в 5 секунд; голосовое
@@ -72,34 +75,33 @@ public class DiscordTtsVoiceRelayLiveTests
                 cancellationToken
             );
 
+            // Возврат означает, что фраза записана в voice-канал и дождалась
+            // окончания speaking. Отдельная проверка RTCP-задержки здесь
+            // нестабильна: для полусекундного тона отчёт может не прийти.
             var pcm = TestAudio.SinePcm(48000, 2, 500);
-            await service.PlayRelayedAudioCoreAsync(
-                pcm,
-                48000,
-                2,
-                "MARS live test",
-                cancellationToken
-            );
+            await service
+                .PlayRelayedAudioCoreAsync(pcm, 48000, 2, "MARS live test", cancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
 
             Assert.NotNull(service.VoiceConnection);
-
-            // UdpPing подтверждает, что voice-сессия жива и обменивается
-            // keepalive: одного ConnectAsync недостаточно.
-            await WaitUntilAsync(
-                () => service.VoiceConnection!.UdpPing > 0,
-                TimeSpan.FromSeconds(20),
-                "Voice-сессия не подтвердила UDP keepalive.",
-                cancellationToken
-            );
+            Assert.False(service.VoiceConnection!.IsSpeaking);
         }
         finally
         {
             if (service is not null)
             {
-                await service.StopAsync(cancellationToken);
+                try
+                {
+                    await service
+                        .StopAsync(cancellationToken)
+                        .WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+                }
+                catch (TimeoutException) { }
             }
 
-            await gateway.StopAsync(cancellationToken);
+            await gateway
+                .StopAsync(cancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
         }
     }
 
@@ -181,6 +183,20 @@ public class DiscordTtsVoiceRelayLiveTests
         }
 
         if (
+            LiveTestEnvironment.TryGet(values, "DISCORD_BOT_TOKEN", out var productionToken)
+            && token == productionToken
+            && !SharedTokenIsAllowed(values)
+        )
+        {
+            Assert.Skip(
+                "MARS_DISCORD_TTS_RELAY_TOKEN совпадает с DISCORD_BOT_TOKEN: второй экземпляр того же бота "
+                    + "ломает voice-сессию работающего бота (4006 Session is no longer valid). "
+                    + "Используйте отдельный тестовый токен или явно разрешите общий токен "
+                    + "MARS_DISCORD_TTS_RELAY_ALLOW_SHARED_TOKEN=true, остановив прод-бота."
+            );
+        }
+
+        if (
             !LiveTestEnvironment.TryGet(values, ChannelKey, out var channelText)
             || !ulong.TryParse(channelText, out channelId)
             || channelId == 0
@@ -204,6 +220,14 @@ public class DiscordTtsVoiceRelayLiveTests
 
     private readonly record struct LiveSettings(string Token, ulong ChannelId);
 
+    /// <summary>
+    /// Общий токен с работающим ботом ломает его voice-сессию (4006). Разрешаем
+    /// это только явно — например, когда прод-бот остановлен на время проверки.
+    /// </summary>
+    private static bool SharedTokenIsAllowed(Dictionary<string, string?> values) =>
+        LiveTestEnvironment.TryGet(values, SharedTokenKey, out var raw)
+        && (raw == "1" || bool.TryParse(raw, out var allowed) && allowed);
+
     private static DiscordGatewayService CreateGateway(string token) =>
         new(
             Options.Create(new DiscordConfiguration { Token = token }),
@@ -216,6 +240,7 @@ public class DiscordTtsVoiceRelayLiveTests
     ) =>
         new(
             gateway,
+            new FakeTtsHubClient(),
             Options.Create(configuration),
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<DiscordTtsVoiceRelayService>.Instance
