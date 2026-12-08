@@ -497,16 +497,22 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>Действия и среды <c>env-sync</c> совпадают на обеих платформах.</summary>
+    /// <remarks>
+    /// Варианты меню несут описания, поэтому маркеры включают разделитель:
+    /// пара «заголовок + описание» на одной платформе и на другой — это один и
+    /// тот же набор действий и сред.
+    /// </remarks>
     [Fact]
     public void Env_sync_предлагает_те_же_действия_и_среды_на_обеих_платформах()
     {
         var windows = Read("windows", "env-sync");
         var unix = Read("unix", "env-sync");
 
-        Assert.Contains("\"Check\", \"Sync\"", windows, StringComparison.Ordinal);
-        Assert.Contains("\"dev\", \"prod\", \"all\"", windows, StringComparison.Ordinal);
-        Assert.Contains("'Check' 'Sync'", unix, StringComparison.Ordinal);
-        Assert.Contains("'dev' 'prod' 'all'", unix, StringComparison.Ordinal);
+        foreach (var marker in new[] { "\"Check|", "\"Sync|", "\"dev|", "\"prod|", "\"all|" })
+        {
+            Assert.Contains(marker, windows, StringComparison.Ordinal);
+            Assert.Contains(marker, unix, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
@@ -663,6 +669,210 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>
+    /// Неинтерактивный выбор с описаниями пишет в результат только заголовок.
+    /// </summary>
+    /// <remarks>
+    /// Вариант для генератора — <c>заголовок&lt;TAB&gt;описание</c>. Без терминала
+    /// помощник обязан вернуть значение по умолчанию (<c>B</c>) без табуляции и
+    /// текста описания: описание — подсказка меню, а не значение, которое
+    /// получит вызывающий скрипт.
+    /// </remarks>
+    [Fact]
+    public void Выбор_с_описаниями_неинтерактивно_пишет_только_заголовок()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+            return;
+        }
+
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "prompt-desc-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            var output = Path.Combine(directory, "choice.txt");
+
+            var result = RunPython(
+                python,
+                [
+                    "scripts/mars_prompt.py",
+                    "select",
+                    "--title",
+                    "T",
+                    "--option",
+                    "A\tописание A",
+                    "--option",
+                    "B\tописание B",
+                    "--default",
+                    "B",
+                    "--output",
+                    output,
+                ]
+            );
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal("B", File.ReadAllText(output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// PowerShell-обёртка возвращает заголовок варианта, а описание оставляет
+    /// подсказке меню.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка: крошечный скрипт подключает <c>common.ps1</c>,
+    /// включает <c>MARS_NONINTERACTIVE</c> и зовёт <c>Read-MarsChoice</c> с
+    /// вариантами <c>Up|…</c>/<c>Down|…</c>. Неинтерактивно значение по
+    /// умолчанию — <c>Down</c>, без него — первый вариант <c>Up</c>; разделитель
+    /// <c>|</c> в результат попасть не должен.
+    /// </remarks>
+    [Fact]
+    public void PowerShell_выбор_возвращает_заголовок_без_описания()
+    {
+        var common = Path.Combine(ScriptsRoot("windows"), "common.ps1");
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "prompt-ps-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            var probe = Path.Combine(directory, "probe.ps1");
+            File.WriteAllText(
+                probe,
+                "$env:MARS_NONINTERACTIVE = '1'\n"
+                    + $". {QuotePowerShell(common)}\n"
+                    + "$withDefault = Read-MarsChoice -Prompt x"
+                    + " -Option @(\"Up|поднять\", \"Down|погасить\") -Default \"Down\"\n"
+                    + "$withoutDefault = Read-MarsChoice -Prompt x"
+                    + " -Option @(\"Up|поднять\", \"Down|погасить\")\n"
+                    + "Write-Output $withDefault\n"
+                    + "Write-Output $withoutDefault\n"
+            );
+
+            var result = RunPowerShell($"& {QuotePowerShell(probe)}");
+
+            if (result is null)
+            {
+                Assert.Skip("PowerShell not available");
+                return;
+            }
+
+            Assert.Equal(0, result.ExitCode);
+
+            var lines = result.Output.Split(
+                ['\r', '\n'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            );
+
+            Assert.Equal(2, lines.Length);
+            Assert.Equal("Down", lines[0]);
+            Assert.Equal("Up", lines[1]);
+            Assert.DoesNotContain("|", result.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// bash-обёртка возвращает заголовок варианта, а описание оставляет
+    /// подсказке меню.
+    /// </summary>
+    /// <remarks>
+    /// Зеркало PowerShell-проверки: <c>common.sh</c> подключается с
+    /// <c>MARS_SCRIPT_DIR</c> и <c>MARS_NONINTERACTIVE=1</c>, затем
+    /// <c>mars_read_choice</c> зовётся с вариантами <c>up|…</c>/<c>down|…</c>.
+    /// Без значения по умолчанию выходит первый вариант <c>up</c>, с
+    /// <c>down</c> — <c>down</c>. Тест идёт только там, где есть bash: unix-скрипты
+    /// на Windows не исполняются.
+    /// </remarks>
+    [Fact]
+    public void Bash_выбор_возвращает_заголовок_без_описания()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("bash not available");
+            return;
+        }
+
+        var script =
+            "set -e\n"
+            + $"export MARS_SCRIPT_DIR={QuotePosix(ScriptsRoot("unix"))}\n"
+            + "export MARS_NONINTERACTIVE=1\n"
+            + $". {QuotePosix(Path.Combine(ScriptsRoot("unix"), "common.sh"))}\n"
+            + "a=\"$(mars_read_choice t \"\" no \"up|поднять\" \"down|погасить\")\"\n"
+            + "b=\"$(mars_read_choice t down no \"up|поднять\" \"down|погасить\")\"\n"
+            + "printf '%s\\n' \"$a\" \"$b\"\n";
+
+        var result = RunBash(script);
+
+        Assert.NotNull(result);
+        Assert.Equal(0, result!.ExitCode);
+
+        var lines = result.Output.Split(
+            ['\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        Assert.Equal(2, lines.Length);
+        Assert.Equal("up", lines[0]);
+        Assert.Equal("down", lines[1]);
+        Assert.DoesNotContain("|", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Типовые статические варианты меню несут описание на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Проверка исходников, а не поведения: она ловит вариант, из которого
+    /// описание пропало при правке, и не требует запускать интерактивный диалог.
+    /// Набор намеренно небольшой — по одному характерному варианту из разных
+    /// групп скриптов: стенд, сборка, миграции, релиз, окружение и порты.
+    /// Регистр заголовков платформы различают (<c>Up</c> и <c>up</c>), поэтому
+    /// ожидаемый маркер задан для каждой платформы отдельно.
+    /// </remarks>
+    [Theory]
+    [InlineData("stack", "\"Up|", "\"up|")]
+    [InlineData("build", "\"Restore|", "\"restore|")]
+    [InlineData("migrate", "\"Add|", "\"add|")]
+    [InlineData("release", "\"List|", "\"list|")]
+    [InlineData("env-sync", "\"Check|", "\"Check|")]
+    [InlineData("ports", ".env.production.example|", ".env.production.example|")]
+    public void Типовые_варианты_меню_несут_описание_на_обеих_платформах(
+        string name,
+        string windowsMarker,
+        string unixMarker
+    )
+    {
+        Assert.True(
+            Read("windows", name).Contains(windowsMarker, StringComparison.Ordinal),
+            $"{FileNameOf("windows", name)} потерял описание варианта меню ({windowsMarker})."
+                + " Меню без пояснений заставляет выбирать по одному названию."
+        );
+
+        Assert.True(
+            Read("unix", name).Contains(unixMarker, StringComparison.Ordinal),
+            $"{FileNameOf("unix", name)} потерял описание варианта меню ({unixMarker})."
+                + " Меню без пояснений заставляет выбирать по одному названию."
+        );
+    }
+
+    /// <summary>
     /// Отмена в <c>mars_read_choice</c>/<c>mars_read_text</c> возвращает 130,
     /// оставляет stdout пустым и пишет «Отменено.» в stderr.
     /// </summary>
@@ -751,6 +961,10 @@ public partial class ScriptsParityTests
     /// <summary>Строка в одинарных кавычках для bash.</summary>
     private static string QuotePosix(string value) =>
         "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
+
+    /// <summary>Строка в одинарных кавычках для PowerShell.</summary>
+    private static string QuotePowerShell(string value) =>
+        "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
 
     /// <summary>
     /// Общий помощник диалога и <c>env-sync</c> не содержат путей машины.
