@@ -62,6 +62,19 @@ const initialState: MikuMondayState = {
   isAlertShowing: false,
 };
 
+/**
+ * Сброс к initialState для `stop` и `reset`.
+ *
+ * `set({ ...initialState })` сливается с текущим состоянием, а в initialState
+ * нет `currentAlert` и `error`: без явной очистки старый алерт переживает
+ * остановку, и следующий такой же трек отбрасывается как дубликат.
+ */
+const clearedState: Partial<MikuMondayState> = {
+  ...initialState,
+  currentAlert: undefined,
+  error: undefined,
+};
+
 export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
   devtools(
     (set, get) => ({
@@ -137,7 +150,7 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         unsubscribeFromStatus?.();
         unsubscribeFromStatus = null;
 
-        set({ ...initialState, adapter: undefined, status: "idle" });
+        set({ ...clearedState, adapter: undefined, status: "idle" });
       },
 
       // Имена методов остаются строками: карты вызовов для них нет, а
@@ -317,14 +330,7 @@ export const useMikuMondayStore = create<MikuMondayState & MikuMondayActions>()(
         unsubscribeFromHub = null;
         unsubscribeFromStatus?.();
         unsubscribeFromStatus = null;
-        // `set({ ...initialState })` сливается с текущим состоянием, а в
-        // initialState нет `currentAlert`: без явного сброса старый алерт
-        // остаётся, и следующий такой же трек отбрасывается как дубликат.
-        set({
-          ...initialState,
-          currentAlert: undefined,
-          error: undefined,
-        });
+        set(clearedState);
       },
     }),
     { name: "MikuMondayStore" }
