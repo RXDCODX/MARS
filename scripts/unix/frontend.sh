@@ -51,11 +51,19 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # Клиент и действие спрашиваются только когда не заданы явно: скрипт зовут из
 # CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$client_set" = "no" ] && mars_is_interactive; then
-    client="$(mars_read_choice "Клиент" "all" no gateway all)"
+    client="$(mars_read_choice "Клиент" "all" no \
+        "gateway|Клиент шлюза (MARS.ClientUi)" \
+        "all|Все фронтенды")"
 fi
 
 if [ "$action_set" = "no" ] && mars_is_interactive; then
-    action="$(mars_read_choice "Действие frontend" "all" no install typecheck test build check all)"
+    action="$(mars_read_choice "Действие frontend" "all" no \
+        "install|Установить зависимости" \
+        "typecheck|Проверить типы" \
+        "test|Запустить тесты" \
+        "build|Собрать production-бандл" \
+        "check|Типы и тесты" \
+        "all|Установка, типы, тесты, сборка")"
 fi
 
 case "$client" in

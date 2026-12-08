@@ -58,9 +58,13 @@ try {
     # Действие и путь спрашиваются только когда не заданы явно: скрипт зовут
     # из CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
     if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $actionOptions = @(
+            "Format|Отформатировать файлы"
+            "Check|Проверить без изменений"
+        )
         $Action = Read-MarsChoice `
             -Prompt "Действие CSharpier" `
-            -Option @("Format", "Check") `
+            -Option $actionOptions `
             -Default $Action
     }
 

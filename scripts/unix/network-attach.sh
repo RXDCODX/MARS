@@ -45,7 +45,10 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # Стенд и контейнер спрашиваются только когда не заданы явно: скрипт зовут из
 # CI и из конвейера, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$mode_set" = "no" ] && mars_is_interactive; then
-    mode="$(mars_read_choice "Какой стенд" "local" no local dev release)"
+    mode="$(mars_read_choice "Какой стенд" "local" no \
+        "local|Локальный стенд (mars-prod)" \
+        "dev|Стенд разработки (mars-dev)" \
+        "release|Стенд из опубликованных образов")"
 fi
 
 if [ "$container_set" = "no" ] && mars_is_interactive; then
@@ -59,7 +62,13 @@ if [ "$container_set" = "no" ] && mars_is_interactive; then
         done < <(docker ps --format '{{.Names}}' 2>/dev/null || true)
 
         if [ "${#containers[@]}" -gt 0 ]; then
-            container="$(mars_read_choice "Имя контейнера egress-прокси" "mihomo" yes "${containers[@]}")"
+            container_options=()
+
+            for name in "${containers[@]}"; do
+                container_options+=("$name|запущенный контейнер")
+            done
+
+            container="$(mars_read_choice "Имя контейнера egress-прокси" "mihomo" yes "${container_options[@]}")"
         else
             container="$(mars_read_text "Имя контейнера egress-прокси" "mihomo" "")"
         fi

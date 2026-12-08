@@ -95,11 +95,16 @@ python="$(python_cmd)"
 # Действие и среда спрашиваются только когда не заданы явно: скрипт зовут из CI и
 # из конвейера, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$action_set" = "no" ] && mars_is_interactive; then
-    action="$(mars_read_choice "Действие с файлами окружения" "Check" no 'Check' 'Sync')"
+    action="$(mars_read_choice "Действие с файлами окружения" "Check" no \
+        "Check|Только проверить .env по шаблону" \
+        "Sync|Создать/пересобрать .env с сохранением значений")"
 fi
 
 if [ "$environment_set" = "no" ] && mars_is_interactive; then
-    environment="$(mars_read_choice "Окружение" "all" no 'dev' 'prod' 'all')"
+    environment="$(mars_read_choice "Окружение" "all" no \
+        "dev|.env.development" \
+        "prod|.env.production" \
+        "all|Оба окружения")"
 fi
 
 case "$action" in

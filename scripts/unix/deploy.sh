@@ -60,7 +60,9 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # Действие спрашивается только когда не задано явно: скрипт зовут из CI и из
 # конвейера, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$action_set" = "no" ] && mars_is_interactive; then
-    action="$(mars_read_choice "Действие развёртывания" "up" no pull up)"
+    action="$(mars_read_choice "Действие развёртывания" "up" no \
+        "pull|Скачать образы из GHCR" \
+        "up|Скачать образы и поднять стенд")"
 fi
 
 action_lower="$(printf '%s' "$action" | tr '[:upper:]' '[:lower:]')"
@@ -81,7 +83,13 @@ if [ -z "$tag" ] && mars_is_interactive; then
     done < <(git tag --list 2>/dev/null || true)
 
     if [ "${#tags[@]}" -gt 0 ]; then
-        tag="$(mars_read_choice "Тег образов" "" yes "${tags[@]}")"
+        tag_options=()
+
+        for tag_line in "${tags[@]}"; do
+            tag_options+=("$tag_line|git-тег")
+        done
+
+        tag="$(mars_read_choice "Тег образов" "" yes "${tag_options[@]}")"
     else
         tag="$(mars_read_text "Тег образов (например v1.2.3)" "" "")"
     fi

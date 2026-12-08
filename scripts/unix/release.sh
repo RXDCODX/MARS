@@ -78,16 +78,19 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # Не заданные явно параметры спрашиваются только при живом терминале:
 # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
 if [ "$action_set" = "no" ] && mars_is_interactive; then
-    action="$(mars_read_choice "Действие release" "list" "no" list images tag)"
+    action="$(mars_read_choice "Действие release" "list" "no" \
+        "list|Список публикуемых сервисов" \
+        "images|Собрать образы релиза" \
+        "tag|Поставить git-тег версии")"
 fi
 
 if [ "$service_set" = "no" ] && mars_is_interactive &&
     { [ "$action" = "images" ] || [ "$action" = "tag" ]; }; then
-    service_options=("все сервисы")
+    service_options=("все сервисы|без ограничения")
 
     while IFS=$'\t' read -r name _ _; do
         [ -n "$name" ] || continue
-        service_options+=("$name")
+        service_options+=("$name|образ релиза")
     done <<EOF
 $(release_services)
 EOF

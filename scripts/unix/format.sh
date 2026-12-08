@@ -53,7 +53,9 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # Действие и путь спрашиваются только когда не заданы явно: скрипт зовут из
 # CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$action_set" = "no" ] && mars_is_interactive; then
-    action="$(mars_read_choice "Действие CSharpier" "format" no format check)"
+    action="$(mars_read_choice "Действие CSharpier" "format" no \
+        "format|Отформатировать файлы" \
+        "check|Проверить без изменений")"
 fi
 
 if [ "$path_set" = "no" ] && mars_is_interactive; then

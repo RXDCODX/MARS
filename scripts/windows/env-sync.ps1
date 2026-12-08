@@ -87,16 +87,25 @@ try {
     # Действие и среда спрашиваются только когда не заданы явно: скрипт зовут
     # из CI и из конвейера, и диалог ждал бы там нажатия клавиши вечно.
     if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $actionOptions = @(
+            "Check|Только проверить .env по шаблону"
+            "Sync|Создать/пересобрать .env с сохранением значений"
+        )
         $Action = Read-MarsChoice `
             -Prompt "Действие с файлами окружения" `
-            -Option @("Check", "Sync") `
+            -Option $actionOptions `
             -Default $Action
     }
 
     if (-not $PSBoundParameters.ContainsKey("Env") -and (Test-MarsInteractive)) {
+        $envOptions = @(
+            "dev|.env.development"
+            "prod|.env.production"
+            "all|Оба окружения"
+        )
         $Env = Read-MarsChoice `
             -Prompt "Окружение" `
-            -Option @("dev", "prod", "all") `
+            -Option $envOptions `
             -Default $Env
     }
 

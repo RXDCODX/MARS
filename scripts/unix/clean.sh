@@ -60,7 +60,10 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # Не заданные явно параметры спрашиваются только при живом терминале:
 # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
 if [ "$action_set" = "no" ] && mars_is_interactive; then
-    action="$(mars_read_choice "Что убрать" "artifacts" "no" artifacts docker all)"
+    action="$(mars_read_choice "Что убрать" "artifacts" "no" \
+        "artifacts|Убрать bin/obj и артефакты" \
+        "docker|Показать/удалить тестовые контейнеры" \
+        "all|Артефакты и контейнеры")"
 fi
 
 # Удаление контейнеров необратимо: без явного «да» remove снимается, и скрипт

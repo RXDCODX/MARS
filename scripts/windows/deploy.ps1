@@ -73,9 +73,13 @@ try {
     # Действие спрашивается только когда не задано явно: скрипт зовут из CI и из
     # конвейера, и диалог ждал бы там нажатия клавиши вечно.
     if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $actionOptions = @(
+            "Pull|Скачать образы из GHCR"
+            "Up|Скачать образы и поднять стенд"
+        )
         $Action = Read-MarsChoice `
             -Prompt "Действие развёртывания" `
-            -Option @("Pull", "Up") `
+            -Option $actionOptions `
             -Default $Action
     }
 
@@ -89,9 +93,10 @@ try {
         $tags = @(& git tag --list 2>$null | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
 
         if ($tags.Count -gt 0) {
+            $tagOptions = @($tags | ForEach-Object { "$_|git-тег" })
             $Tag = Read-MarsChoice `
                 -Prompt "Тег образов" `
-                -Option $tags `
+                -Option $tagOptions `
                 -AllowCustom `
                 -CustomLabel "ввести тег"
         }

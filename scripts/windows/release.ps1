@@ -159,11 +159,18 @@ try {
     # Не заданные явно параметры спрашиваются только при живом терминале:
     # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
     if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
-        $Action = Read-MarsChoice -Prompt "Действие release" -Option @("List", "Images", "Tag") -Default "List"
+        $actionOptions = @(
+            "List|Список публикуемых сервисов"
+            "Images|Собрать образы релиза"
+            "Tag|Поставить git-тег версии"
+        )
+        $Action = Read-MarsChoice -Prompt "Действие release" -Option $actionOptions -Default "List"
     }
 
     if ($Action -ne "List" -and -not $PSBoundParameters.ContainsKey("Service") -and (Test-MarsInteractive)) {
-        $serviceOptions = @("все сервисы") + @(Get-MarsReleaseService | ForEach-Object { $_.Service })
+        $serviceOptions = @("все сервисы|без ограничения") + @(
+            Get-MarsReleaseService | ForEach-Object { "$($_.Service)|образ релиза" }
+        )
         $selected = Read-MarsChoice -Prompt "Сервисы" -Option $serviceOptions -Default "все сервисы"
 
         if ($selected -eq "все сервисы") {

@@ -44,9 +44,14 @@ try {
     # Стенд и контейнер спрашиваются только когда не заданы явно: скрипт зовут
     # из CI и из конвейера, и диалог ждал бы там нажатия клавиши вечно.
     if (-not $PSBoundParameters.ContainsKey("Mode") -and (Test-MarsInteractive)) {
+        $modeOptions = @(
+            "Local|Локальный стенд (mars-prod)"
+            "Dev|Стенд разработки (mars-dev)"
+            "Release|Стенд из опубликованных образов"
+        )
         $Mode = Read-MarsChoice `
             -Prompt "Какой стенд" `
-            -Option @("Local", "Dev", "Release") `
+            -Option $modeOptions `
             -Default $Mode
     }
 
@@ -61,9 +66,10 @@ try {
                 })
 
             if ($names.Count -gt 0) {
+                $containerOptions = @($names | ForEach-Object { "$_|запущенный контейнер" })
                 $Container = Read-MarsChoice `
                     -Prompt "Имя контейнера egress-прокси" `
-                    -Option $names `
+                    -Option $containerOptions `
                     -AllowCustom `
                     -CustomLabel "ввести имя контейнера" `
                     -Default $Container

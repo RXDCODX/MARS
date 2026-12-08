@@ -179,7 +179,12 @@ try {
     # Не заданные явно параметры спрашиваются только при живом терминале:
     # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
     if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
-        $Action = Read-MarsChoice -Prompt "Что убрать" -Option @("Artifacts", "Docker", "All") -Default "Artifacts"
+        $actionOptions = @(
+            "Artifacts|Убрать bin/obj и артефакты"
+            "Docker|Показать/удалить тестовые контейнеры"
+            "All|Артефакты и контейнеры"
+        )
+        $Action = Read-MarsChoice -Prompt "Что убрать" -Option $actionOptions -Default "Artifacts"
     }
 
     # Удаление контейнеров необратимо: без явного «да» Remove снимается, и
