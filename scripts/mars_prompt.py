@@ -19,7 +19,11 @@ scripts/unix/common.sh зовут этот файл, а собственное �
 
 Вариант select задаётся как `--option "заголовок[<TAB>описание[<TAB>категория]]"`:
 описание и категория рисуются приглушённо и участвуют в фильтре, но в
-результат попадает только заголовок. Обёртки платформ передают один заголовок.
+результат попадает только заголовок. Обёртки платформ
+(scripts/windows/common.ps1 и scripts/unix/common.sh) принимают вариант в виде
+`Заголовок|Описание` и преобразуют первый `|` в TAB; ни заголовок, ни описание
+не должны содержать `|`, иначе вторая половина уйдёт в описание целиком.
+Вариант без `|` — это один заголовок без описания.
 
 В неинтерактивном окружении (stdin или stderr не терминал, либо
 MARS_NONINTERACTIVE задан непустым значением, кроме 0/false/no без учёта
@@ -1130,6 +1134,20 @@ def run_selftest():
     assert [row.value for row in filter_rows(rows, "вторая")] == ["Beta"]
     assert [row.value for row in filter_rows(rows, "")] == ["Alpha", "Beta", "Gamma"]
     assert filter_rows(rows, "zzz") == []
+
+    # Обёртки передают `Заголовок|Описание`, превращая «|» в TAB: значение —
+    # заголовок, описание сохраняется отдельно и в результат не попадает.
+    parsed = parse_option("Up\tподнять стенд")
+    assert parsed.value == "Up"
+    assert parsed.title == "Up"
+    assert parsed.description == "поднять стенд"
+    assert parse_option("Up\tподнять стенд").category == ""
+    assert parse_option("Up").description == ""
+
+    tagged = parse_option("Up\tподнять стенд\tcore")
+    assert tagged.value == "Up"
+    assert tagged.description == "поднять стенд"
+    assert tagged.category == "core"
 
     # Сдвиг с переходом через край и прижатие к диапазону.
     assert move_index(0, -1, 3) == 2

@@ -759,6 +759,52 @@ mars_prompt_root() {
     dirname "$(dirname "$dir")"
 }
 
+# mars_option_title ВАРИАНТ — заголовок варианта.
+#
+# Вариант задаётся как «Заголовок|Описание»: первый «|» отделяет заголовок,
+# который возвращается и участвует в фильтре, от описания-подсказки. Ни
+# заголовок, ни описание не должны содержать «|»; вариант без разделителя —
+# это один заголовок.
+
+mars_option_title() {
+    local option="${1:-}"
+
+    printf '%s' "${option%%|*}"
+}
+
+# mars_option_description ВАРИАНТ — описание после первого «|», иначе пусто.
+
+mars_option_description() {
+    local option="${1:-}"
+
+    case "$option" in
+        *"|"*)
+            printf '%s' "${option#*|}"
+            ;;
+        *)
+            printf ''
+            ;;
+    esac
+}
+
+# mars_option_prompt ВАРИАНТ — вариант для mars_prompt.py: «|» становится TAB.
+#
+# Генератор принимает «заголовок<TAB>описание» и возвращает только заголовок,
+# поэтому описание не может стать выбранным значением.
+
+mars_option_prompt() {
+    local title=""
+    local description=""
+    title="$(mars_option_title "${1:-}")"
+    description="$(mars_option_description "${1:-}")"
+
+    if [ -n "$description" ]; then
+        printf '%s\t%s' "$title" "$description"
+    else
+        printf '%s' "$title"
+    fi
+}
+
 # mars_run_prompt ВЫХОД РЕЖИМ [АРГУМЕНТЫ...] запускает mars_prompt.py.
 #
 # Результат остаётся в файле ВЫХОД. Код 127 означает «Python не найден»:
@@ -782,9 +828,11 @@ mars_run_prompt() {
 # mars_read_choice_numbered — запасное меню, когда Python недоступен.
 #
 # Поведение то же, что у диалога: пустой ввод берёт вариант по умолчанию, а
-# строка «своё значение» принимает произвольный текст. Меню печатается в stderr,
-# значение — в stdout; Ctrl-D (конец ввода) отменяет с кодом 130. Меню нужно
-# только на машине без Python; штатный путь — mars_prompt.py.
+# строка «своё значение» принимает произвольный текст. Вариант задаётся как
+# «Заголовок|Описание»; в меню печатается «N. Заголовок — Описание», а
+# возвращается только заголовок. Меню печатается в stderr, значение — в stdout;
+# Ctrl-D (конец ввода) отменяет с кодом 130. Меню нужно только на машине без
+# Python; штатный путь — mars_prompt.py.
 
 mars_read_choice_numbered() {
     local title="${1:-}"
@@ -801,21 +849,37 @@ mars_read_choice_numbered() {
     local count="${#options[@]}"
     local index=0
     local default_index=0
+    local default_title=""
     local suffix=""
+    local option_title=""
+    local option_description=""
+    local label=""
+
+    if [ -n "$default" ]; then
+        default_title="$(mars_option_title "$default")"
+    fi
 
     # Всё оформление идёт в stderr: stdout зарезервирован под одно выбранное
     # значение, иначе вызывающий получил бы меню вместо ответа.
     printf '\n==> %s\n' "$title" >&2
 
     for ((index = 0; index < count; index++)); do
+        option_title="$(mars_option_title "${options[$index]}")"
+        option_description="$(mars_option_description "${options[$index]}")"
+        label="$option_title"
+
+        if [ -n "$option_description" ]; then
+            label="$option_title — $option_description"
+        fi
+
         suffix=""
 
-        if [ -n "$default" ] && [ "${options[$index]}" = "$default" ]; then
+        if [ -n "$default_title" ] && [ "$option_title" = "$default_title" ]; then
             suffix=" (по умолчанию)"
             default_index="$index"
         fi
 
-        printf '    %d. %s%s\n' "$((index + 1))" "${options[$index]}" "$suffix" >&2
+        printf '    %d. %s%s\n' "$((index + 1))" "$label" "$suffix" >&2
     done
 
     if [ "$allow_custom" = "yes" ]; then
@@ -833,7 +897,7 @@ mars_read_choice_numbered() {
         fi
 
         if [ -z "$answer" ]; then
-            printf '%s' "${options[$default_index]}"
+            mars_option_title "${options[$default_index]}"
             return 0
         fi
 
@@ -842,7 +906,7 @@ mars_read_choice_numbered() {
                 ;;
             *)
                 if [ "$answer" -ge 1 ] && [ "$answer" -le "$count" ]; then
-                    printf '%s' "${options[$((answer - 1))]}"
+                    mars_option_title "${options[$((answer - 1))]}"
                     return 0
                 fi
 
@@ -869,11 +933,16 @@ mars_read_choice_numbered() {
 
 # mars_read_choice ЗАГОЛОВОК DEFAULT ALLOW_CUSTOM("yes"|"no") ВАРИАНТ...
 #
-# Печатает выбранное значение в stdout. Неинтерактивно сразу отдаёт default,
-# иначе первый вариант. На отмене (Esc/Ctrl-C) пишет «Отменено.» в stderr и
-# возвращает 130: stdout остаётся пустым, а `set -e` обрывает присваивание
-# вроде `x="$(mars_read_choice …)"`, вместо того чтобы взять текст-уведомление
-# за выбранное значение.
+# Печатает выбранное значение в stdout. Вариант задаётся как
+# «Заголовок|Описание» (первый «|» — разделитель; ни заголовок, ни описание не
+# должны содержать «|»), без «|» — только заголовок. Наружу уходит заголовок
+# (а для строки «своё значение» — введённый текст), описание — подсказка в
+# диалоге.
+#
+# Неинтерактивно сразу отдаёт default, иначе первый вариант. На отмене
+# (Esc/Ctrl-C) пишет «Отменено.» в stderr и возвращает 130: stdout остаётся
+# пустым, а `set -e` обрывает присваивание вроде `x="$(mars_read_choice …)"`,
+# вместо того чтобы взять текст-уведомление за выбранное значение.
 
 mars_read_choice() {
     local title="${1:-}"
@@ -892,9 +961,9 @@ mars_read_choice() {
 
     if ! mars_is_interactive; then
         if [ -n "$default" ]; then
-            printf '%s' "$default"
+            mars_option_title "$default"
         else
-            printf '%s' "$1"
+            mars_option_title "$1"
         fi
 
         return 0
@@ -908,7 +977,7 @@ mars_read_choice() {
         local -a arguments=(select --title "$title")
 
         if [ -n "$default" ]; then
-            arguments+=(--default "$default")
+            arguments+=(--default "$(mars_option_title "$default")")
         fi
 
         if [ "$allow_custom" = "yes" ]; then
@@ -917,7 +986,7 @@ mars_read_choice() {
 
         local option=""
         for option in "$@"; do
-            arguments+=(--option "$option")
+            arguments+=(--option "$(mars_option_prompt "$option")")
         done
 
         mars_run_prompt "$output" "${arguments[@]}" || status=$?

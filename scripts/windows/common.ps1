@@ -946,17 +946,62 @@ function Test-MarsInteractive {
     return [bool][Environment]::UserInteractive
 }
 
+function Get-MarsOptionParts {
+    <#
+    .SYNOPSIS
+        Делит вариант `Заголовок|Описание` на заголовок и описание.
+    .DESCRIPTION
+        Разделитель — первый `|`: заголовок возвращается вызывающему и попадает
+        в результат, описание рисуется только подсказкой в меню. Ни заголовок,
+        ни описание не должны содержать `|`, иначе вторая половина уйдёт в
+        описание целиком. Вариант без `|` — это один заголовок с пустым
+        описанием.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Option)
+
+    $separator = $Option.IndexOf("|", [System.StringComparison]::Ordinal)
+
+    if ($separator -lt 0) {
+        return [PSCustomObject]@{ Title = $Option; Description = "" }
+    }
+
+    return [PSCustomObject]@{
+        Title       = $Option.Substring(0, $separator)
+        Description = $Option.Substring($separator + 1)
+    }
+}
+
+function ConvertTo-MarsPromptOption {
+    <#
+    .SYNOPSIS
+        Вариант для mars_prompt.py: первый `|` заменяется табуляцией.
+    .DESCRIPTION
+        Генератор принимает `заголовок<TAB>описание` и возвращает только
+        заголовок, поэтому описание не может стать выбранным значением.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Option)
+
+    $parts = Get-MarsOptionParts -Option $Option
+
+    if ($parts.Description) {
+        return $parts.Title + "`t" + $parts.Description
+    }
+
+    return $parts.Title
+}
+
 function Read-MarsChoiceNumbered {
     <#
     .SYNOPSIS
         Запасное меню номерами, когда Python недоступен.
     .DESCRIPTION
         Поведение то же, что у диалога: пустой ввод берёт вариант по умолчанию,
-        а строка «своё значение» принимает произвольный текст. Варианты
-        печатаются через Write-Host, а выбранное значение возвращается в
-        конвейер, поэтому меню не может стать ответом. Меню нужно только для
-        машины без Python; штатный путь — mars_prompt.py. Ctrl-C прерывает
-        скрипт, не возвращая значение.
+        а строка «своё значение» принимает произвольный текст. Вариант задаётся
+        как `Заголовок|Описание`; в меню печатается `N. Заголовок — Описание`,
+        а возвращается только заголовок. Варианты печатаются через Write-Host, а
+        выбранное значение возвращается в конвейер, поэтому меню не может стать
+        ответом. Меню нужно только для машины без Python; штатный путь —
+        mars_prompt.py. Ctrl-C прерывает скрипт, не возвращая значение.
     #>
     param(
         [Parameter(Mandatory)][string]$Prompt,
@@ -970,16 +1015,28 @@ function Read-MarsChoiceNumbered {
     Write-Host "==> $Prompt" -ForegroundColor Cyan
 
     $defaultIndex = 0
+    $defaultTitle = ""
+
+    if ($Default) {
+        $defaultTitle = (Get-MarsOptionParts -Option $Default).Title
+    }
 
     for ($i = 0; $i -lt $Option.Count; $i++) {
+        $parts = Get-MarsOptionParts -Option $Option[$i]
+        $label = $parts.Title
+
+        if ($parts.Description) {
+            $label = "$($parts.Title) — $($parts.Description)"
+        }
+
         $suffix = ""
 
-        if ($Default -and $Option[$i] -eq $Default) {
+        if ($defaultTitle -and $parts.Title -eq $defaultTitle) {
             $suffix = " (по умолчанию)"
             $defaultIndex = $i
         }
 
-        Write-Host ("    {0}. {1}{2}" -f ($i + 1), $Option[$i], $suffix)
+        Write-Host ("    {0}. {1}{2}" -f ($i + 1), $label, $suffix)
     }
 
     if ($AllowCustom) {
@@ -990,14 +1047,14 @@ function Read-MarsChoiceNumbered {
         $answer = Read-Host ("Выбор [{0}]" -f ($defaultIndex + 1))
 
         if ([string]::IsNullOrWhiteSpace($answer)) {
-            return $Option[$defaultIndex]
+            return (Get-MarsOptionParts -Option $Option[$defaultIndex]).Title
         }
 
         $number = 0
 
         if ([int]::TryParse($answer, [ref]$number)) {
             if ($number -ge 1 -and $number -le $Option.Count) {
-                return $Option[$number - 1]
+                return (Get-MarsOptionParts -Option $Option[$number - 1]).Title
             }
 
             if ($AllowCustom -and $number -eq $Option.Count + 1) {
@@ -1018,6 +1075,12 @@ function Read-MarsChoice {
     .SYNOPSIS
         Выбор одного варианта из списка: стрелки, фильтр, необязательное «своё».
     .DESCRIPTION
+        Вариант задаётся как `Заголовок|Описание` (первый `|` — разделитель; ни
+        заголовок, ни описание не должны содержать `|`), без `|` — только
+        заголовок. Наружу и в результат попадает заголовок (а для строки «своё
+        значение» — введённый текст); описание рисуется подсказкой и участвует
+        в фильтре.
+
         Неинтерактивно возвращает значение по умолчанию, иначе первый вариант,
         и ничего не спрашивает. Интерактивно зовёт mars_prompt.py; на отмене
         (Esc/Ctrl-C) печатает «Отменено.» и завершает скрипт кодом 130, не
@@ -1037,10 +1100,10 @@ function Read-MarsChoice {
 
     if (-not (Test-MarsInteractive)) {
         if ($Default) {
-            return $Default
+            return (Get-MarsOptionParts -Option $Default).Title
         }
 
-        return $Option[0]
+        return (Get-MarsOptionParts -Option $Option[0]).Title
     }
 
     $python = $null
@@ -1066,7 +1129,7 @@ function Read-MarsChoice {
         )
 
         if ($Default) {
-            $arguments += @("--default", $Default)
+            $arguments += @("--default", (Get-MarsOptionParts -Option $Default).Title)
         }
 
         if ($AllowCustom) {
@@ -1074,7 +1137,7 @@ function Read-MarsChoice {
         }
 
         foreach ($item in $Option) {
-            $arguments += @("--option", $item)
+            $arguments += @("--option", (ConvertTo-MarsPromptOption -Option $item))
         }
 
         try {
