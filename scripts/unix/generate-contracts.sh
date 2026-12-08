@@ -37,6 +37,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+mars_root="$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
 # Каталог спрашивается только когда не задан явно: скрипт зовут из CI, из
 # конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$output_set" = "no" ] && mars_is_interactive; then
@@ -44,10 +46,10 @@ if [ "$output_set" = "no" ] && mars_is_interactive; then
 fi
 
 if [ -z "$output" ]; then
-    output="$MARS_ROOT/src/MARS.ClientUi/api"
+    output="$mars_root/src/MARS.ClientUi/api"
 fi
 
-specs_project="$MARS_ROOT/src/MARS.Alerts/MARS.Alerts.Api.Specs/MARS.Alerts.Api.Specs.csproj"
+specs_project="$mars_root/src/MARS.Alerts/MARS.Alerts.Api.Specs/MARS.Alerts.Api.Specs.csproj"
 
 echo "Генерация контрактов MARS.Alerts..."
 

@@ -90,6 +90,10 @@ function Invoke-MarsGateStep {
         Код берётся из $LASTEXITCODE, а не из факта вызова: вызванный скрипт
         внутри делает нативные команды и сам ничего не бросает, поэтому
         исключение поймает только нативный вызов мимо Invoke-MarsTool.
+
+        Шаг получает MARS_NONINTERACTIVE=1: гейт уже спросил свои вопросы, и
+        дочерний скрипт не должен переспрашивать то же самое на живом
+        терминале. Значение родителя восстанавливается после шага.
     #>
     param(
         [Parameter(Mandatory)][string]$Name,
@@ -100,8 +104,10 @@ function Invoke-MarsGateStep {
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $exit = 0
     $global:LASTEXITCODE = 0
+    $previousNonInteractive = $env:MARS_NONINTERACTIVE
 
     try {
+        $env:MARS_NONINTERACTIVE = "1"
         $null = & $Body
 
         if ($LASTEXITCODE -ne 0) {
@@ -112,6 +118,14 @@ function Invoke-MarsGateStep {
     catch {
         Write-Failure $_.Exception.Message
         $exit = 1
+    }
+    finally {
+        if ($null -eq $previousNonInteractive) {
+            Remove-Item Env:MARS_NONINTERACTIVE -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:MARS_NONINTERACTIVE = $previousNonInteractive
+        }
     }
 
     $watch.Stop()

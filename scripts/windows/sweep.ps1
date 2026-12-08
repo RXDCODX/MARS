@@ -81,7 +81,7 @@ try {
     }
 
     if ($termMissing) {
-        throw "Cannot process command because of one or more missing mandatory parameters: Term."
+        throw "Нужен -Term: что искать. Например -Term SEQ_ADMIN_PASSWORD."
     }
 
     Write-Step "Sweep: $($Term -join ', ')"

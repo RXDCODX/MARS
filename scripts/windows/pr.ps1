@@ -168,7 +168,24 @@ try {
 
     if (-not $SkipChecks) {
         Write-Info "Гейт перед пушем: .\scripts\windows\verify.ps1"
-        & (Join-Path $PSScriptRoot "verify.ps1")
+
+        # Гейт зовётся без аргументов: на живом терминале он иначе спросил бы,
+        # какой прогон нужен, а из pr эти вопросы уже заданы. Отменённый гейт
+        # возвращает ненулевой код, поэтому проверка ниже обязательна.
+        $previousNonInteractive = $env:MARS_NONINTERACTIVE
+
+        try {
+            $env:MARS_NONINTERACTIVE = "1"
+            & (Join-Path $PSScriptRoot "verify.ps1")
+        }
+        finally {
+            if ($null -eq $previousNonInteractive) {
+                Remove-Item Env:MARS_NONINTERACTIVE -ErrorAction SilentlyContinue
+            }
+            else {
+                $env:MARS_NONINTERACTIVE = $previousNonInteractive
+            }
+        }
 
         if ($LASTEXITCODE -ne 0) {
             throw "Гейт не пройден — пуш не делаем. Поправить и повторить."
