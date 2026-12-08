@@ -16,9 +16,15 @@
       тегируются как `mars-<service>` — так compose находит их локально; с
       `-Push` имя становится `<registry>/<owner>/mars-<service>`, как в
       workflow;
-    - `Tag` — поставить аннотированный git-тег `vX.Y.Z` и запушить его.
-      Именно пуш тега `v*` запускает публикацию образов в CI, поэтому
-      публикация руками и релизный тег — разные вещи, и скрипт их не смешивает.
+    - `Tag` — поставить аннотированный git-тег `vX.Y.Z` и, когда публикация
+      включена, запушить его. Именно пуш тега `v*` запускает публикацию
+      образов в CI, поэтому публикация руками и релизный тег — разные вещи, и
+      скрипт их не смешивает.
+
+    Публикацию включает флаг `-Push`. Без него интерактивный запуск
+    спрашивает, публиковать ли, и по умолчанию отвечает «нет»; «да» всё равно
+    проходит через финальное подтверждение. Неинтерактивный запуск без флага
+    не публикует ничего — как и раньше.
 
     Набор тегов повторяет workflow: релизный тег, всегда `sha-<короткий хеш>`,
     и `latest` — только для семантической версии (`^v[0-9]+(\.[0-9]+)*$`).
@@ -193,10 +199,32 @@ try {
         return
     }
 
-    # Публикация необратима: без явного «да» Push снимается, и скрипт только
-    # собирает образы или ставит локальный тег.
+    # Публикация необратима, поэтому спрашивается дважды: сначала — нужна ли
+    # она вообще (флаг -Push можно не передавать), затем — подтверждение.
+    if (-not $PSBoundParameters.ContainsKey("Push") -and (Test-MarsInteractive)) {
+        if ($Action -eq "Tag") {
+            $publishPrompt = "Запушить тег в origin?"
+            $publishMessage = "Пуш тега запустит release-microservices.yml и опубликует образы."
+        }
+        else {
+            $publishPrompt = "Запушить образы в registry?"
+            $publishMessage = "Образы будут отправлены в GHCR."
+        }
+
+        $Push = Read-MarsConfirm -Prompt $publishPrompt -Message $publishMessage -DefaultYes:$false
+    }
+
     if ($Push -and (Test-MarsInteractive)) {
-        if (-not (Read-MarsConfirm -Prompt "Опубликовать в registry?" -Message "Образы или тег будут отправлены в GHCR." -DefaultYes:$false)) {
+        if ($Action -eq "Tag") {
+            $confirmPrompt = "Подтвердить публикацию тега?"
+            $confirmMessage = "Тег уйдёт в origin; повторная публикация под тем же тегом перетирает образы."
+        }
+        else {
+            $confirmPrompt = "Подтвердить публикацию в registry?"
+            $confirmMessage = "Загрузка образов в registry необратима."
+        }
+
+        if (-not (Read-MarsConfirm -Prompt $confirmPrompt -Message $confirmMessage -DefaultYes:$false)) {
             $Push = $false
         }
     }
