@@ -270,7 +270,17 @@ public sealed class AlertService(
         {
             var fullPath = ResolveMediaPath(fileInfo.FilePath);
 
-            var playablePath = await transcoder.EnsurePlayableAsync(fullPath);
+            var outcome = await transcoder.EnsurePlayableAsync(fullPath);
+            var playablePath = outcome.PlayablePath;
+
+            if (outcome.Error is not null)
+            {
+                logger.LogWarning(
+                    "Не удалось подготовить файл алерта {File}: {Error}",
+                    fullPath,
+                    outcome.Error
+                );
+            }
 
             if (!string.Equals(playablePath, fullPath, StringComparison.OrdinalIgnoreCase))
             {

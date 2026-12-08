@@ -1,9 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
-using FFMpegCore;
 using MARS.MediaStorage.Application.Extensions;
 using MARS.MediaStorage.Application.Media;
-using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Models;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,13 +11,11 @@ namespace MARS.MediaStorage.Infrastructure.Media;
 public class MediaTranscoder(
     IWebHostEnvironment env,
     ILogger<MediaTranscoder> logger,
-    IMediaInspector inspector
+    IMediaInspector inspector,
+    IMediaEncoder encoder
 ) : IMediaTranscoder
 {
-    private const int MinimumAudioBitrateKbps = 128;
-    private const int MinimumVideoBitrateKbps = 128;
-
-    public async Task<string> EnsurePlayableAsync(
+    public async Task<TranscodeOutcome> EnsurePlayableAsync(
         string sourceFullPath,
         CancellationToken cancellationToken = default
     )
@@ -28,7 +24,7 @@ public class MediaTranscoder(
         {
             if (string.IsNullOrWhiteSpace(sourceFullPath) || !File.Exists(sourceFullPath))
             {
-                return sourceFullPath;
+                return TranscodeOutcome.Unchanged(sourceFullPath);
             }
 
             var extension = Path.GetExtension(sourceFullPath);
@@ -36,23 +32,42 @@ public class MediaTranscoder(
 
             if (mediaType != MediaType.Video)
             {
-                return sourceFullPath;
+                return TranscodeOutcome.Unchanged(sourceFullPath, mediaType);
             }
 
-            var probe = await inspector.ProbeAsync(sourceFullPath, cancellationToken);
-            var needs = NeedsTranscoding(mediaType, probe);
+            var probe = await TryProbeAsync(sourceFullPath, cancellationToken);
 
-            if (!needs)
+            if (probe is null)
             {
-                return sourceFullPath;
+                // Сломанный ffprobe — не повод портить файл и не повод помечать
+                // его как неконвертируемый: показываем исходник как есть.
+                return TranscodeOutcome.Unchanged(sourceFullPath, mediaType);
             }
 
+            var targetPath = MemeMediaTranscodePolicy.GetTargetFilePath(sourceFullPath, mediaType);
+
+            if (
+                !MemeMediaTranscodePolicy.NeedsTranscoding(
+                    mediaType,
+                    probe,
+                    Path.GetExtension(targetPath)
+                )
+            )
+            {
+                return TranscodeOutcome.Unchanged(sourceFullPath, mediaType, probe);
+            }
+
+            var replaceOriginal = MemeMediaTranscodePolicy.CanReplaceOriginal(
+                sourceFullPath,
+                targetPath
+            );
             var cacheFilePath = GetTranscodedCachePath(sourceFullPath);
 
-            if (IsTranscodedVersionReady(sourceFullPath, cacheFilePath))
+            if (!replaceOriginal && IsTranscodedVersionReady(sourceFullPath, cacheFilePath))
             {
                 await SyncDevelopmentCopyAsync(sourceFullPath, cacheFilePath);
-                return cacheFilePath;
+
+                return TranscodeOutcome.Reused(sourceFullPath, cacheFilePath, probe);
             }
 
             logger.LogInformation(
@@ -60,33 +75,69 @@ public class MediaTranscoder(
             );
 
             var tempFile = GetCacheTempFilePath(sourceFullPath, mediaType);
-            var transcodeSucceeded = await ConvertVideoAsync(
+            var conversionError = await encoder.EncodeAsync(
                 sourceFullPath,
                 tempFile,
                 cancellationToken
             );
 
-            if (!transcodeSucceeded)
+            if (conversionError is not null)
             {
-                return sourceFullPath;
+                return TranscodeOutcome.Failed(sourceFullPath, probe, conversionError);
+            }
+
+            if (replaceOriginal)
+            {
+                // Аудит №13 отменён осознанно: путь файла должен остаться тем же,
+                // иначе пришлось бы править FilePath в БД у мемов и алертов.
+                // Замена выполняется перемещением готового temp-файла, поэтому
+                // недописанный результат оригинал не перезапишет.
+                await MoveWithRetryAsync(tempFile, sourceFullPath, cancellationToken);
+                TryDelete(cacheFilePath);
+
+                var replacedProbe = await TryProbeAsync(sourceFullPath, cancellationToken);
+
+                return TranscodeOutcome.Converted(
+                    sourceFullPath,
+                    sourceFullPath,
+                    probe,
+                    replacedOriginal: true,
+                    replacedProbe?.BitrateKbps,
+                    new FileInfo(sourceFullPath).Length
+                );
             }
 
             EnsureDirectoryExists(Path.GetDirectoryName(cacheFilePath));
 
-            // Аудит №13: исходник больше не удаляется. Результат уходит в кэш,
-            // путь кэша детерминирован, поэтому повторный вызов вернёт тот же
-            // файл, а оригинал останется на месте.
-            File.Move(tempFile, cacheFilePath, true);
+            await MoveWithRetryAsync(tempFile, cacheFilePath, cancellationToken);
             File.SetLastWriteTimeUtc(cacheFilePath, File.GetLastWriteTimeUtc(sourceFullPath));
 
             await SyncDevelopmentCopyAsync(sourceFullPath, cacheFilePath);
 
-            return cacheFilePath;
+            var cachedProbe = await TryProbeAsync(cacheFilePath, cancellationToken);
+
+            return TranscodeOutcome.Converted(
+                sourceFullPath,
+                cacheFilePath,
+                probe,
+                replacedOriginal: false,
+                cachedProbe?.BitrateKbps,
+                new FileInfo(cacheFilePath).Length
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Transcode failed for {File}", sourceFullPath);
-            return sourceFullPath;
+
+            return TranscodeOutcome.Failed(
+                sourceFullPath,
+                new MediaProbeResult(),
+                "конвертация завершилась ошибкой"
+            );
         }
     }
 
@@ -128,8 +179,8 @@ public class MediaTranscoder(
             sourceFilePath,
             File.GetLastWriteTimeUtc(sourceFilePath).Ticks,
             mediaType,
-            MinimumAudioBitrateKbps,
-            MinimumVideoBitrateKbps
+            MemeMediaTranscodePolicy.OutputAudioBitrateKbps,
+            MemeMediaTranscodePolicy.OutputVideoBitrateKbps
         );
         var hash = Convert
             .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))
@@ -155,6 +206,27 @@ public class MediaTranscoder(
         var result = $"Перекодирую {mediaKindText} {fileName} ({bitrateText}) для Chrome";
 
         return result;
+    }
+
+    private async Task<MediaProbeResult?> TryProbeAsync(
+        string filePath,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await inspector.ProbeAsync(filePath, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось прочитать медиаданные {File}", filePath);
+
+            return null;
+        }
     }
 
     private async Task SyncDevelopmentCopyAsync(string sourceFilePath, string targetFilePath)
@@ -213,76 +285,46 @@ public class MediaTranscoder(
         await Task.CompletedTask;
     }
 
-    private static bool NeedsTranscoding(MediaType mediaType, MediaProbeResult probe)
-    {
-        if (mediaType == MediaType.Video)
-        {
-            var hasLowBitrate = probe.BitrateKbps < MinimumVideoBitrateKbps;
-
-            return hasLowBitrate;
-        }
-
-        return false;
-    }
-
-    private async Task<bool> ConvertVideoAsync(
-        string sourceFilePath,
-        string outputFilePath,
+    /// <summary>
+    /// Перемещение с повтором: файл может быть открыт проигрывателем или OBS.
+    /// Без повтора кратковременная блокировка помечала бы файл как неконвертируемый.
+    /// </summary>
+    private static async Task MoveWithRetryAsync(
+        string sourcePath,
+        string targetPath,
         CancellationToken cancellationToken
     )
     {
-        var result = false;
+        const int attempts = 3;
 
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            EnsureDirectoryExists(Path.GetDirectoryName(outputFilePath));
-
-            var ext = Path.GetExtension(sourceFilePath);
-
-            await FFMpegArguments
-                .FromFileInput(sourceFilePath)
-                .OutputToFile(
-                    outputFilePath,
-                    true,
-                    options =>
-                    {
-                        if (ext == ".webm")
-                        {
-                            options
-                                .WithVideoCodec("libvpx")
-                                .WithAudioCodec("libvorbis")
-                                .WithCustomArgument($"-b:v {MinimumVideoBitrateKbps}k")
-                                .WithCustomArgument("-threads 2");
-                        }
-                        else
-                        {
-                            options
-                                .WithVideoCodec("libx264")
-                                .WithAudioCodec("libmp3lame")
-                                .WithAudioBitrate(MinimumAudioBitrateKbps)
-                                .WithConstantRateFactor(20)
-                                .WithCustomArgument("-vf fps=30")
-                                .WithCustomArgument("-pix_fmt yuv420p")
-                                .WithCustomArgument("-preset veryfast")
-                                .WithFastStart();
-                        }
-                    }
-                )
-                .CancellableThrough(cancellationToken)
-                .ProcessAsynchronously();
-
-            if (File.Exists(outputFilePath))
+            try
             {
-                File.SetLastWriteTimeUtc(outputFilePath, DateTime.Now);
-                result = true;
+                File.Move(sourcePath, targetPath, true);
+
+                return;
+            }
+            catch (IOException) when (attempt < attempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(150 * attempt), cancellationToken);
             }
         }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Ошибка конвертации видео {FilePath}", sourceFilePath);
-        }
+    }
 
-        return result;
+    private static void TryDelete(string filePath)
+    {
+        try
+        {
+            if (File.Exists(filePath))
+            {
+                File.Delete(filePath);
+            }
+        }
+        catch
+        {
+            // Устаревший кэш не мешает воспроизведению: его удалит следующий проход.
+        }
     }
 
     private static void EnsureDirectoryExists(string? directoryPath)

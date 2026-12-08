@@ -40,10 +40,11 @@ public class MemeMediaTranscodeWorkerResolutionTests
         var services = new ServiceCollection();
 
         services.AddSingleton(memes.Object);
+        services.AddSingleton(Mock.Of<IMemeTranscodeDigestRepository>());
+        services.AddSingleton(Mock.Of<IMediaGitService>());
         services.AddSingleton(
             new MemeMediaPreparationService(
                 Mock.Of<IWebHostEnvironment>(e => e.WebRootPath == Directory.GetCurrentDirectory()),
-                Mock.Of<IMediaInspector>(),
                 Mock.Of<IMediaTranscoder>(),
                 NullLogger<MemeMediaPreparationService>.Instance
             )

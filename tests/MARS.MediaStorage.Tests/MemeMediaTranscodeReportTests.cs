@@ -1,3 +1,4 @@
+using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Tests;
@@ -10,27 +11,52 @@ public class MemeMediaTranscodeReportTests
     [Fact]
     public void BuildFileReport_MentionsTheSourceProbeAndResult()
     {
-        var probe = new MediaProbeResult(
-            BitrateKbps: 96,
-            AverageFrameRate: 29.97,
-            RawFrameRate: 60,
-            VideoCodecName: "h264",
-            AudioCodecName: "aac"
+        var outcome = TranscodeOutcome.Converted(
+            "/wwwroot/Alerts/random_meme/videos/meme.mp4",
+            "/wwwroot/Alerts/random_meme/videos/meme.mp4",
+            new MediaProbeResult(
+                BitrateKbps: 96,
+                AverageFrameRate: 29.97,
+                RawFrameRate: 60,
+                VideoCodecName: "h264",
+                AudioCodecName: "aac"
+            ),
+            replacedOriginal: true,
+            outputBitrateKbps: 200,
+            outputSizeBytes: 1_500_000
         );
 
-        var report = MemeMediaTranscodePolicy.BuildFileReport(
-            "/wwwroot/Alerts/random_meme/videos/meme.avi",
-            "/wwwroot/Alerts/random_meme/_converted/meme.mp4",
-            MediaType.Video,
-            probe
-        );
+        var report = MemeMediaTranscodePolicy.BuildFileReport(outcome);
 
-        Assert.Contains("Файл: meme.avi", report);
-        Assert.Contains("Исходник: /wwwroot/Alerts/random_meme/videos/meme.avi", report);
-        Assert.Contains("Результат: /wwwroot/Alerts/random_meme/_converted/meme.mp4", report);
-        Assert.Contains("96 kbps", report);
+        Assert.Contains("Файл: meme.mp4", report);
+        Assert.Contains("Исходник: /wwwroot/Alerts/random_meme/videos/meme.mp4", report);
+        Assert.Contains("Результат: /wwwroot/Alerts/random_meme/videos/meme.mp4", report);
+        Assert.Contains("оригинал заменён перекодированной версией (96 → 200 kbps)", report);
         Assert.Contains("video=h264, audio=aac", report);
         Assert.Contains("average=29.97, raw=60", report);
+    }
+
+    /// <summary>
+    /// Кэш используется, только если перекод меняет расширение. Тогда отчёт не
+    /// должен утверждать, что оригинал заменён.
+    /// </summary>
+    [Fact]
+    public void BuildFileReport_DoesNotClaimReplacement_ForCachedResult()
+    {
+        var outcome = TranscodeOutcome.Converted(
+            "/wwwroot/memes/a.avi",
+            "/wwwroot/memes/_converted/hash.mp4",
+            new MediaProbeResult(BitrateKbps: 64, VideoCodecName: "mpeg4"),
+            replacedOriginal: false,
+            outputBitrateKbps: 200,
+            outputSizeBytes: 400_000
+        );
+
+        var report = MemeMediaTranscodePolicy.BuildFileReport(outcome);
+
+        Assert.Contains("сохранена в кэш", report);
+        Assert.DoesNotContain("оригинал заменён", report);
+        Assert.Contains("Результат: /wwwroot/memes/_converted/hash.mp4", report);
     }
 
     /// <summary>
@@ -40,47 +66,96 @@ public class MemeMediaTranscodeReportTests
     [Fact]
     public void BuildFileReport_OmitsFrameRates_ForAudioOnly()
     {
-        var report = MemeMediaTranscodePolicy.BuildFileReport(
-            "/wwwroot/meme.ogg",
+        var outcome = TranscodeOutcome.Unchanged(
             "/wwwroot/meme.ogg",
             MediaType.Audio,
             new MediaProbeResult(BitrateKbps: 64, AudioCodecName: "vorbis")
         );
+
+        var report = MemeMediaTranscodePolicy.BuildFileReport(outcome);
 
         Assert.DoesNotContain("Кадры:", report);
         Assert.Contains("выставлен MP3", report);
     }
 
     [Fact]
-    public void BuildBatchSummary_ListsEveryTranscodedFile()
+    public void BuildDigest_ListsConvertedAndFailedFiles()
     {
-        var summary = MemeMediaTranscodePolicy.BuildBatchSummary(
-            10,
-            ["Файл: a.avi", "Файл: b.mov"]
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+        var conversions = new List<MemeTranscodeConversion>
+        {
+            new()
+            {
+                FilePath = "Alerts/random_meme/videos/file_2019.mp4",
+                Succeeded = true,
+                ReplacedOriginal = true,
+                SourceBitrateKbps = 50,
+                OutputBitrateKbps = 200,
+                OutputSizeBytes = 1_200_000,
+                OccurredAtUtc = now.AddHours(-2),
+            },
+            new()
+            {
+                FilePath = "Alerts/random_meme/videos/file_5865.mp4",
+                Succeeded = true,
+                ReplacedOriginal = true,
+                SourceBitrateKbps = 108,
+                OutputBitrateKbps = 201,
+                OutputSizeBytes = 600_000,
+                OccurredAtUtc = now.AddHours(-1),
+            },
+            new()
+            {
+                FilePath = "Alerts/random_meme/animations/file_6020.mp4",
+                Succeeded = false,
+                Error = "ffmpeg завершился с ошибкой",
+                OccurredAtUtc = now,
+            },
+        };
+
+        var digest = MemeMediaTranscodePolicy.BuildDigest(
+            conversions,
+            now,
+            "Git: изменения не отправлены — push в очереди"
         );
 
-        Assert.Contains("Всего файлов: 10", summary);
-        Assert.Contains("Требовали конвертацию: 2", summary);
-        Assert.Contains("1. Файл: a.avi", summary);
-        Assert.Contains("2. Файл: b.mov", summary);
+        Assert.Contains("Сконвертировано: 2", digest);
+        Assert.Contains("50 → 200 kbps", digest);
+        Assert.Contains("оригинал заменён", digest);
+        Assert.Contains("Не удалось сконвертировать: 1", digest);
+        Assert.Contains("file_6020.mp4 — ffmpeg завершился с ошибкой", digest);
+        Assert.Contains("Период: 08.12 10:00 — 08.12 12:00 UTC", digest);
+        Assert.Contains("Git: изменения не отправлены", digest);
     }
 
     [Fact]
-    public void BuildBatchSummary_ReportsZero_WhenNothingWasTranscoded()
+    public void BuildDigest_KeepsQuietWhenEverythingSucceeded()
     {
-        var summary = MemeMediaTranscodePolicy.BuildBatchSummary(10, []);
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+        var digest = MemeMediaTranscodePolicy.BuildDigest(
+            [
+                new MemeTranscodeConversion
+                {
+                    FilePath = "a.mp4",
+                    Succeeded = true,
+                    ReplacedOriginal = true,
+                    OccurredAtUtc = now,
+                },
+            ],
+            now
+        );
 
-        Assert.Contains("Требовали конвертацию: 0", summary);
-        Assert.DoesNotContain("1. ", summary);
+        Assert.DoesNotContain("Не удалось", digest);
+        Assert.DoesNotContain("Git:", digest);
     }
 
     [Fact]
     public void SplitForTelegram_KeepsShortMessageInOnePart()
     {
-        var parts = MemeMediaTranscodePolicy.SplitForTelegram("Обработка файлов завершена");
+        var parts = MemeMediaTranscodePolicy.SplitForTelegram("Перекодирование мемов: сводка");
 
         Assert.Single(parts);
-        Assert.Equal("Обработка файлов завершена", parts[0]);
+        Assert.Equal("Перекодирование мемов: сводка", parts[0]);
     }
 
     /// <summary>
@@ -146,5 +221,19 @@ public class MemeMediaTranscodeReportTests
             "/memes/a.ogg",
             MemeMediaTranscodePolicy.GetTargetFilePath("/memes/a.ogg", MediaType.Audio)
         );
+    }
+
+    /// <summary>
+    /// Замена на месте допустима только при сохранении расширения: иначе путь в
+    /// БД перестал бы указывать на файл.
+    /// </summary>
+    [Fact]
+    public void CanReplaceOriginal_RequiresTheSameExtension()
+    {
+        Assert.True(MemeMediaTranscodePolicy.CanReplaceOriginal("/memes/a.mp4", "/memes/a.mp4"));
+        Assert.True(MemeMediaTranscodePolicy.CanReplaceOriginal("/memes/A.MP4", "/memes/a.mp4"));
+        Assert.True(MemeMediaTranscodePolicy.CanReplaceOriginal("/memes/a.webm", "/memes/a.webm"));
+        Assert.False(MemeMediaTranscodePolicy.CanReplaceOriginal("/memes/a.avi", "/memes/a.mp4"));
+        Assert.False(MemeMediaTranscodePolicy.CanReplaceOriginal("/memes/a.mkv", "/memes/a.mp4"));
     }
 }

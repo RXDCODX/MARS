@@ -1,6 +1,6 @@
+using MARS.MediaStorage.Application.Git;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
-using MARS.MediaStorage.Application.Storage;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.Telegram;
@@ -11,12 +11,13 @@ namespace MARS.MediaStorage.Infrastructure.Media;
 
 /// <summary>
 /// Фоновый проход по файлам мемов: раз в три часа проверяет, что всё
-/// проигрывается корректно, и отчитывается в Telegram о перекодированном.
+/// проигрывается, и копит события перекодирования для суточного дайджеста.
 /// </summary>
 /// <remarks>
-/// Перенос <c>TwitchMediaTranscodeWorker</c> монолита. Перенос делать сюда, а не
-/// в MARS.TwitchCore: и мемы, и алерты, и ffmpeg принадлежат
-/// MARS.MediaStorage — там же лежит и <c>IsFileNotConvertable</c>.
+/// Перенос <c>TwitchMediaTranscodeWorker</c> монолита. Отчёт больше не уходит
+/// сразу после прохода: он собирается из записей <see cref="MemeTranscodeConversion"/>
+/// не чаще раза в сутки, поэтому рестарты контейнера и частые деплои не
+/// превращаются в поток сообщений в Telegram.
 /// <para>
 /// Мессенджер и список администраторов nullable по той же причине, что и в
 /// <c>SiteUnavailableNotifier</c>: сервис должен работать без Telegram.
@@ -25,15 +26,23 @@ namespace MARS.MediaStorage.Infrastructure.Media;
 public class MemeMediaTranscodeWorker(
     IRandomMemeService memeService,
     MemeMediaPreparationService preparationService,
+    IMemeTranscodeDigestRepository digestRepository,
     ITelegramAdminMessenger? messenger,
     IOptions<TelegramConfig> telegramConfig,
     ILogger<MemeMediaTranscodeWorker> logger,
+    IMediaGitService? gitService = null,
     IHostApplicationLifetime? applicationLifetime = null,
     TimeProvider? timeProvider = null
 ) : BackgroundService
 {
     /// <summary>Интервал прохода. В монолите — три часа.</summary>
     public static readonly TimeSpan PassInterval = TimeSpan.FromHours(3);
+
+    /// <summary>Дайджест отправляется не чаще одного раза в сутки.</summary>
+    public static readonly TimeSpan DigestInterval = TimeSpan.FromHours(24);
+
+    /// <summary>Доставленные записи хранятся как аудит и старше этого срока удаляются.</summary>
+    public static readonly TimeSpan DigestRetention = TimeSpan.FromDays(30);
 
     private readonly SemaphoreSlim _runLock = new(1, 1);
 
@@ -109,62 +118,22 @@ public class MemeMediaTranscodeWorker(
     }
 
     /// <summary>
-    /// Один проход: подготовить каждый конвертируемый файл и отправить сводку.
+    /// Один проход: подготовить каждый конвертируемый файл, записать события
+    /// перекодирования и отправить дайджест, если он назрел.
     /// </summary>
     public async Task RunPassAsync(CancellationToken cancellationToken)
     {
-        var reports = new List<string>();
-        var missingFiles = new List<string>();
-        var inspected = 0;
-
         try
         {
             var memeOrders = (await memeService.GetAllMemeOrdersAsync(cancellationToken)).ToList();
 
             foreach (var order in memeOrders.Where(order => !order.IsFileNotConvertable))
             {
-                inspected++;
-
-                try
-                {
-                    var result = await preparationService.PrepareAsync(
-                        order.FilePath,
-                        null,
-                        report =>
-                        {
-                            reports.Add(report);
-                            return Task.CompletedTask;
-                        },
-                        cancellationToken
-                    );
-
-                    if (!result.FileExists)
-                    {
-                        missingFiles.Add(order.FilePath);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Ошибка обработки файла {FilePath}", order.FilePath);
-                }
+                await ProcessOrderAsync(order, cancellationToken);
             }
 
-            if (missingFiles.Count > 0)
-            {
-                logger.LogWarning(
-                    "Файлы мемов не найдены при перекодировании: {Count}. Примеры: {Examples}",
-                    missingFiles.Count,
-                    string.Join(", ", missingFiles.Take(10))
-                );
-            }
-
-            if (reports.Count > 0)
-            {
-                await SendSummaryAsync(
-                    MemeMediaTranscodePolicy.BuildBatchSummary(inspected, reports),
-                    cancellationToken
-                );
-            }
+            await CleanupDeliveredAsync(cancellationToken);
+            await SendDigestIfDueAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -176,40 +145,314 @@ public class MemeMediaTranscodeWorker(
         }
     }
 
-    private async Task SendSummaryAsync(string summary, CancellationToken cancellationToken)
+    private async Task ProcessOrderAsync(MemeOrder order, CancellationToken cancellationToken)
     {
+        try
+        {
+            var result = await preparationService.PrepareAsync(
+                order.FilePath,
+                null,
+                cancellationToken
+            );
+
+            if (!result.FileExists || result.Transcode is null)
+            {
+                return;
+            }
+
+            var outcome = result.Transcode;
+
+            if (outcome.Error is not null)
+            {
+                logger.LogWarning(
+                    "Не удалось перекодировать {FilePath}: {Error}. Файл помечен как неконвертируемый",
+                    order.FilePath,
+                    outcome.Error
+                );
+
+                await FlagAsNotConvertableAsync(order, cancellationToken);
+                await RecordAsync(order, outcome, MemeTranscodeOrigin.Worker, cancellationToken);
+
+                return;
+            }
+
+            if (!outcome.WasTranscoded)
+            {
+                return;
+            }
+
+            // Страховка от остаточной петли: если даже после перекода битрейт
+            // ниже порога, следующий проход снова счёл бы файл проблемным.
+            // Файл остаётся играбельным, но из обхода выводится.
+            if (
+                outcome.OutputBitrateKbps is not null
+                && outcome.OutputBitrateKbps < MemeMediaTranscodePolicy.MinimumVideoBitrateKbps
+            )
+            {
+                logger.LogWarning(
+                    "После перекодирования {FilePath} битрейт остался {OutputKbps} kbps (< {Threshold}). Файл помечен как неконвертируемый",
+                    order.FilePath,
+                    outcome.OutputBitrateKbps,
+                    MemeMediaTranscodePolicy.MinimumVideoBitrateKbps
+                );
+
+                await FlagAsNotConvertableAsync(order, cancellationToken);
+                await RecordAsync(
+                    order,
+                    outcome with
+                    {
+                        Error =
+                            $"после перекодирования битрейт остался {outcome.OutputBitrateKbps} kbps",
+                    },
+                    MemeTranscodeOrigin.Worker,
+                    cancellationToken
+                );
+
+                return;
+            }
+
+            logger.LogInformation(
+                "Мем {FilePath} перекодирован: replaced={Replaced}, битрейт {SourceKbps} → {OutputKbps} kbps",
+                order.FilePath,
+                outcome.ReplacedOriginal,
+                outcome.SourceProbe.BitrateKbps,
+                outcome.OutputBitrateKbps
+            );
+
+            await RecordAsync(order, outcome, MemeTranscodeOrigin.Worker, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Ошибка обработки файла {FilePath}", order.FilePath);
+        }
+    }
+
+    private async Task FlagAsNotConvertableAsync(
+        MemeOrder order,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await memeService.SetFileNotConvertableAsync(order.Id, true, cancellationToken);
+            order.IsFileNotConvertable = true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось пометить файл {FilePath} как неконвертируемый",
+                order.FilePath
+            );
+        }
+    }
+
+    private async Task RecordAsync(
+        MemeOrder order,
+        TranscodeOutcome outcome,
+        MemeTranscodeOrigin origin,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await digestRepository.AddAsync(
+                new MemeTranscodeConversion
+                {
+                    FilePath = order.FilePath,
+                    Origin = origin,
+                    Succeeded = outcome.Error is null,
+                    ReplacedOriginal = outcome.ReplacedOriginal,
+                    Error = outcome.Error,
+                    SourceBitrateKbps = outcome.SourceProbe.BitrateKbps,
+                    OutputBitrateKbps = outcome.OutputBitrateKbps,
+                    OutputSizeBytes = outcome.OutputSizeBytes,
+                    OccurredAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow(),
+                },
+                cancellationToken
+            );
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось записать событие перекодирования {FilePath}",
+                order.FilePath
+            );
+        }
+    }
+
+    private async Task CleanupDeliveredAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
+
+            await digestRepository.DeleteDeliveredBeforeAsync(
+                now - DigestRetention,
+                cancellationToken
+            );
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Не удалось очистить старые записи дайджеста");
+        }
+    }
+
+    private async Task SendDigestIfDueAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<MemeTranscodeConversion> pending;
+
+        try
+        {
+            pending = await digestRepository.GetUndeliveredAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось прочитать неотправленные события перекодирования");
+
+            return;
+        }
+
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
+
+        try
+        {
+            var lastDeliveredAt = await digestRepository.GetLastDeliveredAtAsync(cancellationToken);
+
+            if (lastDeliveredAt is not null && now - lastDeliveredAt.Value < DigestInterval)
+            {
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось прочитать время последнего дайджеста");
+
+            return;
+        }
+
         var admins = telegramConfig.Value?.AdminIds ?? [];
 
         if (messenger is null || admins.Length == 0)
         {
             logger.LogInformation(
-                "Сводка о перекодировании не отправлена: messenger={Configured}, администраторов={Admins}",
+                "Дайджест о перекодировании не отправлен: messenger={Configured}, администраторов={Admins}, событий={Pending}",
                 messenger is not null,
-                admins.Length
+                admins.Length,
+                pending.Count
             );
 
             return;
         }
 
-        var parts = MemeMediaTranscodePolicy.SplitForTelegram(summary);
+        var message = MemeMediaTranscodePolicy.BuildDigest(
+            pending,
+            now,
+            await BuildGitNoteAsync(cancellationToken)
+        );
+        var parts = MemeMediaTranscodePolicy.SplitForTelegram(message);
+        var delivered = false;
 
         foreach (var adminId in admins)
         {
+            var adminReceivedEverything = true;
+
             foreach (var part in parts)
             {
                 try
                 {
                     await messenger.SendAsync(adminId, part, cancellationToken);
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch (Exception ex)
                 {
+                    adminReceivedEverything = false;
                     logger.LogWarning(
                         ex,
-                        "Не удалось отправить сводку о перекодировании администратору {AdminId}",
+                        "Не удалось отправить дайджест о перекодировании администратору {AdminId}",
                         adminId
                     );
                 }
             }
+
+            delivered |= adminReceivedEverything;
+        }
+
+        if (!delivered)
+        {
+            return;
+        }
+
+        try
+        {
+            await digestRepository.MarkDeliveredAsync(
+                pending.Select(conversion => conversion.Id).ToList(),
+                now,
+                cancellationToken
+            );
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось отметить дайджест доставленным");
+        }
+    }
+
+    /// <summary>
+    /// Состояние media-git для подвала дайджеста: замена оригиналов меняет
+    /// tracked-файлы, и молчать о неудавшемся push нельзя.
+    /// </summary>
+    private async Task<string?> BuildGitNoteAsync(CancellationToken cancellationToken)
+    {
+        if (gitService is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var status = await gitService.GetStatusAsync(cancellationToken);
+
+            if (!status.IsRepositoryReady)
+            {
+                return string.IsNullOrWhiteSpace(status.Error)
+                    ? "Git: синхронизация выключена или ещё не готова"
+                    : $"Git: {status.Error}";
+            }
+
+            if (gitService.HasPendingPush)
+            {
+                return "Git: изменения не отправлены — push в очереди";
+            }
+
+            if (status.PendingPaths.Count > 0)
+            {
+                return $"Git: изменения не отправлены — {status.PendingPaths.Count} файл(ов) ждут коммита";
+            }
+
+            return "Git: изменения закоммичены и отправлены";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Не удалось получить состояние git для дайджеста");
+
+            return "Git: состояние недоступно";
         }
     }
 }

@@ -8,498 +8,543 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations
+namespace MARS.MediaStorage.Infrastructure.Postgres.Migrations;
+
+[DbContext(typeof(MediaStorageDbContext))]
+partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(MediaStorageDbContext))]
-    partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasDefaultSchema("mediastorage")
-                .HasAnnotation("ProductVersion", "10.0.10")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+        modelBuilder
+            .HasDefaultSchema("mediastorage")
+            .HasAnnotation("ProductVersion", "10.0.10")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MediaDownloadJob", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MediaDownloadJob", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("ActorId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("ActorId")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<double>("ArtifactDurationSeconds")
-                        .HasColumnType("double precision");
+                b.Property<double>("ArtifactDurationSeconds")
+                    .HasColumnType("double precision");
 
-                    b.Property<string>("ArtifactFileName")
-                        .HasColumnType("text");
+                b.Property<string>("ArtifactFileName")
+                    .HasColumnType("text");
 
-                    b.Property<int>("ArtifactHeight")
-                        .HasColumnType("integer");
+                b.Property<int>("ArtifactHeight")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("ArtifactKind")
-                        .HasColumnType("integer");
+                b.Property<int>("ArtifactKind")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("ArtifactMimeType")
-                        .HasColumnType("text");
+                b.Property<string>("ArtifactMimeType")
+                    .HasColumnType("text");
 
-                    b.Property<long>("ArtifactSizeBytes")
-                        .HasColumnType("bigint");
+                b.Property<long>("ArtifactSizeBytes")
+                    .HasColumnType("bigint");
 
-                    b.Property<string>("ArtifactStoragePath")
-                        .HasColumnType("text");
+                b.Property<string>("ArtifactStoragePath")
+                    .HasColumnType("text");
 
-                    b.Property<string>("ArtifactUrl")
-                        .HasColumnType("text");
+                b.Property<string>("ArtifactUrl")
+                    .HasColumnType("text");
 
-                    b.Property<int>("ArtifactWidth")
-                        .HasColumnType("integer");
+                b.Property<int>("ArtifactWidth")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("AttemptCount")
-                        .HasColumnType("integer");
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("CacheKey")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("CacheKey")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<string>("Caption")
-                        .HasColumnType("text");
+                b.Property<string>("Caption")
+                    .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("CompletedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("CompletedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CorrelationId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("CorrelationId")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("ExecutionId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("ExecutionId")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("ExpiresAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("ExpiresAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("FailureCategory")
-                        .HasColumnType("text");
+                b.Property<string>("FailureCategory")
+                    .HasColumnType("text");
 
-                    b.Property<string>("FailureReason")
-                        .HasColumnType("text");
+                b.Property<string>("FailureReason")
+                    .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("LeaseUntilUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("LeaseUntilUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("PendingDeliveryCount")
-                        .HasColumnType("integer");
+                b.Property<int>("PendingDeliveryCount")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("Platform")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<long>("ProcessingTimeMs")
-                        .HasColumnType("bigint");
+                b.Property<long>("ProcessingTimeMs")
+                    .HasColumnType("bigint");
 
-                    b.Property<string>("Profile")
-                        .HasColumnType("text");
+                b.Property<string>("Profile")
+                    .HasColumnType("text");
 
-                    b.Property<string>("SourceKind")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("SourceKind")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<string>("Stage")
-                        .HasColumnType("text");
+                b.Property<string>("Stage")
+                    .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("StartedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("StartedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<bool>("Trimmed")
-                        .HasColumnType("boolean");
+                b.Property<bool>("Trimmed")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("CreatedAtUtc");
+                b.HasIndex("CreatedAtUtc");
 
-                    b.HasIndex("Status");
+                b.HasIndex("Status");
 
-                    b.ToTable("MediaDownloadJobs", "mediastorage");
-                });
+                b.ToTable("MediaDownloadJobs", "mediastorage");
+            });
 
-            modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MediaStorageEntry", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MediaStorageEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("ContentHash")
-                        .HasColumnType("text");
+                b.Property<string>("ContentHash")
+                    .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Extension")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Extension")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<string>("FileName")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("LastDownloadedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("LastDownloadedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("MediaType")
-                        .HasColumnType("integer");
+                b.Property<int>("MediaType")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("OriginalPath")
-                        .HasColumnType("text");
+                b.Property<string>("OriginalPath")
+                    .HasColumnType("text");
 
-                    b.Property<string>("Path")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<long>("SizeBytes")
-                        .HasColumnType("bigint");
+                b.Property<long>("SizeBytes")
+                    .HasColumnType("bigint");
 
-                    b.Property<DateTimeOffset>("UploadedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("UploadedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("DeletedAt");
+                b.HasIndex("DeletedAt");
 
-                    b.HasIndex("Path")
-                        .IsUnique();
+                b.HasIndex("Path")
+                    .IsUnique();
 
-                    b.ToTable("MediaEntries", "mediastorage");
-                });
+                b.ToTable("MediaEntries", "mediastorage");
+            });
 
-            modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MemeOrder", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MemeOrder", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("FilePath")
-                        .IsRequired()
-                        .HasMaxLength(2147483647)
-                        .HasColumnType("text");
+                b.Property<string>("FilePath")
+                    .IsRequired()
+                    .HasMaxLength(2147483647)
+                    .HasColumnType("text");
 
-                    b.Property<bool>("IsFileNotConvertable")
-                        .HasColumnType("boolean");
+                b.Property<bool>("IsFileNotConvertable")
+                    .HasColumnType("boolean");
 
-                    b.Property<int?>("MemeTypeId")
-                        .HasColumnType("integer");
+                b.Property<int?>("MemeTypeId")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("Order")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
+                b.Property<int>("Order")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Order"));
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Order"));
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("MemeTypeId");
+                b.HasIndex("MemeTypeId");
 
-                    b.ToTable("RandomMemeOrder", "mediastorage");
-                });
+                b.ToTable("RandomMemeOrder", "mediastorage");
+            });
 
-            modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MemeType", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
+        modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MemeTranscodeConversion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                b.Property<DateTimeOffset?>("DeliveredAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("FolderPath")
-                        .IsRequired()
-                        .HasMaxLength(2147483647)
-                        .HasColumnType("text");
+                b.Property<string>("Error")
+                    .HasColumnType("text");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                b.Property<string>("FilePath")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.HasKey("Id");
+                b.Property<DateTimeOffset>("OccurredAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.ToTable("RandomMemeType", "mediastorage");
+                b.Property<int>("Origin")
+                    .HasColumnType("integer");
 
-                    b.HasData(
-                        new
-                        {
-                            Id = 3,
-                            FolderPath = "Alerts/zvik",
-                            Name = "Random Sound"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            FolderPath = "Alerts/random_meme",
-                            Name = "Random Meme"
-                        });
-                });
+                b.Property<long?>("OutputBitrateKbps")
+                    .HasColumnType("bigint");
 
-            modelBuilder.Entity("MARS.MediaStorage.Models.MediaInfo", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.Property<long?>("OutputSizeBytes")
+                    .HasColumnType("bigint");
 
-                    b.HasKey("Id");
+                b.Property<bool>("ReplacedOriginal")
+                    .HasColumnType("boolean");
 
-                    b.ToTable("Alerts", "mediastorage");
-                });
+                b.Property<long?>("SourceBitrateKbps")
+                    .HasColumnType("bigint");
 
-            modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MemeOrder", b =>
-                {
-                    b.HasOne("MARS.MediaStorage.Domain.Entities.MemeType", "Type")
-                        .WithMany()
-                        .HasForeignKey("MemeTypeId");
+                b.Property<bool>("Succeeded")
+                    .HasColumnType("boolean");
 
-                    b.Navigation("Type");
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("MARS.MediaStorage.Models.MediaInfo", b =>
-                {
-                    b.OwnsOne("MARS.MediaStorage.Models.MediaFileInfo", "FileInfo", b1 =>
-                        {
-                            b1.Property<Guid>("MediaInfoId")
-                                .HasColumnType("uuid");
+                b.HasIndex("DeliveredAtUtc");
 
-                            b1.Property<string>("Extension")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("FileInfo_Extension");
+                b.HasIndex("OccurredAtUtc");
 
-                            b1.Property<string>("FileName")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("FileInfo_FileName");
+                b.ToTable("MemeTranscodeConversions", "mediastorage");
+            });
 
-                            b1.Property<string>("FilePath")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("FileInfo_LocalFilePath");
+        modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MemeType", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
 
-                            b1.Property<bool>("IsFileNotConvertable")
-                                .HasColumnType("boolean")
-                                .HasColumnName("FileInfo_IsFileNotConvertable");
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                            b1.Property<bool>("IsLocalFile")
-                                .HasColumnType("boolean")
-                                .HasColumnName("FileInfo_IsLocal");
+                b.Property<string>("FolderPath")
+                    .IsRequired()
+                    .HasMaxLength(2147483647)
+                    .HasColumnType("text");
 
-                            b1.Property<string>("Type")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("FileInfo_Type");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                            b1.HasKey("MediaInfoId");
+                b.HasKey("Id");
 
-                            b1.ToTable("Alerts", "mediastorage");
+                b.ToTable("RandomMemeType", "mediastorage");
 
-                            b1.WithOwner()
-                                .HasForeignKey("MediaInfoId");
-                        });
+                b.HasData(
+                    new
+                    {
+                        Id = 3,
+                        FolderPath = "Alerts/zvik",
+                        Name = "Random Sound"
+                    },
+                    new
+                    {
+                        Id = 2,
+                        FolderPath = "Alerts/random_meme",
+                        Name = "Random Meme"
+                    });
+            });
 
-                    b.OwnsOne("MARS.MediaStorage.Models.MediaMetaInfo", "MetaInfo", b1 =>
-                        {
-                            b1.Property<Guid>("MediaInfoId")
-                                .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.MediaStorage.Models.MediaInfo", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                            b1.Property<string>("DisplayName")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("MetaInfo_DisplayName");
+                b.HasKey("Id");
 
-                            b1.Property<int>("Duration")
-                                .HasColumnType("integer")
-                                .HasColumnName("MetaInfo_Duration");
+                b.ToTable("Alerts", "mediastorage");
+            });
 
-                            b1.Property<bool>("IsEnabled")
-                                .HasColumnType("boolean");
+        modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.MemeOrder", b =>
+            {
+                b.HasOne("MARS.MediaStorage.Domain.Entities.MemeType", "Type")
+                    .WithMany()
+                    .HasForeignKey("MemeTypeId");
 
-                            b1.Property<bool>("IsFreezeRequired")
-                                .HasColumnType("boolean");
+                b.Navigation("Type");
+            });
 
-                            b1.Property<bool>("IsLooped")
-                                .HasColumnType("boolean")
-                                .HasColumnName("MetaInfo_IsLooped");
+        modelBuilder.Entity("MARS.MediaStorage.Models.MediaInfo", b =>
+            {
+                b.OwnsOne("MARS.MediaStorage.Models.MediaFileInfo", "FileInfo", b1 =>
+                    {
+                        b1.Property<Guid>("MediaInfoId")
+                            .HasColumnType("uuid");
 
-                            b1.Property<int>("Priority")
-                                .HasColumnType("integer")
-                                .HasColumnName("MetaInfo_Priority");
+                        b1.Property<string>("Extension")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("FileInfo_Extension");
 
-                            b1.Property<Guid?>("TwitchGuid")
-                                .HasColumnType("uuid");
+                        b1.Property<string>("FileName")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("FileInfo_FileName");
 
-                            b1.Property<int>("TwitchPointsCost")
-                                .HasColumnType("integer")
-                                .HasColumnName("MetaInfo_TwitchPointsCost");
+                        b1.Property<string>("FilePath")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("FileInfo_LocalFilePath");
 
-                            b1.Property<bool>("Vip")
-                                .HasColumnType("boolean")
-                                .HasColumnName("MetaInfo_VIP");
+                        b1.Property<bool>("IsFileNotConvertable")
+                            .HasColumnType("boolean")
+                            .HasColumnName("FileInfo_IsFileNotConvertable");
 
-                            b1.Property<int>("Volume")
-                                .HasColumnType("integer");
+                        b1.Property<bool>("IsLocalFile")
+                            .HasColumnType("boolean")
+                            .HasColumnName("FileInfo_IsLocal");
 
-                            b1.HasKey("MediaInfoId");
+                        b1.Property<string>("Type")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("FileInfo_Type");
 
-                            b1.ToTable("Alerts", "mediastorage");
+                        b1.HasKey("MediaInfoId");
 
-                            b1.WithOwner()
-                                .HasForeignKey("MediaInfoId");
-                        });
+                        b1.ToTable("Alerts", "mediastorage");
 
-                    b.OwnsOne("MARS.MediaStorage.Models.MediaPositionInfo", "PositionInfo", b1 =>
-                        {
-                            b1.Property<Guid>("MediaInfoId")
-                                .HasColumnType("uuid");
+                        b1.WithOwner()
+                            .HasForeignKey("MediaInfoId");
+                    });
 
-                            b1.Property<int>("Height")
-                                .HasColumnType("integer")
-                                .HasColumnName("PositionInfo_Height");
+                b.OwnsOne("MARS.MediaStorage.Models.MediaMetaInfo", "MetaInfo", b1 =>
+                    {
+                        b1.Property<Guid>("MediaInfoId")
+                            .HasColumnType("uuid");
 
-                            b1.Property<bool>("IsHorizontalCenter")
-                                .HasColumnType("boolean")
-                                .HasColumnName("PositionInfo_IsHorizontalCenter");
+                        b1.Property<string>("DisplayName")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("MetaInfo_DisplayName");
 
-                            b1.Property<bool>("IsProportion")
-                                .HasColumnType("boolean")
-                                .HasColumnName("PositionInfo_IsProportion");
+                        b1.Property<int>("Duration")
+                            .HasColumnType("integer")
+                            .HasColumnName("MetaInfo_Duration");
 
-                            b1.Property<bool>("IsResizeRequires")
-                                .HasColumnType("boolean")
-                                .HasColumnName("PositionInfo_IsResizeRequires");
+                        b1.Property<bool>("IsEnabled")
+                            .HasColumnType("boolean");
 
-                            b1.Property<bool>("IsRotated")
-                                .HasColumnType("boolean")
-                                .HasColumnName("PositionInfo_IsRotated");
+                        b1.Property<bool>("IsFreezeRequired")
+                            .HasColumnType("boolean");
 
-                            b1.Property<bool>("IsUseOriginalWidthAndHeight")
-                                .HasColumnType("boolean");
+                        b1.Property<bool>("IsLooped")
+                            .HasColumnType("boolean")
+                            .HasColumnName("MetaInfo_IsLooped");
 
-                            b1.Property<bool>("IsVerticallCenter")
-                                .HasColumnType("boolean")
-                                .HasColumnName("PositionInfo_IsVerticallCenter");
+                        b1.Property<int>("Priority")
+                            .HasColumnType("integer")
+                            .HasColumnName("MetaInfo_Priority");
 
-                            b1.Property<bool>("RandomCoordinates")
-                                .HasColumnType("boolean")
-                                .HasColumnName("PositionInfo_RandomCoordinates");
+                        b1.Property<Guid?>("TwitchGuid")
+                            .HasColumnType("uuid");
 
-                            b1.Property<int>("Rotation")
-                                .HasColumnType("integer")
-                                .HasColumnName("PositionInfo_Rotation");
+                        b1.Property<int>("TwitchPointsCost")
+                            .HasColumnType("integer")
+                            .HasColumnName("MetaInfo_TwitchPointsCost");
 
-                            b1.Property<int>("Width")
-                                .HasColumnType("integer")
-                                .HasColumnName("PositionInfo_Width");
+                        b1.Property<bool>("Vip")
+                            .HasColumnType("boolean")
+                            .HasColumnName("MetaInfo_VIP");
 
-                            b1.Property<int>("XCoordinate")
-                                .HasColumnType("integer")
-                                .HasColumnName("PositionInfo_XCoordinate");
+                        b1.Property<int>("Volume")
+                            .HasColumnType("integer");
 
-                            b1.Property<int>("YCoordinate")
-                                .HasColumnType("integer")
-                                .HasColumnName("PositionInfo_YCoordinate");
+                        b1.HasKey("MediaInfoId");
 
-                            b1.HasKey("MediaInfoId");
+                        b1.ToTable("Alerts", "mediastorage");
 
-                            b1.ToTable("Alerts", "mediastorage");
+                        b1.WithOwner()
+                            .HasForeignKey("MediaInfoId");
+                    });
 
-                            b1.WithOwner()
-                                .HasForeignKey("MediaInfoId");
-                        });
+                b.OwnsOne("MARS.MediaStorage.Models.MediaPositionInfo", "PositionInfo", b1 =>
+                    {
+                        b1.Property<Guid>("MediaInfoId")
+                            .HasColumnType("uuid");
 
-                    b.OwnsOne("MARS.MediaStorage.Models.MediaStylesInfo", "StylesInfo", b1 =>
-                        {
-                            b1.Property<Guid>("MediaInfoId")
-                                .HasColumnType("uuid");
+                        b1.Property<int>("Height")
+                            .HasColumnType("integer")
+                            .HasColumnName("PositionInfo_Height");
 
-                            b1.Property<bool>("IsBorder")
-                                .HasColumnType("boolean")
-                                .HasColumnName("StylesInfo_IsBorder");
+                        b1.Property<bool>("IsHorizontalCenter")
+                            .HasColumnType("boolean")
+                            .HasColumnName("PositionInfo_IsHorizontalCenter");
 
-                            b1.Property<bool>("IsShowLetterbox")
-                                .HasColumnType("boolean")
-                                .HasColumnName("StylesInfo_IsShowLetterbox");
+                        b1.Property<bool>("IsProportion")
+                            .HasColumnType("boolean")
+                            .HasColumnName("PositionInfo_IsProportion");
 
-                            b1.HasKey("MediaInfoId");
+                        b1.Property<bool>("IsResizeRequires")
+                            .HasColumnType("boolean")
+                            .HasColumnName("PositionInfo_IsResizeRequires");
 
-                            b1.ToTable("Alerts", "mediastorage");
+                        b1.Property<bool>("IsRotated")
+                            .HasColumnType("boolean")
+                            .HasColumnName("PositionInfo_IsRotated");
 
-                            b1.WithOwner()
-                                .HasForeignKey("MediaInfoId");
-                        });
+                        b1.Property<bool>("IsUseOriginalWidthAndHeight")
+                            .HasColumnType("boolean");
 
-                    b.OwnsOne("MARS.MediaStorage.Models.MediaTextInfo", "TextInfo", b1 =>
-                        {
-                            b1.Property<Guid>("MediaInfoId")
-                                .HasColumnType("uuid");
+                        b1.Property<bool>("IsVerticallCenter")
+                            .HasColumnType("boolean")
+                            .HasColumnName("PositionInfo_IsVerticallCenter");
 
-                            b1.Property<char?>("KeyWordSybmolDelimiter")
-                                .HasColumnType("character(1)");
+                        b1.Property<bool>("RandomCoordinates")
+                            .HasColumnType("boolean")
+                            .HasColumnName("PositionInfo_RandomCoordinates");
 
-                            b1.Property<string>("KeyWordsColor")
-                                .HasColumnType("text")
-                                .HasColumnName("TextInfo_KeyWordsColor");
+                        b1.Property<int>("Rotation")
+                            .HasColumnType("integer")
+                            .HasColumnName("PositionInfo_Rotation");
 
-                            b1.Property<string>("Text")
-                                .HasColumnType("text")
-                                .HasColumnName("TextInfo_Text");
+                        b1.Property<int>("Width")
+                            .HasColumnType("integer")
+                            .HasColumnName("PositionInfo_Width");
 
-                            b1.Property<string>("TextColor")
-                                .HasColumnType("text")
-                                .HasColumnName("TextInfo_TextColor");
+                        b1.Property<int>("XCoordinate")
+                            .HasColumnType("integer")
+                            .HasColumnName("PositionInfo_XCoordinate");
 
-                            b1.Property<string>("TriggerWord")
-                                .HasColumnType("text")
-                                .HasColumnName("TextInfo_TriggerWord");
+                        b1.Property<int>("YCoordinate")
+                            .HasColumnType("integer")
+                            .HasColumnName("PositionInfo_YCoordinate");
 
-                            b1.HasKey("MediaInfoId");
+                        b1.HasKey("MediaInfoId");
 
-                            b1.ToTable("Alerts", "mediastorage");
+                        b1.ToTable("Alerts", "mediastorage");
 
-                            b1.WithOwner()
-                                .HasForeignKey("MediaInfoId");
-                        });
+                        b1.WithOwner()
+                            .HasForeignKey("MediaInfoId");
+                    });
 
-                    b.Navigation("FileInfo")
-                        .IsRequired();
+                b.OwnsOne("MARS.MediaStorage.Models.MediaStylesInfo", "StylesInfo", b1 =>
+                    {
+                        b1.Property<Guid>("MediaInfoId")
+                            .HasColumnType("uuid");
 
-                    b.Navigation("MetaInfo")
-                        .IsRequired();
+                        b1.Property<bool>("IsBorder")
+                            .HasColumnType("boolean")
+                            .HasColumnName("StylesInfo_IsBorder");
 
-                    b.Navigation("PositionInfo")
-                        .IsRequired();
+                        b1.Property<bool>("IsShowLetterbox")
+                            .HasColumnType("boolean")
+                            .HasColumnName("StylesInfo_IsShowLetterbox");
 
-                    b.Navigation("StylesInfo")
-                        .IsRequired();
+                        b1.HasKey("MediaInfoId");
 
-                    b.Navigation("TextInfo")
-                        .IsRequired();
-                });
+                        b1.ToTable("Alerts", "mediastorage");
+
+                        b1.WithOwner()
+                            .HasForeignKey("MediaInfoId");
+                    });
+
+                b.OwnsOne("MARS.MediaStorage.Models.MediaTextInfo", "TextInfo", b1 =>
+                    {
+                        b1.Property<Guid>("MediaInfoId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<char?>("KeyWordSybmolDelimiter")
+                            .HasColumnType("character(1)");
+
+                        b1.Property<string>("KeyWordsColor")
+                            .HasColumnType("text")
+                            .HasColumnName("TextInfo_KeyWordsColor");
+
+                        b1.Property<string>("Text")
+                            .HasColumnType("text")
+                            .HasColumnName("TextInfo_Text");
+
+                        b1.Property<string>("TextColor")
+                            .HasColumnType("text")
+                            .HasColumnName("TextInfo_TextColor");
+
+                        b1.Property<string>("TriggerWord")
+                            .HasColumnType("text")
+                            .HasColumnName("TextInfo_TriggerWord");
+
+                        b1.HasKey("MediaInfoId");
+
+                        b1.ToTable("Alerts", "mediastorage");
+
+                        b1.WithOwner()
+                            .HasForeignKey("MediaInfoId");
+                    });
+
+                b.Navigation("FileInfo")
+                    .IsRequired();
+
+                b.Navigation("MetaInfo")
+                    .IsRequired();
+
+                b.Navigation("PositionInfo")
+                    .IsRequired();
+
+                b.Navigation("StylesInfo")
+                    .IsRequired();
+
+                b.Navigation("TextInfo")
+                    .IsRequired();
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

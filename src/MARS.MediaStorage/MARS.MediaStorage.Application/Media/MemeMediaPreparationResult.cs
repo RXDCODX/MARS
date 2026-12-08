@@ -1,6 +1,4 @@
-using MARS.MediaStorage.Application.Extensions;
 using MARS.MediaStorage.Models;
-using Microsoft.AspNetCore.Hosting;
 
 namespace MARS.MediaStorage.Application.Media;
 
@@ -9,12 +7,14 @@ namespace MARS.MediaStorage.Application.Media;
 /// </summary>
 public sealed record MemeMediaPreparationResult(
     MediaInfo? Media,
-    bool WasTranscoded,
+    TranscodeOutcome? Transcode,
     bool FileExists
 )
 {
-    public static MemeMediaPreparationResult Ready(MediaInfo media, bool wasTranscoded) =>
-        new(media, wasTranscoded, true);
+    public bool WasTranscoded => Transcode?.WasTranscoded == true;
 
-    public static MemeMediaPreparationResult Missing() => new(null, false, false);
+    public static MemeMediaPreparationResult Ready(MediaInfo media, TranscodeOutcome? transcode) =>
+        new(media, transcode, true);
+
+    public static MemeMediaPreparationResult Missing() => new(null, null, false);
 }

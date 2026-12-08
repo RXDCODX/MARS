@@ -1,23 +1,20 @@
-using System.Text;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
+using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Models;
-using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
-using MARS.Shared.Contracts.Telegram;
-using Microsoft.Extensions.Options;
 
 namespace MARS.MediaStorage.Infrastructure.Media;
 
 /// <summary>
-/// Выдаёт следующий звук очереди, подготавливает его для overlay и сообщает
-/// администраторам о перекодировании, как это делала старая Twitch-награда.
+/// Выдаёт следующий звук очереди и подготавливает его для overlay. Перекод при
+/// показе фиксируется в журнале дайджеста, а не уходит отдельным сообщением:
+/// иначе стрим с несовместимым файлом снова заваливал бы Telegram.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class RandomMemePlaybackService(
     IRandomMemeService memeService,
     MemeMediaPreparationService preparationService,
-    ITelegramAdminMessenger? messenger,
-    IOptions<TelegramConfig> telegramConfig,
+    IMemeTranscodeDigestRepository digestRepository,
     ILogger<RandomMemePlaybackService> logger
 ) : IRandomMemePlaybackService
 {
@@ -42,15 +39,9 @@ public sealed class RandomMemePlaybackService(
             ? normalizedFile
             : MediaPath.Combine(normalizedFolder, normalizedFile);
 
-        var transcodeReports = new List<string>();
         var prepared = await preparationService.PrepareAsync(
             sourcePath,
             displayName,
-            report =>
-            {
-                transcodeReports.Add(report);
-                return Task.CompletedTask;
-            },
             cancellationToken
         );
 
@@ -64,70 +55,49 @@ public sealed class RandomMemePlaybackService(
             return null;
         }
 
-        if (transcodeReports.Count > 0)
+        if (prepared.Transcode is { WasTranscoded: true } outcome)
         {
-            await SendTranscodeNotificationAsync(
-                BuildSingleFileSummary(sourcePath, transcodeReports),
-                cancellationToken
-            );
+            await RecordConversionAsync(memeOrder, outcome, cancellationToken);
         }
 
         return prepared.Media;
     }
 
-    private static string BuildSingleFileSummary(
-        string sourcePath,
-        IReadOnlyList<string> transcodeReports
-    )
-    {
-        var result = new StringBuilder();
-        result.AppendLine("Обработка файлов завершена");
-        result.AppendLine("Всего файлов: 1");
-        result.AppendLine($"Требовали конвертацию: {transcodeReports.Count}");
-        result.AppendLine("Полный список:");
-        result.AppendLine($"1. {sourcePath}");
-
-        foreach (var report in transcodeReports)
-        {
-            result.AppendLine();
-            result.AppendLine(report);
-        }
-
-        return result.ToString().TrimEnd();
-    }
-
-    private async Task SendTranscodeNotificationAsync(
-        string message,
+    private async Task RecordConversionAsync(
+        MemeOrder memeOrder,
+        TranscodeOutcome outcome,
         CancellationToken cancellationToken
     )
     {
-        var adminIds = telegramConfig.Value.AdminIds ?? [];
-        if (messenger is null || adminIds.Length == 0)
+        try
         {
-            return;
+            await digestRepository.AddAsync(
+                new MemeTranscodeConversion
+                {
+                    FilePath = memeOrder.FilePath,
+                    Origin = MemeTranscodeOrigin.Playback,
+                    Succeeded = outcome.Error is null,
+                    ReplacedOriginal = outcome.ReplacedOriginal,
+                    Error = outcome.Error,
+                    SourceBitrateKbps = outcome.SourceProbe.BitrateKbps,
+                    OutputBitrateKbps = outcome.OutputBitrateKbps,
+                    OutputSizeBytes = outcome.OutputSizeBytes,
+                    OccurredAtUtc = DateTimeOffset.UtcNow,
+                },
+                cancellationToken
+            );
         }
-
-        foreach (var adminId in adminIds)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            foreach (var part in MemeMediaTranscodePolicy.SplitForTelegram(message))
-            {
-                try
-                {
-                    await messenger.SendAsync(adminId, part, cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning(
-                        exception,
-                        "Не удалось отправить уведомление о подготовке медиа администратору {AdminId}",
-                        adminId
-                    );
-                }
-            }
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось записать событие перекодирования при показе {FilePath}",
+                memeOrder.FilePath
+            );
         }
     }
 }
