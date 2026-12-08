@@ -5,6 +5,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
@@ -40,16 +41,39 @@ public class TelegramRandomMemService(
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly IMemoryMediaUploader _uploader = uploader;
     private readonly FrozenSet<long> _allowedIds = config.Value.RandomMemChannelIds.ToFrozenSet();
+    private readonly object _clientSync = new();
+    private CancellationToken _stoppingToken = CancellationToken.None;
     private IWTelegramChannelClient? _client;
     public bool IsEnabled { get; private set; } = true;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        lifetime.ApplicationStarted.Register(() => _ = InitializeAsync(stoppingToken));
+        _stoppingToken = stoppingToken;
+        clientProvider.StateChanged += OnConnectionStateChanged;
+        lifetime.ApplicationStarted.Register(() => _ = ConnectAsync(stoppingToken));
         return Task.CompletedTask;
     }
 
-    private async Task InitializeAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Клиент заменился или пропал: подписываемся на новый, старый отпускаем.
+    /// Своего цикла повторов у службы нет — им владеет подключение.
+    /// </summary>
+    private void OnConnectionStateChanged(
+        TelegramConnectionState state,
+        IWTelegramChannelClient? client
+    )
+    {
+        if (state == TelegramConnectionState.Connected && client is not null)
+        {
+            Attach(client);
+        }
+        else
+        {
+            Detach();
+        }
+    }
+
+    private async Task ConnectAsync(CancellationToken cancellationToken)
     {
         if (_allowedIds.Count == 0)
         {
@@ -61,16 +85,52 @@ public class TelegramRandomMemService(
 
         try
         {
-            _client = await clientProvider.GetClientAsync(cancellationToken);
-            _client.OnUpdates += OnUpdatesAsync;
-            logger.LogInformation(
-                "TelegramRandomMem: мониторинг {Count} каналов",
-                _allowedIds.Count
-            );
+            var client = await clientProvider.GetClientAsync(cancellationToken);
+            Attach(client);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             logger.LogError(ex, "TelegramRandomMem: не удалось инициализировать клиент");
+        }
+    }
+
+    private void Attach(IWTelegramChannelClient client)
+    {
+        if (_allowedIds.Count == 0)
+        {
+            return;
+        }
+
+        lock (_clientSync)
+        {
+            if (ReferenceEquals(_client, client))
+            {
+                return;
+            }
+
+            if (_client is not null)
+            {
+                _client.OnUpdates -= OnUpdatesAsync;
+            }
+
+            _client = client;
+            client.OnUpdates += OnUpdatesAsync;
+        }
+
+        logger.LogInformation("TelegramRandomMem: мониторинг {Count} каналов", _allowedIds.Count);
+    }
+
+    private void Detach()
+    {
+        lock (_clientSync)
+        {
+            if (_client is not null)
+            {
+                _client.OnUpdates -= OnUpdatesAsync;
+            }
+
+            _client = null;
         }
     }
 
@@ -287,10 +347,8 @@ public class TelegramRandomMemService(
 
     public override void Dispose()
     {
-        if (_client is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
+        clientProvider.StateChanged -= OnConnectionStateChanged;
+        Detach();
         base.Dispose();
     }
 

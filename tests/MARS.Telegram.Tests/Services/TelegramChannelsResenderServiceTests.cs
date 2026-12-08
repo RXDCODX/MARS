@@ -1,4 +1,5 @@
 using System.Reflection;
+using MARS.Telegram.Application.Models;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using MARS.Telegram.Infrastructure.MTProto.Services;
@@ -54,6 +55,10 @@ public class TelegramChannelsResenderServiceTests
             () => _client.UpdateHandlers.Count > 0,
             "подписка на обновления Telegram не появилась"
         );
+        await WaitUntilAsync(
+            () => StateExistsAsync().GetAwaiter().GetResult(),
+            "состояние канала не создано"
+        );
 
         await using var context = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
@@ -76,7 +81,7 @@ public class TelegramChannelsResenderServiceTests
     {
         await SaveStateAsync();
         var service = Create();
-        _client.History = History(ForwardedPhotoMessage(messageId: 10));
+        _client.History = History();
         await InitializeAsync(service);
         Reset();
 
@@ -131,10 +136,11 @@ public class TelegramChannelsResenderServiceTests
         var service = Create();
         var first = GroupedPhotoMessage(messageId: 20, groupedId: 7);
         var second = GroupedPhotoMessage(messageId: 21, groupedId: 7);
-        _client.History = History(first, second);
+        _client.History = History();
         await InitializeAsync(service);
         Reset();
 
+        _client.History = History(first, second);
         await _client.RaiseUpdatesAsync(UpdateWith(first));
 
         var album = Assert.Single(_client.Albums);
@@ -335,10 +341,11 @@ public class TelegramChannelsResenderServiceTests
                 },
             },
         };
-        _client.History = History(photo, document);
+        _client.History = History();
         await InitializeAsync(service);
         Reset();
 
+        _client.History = History(photo, document);
         await _client.RaiseUpdatesAsync(UpdateWith(photo));
 
         var album = Assert.Single(_client.Albums);
@@ -451,7 +458,7 @@ public class TelegramChannelsResenderServiceTests
         InvokeAsync(service, "ExecuteAsync", [TestContext.Current.CancellationToken]);
 
     private Task InitializeAsync(TelegramChannelsResenderService service) =>
-        InvokeAsync(service, "InitializeAsync", [TestContext.Current.CancellationToken]);
+        InvokeAsync(service, "ConnectAsync", [TestContext.Current.CancellationToken]);
 
     private static TL.Message ForwardedPhotoMessage(int messageId) =>
         new()
@@ -496,6 +503,19 @@ public class TelegramChannelsResenderServiceTests
 
     private static Updates UpdateWith(TL.Message message) =>
         new() { updates = [new UpdateNewChannelMessage { message = message }] };
+
+    private async Task<bool> StateExistsAsync()
+    {
+        await using var context = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+
+        return await context.ChannelProcessingStates.FindAsync(
+            [MonitoredChannelId],
+            TestContext.Current.CancellationToken
+        )
+            is not null;
+    }
 
     private async Task SaveStateAsync()
     {
@@ -667,12 +687,22 @@ public class TelegramChannelsResenderServiceTests
         public Task<string> DownloadFileAsync(Photo photo, Stream output, PhotoSize size) =>
             Task.FromResult("jpeg");
 
+        public Task Updates_GetState() => Task.CompletedTask;
+
         public void Dispose() { }
     }
 
     private sealed class StubClientProvider(IWTelegramChannelClient client)
         : IWTelegramChannelClientProvider
     {
+        public event Action<TelegramConnectionState, IWTelegramChannelClient?>? StateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public TelegramConnectionState State => TelegramConnectionState.Connected;
+
         public Task<IWTelegramChannelClient> GetClientAsync(
             CancellationToken cancellationToken = default
         ) => Task.FromResult(client);
