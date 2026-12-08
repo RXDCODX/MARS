@@ -58,6 +58,32 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
+    # Что делать, спрашивается только когда не задан ни -Check, ни -Run: скрипт
+    # зовут из CI, из конвейера и из IDE, и диалог ждал бы там клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Check") -and
+        -not $PSBoundParameters.ContainsKey("Run") -and
+        (Test-MarsInteractive)) {
+        $goal = Read-MarsChoice `
+            -Prompt "Что сделать" `
+            -Option @("Пересобрать профиль MARS.Local", "Запустить сервис на хосте") `
+            -Default "Пересобрать профиль MARS.Local"
+
+        if ($goal -eq "Запустить сервис на хосте") {
+            # Список — из switch ($Run) ниже: имя, забытое здесь, выпало бы
+            # и из меню, и это было бы молчаливо.
+            $Run = Read-MarsChoice `
+                -Prompt "Сервис" `
+                -Option @(
+                    "MARS.Admin.Api",
+                    "MARS.Alerts.Api",
+                    "MARS.MediaStorage.Host",
+                    "MARS.Telegram.Host",
+                    "MARS.WaifuGacha.Host",
+                    "MARS.TwitchCore"
+                )
+        }
+    }
+
     $python = Get-MarsPythonCommand
     $arguments = @("scripts/local_launch.py", "--root", ".")
 

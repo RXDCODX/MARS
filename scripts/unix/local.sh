@@ -59,6 +59,21 @@ done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 
+# Что делать, спрашивается только когда не задан ни --check, ни --run: скрипт
+# зовут из CI, из конвейера и из IDE, и диалог ждал бы там клавиши вечно.
+if [ "$check" = "no" ] && [ -z "$service" ] && [ "${#service_args[@]}" -eq 0 ] && mars_is_interactive; then
+    goal="$(mars_read_choice "Что сделать" "профиль" no \
+        "Пересобрать профиль MARS.Local" "Запустить сервис на хосте")"
+
+    if [ "$goal" = "Запустить сервис на хосте" ]; then
+        # Список — из case "$service" ниже: имя, забытое здесь, выпало бы
+        # и из меню, и это было бы молчаливо.
+        service="$(mars_read_choice "Сервис" "" no \
+            MARS.Admin.Api MARS.Alerts.Api MARS.MediaStorage.Host \
+            MARS.Telegram.Host MARS.WaifuGacha.Host MARS.TwitchCore)"
+    fi
+fi
+
 python="$(python_cmd)"
 
 arguments=(scripts/local_launch.py --root .)

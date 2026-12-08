@@ -46,6 +46,11 @@ frontend="no"
 parallel=1
 max_class_violation_files=20
 skip_format="no"
+bare="no"
+
+if [ "$#" -eq 0 ]; then
+    bare="yes"
+fi
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -67,6 +72,28 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Прогон спрашивается только при пустом вызове: скрипт зовут из CI, из
+# конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+if [ "$bare" = "yes" ] && mars_is_interactive; then
+    scope="$(mars_read_choice "Прогон гейта" "Полный гейт (все проекты)" no \
+        "Полный гейт (все проекты)" "Один тестовый проект")"
+
+    if [ "$scope" = "Один тестовый проект" ]; then
+        project_options=()
+
+        for name in $(test_projects); do
+            project_options+=("$name")
+        done
+
+        selected="$(mars_read_choice "Тестовый проект" "" yes "${project_options[@]}")"
+        projects="--project $selected"
+    fi
+
+    if mars_confirm "Добавить проверку фронтенда?" no ""; then
+        frontend="yes"
+    fi
+fi
 
 need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
 need_cmd git "Нужен git: гейт сверяет ветку и состояние дерева."

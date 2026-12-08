@@ -18,10 +18,12 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$MARS_SCRIPT_DIR/common.sh"
 
 output=""
+output_set="no"
 while [ $# -gt 0 ]; do
     case "$1" in
         --output)
             output="$2"
+            output_set="yes"
             shift 2
             ;;
         --help)
@@ -34,6 +36,12 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
+
+# Каталог спрашивается только когда не задан явно: скрипт зовут из CI, из
+# конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+if [ "$output_set" = "no" ] && mars_is_interactive; then
+    output="$(mars_read_text "Каталог для снимков (Enter — src/MARS.ClientUi/api)" "" "")"
+fi
 
 if [ -z "$output" ]; then
     output="$MARS_ROOT/src/MARS.ClientUi/api"
