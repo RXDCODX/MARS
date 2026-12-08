@@ -235,6 +235,22 @@ public sealed class TelegramClientConnection
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
+        try
+        {
+            await RunLoopAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Штатная остановка: StopAsync сам освобождает клиента и ожидания.
+        }
+        catch (Exception exception)
+        {
+            FailLoop(exception);
+        }
+    }
+
+    private async Task RunLoopAsync(CancellationToken cancellationToken)
+    {
         while (!cancellationToken.IsCancellationRequested)
         {
             IWTelegramChannelClient? client;
@@ -346,6 +362,38 @@ public sealed class TelegramClientConnection
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Завершает цикл после необработанной ошибки. Без этого задача умирала
+    /// молча: состояние оставалось <see cref="TelegramConnectionState.Connected"/>,
+    /// а <see cref="WaitForClientAsync"/> ждал вечно.
+    /// </summary>
+    private void FailLoop(Exception exception)
+    {
+        DisposeCurrent(TelegramConnectionState.Disconnected);
+
+        _logger.LogError(
+            exception,
+            "Цикл подключения к Telegram остановлен необработанной ошибкой: {Message}",
+            exception.Message
+        );
+
+        CompleteReconnect(TakeReconnect(), exception);
+
+        TaskCompletionSource signal;
+        lock (_sync)
+        {
+            signal = _connected;
+        }
+
+        signal.TrySetException(
+            new InvalidOperationException(
+                "Цикл подключения к Telegram остановлен после необработанной ошибки. "
+                    + "Подключение не восстановится без перезапуска службы.",
+                exception
+            )
+        );
     }
 
     private void HandleLoginFailure(Exception exception, TaskCompletionSource? request)

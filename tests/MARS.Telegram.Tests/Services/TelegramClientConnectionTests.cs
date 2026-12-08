@@ -231,6 +231,56 @@ public class TelegramClientConnectionTests
         }
     }
 
+    /// <summary>
+    /// Необработанная ошибка внутри цикла (здесь — падение классификатора)
+    /// раньше убивала фоновую задачу: состояние оставалось Connected, а
+    /// <see cref="TelegramClientConnection.WaitForClientAsync"/> висел вечно.
+    /// Теперь клиент освобождается, состояние переходит в Disconnected, а
+    /// ожидающие получают исключение вместо бесконечного ожидания.
+    /// </summary>
+    [Fact]
+    public async Task Необработанная_Ошибка_Цикла_Не_Оставляет_Ожидающих_Навсегда()
+    {
+        var client = new StubChannelClient();
+        var connection = Create(
+            async _ => await Task.FromResult<IWTelegramChannelClient>(client),
+            _ => throw new InvalidOperationException("сломанная классификация")
+        );
+        connection.Start();
+
+        try
+        {
+            using var connected = CancellationTokenSource.CreateLinkedTokenSource(
+                TestContext.Current.CancellationToken
+            );
+            connected.CancelAfter(TimeSpan.FromSeconds(15));
+            await connection.WaitForClientAsync(connected.Token);
+
+            connection.NotifyOperationFailed(new IOException("транспорт умер"));
+
+            await WaitUntilAsync(
+                () => client.Disposed,
+                "клиент не освобождён после падения цикла подключения"
+            );
+            Assert.Equal(TelegramConnectionState.Disconnected, connection.State);
+
+            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(
+                TestContext.Current.CancellationToken
+            );
+            waiting.CancelAfter(TimeSpan.FromSeconds(15));
+
+            var error = await Assert.ThrowsAnyAsync<Exception>(() =>
+                connection.WaitForClientAsync(waiting.Token)
+            );
+
+            Assert.IsNotType<OperationCanceledException>(error);
+        }
+        finally
+        {
+            await connection.StopAsync();
+        }
+    }
+
     [Fact]
     public async Task Остановка_Освобождает_Клиента()
     {
