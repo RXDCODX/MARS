@@ -101,7 +101,7 @@ if mars_is_interactive; then
     fi
 fi
 
-need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
+need_cmd dotnet "Нужен .NET SDK версии из global.json (11.0.x)."
 python="$(python_cmd)"
 
 gate_script=".github/scripts/coverage-gate.py"

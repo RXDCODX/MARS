@@ -126,7 +126,7 @@ if mars_is_interactive; then
     fi
 fi
 
-need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
+need_cmd dotnet "Нужен .NET SDK версии из global.json (11.0.x)."
 
 if [ -n "$requested" ]; then
     targets=""
@@ -177,7 +177,7 @@ run_project() {
     local exit=0
 
     if [ "$use_test_host" = "yes" ]; then
-        arguments=(exec "tests/$name/bin/$configuration/net10.0-windows/$name.dll")
+        arguments=(exec "tests/$name/bin/$configuration/net11.0-windows/$name.dll")
     else
         arguments=(test "tests/$name/$name.csproj" -c "$configuration" --no-build)
     fi
@@ -237,7 +237,7 @@ run_project_reported() {
     local exit=0
 
     if [ "$use_test_host" = "yes" ]; then
-        arguments=(exec "tests/$name/bin/$configuration/net10.0-windows/$name.dll")
+        arguments=(exec "tests/$name/bin/$configuration/net11.0-windows/$name.dll")
     else
         arguments=(test "tests/$name/$name.csproj" -c "$configuration" --no-build)
     fi

@@ -1,4 +1,4 @@
-# Образ для навигационных тестов клиента (Playwright + .NET SDK 10).
+# Образ для навигационных тестов клиента (Playwright + .NET SDK 11).
 #
 # Отдельный образ, а не шаг в ClientApp.Dockerfile: тесты гоняются в CI на
 # живом стенде, который поднимает сам раннер, и клиент к этому моменту уже
@@ -12,16 +12,16 @@
 # искать, — иначе Playwright скачает их повторно.
 FROM mcr.microsoft.com/playwright:v1.63.0-noble
 
-# SDK ставится apt'ом: в образе Playwright его нет, а тест-проект — обычный
-# .NET-проект и собирается он так же, как все остальные.
+# SDK ставится официальным скриптом, а не apt'ом: в фидах Ubuntu noble для
+# этого образа пакета `dotnet-sdk-11.0` нет (есть только 10.0), а тест-проект —
+# обычный .NET-проект и собирается так же, как все остальные.
 #
-# --no-install-recommends обязателен: без него тянется половина графического
-# стека, который тестам не нужен.
-RUN apt-get update \
-    && apt-get install --no-install-recommends -y \
-        dotnet-sdk-10.0 \
-        ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+# curl и ca-certificates в образе Playwright уже присутствуют, поэтому apt в
+# этом слое не нужен. `--no-path` + симлинк кладут SDK в /usr/share/dotnet.
+RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
+    && bash /tmp/dotnet-install.sh --channel 11.0 --install-dir /usr/share/dotnet --no-path \
+    && ln -sf /usr/share/dotnet/dotnet /usr/bin/dotnet \
+    && rm /tmp/dotnet-install.sh
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
@@ -66,4 +66,4 @@ RUN dotnet build tests/MARS.ClientUi.Tests/MARS.ClientUi.Tests.csproj \
 
 # Адрес стенда приходит переменной окружения, а порт внутри образа не
 # подставляется: CI запускает контейнер с --network host.
-ENTRYPOINT ["dotnet", "tests/MARS.ClientUi.Tests/bin/Release/net10.0-windows/MARS.ClientUi.Tests.dll"]
+ENTRYPOINT ["dotnet", "tests/MARS.ClientUi.Tests/bin/Release/net11.0-windows/MARS.ClientUi.Tests.dll"]
