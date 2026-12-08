@@ -115,11 +115,33 @@ try {
         return
     }
 
+    # Не заданные явно параметры спрашиваются только при живом терминале:
+    # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
     if ($branch -in @("main", "master")) {
         throw (
             "Мы на '$branch'. Работа идёт в отдельной ветке: создайте её до первой правки" +
             " (git switch -c feat/короткое-имя) и повторите."
         )
+    }
+
+    if (-not $PSBoundParameters.ContainsKey("Base") -and (Test-MarsInteractive)) {
+        $baseOptions = @("main")
+
+        foreach ($item in @(& git branch --format='%(refname:short)')) {
+            if ([string]::IsNullOrWhiteSpace($item) -or $item -eq $branch) {
+                continue
+            }
+
+            if ($baseOptions -notcontains $item) {
+                $baseOptions += $item
+            }
+        }
+
+        $Base = Read-MarsChoice -Prompt "Ветка назначения" -Option $baseOptions -Default "main"
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Title) -and (Test-MarsInteractive)) {
+        $Title = Read-MarsText -Prompt "Заголовок PR" -Default ""
     }
 
     if ([string]::IsNullOrWhiteSpace($Title)) {

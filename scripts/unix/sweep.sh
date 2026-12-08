@@ -40,10 +40,11 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 terms=""
 path="."
 case_sensitive="no"
+terms_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --term) terms="$terms|$2"; shift 2 ;;
+        --term) terms="$terms|$2"; terms_set="yes"; shift 2 ;;
         --path) path="$2"; shift 2 ;;
         --case-sensitive) case_sensitive="yes"; shift ;;
         --help) mars_help "$0"; exit 0 ;;
@@ -51,9 +52,25 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ -n "$terms" ] || fail "Нужен --term: что искать. Например --term SEQ_ADMIN_PASSWORD."
-
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Term спрашивается только при живом терминале и только если --term не задан:
+# аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
+if [ "$terms_set" = "no" ] && mars_is_interactive; then
+    answer="$(mars_read_text "Что искать (имя, переменная, порт)" "" "")"
+
+    if [ -n "$answer" ]; then
+        # Запятые и пробелы делят ввод так же, как CLI --term a,b.
+        set -f
+        for term in $(printf '%s' "$answer" | tr ',' ' '); do
+            [ -n "$term" ] || continue
+            terms="$terms|$term"
+        done
+        set +f
+    fi
+fi
+
+[ -n "$terms" ] || fail "Нужен --term: что искать. Например --term SEQ_ADMIN_PASSWORD."
 
 patterns=(
     '*.cs' '*.json' '*.yml' '*.yaml' '*.md' '*.props' '*.csproj'

@@ -43,10 +43,11 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 action="artifacts"
 remove="no"
 node_modules="no"
+action_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --action) action="$2"; shift 2 ;;
+        --action) action="$2"; action_set="yes"; shift 2 ;;
         --remove) remove="yes"; shift ;;
         --node-modules) node_modules="yes"; shift ;;
         --help) mars_help "$0"; exit 0 ;;
@@ -55,6 +56,21 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Не заданные явно параметры спрашиваются только при живом терминале:
+# аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
+if [ "$action_set" = "no" ] && mars_is_interactive; then
+    action="$(mars_read_choice "Что убрать" "artifacts" "no" artifacts docker all)"
+fi
+
+# Удаление контейнеров необратимо: без явного «да» remove снимается, и скрипт
+# только показывает, что осталось после прогонов.
+if [ "$remove" = "yes" ] && mars_is_interactive &&
+    { [ "$action" = "docker" ] || [ "$action" = "all" ]; }; then
+    if ! mars_confirm "Удалить тестовые контейнеры?" "no" "Будут удалены только контейнеры с метками testcontainers."; then
+        remove="no"
+    fi
+fi
 
 # remove_dir удаляет каталог и печатает, что именно. Путь не вычисляется от
 # домашнего каталога: единственная цель — попасть внутрь репозитория, который
