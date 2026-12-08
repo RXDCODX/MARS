@@ -49,7 +49,6 @@ param(
     [ValidateSet("Add", "Remove", "Update", "Script", "List")]
     [string]$Action = "List",
 
-    [Parameter(Mandatory)]
     [string]$Project,
 
     # Имя миграции. Обязательно для Add, необязательно для Script (там это
@@ -62,8 +61,71 @@ Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot "common.ps1")
 
+function Get-MarsMigrationProject {
+    <#
+    .SYNOPSIS
+        Сервисы из src/, у которых есть design-time фабрика DbContext.
+    .DESCRIPTION
+        -Project принимает имя сервиса, а не технический слой: ниже скрипт сам
+        находит слой с фабрикой по префиксу. Поэтому берётся первый каталог под
+        src/, а не каталог самого .csproj: у разделённого сервиса слои лежат
+        вложенно (src/MARS.X/MARS.X.Infrastructure.Y).
+
+        Обход через Get-MarsSearchFile: он пропускает node_modules и bin/obj и не
+        разворачивает точки соединения, а Get-ChildItem -Recurse делает и то и
+        другое.
+    #>
+    $root = Join-Path $script:MarsRoot "src"
+    $prefix = $root.Length + 1
+
+    $projects = @(
+        Get-MarsSearchFile -Root $root -Include @("*DbContextFactory.cs") |
+            ForEach-Object { ($_.FullName.Substring($prefix) -split '[\\/]')[0] } |
+            Sort-Object -Unique
+    )
+
+    return $projects
+}
+
 Push-Location $script:MarsRoot
 try {
+    # Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно
+    # переданные параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение
+    # прежним — ни одного вопроса.
+    if (Test-MarsInteractive) {
+        if (-not $PSBoundParameters.ContainsKey("Action")) {
+            $Action = Read-MarsChoice `
+                -Prompt "Что сделать с миграциями?" `
+                -Option @("Add", "Remove", "Update", "Script", "List") `
+                -Default "List"
+        }
+
+        if ([string]::IsNullOrWhiteSpace($Project)) {
+            # Проект без фабрики всё равно не примется: список — ровно те, с кем
+            # dotnet ef не пойдёт в сеть и в базу.
+            $factoryProjects = @(Get-MarsMigrationProject)
+
+            if ($factoryProjects.Count -gt 0) {
+                # Единственный проект с фабрикой — очевидный выбор по умолчанию.
+                $defaultProject = if ($factoryProjects.Count -eq 1) { $factoryProjects[0] } else { "" }
+
+                $Project = Read-MarsChoice `
+                    -Prompt "Проект сервиса" `
+                    -Option $factoryProjects `
+                    -Default $defaultProject `
+                    -AllowCustom
+            }
+        }
+
+        if ([string]::IsNullOrWhiteSpace($Name) -and $Action -in @("Add", "Remove")) {
+            $Name = Read-MarsText -Prompt "Имя миграции"
+        }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Project)) {
+        throw "Нужен -Project: имя сервиса из src/, например MARS.TwitchCore."
+    }
+
     Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
 
     Write-Step "Миграции: $Action, проект $Project"
@@ -171,6 +233,18 @@ try {
 
     if ($Action -eq "Update") {
         Write-Note "Update применит миграции к базе из строки подключения сервиса. Требуется поднятый postgres."
+
+        # Изменение схемы живой базы: подтверждение спрашиваем только в диалоге.
+        # Неинтерактивный прогон, как и раньше, применяет миграции без вопроса.
+        if (
+            -not (Read-MarsConfirm `
+                -Prompt "Применить миграции к базе?" `
+                -Message "Схема БД сервиса будет изменена." `
+                -DefaultYes)
+        ) {
+            Write-Note "Миграции не применены."
+            return
+        }
     }
 
     $null = Invoke-MarsToolOrFail `

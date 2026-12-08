@@ -56,6 +56,7 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$MARS_SCRIPT_DIR/common.sh"
 
 requested=""
+requested_set="no"
 skip_build="no"
 skip_tests="no"
 parallel=8
@@ -65,7 +66,7 @@ no_gate="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --project) requested="$requested $2"; shift 2 ;;
+        --project) requested="$requested $2"; requested_set="yes"; shift 2 ;;
         --skip-build) skip_build="yes"; shift ;;
         --skip-tests) skip_tests="yes"; shift ;;
         --parallel) parallel="$2"; shift 2 ;;
@@ -78,6 +79,27 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно переданные
+# параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение прежним — ни одного
+# вопроса.
+if mars_is_interactive; then
+    if [ "$requested_set" != "yes" ]; then
+        options=("все тестовые проекты")
+        while IFS= read -r name; do
+            options+=("$name")
+        done < <(test_projects)
+
+        selection="$(mars_read_choice "Какие тестовые проекты?" "все тестовые проекты" "yes" "${options[@]}")"
+
+        # «все …» — пустой список: ниже берётся полный набор из tests/.
+        if [ "$selection" = "все тестовые проекты" ]; then
+            requested=""
+        else
+            requested="$(printf '%s' "$selection" | tr ',' ' ')"
+        fi
+    fi
+fi
 
 need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
 python="$(python_cmd)"
