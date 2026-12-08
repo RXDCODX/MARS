@@ -65,7 +65,10 @@ try {
         (Test-MarsInteractive)) {
         $goal = Read-MarsChoice `
             -Prompt "Что сделать" `
-            -Option @("Пересобрать профиль MARS.Local", "Запустить сервис на хосте") `
+            -Option @(
+                "Пересобрать профиль MARS.Local|Обновить launchSettings для F5",
+                "Запустить сервис на хосте|Поднять инфраструктуру и запустить сервис"
+            ) `
             -Default "Пересобрать профиль MARS.Local"
 
         if ($goal -eq "Запустить сервис на хосте") {
@@ -74,12 +77,12 @@ try {
             $Run = Read-MarsChoice `
                 -Prompt "Сервис" `
                 -Option @(
-                    "MARS.Admin.Api",
-                    "MARS.Alerts.Api",
-                    "MARS.MediaStorage.Host",
-                    "MARS.Telegram.Host",
-                    "MARS.WaifuGacha.Host",
-                    "MARS.TwitchCore"
+                    "MARS.Admin.Api|сервис на хосте",
+                    "MARS.Alerts.Api|сервис на хосте",
+                    "MARS.MediaStorage.Host|сервис на хосте",
+                    "MARS.Telegram.Host|сервис на хосте",
+                    "MARS.WaifuGacha.Host|сервис на хосте",
+                    "MARS.TwitchCore|сервис на хосте"
                 )
         }
     }

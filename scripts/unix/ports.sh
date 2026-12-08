@@ -64,7 +64,10 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # Файлы и база спрашиваются только когда не заданы явно: скрипт зовут из CI и из
 # конвейера, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$path_set" = "no" ] && mars_is_interactive; then
-    path_choice="$(mars_read_choice "Какие файлы обработать" "оба шаблона" yes '.env.production.example' '.env.development.example' 'оба шаблона')"
+    path_choice="$(mars_read_choice "Какие файлы обработать" "оба шаблона" yes \
+        '.env.production.example|шаблон боевой среды' \
+        '.env.development.example|шаблон среды разработки' \
+        'оба шаблона|оба шаблона сред')"
 
     if [ "$path_choice" = "оба шаблона" ]; then
         paths=('.env.production.example' '.env.development.example')

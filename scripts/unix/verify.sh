@@ -77,13 +77,15 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$bare" = "yes" ] && mars_is_interactive; then
     scope="$(mars_read_choice "Прогон гейта" "Полный гейт (все проекты)" no \
-        "Полный гейт (все проекты)" "Один тестовый проект")"
+        "Полный гейт (все проекты)|Формат, сборка и все тесты" \
+        "Один тестовый проект|Быстрая итерация по одному проекту")"
 
     if [ "$scope" = "Один тестовый проект" ]; then
+        # Массив только для диалога: test_projects остаётся источником имён.
         project_options=()
 
         for name in $(test_projects); do
-            project_options+=("$name")
+            project_options+=("$name|тестовый проект")
         done
 
         selected="$(mars_read_choice "Тестовый проект" "" yes "${project_options[@]}")"

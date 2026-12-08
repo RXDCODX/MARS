@@ -137,7 +137,20 @@ try {
             }
         }
 
-        $Base = Read-MarsChoice -Prompt "Ветка назначения" -Option $baseOptions -Default "main"
+        # Подписи — отдельный массив: дедупликация выше сравнивает имена, а
+        # строка «ветка|описание» сломала бы это сравнение.
+        $baseChoices = @(
+            foreach ($option in $baseOptions) {
+                if ($option -eq "main") {
+                    "main|основная ветка"
+                }
+                else {
+                    "$option|локальная ветка"
+                }
+            }
+        )
+
+        $Base = Read-MarsChoice -Prompt "Ветка назначения" -Option $baseChoices -Default "main"
     }
 
     if ([string]::IsNullOrWhiteSpace($Title) -and (Test-MarsInteractive)) {
