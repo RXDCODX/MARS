@@ -257,6 +257,30 @@ public class MediaTranscoderTests : IDisposable
     /// Текст в лог содержит имя файла и битрейт: без них в журнале не понять,
     /// что именно перекодировалось и почему.
     /// </summary>
+    /// <summary>
+    /// ffmpeg не создаёт родительские каталоги: к моменту запуска энкодера
+    /// скрытый <c>.tmp</c> обязан существовать. Без него каждая конвертация
+    /// падала с «No such file or directory» (exit 254), и все файлы прохода
+    /// помечались неконвертируемыми.
+    /// </summary>
+    [Fact]
+    public async Task TempDirectoryExistsBeforeEncoding()
+    {
+        var source = WriteSource("meme.mp4", bitrateKbps: 50);
+        ProbeOutput(source, bitrateKbps: 200);
+
+        await _transcoder.EnsurePlayableAsync(source, TestContext.Current.CancellationToken);
+
+        var outputDirectory = Path.GetDirectoryName(Assert.Single(_encoder.Outputs));
+
+        Assert.True(Directory.Exists(outputDirectory));
+        Assert.Equal(MediaTranscodePathPolicy.TempFolderName, Path.GetFileName(outputDirectory));
+        Assert.Equal(
+            MediaTranscodePathPolicy.ConvertedFolderName,
+            Path.GetFileName(Path.GetDirectoryName(outputDirectory!))
+        );
+    }
+
     [Fact]
     public void ConversionMessageNamesFileAndBitrate()
     {
@@ -328,6 +352,8 @@ public class MediaTranscoderTests : IDisposable
     {
         public List<string> Calls { get; } = [];
 
+        public List<string> Outputs { get; } = [];
+
         public string? Error { get; set; }
 
         public Task<string?> EncodeAsync(
@@ -337,13 +363,16 @@ public class MediaTranscoderTests : IDisposable
         )
         {
             Calls.Add(sourceFilePath);
+            Outputs.Add(outputFilePath);
 
             if (Error is not null)
             {
                 return Task.FromResult<string?>(Error);
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(outputFilePath)!);
+            // Каталог не создаётся намеренно: настоящий ffmpeg родительские
+            // каталоги не создаёт, и раньше отсутствие _converted/.tmp
+            // превращало каждую конвертацию в «ffmpeg завершился с ошибкой».
             File.WriteAllText(outputFilePath, "перекодировано");
             File.SetLastWriteTimeUtc(outputFilePath, DateTime.UtcNow);
 

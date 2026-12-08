@@ -18,6 +18,12 @@ public sealed class FfmpegMediaEncoder(ILogger<FfmpegMediaEncoder> logger) : IMe
 
     private const int AudioBitrateKbps = MemeMediaTranscodePolicy.OutputAudioBitrateKbps;
 
+    /// <summary>
+    /// Предел текста причины в отчёте: строка идёт в Telegram-дайджест одной
+    /// строкой списка и не должна разъезжаться на экран.
+    /// </summary>
+    private const int MaxFailureDetailLength = 200;
+
     public async Task<string?> EncodeAsync(
         string sourceFilePath,
         string outputFilePath,
@@ -81,7 +87,24 @@ public sealed class FfmpegMediaEncoder(ILogger<FfmpegMediaEncoder> logger) : IMe
         {
             logger.LogWarning(ex, "Ошибка конвертации видео {FilePath}", sourceFilePath);
 
-            return "ffmpeg завершился с ошибкой";
+            // Без stderr ffmpeg причина сбоя не видна ни в дайджесте, ни в
+            // журнале: «ошибка» без текста отправляла искать её в контейнер.
+            return $"ffmpeg завершился с ошибкой: {DescribeFailure(ex)}";
         }
+    }
+
+    /// <summary>
+    /// Последняя содержательная строка stderr ffmpeg: FFMpegCore кладёт вывод
+    /// процесса в Message исключения, а первая строка — баннер с версией.
+    /// </summary>
+    private static string DescribeFailure(Exception exception)
+    {
+        var lines = (exception.Message ?? string.Empty).Split(
+            '\n',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+        var detail = lines.Length > 0 ? lines[^1] : exception.GetType().Name;
+
+        return detail.Length <= MaxFailureDetailLength ? detail : detail[..MaxFailureDetailLength];
     }
 }

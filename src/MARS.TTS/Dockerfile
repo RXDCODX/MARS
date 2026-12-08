@@ -1,8 +1,8 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 WORKDIR /app
 EXPOSE 8080 8081
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 ARG VERSION=0.0.0-dev
@@ -88,7 +88,7 @@ RUN dotnet build "MARS.TTS.Host/MARS.TTS.Host.csproj" -c Release -o /app/build
 FROM build AS publish
 RUN dotnet publish "MARS.TTS.Host/MARS.TTS.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
+# Dev-образ на SDK 11: нужен dotnet watch (фикс dotnet/sdk#54309) и curl для healthcheck; prod-стейджи тоже на .NET 11.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 WORKDIR /src
 
