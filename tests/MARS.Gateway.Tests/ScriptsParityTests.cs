@@ -48,7 +48,10 @@ namespace MARS.Gateway.Tests;
 /// <item>
 /// диалог предлагается только в терминале: в CI и в конвейере stdin — не
 /// терминал, и ожидание клавиши выглядело бы как зависший скрипт. Общий помощник
-/// и его неинтерактивный режим обязаны быть на обеих платформах.
+/// и его неинтерактивный режим обязаны быть на обеих платформах. Наличие
+/// помощника и вызовов в скриптах стерегут проверки исходников ниже, а сам
+/// контракт исполняется в тестах <c>Самопроверка_помощника_диалога_проходит</c>,
+/// <c>Самопроверка_env_sync_проходит</c> и <c>Выбор_*</c>.
 /// </item>
 /// </list>
 /// <para>
@@ -359,6 +362,11 @@ public partial class ScriptsParityTests
     /// фильтров покрытия. Поэтому проверяется и общий помощник, и то, что
     /// <c>common.ps1</c>/<c>common.sh</c> зовут именно его: файл без вызова
     /// оставил бы на платформе самодельный <c>Read-Host</c>.
+    /// <para>
+    /// Это проверка исходников, а не поведения: она видит объявления и вызов,
+    /// но не исполняет диалог. Контракт помощника исполняют
+    /// <c>Самопроверка_помощника_диалога_проходит</c> и <c>Выбор_*</c>.
+    /// </para>
     /// </remarks>
     [Fact]
     public void Помощник_интерактивного_ввода_есть_на_обеих_платформах()
@@ -420,7 +428,9 @@ public partial class ScriptsParityTests
     /// <remarks>
     /// Проверяется пара «умение вести диалог + хотя бы один вопрос»: скрипт с
     /// <c>Test-MarsInteractive</c>, но без вызова помощника ничего не спрашивает,
-    /// а скрипт с вызовом, но без проверки, ждал бы клавиши в CI.
+    /// а скрипт с вызовом, но без проверки, ждал бы клавиши в CI. Это проверка
+    /// исходников; поведение самого помощника исполняет
+    /// <c>Самопроверка_помощника_диалога_проходит</c>.
     /// </remarks>
     [Fact]
     public void Каждый_интерактивный_скрипт_стережёт_диалог_на_обеих_платформах()
@@ -454,7 +464,9 @@ public partial class ScriptsParityTests
     /// Обёртки не разбирают файл окружения сами: значения и комментарии — это
     /// секреты и порядок строк, и две независимые реализации разошлись бы молча.
     /// <c>.bak</c> и <c>--force</c> — часть контракта: пересборка существующего
-    /// файла без резервной копии или без явного согласия опасна.
+    /// файла без резервной копии или без явного согласия опасна. Это проверка
+    /// исходников; сам генератор исполняет
+    /// <c>Самопроверка_env_sync_проходит</c>.
     /// </remarks>
     [Fact]
     public void Env_sync_есть_на_обеих_платформах_и_делегирует_общему_помощнику()
@@ -495,6 +507,152 @@ public partial class ScriptsParityTests
         Assert.Contains("\"dev\", \"prod\", \"all\"", windows, StringComparison.Ordinal);
         Assert.Contains("'Check' 'Sync'", unix, StringComparison.Ordinal);
         Assert.Contains("'dev' 'prod' 'all'", unix, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Самопроверка общего помощника диалога проходит без терминала.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка: <c>--selftest</c> исполняет фильтр, переходы
+    /// выделения, подтверждение и неинтерактивные значения. Без Python тест
+    /// пропускается: помощник написан на нём, и сверять его копией на C# значило
+    /// бы проверять копию.
+    /// </remarks>
+    [Fact]
+    public void Самопроверка_помощника_диалога_проходит()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            var result = RunPython(python, ["scripts/mars_prompt.py", "--selftest"]);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("selftest: OK", result.Output + result.Error, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Самопроверка <c>env-sync</c> проходит без терминала.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка: <c>--selftest</c> исполняет разбор шаблонов и
+    /// целей, повторный запуск, <c>.bak</c>, <c>--force</c> и паритет сред на
+    /// временных каталогах. Репозиторий не трогается.
+    /// </remarks>
+    [Fact]
+    public void Самопроверка_env_sync_проходит()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            var result = RunPython(python, ["scripts/env_sync.py", "--selftest"]);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("selftest: OK", result.Output + result.Error, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// С <c>MARS_NONINTERACTIVE=1</c> выбор сразу пишет значение по умолчанию.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка, а не текстовая: помощник запускается с закрытым
+    /// stdin. Файл результата должен содержать ровно <c>B</c>, без перевода
+    /// строки, а код возврата — 0; ожидание клавиши здесь означало бы зависший
+    /// прогон.
+    /// </remarks>
+    [Fact]
+    public void Выбор_по_переменной_окружения_пишет_значение_по_умолчанию()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            AssertPromptSelectDefaults(python, nonInteractiveEnvironment: true);
+        }
+    }
+
+    /// <summary>
+    /// С закрытым stdin и без переменной выбор тоже пишет значение по умолчанию.
+    /// </summary>
+    /// <remarks>
+    /// Проверяется определение терминала, а не переменная: <c>NUL</c> и канал на
+    /// Windows выглядят для <c>isatty</c> терминалом, поэтому помощник обязан
+    /// спрашивать консольный handle. Запуск без переменной не должен ни ждать
+    /// ввода, ни падать; тот же таймаут процесса превращает зависание в ошибку.
+    /// </remarks>
+    [Fact]
+    public void Выбор_с_закрытым_stdin_пишет_значение_по_умолчанию()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            AssertPromptSelectDefaults(python, nonInteractiveEnvironment: false);
+        }
+    }
+
+    /// <summary>Выбор без терминала: код 0 и ровно значение по умолчанию в файле.</summary>
+    private static void AssertPromptSelectDefaults(
+        PythonInterpreter python,
+        bool nonInteractiveEnvironment
+    )
+    {
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "prompt-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            var output = Path.Combine(directory, "choice.txt");
+
+            var result = RunPython(
+                python,
+                [
+                    "scripts/mars_prompt.py",
+                    "select",
+                    "--title",
+                    "T",
+                    "--option",
+                    "A",
+                    "--option",
+                    "B",
+                    "--default",
+                    "B",
+                    "--output",
+                    output,
+                ],
+                nonInteractiveEnvironment
+            );
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal("B", File.ReadAllText(output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     /// <summary>
@@ -1182,6 +1340,9 @@ public partial class ScriptsParityTests
     /// <summary>Результат запуска внешней программы.</summary>
     private sealed record ProcessResult(int ExitCode, string Output, string Error);
 
+    /// <summary>Интерпретатор Python: команда и её префикс (<c>py -3</c>).</summary>
+    private sealed record PythonInterpreter(string Executable, IReadOnlyList<string> Prefix);
+
     /// <summary>Запускает PowerShell на платформе, если он есть.</summary>
     private static ProcessResult? RunPowerShell(
         string command,
@@ -1219,12 +1380,70 @@ public partial class ScriptsParityTests
         TryInvoke("git", arguments, directory, clearImageTag: false)
         ?? throw new InvalidOperationException("git не найден в PATH.");
 
+    /// <summary>Запускает Python-скрипт репозитория с закрытым stdin.</summary>
+    private static ProcessResult RunPython(
+        PythonInterpreter python,
+        IReadOnlyList<string> arguments,
+        bool nonInteractiveEnvironment = true
+    ) =>
+        TryInvoke(
+            python.Executable,
+            [.. python.Prefix, .. arguments],
+            RepositoryRoot,
+            clearImageTag: false,
+            nonInteractiveEnvironment: nonInteractiveEnvironment
+        )
+        ?? throw new InvalidOperationException(
+            $"{python.Executable} исчез после проверки --version."
+        );
+
+    /// <summary>Python в PATH: <c>python</c>, затем <c>python3</c>, затем <c>py -3</c>.</summary>
+    private static PythonInterpreter? FindPython()
+    {
+        foreach (
+            var candidate in new[]
+            {
+                new PythonInterpreter("python", Array.Empty<string>()),
+                new PythonInterpreter("python3", Array.Empty<string>()),
+                new PythonInterpreter("py", ["-3"]),
+            }
+        )
+        {
+            var probe = TryInvoke(
+                candidate.Executable,
+                [.. candidate.Prefix, "--version"],
+                RepositoryRoot,
+                clearImageTag: false
+            );
+
+            // Псевдоним-заглушка Microsoft Store запускается и выходит с 9009:
+            // команда «есть», а Python за ней нет.
+            if (probe is { ExitCode: 0 })
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Предел ожидания дочернего процесса: зависание — ошибка, а не стопор прогона.</summary>
+    private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(120);
+
     /// <summary>Запуск процесса; <c>null</c>, если исполняемого файла нет.</summary>
+    /// <remarks>
+    /// stdin закрывается сразу, а в окружение добавляется
+    /// <c>MARS_NONINTERACTIVE=1</c>: на терминале разработчика скрипт иначе
+    /// спросил бы тег или действие и ждал ввода, а тест висел бы вместо падения.
+    /// Чтение stdout и stderr идёт одновременно, поэтому заполненный буфер
+    /// одного потока не блокирует другой.
+    /// </remarks>
     private static ProcessResult? TryInvoke(
         string executable,
         IReadOnlyList<string> arguments,
         string workingDirectory,
-        bool clearImageTag
+        bool clearImageTag,
+        bool nonInteractiveEnvironment = true
     )
     {
         try
@@ -1232,6 +1451,7 @@ public partial class ScriptsParityTests
             var info = new System.Diagnostics.ProcessStartInfo(executable)
             {
                 WorkingDirectory = workingDirectory,
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -1245,22 +1465,61 @@ public partial class ScriptsParityTests
 
             info.Environment["NO_COLOR"] = "1";
 
+            if (nonInteractiveEnvironment)
+            {
+                info.Environment["MARS_NONINTERACTIVE"] = "1";
+            }
+            else
+            {
+                // Поведение без переменной проверяется отдельным тестом: значение
+                // не должно протечь из окружения тестового процесса.
+                info.Environment.Remove("MARS_NONINTERACTIVE");
+            }
+
             if (clearImageTag)
             {
                 info.Environment.Remove("MARS_IMAGE_TAG");
             }
 
             using var process = System.Diagnostics.Process.Start(info)!;
-            var output = process.StandardOutput.ReadToEnd();
-            var error = process.StandardError.ReadToEnd();
 
-            if (!process.WaitForExit(120_000))
+            // Закрытый stdin — второй рубеж после MARS_NONINTERACTIVE: чтение из
+            // него немедленно даёт EOF, а не ждёт клавиши. Процесс мог уже
+            // завершиться, и закрытие его канала — не ошибка сценария.
+            try
             {
-                process.Kill(entireProcessTree: true);
-                throw new TimeoutException($"{executable} не завершился за 120 с.");
+                process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // Канал уже закрыт вместе с процессом.
             }
 
-            return new ProcessResult(process.ExitCode, output, error);
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+
+            if (!process.WaitForExit((int)ProcessTimeout.TotalMilliseconds))
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(5_000);
+                throw new TimeoutException(
+                    $"{executable} не завершился за {ProcessTimeout.TotalSeconds:0} с."
+                );
+            }
+
+            // Процесс мог выйти, оставив канал открытым у потомка: ждать EOF
+            // бесконечно нельзя, иначе таймаут процесса не спасает от зависшего
+            // прогона.
+            if (!Task.WaitAll([outputTask, errorTask], TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException($"{executable} не закрыл потоки вывода за 10 с.");
+            }
+
+            return new ProcessResult(
+                process.ExitCode,
+                outputTask.GetAwaiter().GetResult(),
+                errorTask.GetAwaiter().GetResult()
+            );
         }
         catch (System.ComponentModel.Win32Exception)
         {
