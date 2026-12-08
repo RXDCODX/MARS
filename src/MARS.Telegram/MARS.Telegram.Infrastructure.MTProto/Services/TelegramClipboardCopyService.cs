@@ -4,6 +4,7 @@ using MARS.Shared.Kernel;
 using MARS.Telegram.Application.Clipboard;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Infrastructure.MTProto.BotService;
+using MARS.Telegram.Infrastructure.MTProto.Media;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using MARS.Telegram.Infrastructure.MTProto.Models;
 using Microsoft.Extensions.Configuration;
@@ -232,10 +233,19 @@ public class TelegramClipboardCopyService(
                     continue;
                 }
 
-                var memoryFileName = BuildMemoryFileName(requestId, fileIndex, ".jpg");
-
                 await using var memoryStream = new MemoryStream();
-                await client.DownloadFileAsync(photo, memoryStream, size, StoppingToken);
+                var fileType = await client.DownloadFileAsync(
+                    photo,
+                    memoryStream,
+                    size,
+                    StoppingToken
+                );
+
+                var memoryFileName = BuildMemoryFileName(
+                    requestId,
+                    fileIndex,
+                    PhotoFileExtensions.FromStorageFileType(fileType)
+                );
 
                 var bytes = memoryStream.ToArray();
                 await ClipboardFileScratch.AddFileAsync(memoryFileName, bytes);

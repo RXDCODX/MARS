@@ -4,9 +4,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Application.Media;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Infrastructure.GooglePhotos.Api;
 using MARS.Telegram.Infrastructure.MTProto.BotService;
+using MARS.Telegram.Infrastructure.MTProto.Media;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using MARS.Telegram.Infrastructure.MTProto.Models;
 using MARS.Telegram.Infrastructure.MTProto.Services;
@@ -101,10 +103,12 @@ public class TelegramGooglePhotosService(
             }
 
             await using var photoStream = new MemoryStream();
-            await client.DownloadFileAsync(photo, photoStream, size, StoppingToken);
+            var fileType = await client.DownloadFileAsync(photo, photoStream, size, StoppingToken);
             photoStream.Position = 0;
 
-            var fileName = $"telegram_{message.MessageId}_{DateTime.Now:yyyyMMdd_HHmmss}.jpg";
+            var extension = PhotoFileExtensions.FromStorageFileType(fileType);
+            var fileName =
+                $"telegram_{message.MessageId}_{DateTime.Now:yyyyMMdd_HHmmss}{extension}";
             var uploadResult = await apiClient.UploadPhotoAsync(
                 photoStream,
                 fileName,
@@ -141,7 +145,20 @@ public class TelegramGooglePhotosService(
             await client.DownloadFileAsync(document, documentStream, StoppingToken);
             documentStream.Position = 0;
 
-            var fileName = FileNameOf(document) ?? $"document_{DateTime.Now:yyyyMMdd_HHmmss}";
+            var fileName = FileNameOf(document);
+            var extension = MimeFileExtensions.FromMimeType(document.mime_type);
+
+            if (string.IsNullOrEmpty(fileName))
+            {
+                fileName = $"document_{DateTime.Now:yyyyMMdd_HHmmss}{extension}";
+            }
+            else if (
+                !string.IsNullOrEmpty(extension)
+                && !fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                fileName += extension;
+            }
             var uploadResult = await apiClient.UploadPhotoAsync(
                 documentStream,
                 fileName,

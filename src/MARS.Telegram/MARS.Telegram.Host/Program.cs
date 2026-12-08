@@ -44,6 +44,9 @@ public class Program
         builder.Services.Configure<TelegramConfiguration>(
             builder.Configuration.GetSection(TelegramConfiguration.TelegramSection)
         );
+        builder.Services.Configure<TelegramConnectionOptions>(
+            builder.Configuration.GetSection(TelegramConnectionOptions.SectionName)
+        );
         builder.Services.Configure<GooglePhotosConfiguration>(
             builder.Configuration.GetSection(GooglePhotosConfiguration.SectionName)
         );
@@ -73,6 +76,12 @@ public class Program
         // приложения, прокси и сессия в БД. Один на весь сервис — вход дорогой, а
         // два клиента на один аккаунт Telegram расходятся по сессиям.
         builder.Services.AddSingleton<IWTelegramClientFactory, WTelegramClientFactory>();
+
+        // Владелец пользовательского подключения: цикл входа, повторы, проба
+        // живости и событие смены клиента. Потребители (пересылка, RandomMem)
+        // подписываются на него, а не входят сами.
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<WTelegramClientService>());
 
         // Бот: сессия с входом и приёмом обновлений, отправитель сообщений.
         // Регистрируются всегда: без токена вход не состоится, но об этом должна

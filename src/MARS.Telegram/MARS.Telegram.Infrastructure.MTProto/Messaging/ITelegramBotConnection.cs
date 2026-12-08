@@ -29,9 +29,10 @@ public interface ITelegramBotConnection : IDisposable
 
     /// <summary>
     /// Скачивает фото в указанном размере. Размер выбирает вызывающий: у Telegram
-    /// их несколько, и первый — уменьшенная копия.
+    /// их несколько, и первый — уменьшенная копия. Возвращает фактический тип
+    /// файла: по нему строится расширение.
     /// </summary>
-    Task DownloadFileAsync(
+    Task<Storage_FileType> DownloadFileAsync(
         Photo photo,
         Stream output,
         PhotoSize size,

@@ -46,5 +46,15 @@ public interface IWTelegramChannelClient : IDisposable
 
     Task<string> DownloadFileAsync(Document document, Stream output);
 
-    Task<string> DownloadFileAsync(Photo photo, Stream output, PhotoSize size);
+    /// <summary>
+    /// Скачивает фото и возвращает его фактический тип: по нему строится
+    /// расширение имени файла.
+    /// </summary>
+    Task<Storage_FileType> DownloadFileAsync(Photo photo, Stream output, PhotoSize size);
+
+    /// <summary>
+    /// Лёгкая проверка живости подключения: обычный запрос к Telegram, который
+    /// отвечает ошибкой, если транспорт или сессия уже мертвы.
+    /// </summary>
+    Task Updates_GetState();
 }

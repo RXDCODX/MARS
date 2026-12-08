@@ -5,7 +5,10 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Application.Media;
+using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.Services;
+using MARS.Telegram.Infrastructure.MTProto.Media;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
 using Microsoft.EntityFrameworkCore;
@@ -40,16 +43,39 @@ public class TelegramRandomMemService(
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly IMemoryMediaUploader _uploader = uploader;
     private readonly FrozenSet<long> _allowedIds = config.Value.RandomMemChannelIds.ToFrozenSet();
+    private readonly object _clientSync = new();
+    private CancellationToken _stoppingToken = CancellationToken.None;
     private IWTelegramChannelClient? _client;
     public bool IsEnabled { get; private set; } = true;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        lifetime.ApplicationStarted.Register(() => _ = InitializeAsync(stoppingToken));
+        _stoppingToken = stoppingToken;
+        clientProvider.StateChanged += OnConnectionStateChanged;
+        lifetime.ApplicationStarted.Register(() => _ = ConnectAsync(stoppingToken));
         return Task.CompletedTask;
     }
 
-    private async Task InitializeAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Клиент заменился или пропал: подписываемся на новый, старый отпускаем.
+    /// Своего цикла повторов у службы нет — им владеет подключение.
+    /// </summary>
+    private void OnConnectionStateChanged(
+        TelegramConnectionState state,
+        IWTelegramChannelClient? client
+    )
+    {
+        if (state == TelegramConnectionState.Connected && client is not null)
+        {
+            Attach(client);
+        }
+        else
+        {
+            Detach();
+        }
+    }
+
+    private async Task ConnectAsync(CancellationToken cancellationToken)
     {
         if (_allowedIds.Count == 0)
         {
@@ -61,16 +87,52 @@ public class TelegramRandomMemService(
 
         try
         {
-            _client = await clientProvider.GetClientAsync(cancellationToken);
-            _client.OnUpdates += OnUpdatesAsync;
-            logger.LogInformation(
-                "TelegramRandomMem: мониторинг {Count} каналов",
-                _allowedIds.Count
-            );
+            var client = await clientProvider.GetClientAsync(cancellationToken);
+            Attach(client);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
             logger.LogError(ex, "TelegramRandomMem: не удалось инициализировать клиент");
+        }
+    }
+
+    private void Attach(IWTelegramChannelClient client)
+    {
+        if (_allowedIds.Count == 0)
+        {
+            return;
+        }
+
+        lock (_clientSync)
+        {
+            if (ReferenceEquals(_client, client))
+            {
+                return;
+            }
+
+            if (_client is not null)
+            {
+                _client.OnUpdates -= OnUpdatesAsync;
+            }
+
+            _client = client;
+            client.OnUpdates += OnUpdatesAsync;
+        }
+
+        logger.LogInformation("TelegramRandomMem: мониторинг {Count} каналов", _allowedIds.Count);
+    }
+
+    private void Detach()
+    {
+        lock (_clientSync)
+        {
+            if (_client is not null)
+            {
+                _client.OnUpdates -= OnUpdatesAsync;
+            }
+
+            _client = null;
         }
     }
 
@@ -146,19 +208,15 @@ public class TelegramRandomMemService(
                 break;
 
             case MessageMediaDocument document when document.document is Document doc:
-                var typeFile = doc.mime_type.Split('/')[1];
-                if (Enum.TryParse(typeof(Storage_FileType), typeFile, true, out var value))
+                // Тип определяется по MIME: разбор подтипа в Storage_FileType
+                // ошибался на video/quicktime и молча выключал видео.
+                if (doc.mime_type?.StartsWith("image/", StringComparison.Ordinal) == true)
                 {
-                    var fileType = (Storage_FileType)value;
-                    switch (fileType)
-                    {
-                        case Storage_FileType.jpeg or Storage_FileType.png or Storage_FileType.webp:
-                            await ProcessPhotoDocumentAsync(doc, message.message);
-                            break;
-                        case Storage_FileType.gif or Storage_FileType.mov or Storage_FileType.mp4:
-                            await ProcessVideoDocumentAsync(doc, message.message);
-                            break;
-                    }
+                    await ProcessPhotoDocumentAsync(doc, message.message);
+                }
+                else if (doc.mime_type?.StartsWith("video/", StringComparison.Ordinal) == true)
+                {
+                    await ProcessVideoDocumentAsync(doc, message.message);
                 }
                 break;
         }
@@ -168,9 +226,9 @@ public class TelegramRandomMemService(
     {
         var buffer = new byte[doc.size];
         await using var fs = new MemoryStream(buffer);
-        var fileInfo = await _client!.DownloadFileAsync(doc, fs);
-        var extension = fileInfo.Split('/')[1];
-        var fileName = $"{doc.id}.{extension}";
+        var mimeType = await _client!.DownloadFileAsync(doc, fs);
+        var extension = MimeFileExtensions.FromMimeType(mimeType).TrimStart('.');
+        var fileName = extension.Length == 0 ? $"{doc.id}" : $"{doc.id}.{extension}";
 
         var path = await _uploader.UploadAsync(fileName, buffer);
         if (string.IsNullOrWhiteSpace(path))
@@ -207,8 +265,9 @@ public class TelegramRandomMemService(
     {
         var buffer = new byte[size.FileSize];
         await using var fs = new MemoryStream(buffer);
-        var fileInfo = await _client!.DownloadFileAsync(photo, fs, size);
-        var fileName = $"{photo.id}.jpeg";
+        var fileType = await _client!.DownloadFileAsync(photo, fs, size);
+        var extension = PhotoFileExtensions.FromStorageFileType(fileType);
+        var fileName = $"{photo.id}{extension}";
 
         var path = await _uploader.UploadAsync(fileName, buffer);
         if (string.IsNullOrWhiteSpace(path))
@@ -222,7 +281,7 @@ public class TelegramRandomMemService(
             FileInfo = new MediaFileInfo
             {
                 FilePath = relativePath,
-                Extension = "jpeg",
+                Extension = extension.TrimStart('.'),
                 FileName = fileName,
                 Type = MediaType.Image,
             },
@@ -244,9 +303,9 @@ public class TelegramRandomMemService(
     {
         var buffer = new byte[document.size];
         await using var fs = new MemoryStream(buffer);
-        var fileInfo = await _client!.DownloadFileAsync(document, fs);
-        var extension = fileInfo.Split('/')[1];
-        var fileName = $"{document.id}.{extension}";
+        var mimeType = await _client!.DownloadFileAsync(document, fs);
+        var extension = MimeFileExtensions.FromMimeType(mimeType).TrimStart('.');
+        var fileName = extension.Length == 0 ? $"{document.id}" : $"{document.id}.{extension}";
 
         var path = await _uploader.UploadAsync(fileName, buffer);
         if (string.IsNullOrWhiteSpace(path))
@@ -287,10 +346,8 @@ public class TelegramRandomMemService(
 
     public override void Dispose()
     {
-        if (_client is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
+        clientProvider.StateChanged -= OnConnectionStateChanged;
+        Detach();
         base.Dispose();
     }
 

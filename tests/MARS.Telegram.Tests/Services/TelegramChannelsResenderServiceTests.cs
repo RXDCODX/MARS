@@ -1,4 +1,5 @@
 using System.Reflection;
+using MARS.Telegram.Application.Models;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using MARS.Telegram.Infrastructure.MTProto.Services;
@@ -54,6 +55,10 @@ public class TelegramChannelsResenderServiceTests
             () => _client.UpdateHandlers.Count > 0,
             "подписка на обновления Telegram не появилась"
         );
+        await WaitUntilAsync(
+            () => StateExistsAsync().GetAwaiter().GetResult(),
+            "состояние канала не создано"
+        );
 
         await using var context = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
@@ -76,7 +81,7 @@ public class TelegramChannelsResenderServiceTests
     {
         await SaveStateAsync();
         var service = Create();
-        _client.History = History(ForwardedPhotoMessage(messageId: 10));
+        _client.History = History();
         await InitializeAsync(service);
         Reset();
 
@@ -131,10 +136,11 @@ public class TelegramChannelsResenderServiceTests
         var service = Create();
         var first = GroupedPhotoMessage(messageId: 20, groupedId: 7);
         var second = GroupedPhotoMessage(messageId: 21, groupedId: 7);
-        _client.History = History(first, second);
+        _client.History = History();
         await InitializeAsync(service);
         Reset();
 
+        _client.History = History(first, second);
         await _client.RaiseUpdatesAsync(UpdateWith(first));
 
         var album = Assert.Single(_client.Albums);
@@ -335,10 +341,11 @@ public class TelegramChannelsResenderServiceTests
                 },
             },
         };
-        _client.History = History(photo, document);
+        _client.History = History();
         await InitializeAsync(service);
         Reset();
 
+        _client.History = History(photo, document);
         await _client.RaiseUpdatesAsync(UpdateWith(photo));
 
         var album = Assert.Single(_client.Albums);
@@ -379,6 +386,193 @@ public class TelegramChannelsResenderServiceTests
 
         Assert.NotEmpty(_client.UploadedFileNames);
         Assert.All(_client.UploadedFileNames, name => Assert.Contains("мем-документ", name));
+    }
+
+    /// <summary>
+    /// Повторное обновление с тем же id не пересылается: подписка и догон
+    /// пересекаются, и без проверки мем ушёл бы в канал дважды.
+    /// </summary>
+    [Fact]
+    public async Task Повторное_Сообщение_Не_Пересылается()
+    {
+        await SaveStateAsync();
+        var service = Create();
+        _client.History = History();
+        await InitializeAsync(service);
+        Reset();
+
+        await _client.RaiseUpdatesAsync(UpdateWith(ForwardedPhotoMessage(messageId: 10)));
+        await _client.RaiseUpdatesAsync(UpdateWith(ForwardedPhotoMessage(messageId: 10)));
+
+        Assert.Single(_client.SentMedia);
+        Assert.Single(_client.Deleted);
+    }
+
+    /// <summary>
+    /// Offset не двигается, если отправка упала: при следующем подключении
+    /// сообщение повторится, а не потеряется.
+    /// </summary>
+    [Fact]
+    public async Task Упавшая_Отправка_Не_Двигает_Offset()
+    {
+        await SaveStateAsync();
+        var service = Create();
+        _client.History = History();
+        _client.FailSend = true;
+        await InitializeAsync(service);
+
+        await _client.RaiseUpdatesAsync(UpdateWith(ForwardedPhotoMessage(messageId: 40)));
+
+        Assert.NotEmpty(_errors);
+        Assert.Equal(0, await ReadOffsetAsync());
+    }
+
+    /// <summary>
+    /// Без клиента сообщение не отправлено, и offset за него двигать нельзя:
+    /// иначе после отключения оно было бы пропущено навсегда.
+    /// </summary>
+    [Fact]
+    public async Task Без_Клиента_Сообщение_Не_Пропускается()
+    {
+        await SaveStateAsync();
+        var provider = new StubClientProvider(_client);
+        var service = Create(provider);
+        await ExecuteAsync(service);
+        await InitializeAsync(service);
+        provider.Raise(TelegramConnectionState.Disconnected, null);
+        var method = typeof(TelegramChannelsResenderService).GetMethod(
+            "ProcessForwardedMessageAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )!;
+
+        var processing =
+            (Task<int>)
+                method.Invoke(service, [ForwardedPhotoMessage(messageId: 40), MonitoredChannelId])!;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => processing);
+        Assert.Equal(0, await ReadOffsetAsync());
+    }
+
+    /// <summary>
+    /// Фото загружается с фактическим расширением: раньше любой снимок назывался
+    /// .jpg, и png уезжал с чужим типом.
+    /// </summary>
+    [Fact]
+    public async Task Фото_Загружается_С_Фактическим_Расширением()
+    {
+        await SaveStateAsync();
+        var service = Create();
+        _client.History = History();
+        _client.PhotoFileType = Storage_FileType.png;
+        await InitializeAsync(service);
+
+        await _client.RaiseUpdatesAsync(UpdateWith(ForwardedPhotoMessage(messageId: 50)));
+
+        Assert.Contains("photo_77.png", _client.UploadedFileNames);
+    }
+
+    /// <summary>
+    /// Документ без имени в атрибутах получает расширение по MIME: иначе в канале
+    /// лежал бы file_600 без типа.
+    /// </summary>
+    [Fact]
+    public async Task Документ_Без_Имени_Получает_Расширение_Из_Mime()
+    {
+        await SaveStateAsync();
+        var service = Create();
+        _client.History = History();
+        await InitializeAsync(service);
+        var message = new TL.Message
+        {
+            id = 60,
+            peer_id = ChannelPeer(),
+            fwd_from = new MessageFwdHeader { from_name = "Источник" },
+            media = new MessageMediaDocument
+            {
+                document = new Document
+                {
+                    id = 600,
+                    size = 8,
+                    mime_type = "application/pdf",
+                    attributes = [],
+                },
+            },
+        };
+
+        await _client.RaiseUpdatesAsync(UpdateWith(message));
+
+        Assert.Contains("file_600.pdf", _client.UploadedFileNames);
+    }
+
+    /// <summary>
+    /// После переавторизации подписка переезжает на новый клиент: старый уже
+    /// удалён, и обновления в него больше не приходят.
+    /// </summary>
+    [Fact]
+    public async Task Замена_Клиента_Переподписывает_На_Новый()
+    {
+        await SaveStateAsync();
+        var provider = new StubClientProvider(_client);
+        var service = Create(provider);
+        await ExecuteAsync(service);
+        await InitializeAsync(service);
+        Assert.NotEmpty(_client.UpdateHandlers);
+
+        var replacement = new FakeChannelClient { History = History() };
+        provider.Raise(TelegramConnectionState.Disconnected, null);
+        provider.Raise(TelegramConnectionState.Connected, replacement);
+
+        await WaitUntilAsync(
+            () => replacement.UpdateHandlers.Count > 0,
+            "подписка не переехала на новый клиент"
+        );
+        Assert.Empty(_client.UpdateHandlers);
+    }
+
+    /// <summary>
+    /// Пока подключения нет, сервис не создаёт состояние канала и не подписывается:
+    /// иначе он трогал бы базу при недоступном Telegram.
+    /// </summary>
+    [Fact]
+    public async Task Без_Подключения_Работа_Не_Начинается()
+    {
+        await using (
+            var cleanup = await _factory.CreateDbContextAsync(TestContext.Current.CancellationToken)
+        )
+        {
+            cleanup.ChannelProcessingStates.RemoveRange(cleanup.ChannelProcessingStates);
+            await cleanup.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var service = Create(new WaitingClientProvider());
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken
+        );
+
+        await InvokeAsync(service, "ExecuteAsync", [stopping.Token]);
+        await _lifetime.StartAsync();
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        await using var context = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        Assert.Empty(context.ChannelProcessingStates);
+
+        stopping.Cancel();
+        service.Dispose();
+    }
+
+    private async Task<int> ReadOffsetAsync()
+    {
+        await using var context = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var state = await context.ChannelProcessingStates.FindAsync(
+            [MonitoredChannelId],
+            TestContext.Current.CancellationToken
+        );
+
+        return state?.OffsetId ?? -1;
     }
 
     /// <summary>
@@ -439,19 +633,16 @@ public class TelegramChannelsResenderServiceTests
         _client.UploadedFileNames.Clear();
     }
 
-    private TelegramChannelsResenderService Create() =>
-        new(
-            new CollectingLogger(_errors, _warnings),
-            new StubClientProvider(_client),
-            _factory,
-            _lifetime
-        );
+    private TelegramChannelsResenderService Create() => Create(new StubClientProvider(_client));
+
+    private TelegramChannelsResenderService Create(IWTelegramChannelClientProvider provider) =>
+        new(new CollectingLogger(_errors, _warnings), provider, _factory, _lifetime);
 
     private Task ExecuteAsync(TelegramChannelsResenderService service) =>
         InvokeAsync(service, "ExecuteAsync", [TestContext.Current.CancellationToken]);
 
     private Task InitializeAsync(TelegramChannelsResenderService service) =>
-        InvokeAsync(service, "InitializeAsync", [TestContext.Current.CancellationToken]);
+        InvokeAsync(service, "ConnectAsync", [TestContext.Current.CancellationToken]);
 
     private static TL.Message ForwardedPhotoMessage(int messageId) =>
         new()
@@ -496,6 +687,19 @@ public class TelegramChannelsResenderServiceTests
 
     private static Updates UpdateWith(TL.Message message) =>
         new() { updates = [new UpdateNewChannelMessage { message = message }] };
+
+    private async Task<bool> StateExistsAsync()
+    {
+        await using var context = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+
+        return await context.ChannelProcessingStates.FindAsync(
+            [MonitoredChannelId],
+            TestContext.Current.CancellationToken
+        )
+            is not null;
+    }
 
     private async Task SaveStateAsync()
     {
@@ -582,6 +786,7 @@ public class TelegramChannelsResenderServiceTests
         public string? ChannelTitle { get; set; } = "Канал мемов";
         public Messages_Messages? History { get; set; }
         public bool FailSend { get; set; }
+        public Storage_FileType PhotoFileType { get; set; } = Storage_FileType.jpeg;
 
         public event Func<UpdatesBase, Task> OnUpdates
         {
@@ -664,8 +869,13 @@ public class TelegramChannelsResenderServiceTests
         public Task<string> DownloadFileAsync(Document document, Stream output) =>
             Task.FromResult("image/jpeg");
 
-        public Task<string> DownloadFileAsync(Photo photo, Stream output, PhotoSize size) =>
-            Task.FromResult("jpeg");
+        public Task<Storage_FileType> DownloadFileAsync(
+            Photo photo,
+            Stream output,
+            PhotoSize size
+        ) => Task.FromResult(PhotoFileType);
+
+        public Task Updates_GetState() => Task.CompletedTask;
 
         public void Dispose() { }
     }
@@ -673,9 +883,40 @@ public class TelegramChannelsResenderServiceTests
     private sealed class StubClientProvider(IWTelegramChannelClient client)
         : IWTelegramChannelClientProvider
     {
+        public event Action<TelegramConnectionState, IWTelegramChannelClient?>? StateChanged;
+
+        public TelegramConnectionState State { get; private set; } =
+            TelegramConnectionState.Connected;
+
         public Task<IWTelegramChannelClient> GetClientAsync(
             CancellationToken cancellationToken = default
         ) => Task.FromResult(client);
+
+        public void Raise(TelegramConnectionState state, IWTelegramChannelClient? replacement)
+        {
+            State = state;
+            StateChanged?.Invoke(state, replacement);
+        }
+    }
+
+    /// <summary>Провайдер, у которого подключение так и не наступило.</summary>
+    private sealed class WaitingClientProvider : IWTelegramChannelClientProvider
+    {
+        private readonly TaskCompletionSource<IWTelegramChannelClient> _client = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        public event Action<TelegramConnectionState, IWTelegramChannelClient?>? StateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public TelegramConnectionState State => TelegramConnectionState.Connecting;
+
+        public Task<IWTelegramChannelClient> GetClientAsync(
+            CancellationToken cancellationToken = default
+        ) => _client.Task.WaitAsync(cancellationToken);
     }
 
     private sealed class StartedLifetime : IHostApplicationLifetime

@@ -5,7 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MARS.Telegram.Application.Media;
+using MARS.Telegram.Application.Models;
 using MARS.Telegram.Domain.Entities;
+using MARS.Telegram.Infrastructure.MTProto.Media;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -30,48 +33,164 @@ public class TelegramChannelsResenderService(
 {
     private readonly long[] _monitoredChannels = [-1001803337348, -1001887655244];
 
+    private readonly SemaphoreSlim _attachGate = new(1, 1);
+    private readonly object _detachSync = new();
+
     private IWTelegramChannelClient? _client;
+    private CancellationTokenSource? _session;
+    private CancellationToken _stoppingToken = CancellationToken.None;
 
     private readonly ConcurrentDictionary<long, string> _channelTitleCache = new();
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        lifetime.ApplicationStarted.Register(() =>
-        {
-            _ = InitializeAsync(stoppingToken);
-        });
+        _stoppingToken = stoppingToken;
+        wTelegramClientService.StateChanged += OnConnectionStateChanged;
+        lifetime.ApplicationStarted.Register(() => _ = ConnectAsync(stoppingToken));
 
         return Task.CompletedTask;
     }
 
-    private async Task InitializeAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Смена клиента: на подключении подписываемся на обновления и догоняем
+    /// историю, на любом другом состоянии — отписываемся и ничего не делаем.
+    /// </summary>
+    private void OnConnectionStateChanged(
+        TelegramConnectionState state,
+        IWTelegramChannelClient? client
+    )
+    {
+        if (state == TelegramConnectionState.Connected && client is not null)
+        {
+            _ = AttachAsync(client, _stoppingToken);
+        }
+        else
+        {
+            Detach();
+        }
+    }
+
+    private async Task ConnectAsync(CancellationToken cancellationToken)
     {
         try
         {
-            logger.LogInformation("Инициализация TelegramChannelsResenderService...");
+            var client = await wTelegramClientService.GetClientAsync(cancellationToken);
+            await AttachAsync(client, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Не удалось подключиться к Telegram для пересылки каналов");
+        }
+    }
 
-            _client = await wTelegramClientService.GetClientAsync(cancellationToken);
+    /// <summary>
+    /// Подписка на обновления и догон пропущенного. Порядок важен: сначала
+    /// подписка, потом история — иначе сообщение, пришедшее во время догона,
+    /// потерялось бы между концом истории и началом прослушивания. Пересечение
+    /// отсекается по <see cref="ChannelProcessingState.OffsetId"/>.
+    /// </summary>
+    private async Task AttachAsync(
+        IWTelegramChannelClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await _attachGate.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
 
-            await InitializeChannelStatesAsync(cancellationToken);
+        try
+        {
+            if (ReferenceEquals(_client, client))
+            {
+                return;
+            }
 
-            await ProcessExistingMessagesAsync(cancellationToken);
+            if (wTelegramClientService.State != TelegramConnectionState.Connected)
+            {
+                return;
+            }
 
-            _client.OnUpdates += OnUpdatesReceived;
+            DetachCore();
+            var session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            lock (_detachSync)
+            {
+                _session = session;
+                _client = client;
+            }
+
+            client.OnUpdates += OnUpdatesReceived;
+
+            await InitializeChannelStatesAsync(session.Token);
+            await ProcessExistingMessagesAsync(session.Token);
 
             logger.LogInformation(
-                "TelegramChannelsResenderService успешно инициализирован. Мониторинг каналов: {Channels}",
+                "Пересылка каналов подключена и слушает обновления: {Channels}",
                 string.Join(", ", _monitoredChannels)
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException)
+        {
+            logger.LogInformation("Догон истории прерван отключением от Telegram");
+        }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Ошибка при инициализации TelegramChannelsResenderService");
+            logger.LogError(ex, "Ошибка инициализации пересылки каналов");
+        }
+        finally
+        {
+            _attachGate.Release();
+        }
+    }
+
+    private void Detach()
+    {
+        CancellationTokenSource? session;
+        IWTelegramChannelClient? client;
+        lock (_detachSync)
+        {
+            session = _session;
+            _session = null;
+            client = _client;
+            _client = null;
+        }
+
+        session?.Cancel();
+        if (client is not null)
+        {
+            client.OnUpdates -= OnUpdatesReceived;
+        }
+    }
+
+    private void DetachCore()
+    {
+        CancellationTokenSource? session;
+        IWTelegramChannelClient? client;
+        lock (_detachSync)
+        {
+            session = _session;
+            _session = null;
+            client = _client;
+            _client = null;
+        }
+
+        session?.Cancel();
+        session?.Dispose();
+        if (client is not null)
+        {
+            client.OnUpdates -= OnUpdatesReceived;
         }
     }
 
     private async Task ProcessExistingMessagesAsync(CancellationToken cancellationToken)
     {
-        logger.LogInformation("Начинаем полную обработку существующих forwarded сообщений...");
+        logger.LogInformation("Догон forwarded сообщений от сохранённого OffsetId...");
 
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -106,10 +225,9 @@ public class TelegramChannelsResenderService(
                 );
 
                 var totalProcessed = 0;
-                var hasMoreMessages = true;
                 var offsetId = state.OffsetId;
-                var maxId = 0;
-                var processedGroupIds = new HashSet<long>();
+                var maxId = offsetId;
+                var hasMoreMessages = true;
 
                 while (hasMoreMessages && !cancellationToken.IsCancellationRequested)
                 {
@@ -126,13 +244,27 @@ public class TelegramChannelsResenderService(
                     }
 
                     var messagesList = (messages as Messages_Messages)?.Messages ?? [];
+                    var sortedMessages = messagesList
+                        .OfType<TLMessage>()
+                        .OrderBy(m => m.ID)
+                        .ToList();
+
+                    if (sortedMessages.Count == 0)
+                    {
+                        break;
+                    }
 
                     var batchProcessedCount = 0;
 
-                    var sortedMessages = messagesList.OfType<TLMessage>().OrderBy(m => m.ID);
-
                     foreach (var message in sortedMessages)
                     {
+                        // История пересекается с уже обработанным: после
+                        // переподключения Telegram отдаёт и старые сообщения.
+                        if (message.ID <= offsetId)
+                        {
+                            continue;
+                        }
+
                         if (message is { fwd_from: not null, media: not null })
                         {
                             logger.LogInformation(
@@ -142,48 +274,44 @@ public class TelegramChannelsResenderService(
                                 GetForwardSourceInfo(message.fwd_from)
                             );
 
-                            if (
-                                message.grouped_id != 0
-                                && processedGroupIds.Contains(message.grouped_id)
-                            )
-                            {
-                                continue;
-                            }
+                            // Ошибка пересылки останавливает проход: offset не
+                            // двигается, сообщение повторится при следующем
+                            // подключении.
+                            offsetId = await ProcessForwardedMessageAsync(message, channelId);
 
-                            await ProcessForwardedMessageAsync(message, channelId);
-
-                            if (message.grouped_id != 0)
-                            {
-                                processedGroupIds.Add(message.grouped_id);
-                            }
+                            state.OffsetId = offsetId;
+                            state.LastUpdated = DateTime.Now;
+                            await dbContext.SaveChangesAsync(cancellationToken);
 
                             batchProcessedCount++;
                             totalProcessed++;
 
                             await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
                         }
-
-                        offsetId = message.ID;
+                        else
+                        {
+                            offsetId = message.ID;
+                        }
                     }
 
                     state.OffsetId = offsetId;
                     state.LastUpdated = DateTime.Now;
                     await dbContext.SaveChangesAsync(cancellationToken);
 
-                    if (maxId == (messagesList.MaxBy(e => e.ID)?.ID ?? 0))
+                    var batchMaxId = sortedMessages.Max(m => m.ID);
+                    if (batchMaxId <= maxId)
                     {
                         hasMoreMessages = false;
-                        break;
                     }
                     else
                     {
-                        maxId = messagesList.MaxBy(e => e.ID)?.ID ?? 0;
+                        maxId = batchMaxId;
                     }
 
                     logger.LogInformation(
                         "Батч обработан: {BatchCount} forwarded сообщений из {TotalInBatch} проверенных. Всего обработано: {Total}",
                         batchProcessedCount,
-                        sortedMessages.Count(),
+                        sortedMessages.Count,
                         totalProcessed
                     );
                 }
@@ -193,6 +321,10 @@ public class TelegramChannelsResenderService(
                     channelId,
                     totalProcessed
                 );
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -204,7 +336,7 @@ public class TelegramChannelsResenderService(
             }
         }
 
-        logger.LogInformation("Полная обработка существующих forwarded сообщений завершена");
+        logger.LogInformation("Догон существующих forwarded сообщений завершён");
     }
 
     private async Task InitializeChannelStatesAsync(CancellationToken cancellationToken)
@@ -287,11 +419,20 @@ public class TelegramChannelsResenderService(
                 return;
             }
 
+            // Догон истории и подписка на обновления пересекаются: сообщение,
+            // пришедшее во время догона, могло быть обработано дважды.
+            if (message.ID <= state.OffsetId)
+            {
+                return;
+            }
+
             logger.LogInformation(
                 "Новое сообщение {MessageId} в канале {ChannelId}",
                 message.ID,
                 channelId
             );
+
+            var processedId = message.ID;
 
             if (message.fwd_from != null)
             {
@@ -301,10 +442,12 @@ public class TelegramChannelsResenderService(
                     GetForwardSourceInfo(message.fwd_from)
                 );
 
-                await ProcessForwardedMessageAsync(message, channelId);
+                processedId = await ProcessForwardedMessageAsync(message, channelId);
             }
 
-            state.OffsetId = message.ID;
+            // Offset двигается только после успешной обработки: при ошибке
+            // исключение уходит в catch, и сообщение повторится.
+            state.OffsetId = processedId;
             state.LastUpdated = DateTime.Now;
             await dbContext.SaveChangesAsync();
         }
@@ -318,79 +461,70 @@ public class TelegramChannelsResenderService(
         }
     }
 
-    private async Task ProcessForwardedMessageAsync(TLMessage message, long channelId)
+    /// <summary>
+    /// Пересылает одно сообщение и возвращает id, до которого продвинулся offset.
+    /// Ошибки не глотаются: вызывающий оставляет offset на месте до повтора.
+    /// </summary>
+    private async Task<int> ProcessForwardedMessageAsync(TLMessage message, long channelId)
     {
-        try
+        if (_client == null)
         {
-            if (_client == null)
-            {
-                return;
-            }
-
-            if (message.grouped_id != 0)
-            {
-                await ProcessGroupedMediaAsync(message, channelId);
-                return;
-            }
-
-            if (message.media == null)
-            {
-                logger.LogInformation(
-                    "Сообщение {MessageId} не содержит медиа контента",
-                    message.ID
-                );
-                return;
-            }
-
-            logger.LogInformation(
-                "Найден медиа контент в сообщении {MessageId}: {MediaType}",
-                message.ID,
-                message.media.GetType().Name
-            );
-
-            var inputPeer = GetInputPeerChannel(channelId);
-            if (inputPeer == null)
-            {
-                logger.LogWarning(
-                    "Не удалось получить InputPeer для канала {ChannelId}",
-                    channelId
-                );
-                return;
-            }
-
-            await DownloadAndResendMediaAsync(inputPeer, message);
-
-            await Task.Delay(1000);
-
-            await DeleteMessageAsync(inputPeer, message.ID);
-
-            logger.LogInformation(
-                "Медия из сообщения {MessageId} успешно переслано и оригинал удален",
-                message.ID
+            // Без клиента сообщение не отправлено. Вернуть его id значило бы
+            // сдвинуть offset и потерять сообщение навсегда.
+            throw new InvalidOperationException(
+                $"Нет подключения к Telegram: сообщение {message.ID} не отправлено"
             );
         }
-        catch (Exception ex)
+
+        if (message.grouped_id != 0)
         {
-            logger.LogError(
-                ex,
-                "Ошибка при обработке пересланного сообщения {MessageId}",
-                message.ID
+            return await ProcessGroupedMediaAsync(message, channelId);
+        }
+
+        if (message.media == null)
+        {
+            logger.LogInformation("Сообщение {MessageId} не содержит медиа контента", message.ID);
+            return message.ID;
+        }
+
+        logger.LogInformation(
+            "Найден медиа контент в сообщении {MessageId}: {MediaType}",
+            message.ID,
+            message.media.GetType().Name
+        );
+
+        var inputPeer = GetInputPeerChannel(channelId);
+        if (inputPeer == null)
+        {
+            throw new InvalidOperationException(
+                $"Не удалось получить InputPeer для канала {channelId}"
             );
         }
+
+        await DownloadAndResendMediaAsync(inputPeer, message);
+
+        await Task.Delay(1000);
+
+        await DeleteMessageAsync(inputPeer, message.ID);
+
+        logger.LogInformation(
+            "Медия из сообщения {MessageId} успешно переслано и оригинал удален",
+            message.ID
+        );
+
+        return message.ID;
     }
 
-    private async Task ProcessGroupedMediaAsync(TLMessage originalMessage, long channelId)
+    private async Task<int> ProcessGroupedMediaAsync(TLMessage originalMessage, long channelId)
     {
         try
         {
             var inputPeer = GetInputPeerChannel(channelId);
             if (inputPeer == null)
             {
-                logger.LogWarning(
-                    "Не удалось получить InputPeer для канала {ChannelId}",
-                    channelId
+                throw new InvalidOperationException(
+                    $"Не удалось получить InputPeer для канала {channelId}"
                 );
-                return;
             }
 
             var groupedMessages = await FetchGroupedMessagesAsync(
@@ -406,7 +540,7 @@ public class TelegramChannelsResenderService(
                     originalMessage.grouped_id,
                     originalMessage.ID
                 );
-                return;
+                return originalMessage.ID;
             }
 
             logger.LogInformation(
@@ -432,7 +566,7 @@ public class TelegramChannelsResenderService(
             if (inputMedias.Count == 0)
             {
                 logger.LogWarning("Не удалось подготовить медиа для отправки");
-                return;
+                return originalMessage.ID;
             }
 
             var caption = FormatGroupedCaption(originalMessage);
@@ -456,6 +590,10 @@ public class TelegramChannelsResenderService(
                     channelId
                 );
             }
+
+            // Offset уходит на последний id альбома: остальные его сообщения
+            // придут обновлениями и будут отсечены проверкой message.ID <= OffsetId.
+            return messageIds.Max();
         }
         catch (Exception ex)
         {
@@ -464,6 +602,7 @@ public class TelegramChannelsResenderService(
                 "Ошибка при обработке группировки медиа (grouped_id: {GroupedId})",
                 originalMessage.grouped_id
             );
+            throw;
         }
     }
 
@@ -520,11 +659,12 @@ public class TelegramChannelsResenderService(
 
             var buffer = new byte[Math.Max(1, largestSize.FileSize)];
             await using var stream = new MemoryStream(buffer);
-            await _client.DownloadFileAsync(photo, stream, largestSize);
+            var fileType = await _client.DownloadFileAsync(photo, stream, largestSize);
 
             stream.Position = 0;
 
-            var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}.jpg");
+            var extension = PhotoFileExtensions.FromStorageFileType(fileType);
+            var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}{extension}");
 
             return new InputMediaUploadedPhoto { file = inputFile };
         }
@@ -550,10 +690,7 @@ public class TelegramChannelsResenderService(
 
             stream.Position = 0;
 
-            var fileName =
-                document.attributes.OfType<DocumentAttributeFilename>().FirstOrDefault()?.file_name
-                ?? $"file_{document.id}";
-
+            var fileName = BuildDocumentFileName(document);
             var inputFile = await _client.UploadFileAsync(stream, fileName);
             var attributes = document.attributes.ToArray();
 
@@ -569,6 +706,35 @@ public class TelegramChannelsResenderService(
             logger.LogError(ex, "Ошибка при подготовке документа для альбома");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Имя документа: имя из атрибутов, иначе <c>file_{id}</c>; в обоих случаях
+    /// с расширением по MIME, если его ещё нет. Telegram присылает имена без
+    /// расширения, и без него получатель не понимает, что за файл.
+    /// </summary>
+    private static string BuildDocumentFileName(TLDocument document)
+    {
+        var fileName = document
+            .attributes.OfType<DocumentAttributeFilename>()
+            .FirstOrDefault()
+            ?.file_name;
+        var extension = MimeFileExtensions.FromMimeType(document.mime_type);
+
+        if (string.IsNullOrEmpty(fileName))
+        {
+            return $"file_{document.id}{extension}";
+        }
+
+        if (
+            !string.IsNullOrEmpty(extension)
+            && !fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return fileName + extension;
+        }
+
+        return fileName;
     }
 
     private string FormatGroupedCaption(TLMessage originalMessage)
@@ -674,7 +840,8 @@ public class TelegramChannelsResenderService(
             fileType
         );
 
-        var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}.jpg");
+        var extension = PhotoFileExtensions.FromStorageFileType(fileType);
+        var inputFile = await _client.UploadFileAsync(stream, $"photo_{photo.id}{extension}");
 
         var originalCaption = string.IsNullOrWhiteSpace(originalMessage.message)
             ? string.Empty
@@ -740,9 +907,7 @@ public class TelegramChannelsResenderService(
             document.mime_type
         );
 
-        var fileName =
-            document.attributes.OfType<DocumentAttributeFilename>().FirstOrDefault()?.file_name
-            ?? $"file_{document.id}";
+        var fileName = BuildDocumentFileName(document);
 
         var inputFile = await _client.UploadFileAsync(stream, fileName);
 
@@ -904,7 +1069,9 @@ public class TelegramChannelsResenderService(
 
     public override void Dispose()
     {
-        _client?.OnUpdates -= OnUpdatesReceived;
+        wTelegramClientService.StateChanged -= OnConnectionStateChanged;
+        DetachCore();
+        _attachGate.Dispose();
 
         base.Dispose();
     }
