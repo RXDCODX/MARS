@@ -177,7 +177,7 @@ run_project() {
     local exit=0
 
     if [ "$use_test_host" = "yes" ]; then
-        arguments=(exec "tests/$name/bin/$configuration/net10.0-windows/$name.dll")
+        arguments=(exec "tests/$name/bin/$configuration/net11.0-windows/$name.dll")
     else
         arguments=(test "tests/$name/$name.csproj" -c "$configuration" --no-build)
     fi
@@ -237,7 +237,7 @@ run_project_reported() {
     local exit=0
 
     if [ "$use_test_host" = "yes" ]; then
-        arguments=(exec "tests/$name/bin/$configuration/net10.0-windows/$name.dll")
+        arguments=(exec "tests/$name/bin/$configuration/net11.0-windows/$name.dll")
     else
         arguments=(test "tests/$name/$name.csproj" -c "$configuration" --no-build)
     fi
