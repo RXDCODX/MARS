@@ -55,6 +55,7 @@ public sealed class TelegramClientConnection
     private int _failures;
     private string? _lastFailureMessage;
     private bool _started;
+    private bool _stopped;
 
     public TelegramClientConnection(
         ILogger<TelegramClientConnection> logger,
@@ -107,6 +108,16 @@ public sealed class TelegramClientConnection
     /// <summary>Останавливает цикл и освобождает клиента.</summary>
     public async Task StopAsync()
     {
+        lock (_sync)
+        {
+            if (_stopped)
+            {
+                return;
+            }
+
+            _stopped = true;
+        }
+
         if (!_stopping.IsCancellationRequested)
         {
             _stopping.Cancel();
@@ -118,6 +129,8 @@ public sealed class TelegramClientConnection
             loop = _loop;
         }
 
+        var loopFinished = true;
+
         if (loop is not null)
         {
             try
@@ -128,6 +141,7 @@ public sealed class TelegramClientConnection
             }
             catch (TimeoutException)
             {
+                loopFinished = false;
                 _logger.LogWarning("Цикл подключения к Telegram не завершился за 10 секунд");
             }
             catch (OperationCanceledException)
@@ -141,8 +155,12 @@ public sealed class TelegramClientConnection
             TakeReconnect(),
             new OperationCanceledException("Подключение остановлено")
         );
-        _wake.Dispose();
-        _stopping.Dispose();
+
+        if (loopFinished)
+        {
+            _wake.Dispose();
+            _stopping.Dispose();
+        }
     }
 
     /// <summary>
