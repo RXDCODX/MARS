@@ -111,7 +111,7 @@ if mars_is_interactive; then
     fi
 fi
 
-need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
+need_cmd dotnet "Нужен .NET SDK версии из global.json (11.0.x)."
 
 [ -n "$project" ] || fail "Нужен --project: имя сервиса из src/, например MARS.TwitchCore."
 

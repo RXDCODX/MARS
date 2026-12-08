@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 WORKDIR /app
 EXPOSE 8080 8081
 # Git-операции выполняются через LibGit2Sharp и не требуют установленного git CLI.
@@ -10,7 +10,7 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg
 
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 ARG VERSION=0.0.0-dev

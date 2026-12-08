@@ -91,7 +91,7 @@ try {
         }
     }
 
-    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
+    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (11.0.x)."
     $null = Get-MarsPythonCommand
 
     Write-Step "Покрытие: делегирую $canonical"
