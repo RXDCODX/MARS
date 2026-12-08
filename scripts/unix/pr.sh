@@ -114,7 +114,19 @@ if [ "$base_set" = "no" ] && mars_is_interactive; then
 $(git branch --format='%(refname:short)')
 EOF
 
-    base="$(mars_read_choice "Ветка назначения" "main" "no" "${base_options[@]}")"
+    # Подписи — отдельный массив: дедупликация выше сравнивает имена, а строка
+    # «ветка|описание» сломала бы это сравнение.
+    base_prompt=()
+
+    for option in "${base_options[@]}"; do
+        if [ "$option" = "main" ]; then
+            base_prompt+=("main|основная ветка")
+        else
+            base_prompt+=("$option|локальная ветка")
+        fi
+    done
+
+    base="$(mars_read_choice "Ветка назначения" "main" "no" "${base_prompt[@]}")"
 fi
 
 if [ "$title_set" = "no" ] && mars_is_interactive; then

@@ -162,7 +162,11 @@ try {
     if (-not $PSBoundParameters.ContainsKey("Path") -and (Test-MarsInteractive)) {
         $pathChoice = Read-MarsChoice `
             -Prompt "Какие файлы обработать" `
-            -Option @(".env.production.example", ".env.development.example", "оба шаблона") `
+            -Option @(
+                ".env.production.example|шаблон боевой среды",
+                ".env.development.example|шаблон среды разработки",
+                "оба шаблона|оба шаблона сред"
+            ) `
             -Default "оба шаблона" `
             -AllowCustom `
             -CustomLabel "ввести путь"

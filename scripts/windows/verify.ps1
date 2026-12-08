@@ -192,13 +192,22 @@ try {
     if ($PSBoundParameters.Count -eq 0 -and (Test-MarsInteractive)) {
         $scope = Read-MarsChoice `
             -Prompt "Прогон гейта" `
-            -Option @("Полный гейт (все проекты)", "Один тестовый проект") `
+            -Option @(
+                "Полный гейт (все проекты)|Формат, сборка и все тесты",
+                "Один тестовый проект|Быстрая итерация по одному проекту"
+            ) `
             -Default "Полный гейт (все проекты)"
 
         if ($scope -eq "Один тестовый проект") {
+            # Отдельный массив с подписями: Get-MarsTestProject остаётся
+            # источником имён, а описание нужно только диалогу.
+            $projectOptions = @(
+                Get-MarsTestProject | ForEach-Object { "$_|тестовый проект" }
+            )
+
             $selected = Read-MarsChoice `
                 -Prompt "Тестовый проект" `
-                -Option @(Get-MarsTestProject) `
+                -Option $projectOptions `
                 -AllowCustom
 
             $Project = @($selected)
