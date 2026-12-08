@@ -60,6 +60,16 @@ export const Default: Story = {
       await waitFor(() => useOverlayHubStore.getState().currentFrogMessage)
     ).toBeDefined();
 
+    // Библиотека не наполняет ленту сама: на трёх карточках каталога спин
+    // сдвигает её на пару сотен пикселей за 20 секунд и выглядит зависшим.
+    expect(
+      await waitFor(
+        () =>
+          canvasElement.querySelectorAll('[data-testid="waifu-prize-item"]')
+            .length
+      )
+    ).toBeGreaterThan(10);
+
     await userEvent.click(canvas.getByTestId("story-next"));
 
     expect(
