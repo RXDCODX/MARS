@@ -72,6 +72,12 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# Оболочка проверяет значения до диалога, поэтому приведение регистра идёт
+# раньше проверок: `--env Dev` не должен уходить в Python как есть (его choices
+# регистрозависимы), но и не должен падать только из-за регистра.
+action="$(printf '%s' "$action" | tr '[:upper:]' '[:lower:]')"
+environment="$(printf '%s' "$environment" | tr '[:upper:]' '[:lower:]')"
+
 case "$action" in
     check|sync) ;;
     *) fail "Неизвестное действие: $action. Допустимо: check, sync." ;;
@@ -116,9 +122,21 @@ env_file() {
     esac
 }
 
+# env_template печатает имя шаблона среды: preflight проверяет его до записи.
+env_template() {
+    case "$1" in
+        dev) printf '%s' '.env.development.example' ;;
+        *) printf '%s' '.env.production.example' ;;
+    esac
+}
+
 if [ "$action" = "check" ]; then
     status=0
+    dev_status=0
+    prod_status=0
 
+    # Сначала отчёт по всем средам. Код Python-check пофайловый: 0 значит «этот
+    # файл в порядке», а не «шаблоны сошлись».
     for item in $environments; do
         item_status=0
 
@@ -129,31 +147,74 @@ if [ "$action" = "check" ]; then
             status=1
         fi
 
-        if [ "$item_status" -eq 0 ] || ! mars_is_interactive; then
-            continue
-        fi
+        case "$item" in
+            dev) dev_status="$item_status" ;;
+            *) prod_status="$item_status" ;;
+        esac
+    done
 
-        file="$(env_file "$item")"
+    # Шаблоны проверяются до любого диалога и до любой записи. Для all нужны
+    # оба: иначе отсутствующий prod-шаблон обнаружился бы после пересборки dev.
+    templates_present="yes"
 
-        if [ -f "$file" ]; then
-            if mars_confirm \
-                "Пересоздать $file с сохранением значений?" \
-                "no" \
-                "Будет сделан .bak; значения сохранятся."; then
-                if ! "$python" scripts/env_sync.py sync --root . --env "$item" --force; then
-                    status=1
-                fi
-            fi
-        else
-            if mars_confirm "Создать $file из шаблона?" "yes" ""; then
-                if ! "$python" scripts/env_sync.py sync --root . --env "$item"; then
-                    status=1
-                fi
-            fi
+    for item in $environments; do
+        if [ ! -f "$(env_template "$item")" ]; then
+            templates_present="no"
         fi
     done
 
+    if mars_is_interactive; then
+        if [ "$templates_present" = "no" ]; then
+            note "Шаблон отсутствует: создание и пересборка отменены, файлы не тронуты."
+            status=1
+        else
+            for item in $environments; do
+                case "$item" in
+                    dev) item_status="$dev_status" ;;
+                    *) item_status="$prod_status" ;;
+                esac
+
+                if [ "$item_status" -eq 0 ]; then
+                    continue
+                fi
+
+                file="$(env_file "$item")"
+
+                if [ -f "$file" ]; then
+                    if mars_confirm \
+                        "Пересоздать $file с сохранением значений?" \
+                        "no" \
+                        "Будет сделан .bak; значения сохранятся."; then
+                        if ! "$python" scripts/env_sync.py sync --root . --env "$item" --force; then
+                            status=1
+                        fi
+                    fi
+                else
+                    if mars_confirm "Создать $file из шаблона?" "yes" ""; then
+                        if ! "$python" scripts/env_sync.py sync --root . --env "$item"; then
+                            status=1
+                        fi
+                    fi
+                fi
+            done
+        fi
+    fi
+
     exit "$status"
+fi
+
+# Preflight для sync: при отсутствии шаблона цикл записи не начинается вовсе,
+# поэтому `--env all` не оставит dev пересобранным без prod.
+templates_present="yes"
+
+for item in $environments; do
+    if [ ! -f "$(env_template "$item")" ]; then
+        templates_present="no"
+    fi
+done
+
+if [ "$templates_present" = "no" ]; then
+    fail "Шаблон отсутствует: окружение $environment не будет изменено."
 fi
 
 for item in $environments; do

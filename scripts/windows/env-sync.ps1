@@ -100,95 +100,135 @@ try {
             -Default $Env
     }
 
+    # ValidateSet в PowerShell регистронезависим, а choices в Python — нет.
+    # Без приведения `-Env Dev` прошёл бы проверку параметра и упал в Python.
+    $Env = $Env.ToLowerInvariant()
     $selected = if ($Env -eq "all") { @("dev", "prod") } else { @($Env) }
 
+    # Шаблоны проверяются до любого диалога и до любой записи. Для `all`
+    # обязательны оба: иначе отсутствующий prod-шаблон обнаружился бы уже после
+    # пересборки dev, и `-Env all` оказался бы частично применённым.
+    $templatesPresent = $true
+
+    foreach ($item in $selected) {
+        $template = $environmentFile[$item].Template
+
+        if (-not (Test-Path -LiteralPath (Join-Path $script:MarsRoot $template))) {
+            $templatesPresent = $false
+        }
+    }
+
     if ($Action -eq "Check") {
+        # Сначала отчёт по всем выбранным средам, затем — при интерактивном
+        # запуске — предложения. Код Python-check теперь пофайловый: 0 значит
+        # «этот файл в порядке», а не «шаблоны сошлись».
+        $itemStatus = @{}
+
         foreach ($item in $selected) {
             $itemExit = Invoke-MarsTool `
                 -FilePath $python `
                 -Arguments @($generator, "check", "--root", ".", "--env", $item)
+            $itemStatus[$item] = $itemExit
 
             if ($itemExit -ne 0) {
                 $exitCode = 1
             }
+        }
 
-            if (-not (Test-MarsInteractive) -or $itemExit -eq 0) {
-                continue
-            }
-
-            $file = $environmentFile[$item].Target
-            $targetPath = Join-Path $script:MarsRoot $file
-
-            if (Test-Path -LiteralPath $targetPath) {
-                $rebuild = Read-MarsConfirm `
-                    -Prompt "Пересоздать $file с сохранением значений?" `
-                    -Message "Будет сделан .bak; значения сохранятся." `
-                    -DefaultYes:$false
-
-                if (-not $rebuild) {
-                    continue
-                }
-
-                $syncExit = Invoke-MarsTool `
-                    -FilePath $python `
-                    -Arguments @($generator, "sync", "--root", ".", "--env", $item, "--force")
+        if (Test-MarsInteractive) {
+            if (-not $templatesPresent) {
+                Write-Failure "Шаблон отсутствует: создание и пересборка отменены, файлы не тронуты."
+                $exitCode = 1
             }
             else {
-                $create = Read-MarsConfirm `
-                    -Prompt "Создать $file из шаблона?" `
-                    -DefaultYes:$true
+                foreach ($item in $selected) {
+                    if ($itemStatus[$item] -eq 0) {
+                        continue
+                    }
 
-                if (-not $create) {
-                    continue
+                    $file = $environmentFile[$item].Target
+                    $targetPath = Join-Path $script:MarsRoot $file
+
+                    if (Test-Path -LiteralPath $targetPath) {
+                        $rebuild = Read-MarsConfirm `
+                            -Prompt "Пересоздать $file с сохранением значений?" `
+                            -Message "Будет сделан .bak; значения сохранятся." `
+                            -DefaultYes:$false
+
+                        if (-not $rebuild) {
+                            continue
+                        }
+
+                        $syncExit = Invoke-MarsTool `
+                            -FilePath $python `
+                            -Arguments @($generator, "sync", "--root", ".", "--env", $item, "--force")
+                    }
+                    else {
+                        $create = Read-MarsConfirm `
+                            -Prompt "Создать $file из шаблона?" `
+                            -DefaultYes:$true
+
+                        if (-not $create) {
+                            continue
+                        }
+
+                        $syncExit = Invoke-MarsTool `
+                            -FilePath $python `
+                            -Arguments @($generator, "sync", "--root", ".", "--env", $item)
+                    }
+
+                    if ($syncExit -ne 0) {
+                        $exitCode = 1
+                    }
                 }
-
-                $syncExit = Invoke-MarsTool `
-                    -FilePath $python `
-                    -Arguments @($generator, "sync", "--root", ".", "--env", $item)
-            }
-
-            if ($syncExit -ne 0) {
-                $exitCode = 1
             }
         }
     }
     else {
-        foreach ($item in $selected) {
-            $file = $environmentFile[$item].Target
-            $targetPath = Join-Path $script:MarsRoot $file
-            $applyForce = [bool]$Force
+        # Preflight для `all` уже выполнен выше: при отсутствии любого шаблона
+        # цикл записи не начинается и dev остаётся нетронутым.
+        if (-not $templatesPresent) {
+            Write-Failure "Шаблон отсутствует: окружение $Env не будет изменено."
+            $exitCode = 1
+        }
+        else {
+            foreach ($item in $selected) {
+                $file = $environmentFile[$item].Target
+                $targetPath = Join-Path $script:MarsRoot $file
+                $applyForce = [bool]$Force
 
-            if ((Test-Path -LiteralPath $targetPath) -and -not $applyForce) {
-                if (-not (Test-MarsInteractive)) {
-                    throw (
-                        "Файл $file уже существует. Передайте -Force, чтобы пересобрать его" +
-                        " с сохранением значений: без этого env-sync не трогает секреты" +
-                        " в CI и в конвейере."
-                    )
+                if ((Test-Path -LiteralPath $targetPath) -and -not $applyForce) {
+                    if (-not (Test-MarsInteractive)) {
+                        throw (
+                            "Файл $file уже существует. Передайте -Force, чтобы пересобрать его" +
+                            " с сохранением значений: без этого env-sync не трогает секреты" +
+                            " в CI и в конвейере."
+                        )
+                    }
+
+                    $overwrite = Read-MarsConfirm `
+                        -Prompt "Пересобрать $file?" `
+                        -Message "Будет сделан .bak; значения сохранятся, комментарии и порядок строк возьмутся из шаблона." `
+                        -DefaultYes:$false
+
+                    if (-not $overwrite) {
+                        continue
+                    }
+
+                    $applyForce = $true
                 }
 
-                $overwrite = Read-MarsConfirm `
-                    -Prompt "Пересобрать $file?" `
-                    -Message "Будет сделан .bak; значения сохранятся, комментарии и порядок строк возьмутся из шаблона." `
-                    -DefaultYes:$false
+                $arguments = @($generator, "sync", "--root", ".", "--env", $item)
 
-                if (-not $overwrite) {
-                    continue
+                if ($applyForce) {
+                    $arguments += "--force"
                 }
 
-                $applyForce = $true
-            }
+                $syncExit = Invoke-MarsTool -FilePath $python -Arguments $arguments
 
-            $arguments = @($generator, "sync", "--root", ".", "--env", $item)
-
-            if ($applyForce) {
-                $arguments += "--force"
-            }
-
-            $syncExit = Invoke-MarsTool -FilePath $python -Arguments $arguments
-
-            if ($syncExit -ne 0) {
-                throw "env-sync sync завершился с кодом $syncExit."
+                if ($syncExit -ne 0) {
+                    throw "env-sync sync завершился с кодом $syncExit."
+                }
             }
         }
     }

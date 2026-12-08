@@ -32,8 +32,11 @@ import sys
 import tempfile
 
 # Строка ключа: имя переменной окружения в начале строки, затем `=`. Шаблоны
-# пишут ключи без отступа, но пробелы вокруг `=` допускаются.
-KEY_PATTERN = re.compile(r"^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*=")
+# пишут ключи без отступа, но пробелы вокруг `=` допускаются. Реальный файл
+# может быть написан для `source`: тогда перед ключом стоит `export`. Без этого
+# префикса строка `export KEY=secret` не считалась ключом, и sync молча заменял
+# секрет значением из шаблона.
+KEY_PATTERN = re.compile(r"^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*=")
 
 EXTRAS_HEADER = "# --- Ключи, которых нет в шаблоне (сохранены env-sync) ---"
 
@@ -48,8 +51,13 @@ ENVIRONMENT_ORDER = ("dev", "prod")
 # --- Чтение и разбор -------------------------------------------------------
 
 def read_text(path):
-    """Читает файл как есть: без перевода окончаний строк."""
-    with open(path, "r", encoding="utf-8", newline="") as handle:
+    """Читает файл без перевода окончаний строк и без UTF-8 BOM.
+
+    `utf-8-sig` снимает BOM только в начале файла. Без него BOM приклеивался к
+    имени первого ключа, ключ не распознавался, и sync заменял секрет первой
+    строки значением из шаблона.
+    """
+    with open(path, "r", encoding="utf-8-sig", newline="") as handle:
         return handle.read()
 
 
@@ -234,7 +242,13 @@ def selected(environment):
 
 
 def command_check(root, environment):
-    """Только читает. Возвращает 0, 1 (расхождение) или 2 (ошибка вызова)."""
+    """Только читает.
+
+    Код возврата относится к выбранной среде (или к обеим для `all`): 0 — файл
+    в порядке, 1 — файл отсутствует, ключ потерян, есть дубликат или нет
+    шаблона. Расхождение двух шаблонов печатается всегда, но на код одной среды
+    не влияет и даёт 1 только для `all`.
+    """
     status = 0
 
     for name in selected(environment):
@@ -248,7 +262,11 @@ def command_check(root, environment):
             continue
 
         if not os.path.isfile(target_path):
+            # Отсутствующий файл — это не «пока всё хорошо»: интерактивная
+            # обёртка по ненулевому коду предложит создать его из шаблона.
+            # check при этом остаётся только читающим и ничего не создаёт.
             print("%s: файла %s нет (создаётся только sync)" % (name, target_name))
+            status = 1
             continue
 
         template_values, template_order, _ = collect(read_lines(template_path))
@@ -280,7 +298,11 @@ def command_check(root, environment):
             else:
                 print("    в порядке (ключей %d)" % len(template_values))
 
-    if template_parity(root) != 0:
+    # Расхождение шаблонов — глобальная проблема обеих сред, а не приговор
+    # конкретному файлу. Печатаем его всегда, но код `check --env <одна среда>`
+    # обязан отражать только её файл: иначе обёртка предложила бы «пересобрать»
+    # исправный target из-за чужого шаблона.
+    if template_parity(root) != 0 and environment == "all":
         status = 1
 
     return status
@@ -552,16 +574,105 @@ def run_selftest():
         code, _output = invoke(["check", "--root", root, "--env", "dev"])
         expect(code == 0, "check только что созданного файла должен вернуть 0")
 
+    # --- Отсутствующий target: check даёт 1 и ничего не создаёт -----------
+    with tempfile.TemporaryDirectory(prefix="env-sync-selftest-missing-") as root:
+        template_name, target_name = ENVIRONMENTS["dev"]
+        prod_template_name = ENVIRONMENTS["prod"][0]
+
+        template_text = "# Шаблон\nA=1\n"
+        write_file(os.path.join(root, template_name), template_text)
+        write_file(os.path.join(root, prod_template_name), template_text)
+
+        before = snapshot(root)
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+
+        expect(code == 1, "check отсутствующего файла должен вернуть 1")
+        expect("нет" in output, "check не сообщил об отсутствующем файле")
+        expect("A" not in output, "check разобрал несуществующий файл")
+        expect(
+            not os.path.isfile(os.path.join(root, target_name)),
+            "check создал отсутствующий файл",
+        )
+        expect(snapshot(root) == before, "check изменил каталог")
+
+    # --- BOM, export, дубликаты и значения с `=` --------------------------
+    with tempfile.TemporaryDirectory(prefix="env-sync-selftest-bom-") as root:
+        template_name, target_name = ENVIRONMENTS["dev"]
+        prod_template_name = ENVIRONMENTS["prod"][0]
+
+        template_text = (
+            "# Заголовок шаблона\n"
+            "A=1\n"
+            "B=2\n"
+            "C=\n"
+            'D="q"\n'
+            "E=template\n"
+        )
+        # Первая строка несёт BOM, вторая написана для `source` с export,
+        # затем пустое значение, значение в кавычках, дубликат A и лишний ключ
+        # со знаком `=` внутри значения.
+        target_text = (
+            "\ufeffA=bom-secret\n"
+            "export B=exported\n"
+            "C=\n"
+            'D="quoted"\n'
+            "A=dup-last\n"
+            "EXTRA=v=with=eq\n"
+        )
+
+        write_file(os.path.join(root, template_name), template_text)
+        write_file(os.path.join(root, prod_template_name), template_text)
+        write_file(os.path.join(root, target_name), target_text)
+
+        with open(os.path.join(root, target_name), "rb") as handle:
+            original_bytes = handle.read()
+
+        code, output = invoke(["sync", "--root", root, "--env", "dev", "--force"])
+        expect(code == 0, "sync BOM/export должен вернуть 0")
+        expect("bom-secret" not in output, "sync напечатал значение")
+        expect("exported" not in output, "sync напечатал значение")
+
+        result = read_text(os.path.join(root, target_name))
+        lines = [content for content, _ending in split_lines(result)]
+
+        expect(not result.startswith("\ufeff"), "пересобранный файл сохранил BOM")
+        expect(lines[0] == "# Заголовок шаблона", "потерян комментарий шаблона")
+        expect(lines[1] == "A=dup-last", "дубликат/BOM разрешены не последним значением")
+        expect(lines[2] == "B=exported", "значение из `export KEY=` не сохранено")
+        expect(lines[3] == "C=", "пустое значение не сохранено")
+        expect(lines[4] == 'D="quoted"', "значение в кавычках не сохранено")
+        expect(lines[5] == "E=template", "отсутствующий ключ не заполнен шаблоном")
+        expect(lines[7] == EXTRAS_HEADER, "нет заголовка блока лишних ключей")
+        expect(lines[8] == "EXTRA=v=with=eq", "лишний ключ с `=` потерян")
+        expect(result.endswith("\n"), "потерян завершающий перевод строки")
+
+        with open(os.path.join(root, target_name + ".bak"), "rb") as handle:
+            backup_bytes = handle.read()
+
+        expect(backup_bytes == original_bytes, ".bak не совпадает с исходным файлом")
+
+        code, _output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 0, "check после sync BOM/export должен вернуть 0")
+
     # --- Расхождение шаблонов ----------------------------------------------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-parity-") as root:
-        dev_template_name = ENVIRONMENTS["dev"][0]
-        prod_template_name = ENVIRONMENTS["prod"][0]
+        dev_template_name, dev_target_name = ENVIRONMENTS["dev"]
+        prod_template_name, prod_target_name = ENVIRONMENTS["prod"]
 
         write_file(os.path.join(root, dev_template_name), "A=1\nB=2\n")
         write_file(os.path.join(root, prod_template_name), "A=1\nC=3\n")
+        # Оба реальных файла полностью соответствуют своим шаблонам: расхождение
+        # шаблонов не должно превращаться в «этот файл сломан».
+        write_file(os.path.join(root, dev_target_name), "A=dev-secret\nB=dev-secret\n")
+        write_file(os.path.join(root, prod_target_name), "A=prod-secret\nC=prod-secret\n")
+
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 0, "расхождение шаблонов не должно ломать check одной среды")
+        expect("B" in output, "расхождение шаблонов не напечатано")
+        expect("dev-secret" not in output, "check напечатал значение")
 
         code, output = invoke(["check", "--root", root, "--env", "all"])
-        expect(code == 1, "расхождение шаблонов должно давать код 1")
+        expect(code == 1, "расхождение шаблонов должно давать код 1 для all")
         expect("B" in output, "не показан ключ, которого нет в боевом шаблоне")
         expect("C" in output, "не показан ключ, которого нет в dev-шаблоне")
 
@@ -575,8 +686,9 @@ def main(argv=None):
     parser.add_argument(
         "command",
         nargs="?",
+        default="check",
         choices=("check", "sync"),
-        help="check — только проверить, sync — создать или пересобрать",
+        help="check (по умолчанию) — только проверить, sync — создать или пересобрать",
     )
     parser.add_argument("--root", default=".", help="корень репозитория")
     parser.add_argument(
@@ -602,11 +714,6 @@ def main(argv=None):
         run_selftest()
         print("env_sync selftest: OK")
         return 0
-
-    if arguments.command is None:
-        parser.print_usage(sys.stderr)
-        sys.stderr.write("    x Укажите действие: check или sync (или --selftest).\n")
-        return 2
 
     root = os.path.abspath(arguments.root)
 
