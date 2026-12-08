@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.IO.Pipelines;
 using DSharpPlus;
+using DSharpPlus.Voice;
+using DSharpPlus.Voice.MemoryServices.Channels;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
@@ -361,6 +364,41 @@ public class DiscordTtsVoiceRelayServiceTests
         Assert.Empty(service.Played);
 
         await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Завершение фразы не должно терминировать аудиоканал соединения: после
+    /// <c>SignalCompletion</c> DSharpPlus навсегда отказывается принимать аудио
+    /// (<c>TryWrite</c> возвращает false) и крутит отправку вхолостую, поэтому бот
+    /// молчит, а процесс выжигает ядра и память. Проверяется ровно тот вызов,
+    /// которым релей закрывает фразу.
+    /// </summary>
+    [Fact]
+    public void PhraseCompletionKeepsAudioChannelOpen()
+    {
+        var channel = new AudioChannel();
+
+        DiscordTtsVoiceRelayService.FinishPhrase(new StubAudioWriter(channel.Writer));
+
+        Assert.False(channel.IsTerminationRequested);
+    }
+
+    /// <summary>
+    /// Writer без кодера: тесту важен только канал, в который он пишет.
+    /// </summary>
+    private sealed class StubAudioWriter(AudioChannelWriter writer) : AudioWriter(writer)
+    {
+        public override void Advance(int bytes) { }
+
+        public override Memory<byte> GetMemory(int sizeHint = 0) => new byte[sizeHint];
+
+        public override Span<byte> GetSpan(int sizeHint = 0) => new byte[sizeHint];
+
+        public override void CancelPendingFlush() { }
+
+        public override ValueTask<FlushResult> FlushAsync(
+            CancellationToken cancellationToken = default
+        ) => ValueTask.FromResult(new FlushResult());
     }
 
     private RecordingRelayService CreateRecordingService() =>
