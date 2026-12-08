@@ -55,6 +55,23 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
+    # Действие и путь спрашиваются только когда не заданы явно: скрипт зовут
+    # из CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $Action = Read-MarsChoice `
+            -Prompt "Действие CSharpier" `
+            -Option @("Format", "Check") `
+            -Default $Action
+    }
+
+    if (-not $PSBoundParameters.ContainsKey("Path") -and (Test-MarsInteractive)) {
+        $Path = Read-MarsText -Prompt "Что обрабатывать (Enter — весь репозиторий)" -Default "."
+
+        if ([string]::IsNullOrWhiteSpace($Path)) {
+            $Path = "."
+        }
+    }
+
     Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
 
     $null = Initialize-MarsDotnetTool

@@ -173,6 +173,28 @@ function Complete-MarsGate {
 
 Push-Location $script:MarsRoot
 try {
+    # Прогон спрашивается только при пустом вызове: скрипт зовут из CI, из
+    # конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+    if ($PSBoundParameters.Count -eq 0 -and (Test-MarsInteractive)) {
+        $scope = Read-MarsChoice `
+            -Prompt "Прогон гейта" `
+            -Option @("Полный гейт (все проекты)", "Один тестовый проект") `
+            -Default "Полный гейт (все проекты)"
+
+        if ($scope -eq "Один тестовый проект") {
+            $selected = Read-MarsChoice `
+                -Prompt "Тестовый проект" `
+                -Option @(Get-MarsTestProject) `
+                -AllowCustom
+
+            $Project = @($selected)
+        }
+
+        if (Read-MarsConfirm -Prompt "Добавить проверку фронтенда?" -DefaultYes:$false) {
+            $Frontend = $true
+        }
+    }
+
     Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
     Assert-MarsCommand -Name "git" -Hint "Нужен git: гейт сверяет ветку и состояние дерева."
 
