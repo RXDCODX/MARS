@@ -14,9 +14,15 @@
 #   images  собрать образы (по умолчанию все). Без --push образы тегируются
 #           как mars-<service> — так compose находит их локально; с --push имя
 #           становится <registry>/<owner>/mars-<service>, как в workflow;
-#   tag     поставить аннотированный git-тег vX.Y.Z и запушить его. Именно
-#           пуш тега v* запускает публикацию образов в CI, поэтому публикация
-#           руками и релизный тег — разные вещи, и скрипт их не смешивает.
+#   tag     поставить аннотированный git-тег vX.Y.Z и, когда публикация
+#           включена, запушить его. Именно пуш тега v* запускает публикацию
+#           образов в CI, поэтому публикация руками и релизный тег — разные
+#           вещи, и скрипт их не смешивает.
+#
+# Публикацию включает флаг --push. Без него интерактивный запуск спрашивает,
+# публиковать ли, и по умолчанию отвечает «нет»; «да» всё равно проходит через
+# финальное подтверждение. Неинтерактивный запуск без флага не публикует
+# ничего — как и раньше.
 #
 # Набор тегов повторяет workflow: релизный тег, всегда sha-<короткий хеш>, и
 # latest — только для семантической версии (^v[0-9]+(\.[0-9]+)*$). Иначе
@@ -58,6 +64,7 @@ push="no"
 action_set="no"
 service_set="no"
 version_set="no"
+push_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -67,7 +74,7 @@ while [ $# -gt 0 ]; do
         --registry) registry="$2"; shift 2 ;;
         --owner) owner="$2"; shift 2 ;;
         --version) version="$2"; version_set="yes"; shift 2 ;;
-        --push) push="yes"; shift ;;
+        --push) push="yes"; push_set="yes"; shift ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
@@ -121,10 +128,32 @@ if [ "$action" = "list" ]; then
     exit 0
 fi
 
-# Публикация необратима: без явного «да» push снимается, и скрипт только
-# собирает образы или ставит локальный тег.
+# Публикация необратима, поэтому спрашивается дважды: сначала — нужна ли она
+# вообще (флаг --push можно не передавать), затем — подтверждение.
+if [ "$push_set" = "no" ] && mars_is_interactive; then
+    if [ "$action" = "tag" ]; then
+        publish_title="Запушить тег в origin?"
+        publish_message="Пуш тега запустит release-microservices.yml и опубликует образы."
+    else
+        publish_title="Запушить образы в registry?"
+        publish_message="Образы будут отправлены в GHCR."
+    fi
+
+    if mars_confirm "$publish_title" "no" "$publish_message"; then
+        push="yes"
+    fi
+fi
+
 if [ "$push" = "yes" ] && mars_is_interactive; then
-    if ! mars_confirm "Опубликовать в registry?" "no" "Образы или тег будут отправлены в GHCR."; then
+    if [ "$action" = "tag" ]; then
+        confirm_title="Подтвердить публикацию тега?"
+        confirm_message="Тег уйдёт в origin; повторная публикация под тем же тегом перетирает образы."
+    else
+        confirm_title="Подтвердить публикацию в registry?"
+        confirm_message="Загрузка образов в registry необратима."
+    fi
+
+    if ! mars_confirm "$confirm_title" "no" "$confirm_message"; then
         push="no"
     fi
 fi
