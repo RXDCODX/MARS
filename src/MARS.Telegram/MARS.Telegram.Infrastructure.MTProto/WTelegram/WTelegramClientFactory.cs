@@ -230,11 +230,16 @@ public sealed class WTelegramClientFactory(
         Action<WTelegramClient>? configure
     )
     {
-        var client = Create(NewSession(BotSessionName));
-
-        configure?.Invoke(client);
-
-        await client.LoginBotIfNeeded(botToken);
+        var session = NewSession(BotSessionName);
+        var client = await LoginAttempt.RunAsync(
+            Create(session),
+            session,
+            async loginClient =>
+            {
+                configure?.Invoke(loginClient);
+                await loginClient.LoginBotIfNeeded(botToken);
+            }
+        );
 
         logger.LogInformation("WTelegram: бот авторизован как @{Username}", Username(client.User));
 
@@ -249,11 +254,16 @@ public sealed class WTelegramClientFactory(
     /// </remarks>
     public async Task<WTelegramClient> LoginAsUserAsync(CancellationToken cancellationToken)
     {
-        var client = Create(NewSession(UserSessionName));
+        var session = NewSession(UserSessionName);
+        var client = Create(session);
 
         try
         {
-            await client.LoginUserIfNeeded(new CodeSettings());
+            await LoginAttempt.RunAsync(
+                client,
+                session,
+                loginClient => loginClient.LoginUserIfNeeded(new CodeSettings())
+            );
         }
         catch (Exception e)
         {
