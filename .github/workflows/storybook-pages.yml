@@ -2,9 +2,19 @@ name: Storybook Pages
 
 # Сайт обновляется при выпуске релиза и вручную; каждый пуш в main его не
 # пересобирает — публикация привязана к релизу, как и просили.
+#
+# Триггер — не `release: published`. Релиз создаёт job `release` в
+# release-microservices.yml через `gh release create` с GITHUB_TOKEN, а события,
+# порождённые GITHUB_TOKEN, не запускают workflow (исключения — только
+# workflow_dispatch и repository_dispatch). Поэтому `release: published` здесь
+# был мёртвым триггером: релиз v0.0.5 опубликовался, а этот workflow не
+# запустился ни разу. `workflow_run` реагирует на завершение самого
+# release-workflow, который стартует от пуша тега человеком, — токен тут ни при
+# чём, событие доходит.
 on:
-  release:
-    types: [published]
+  workflow_run:
+    workflows: ["Release Microservices Images"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +27,11 @@ concurrency:
 jobs:
   publish:
     name: publish / Storybook
+    # workflow_run приходит на любой исход релиза, успех проверяем здесь.
+    # Ручному запуску гейт не нужен: его и так запускает человек.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event.workflow_run.conclusion == 'success'
     # Playwright 1.58.2 не поддерживает ubuntu26.04, на который указывает
     # ubuntu-latest: установка Chromium падает до запуска smoke.
     runs-on: ubuntu-24.04
@@ -25,6 +40,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # workflow_run стартует на коммите main, а публиковать нужно ровно тот
+          # коммит, который ушёл в релиз: это head_sha запустившего workflow.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -71,10 +90,13 @@ jobs:
 
       # Публикация одним коммитом в gh-pages: скрипт общий для CI и локального
       # запуска, ветка не растёт историей артефактов, `.nojekyll` создаёт он же.
+      # Для workflow_run head_branch — имя тега, для ручного запуска — имя ветки.
       - name: Опубликовать в gh-pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT_MESSAGE: "docs: publish Storybook for ${{ github.ref_name }}"
+          COMMIT_MESSAGE: >-
+            docs: publish Storybook for
+            ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: >-
           bash scripts/unix/deploy-storybook-pages.sh
           --dir src/MARS.ClientUi/storybook-static

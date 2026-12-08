@@ -64,6 +64,7 @@ public partial class ClientUiImageWorkflowTests
     [InlineData("ci.yml")]
     [InlineData("auto-format.yml")]
     [InlineData("release-microservices.yml")]
+    [InlineData("storybook-pages.yml")]
     public void Workflow_yaml_keys_stay_in_their_blocks(string workflowFile)
     {
         var lines = File.ReadAllLines(FindRepositoryFile(".github", "workflows", workflowFile));
