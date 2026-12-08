@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { ADHDController } from "@/overlays/ADHDLayout";
@@ -24,6 +25,7 @@ import WaifuAlerts from "@/overlays/WaifuAlerts/WaifuAlerts";
 import { MediaAlertPriority, MediaType } from "@/shared/api";
 
 import { storyMedia } from "./media";
+import { waitFor } from "./waitFor";
 import { OverlayStoryStage } from "./OverlayStoryStage";
 import {
   alertMedia,
@@ -457,6 +459,9 @@ function GalleryPage() {
             <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
               <button
                 type="button"
+                data-testid="gallery-activate"
+                data-gallery-id={entry.id}
+                aria-label={`Активировать: ${entry.title}`}
                 disabled={entry.node === undefined}
                 onClick={() => setSelected(entry.id)}
                 style={galleryButton(entry.node !== undefined)}
@@ -467,6 +472,7 @@ function GalleryPage() {
                 href={`${import.meta.env.BASE_URL}?path=/story/${storyId(
                   entry.storyTitle
                 )}--${entry.storySuffix ?? "default"}`}
+                aria-label={`Story: ${entry.title}`}
                 target="_top"
                 style={{
                   ...galleryButton(true),
@@ -493,6 +499,8 @@ function GalleryPage() {
           {active.node}
           <button
             type="button"
+            data-testid="gallery-close"
+            aria-label="Закрыть активированный оверлей"
             onClick={() => setSelected(null)}
             style={{
               ...galleryButton(true),
@@ -535,7 +543,7 @@ const meta: Meta = {
       },
     },
   },
-  tags: ["!test"],
+  tags: ["overlay"],
 };
 
 export default meta;
@@ -543,10 +551,42 @@ export default meta;
 export const Gallery: StoryObj = {
   render: () => <GalleryPage />,
   play: async ({ canvasElement }) => {
-    const buttons = canvasElement.querySelectorAll("button");
+    const canvas = within(canvasElement);
+    const activateButtons = canvasElement.querySelectorAll(
+      '[data-testid="gallery-activate"]'
+    );
 
-    if (buttons.length === 0) {
-      throw new Error("Галерея не отрисовала ни одной карточки");
-    }
+    expect(activateButtons.length).toBeGreaterThan(0);
+
+    // Конкретная карточка, а не «первая включённая»: иначе перестановка
+    // entries сломает ожидание ADHD-таймера невнятным таймаутом.
+    const adhdCard = canvasElement.querySelector(
+      '[data-gallery-id="adhd"]'
+    ) as HTMLButtonElement | null;
+
+    expect(adhdCard).not.toBeNull();
+    expect(adhdCard!.disabled).toBe(false);
+
+    await userEvent.click(adhdCard!);
+
+    // Сцена появляется сразу, а содержимое — после события истории. Проверяем
+    // оба шага: и активацию из галереи, и кнопку внутри сцены.
+    await waitFor(() =>
+      canvasElement.querySelector('[data-testid="story-controls"]')
+    );
+
+    await userEvent.click(canvas.getByTestId("story-activate"));
+
+    await waitFor(() =>
+      canvasElement.querySelector('[data-testid="text-adhd-timer-value"]')
+    );
+
+    await userEvent.click(canvas.getByTestId("gallery-close"));
+
+    await waitFor(
+      () =>
+        canvasElement.querySelector('[data-testid="text-adhd-timer-value"]') ===
+        null
+    );
   },
 };

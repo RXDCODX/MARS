@@ -677,11 +677,23 @@ jobs:
 
       - name: Сборка Storybook
         working-directory: src/MARS.ClientUi
+        env:
+          STORYBOOK_BASE: /MARS/
         run: yarn build-storybook
 
       - name: Тесты Storybook
         working-directory: src/MARS.ClientUi
         run: npx vitest run --project storybook
+
+      # Проверяет то, чего не видят тесты историй: собранный сайт отдаётся под
+      # /MARS/, ассеты и MSW-воркер резолвятся, кнопка активации работает, а
+      # картинка действительно загружается. Идёт после тестов, чтобы флейк
+      # smoke не прятал их вывод.
+      - name: Smoke собранного Storybook
+        working-directory: src/MARS.ClientUi
+        env:
+          STORYBOOK_BASE: /MARS/
+        run: yarn test:storybook-static
 
   e2e:
     name: tests / e2e

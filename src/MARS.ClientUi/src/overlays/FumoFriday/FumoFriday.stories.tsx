@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { userEvent, within } from "storybook/test";
 
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
-import { waitFor } from "@/overlays/__storybook__/waitFor";
+import { waitFor, waitForVideoReady } from "@/overlays/__storybook__/waitFor";
 import { storyUsers } from "@/overlays/__storybook__/wire";
 
 import { FumoFridayController } from "./FumoFridayController";
@@ -45,12 +45,12 @@ export const Default: Story = {
 
     await userEvent.click(canvas.getByTestId("story-activate"));
 
-    expect(
-      await waitFor(() =>
-        canvasElement.querySelector(
-          '[data-testid="fumo-cirno"], [data-testid="fumo-reimu"]'
-        )
+    await waitFor(() =>
+      canvasElement.querySelector(
+        '[data-testid="fumo-cirno"], [data-testid="fumo-reimu"]'
       )
-    ).toBeTruthy();
+    );
+
+    await waitForVideoReady(canvasElement);
   },
 };
