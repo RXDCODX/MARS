@@ -91,7 +91,7 @@ function Invoke-MarsCleanArtifacts {
         ".e2e-media",
         "src\MARS.Gateway\ClientApp\dist",
         "src\MARS.Gateway\ClientApp\storybook-static",
-        "src\MARS.Gateway\ClientApp\coverage",
+        "src\MARS.Gateway\ClientApp\coverage"
     )
 
     Write-Step "Артефакты сборки"
@@ -176,6 +176,20 @@ function Invoke-MarsCleanDocker {
 
 Push-Location $script:MarsRoot
 try {
+    # Не заданные явно параметры спрашиваются только при живом терминале:
+    # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
+    if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $Action = Read-MarsChoice -Prompt "Что убрать" -Option @("Artifacts", "Docker", "All") -Default "Artifacts"
+    }
+
+    # Удаление контейнеров необратимо: без явного «да» Remove снимается, и
+    # скрипт только показывает, что осталось после прогонов.
+    if ($Remove -and $Action -in @("Docker", "All") -and (Test-MarsInteractive)) {
+        if (-not (Read-MarsConfirm -Prompt "Удалить тестовые контейнеры?" -Message "Будут удалены только контейнеры с метками testcontainers." -DefaultYes:$false)) {
+            $Remove = $false
+        }
+    }
+
     if ($Action -in @("Artifacts", "All")) {
         Invoke-MarsCleanArtifacts
     }
