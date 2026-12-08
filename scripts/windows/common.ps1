@@ -900,6 +900,24 @@ function Get-MarsGitRemote {
 # уже на чужой машине. Здесь только поиск Python, временный файл результата и
 # запасное нумерованное меню, если Python недоступен.
 
+function Test-MarsNonInteractiveEnvironment {
+    <#
+    .SYNOPSIS
+        Задан ли MARS_NONINTERACTIVE так, чтобы выключить диалог.
+    .DESCRIPTION
+        0/false/no и пустое значение означают «не задано»: их выставляет
+        окружение CI, и выключенный ими диалог молча брал бы значение по
+        умолчанию там, где пользователь ждал выбора.
+    #>
+    $value = $env:MARS_NONINTERACTIVE
+
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        return $false
+    }
+
+    return @("0", "false", "no") -notcontains $value.Trim().ToLowerInvariant()
+}
+
 function Test-MarsInteractive {
     <#
     .SYNOPSIS
@@ -910,7 +928,7 @@ function Test-MarsInteractive {
         MARS_NONINTERACTIVE выключает его и при живом терминале, например в
         тестах и в автоматических прогонах.
     #>
-    if (-not [string]::IsNullOrEmpty($env:MARS_NONINTERACTIVE)) {
+    if (Test-MarsNonInteractiveEnvironment) {
         return $false
     }
 
@@ -992,7 +1010,8 @@ function Read-MarsChoice {
     .DESCRIPTION
         Неинтерактивно возвращает значение по умолчанию, иначе первый вариант,
         и ничего не спрашивает. Интерактивно зовёт mars_prompt.py; на отмене
-        (Esc/Ctrl-C) печатает «Отменено.» и завершает скрипт кодом 0.
+        (Esc/Ctrl-C) печатает «Отменено.» и завершает скрипт кодом 130, не
+        возвращая значение: иначе вызывающий принял бы уведомление за выбор.
     #>
     param(
         [Parameter(Mandatory)][string]$Prompt,
@@ -1054,7 +1073,7 @@ function Read-MarsChoice {
 
             if ($exit -eq 3) {
                 Write-Host "Отменено."
-                exit 0
+                exit 130
             }
 
             if ($exit -eq 0) {
@@ -1084,7 +1103,9 @@ function Read-MarsText {
     .DESCRIPTION
         Неинтерактивно возвращает значение по умолчанию. Интерактивно зовёт
         mars_prompt.py text; пустой Enter даёт default, а без default — пустую
-        строку, поэтому диалог нельзя «зависнуть» на обязательном поле.
+        строку, поэтому диалог нельзя «зависнуть» на обязательном поле. На
+        отмене (Esc/Ctrl-C) печатает «Отменено.» и завершает скрипт кодом 130,
+        не возвращая значение.
     #>
     param(
         [Parameter(Mandatory)][string]$Prompt,
@@ -1133,7 +1154,7 @@ function Read-MarsText {
 
             if ($exit -eq 3) {
                 Write-Host "Отменено."
-                exit 0
+                exit 130
             }
 
             if ($exit -eq 0) {
@@ -1164,7 +1185,8 @@ function Read-MarsConfirm {
     .DESCRIPTION
         Неинтерактивно возвращает $DefaultYes и ничего не спрашивает.
         Интерактивно зовёт mars_prompt.py confirm; отмена (Esc/Ctrl-C) — это
-        «нет» для сценария, но код 0, чтобы скрипт не выглядел упавшим.
+        «нет» для сценария: возвращается $false без завершения скрипта, потому
+        что «нет» — полноценный ответ, а не сбой.
     #>
     param(
         [Parameter(Mandatory)][string]$Prompt,
@@ -1215,7 +1237,7 @@ function Read-MarsConfirm {
 
             if ($exit -eq 3) {
                 Write-Host "Отменено."
-                exit 0
+                return $false
             }
 
             if ($exit -eq 0) {
