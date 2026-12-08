@@ -2,9 +2,10 @@ using System.Threading.Channels;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
-using DSharpPlus.VoiceNext;
+using DSharpPlus.Voice;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Shared.Contracts.TTS;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Options;
 using DiscordConfiguration = MARS.Discord.Application.Configuration.DiscordConfiguration;
@@ -17,11 +18,12 @@ namespace MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
 /// <remarks>
 /// Бот заходит в канал и говорит только пока в нём находится заданный
 /// пользователь: иначе он наполнял бы гилдию речью в пустоту. Готовый PCM
-/// приходит из TTS через gRPC, ставится в очередь и проигрывается
-/// последовательно, чтобы фразы не перекрывали друг друга.
+/// приходит из хаба TTS, ставится в очередь и проигрывается последовательно,
+/// чтобы фразы не перекрывали друг друга.
 /// </remarks>
 public class DiscordTtsVoiceRelayService(
     IDiscordGatewayService gatewayService,
+    ITtsHubClient ttsHubClient,
     IOptions<DiscordConfiguration> configuration,
     IBusinessActivityLogger activityLogger,
     ILogger<DiscordTtsVoiceRelayService> logger
@@ -44,6 +46,7 @@ public class DiscordTtsVoiceRelayService(
     private static readonly TimeSpan PlaybackStartTimeout = TimeSpan.FromSeconds(2);
 
     private readonly DiscordConfiguration _configuration = configuration.Value;
+    private readonly ITtsHubClient _ttsHubClient = ttsHubClient;
     private readonly SemaphoreSlim _stateLock = new(1, 1);
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
     private readonly Lock _queueLock = new();
@@ -52,7 +55,7 @@ public class DiscordTtsVoiceRelayService(
     );
     private readonly CancellationTokenSource _lifetime = new();
 
-    private VoiceNextConnection? _voiceConnection;
+    private VoiceConnection? _voiceConnection;
     private CancellationTokenSource? _monitorCancellation;
     private Task? _monitorTask;
     private Task? _playbackTask;
@@ -60,10 +63,11 @@ public class DiscordTtsVoiceRelayService(
     private Task _currentPlaybackTask = Task.CompletedTask;
     private long _queuedBytes;
     private volatile bool _isVoiceRoutingEnabled;
+    private volatile bool _isHubMuted;
 
     public bool IsVoiceRoutingEnabled => _isVoiceRoutingEnabled;
 
-    internal VoiceNextConnection? VoiceConnection => _voiceConnection;
+    internal VoiceConnection? VoiceConnection => _voiceConnection;
 
     internal Task CurrentPlaybackTask => _currentPlaybackTask;
 
@@ -80,6 +84,10 @@ public class DiscordTtsVoiceRelayService(
         }
 
         gatewayService.RegisterVoiceStateUpdatedHandler(HandleVoiceStateUpdatedAsync);
+        _ttsHubClient.AudioReceived += HandleHubAudio;
+        _ttsHubClient.Stopped += HandleHubStopped;
+        _ttsHubClient.StateChanged += HandleHubStateChanged;
+        _ttsHubClient.Reconnected += HandleHubReconnected;
         _playbackTask = PlaybackLoopAsync(_lifetime.Token);
         _monitorCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             _lifetime.Token,
@@ -127,12 +135,18 @@ public class DiscordTtsVoiceRelayService(
             }
         }
 
+        _ttsHubClient.AudioReceived -= HandleHubAudio;
+        _ttsHubClient.Stopped -= HandleHubStopped;
+        _ttsHubClient.StateChanged -= HandleHubStateChanged;
+        _ttsHubClient.Reconnected -= HandleHubReconnected;
+
         await _stateLock.WaitAsync(cancellationToken);
         try
         {
             SetRouting(false);
             StopCurrentPlayback();
             ClearQueue();
+            await DisconnectHubAsync(cancellationToken);
             DisconnectVoiceIfConnected();
         }
         finally
@@ -161,7 +175,7 @@ public class DiscordTtsVoiceRelayService(
             );
         }
 
-        if (!IsVoiceRoutingEnabled)
+        if (!IsVoiceRoutingEnabled || _isHubMuted)
         {
             logger.LogDebug("Discord TTS relay: аудио отброшено, маршрутизация выключена");
             return Task.CompletedTask;
@@ -200,13 +214,10 @@ public class DiscordTtsVoiceRelayService(
 
         try
         {
-            var transmitSink = connection.GetTransmitSink();
-            await connection.SendSpeakingAsync(true);
-            await transmitSink.WriteAsync(pcmAudio, cancellationToken);
-            await transmitSink.FlushAsync(cancellationToken);
-            await WaitForPlaybackStartAsync(connection, cancellationToken);
-            await connection.WaitForPlaybackFinishAsync().WaitAsync(cancellationToken);
-            await connection.SendSpeakingAsync(false);
+            var writer = connection.CreateAudioWriter(AudioFormat.S16LE48KHzStereoPCM);
+            await writer.WriteAsync(pcmAudio, cancellationToken);
+            writer.SignalCompletion();
+            await WaitForPlaybackFinishAsync(connection, pcmAudio.Length, cancellationToken);
         }
         catch
         {
@@ -222,20 +233,14 @@ public class DiscordTtsVoiceRelayService(
         {
             if (IsTargetUserInTargetChannel())
             {
-                var connection = await EnsureVoiceConnectionAsync(cancellationToken);
-                SetRouting(connection is not null);
-
-                if (connection is null)
-                {
-                    StopCurrentPlayback();
-                    ClearQueue();
-                }
+                await EnableRoutingAsync(cancellationToken);
             }
             else
             {
                 SetRouting(false);
                 StopCurrentPlayback();
                 ClearQueue();
+                await DisconnectHubAsync(cancellationToken);
                 DisconnectVoiceIfConnected();
             }
         }
@@ -246,6 +251,7 @@ public class DiscordTtsVoiceRelayService(
             SetRouting(false);
             StopCurrentPlayback();
             ClearQueue();
+            await DisconnectHubAsync(cancellationToken);
             DisconnectVoiceIfConnected();
         }
         finally
@@ -254,7 +260,153 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
-    internal async Task<VoiceNextConnection?> EnsureVoiceConnectionAsync(
+    /// <summary>
+    /// Включает релей: сначала голосовое подключение, затем соединение с хабом.
+    /// Пока хаб не готов, TTS не должен считать Discord слушателем — иначе
+    /// фразы синтезировались бы в никуда.
+    /// </summary>
+    private async Task EnableRoutingAsync(CancellationToken cancellationToken)
+    {
+        var connection = await EnsureVoiceConnectionAsync(cancellationToken);
+        if (connection is null)
+        {
+            SetRouting(false);
+            StopCurrentPlayback();
+            ClearQueue();
+            return;
+        }
+
+        var hubStarted = false;
+        try
+        {
+            hubStarted = await _ttsHubClient.ConnectAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Ошибка подключения Discord к хабу TTS");
+        }
+
+        if (hubStarted)
+        {
+            ApplyHubState(await _ttsHubClient.GetStateAsync(cancellationToken));
+            LogHubActivity(
+                "hub-connected",
+                BusinessActivityOutcome.Succeeded,
+                "подключился к хабу TTS"
+            );
+        }
+
+        SetRouting(_ttsHubClient.IsConnected);
+        if (!IsVoiceRoutingEnabled)
+        {
+            StopCurrentPlayback();
+            ClearQueue();
+        }
+    }
+
+    private void ApplyHubState(MARS.Shared.Contracts.TTS.TtsPlaybackState? state)
+    {
+        if (state is null)
+        {
+            return;
+        }
+
+        _isHubMuted = state.IsStopped;
+        if (_isHubMuted)
+        {
+            StopCurrentPlayback();
+            ClearQueue();
+        }
+    }
+
+    private void HandleHubAudio(byte[] pcm, string text)
+    {
+        _ = PushHubAudioAsync(pcm, text);
+    }
+
+    private async Task PushHubAudioAsync(byte[] pcm, string text)
+    {
+        try
+        {
+            await HandleRelayedAudioAsync(pcm, PcmSampleRate, PcmChannels, text);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Ошибка приёма аудио из хаба TTS");
+        }
+    }
+
+    private void HandleHubStopped()
+    {
+        _isHubMuted = true;
+        StopCurrentPlayback();
+        ClearQueue();
+    }
+
+    private void HandleHubStateChanged(bool isStopped)
+    {
+        _isHubMuted = isStopped;
+        if (isStopped)
+        {
+            StopCurrentPlayback();
+            ClearQueue();
+        }
+    }
+
+    private void HandleHubReconnected() => _ = RefreshHubStateAsync();
+
+    private async Task RefreshHubStateAsync()
+    {
+        try
+        {
+            ApplyHubState(await _ttsHubClient.GetStateAsync());
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось обновить состояние плеера TTS после реконнекта");
+        }
+    }
+
+    private async Task DisconnectHubAsync(CancellationToken cancellationToken)
+    {
+        var wasConnected = _ttsHubClient.IsConnected;
+        try
+        {
+            await _ttsHubClient.DisconnectAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Ошибка отключения Discord от хаба TTS");
+            return;
+        }
+
+        if (wasConnected)
+        {
+            LogHubActivity(
+                "hub-disconnected",
+                BusinessActivityOutcome.Succeeded,
+                "отключился от хаба TTS"
+            );
+        }
+    }
+
+    private void LogHubActivity(string action, BusinessActivityOutcome outcome, string summary) =>
+        activityLogger.Log(
+            new BusinessActivity
+            {
+                Category = "discord-tts-relay",
+                Action = action,
+                Outcome = outcome,
+                ActorType = "service",
+                ActorDisplayName = "MARS.Discord",
+                Platform = "Discord",
+                SubjectType = "voice-channel",
+                SubjectId = _configuration.TtsRelayTargetVoiceChannelId.ToString(),
+                Summary = summary,
+            }
+        );
+
+    internal async Task<VoiceConnection?> EnsureVoiceConnectionAsync(
         CancellationToken cancellationToken = default
     )
     {
@@ -464,14 +616,30 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
-    private static async Task WaitForPlaybackStartAsync(
-        VoiceNextConnection connection,
+    /// <summary>
+    /// Новый Voice сам объявляет speaking при отправке первого кадра и
+    /// заканчивает после пяти кадров тишины. Ждём реального завершения,
+    /// ограничивая ожидание длительностью фразы.
+    /// </summary>
+    private static async Task WaitForPlaybackFinishAsync(
+        VoiceConnection connection,
+        int pcmBytes,
         CancellationToken cancellationToken
     )
     {
-        var deadline = DateTime.UtcNow + PlaybackStartTimeout;
+        var duration = TimeSpan.FromMilliseconds(
+            pcmBytes / (double)(PcmSampleRate * PcmChannels * 2) * 1000
+        );
 
-        while (!connection.IsPlaying && DateTime.UtcNow < deadline)
+        // Короткая фраза может завершиться раньше, чем мы заметим speaking.
+        var startDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(1);
+        while (!connection.IsSpeaking && DateTime.UtcNow < startDeadline)
+        {
+            await Task.Delay(10, cancellationToken);
+        }
+
+        var deadline = DateTime.UtcNow + duration + TimeSpan.FromSeconds(2);
+        while (connection.IsSpeaking && DateTime.UtcNow < deadline)
         {
             await Task.Delay(10, cancellationToken);
         }
@@ -576,9 +744,19 @@ public class DiscordTtsVoiceRelayService(
             return;
         }
 
+        _ = DisposeVoiceConnectionAsync(connection);
+    }
+
+    /// <summary>
+    /// Новый Voice закрывает соединение асинхронно, но сетевое закрытие всё
+    /// равно может затянуться. Не ждём его в реконсиляции.
+    /// </summary>
+    private async Task DisposeVoiceConnectionAsync(VoiceConnection connection)
+    {
         try
         {
-            connection.Dispose();
+            await connection.DisconnectAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await connection.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
         }
         catch (Exception ex)
         {

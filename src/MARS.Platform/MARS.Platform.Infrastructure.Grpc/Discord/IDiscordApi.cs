@@ -16,13 +16,4 @@ public interface IDiscordApi
         ProtoDiscord.DiscordFileSendRequest request,
         CancellationToken cancellationToken = default
     );
-
-    /// <summary>
-    /// Отправляет озвученный TTS WAV в голосовой канал Discord.
-    /// </summary>
-    /// <remarks>
-    /// Возврат означает только приём запроса: сервер подтверждает постановку в
-    /// очередь и сам решает, играть ли аудио при текущей маршрутизации.
-    /// </remarks>
-    Task PlaySpeechAsync(byte[] wav, string text, CancellationToken cancellationToken = default);
 }

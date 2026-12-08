@@ -126,7 +126,7 @@ if mars_is_interactive; then
     fi
 fi
 
-need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
+need_cmd dotnet "Нужен .NET SDK, указанный в global.json."
 
 if [ -n "$requested" ]; then
     targets=""
@@ -171,13 +171,25 @@ mkdir -p "$log_root"
 # красный, 2 — тесты не нашлись. Вердикт отдельным кодом, потому что «не
 # нашлись» и «красные» требуют разных действий: первое — поправить фильтр,
 # второе — чинить тест.
+# resolve_test_dll выбирает TFM собранного теста: у большинства проектов
+# net10.0-windows, у MARS.Discord.Tests — net11.0-windows.
+resolve_test_dll() {
+    local name="$1"
+    local configuration="$2"
+    local tfm="net10.0-windows"
+    if [ ! -f "tests/$name/bin/$configuration/$tfm/$name.dll" ]; then
+        tfm="net11.0-windows"
+    fi
+    printf 'tests/%s/bin/%s/%s/%s.dll' "$name" "$configuration" "$tfm" "$name"
+}
+
 run_project() {
     local name="$1"
     local arguments=()
     local exit=0
 
     if [ "$use_test_host" = "yes" ]; then
-        arguments=(exec "tests/$name/bin/$configuration/net10.0-windows/$name.dll")
+        arguments=(exec "$(resolve_test_dll "$name" "$configuration")")
     else
         arguments=(test "tests/$name/$name.csproj" -c "$configuration" --no-build)
     fi
@@ -237,7 +249,7 @@ run_project_reported() {
     local exit=0
 
     if [ "$use_test_host" = "yes" ]; then
-        arguments=(exec "tests/$name/bin/$configuration/net10.0-windows/$name.dll")
+        arguments=(exec "$(resolve_test_dll "$name" "$configuration")")
     else
         arguments=(test "tests/$name/$name.csproj" -c "$configuration" --no-build)
     fi

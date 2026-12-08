@@ -111,7 +111,7 @@ try {
         }
     }
 
-    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
+    Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK, указанный в global.json."
 
     if ($Action -eq "Publish" -and [string]::IsNullOrWhiteSpace($Project)) {
         throw "Для Publish нужен -Project: публиковать решение целиком нечего."

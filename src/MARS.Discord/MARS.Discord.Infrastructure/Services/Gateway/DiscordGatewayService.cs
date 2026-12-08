@@ -3,7 +3,7 @@ using System.IO;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
-using DSharpPlus.VoiceNext;
+using DSharpPlus.Voice;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using Microsoft.Extensions.Options;
@@ -250,7 +250,7 @@ public class DiscordGatewayService(
                                 HandleComponentInteractionCreatedAsync
                             );
                         })
-                        .UseVoiceNext(new VoiceNextConfiguration())
+                        .UseVoice()
                         .SetLogLevel(LogLevel.Information);
 
                     result = builder.Build();

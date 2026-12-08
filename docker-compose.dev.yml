@@ -285,6 +285,8 @@ services:
       - dev-discord-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
       - dev-discord-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
       - dev-discord-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
+      - dev-discord-MARS.Shared.Contracts.TTS-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/obj
+      - dev-discord-MARS.Shared.Contracts.TTS-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/bin
       - dev-discord-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
       - dev-discord-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
       - dev-discord-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
@@ -490,6 +492,8 @@ services:
       - /src/src/MARS.TTS/MARS.TTS.Host/Properties
       - dev-tts-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
       - dev-tts-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
+      - dev-tts-MARS.Shared.Contracts.TTS-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/obj
+      - dev-tts-MARS.Shared.Contracts.TTS-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/bin
     build:
       context: .
       dockerfile: src/MARS.TTS/Dockerfile
@@ -1277,6 +1281,8 @@ volumes:
   dev-discord-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
   dev-discord-MARS.Shared.Contracts-bin:
   dev-discord-MARS.Shared.Contracts-obj:
+  dev-discord-MARS.Shared.Contracts.TTS-bin:
+  dev-discord-MARS.Shared.Contracts.TTS-obj:
   dev-discord-MARS.Shared.Kernel-bin:
   dev-discord-MARS.Shared.Kernel-obj:
   dev-discord-bin:
@@ -1417,6 +1423,8 @@ volumes:
   dev-tts-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
   dev-tts-MARS.Shared.Contracts-bin:
   dev-tts-MARS.Shared.Contracts-obj:
+  dev-tts-MARS.Shared.Contracts.TTS-bin:
+  dev-tts-MARS.Shared.Contracts.TTS-obj:
   dev-tts-MARS.Shared.Kernel-bin:
   dev-tts-MARS.Shared.Kernel-obj:
   dev-tts-MARS.TTS.Api.Rest-bin:
