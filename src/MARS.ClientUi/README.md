@@ -30,12 +30,15 @@ yarn storybook
 ### Онлайн версия
 
 Storybook публикуется на GitHub Pages при выпуске релиза:
-[https://rxdcdx.github.io/MARS/](https://rxdcdx.github.io/MARS/)
+[https://rxdcodx.github.io/MARS/](https://rxdcodx.github.io/MARS/)
 
-Публикация выполняется workflow `.github/workflows/storybook-pages.yml`
-(событие `release: published` и ручной запуск). Собранные файлы лежат в ветке
-`gh-pages`; в настройках репозитория **Pages → Source** должен быть указан
-`gh-pages` (branch), иначе сайт не поднимется.
+Публикация выполняется workflow `.github/workflows/storybook-pages.yml`: он
+запускается по завершении `Release Microservices Images` и вручную
+(`workflow_dispatch`). Событие `release: published` здесь не работает: релиз
+создаёт job `release` того же релизного workflow через `gh release create` с
+`GITHUB_TOKEN`, а события от `GITHUB_TOKEN` не запускают workflow. Собранные
+файлы лежат в ветке `gh-pages`; в настройках репозитория **Pages → Source**
+должен быть указан `gh-pages` (branch), иначе сайт не поднимется.
 
 ### Сборка и развертывание
 
