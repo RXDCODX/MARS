@@ -57,22 +57,25 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$MARS_SCRIPT_DIR/common.sh"
 
 configuration="Release"
+configuration_set="no"
 no_build="no"
 use_test_host="no"
 filter_class=""
+filter_class_set="no"
 filter_method=""
 filter_namespace=""
 filter_trait=""
 parallel=1
 requested=""
+requested_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --project) requested="$requested $2"; shift 2 ;;
-        --configuration) configuration="$2"; shift 2 ;;
+        --project) requested="$requested $2"; requested_set="yes"; shift 2 ;;
+        --configuration) configuration="$2"; configuration_set="yes"; shift 2 ;;
         --no-build) no_build="yes"; shift ;;
         --use-test-host) use_test_host="yes"; shift ;;
-        --filter-class) filter_class="$2"; shift 2 ;;
+        --filter-class) filter_class="$2"; filter_class_set="yes"; shift 2 ;;
         --filter-method) filter_method="$2"; shift 2 ;;
         --filter-namespace) filter_namespace="$2"; shift 2 ;;
         --filter-trait) filter_trait="$2"; shift 2 ;;
@@ -91,6 +94,35 @@ if [ "$parallel" -lt 1 ] || [ "$parallel" -gt 32 ]; then
 fi
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно переданные
+# параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение прежним — ни одного
+# вопроса.
+if mars_is_interactive; then
+    if [ "$requested_set" != "yes" ]; then
+        options=("все тестовые проекты")
+        while IFS= read -r name; do
+            options+=("$name")
+        done < <(test_projects)
+
+        selection="$(mars_read_choice "Какие тестовые проекты?" "все тестовые проекты" "yes" "${options[@]}")"
+
+        # «все …» — пустой список: ниже берётся test_projects.
+        if [ "$selection" = "все тестовые проекты" ]; then
+            requested=""
+        else
+            requested="$(printf '%s' "$selection" | tr ',' ' ')"
+        fi
+    fi
+
+    if [ "$configuration_set" != "yes" ]; then
+        configuration="$(mars_read_choice "Конфигурация" "Release" "no" Debug Release)"
+    fi
+
+    if [ "$filter_class_set" != "yes" ]; then
+        filter_class="$(mars_read_text "Фильтр по классу (Enter — без фильтра)" "" "")"
+    fi
+fi
 
 need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
 
