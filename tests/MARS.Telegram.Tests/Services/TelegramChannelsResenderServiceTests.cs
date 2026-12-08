@@ -428,6 +428,32 @@ public class TelegramChannelsResenderServiceTests
     }
 
     /// <summary>
+    /// Без клиента сообщение не отправлено, и offset за него двигать нельзя:
+    /// иначе после отключения оно было бы пропущено навсегда.
+    /// </summary>
+    [Fact]
+    public async Task Без_Клиента_Сообщение_Не_Пропускается()
+    {
+        await SaveStateAsync();
+        var provider = new StubClientProvider(_client);
+        var service = Create(provider);
+        await ExecuteAsync(service);
+        await InitializeAsync(service);
+        provider.Raise(TelegramConnectionState.Disconnected, null);
+        var method = typeof(TelegramChannelsResenderService).GetMethod(
+            "ProcessForwardedMessageAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )!;
+
+        var processing =
+            (Task<int>)
+                method.Invoke(service, [ForwardedPhotoMessage(messageId: 40), MonitoredChannelId])!;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => processing);
+        Assert.Equal(0, await ReadOffsetAsync());
+    }
+
+    /// <summary>
     /// Фото загружается с фактическим расширением: раньше любой снимок назывался
     /// .jpg, и png уезжал с чужим типом.
     /// </summary>

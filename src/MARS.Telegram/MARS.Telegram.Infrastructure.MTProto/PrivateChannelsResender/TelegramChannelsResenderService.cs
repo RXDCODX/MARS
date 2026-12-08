@@ -469,7 +469,11 @@ public class TelegramChannelsResenderService(
     {
         if (_client == null)
         {
-            return message.ID;
+            // Без клиента сообщение не отправлено. Вернуть его id значило бы
+            // сдвинуть offset и потерять сообщение навсегда.
+            throw new InvalidOperationException(
+                $"Нет подключения к Telegram: сообщение {message.ID} не отправлено"
+            );
         }
 
         if (message.grouped_id != 0)

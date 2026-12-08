@@ -13,10 +13,12 @@ namespace MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 /// задаёт.
 /// </summary>
 /// <remarks>
-/// Любая ошибка вызова сообщается владельцу подключения до проброса: без этого
-/// мёртвый транспорт замечала бы только периодическая проба, а отправка ждала бы
-/// её до пяти минут. Сообщение об ошибке не меняет результат вызова — исключение
-/// уходит вызывающему как есть.
+/// Только обрыв связи сообщается владельцу подключения до проброса. Бизнес-отказ
+/// RPC (например, <c>MESSAGE_DELETE_FORBIDDEN</c>) и отмена — результат
+/// конкретного вызова: транспорт после них жив, и разрывать его нельзя, иначе
+/// клиент переподключится, а offset пересылки останется на месте до повторной
+/// отправки уже доставленного. Сообщение об ошибке не меняет результат вызова —
+/// исключение уходит вызывающему как есть.
 /// </remarks>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class WTelegramChannelClient(
@@ -89,7 +91,7 @@ public sealed class WTelegramChannelClient(
         {
             return await call();
         }
-        catch (Exception exception)
+        catch (Exception exception) when (TelegramTransportFailure.IsTransportFailure(exception))
         {
             reportFailure?.Invoke(exception);
             throw;
@@ -102,7 +104,7 @@ public sealed class WTelegramChannelClient(
         {
             await call();
         }
-        catch (Exception exception)
+        catch (Exception exception) when (TelegramTransportFailure.IsTransportFailure(exception))
         {
             reportFailure?.Invoke(exception);
             throw;
