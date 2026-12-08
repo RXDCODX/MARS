@@ -1131,6 +1131,168 @@ public partial class ScriptsParityTests
         }
     }
 
+    /// <summary>
+    /// Диалог публикации задаёт одинаковые вопросы на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Тексты диалога — единственное место, где человек решает, публиковать ли
+    /// необратимый результат. Разошедшиеся формулировки не ломают ни один
+    /// скрипт: каждая платформа продолжает работать, и расхождение всплывает
+    /// только на машине другой ОС — либо после ответа не на тот вопрос, когда
+    /// публикация уже началась. Поэтому тексты сверяются посимвольно в обоих
+    /// файлах, а не в одном из них.
+    /// </remarks>
+    [Fact]
+    public void Скрипт_релиза_спрашивает_публикацию_одинаково_на_обеих_платформах()
+    {
+        string[] texts =
+        [
+            "Запушить тег в origin?",
+            "Запушить образы в registry?",
+            "Пуш тега запустит release-microservices.yml и опубликует образы.",
+            "Образы будут отправлены в GHCR.",
+            "Подтвердить публикацию тега?",
+            "Подтвердить публикацию в registry?",
+            "Тег уйдёт в origin; повторная публикация под тем же тегом перетирает образы.",
+            "Загрузка образов в registry необратима.",
+        ];
+
+        foreach (var platform in Platforms)
+        {
+            var text = Read(platform, "release");
+            var file = FileNameOf(platform, "release");
+
+            foreach (var expected in texts)
+            {
+                Assert.True(
+                    text.Contains(expected, StringComparison.Ordinal),
+                    $"{file} не содержит текст диалога публикации «{expected}»."
+                        + " На этой платформе человек ответит на другую формулировку,"
+                        + " чем на соседней ОС, и расхождение не заметит ни один скрипт."
+                );
+            }
+        }
+    }
+
+    /// <summary>
+    /// Вопрос о публикации по умолчанию отвечает «нет» на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Проверяется форма вызова, а не комментарий: при другом значении по
+    /// умолчанию простой Enter публикует образы или тег. Публикация необратима,
+    /// поэтому ошибка в значении по умолчанию — это не лишний вопрос, а
+    /// опубликованный релиз, которого никто не подтверждал. Комментарий «по
+    /// умолчанию нет» может остаться правдой при уже изменённом поведении,
+    /// поэтому тест читает фактические аргументы вызова.
+    /// </remarks>
+    [Fact]
+    public void Вопрос_публикации_по_умолчанию_отвечает_нет()
+    {
+        foreach (var platform in Platforms)
+        {
+            var file = FileNameOf(platform, "release");
+            var call =
+                platform == "windows"
+                    ? "$Push = Read-MarsConfirm -Prompt $publishPrompt"
+                        + " -Message $publishMessage -DefaultYes:$false"
+                    : "mars_confirm \"$publish_title\" \"no\" \"$publish_message\"";
+
+            Assert.True(
+                Read(platform, "release").Contains(call, StringComparison.Ordinal),
+                $"{file} не задаёт вопрос о публикации вызовом «{call}»."
+                    + " Другое значение по умолчанию означает, что Enter публикует"
+                    + " необратимый результат без явного согласия."
+            );
+        }
+    }
+
+    /// <summary>
+    /// Отсутствие флага публикации определяется его отсутствием, а не ложным
+    /// значением.
+    /// </summary>
+    /// <remarks>
+    /// Значения <c>$Push = $false</c> и <c>push="no"</c> неотличимы от «флаг не
+    /// передан», поэтому проверка по значению либо не задавала бы вопрос никогда,
+    /// либо задавала бы его при явном <c>-Push:$false</c>. Отдельный признак
+    /// «флаг видели» — единственное, что отличает намеренное молчание от
+    /// забытого флага; его потеря возвращает тихую публикацию или тихое молчание,
+    /// и оба исхода выглядят как нормальная работа.
+    /// </remarks>
+    [Fact]
+    public void Отсутствие_флага_публикации_отличается_от_ложного_значения()
+    {
+        var windows = Read("windows", "release");
+        var unix = Read("unix", "release");
+
+        Assert.True(
+            windows.Contains(
+                "-not $PSBoundParameters.ContainsKey(\"Push\")",
+                StringComparison.Ordinal
+            ),
+            $"{FileNameOf("windows", "release")} не проверяет наличие параметра Push через"
+                + " $PSBoundParameters: проверка по значению не отличит забытый флаг от"
+                + " -Push:$false."
+        );
+
+        Assert.True(
+            unix.Contains("[ \"$push_set\" = \"no\" ]", StringComparison.Ordinal),
+            $"{FileNameOf("unix", "release")} не проверяет push_set: без отдельного признака"
+                + " «--push видели» значение push=\"no\" не отличить от отсутствия флага."
+        );
+
+        Assert.True(
+            unix.Contains("--push) push=\"yes\"; push_set=\"yes\"", StringComparison.Ordinal),
+            $"{FileNameOf("unix", "release")} не выставляет push_set=\"yes\" в ветке --push:"
+                + " тогда вопрос о публикации задаётся и при явном флаге."
+        );
+    }
+
+    /// <summary>
+    /// Финальное подтверждение публикации остаётся вторым барьером на обеих
+    /// платформах.
+    /// </summary>
+    /// <remarks>
+    /// Новый вопрос отвечает за намерение, а необратимость закрывает отдельное
+    /// подтверждение. Если второй барьер заменить первым, диалог станет короче на
+    /// один Enter — и этот Enter остаётся единственным между сборкой и
+    /// перезаписью образов в registry. Порядок проверяется по позиции текста в
+    /// файле, чтобы подтверждение нельзя было оставить только в комментарии.
+    /// </remarks>
+    [Fact]
+    public void Финальное_подтверждение_публикации_остаётся_вторым_барьером()
+    {
+        (string Publish, string Confirm)[] gates =
+        [
+            ("Запушить тег в origin?", "Подтвердить публикацию тега?"),
+            ("Запушить образы в registry?", "Подтвердить публикацию в registry?"),
+        ];
+
+        foreach (var platform in Platforms)
+        {
+            var text = Read(platform, "release");
+            var file = FileNameOf(platform, "release");
+
+            foreach (var (publish, confirm) in gates)
+            {
+                var publishIndex = text.IndexOf(publish, StringComparison.Ordinal);
+                var confirmIndex = text.IndexOf(confirm, StringComparison.Ordinal);
+
+                Assert.True(
+                    confirmIndex >= 0,
+                    $"{file} не содержит финальное подтверждение «{confirm}»."
+                        + " Первый вопрос уточняет намерение, второй закрывает"
+                        + " необратимость; без него публикация не подтверждена."
+                );
+
+                Assert.True(
+                    confirmIndex > publishIndex,
+                    $"{file} ставит «{confirm}» раньше «{publish}»: подтверждение"
+                        + " перестало быть вторым барьером после вопроса о намерении."
+                );
+            }
+        }
+    }
+
     [Fact]
     public void Скрипт_пуша_ветки_не_сливает_её()
     {
