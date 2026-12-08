@@ -156,12 +156,49 @@ function Invoke-MarsReleaseTag {
 
 Push-Location $script:MarsRoot
 try {
+    # Не заданные явно параметры спрашиваются только при живом терминале:
+    # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
+    if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $actionOptions = @(
+            "List|Список публикуемых сервисов"
+            "Images|Собрать образы релиза"
+            "Tag|Поставить git-тег версии"
+        )
+        $Action = Read-MarsChoice -Prompt "Действие release" -Option $actionOptions -Default "List"
+    }
+
+    if ($Action -ne "List" -and -not $PSBoundParameters.ContainsKey("Service") -and (Test-MarsInteractive)) {
+        $serviceOptions = @("все сервисы|без ограничения") + @(
+            Get-MarsReleaseService | ForEach-Object { "$($_.Service)|образ релиза" }
+        )
+        $selected = Read-MarsChoice -Prompt "Сервисы" -Option $serviceOptions -Default "все сервисы"
+
+        if ($selected -eq "все сервисы") {
+            $Service = @()
+        }
+        else {
+            $Service = @($selected)
+        }
+    }
+
+    if ($Action -eq "Tag" -and [string]::IsNullOrWhiteSpace($Version) -and (Test-MarsInteractive)) {
+        $Version = Read-MarsText -Prompt "Версия тега (например v0.1.0)" -Default ""
+    }
+
     if ($Action -eq "List") {
         Write-Step "Матрица публикации (release-microservices.yml)"
         Show-MarsReleaseService
 
         Write-Note "Сервисы, которых здесь нет, образов не получают: матрица выше и есть правда."
         return
+    }
+
+    # Публикация необратима: без явного «да» Push снимается, и скрипт только
+    # собирает образы или ставит локальный тег.
+    if ($Push -and (Test-MarsInteractive)) {
+        if (-not (Read-MarsConfirm -Prompt "Опубликовать в registry?" -Message "Образы или тег будут отправлены в GHCR." -DefaultYes:$false)) {
+            $Push = $false
+        }
     }
 
     Assert-MarsCommand -Name "docker" -Hint "Нужен Docker с buildx: сборка идёт multi-stage."

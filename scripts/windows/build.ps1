@@ -50,6 +50,67 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
+    # Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно
+    # переданные параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение
+    # прежним — ни одного вопроса.
+    if (Test-MarsInteractive) {
+        if (-not $PSBoundParameters.ContainsKey("Action")) {
+            $Action = Read-MarsChoice `
+                -Prompt "Что сделать?" `
+                -Option @(
+                    "Restore|Восстановить NuGet-пакеты"
+                    "Build|Собрать решение или проект"
+                    "Publish|Опубликовать проект в publish/"
+                ) `
+                -Default "Build"
+        }
+
+        if (-not $PSBoundParameters.ContainsKey("Configuration")) {
+            $Configuration = Read-MarsChoice `
+                -Prompt "Конфигурация" `
+                -Option @("Debug|Отладочная сборка", "Release|Оптимизированная сборка") `
+                -Default "Release"
+        }
+    }
+
+    if (
+        (Test-MarsInteractive) -and
+        (-not $PSBoundParameters.ContainsKey("Project")) -and
+        ($Action -in @("Build", "Publish"))
+    ) {
+        # Сервис — каталог src/MARS.*/ со своим .csproj того же имени.
+        $serviceProjects = @(
+            Get-ChildItem -LiteralPath (Join-Path $script:MarsRoot "src") -Directory |
+                Where-Object { $_.Name -like "MARS.*" } |
+                Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName ($_.Name + ".csproj")) } |
+                ForEach-Object { $_.Name } |
+                Sort-Object
+        )
+
+        if ($Action -eq "Publish") {
+            # Публиковать решение целиком нечего: только сервисы, с «своим» вводом.
+            $Project = Read-MarsChoice `
+                -Prompt "Какой проект публиковать?" `
+                -Option ($serviceProjects | ForEach-Object { "$_|проект сервиса" }) `
+                -AllowCustom
+        }
+        else {
+            $solutionOption = "всё решение (MARS.slnx)"
+            $selection = Read-MarsChoice `
+                -Prompt "Что собирать?" `
+                -Option (@("$solutionOption|собрать всё решение") + @($serviceProjects | ForEach-Object { "$_|проект сервиса" })) `
+                -Default $solutionOption
+
+            # «всё решение» — пустой -Project: ниже собирается MARS.slnx.
+            if ($selection -eq $solutionOption) {
+                $Project = ""
+            }
+            else {
+                $Project = $selection
+            }
+        }
+    }
+
     Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
 
     if ($Action -eq "Publish" -and [string]::IsNullOrWhiteSpace($Project)) {

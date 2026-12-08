@@ -41,6 +41,48 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
+    # Стенд и контейнер спрашиваются только когда не заданы явно: скрипт зовут
+    # из CI и из конвейера, и диалог ждал бы там нажатия клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Mode") -and (Test-MarsInteractive)) {
+        $modeOptions = @(
+            "Local|Локальный стенд (mars-prod)"
+            "Dev|Стенд разработки (mars-dev)"
+            "Release|Стенд из опубликованных образов"
+        )
+        $Mode = Read-MarsChoice `
+            -Prompt "Какой стенд" `
+            -Option $modeOptions `
+            -Default $Mode
+    }
+
+    if (-not $PSBoundParameters.ContainsKey("Container") -and (Test-MarsInteractive)) {
+        $dockerReady = $null -ne (
+            Get-Command -Name "docker" -CommandType Application -ErrorAction SilentlyContinue
+        )
+
+        if ($dockerReady) {
+            $names = @(& docker ps --format "{{.Names}}" 2>$null | Where-Object {
+                    -not [string]::IsNullOrWhiteSpace($_)
+                })
+
+            if ($names.Count -gt 0) {
+                $containerOptions = @($names | ForEach-Object { "$_|запущенный контейнер" })
+                $Container = Read-MarsChoice `
+                    -Prompt "Имя контейнера egress-прокси" `
+                    -Option $containerOptions `
+                    -AllowCustom `
+                    -CustomLabel "ввести имя контейнера" `
+                    -Default $Container
+            }
+            else {
+                $Container = Read-MarsText -Prompt "Имя контейнера egress-прокси" -Default $Container
+            }
+        }
+        else {
+            $Container = Read-MarsText -Prompt "Имя контейнера egress-прокси" -Default $Container
+        }
+    }
+
     Assert-MarsCommand -Name "docker" -Hint "Нужен Docker: сеть принадлежит compose-проекту."
 
     $project = if ($Mode -eq "Dev") { "mars-dev" } else { "mars-prod" }

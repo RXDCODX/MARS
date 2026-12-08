@@ -64,13 +64,15 @@ body_file=""
 base="main"
 skip_checks="no"
 skip_workflow="no"
+base_set="no"
+title_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --title) title="$2"; shift 2 ;;
+        --title) title="$2"; title_set="yes"; shift 2 ;;
         --body) body="$2"; shift 2 ;;
         --body-file) body_file="$2"; shift 2 ;;
-        --base) base="$2"; shift 2 ;;
+        --base) base="$2"; base_set="yes"; shift 2 ;;
         --skip-checks) skip_checks="yes"; shift ;;
         --skip-workflow) skip_workflow="yes"; shift ;;
         --print-template) printf '%s\n' "$template"; exit 0 ;;
@@ -89,6 +91,54 @@ branch="$(git rev-parse --abbrev-ref HEAD)" ||
 
 if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
     fail "Мы на '$branch'. Работа идёт в отдельной ветке: создайте её до первой правки (git switch -c feat/короткое-имя) и повторите."
+fi
+
+# Не заданные явно параметры спрашиваются только при живом терминале:
+# аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
+if [ "$base_set" = "no" ] && mars_is_interactive; then
+    base_options=("main")
+    seen=" main "
+
+    while IFS= read -r name; do
+        if [ -z "$name" ] || [ "$name" = "$branch" ]; then
+            continue
+        fi
+
+        case "$seen" in
+            *" $name "*) continue ;;
+        esac
+
+        base_options+=("$name")
+        seen="$seen$name "
+    done <<EOF
+$(git branch --format='%(refname:short)')
+EOF
+
+    # Подписи — отдельный массив: дедупликация выше сравнивает имена, а строка
+    # «ветка|описание» сломала бы это сравнение.
+    #
+    # Ветка может содержать `|`; разделитель меню разорвал бы её, и base молча
+    # стал бы обрезанным. Такая ветка в списке не показывается — она остаётся
+    # доступна явным --base.
+    base_prompt=()
+
+    for option in "${base_options[@]}"; do
+        case "$option" in
+            *"|"*) continue ;;
+        esac
+
+        if [ "$option" = "main" ]; then
+            base_prompt+=("main|основная ветка")
+        else
+            base_prompt+=("$option|локальная ветка")
+        fi
+    done
+
+    base="$(mars_read_choice "Ветка назначения" "main" "no" "${base_prompt[@]}")"
+fi
+
+if [ "$title_set" = "no" ] && mars_is_interactive; then
+    title="$(mars_read_text "Заголовок PR" "" "")"
 fi
 
 [ -n "$title" ] ||
@@ -119,7 +169,10 @@ if [ "$skip_checks" != "yes" ]; then
     info "Гейт перед пушем: ./scripts/unix/verify.sh"
 
     gate_exit=0
-    "$MARS_SCRIPT_DIR/verify.sh" || gate_exit=$?
+    # Гейт зовётся без аргументов: на живом терминале он иначе спросил бы, какой
+    # прогон нужен, а из pr эти вопросы уже заданы. Отменённый гейт возвращает
+    # ненулевой код, поэтому проверка ниже обязательна.
+    MARS_NONINTERACTIVE=1 "$MARS_SCRIPT_DIR/verify.sh" || gate_exit=$?
 
     if [ "$gate_exit" -ne 0 ]; then
         fail "Гейт не пройден — пуш не делаем. Поправить и повторить."

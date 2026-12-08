@@ -66,11 +66,13 @@ recreate="no"
 dry_run="no"
 wait_timeout=900
 tail=200
+action_set="no"
+service_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --action) action="$2"; shift 2 ;;
-        --service) services="$services $2"; shift 2 ;;
+        --action) action="$2"; action_set="yes"; shift 2 ;;
+        --service) services="$services $2"; service_set="yes"; shift 2 ;;
         --dev) mode="dev"; shift ;;
         --build) build="yes"; shift ;;
         --no-build) no_build="yes"; shift ;;
@@ -89,6 +91,59 @@ if [ "$build" = "yes" ] && [ "$no_build" = "yes" ]; then
 fi
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Действие и сервисы спрашиваются только когда не заданы явно: скрипт зовут из
+# CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+services_from_compose() {
+    awk '
+        /^services:[[:space:]]*$/ { inside = 1; next }
+        inside && /^[A-Za-z]/ { exit }
+        inside && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {
+            name = $1
+            gsub(/\r/, "", name)
+            sub(/:$/, "", name)
+            if (name != "build" && name != "healthcheck" && name != "networks" && name != "dns") {
+                print name
+            }
+        }
+    ' docker-compose.yml
+}
+
+if [ "$action_set" = "no" ] && mars_is_interactive; then
+    action="$(mars_read_choice "Действие со стендом" "up" no \
+        "up|Поднять стенд и дождаться готовности" \
+        "down|Погасить стенд, тома сохранить" \
+        "remove|Удалить контейнеры, тома сохранить" \
+        "restart|Перезапустить контейнеры" \
+        "logs|Смотреть логи (follow)" \
+        "ps|Список контейнеров стенда" \
+        "pull|Скачать образы" \
+        "config|Напечатать итоговый compose-конфиг")"
+fi
+
+if [ "$service_set" = "no" ] && mars_is_interactive; then
+    case "$action" in
+        logs|restart|remove|ps)
+            service_choices=("все сервисы|без ограничения")
+
+            for service in $(services_from_compose); do
+                service_choices+=("$service|сервис compose")
+            done
+
+            service_choice="$(mars_read_choice "Сервис" "все сервисы" yes "${service_choices[@]}")"
+
+            if [ "$service_choice" = "все сервисы" ]; then
+                services=""
+            else
+                services="$service_choice"
+            fi
+            ;;
+    esac
+fi
+
+if [ "$volumes" = "yes" ] && mars_is_interactive; then
+    mars_confirm "Снести Docker-тома?" no "Базы и инфраструктура будут пересозданы." || volumes="no"
+fi
 
 if [ "$mode" = "dev" ]; then
     label="dev (hot-reload)"

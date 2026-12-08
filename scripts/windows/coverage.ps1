@@ -68,6 +68,29 @@ if (-not (Test-Path -LiteralPath $canonical)) {
 
 Push-Location $script:MarsRoot
 try {
+    # Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно
+    # переданные параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение
+    # прежним — ни одного вопроса.
+    if ((Test-MarsInteractive) -and (-not $PSBoundParameters.ContainsKey("Project"))) {
+        $allOption = "все тестовые проекты"
+        $testProjects = @(Get-MarsTestProject)
+        $selection = Read-MarsChoice `
+            -Prompt "Какие тестовые проекты?" `
+            -Option (@("$allOption|без ограничения") + @($testProjects | ForEach-Object { "$_|тестовый проект" })) `
+            -Default $allOption `
+            -AllowCustom
+
+        # «все …» — пустой список: ниже берётся полный набор из tests/.
+        if ($selection -eq $allOption) {
+            $Project = @()
+        }
+        else {
+            $Project = @(
+                $selection -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+            )
+        }
+    }
+
     Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
     $null = Get-MarsPythonCommand
 

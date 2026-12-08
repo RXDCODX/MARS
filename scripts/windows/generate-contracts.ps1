@@ -30,6 +30,12 @@ Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot "common.ps1")
 
+# Каталог спрашивается только когда не задан явно: скрипт зовут из CI, из
+# конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+if (-not $PSBoundParameters.ContainsKey("Output") -and (Test-MarsInteractive)) {
+    $Output = Read-MarsText -Prompt "Каталог для снимков (Enter — src/MARS.ClientUi/api)" -Default ""
+}
+
 if ([string]::IsNullOrWhiteSpace($Output)) {
     $Output = Join-Path $script:MarsRoot "src\MARS.ClientUi\api"
 }

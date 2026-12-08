@@ -90,6 +90,10 @@ function Invoke-MarsGateStep {
         Код берётся из $LASTEXITCODE, а не из факта вызова: вызванный скрипт
         внутри делает нативные команды и сам ничего не бросает, поэтому
         исключение поймает только нативный вызов мимо Invoke-MarsTool.
+
+        Шаг получает MARS_NONINTERACTIVE=1: гейт уже спросил свои вопросы, и
+        дочерний скрипт не должен переспрашивать то же самое на живом
+        терминале. Значение родителя восстанавливается после шага.
     #>
     param(
         [Parameter(Mandatory)][string]$Name,
@@ -100,8 +104,10 @@ function Invoke-MarsGateStep {
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $exit = 0
     $global:LASTEXITCODE = 0
+    $previousNonInteractive = $env:MARS_NONINTERACTIVE
 
     try {
+        $env:MARS_NONINTERACTIVE = "1"
         $null = & $Body
 
         if ($LASTEXITCODE -ne 0) {
@@ -112,6 +118,14 @@ function Invoke-MarsGateStep {
     catch {
         Write-Failure $_.Exception.Message
         $exit = 1
+    }
+    finally {
+        if ($null -eq $previousNonInteractive) {
+            Remove-Item Env:MARS_NONINTERACTIVE -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:MARS_NONINTERACTIVE = $previousNonInteractive
+        }
     }
 
     $watch.Stop()
@@ -173,6 +187,37 @@ function Complete-MarsGate {
 
 Push-Location $script:MarsRoot
 try {
+    # Прогон спрашивается только при пустом вызове: скрипт зовут из CI, из
+    # конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+    if ($PSBoundParameters.Count -eq 0 -and (Test-MarsInteractive)) {
+        $scope = Read-MarsChoice `
+            -Prompt "Прогон гейта" `
+            -Option @(
+                "Полный гейт (все проекты)|Формат, сборка и все тесты",
+                "Один тестовый проект|Быстрая итерация по одному проекту"
+            ) `
+            -Default "Полный гейт (все проекты)"
+
+        if ($scope -eq "Один тестовый проект") {
+            # Отдельный массив с подписями: Get-MarsTestProject остаётся
+            # источником имён, а описание нужно только диалогу.
+            $projectOptions = @(
+                Get-MarsTestProject | ForEach-Object { "$_|тестовый проект" }
+            )
+
+            $selected = Read-MarsChoice `
+                -Prompt "Тестовый проект" `
+                -Option $projectOptions `
+                -AllowCustom
+
+            $Project = @($selected)
+        }
+
+        if (Read-MarsConfirm -Prompt "Добавить проверку фронтенда?" -DefaultYes:$false) {
+            $Frontend = $true
+        }
+    }
+
     Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK версии из global.json (10.0.x)."
     Assert-MarsCommand -Name "git" -Hint "Нужен git: гейт сверяет ветку и состояние дерева."
 
@@ -296,6 +341,11 @@ try {
     }
 
     Write-Success "Гейт пройден — можно коммитить и пушить в свою ветку."
+
+    # Явный ноль, а не «последний код был нулевым»: pr.ps1 судит о гейте по коду
+    # возврата процесса, и забытый exit оставил бы решение зависеть от того, чем
+    # закончилась последняя нативная команда внутри шагов.
+    exit 0
 }
 catch {
     # Ошибка печатается через Write-Failure, а не через throw: вызов

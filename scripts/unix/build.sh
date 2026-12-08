@@ -27,22 +27,28 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$MARS_SCRIPT_DIR/common.sh"
 
 action="build"
+action_set="no"
 project=""
+project_set="no"
 configuration="Release"
+configuration_set="no"
 no_restore="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --action)
             action="$2"
+            action_set="yes"
             shift 2
             ;;
         --project)
             project="$2"
+            project_set="yes"
             shift 2
             ;;
         --configuration)
             configuration="$2"
+            configuration_set="yes"
             shift 2
             ;;
         --no-restore) no_restore="yes"; shift ;;
@@ -52,6 +58,73 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# service_projects печатает каталоги src/MARS.*/ со своим .csproj того же имени.
+# Это и есть сервисы, которые можно собрать или опубликовать поимённо.
+service_projects() {
+    local directory name
+
+    for directory in src/*/; do
+        name="$(basename "$directory")"
+
+        case "$name" in
+            MARS.*)
+                if [ -f "src/$name/$name.csproj" ]; then
+                    printf '%s\n' "$name"
+                fi
+                ;;
+        esac
+    done | sort
+}
+
+# Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно переданные
+# параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение прежним — ни одного
+# вопроса.
+if mars_is_interactive; then
+    if [ "$action_set" != "yes" ]; then
+        action="$(mars_read_choice "Что сделать?" "build" "no" \
+            "restore|Восстановить NuGet-пакеты" \
+            "build|Собрать решение или проект" \
+            "publish|Опубликовать проект в publish/")"
+    fi
+
+    if [ "$configuration_set" != "yes" ]; then
+        configuration="$(mars_read_choice "Конфигурация" "Release" "no" \
+            "Debug|Отладочная сборка" \
+            "Release|Оптимизированная сборка")"
+    fi
+
+    if [ "$project_set" != "yes" ] && { [ "$action" = "build" ] || [ "$action" = "publish" ]; }; then
+        options=()
+        while IFS= read -r name; do
+            options+=("$name")
+        done < <(service_projects)
+
+        if [ "${#options[@]}" -eq 0 ]; then
+            fail "В src/ не найдено ни одного проекта MARS.* — выбирать не из чего."
+        fi
+
+        displays=()
+        for name in "${options[@]}"; do
+            displays+=("$name|проект сервиса")
+        done
+
+        if [ "$action" = "publish" ]; then
+            # Публиковать решение целиком нечего: только сервисы, с «своим» вводом.
+            project="$(mars_read_choice "Какой проект публиковать?" "" "yes" "${displays[@]}")"
+        else
+            # «всё решение» — пустой project: ниже собирается MARS.slnx.
+            solution_display="всё решение (MARS.slnx)|собрать всё решение"
+            selection="$(mars_read_choice "Что собирать?" "всё решение (MARS.slnx)" "no" "$solution_display" "${displays[@]}")"
+
+            if [ "$selection" = "всё решение (MARS.slnx)" ]; then
+                project=""
+            else
+                project="$selection"
+            fi
+        fi
+    fi
+fi
 
 need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
 

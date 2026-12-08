@@ -55,15 +55,18 @@ registry="ghcr.io"
 owner=""
 version=""
 push="no"
+action_set="no"
+service_set="no"
+version_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --action) action="$2"; shift 2 ;;
-        --service) services="$services $2"; shift 2 ;;
+        --action) action="$2"; action_set="yes"; shift 2 ;;
+        --service) services="$services $2"; service_set="yes"; shift 2 ;;
         --tag) tag="$2"; shift 2 ;;
         --registry) registry="$2"; shift 2 ;;
         --owner) owner="$2"; shift 2 ;;
-        --version) version="$2"; shift 2 ;;
+        --version) version="$2"; version_set="yes"; shift 2 ;;
         --push) push="yes"; shift ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
@@ -71,6 +74,39 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Не заданные явно параметры спрашиваются только при живом терминале:
+# аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
+if [ "$action_set" = "no" ] && mars_is_interactive; then
+    action="$(mars_read_choice "Действие release" "list" "no" \
+        "list|Список публикуемых сервисов" \
+        "images|Собрать образы релиза" \
+        "tag|Поставить git-тег версии")"
+fi
+
+if [ "$service_set" = "no" ] && mars_is_interactive &&
+    { [ "$action" = "images" ] || [ "$action" = "tag" ]; }; then
+    service_options=("все сервисы|без ограничения")
+
+    while IFS=$'\t' read -r name _ _; do
+        [ -n "$name" ] || continue
+        service_options+=("$name|образ релиза")
+    done <<EOF
+$(release_services)
+EOF
+
+    selected="$(mars_read_choice "Сервисы" "все сервисы" "no" "${service_options[@]}")"
+
+    if [ "$selected" = "все сервисы" ]; then
+        services=""
+    else
+        services="$selected"
+    fi
+fi
+
+if [ "$action" = "tag" ] && [ "$version_set" = "no" ] && mars_is_interactive; then
+    version="$(mars_read_text "Версия тега (например v0.1.0)" "" "")"
+fi
 
 # is_semantic_version отвечает на вопрос «двигать ли latest». Регулярка та же,
 # что в workflow: семантическая версия без суффикса.
@@ -83,6 +119,14 @@ if [ "$action" = "list" ]; then
     show_release_services
     note "Сервисы, которых здесь нет, образов не получают: матрица выше и есть правда."
     exit 0
+fi
+
+# Публикация необратима: без явного «да» push снимается, и скрипт только
+# собирает образы или ставит локальный тег.
+if [ "$push" = "yes" ] && mars_is_interactive; then
+    if ! mars_confirm "Опубликовать в registry?" "no" "Образы или тег будут отправлены в GHCR."; then
+        push="no"
+    fi
 fi
 
 need_cmd docker "Нужен Docker с buildx: сборка идёт multi-stage."

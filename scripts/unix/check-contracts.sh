@@ -11,7 +11,8 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
 . "$MARS_SCRIPT_DIR/common.sh"
 
-committed_dir="$MARS_ROOT/src/MARS.ClientUi/api"
+mars_root="$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+committed_dir="$mars_root/src/MARS.ClientUi/api"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 

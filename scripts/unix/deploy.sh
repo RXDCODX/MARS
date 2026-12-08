@@ -41,10 +41,11 @@ tag=""
 registry="ghcr.io"
 owner=""
 wait_timeout=900
+action_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --action) action="$2"; shift 2 ;;
+        --action) action="$2"; action_set="yes"; shift 2 ;;
         --tag) tag="$2"; shift 2 ;;
         --registry) registry="$2"; shift 2 ;;
         --owner) owner="$2"; shift 2 ;;
@@ -54,12 +55,55 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-action_lower="$(printf '%s' "$action" | tr '[:upper:]' '[:lower:]')"
-
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Действие спрашивается только когда не задано явно: скрипт зовут из CI и из
+# конвейера, и диалог ждал бы там нажатия клавиши вечно.
+if [ "$action_set" = "no" ] && mars_is_interactive; then
+    action="$(mars_read_choice "Действие развёртывания" "up" no \
+        "pull|Скачать образы из GHCR" \
+        "up|Скачать образы и поднять стенд")"
+fi
+
+action_lower="$(printf '%s' "$action" | tr '[:upper:]' '[:lower:]')"
 
 if [ -z "$tag" ]; then
     tag="${MARS_IMAGE_TAG:-}"
+fi
+
+# Тег выбирается из локальных git-тегов: набирать версию руками — источник
+# опечаток, а произвольный тег остаётся доступен строкой «ввести своё значение».
+if [ -z "$tag" ] && mars_is_interactive; then
+    tags=()
+
+    while IFS= read -r tag_line; do
+        if [ -n "$tag_line" ]; then
+            tags+=("$tag_line")
+        fi
+    done < <(git tag --list 2>/dev/null || true)
+
+    if [ "${#tags[@]}" -gt 0 ]; then
+        tag_options=()
+
+        for tag_line in "${tags[@]}"; do
+            # Git-тег может содержать `|`; разделитель меню разорвал бы его, и
+            # тег молча стал бы обрезанным. Такой тег в списке не показываем —
+            # он остаётся доступен явным --tag.
+            case "$tag_line" in
+                *"|"*) continue ;;
+            esac
+
+            tag_options+=("$tag_line|git-тег")
+        done
+
+        if [ "${#tag_options[@]}" -gt 0 ]; then
+            tag="$(mars_read_choice "Тег образов" "" yes "${tag_options[@]}")"
+        else
+            tag="$(mars_read_text "Тег образов (например v1.2.3)" "" "")"
+        fi
+    else
+        tag="$(mars_read_text "Тег образов (например v1.2.3)" "" "")"
+    fi
 fi
 
 if [ -z "$tag" ]; then

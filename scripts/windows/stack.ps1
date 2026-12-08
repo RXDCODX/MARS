@@ -103,6 +103,78 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
+    # Действие и сервисы спрашиваются только когда не заданы явно: скрипт зовут
+    # из CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $Action = Read-MarsChoice `
+            -Prompt "Действие со стендом" `
+            -Option @(
+                "Up|Поднять стенд и дождаться готовности"
+                "Down|Погасить стенд, тома сохранить"
+                "Remove|Удалить контейнеры, тома сохранить"
+                "Restart|Перезапустить контейнеры"
+                "Logs|Смотреть логи (follow)"
+                "Ps|Список контейнеров стенда"
+                "Pull|Скачать образы"
+                "Config|Напечатать итоговый compose-конфиг"
+            ) `
+            -Default $Action
+    }
+
+    # Список сервисов берётся из docker-compose.yml, а не зашит в скрипт: имя,
+    # забытое здесь, выпало бы и из меню, и это было бы молчаливо.
+    if (-not $PSBoundParameters.ContainsKey("Service") -and
+        (Test-MarsInteractive) -and
+        ($Action -in @("Logs", "Restart", "Remove", "Ps"))) {
+        $serviceChoices = @("все сервисы|без ограничения")
+        $inServices = $false
+
+        foreach ($line in Get-Content -LiteralPath (Join-Path $script:MarsRoot "docker-compose.yml")) {
+            if ($line -match '^services:\s*$') {
+                $inServices = $true
+                continue
+            }
+
+            if ($inServices -and $line -match '^[a-zA-Z]') {
+                break
+            }
+
+            if ($inServices -and $line -match '^  (?<name>[a-zA-Z0-9_-]+):\s*$') {
+                $name = $Matches["name"]
+
+                if ($name -notin @("build", "healthcheck", "networks", "dns")) {
+                    $serviceChoices += "$name|сервис compose"
+                }
+            }
+        }
+
+        $chosenService = Read-MarsChoice `
+            -Prompt "Сервис" `
+            -Option $serviceChoices `
+            -AllowCustom `
+            -CustomLabel "ввести имя сервиса"
+
+        if ($chosenService -eq "все сервисы") {
+            $Service = @()
+        }
+        else {
+            $Service = @($chosenService)
+        }
+    }
+
+    # `down -v` необратим: тома баз пересоздаются, и спросить об этом нужно до
+    # запуска compose, а не после.
+    if ($Volumes -and (Test-MarsInteractive)) {
+        $wipeVolumes = Read-MarsConfirm `
+            -Prompt "Снести Docker-тома?" `
+            -Message "Базы и инфраструктура будут пересозданы. MEDIA_STORAGE_HOST_PATH не удаляется." `
+            -DefaultYes:$false
+
+        if (-not $wipeVolumes) {
+            $Volumes = $false
+        }
+    }
+
     $mode = if ($Dev) { "Dev" } else { "Local" }
 
     if ($Build -and $NoBuild) {

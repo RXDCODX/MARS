@@ -34,17 +34,37 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 client="all"
 action="all"
+client_set="no"
+action_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --client) client="$2"; shift 2 ;;
-        --action) action="$2"; shift 2 ;;
+        --client) client="$2"; client_set="yes"; shift 2 ;;
+        --action) action="$2"; action_set="yes"; shift 2 ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Клиент и действие спрашиваются только когда не заданы явно: скрипт зовут из
+# CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+if [ "$client_set" = "no" ] && mars_is_interactive; then
+    client="$(mars_read_choice "Клиент" "all" no \
+        "gateway|Клиент шлюза (MARS.ClientUi)" \
+        "all|Все фронтенды")"
+fi
+
+if [ "$action_set" = "no" ] && mars_is_interactive; then
+    action="$(mars_read_choice "Действие frontend" "all" no \
+        "install|Установить зависимости" \
+        "typecheck|Проверить типы" \
+        "test|Запустить тесты" \
+        "build|Собрать production-бандл" \
+        "check|Типы и тесты" \
+        "all|Установка, типы, тесты, сборка")"
+fi
 
 case "$client" in
     gateway|all) ;;

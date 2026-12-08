@@ -46,22 +46,52 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 paths=()
 base=""
 check="no"
+path_set="no"
+base_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --path) paths+=("$2"); shift 2 ;;
-        --base) base="$2"; shift 2 ;;
+        --path) paths+=("$2"); path_set="yes"; shift 2 ;;
+        --base) base="$2"; base_set="yes"; shift 2 ;;
         --check) check="yes"; shift ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
 done
 
+cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Файлы и база спрашиваются только когда не заданы явно: скрипт зовут из CI и из
+# конвейера, и диалог ждал бы там нажатия клавиши вечно.
+if [ "$path_set" = "no" ] && mars_is_interactive; then
+    path_choice="$(mars_read_choice "Какие файлы обработать" "оба шаблона" yes \
+        '.env.production.example|шаблон боевой среды' \
+        '.env.development.example|шаблон среды разработки' \
+        'оба шаблона|оба шаблона сред')"
+
+    if [ "$path_choice" = "оба шаблона" ]; then
+        paths=('.env.production.example' '.env.development.example')
+    else
+        paths=("$path_choice")
+    fi
+fi
+
 if [ "${#paths[@]}" -eq 0 ]; then
     paths=('.env.production.example' '.env.development.example')
 fi
 
-cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+if [ "$base_set" = "no" ] && mars_is_interactive; then
+    base_answer="$(mars_read_text "MARS_PORT_BASE (Enter — взять из файла)" "" "")"
+
+    case "$base_answer" in
+        ''|*[!0-9]*) ;;
+        *)
+            if [ "$base_answer" -gt 0 ]; then
+                base="$base_answer"
+            fi
+            ;;
+    esac
+fi
 
 # update_port_file переписывает порты одного файла.
 #

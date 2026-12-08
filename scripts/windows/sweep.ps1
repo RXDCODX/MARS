@@ -41,7 +41,6 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
     [string[]]$Term,
 
     [string]$Path = ".",
@@ -66,6 +65,25 @@ $patterns = @(
 
 Push-Location $script:MarsRoot
 try {
+    # Term больше не Mandatory: иначе PowerShell сам потребовал бы его до
+    # подключения common.ps1 и не дал бы спросить по-человечески. Не задан —
+    # спрашиваем только при живом терминале.
+    $termMissing = -not $PSBoundParameters.ContainsKey("Term")
+
+    if ($termMissing -and (Test-MarsInteractive)) {
+        $answer = Read-MarsText -Prompt "Что искать (имя, переменная, порт)" -Default ""
+
+        if (-not [string]::IsNullOrWhiteSpace($answer)) {
+            # Запятые и пробелы делят ввод так же, как CLI -Term a,b.
+            $Term = @($answer -split '[\s,]+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            $termMissing = $false
+        }
+    }
+
+    if ($termMissing) {
+        throw "Нужен -Term: что искать. Например -Term SEQ_ADMIN_PASSWORD."
+    }
+
     Write-Step "Sweep: $($Term -join ', ')"
 
     $files = @(Get-MarsSearchFile -Root $Path -Include $patterns)

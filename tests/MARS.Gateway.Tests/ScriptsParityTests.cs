@@ -43,7 +43,15 @@ namespace MARS.Gateway.Tests;
 /// </item>
 /// <item>
 /// merge и безусловный push не выполняются: скрипт не имеет права сливать ветку
-/// или публиковать образы без явного указания.
+/// или публиковать образы без явного указания;
+/// </item>
+/// <item>
+/// диалог предлагается только в терминале: в CI и в конвейере stdin — не
+/// терминал, и ожидание клавиши выглядело бы как зависший скрипт. Общий помощник
+/// и его неинтерактивный режим обязаны быть на обеих платформах. Наличие
+/// помощника и вызовов в скриптах стерегут проверки исходников ниже, а сам
+/// контракт исполняется в тестах <c>Самопроверка_помощника_диалога_проходит</c>,
+/// <c>Самопроверка_env_sync_проходит</c> и <c>Выбор_*</c>.
 /// </item>
 /// </list>
 /// <para>
@@ -309,6 +317,700 @@ public partial class ScriptsParityTests
             Assert.False(
                 Read(platform, name).Contains(machinePath, StringComparison.OrdinalIgnoreCase),
                 $"{platform}/{FileNameOf(platform, name)} содержит путь машины: {machinePath}."
+                    + " Скрипт с таким путём работает только у автора."
+            );
+        }
+    }
+
+    /// <summary>
+    /// Скрипты, которые спрашивают пользователя, когда он за терминалом: у
+    /// каждого есть пара на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Список не выводится из каталога намеренно: новый скрипт попадает сюда
+    /// вместе с диалогом, а не становится «интерактивным» случайно. Тест ниже
+    /// проверяет именно эту пару — платформу без помощника видно сразу.
+    /// </remarks>
+    private static readonly string[] InteractiveScripts =
+    [
+        "build",
+        "test",
+        "coverage",
+        "migrate",
+        "stack",
+        "deploy",
+        "network-attach",
+        "ports",
+        "release",
+        "pr",
+        "clean",
+        "sweep",
+        "frontend",
+        "format",
+        "generate-contracts",
+        "local",
+        "verify",
+        "env-sync",
+    ];
+
+    /// <summary>
+    /// Диалог рисует один <c>scripts/mars_prompt.py</c>, а обёртки платформ лишь
+    /// зовут его и умеют выключить.
+    /// </summary>
+    /// <remarks>
+    /// Две реализации меню разошлись бы молча, как разошлись бы две копии
+    /// фильтров покрытия. Поэтому проверяется и общий помощник, и то, что
+    /// <c>common.ps1</c>/<c>common.sh</c> зовут именно его: файл без вызова
+    /// оставил бы на платформе самодельный <c>Read-Host</c>.
+    /// <para>
+    /// Это проверка исходников, а не поведения: она видит объявления и вызов,
+    /// но не исполняет диалог. Контракт помощника исполняют
+    /// <c>Самопроверка_помощника_диалога_проходит</c> и <c>Выбор_*</c>.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void Помощник_интерактивного_ввода_есть_на_обеих_платформах()
+    {
+        var prompt = Path.Combine(RepositoryRoot, "scripts", "mars_prompt.py");
+
+        Assert.True(
+            File.Exists(prompt),
+            "scripts/mars_prompt.py отсутствует: общей реализации диалога нет,"
+                + " и каждая платформа рисует меню сама."
+        );
+
+        foreach (
+            var name in new[]
+            {
+                "Test-MarsInteractive",
+                "Read-MarsChoice",
+                "Read-MarsText",
+                "Read-MarsConfirm",
+                "MARS_NONINTERACTIVE",
+            }
+        )
+        {
+            Assert.True(
+                Read("windows", "common").Contains(name, StringComparison.Ordinal),
+                $"scripts/windows/common.ps1 не объявляет {name}: интерактивный режим"
+                    + " на Windows выключается или работает иначе, чем на Unix."
+            );
+        }
+
+        foreach (
+            var name in new[]
+            {
+                "mars_is_interactive",
+                "mars_read_choice",
+                "mars_read_text",
+                "mars_confirm",
+                "MARS_NONINTERACTIVE",
+            }
+        )
+        {
+            Assert.True(
+                Read("unix", "common").Contains(name, StringComparison.Ordinal),
+                $"scripts/unix/common.sh не объявляет {name}: интерактивный режим"
+                    + " на Unix выключается или работает иначе, чем на Windows."
+            );
+        }
+
+        foreach (var platform in Platforms)
+        {
+            Assert.Contains("mars_prompt.py", Read(platform, "common"), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Каждый интерактивный скрипт спрашивает через общего помощника и умеет не
+    /// спрашивать.
+    /// </summary>
+    /// <remarks>
+    /// Проверяется пара «умение вести диалог + хотя бы один вопрос»: скрипт с
+    /// <c>Test-MarsInteractive</c>, но без вызова помощника ничего не спрашивает,
+    /// а скрипт с вызовом, но без проверки, ждал бы клавиши в CI. Это проверка
+    /// исходников; поведение самого помощника исполняет
+    /// <c>Самопроверка_помощника_диалога_проходит</c>.
+    /// </remarks>
+    [Fact]
+    public void Каждый_интерактивный_скрипт_стережёт_диалог_на_обеих_платформах()
+    {
+        foreach (var name in InteractiveScripts)
+        {
+            var windows = Read("windows", name);
+            var unixText = Read("unix", name);
+
+            Assert.True(
+                windows.Contains("Test-MarsInteractive", StringComparison.Ordinal)
+                    && WindowsPrompt().IsMatch(windows),
+                $"{FileNameOf("windows", name)} не стережёт диалог помощником:"
+                    + " в CI он будет ждать нажатия клавиши вечно."
+            );
+
+            Assert.True(
+                unixText.Contains("mars_is_interactive", StringComparison.Ordinal)
+                    && UnixPrompt().IsMatch(unixText),
+                $"{FileNameOf("unix", name)} не стережёт диалог помощником:"
+                    + " в CI он будет ждать нажатия клавиши вечно."
+            );
+        }
+    }
+
+    /// <summary>
+    /// <c>env-sync</c> есть на обеих платформах и делегирует разбор одному
+    /// Python-файлу.
+    /// </summary>
+    /// <remarks>
+    /// Обёртки не разбирают файл окружения сами: значения и комментарии — это
+    /// секреты и порядок строк, и две независимые реализации разошлись бы молча.
+    /// <c>.bak</c> и <c>--force</c> — часть контракта: пересборка существующего
+    /// файла без резервной копии или без явного согласия опасна. Это проверка
+    /// исходников; сам генератор исполняет
+    /// <c>Самопроверка_env_sync_проходит</c>.
+    /// </remarks>
+    [Fact]
+    public void Env_sync_есть_на_обеих_платформах_и_делегирует_общему_помощнику()
+    {
+        foreach (var platform in Platforms)
+        {
+            Assert.True(
+                Read(platform, "env-sync").Contains("env_sync.py", StringComparison.Ordinal),
+                $"{FileNameOf(platform, "env-sync")} не зовёт scripts/env_sync.py:"
+                    + " разбор файла окружения живёт в двух местах и разойдётся молча."
+            );
+        }
+
+        var generator = Path.Combine(RepositoryRoot, "scripts", "env_sync.py");
+
+        Assert.True(File.Exists(generator), "scripts/env_sync.py отсутствует.");
+
+        var text = File.ReadAllText(generator);
+
+        foreach (var name in new[] { "check", "sync", "--force", ".bak" })
+        {
+            Assert.True(
+                text.Contains(name, StringComparison.Ordinal),
+                $"scripts/env_sync.py не поддерживает {name}: сверка, пересборка с"
+                    + " резервной копией или явное согласие пропали из контракта."
+            );
+        }
+    }
+
+    /// <summary>Действия и среды <c>env-sync</c> совпадают на обеих платформах.</summary>
+    /// <remarks>
+    /// Варианты меню несут описания, поэтому маркеры включают разделитель:
+    /// пара «заголовок + описание» на одной платформе и на другой — это один и
+    /// тот же набор действий и сред.
+    /// </remarks>
+    [Fact]
+    public void Env_sync_предлагает_те_же_действия_и_среды_на_обеих_платформах()
+    {
+        var windows = Read("windows", "env-sync");
+        var unix = Read("unix", "env-sync");
+
+        foreach (var marker in new[] { "\"Check|", "\"Sync|", "\"dev|", "\"prod|", "\"all|" })
+        {
+            Assert.Contains(marker, windows, StringComparison.Ordinal);
+            Assert.Contains(marker, unix, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Самопроверка общего помощника диалога проходит без терминала.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка: <c>--selftest</c> исполняет фильтр, переходы
+    /// выделения, подтверждение и неинтерактивные значения. Без Python тест
+    /// пропускается: помощник написан на нём, и сверять его копией на C# значило
+    /// бы проверять копию.
+    /// </remarks>
+    [Fact]
+    public void Самопроверка_помощника_диалога_проходит()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            var result = RunPython(python, ["scripts/mars_prompt.py", "--selftest"]);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("selftest: OK", result.Output + result.Error, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Самопроверка <c>env-sync</c> проходит без терминала.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка: <c>--selftest</c> исполняет разбор шаблонов и
+    /// целей, повторный запуск, <c>.bak</c>, <c>--force</c> и паритет сред на
+    /// временных каталогах. Репозиторий не трогается.
+    /// </remarks>
+    [Fact]
+    public void Самопроверка_env_sync_проходит()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            var result = RunPython(python, ["scripts/env_sync.py", "--selftest"]);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("selftest: OK", result.Output + result.Error, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// С <c>MARS_NONINTERACTIVE=1</c> и закрытым stdin выбор сразу пишет значение
+    /// по умолчанию.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка, а не текстовая: помощник запускается с закрытым
+    /// stdin. Файл результата должен содержать ровно <c>B</c>, без перевода
+    /// строки, а код возврата — 0; ожидание клавиши здесь означало бы зависший
+    /// прогон.
+    /// <para>
+    /// Переменную окружения этот прогон не изолирует: закрытый stdin уже делает
+    /// режим неинтерактивным. Отдельную ветку <c>disabled_by_env</c> исполняет
+    /// <c>--selftest</c> помощника, а парный тест ниже повторяет тот же путь без
+    /// переменной.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void Выбор_с_переменной_окружения_и_закрытым_stdin_пишет_значение_по_умолчанию()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            AssertPromptSelectDefaults(python, nonInteractiveEnvironment: true);
+        }
+    }
+
+    /// <summary>
+    /// С закрытым stdin и без переменной выбор тоже пишет значение по умолчанию.
+    /// </summary>
+    /// <remarks>
+    /// Проверяется определение терминала, а не переменная: <c>NUL</c> и канал на
+    /// Windows выглядят для <c>isatty</c> терминалом, поэтому помощник обязан
+    /// спрашивать консольный handle. Запуск без переменной не должен ни ждать
+    /// ввода, ни падать; тот же таймаут процесса превращает зависание в ошибку.
+    /// </remarks>
+    [Fact]
+    public void Выбор_с_закрытым_stdin_пишет_значение_по_умолчанию()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+        }
+        else
+        {
+            AssertPromptSelectDefaults(python, nonInteractiveEnvironment: false);
+        }
+    }
+
+    /// <summary>Выбор без терминала: код 0 и ровно значение по умолчанию в файле.</summary>
+    private static void AssertPromptSelectDefaults(
+        PythonInterpreter python,
+        bool nonInteractiveEnvironment
+    )
+    {
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "prompt-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            var output = Path.Combine(directory, "choice.txt");
+
+            var result = RunPython(
+                python,
+                [
+                    "scripts/mars_prompt.py",
+                    "select",
+                    "--title",
+                    "T",
+                    "--option",
+                    "A",
+                    "--option",
+                    "B",
+                    "--default",
+                    "B",
+                    "--output",
+                    output,
+                ],
+                nonInteractiveEnvironment
+            );
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal("B", File.ReadAllText(output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Неинтерактивный выбор с описаниями пишет в результат только заголовок.
+    /// </summary>
+    /// <remarks>
+    /// Вариант для генератора — <c>заголовок&lt;TAB&gt;описание</c>. Без терминала
+    /// помощник обязан вернуть первый вариант (<c>A</c>) без табуляции и текста
+    /// описания: описание — подсказка меню, а не значение, которое получит
+    /// вызывающий скрипт. Значения по умолчанию здесь нет намеренно: с ним
+    /// <c>noninteractive_select</c> вернул бы его, не разобрав варианты, и
+    /// разбиение по табуляции осталось бы непроверенным.
+    /// </remarks>
+    [Fact]
+    public void Выбор_с_описаниями_неинтерактивно_пишет_только_заголовок()
+    {
+        var python = FindPython();
+
+        if (python is null)
+        {
+            Assert.Skip("python not available");
+            return;
+        }
+
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "prompt-desc-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            var output = Path.Combine(directory, "choice.txt");
+
+            var result = RunPython(
+                python,
+                [
+                    "scripts/mars_prompt.py",
+                    "select",
+                    "--title",
+                    "T",
+                    "--option",
+                    "A\tописание A",
+                    "--option",
+                    "B\tописание B",
+                    "--output",
+                    output,
+                ]
+            );
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal("A", File.ReadAllText(output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// PowerShell-обёртка возвращает заголовок варианта, а описание оставляет
+    /// подсказке меню.
+    /// </summary>
+    /// <remarks>
+    /// Поведенческая проверка: крошечный скрипт подключает <c>common.ps1</c>,
+    /// включает <c>MARS_NONINTERACTIVE</c> и зовёт <c>Read-MarsChoice</c> с
+    /// вариантами <c>Up|…</c>/<c>Down|…</c>. Неинтерактивно значение по
+    /// умолчанию — <c>Down</c>, без него — первый вариант <c>Up</c>; разделитель
+    /// <c>|</c> в результат попасть не должен.
+    /// </remarks>
+    [Fact]
+    public void PowerShell_выбор_возвращает_заголовок_без_описания()
+    {
+        var common = Path.Combine(ScriptsRoot("windows"), "common.ps1");
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "prompt-ps-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            var probe = Path.Combine(directory, "probe.ps1");
+            File.WriteAllText(
+                probe,
+                "$env:MARS_NONINTERACTIVE = '1'\n"
+                    + $". {QuotePowerShell(common)}\n"
+                    + "$withDefault = Read-MarsChoice -Prompt x"
+                    + " -Option @(\"Up|поднять\", \"Down|погасить\") -Default \"Down\"\n"
+                    + "$withoutDefault = Read-MarsChoice -Prompt x"
+                    + " -Option @(\"Up|поднять\", \"Down|погасить\")\n"
+                    + "Write-Output $withDefault\n"
+                    + "Write-Output $withoutDefault\n"
+            );
+
+            var result = RunPowerShell($"& {QuotePowerShell(probe)}");
+
+            if (result is null)
+            {
+                Assert.Skip("PowerShell not available");
+                return;
+            }
+
+            Assert.Equal(0, result.ExitCode);
+
+            var lines = result.Output.Split(
+                ['\r', '\n'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            );
+
+            Assert.Equal(2, lines.Length);
+            Assert.Equal("Down", lines[0]);
+            Assert.Equal("Up", lines[1]);
+            Assert.DoesNotContain("|", result.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// bash-обёртка возвращает заголовок варианта, а описание оставляет
+    /// подсказке меню.
+    /// </summary>
+    /// <remarks>
+    /// Зеркало PowerShell-проверки: <c>common.sh</c> подключается с
+    /// <c>MARS_SCRIPT_DIR</c> и <c>MARS_NONINTERACTIVE=1</c>, затем
+    /// <c>mars_read_choice</c> зовётся с вариантами <c>up|…</c>/<c>down|…</c>.
+    /// Без значения по умолчанию выходит первый вариант <c>up</c>, с
+    /// <c>down</c> — <c>down</c>. Тест идёт только там, где есть bash: unix-скрипты
+    /// на Windows не исполняются.
+    /// </remarks>
+    [Fact]
+    public void Bash_выбор_возвращает_заголовок_без_описания()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("bash not available");
+            return;
+        }
+
+        var script =
+            "set -e\n"
+            + $"export MARS_SCRIPT_DIR={QuotePosix(ScriptsRoot("unix"))}\n"
+            + "export MARS_NONINTERACTIVE=1\n"
+            + $". {QuotePosix(Path.Combine(ScriptsRoot("unix"), "common.sh"))}\n"
+            + "a=\"$(mars_read_choice t \"\" no \"up|поднять\" \"down|погасить\")\"\n"
+            + "b=\"$(mars_read_choice t down no \"up|поднять\" \"down|погасить\")\"\n"
+            + "printf '%s\\n' \"$a\" \"$b\"\n";
+
+        var result = RunBash(script);
+
+        Assert.NotNull(result);
+        Assert.Equal(0, result!.ExitCode);
+
+        var lines = result.Output.Split(
+            ['\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        Assert.Equal(2, lines.Length);
+        Assert.Equal("up", lines[0]);
+        Assert.Equal("down", lines[1]);
+        Assert.DoesNotContain("|", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Типовые статические варианты меню несут одинаковые описания на обеих
+    /// платформах.
+    /// </summary>
+    /// <remarks>
+    /// Проверка исходников, а не поведения: она ловит вариант, у которого
+    /// описание пропало или разошлось при правке, и не требует запускать
+    /// интерактивный диалог. Набор намеренно небольшой — по одному характерному
+    /// варианту из разных групп скриптов: стенд, сборка, миграции, релиз,
+    /// окружение и порты.
+    /// <para>
+    /// Заголовки платформы различают регистром (<c>Up</c> и <c>up</c>), поэтому
+    /// сравниваются не пары целиком, а множества описаний
+    /// (<c>Заголовок|Описание</c> — описание после первого <c>|</c>), с
+    /// регистрозависимым сравнением. Пропавшее, пустое или иначе
+    /// сформулированное описание делает множества разными.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData("stack")]
+    [InlineData("build")]
+    [InlineData("migrate")]
+    [InlineData("release")]
+    [InlineData("env-sync")]
+    [InlineData("ports")]
+    public void Типовые_варианты_меню_несут_те_же_описания_на_обеих_платформах(string name)
+    {
+        var windows = MenuDescriptions("windows", name);
+        var unix = MenuDescriptions("unix", name);
+
+        Assert.NotEmpty(windows);
+        Assert.Equal(windows, unix);
+    }
+
+    /// <summary>
+    /// Множество описаний литералов <c>Заголовок|Описание</c> в скрипте.
+    /// </summary>
+    /// <remarks>
+    /// Литерал варианта — строка в кавычках, где <c>|</c> окружён непробельными
+    /// символами: это и есть формат меню. Условие отсекает конвейеры bash и
+    /// соседние строки в кавычках, где <c>|</c> — разделитель команд, а не
+    /// граница описания.
+    /// </remarks>
+    private static SortedSet<string> MenuDescriptions(string platform, string name)
+    {
+        var descriptions = new SortedSet<string>(StringComparer.Ordinal);
+
+        foreach (Match match in MenuOptionLiteral().Matches(Read(platform, name)))
+        {
+            var literal = match.Groups["literal"].Value;
+            descriptions.Add(literal.Substring(literal.IndexOf('|') + 1));
+        }
+
+        return descriptions;
+    }
+
+    /// <summary>
+    /// Отмена в <c>mars_read_choice</c>/<c>mars_read_text</c> возвращает 130,
+    /// оставляет stdout пустым и пишет «Отменено.» в stderr.
+    /// </summary>
+    /// <remarks>
+    /// Регрессия из ревью: при отмене диалога под <c>set -e</c> присваивание
+    /// <c>out="$(…)"</c> обязано прервать скрипт кодом 130, а уведомление не
+    /// должно попасть в stdout — иначе вызывающий принял бы его за выбранное
+    /// значение. Поддельный <c>python3</c> в начале PATH выходит кодом 3, как
+    /// настоящий помощник при Esc/Ctrl-C. Тест идёт только там, где есть bash:
+    /// unix-скрипты на Windows не исполняются.
+    /// </remarks>
+    [Fact]
+    public void Отмена_в_помощниках_диалога_возвращает_130_и_пустой_stdout()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("bash not available");
+            return;
+        }
+
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            "mars-cancel-" + Guid.NewGuid().ToString("N")
+        );
+        var fakeBin = Path.Combine(directory, "bin");
+        Directory.CreateDirectory(fakeBin);
+
+        try
+        {
+            // python_cmd ищет python3 первым: подделка в начале PATH перекрывает
+            // настоящий интерпретатор, и помощник получает отмену.
+            var fakePython = Path.Combine(fakeBin, "python3");
+            File.WriteAllText(fakePython, "#!/bin/sh\nexit 3\n");
+            File.SetUnixFileMode(
+                fakePython,
+                UnixFileMode.UserRead
+                    | UnixFileMode.UserWrite
+                    | UnixFileMode.UserExecute
+                    | UnixFileMode.GroupRead
+                    | UnixFileMode.GroupExecute
+                    | UnixFileMode.OtherRead
+                    | UnixFileMode.OtherExecute
+            );
+
+            AssertPromptCancellation("mars_read_choice t d no a b", fakeBin);
+            AssertPromptCancellation("mars_read_text t d", fakeBin);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Запускает вызов помощника под <c>set -e</c> и проверяет отмену.
+    /// </summary>
+    /// <remarks>
+    /// stdin процесса — канал, поэтому настоящий <c>[ -t 0 ]</c> ложно; для
+    /// проверки ветки отмены помощник объявляется интерактивным. Само
+    /// определение терминала проверяют тесты <c>Выбор_*</c>.
+    /// </remarks>
+    private static void AssertPromptCancellation(string call, string fakeBin)
+    {
+        var common = Path.Combine(ScriptsRoot("unix"), "common.sh");
+        var script =
+            "set -e\n"
+            + $"export MARS_SCRIPT_DIR={QuotePosix(ScriptsRoot("unix"))}\n"
+            + "unset MARS_NONINTERACTIVE\n"
+            + $". {QuotePosix(common)}\n"
+            + "mars_is_interactive() { return 0; }\n"
+            + $"export PATH={QuotePosix(fakeBin)}:\"$PATH\"\n"
+            + $"out=\"$({call})\"\n"
+            + "echo \"rc=$? out=[$out]\"\n";
+
+        // Переменную окружения убираем явно: закрытый stdin не должен дополняться
+        // MARS_NONINTERACTIVE, иначе помощник ушёл бы в неинтерактивную ветку.
+        var result = RunBash(script, nonInteractiveEnvironment: false);
+
+        Assert.NotNull(result);
+        Assert.Equal(130, result!.ExitCode);
+        Assert.Equal(string.Empty, result.Output);
+        Assert.Contains("Отменено.", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Отменено.", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Строка в одинарных кавычках для bash.</summary>
+    private static string QuotePosix(string value) =>
+        "'" + value.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
+
+    /// <summary>Строка в одинарных кавычках для PowerShell.</summary>
+    private static string QuotePowerShell(string value) =>
+        "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+
+    /// <summary>
+    /// Общий помощник диалога и <c>env-sync</c> не содержат путей машины.
+    /// </summary>
+    /// <remarks>
+    /// Эти файлы лежат в <c>scripts/</c>, а не в <c>scripts/windows</c> и
+    /// <c>scripts/unix</c>, поэтому общая проверка отсутствия путей машины их не
+    /// видит. Путь, зашитый на машину автора, ломает и меню, и пересборку
+    /// окружения у всех остальных.
+    /// </remarks>
+    [Theory]
+    [InlineData("D:\\")]
+    [InlineData("C:\\Users")]
+    [InlineData("/home/")]
+    [InlineData("/Users/")]
+    [InlineData("/mnt/c/")]
+    public void Общий_помощник_и_env_sync_не_содержат_путей_машины(string machinePath)
+    {
+        foreach (var name in new[] { "mars_prompt.py", "env_sync.py" })
+        {
+            var path = Path.Combine(RepositoryRoot, "scripts", name);
+
+            Assert.True(File.Exists(path), $"scripts/{name} отсутствует.");
+
+            Assert.False(
+                File.ReadAllText(path).Contains(machinePath, StringComparison.OrdinalIgnoreCase),
+                $"scripts/{name} содержит путь машины: {machinePath}."
                     + " Скрипт с таким путём работает только у автора."
             );
         }
@@ -968,6 +1670,9 @@ public partial class ScriptsParityTests
     /// <summary>Результат запуска внешней программы.</summary>
     private sealed record ProcessResult(int ExitCode, string Output, string Error);
 
+    /// <summary>Интерпретатор Python: команда и её префикс (<c>py -3</c>).</summary>
+    private sealed record PythonInterpreter(string Executable, IReadOnlyList<string> Prefix);
+
     /// <summary>Запускает PowerShell на платформе, если он есть.</summary>
     private static ProcessResult? RunPowerShell(
         string command,
@@ -997,20 +1702,86 @@ public partial class ScriptsParityTests
     private static ProcessResult? RunBash(
         string script,
         string? workingDirectory = null,
-        bool clearImageTag = false
-    ) => TryInvoke("bash", ["-c", script], workingDirectory ?? RepositoryRoot, clearImageTag);
+        bool clearImageTag = false,
+        bool nonInteractiveEnvironment = true
+    ) =>
+        TryInvoke(
+            "bash",
+            ["-c", script],
+            workingDirectory ?? RepositoryRoot,
+            clearImageTag,
+            nonInteractiveEnvironment
+        );
 
     /// <summary>Запускает git в каталоге.</summary>
     private static ProcessResult RunGit(string directory, params string[] arguments) =>
         TryInvoke("git", arguments, directory, clearImageTag: false)
         ?? throw new InvalidOperationException("git не найден в PATH.");
 
+    /// <summary>Запускает Python-скрипт репозитория с закрытым stdin.</summary>
+    private static ProcessResult RunPython(
+        PythonInterpreter python,
+        IReadOnlyList<string> arguments,
+        bool nonInteractiveEnvironment = true
+    ) =>
+        TryInvoke(
+            python.Executable,
+            [.. python.Prefix, .. arguments],
+            RepositoryRoot,
+            clearImageTag: false,
+            nonInteractiveEnvironment: nonInteractiveEnvironment
+        )
+        ?? throw new InvalidOperationException(
+            $"{python.Executable} исчез после проверки --version."
+        );
+
+    /// <summary>Python в PATH: <c>python</c>, затем <c>python3</c>, затем <c>py -3</c>.</summary>
+    private static PythonInterpreter? FindPython()
+    {
+        foreach (
+            var candidate in new[]
+            {
+                new PythonInterpreter("python", Array.Empty<string>()),
+                new PythonInterpreter("python3", Array.Empty<string>()),
+                new PythonInterpreter("py", ["-3"]),
+            }
+        )
+        {
+            var probe = TryInvoke(
+                candidate.Executable,
+                [.. candidate.Prefix, "--version"],
+                RepositoryRoot,
+                clearImageTag: false
+            );
+
+            // Псевдоним-заглушка Microsoft Store запускается и выходит с 9009:
+            // команда «есть», а Python за ней нет.
+            if (probe is { ExitCode: 0 })
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Предел ожидания дочернего процесса: зависание — ошибка, а не стопор прогона.</summary>
+    private static readonly TimeSpan ProcessTimeout = TimeSpan.FromSeconds(120);
+
     /// <summary>Запуск процесса; <c>null</c>, если исполняемого файла нет.</summary>
+    /// <remarks>
+    /// stdin закрывается сразу, а в окружение добавляется
+    /// <c>MARS_NONINTERACTIVE=1</c>: на терминале разработчика скрипт иначе
+    /// спросил бы тег или действие и ждал ввода, а тест висел бы вместо падения.
+    /// Чтение stdout и stderr идёт одновременно, поэтому заполненный буфер
+    /// одного потока не блокирует другой.
+    /// </remarks>
     private static ProcessResult? TryInvoke(
         string executable,
         IReadOnlyList<string> arguments,
         string workingDirectory,
-        bool clearImageTag
+        bool clearImageTag,
+        bool nonInteractiveEnvironment = true
     )
     {
         try
@@ -1018,6 +1789,7 @@ public partial class ScriptsParityTests
             var info = new System.Diagnostics.ProcessStartInfo(executable)
             {
                 WorkingDirectory = workingDirectory,
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -1031,22 +1803,61 @@ public partial class ScriptsParityTests
 
             info.Environment["NO_COLOR"] = "1";
 
+            if (nonInteractiveEnvironment)
+            {
+                info.Environment["MARS_NONINTERACTIVE"] = "1";
+            }
+            else
+            {
+                // Поведение без переменной проверяется отдельным тестом: значение
+                // не должно протечь из окружения тестового процесса.
+                info.Environment.Remove("MARS_NONINTERACTIVE");
+            }
+
             if (clearImageTag)
             {
                 info.Environment.Remove("MARS_IMAGE_TAG");
             }
 
             using var process = System.Diagnostics.Process.Start(info)!;
-            var output = process.StandardOutput.ReadToEnd();
-            var error = process.StandardError.ReadToEnd();
 
-            if (!process.WaitForExit(120_000))
+            // Закрытый stdin — второй рубеж после MARS_NONINTERACTIVE: чтение из
+            // него немедленно даёт EOF, а не ждёт клавиши. Процесс мог уже
+            // завершиться, и закрытие его канала — не ошибка сценария.
+            try
             {
-                process.Kill(entireProcessTree: true);
-                throw new TimeoutException($"{executable} не завершился за 120 с.");
+                process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // Канал уже закрыт вместе с процессом.
             }
 
-            return new ProcessResult(process.ExitCode, output, error);
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+
+            if (!process.WaitForExit((int)ProcessTimeout.TotalMilliseconds))
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(5_000);
+                throw new TimeoutException(
+                    $"{executable} не завершился за {ProcessTimeout.TotalSeconds:0} с."
+                );
+            }
+
+            // Процесс мог выйти, оставив канал открытым у потомка: ждать EOF
+            // бесконечно нельзя, иначе таймаут процесса не спасает от зависшего
+            // прогона.
+            if (!Task.WaitAll([outputTask, errorTask], TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException($"{executable} не закрыл потоки вывода за 10 с.");
+            }
+
+            return new ProcessResult(
+                process.ExitCode,
+                outputTask.GetAwaiter().GetResult(),
+                errorTask.GetAwaiter().GetResult()
+            );
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -1107,4 +1918,25 @@ public partial class ScriptsParityTests
     /// <summary>Значения фильтров coverlet в каноническом скрипте покрытия.</summary>
     [GeneratedRegex(@"coverlet(?:Include|Exclude|ExcludeByFile)\s*=\s*'(?<value>[^']+)'")]
     private static partial Regex CoverletFilter();
+
+    /// <summary>Вызов помощника диалога в PowerShell-скрипте.</summary>
+    [GeneratedRegex(@"Read-Mars(?:Choice|Text|Confirm)")]
+    private static partial Regex WindowsPrompt();
+
+    /// <summary>Вызов помощника диалога в bash-скрипте.</summary>
+    [GeneratedRegex(@"mars_(?:read_choice|read_text|confirm)")]
+    private static partial Regex UnixPrompt();
+
+    /// <summary>
+    /// Литерал варианта меню <c>Заголовок|Описание</c> в кавычках.
+    /// </summary>
+    /// <remarks>
+    /// <c>|</c> окружён непробельными символами: так отсекаются конвейеры bash и
+    /// соседние строки в кавычках, где <c>|</c> — разделитель команд. Кавычки
+    /// парные и не пересекаются, поэтому литерал не выходит за свою строку.
+    /// </remarks>
+    [GeneratedRegex(
+        @"(?<quote>[""'])(?<literal>[^""'\r\n]*[^""'\s]\|[^""'\s][^""'\r\n]*)\k<quote>"
+    )]
+    private static partial Regex MenuOptionLiteral();
 }

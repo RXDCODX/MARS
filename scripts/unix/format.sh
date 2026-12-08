@@ -36,17 +36,35 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 action="format"
 path="."
+action_set="no"
+path_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --action) action="$2"; shift 2 ;;
-        --path) path="$2"; shift 2 ;;
+        --action) action="$2"; action_set="yes"; shift 2 ;;
+        --path) path="$2"; path_set="yes"; shift 2 ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Действие и путь спрашиваются только когда не заданы явно: скрипт зовут из
+# CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+if [ "$action_set" = "no" ] && mars_is_interactive; then
+    action="$(mars_read_choice "Действие CSharpier" "format" no \
+        "format|Отформатировать файлы" \
+        "check|Проверить без изменений")"
+fi
+
+if [ "$path_set" = "no" ] && mars_is_interactive; then
+    path="$(mars_read_text "Что обрабатывать (Enter — весь репозиторий)" "." "")"
+
+    if [ -z "$path" ]; then
+        path="."
+    fi
+fi
 
 need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
 

@@ -892,3 +892,464 @@ function Get-MarsGitRemote {
 
     return $match.Groups["owner"].Value.ToLowerInvariant()
 }
+
+# --- Интерактивный ввод ----------------------------------------------------
+#
+# Основной диалог рисует scripts/mars_prompt.py — одна реализация на обе
+# платформы, как local_launch.py: две копии меню разошлись бы молча, а ловить
+# это пришлось бы уже на чужой машине. Здесь поиск Python, временный файл
+# результата и запасное нумерованное меню, если Python недоступен.
+#
+# Запасное меню печатает варианты через Write-Host, а выбранное значение
+# возвращает в конвейер, поэтому текст меню не может стать ответом. Отмена в
+# выборе или тексте (Esc/Ctrl-C) на штатном пути завершает скрипт кодом 130, а
+# отмена подтверждения — это легальный ответ «нет»: скрипт идёт по
+# отрицательной ветке.
+
+function Test-MarsNonInteractiveEnvironment {
+    <#
+    .SYNOPSIS
+        Задан ли MARS_NONINTERACTIVE так, чтобы выключить диалог.
+    .DESCRIPTION
+        0/false/no и пустое значение означают «не задано»: их выставляет
+        окружение CI, и выключенный ими диалог молча брал бы значение по
+        умолчанию там, где пользователь ждал выбора.
+    #>
+    $value = $env:MARS_NONINTERACTIVE
+
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        return $false
+    }
+
+    return @("0", "false", "no") -notcontains $value.Trim().ToLowerInvariant()
+}
+
+function Test-MarsInteractive {
+    <#
+    .SYNOPSIS
+        Можно ли вести диалог: stdin не перенаправлен и режим не выключен явно.
+    .DESCRIPTION
+        Проверка стоит до любого Read-Host и до запуска Python. В CI и в
+        конвейере stdin — не терминал, и диалог ждал бы нажатия клавиши вечно;
+        MARS_NONINTERACTIVE выключает его и при живом терминале, если значение
+        не пусто и не равно 0/false/no (регистр не важен), например в тестах и
+        автоматических прогонах.
+    #>
+    if (Test-MarsNonInteractiveEnvironment) {
+        return $false
+    }
+
+    if ([Console]::IsInputRedirected) {
+        return $false
+    }
+
+    return [bool][Environment]::UserInteractive
+}
+
+function Get-MarsOptionParts {
+    <#
+    .SYNOPSIS
+        Делит вариант `Заголовок|Описание` на заголовок и описание.
+    .DESCRIPTION
+        Разделитель — первый `|`: заголовок возвращается вызывающему и попадает
+        в результат, описание рисуется только подсказкой в меню. Ни заголовок,
+        ни описание не должны содержать `|`, иначе вторая половина уйдёт в
+        описание целиком. Вариант без `|` — это один заголовок с пустым
+        описанием.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Option)
+
+    $separator = $Option.IndexOf("|", [System.StringComparison]::Ordinal)
+
+    if ($separator -lt 0) {
+        return [PSCustomObject]@{ Title = $Option; Description = "" }
+    }
+
+    return [PSCustomObject]@{
+        Title       = $Option.Substring(0, $separator)
+        Description = $Option.Substring($separator + 1)
+    }
+}
+
+function ConvertTo-MarsPromptOption {
+    <#
+    .SYNOPSIS
+        Вариант для mars_prompt.py: первый `|` заменяется табуляцией.
+    .DESCRIPTION
+        Генератор принимает `заголовок<TAB>описание` и возвращает только
+        заголовок, поэтому описание не может стать выбранным значением.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Option)
+
+    $parts = Get-MarsOptionParts -Option $Option
+
+    if ($parts.Description) {
+        return $parts.Title + "`t" + $parts.Description
+    }
+
+    return $parts.Title
+}
+
+function Read-MarsChoiceNumbered {
+    <#
+    .SYNOPSIS
+        Запасное меню номерами, когда Python недоступен.
+    .DESCRIPTION
+        Поведение то же, что у диалога: пустой ввод берёт вариант по умолчанию,
+        а строка «своё значение» принимает произвольный текст. Вариант задаётся
+        как `Заголовок|Описание`; в меню печатается `N. Заголовок — Описание`,
+        а возвращается только заголовок. Варианты печатаются через Write-Host, а
+        выбранное значение возвращается в конвейер, поэтому меню не может стать
+        ответом. Меню нужно только для машины без Python; штатный путь —
+        mars_prompt.py. Ctrl-C прерывает скрипт, не возвращая значение.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Prompt,
+        [Parameter(Mandatory)][string[]]$Option,
+        [string]$Default,
+        [switch]$AllowCustom,
+        [string]$CustomLabel = "ввести своё значение"
+    )
+
+    Write-Host ""
+    Write-Host "==> $Prompt" -ForegroundColor Cyan
+
+    $defaultIndex = 0
+    $defaultTitle = ""
+
+    if ($Default) {
+        $defaultTitle = (Get-MarsOptionParts -Option $Default).Title
+    }
+
+    for ($i = 0; $i -lt $Option.Count; $i++) {
+        $parts = Get-MarsOptionParts -Option $Option[$i]
+        $label = $parts.Title
+
+        if ($parts.Description) {
+            $label = "$($parts.Title) — $($parts.Description)"
+        }
+
+        $suffix = ""
+
+        if ($defaultTitle -and $parts.Title -eq $defaultTitle) {
+            $suffix = " (по умолчанию)"
+            $defaultIndex = $i
+        }
+
+        Write-Host ("    {0}. {1}{2}" -f ($i + 1), $label, $suffix)
+    }
+
+    if ($AllowCustom) {
+        Write-Host ("    {0}. {1}" -f ($Option.Count + 1), $CustomLabel)
+    }
+
+    while ($true) {
+        $answer = Read-Host ("Выбор [{0}]" -f ($defaultIndex + 1))
+
+        if ([string]::IsNullOrWhiteSpace($answer)) {
+            return (Get-MarsOptionParts -Option $Option[$defaultIndex]).Title
+        }
+
+        $number = 0
+
+        if ([int]::TryParse($answer, [ref]$number)) {
+            if ($number -ge 1 -and $number -le $Option.Count) {
+                return (Get-MarsOptionParts -Option $Option[$number - 1]).Title
+            }
+
+            if ($AllowCustom -and $number -eq $Option.Count + 1) {
+                $custom = Read-Host $CustomLabel
+
+                if (-not [string]::IsNullOrWhiteSpace($custom)) {
+                    return $custom
+                }
+            }
+        }
+
+        Write-Note "Введите номер из списка."
+    }
+}
+
+function Read-MarsChoice {
+    <#
+    .SYNOPSIS
+        Выбор одного варианта из списка: стрелки, фильтр, необязательное «своё».
+    .DESCRIPTION
+        Вариант задаётся как `Заголовок|Описание` (первый `|` — разделитель; ни
+        заголовок, ни описание не должны содержать `|`), без `|` — только
+        заголовок. Наружу и в результат попадает заголовок (а для строки «своё
+        значение» — введённый текст); описание рисуется подсказкой и участвует
+        в фильтре.
+
+        Неинтерактивно возвращает значение по умолчанию, иначе первый вариант,
+        и ничего не спрашивает. Интерактивно зовёт mars_prompt.py; на отмене
+        (Esc/Ctrl-C) печатает «Отменено.» и завершает скрипт кодом 130, не
+        возвращая значение: иначе вызывающий принял бы уведомление за выбор.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Prompt,
+        [string[]]$Option,
+        [string]$Default,
+        [switch]$AllowCustom,
+        [string]$CustomLabel = "ввести своё значение"
+    )
+
+    if (-not $Option -or $Option.Count -eq 0) {
+        throw "Read-MarsChoice: не передан ни один вариант."
+    }
+
+    if (-not (Test-MarsInteractive)) {
+        if ($Default) {
+            return (Get-MarsOptionParts -Option $Default).Title
+        }
+
+        return (Get-MarsOptionParts -Option $Option[0]).Title
+    }
+
+    $python = $null
+
+    try {
+        $python = Get-MarsPythonCommand
+    }
+    catch {
+        $python = $null
+    }
+
+    if ($null -ne $python) {
+        $temp = [IO.Path]::Combine(
+            [IO.Path]::GetTempPath(),
+            "mars-choice-" + [Guid]::NewGuid().ToString("N") + ".txt"
+        )
+
+        $arguments = @(
+            (Join-Path $script:MarsRoot "scripts\mars_prompt.py"),
+            "select",
+            "--title", $Prompt,
+            "--output", $temp
+        )
+
+        if ($Default) {
+            $arguments += @("--default", (Get-MarsOptionParts -Option $Default).Title)
+        }
+
+        if ($AllowCustom) {
+            $arguments += @("--allow-custom", "--custom-label", $CustomLabel)
+        }
+
+        foreach ($item in $Option) {
+            $arguments += @("--option", (ConvertTo-MarsPromptOption -Option $item))
+        }
+
+        try {
+            & $python @arguments
+            $exit = $LASTEXITCODE
+
+            if ($exit -eq 3) {
+                Write-Host "Отменено."
+                exit 130
+            }
+
+            if ($exit -eq 0) {
+                # Диалог завершился успешно: код нативной команды не должен
+                # утекать вызывающему как «код шага гейта».
+                $global:LASTEXITCODE = 0
+                return [IO.File]::ReadAllText($temp, [Text.Encoding]::UTF8)
+            }
+        }
+        catch {
+            # Падение Python — не повод обрывать скрипт: ниже запасное меню.
+        }
+        finally {
+            Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    $value = Read-MarsChoiceNumbered `
+        -Prompt $Prompt `
+        -Option $Option `
+        -Default $Default `
+        -AllowCustom:$AllowCustom `
+        -CustomLabel $CustomLabel
+
+    $global:LASTEXITCODE = 0
+    return $value
+}
+
+function Read-MarsText {
+    <#
+    .SYNOPSIS
+        Однострочный ввод с подсказкой и значением по умолчанию.
+    .DESCRIPTION
+        Неинтерактивно возвращает значение по умолчанию. Интерактивно зовёт
+        mars_prompt.py text; пустой Enter даёт default, а без default — пустую
+        строку, поэтому диалог нельзя «зависнуть» на обязательном поле. На
+        отмене (Esc/Ctrl-C) печатает «Отменено.» и завершает скрипт кодом 130,
+        не возвращая значение.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Prompt,
+        [string]$Default = "",
+        [string]$Placeholder = ""
+    )
+
+    if (-not (Test-MarsInteractive)) {
+        return $Default
+    }
+
+    $python = $null
+
+    try {
+        $python = Get-MarsPythonCommand
+    }
+    catch {
+        $python = $null
+    }
+
+    if ($null -ne $python) {
+        $temp = [IO.Path]::Combine(
+            [IO.Path]::GetTempPath(),
+            "mars-text-" + [Guid]::NewGuid().ToString("N") + ".txt"
+        )
+
+        $arguments = @(
+            (Join-Path $script:MarsRoot "scripts\mars_prompt.py"),
+            "text",
+            "--title", $Prompt,
+            "--output", $temp,
+            "--allow-empty"
+        )
+
+        if ($Default) {
+            $arguments += @("--default", $Default)
+        }
+
+        if ($Placeholder) {
+            $arguments += @("--placeholder", $Placeholder)
+        }
+
+        try {
+            & $python @arguments
+            $exit = $LASTEXITCODE
+
+            if ($exit -eq 3) {
+                Write-Host "Отменено."
+                exit 130
+            }
+
+            if ($exit -eq 0) {
+                # Диалог завершился успешно: код нативной команды не должен
+                # утекать вызывающему как «код шага гейта».
+                $global:LASTEXITCODE = 0
+                return [IO.File]::ReadAllText($temp, [Text.Encoding]::UTF8)
+            }
+        }
+        catch {
+            # Падение Python — не повод обрывать скрипт: ниже запасное меню.
+        }
+        finally {
+            Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    $answer = Read-Host $Prompt
+
+    if ([string]::IsNullOrEmpty($answer)) {
+        $global:LASTEXITCODE = 0
+        return $Default
+    }
+
+    $global:LASTEXITCODE = 0
+    return $answer
+}
+
+function Read-MarsConfirm {
+    <#
+    .SYNOPSIS
+        Подтверждение «да/нет» с двумя кнопками.
+    .DESCRIPTION
+        Неинтерактивно возвращает $DefaultYes и ничего не спрашивает.
+        Интерактивно зовёт mars_prompt.py confirm; отмена (Esc/Ctrl-C) — это
+        «нет» для сценария: возвращается $false без завершения скрипта, потому
+        что «нет» — полноценный ответ, а не сбой.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Prompt,
+        [string]$Message = "",
+        [switch]$DefaultYes,
+        [string]$YesLabel = "Да",
+        [string]$NoLabel = "Нет"
+    )
+
+    if (-not (Test-MarsInteractive)) {
+        return [bool]$DefaultYes
+    }
+
+    $python = $null
+
+    try {
+        $python = Get-MarsPythonCommand
+    }
+    catch {
+        $python = $null
+    }
+
+    if ($null -ne $python) {
+        $temp = [IO.Path]::Combine(
+            [IO.Path]::GetTempPath(),
+            "mars-confirm-" + [Guid]::NewGuid().ToString("N") + ".txt"
+        )
+
+        $flag = if ($DefaultYes) { "yes" } else { "no" }
+
+        $arguments = @(
+            (Join-Path $script:MarsRoot "scripts\mars_prompt.py"),
+            "confirm",
+            "--title", $Prompt,
+            "--output", $temp,
+            "--default", $flag,
+            "--yes-label", $YesLabel,
+            "--no-label", $NoLabel
+        )
+
+        if ($Message) {
+            $arguments += @("--message", $Message)
+        }
+
+        try {
+            & $python @arguments
+            $exit = $LASTEXITCODE
+
+            if ($exit -eq 3) {
+                Write-Host "Отменено."
+
+                # «Нет» — легальный ответ, а не сбой: код 3 не должен остаться
+                # в $LASTEXITCODE и покрасить следующий шаг гейта.
+                $global:LASTEXITCODE = 0
+                return $false
+            }
+
+            if ($exit -eq 0) {
+                $value = [IO.File]::ReadAllText($temp, [Text.Encoding]::UTF8)
+                $global:LASTEXITCODE = 0
+                return [bool]($value -eq "yes")
+            }
+        }
+        catch {
+            # Падение Python — не повод обрывать скрипт: ниже вопрос вручную.
+        }
+        finally {
+            Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    $question = if ($Message) { "$Prompt ($Message) (д/н)" } else { "$Prompt (д/н)" }
+    $answer = Read-Host $question
+
+    if ([string]::IsNullOrWhiteSpace($answer)) {
+        $global:LASTEXITCODE = 0
+        return [bool]$DefaultYes
+    }
+
+    $global:LASTEXITCODE = 0
+    return [bool]($answer -match '^(д|да|y|yes)$')
+}

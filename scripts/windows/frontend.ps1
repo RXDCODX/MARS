@@ -141,6 +141,34 @@ function Invoke-MarsGatewayClient {
 
 Push-Location $script:MarsRoot
 try {
+    # Клиент и действие спрашиваются только когда не заданы явно: скрипт зовут
+    # из CI, из конвейера и из IDE, и диалог ждал бы там нажатия клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Client") -and (Test-MarsInteractive)) {
+        $clientOptions = @(
+            "gateway|Клиент шлюза (MARS.ClientUi)"
+            "all|Все фронтенды"
+        )
+        $Client = Read-MarsChoice `
+            -Prompt "Клиент" `
+            -Option $clientOptions `
+            -Default $Client
+    }
+
+    if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $actionOptions = @(
+            "Install|Установить зависимости"
+            "Typecheck|Проверить типы"
+            "Test|Запустить тесты"
+            "Build|Собрать production-бандл"
+            "Check|Типы и тесты"
+            "All|Установка, типы, тесты, сборка"
+        )
+        $Action = Read-MarsChoice `
+            -Prompt "Действие frontend" `
+            -Option $actionOptions `
+            -Default $Action
+    }
+
     Write-Step "Gateway frontend: действие $Action"
 
     $failures = @()

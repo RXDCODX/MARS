@@ -70,8 +70,52 @@ Set-StrictMode -Version Latest
 
 Push-Location $script:MarsRoot
 try {
+    # Действие спрашивается только когда не задано явно: скрипт зовут из CI и из
+    # конвейера, и диалог ждал бы там нажатия клавиши вечно.
+    if (-not $PSBoundParameters.ContainsKey("Action") -and (Test-MarsInteractive)) {
+        $actionOptions = @(
+            "Pull|Скачать образы из GHCR"
+            "Up|Скачать образы и поднять стенд"
+        )
+        $Action = Read-MarsChoice `
+            -Prompt "Действие развёртывания" `
+            -Option $actionOptions `
+            -Default $Action
+    }
+
     if ([string]::IsNullOrWhiteSpace($Tag)) {
         $Tag = $env:MARS_IMAGE_TAG
+    }
+
+    # Тег выбирается из локальных git-тегов: набирать версию руками — источник
+    # опечаток, а произвольный тег остаётся доступен строкой «ввести тег».
+    if ([string]::IsNullOrWhiteSpace($Tag) -and (Test-MarsInteractive)) {
+        $tags = @(& git tag --list 2>$null | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+
+        if ($tags.Count -gt 0) {
+            # Git-тег может содержать `|`; разделитель меню разорвал бы его, и
+            # тег молча стал бы обрезанным. Такой тег в списке не показываем —
+            # он остаётся доступен явным -Tag.
+            $tagOptions = @(
+                $tags |
+                    Where-Object { $_.IndexOf("|", [System.StringComparison]::Ordinal) -lt 0 } |
+                    ForEach-Object { "$_|git-тег" }
+            )
+
+            if ($tagOptions.Count -gt 0) {
+                $Tag = Read-MarsChoice `
+                    -Prompt "Тег образов" `
+                    -Option $tagOptions `
+                    -AllowCustom `
+                    -CustomLabel "ввести тег"
+            }
+            else {
+                $Tag = Read-MarsText -Prompt "Тег образов (например v1.2.3)"
+            }
+        }
+        else {
+            $Tag = Read-MarsText -Prompt "Тег образов (например v1.2.3)"
+        }
     }
 
     if ([string]::IsNullOrWhiteSpace($Tag)) {

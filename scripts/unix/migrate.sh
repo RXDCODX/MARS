@@ -38,20 +38,78 @@ MARS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$MARS_SCRIPT_DIR/common.sh"
 
 action="list"
+action_set="no"
 project=""
+project_set="no"
 name=""
+name_set="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --action) action="$2"; shift 2 ;;
-        --project) project="$2"; shift 2 ;;
-        --name) name="$2"; shift 2 ;;
+        --action) action="$2"; action_set="yes"; shift 2 ;;
+        --project) project="$2"; project_set="yes"; shift 2 ;;
+        --name) name="$2"; name_set="yes"; shift 2 ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Сервисы из src/, у которых есть design-time фабрика DbContext.
+#
+# --project принимает имя сервиса, а не технический слой: ниже скрипт сам находит
+# слой с фабрикой по префиксу. Поэтому берётся первый каталог под src/, а не
+# каталог самого .csproj: у разделённого сервиса слои лежат вложенно
+# (src/MARS.X/MARS.X.Infrastructure.Y). Тот же разбор, что в списке известных
+# сервисов ниже.
+factory_projects() {
+    search_files src '*DbContextFactory.cs' |
+        sed -E 's,^src/([^/]+)/.*,\1,' |
+        sort -u
+}
+
+# Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно переданные
+# параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение прежним — ни одного
+# вопроса.
+if mars_is_interactive; then
+    if [ "$action_set" != "yes" ]; then
+        action="$(mars_read_choice "Что сделать с миграциями?" "list" "no" \
+            "add|Создать новую миграцию" \
+            "remove|Удалить последнюю миграцию" \
+            "update|Применить миграции к базе" \
+            "script|Сгенерировать SQL-скрипт" \
+            "list|Показать список миграций")"
+    fi
+
+    if [ "$project_set" != "yes" ] && [ -z "$project" ]; then
+        options=()
+        while IFS= read -r candidate; do
+            [ -n "$candidate" ] || continue
+            options+=("$candidate")
+        done < <(factory_projects)
+
+        if [ "${#options[@]}" -gt 0 ]; then
+            # Единственный проект с фабрикой — очевидный выбор по умолчанию.
+            default_project=""
+
+            if [ "${#options[@]}" -eq 1 ]; then
+                default_project="${options[0]}"
+            fi
+
+            displays=()
+            for candidate in "${options[@]}"; do
+                displays+=("$candidate|сервис с миграциями")
+            done
+
+            project="$(mars_read_choice "Проект сервиса" "$default_project" "yes" "${displays[@]}")"
+        fi
+    fi
+
+    if [ "$name_set" != "yes" ] && [ -z "$name" ] && { [ "$action" = "add" ] || [ "$action" = "script" ]; }; then
+        name="$(mars_read_text "Имя миграции" "" "")"
+    fi
+fi
 
 need_cmd dotnet "Нужен .NET SDK версии из global.json (10.0.x)."
 
@@ -160,6 +218,13 @@ esac
 
 if [ "$action" = "update" ]; then
     note "Update применит миграции к базе из строки подключения сервиса. Требуется поднятый postgres."
+
+    # Изменение схемы живой базы: подтверждение спрашиваем только в диалоге.
+    # Неинтерактивный прогон, как и раньше, применяет миграции без вопроса.
+    if ! mars_confirm "Применить миграции к базе?" yes "Схема БД сервиса будет изменена."; then
+        note "Миграции не применены."
+        exit 0
+    fi
 fi
 
 run_or_fail dotnet "dotnet ef migrations $action" "${arguments[@]}"
