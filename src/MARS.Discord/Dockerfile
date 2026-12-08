@@ -1,12 +1,15 @@
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
-# VoiceNext грузит нативы по именам libsodium/libopus: в aspnet-образе их нет,
-# без них голосовой канал падает при первом же подключении. Пакеты дают только
-# версионированные soname, поэтому добавляем unversioned-симлинки, которые
-# ожидает dlopen.
+# DSharpPlus.Voice грузит нативы по именам libsodium/libopus, а также проверяет
+# OpenSSL через DllImport("libcrypto"): в aspnet-образе этих unversioned-имён
+# нет, пакеты дают только версионированные soname. Без libcrypto
+# VoiceInitializer падает на проверке версии и не доходит до инициализации
+# sodium и выбора AEAD-шифра — голос уходит «в тишину»: бот в канале, микрофон
+# горит, звука нет. Добавляем симлинки, которые ожидает dlopen.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libsodium23 libopus0 \
     && ln -sf "$(ldconfig -p | awk '/libsodium\.so/{print $NF; exit}')" /usr/local/lib/libsodium.so \
     && ln -sf "$(ldconfig -p | awk '/libopus\.so/{print $NF; exit}')" /usr/local/lib/libopus.so \
+    && ln -sf "$(ldconfig -p | awk '/libcrypto\.so\.3/{print $NF; exit}')" /usr/local/lib/libcrypto.so \
     && ldconfig \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -99,12 +102,14 @@ RUN dotnet publish "MARS.Discord.Host/MARS.Discord.Host.csproj" -c Release -o /a
 # Dev-образ на SDK 11: нужен dotnet watch (фикс dotnet/sdk#54309) и curl для healthcheck; prod-стейджи тоже на .NET 11.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Тот же набор нативов, что и в base: dev-стенд тоже запускает голосовой релей,
-# а VoiceNext грузит libsodium/libopus через dlopen. Имена пакетов проверены на
-# базе sdk:11.0 (Ubuntu 26.04), /usr/local/lib уже есть в ld.so.conf.
+# а DSharpPlus.Voice грузит libsodium/libopus/libcrypto через dlopen. Имена
+# пакетов проверены на базе sdk:11.0 (Ubuntu 26.04), /usr/local/lib уже есть в
+# ld.so.conf.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libsodium23 libopus0 \
     && ln -sf "$(ldconfig -p | awk '/libsodium\.so/{print $NF; exit}')" /usr/local/lib/libsodium.so \
     && ln -sf "$(ldconfig -p | awk '/libopus\.so/{print $NF; exit}')" /usr/local/lib/libopus.so \
+    && ln -sf "$(ldconfig -p | awk '/libcrypto\.so\.3/{print $NF; exit}')" /usr/local/lib/libcrypto.so \
     && ldconfig \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
