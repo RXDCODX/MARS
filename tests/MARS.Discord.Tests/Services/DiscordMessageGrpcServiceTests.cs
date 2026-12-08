@@ -156,4 +156,30 @@ public class DiscordMessageGrpcServiceTests
             Times.Never
         );
     }
+
+    [Fact]
+    public async Task RoutingStateReflectsRelay()
+    {
+        _relay.SetupGet(relay => relay.IsVoiceRoutingEnabled).Returns(true);
+
+        var state = await _service.GetSpeechRoutingState(
+            new Google.Protobuf.WellKnownTypes.Empty(),
+            Mock.Of<ServerCallContext>()
+        );
+
+        Assert.True(state.Enabled);
+    }
+
+    [Fact]
+    public async Task RoutingStateReflectsInactiveRelay()
+    {
+        _relay.SetupGet(relay => relay.IsVoiceRoutingEnabled).Returns(false);
+
+        var state = await _service.GetSpeechRoutingState(
+            new Google.Protobuf.WellKnownTypes.Empty(),
+            Mock.Of<ServerCallContext>()
+        );
+
+        Assert.False(state.Enabled);
+    }
 }

@@ -12,7 +12,7 @@ namespace MARS.TTS.Tests;
 /// <summary>
 /// Очередь TTS не должна синтезировать звук, который никто не слушает:
 /// ONNX-инференс — самая дорогая операция конвейера, и при пустом хабе
-/// результат отдавать некому.
+/// результат отдавать некому. Слушателем считается и активный Discord-релей.
 /// </summary>
 public class TtsQueueServiceTests
 {
@@ -150,10 +150,50 @@ public class TtsQueueServiceTests
         );
     }
 
+    /// <summary>
+    /// Браузерного плеера нет, но бот сидит в голосовом канале: фразу нужно
+    /// озвучить и отдать в Discord, иначе сообщения чата теряются впустую.
+    /// </summary>
+    [Fact]
+    public async Task MessageIsSynthesizedAndRelayedWhenOnlyDiscordIsActive()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var presence = new FakeTtsHubPresence();
+        var synthesizer = CreateSynthesizer();
+        var broadcaster = CreateBroadcaster();
+        var discordRelay = CreateDiscordRelay(isActive: true);
+        var queue = CreateQueue(presence, synthesizer, broadcaster, discordRelay);
+
+        await queue.StartAsync(ct);
+        try
+        {
+            await queue.EnqueueAsync(CreateMessage("m4"), ct);
+            await WaitUntilAsync(() => synthesizer.Invocations.Count > 0, ct);
+            await WaitUntilAsync(
+                () =>
+                    discordRelay.Invocations.Any(invocation =>
+                        invocation.Method.Name == nameof(ITtsDiscordRelay.RelayAsync)
+                    ),
+                ct
+            );
+        }
+        finally
+        {
+            await queue.StopAsync(ct);
+        }
+
+        discordRelay.Verify(
+            relay =>
+                relay.RelayAsync(Rendered.Wav, It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.AtLeastOnce
+        );
+    }
+
     private static TtsQueueService CreateQueue(
         ITtsHubPresence presence,
         Mock<ITtsSynthesizer> synthesizer,
-        Mock<ITtsBroadcaster> broadcaster
+        Mock<ITtsBroadcaster> broadcaster,
+        Mock<ITtsDiscordRelay>? discordRelay = null
     )
     {
         var configuration = new ConfigurationBuilder()
@@ -163,24 +203,53 @@ public class TtsQueueServiceTests
             .Build();
         var emotes = new Mock<ISevenTvEmoteService>();
         emotes.Setup(e => e.IsEmote(It.IsAny<string>())).Returns(false);
-        var discordRelay = new Mock<ITtsDiscordRelay>();
-        discordRelay
-            .Setup(r =>
-                r.RelayAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>())
-            )
-            .Returns(Task.CompletedTask);
+        discordRelay ??= CreateDiscordRelay();
 
         return new TtsQueueService(
             synthesizer.Object,
             new VoiceAssignmentService(Options.Create(new TtsAssetsOptions())),
             broadcaster.Object,
-            presence,
+            new TtsPlaybackAvailability(presence, discordRelay.Object),
             discordRelay.Object,
             Options.Create(new TtsAssetsOptions()),
             NullLogger<TtsQueueService>.Instance,
             emotes.Object,
             configuration
         );
+    }
+
+    private static Mock<ITtsSynthesizer> CreateSynthesizer()
+    {
+        var synthesizer = new Mock<ITtsSynthesizer>();
+        synthesizer
+            .Setup(s =>
+                s.SynthesizeAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<float>(),
+                    It.IsAny<float>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(Rendered);
+
+        return synthesizer;
+    }
+
+    private static Mock<ITtsDiscordRelay> CreateDiscordRelay(bool isActive = false)
+    {
+        var relay = new Mock<ITtsDiscordRelay>();
+        relay
+            .Setup(r =>
+                r.RelayAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(Task.CompletedTask);
+        relay.Setup(r => r.IsActiveAsync(It.IsAny<CancellationToken>())).ReturnsAsync(isActive);
+
+        return relay;
     }
 
     private static Mock<ITtsBroadcaster> CreateBroadcaster()

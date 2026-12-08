@@ -25,4 +25,9 @@ public interface IDiscordApi
     /// очередь и сам решает, играть ли аудио при текущей маршрутизации.
     /// </remarks>
     Task PlaySpeechAsync(byte[] wav, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Спрашивает, может ли Discord сейчас воспроизводить речь.
+    /// </summary>
+    Task<bool> GetSpeechRoutingEnabledAsync(CancellationToken cancellationToken = default);
 }

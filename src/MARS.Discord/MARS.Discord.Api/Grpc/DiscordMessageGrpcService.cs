@@ -182,4 +182,15 @@ public sealed class DiscordMessageGrpcService(
 
         return new Google.Protobuf.WellKnownTypes.Empty();
     }
+
+    public override Task<ProtoDiscord.DiscordSpeechRoutingState> GetSpeechRoutingState(
+        Google.Protobuf.WellKnownTypes.Empty request,
+        ServerCallContext context
+    ) =>
+        Task.FromResult(
+            new ProtoDiscord.DiscordSpeechRoutingState
+            {
+                Enabled = ttsVoiceRelayService.IsVoiceRoutingEnabled,
+            }
+        );
 }

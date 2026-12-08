@@ -14,7 +14,7 @@ public sealed class TtsQueueService(
     ITtsSynthesizer synthesizer,
     VoiceAssignmentService voices,
     ITtsBroadcaster broadcaster,
-    ITtsHubPresence hubPresence,
+    ITtsPlaybackAvailability playbackAvailability,
     ITtsDiscordRelay discordRelay,
     IOptions<TtsAssetsOptions> assetsOptions,
     ILogger<TtsQueueService> logger,
@@ -42,30 +42,30 @@ public sealed class TtsQueueService(
     private const long MaxBytes = 256 * 1024 * 1024;
     private long _bufferBytes;
 
-    public Task EnqueueAsync(ChatEventMessageEvent message, CancellationToken ct = default)
+    public async Task EnqueueAsync(ChatEventMessageEvent message, CancellationToken ct = default)
     {
         if (_isStopped)
         {
             logger.LogInformation("TTS queue is muted, dropping message {MessageId}", message.Id);
-            return Task.CompletedTask;
+            return;
         }
         if (string.IsNullOrWhiteSpace(message.Message))
         {
             logger.LogInformation("TTS queue dropping empty message {MessageId}", message.Id);
-            return Task.CompletedTask;
+            return;
         }
-        if (hubPresence.ConnectedClients == 0)
+        if (!await playbackAvailability.HasListenersAsync(ct))
         {
             logger.LogInformation(
-                "TTS queue dropping message {MessageId}: no players connected to the hub",
+                "TTS queue dropping message {MessageId}: no listeners (hub players absent, Discord relay inactive)",
                 message.Id
             );
-            return Task.CompletedTask;
+            return;
         }
         if (!string.IsNullOrEmpty(message.Id) && _dedup.ContainsKey(message.Id))
         {
             logger.LogInformation("TTS queue dropping duplicate message {MessageId}", message.Id);
-            return Task.CompletedTask;
+            return;
         }
         _textQueue.Enqueue(message);
         if (!string.IsNullOrEmpty(message.Id))
@@ -75,7 +75,6 @@ public sealed class TtsQueueService(
             message.Id,
             message.UserName
         );
-        return Task.CompletedTask;
     }
 
     public Task HandleDeletedAsync(string messageId, CancellationToken ct = default)
@@ -146,11 +145,12 @@ public sealed class TtsQueueService(
     private async Task ProcessAsync(ChatEventMessageEvent msg, CancellationToken ct)
     {
         // Проверка повторяется перед синтезом: между enqueue и обработкой плеер
-        // мог отключиться, а ONNX-инференс дорогой и бессмысленный без слушателей.
-        if (hubPresence.ConnectedClients == 0)
+        // или Discord могли отключиться, а ONNX-инференс дорогой и бессмысленный
+        // без слушателей.
+        if (!await playbackAvailability.HasListenersAsync(ct))
         {
             logger.LogInformation(
-                "TTS skipping message {MessageId}: no players connected to the hub",
+                "TTS skipping message {MessageId}: no listeners (hub players absent, Discord relay inactive)",
                 msg.Id
             );
             return;
@@ -212,7 +212,8 @@ public sealed class TtsQueueService(
     {
         if (string.IsNullOrWhiteSpace(text))
             return;
-        if (_buffers.Count >= MaxRendered || _bufferBytes >= MaxBytes)
+        var hasBrowserPlayers = playbackAvailability.HasBrowserPlayers;
+        if (hasBrowserPlayers && (_buffers.Count >= MaxRendered || _bufferBytes >= MaxBytes))
             return;
         var user = msg.User;
         var displayName = user?.AliasNickname ?? msg.DisplayName;
@@ -227,17 +228,23 @@ public sealed class TtsQueueService(
             ct
         );
         var id = Guid.NewGuid().ToString("N");
-        _buffers[id] = wav.Wav;
-        Interlocked.Add(ref _bufferBytes, wav.Wav.Length);
-        _ = Task.Delay(TimeSpan.FromMinutes(10), ct)
-            .ContinueWith(
-                _ =>
-                {
-                    if (_buffers.TryRemove(id, out var b))
-                        Interlocked.Add(ref _bufferBytes, -b.Length);
-                },
-                ct
-            );
+
+        // Буфер нужен браузерному плееру. В Discord-режиме он только занимал бы
+        // память и упирался в лимит, останавливая синтез для голосового канала.
+        if (hasBrowserPlayers)
+        {
+            _buffers[id] = wav.Wav;
+            Interlocked.Add(ref _bufferBytes, wav.Wav.Length);
+            _ = Task.Delay(TimeSpan.FromMinutes(10), ct)
+                .ContinueWith(
+                    _ =>
+                    {
+                        if (_buffers.TryRemove(id, out var b))
+                            Interlocked.Add(ref _bufferBytes, -b.Length);
+                    },
+                    ct
+                );
+        }
         await broadcaster.BroadcastAudioReadyAsync(
             id,
             msg.Id,

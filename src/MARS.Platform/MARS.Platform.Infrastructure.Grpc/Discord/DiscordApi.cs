@@ -54,4 +54,18 @@ internal sealed class DiscordApi(GrpcClientFactory clientFactory) : IDiscordApi
                 cancellationToken: cancellationToken
             );
     }
+
+    public async Task<bool> GetSpeechRoutingEnabledAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var state = await clientFactory
+            .CreateClient<ProtoDiscord.DiscordMessageService.DiscordMessageServiceClient>("Discord")
+            .GetSpeechRoutingStateAsync(
+                new Google.Protobuf.WellKnownTypes.Empty(),
+                cancellationToken: cancellationToken
+            );
+
+        return state.Enabled;
+    }
 }

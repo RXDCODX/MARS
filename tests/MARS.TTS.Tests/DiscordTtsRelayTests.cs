@@ -69,4 +69,40 @@ public class DiscordTtsRelayTests
 
         await _relay.RelayAsync(new byte[] { 1 }, "текст", TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task ActiveStateIsReported()
+    {
+        _discord
+            .Setup(instance => instance.GetSpeechRoutingEnabledAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        Assert.True(await _relay.IsActiveAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ActiveStateIsCachedBetweenCalls()
+    {
+        _discord
+            .Setup(instance => instance.GetSpeechRoutingEnabledAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await _relay.IsActiveAsync(TestContext.Current.CancellationToken);
+        await _relay.IsActiveAsync(TestContext.Current.CancellationToken);
+
+        _discord.Verify(
+            instance => instance.GetSpeechRoutingEnabledAsync(It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task StatusQueryFailureIsInactive()
+    {
+        _discord
+            .Setup(instance => instance.GetSpeechRoutingEnabledAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RpcException(new Status(StatusCode.Unavailable, "discord down")));
+
+        Assert.False(await _relay.IsActiveAsync(TestContext.Current.CancellationToken));
+    }
 }

@@ -11,4 +11,14 @@ public interface ITtsDiscordRelay
     /// влиять на обычное воспроизведение TTS.
     /// </summary>
     Task RelayAsync(byte[] wav, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Сообщает, может ли Discord сейчас воспроизводить речь.
+    /// </summary>
+    /// <remarks>
+    /// Используется очередью TTS как второй источник слушателей: без этого
+    /// фразы отбрасывались бы, когда открыт только голосовой канал, а браузерный
+    /// плеер закрыт.
+    /// </remarks>
+    Task<bool> IsActiveAsync(CancellationToken cancellationToken = default);
 }

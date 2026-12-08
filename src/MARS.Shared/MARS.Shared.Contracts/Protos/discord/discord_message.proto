@@ -14,6 +14,11 @@ service DiscordMessageService {
   // играть ли его: при выключенной маршрутизации запрос подтверждается, но
   // аудио отбрасывается. Возврат не ждёт окончания воспроизведения.
   rpc PlaySpeech (DiscordPlaySpeechRequest) returns (google.protobuf.Empty);
+
+  // Сообщает, может ли Discord сейчас играть речь: бот в голосовом канале и
+  // рядом целевой пользователь. TTS спрашивает это, чтобы не синтезировать
+  // звук, который никто не услышит.
+  rpc GetSpeechRoutingState (google.protobuf.Empty) returns (DiscordSpeechRoutingState);
 }
 
 message DiscordMessageSendRequest {
@@ -37,4 +42,9 @@ message DiscordPlaySpeechRequest {
   bytes wav = 1;
   // Текст фразы — только для журнала и диагностики.
   string text = 2;
+}
+
+message DiscordSpeechRoutingState {
+  // true — бот подключён к голосовому каналу и может воспроизводить речь.
+  bool enabled = 1;
 }
