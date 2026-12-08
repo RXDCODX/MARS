@@ -763,4 +763,55 @@ public class MediaGitServiceTests : IDisposable
         Assert.True(remoteFiles.Success, remoteFiles.StandardError);
         Assert.Equal("Alerts/videos/new.mp4", remoteFiles.StandardOutput.Trim());
     }
+
+    /// <summary>
+    /// Ignored-каталог (<c>_converted/</c> из .gitignore медиарепозитория) не
+    /// должен попадать в pending и не должен валить выборочную синхронизацию:
+    /// LibGit2 отдаёт его одной записью с хвостовым слэшем, а проверка
+    /// относительных путей считала пустой последний сегмент испорченным путём
+    /// и отклоняла весь батч.
+    /// </summary>
+    [Fact]
+    public async Task IgnoredCacheDirectoryDoesNotBreakSelectiveSync()
+    {
+        Arrange();
+        await PrepareWorkingRepositoryAsync();
+        await WriteFileAsync(".gitignore", "_converted/\n");
+        await WriteFileAsync("Alerts/videos/_converted/cache.mp4", "cache");
+        await WriteFileAsync("Alerts/videos/meme.mp4", "meme");
+
+        var service = new MediaGitService(EnabledOptions(), _workDir);
+        await service.EnsureInitializedAsync(CancellationToken.None);
+
+        var status = await service.GetStatusAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(status.IsRepositoryReady, status.Error);
+        Assert.DoesNotContain(
+            status.PendingPaths,
+            path => path.Contains("_converted", StringComparison.Ordinal)
+        );
+        Assert.Contains("Alerts/videos/meme.mp4", status.PendingPaths);
+
+        var result = await service.SyncAsync(
+            "sync visible media",
+            cancellationToken: TestContext.Current.CancellationToken,
+            paths: status.PendingPaths
+        );
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.Committed);
+
+        var remoteFiles = await new GitTestCommandExecutor().RunAsync(
+            _root,
+            ["--git-dir", _remote, "ls-tree", "-r", "--name-only", "master"],
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        Assert.True(remoteFiles.Success, remoteFiles.StandardError);
+        Assert.Contains(
+            "Alerts/videos/meme.mp4",
+            remoteFiles.StandardOutput,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("cache.mp4", remoteFiles.StandardOutput, StringComparison.Ordinal);
+    }
 }

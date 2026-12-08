@@ -189,6 +189,13 @@ public class MediaTranscoder(
         var tempDirectory = MediaTranscodePathPolicy.GetTranscodeTempDirectory(
             cacheDirectory ?? env.WebRootPath
         );
+
+        // Каталог .tmp создаётся здесь же: ffmpeg не создаёт родительские
+        // каталоги и на отсутствующий путь выходит с "No such file or
+        // directory" (exit 254), а File.Move из него уже не найдёт файл.
+        // Создание одного _converted выше этого не покрывает.
+        Directory.CreateDirectory(tempDirectory);
+
         var extension = Path.GetExtension(sourceFilePath);
 
         return Path.Combine(tempDirectory, hash + extension);
