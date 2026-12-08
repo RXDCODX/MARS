@@ -1,4 +1,4 @@
-# Образ для навигационных тестов клиента (Playwright + .NET SDK 10).
+# Образ для навигационных тестов клиента (Playwright + .NET SDK из global.json).
 #
 # Отдельный образ, а не шаг в ClientApp.Dockerfile: тесты гоняются в CI на
 # живом стенде, который поднимает сам раннер, и клиент к этому моменту уже
@@ -12,22 +12,33 @@
 # искать, — иначе Playwright скачает их повторно.
 FROM mcr.microsoft.com/playwright:v1.63.0-noble
 
-# SDK ставится apt'ом: в образе Playwright его нет, а тест-проект — обычный
-# .NET-проект и собирается он так же, как все остальные.
-#
-# --no-install-recommends обязателен: без него тянется половина графического
-# стека, который тестам не нужен.
-RUN apt-get update \
-    && apt-get install --no-install-recommends -y \
-        dotnet-sdk-10.0 \
-        ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-    DOTNET_NOLOGO=1
+    DOTNET_NOLOGO=1 \
+    DOTNET_ROOT=/usr/share/dotnet
 
 WORKDIR /src
+
+# SDK ставится официальным скриптом по версии из global.json. Ubuntu-пакеты
+# отстают от пиннинга (dotnet-sdk-10.0 при global.json с 11.0.100), и тогда
+# `dotnet restore` падает с sdk-not-found. Пакеты ниже закрывают зависимости
+# рантайма, которых нет в образе Playwright: ICU, OpenSSL, zlib.
+COPY global.json ./
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y \
+        ca-certificates \
+        curl \
+        libgcc-s1 \
+        libicu74 \
+        libssl3 \
+        libstdc++6 \
+        zlib1g \
+    && sdk_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' global.json | head -n1)" \
+    && curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
+    && bash /tmp/dotnet-install.sh --version "$sdk_version" --install-dir /usr/share/dotnet \
+    && ln -sf /usr/share/dotnet/dotnet /usr/bin/dotnet \
+    && rm /tmp/dotnet-install.sh \
+    && rm -rf /var/lib/apt/lists/*
 
 # Слой восстановления переиспользуется, пока не меняются .csproj и
 # Directory.Packages.props, поэтому исходники копируются после него.
@@ -35,7 +46,7 @@ WORKDIR /src
 # MARS.slnx нужен из-за global.json: без него SDK не видит настройку
 # `"test": { "runner": "Microsoft.Testing.Platform" }` и прогон пошёл бы
 # мимо xunit v3.
-COPY MARS.slnx global.json Directory.Packages.props Directory.Build.props ./
+COPY MARS.slnx Directory.Packages.props Directory.Build.props ./
 COPY tests/MARS.ClientUi.Tests/MARS.ClientUi.Tests.csproj tests/MARS.ClientUi.Tests/
 # Ссылки сквозного теста наград на контракты и платформенный messaging (см. csproj):
 # их исходники нужны восстановлению и сборке в образе.
