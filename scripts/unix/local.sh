@@ -74,7 +74,7 @@ MARS.TwitchCore:src/MARS.Twitch/MARS.Twitch.Host/MARS.Twitch.Host.csproj
 # Что делать, спрашивается только когда не задан ни --check, ни --run: скрипт
 # зовут из CI, из конвейера и из IDE, и диалог ждал бы там клавиши вечно.
 if [ "$check" = "no" ] && [ -z "$service" ] && [ "${#service_args[@]}" -eq 0 ] && mars_is_interactive; then
-    goal="$(mars_read_choice "Что сделать" "профиль" no \
+    goal="$(mars_read_choice "Что сделать" "Пересобрать профиль MARS.Local" no \
         "Пересобрать профиль MARS.Local|Обновить launchSettings для F5" \
         "Запустить сервис на хосте|Поднять инфраструктуру и запустить сервис")"
 

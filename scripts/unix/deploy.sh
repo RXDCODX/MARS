@@ -86,10 +86,21 @@ if [ -z "$tag" ] && mars_is_interactive; then
         tag_options=()
 
         for tag_line in "${tags[@]}"; do
+            # Git-тег может содержать `|`; разделитель меню разорвал бы его, и
+            # тег молча стал бы обрезанным. Такой тег в списке не показываем —
+            # он остаётся доступен явным --tag.
+            case "$tag_line" in
+                *"|"*) continue ;;
+            esac
+
             tag_options+=("$tag_line|git-тег")
         done
 
-        tag="$(mars_read_choice "Тег образов" "" yes "${tag_options[@]}")"
+        if [ "${#tag_options[@]}" -gt 0 ]; then
+            tag="$(mars_read_choice "Тег образов" "" yes "${tag_options[@]}")"
+        else
+            tag="$(mars_read_text "Тег образов (например v1.2.3)" "" "")"
+        fi
     else
         tag="$(mars_read_text "Тег образов (например v1.2.3)" "" "")"
     fi

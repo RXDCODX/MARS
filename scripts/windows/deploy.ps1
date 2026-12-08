@@ -93,12 +93,25 @@ try {
         $tags = @(& git tag --list 2>$null | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
 
         if ($tags.Count -gt 0) {
-            $tagOptions = @($tags | ForEach-Object { "$_|git-тег" })
-            $Tag = Read-MarsChoice `
-                -Prompt "Тег образов" `
-                -Option $tagOptions `
-                -AllowCustom `
-                -CustomLabel "ввести тег"
+            # Git-тег может содержать `|`; разделитель меню разорвал бы его, и
+            # тег молча стал бы обрезанным. Такой тег в списке не показываем —
+            # он остаётся доступен явным -Tag.
+            $tagOptions = @(
+                $tags |
+                    Where-Object { $_.IndexOf("|", [System.StringComparison]::Ordinal) -lt 0 } |
+                    ForEach-Object { "$_|git-тег" }
+            )
+
+            if ($tagOptions.Count -gt 0) {
+                $Tag = Read-MarsChoice `
+                    -Prompt "Тег образов" `
+                    -Option $tagOptions `
+                    -AllowCustom `
+                    -CustomLabel "ввести тег"
+            }
+            else {
+                $Tag = Read-MarsText -Prompt "Тег образов (например v1.2.3)"
+            }
         }
         else {
             $Tag = Read-MarsText -Prompt "Тег образов (например v1.2.3)"

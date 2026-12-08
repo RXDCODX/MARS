@@ -673,9 +673,11 @@ public partial class ScriptsParityTests
     /// </summary>
     /// <remarks>
     /// Вариант для генератора — <c>заголовок&lt;TAB&gt;описание</c>. Без терминала
-    /// помощник обязан вернуть значение по умолчанию (<c>B</c>) без табуляции и
-    /// текста описания: описание — подсказка меню, а не значение, которое
-    /// получит вызывающий скрипт.
+    /// помощник обязан вернуть первый вариант (<c>A</c>) без табуляции и текста
+    /// описания: описание — подсказка меню, а не значение, которое получит
+    /// вызывающий скрипт. Значения по умолчанию здесь нет намеренно: с ним
+    /// <c>noninteractive_select</c> вернул бы его, не разобрав варианты, и
+    /// разбиение по табуляции осталось бы непроверенным.
     /// </remarks>
     [Fact]
     public void Выбор_с_описаниями_неинтерактивно_пишет_только_заголовок()
@@ -710,15 +712,13 @@ public partial class ScriptsParityTests
                     "A\tописание A",
                     "--option",
                     "B\tописание B",
-                    "--default",
-                    "B",
                     "--output",
                     output,
                 ]
             );
 
             Assert.Equal(0, result.ExitCode);
-            Assert.Equal("B", File.ReadAllText(output));
+            Assert.Equal("A", File.ReadAllText(output));
         }
         finally
         {
@@ -836,40 +836,59 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>
-    /// Типовые статические варианты меню несут описание на обеих платформах.
+    /// Типовые статические варианты меню несут одинаковые описания на обеих
+    /// платформах.
     /// </summary>
     /// <remarks>
-    /// Проверка исходников, а не поведения: она ловит вариант, из которого
-    /// описание пропало при правке, и не требует запускать интерактивный диалог.
-    /// Набор намеренно небольшой — по одному характерному варианту из разных
-    /// групп скриптов: стенд, сборка, миграции, релиз, окружение и порты.
-    /// Регистр заголовков платформы различают (<c>Up</c> и <c>up</c>), поэтому
-    /// ожидаемый маркер задан для каждой платформы отдельно.
+    /// Проверка исходников, а не поведения: она ловит вариант, у которого
+    /// описание пропало или разошлось при правке, и не требует запускать
+    /// интерактивный диалог. Набор намеренно небольшой — по одному характерному
+    /// варианту из разных групп скриптов: стенд, сборка, миграции, релиз,
+    /// окружение и порты.
+    /// <para>
+    /// Заголовки платформы различают регистром (<c>Up</c> и <c>up</c>), поэтому
+    /// сравниваются не пары целиком, а множества описаний
+    /// (<c>Заголовок|Описание</c> — описание после первого <c>|</c>), с
+    /// регистрозависимым сравнением. Пропавшее, пустое или иначе
+    /// сформулированное описание делает множества разными.
+    /// </para>
     /// </remarks>
     [Theory]
-    [InlineData("stack", "\"Up|", "\"up|")]
-    [InlineData("build", "\"Restore|", "\"restore|")]
-    [InlineData("migrate", "\"Add|", "\"add|")]
-    [InlineData("release", "\"List|", "\"list|")]
-    [InlineData("env-sync", "\"Check|", "\"Check|")]
-    [InlineData("ports", ".env.production.example|", ".env.production.example|")]
-    public void Типовые_варианты_меню_несут_описание_на_обеих_платформах(
-        string name,
-        string windowsMarker,
-        string unixMarker
-    )
+    [InlineData("stack")]
+    [InlineData("build")]
+    [InlineData("migrate")]
+    [InlineData("release")]
+    [InlineData("env-sync")]
+    [InlineData("ports")]
+    public void Типовые_варианты_меню_несут_те_же_описания_на_обеих_платформах(string name)
     {
-        Assert.True(
-            Read("windows", name).Contains(windowsMarker, StringComparison.Ordinal),
-            $"{FileNameOf("windows", name)} потерял описание варианта меню ({windowsMarker})."
-                + " Меню без пояснений заставляет выбирать по одному названию."
-        );
+        var windows = MenuDescriptions("windows", name);
+        var unix = MenuDescriptions("unix", name);
 
-        Assert.True(
-            Read("unix", name).Contains(unixMarker, StringComparison.Ordinal),
-            $"{FileNameOf("unix", name)} потерял описание варианта меню ({unixMarker})."
-                + " Меню без пояснений заставляет выбирать по одному названию."
-        );
+        Assert.NotEmpty(windows);
+        Assert.Equal(windows, unix);
+    }
+
+    /// <summary>
+    /// Множество описаний литералов <c>Заголовок|Описание</c> в скрипте.
+    /// </summary>
+    /// <remarks>
+    /// Литерал варианта — строка в кавычках, где <c>|</c> окружён непробельными
+    /// символами: это и есть формат меню. Условие отсекает конвейеры bash и
+    /// соседние строки в кавычках, где <c>|</c> — разделитель команд, а не
+    /// граница описания.
+    /// </remarks>
+    private static SortedSet<string> MenuDescriptions(string platform, string name)
+    {
+        var descriptions = new SortedSet<string>(StringComparer.Ordinal);
+
+        foreach (Match match in MenuOptionLiteral().Matches(Read(platform, name)))
+        {
+            var literal = match.Groups["literal"].Value;
+            descriptions.Add(literal.Substring(literal.IndexOf('|') + 1));
+        }
+
+        return descriptions;
     }
 
     /// <summary>
@@ -1907,4 +1926,17 @@ public partial class ScriptsParityTests
     /// <summary>Вызов помощника диалога в bash-скрипте.</summary>
     [GeneratedRegex(@"mars_(?:read_choice|read_text|confirm)")]
     private static partial Regex UnixPrompt();
+
+    /// <summary>
+    /// Литерал варианта меню <c>Заголовок|Описание</c> в кавычках.
+    /// </summary>
+    /// <remarks>
+    /// <c>|</c> окружён непробельными символами: так отсекаются конвейеры bash и
+    /// соседние строки в кавычках, где <c>|</c> — разделитель команд. Кавычки
+    /// парные и не пересекаются, поэтому литерал не выходит за свою строку.
+    /// </remarks>
+    [GeneratedRegex(
+        @"(?<quote>[""'])(?<literal>[^""'\r\n]*[^""'\s]\|[^""'\s][^""'\r\n]*)\k<quote>"
+    )]
+    private static partial Regex MenuOptionLiteral();
 }
