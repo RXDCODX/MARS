@@ -70,6 +70,47 @@ public class DiscordTtsVoiceRelayServiceTests
     }
 
     /// <summary>
+    /// Присутствие Target User берётся из голосового состояния gateway, а не из
+    /// списка участников канала: устаревший список удерживал бы бота в канале.
+    /// </summary>
+    [Fact]
+    public void PresenceUsesGatewayVoiceState()
+    {
+        _gateway.Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser)).Returns(TargetChannel);
+        var service = CreateService();
+
+        Assert.True(service.IsTargetUserInTargetChannel());
+
+        _gateway
+            .Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser))
+            .Returns(TargetChannel + 1);
+        Assert.False(service.IsTargetUserInTargetChannel());
+
+        _gateway.Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser)).Returns((ulong?)null);
+        Assert.False(service.IsTargetUserInTargetChannel());
+    }
+
+    /// <summary>
+    /// Выход по Target User выключает релей и снимает hub-соединение, не
+    /// дожидаясь реконсиляции. Повторный выход безопасен.
+    /// </summary>
+    [Fact]
+    public async Task LeaveRequestDisablesRoutingAndDisconnectsHub()
+    {
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        service.SetRouting(true);
+
+        await service.LeaveVoiceChannelAsync("target-left", TestContext.Current.CancellationToken);
+        await service.LeaveVoiceChannelAsync("target-left", TestContext.Current.CancellationToken);
+
+        Assert.False(service.IsVoiceRoutingEnabled);
+        Assert.True(_hub.DisconnectCalls >= 1);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Остановка до старта не должна падать: хост может не успеть поднять сервис.
     /// </summary>
     [Fact]
