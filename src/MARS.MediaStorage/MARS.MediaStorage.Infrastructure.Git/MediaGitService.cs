@@ -182,7 +182,14 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                     var pending = new SortedSet<string>(StringComparer.Ordinal);
 
                     foreach (
-                        var entry in status.Where(entry => entry.State != FileStatus.Unaltered)
+                        var entry in status.Where(entry =>
+                            entry.State != FileStatus.Unaltered
+                            // Ignored-пути (например, _converted/ из .gitignore
+                            // медиарепозитория) не публикуются: LibGit2 отдаёт их
+                            // каталогом с хвостовым слэшем, и такой путь валил всю
+                            // синхронизацию проверкой относительных путей.
+                            && !entry.State.HasFlag(FileStatus.Ignored)
+                        )
                     )
                     {
                         AddPendingPath(pending, entry.FilePath);
@@ -578,7 +585,10 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
                 return ([], "Список путей для Git содержит пустой элемент");
             }
 
-            var normalized = path.Replace('\\', '/');
+            // Хвостовой слэш приходит от каталогов в git-статусе («dir/»).
+            // Каталог — допустимый путь для stage, а пустой последний сегмент
+            // из-за слэша ложно выглядел как испорченный путь и валил весь батч.
+            var normalized = path.Replace('\\', '/').TrimEnd('/');
             var segments = normalized.Split('/');
             var firstSegment = segments[0];
             var hasDrivePrefix =
