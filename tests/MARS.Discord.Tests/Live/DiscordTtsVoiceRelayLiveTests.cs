@@ -216,6 +216,7 @@ public class DiscordTtsVoiceRelayLiveTests
     ) =>
         new(
             gateway,
+            new FakeTtsHubClient(),
             Options.Create(configuration),
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<DiscordTtsVoiceRelayService>.Instance

@@ -64,7 +64,6 @@ public class Program
             sp.GetRequiredService<TtsHubPresence>()
         );
         builder.Services.AddSingleton<ITtsBroadcaster, TtsHubBroadcaster>();
-        builder.Services.AddSingleton<ITtsDiscordRelay, DiscordTtsRelay>();
         builder.Services.AddSingleton<ITtsQueue, TtsQueueService>();
         builder.Services.AddSingleton<ITtsSynthesizer, TtsSynthesizer>();
         builder.Services.AddSingleton<VoiceAssignmentService>();

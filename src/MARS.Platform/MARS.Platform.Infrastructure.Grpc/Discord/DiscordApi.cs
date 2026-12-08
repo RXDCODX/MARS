@@ -36,22 +36,4 @@ internal sealed class DiscordApi(GrpcClientFactory clientFactory) : IDiscordApi
             .CreateClient<ProtoDiscord.DiscordMessageService.DiscordMessageServiceClient>("Discord")
             .SendFileAsync(request, cancellationToken: cancellationToken);
     }
-
-    public async Task PlaySpeechAsync(
-        byte[] wav,
-        string text,
-        CancellationToken cancellationToken = default
-    )
-    {
-        await clientFactory
-            .CreateClient<ProtoDiscord.DiscordMessageService.DiscordMessageServiceClient>("Discord")
-            .PlaySpeechAsync(
-                new ProtoDiscord.DiscordPlaySpeechRequest
-                {
-                    Wav = Google.Protobuf.ByteString.CopyFrom(wav),
-                    Text = text ?? string.Empty,
-                },
-                cancellationToken: cancellationToken
-            );
-    }
 }
