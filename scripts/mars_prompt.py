@@ -20,10 +20,11 @@ scripts/unix/common.sh зовут этот файл, а не рисуют мен
 описание и категория рисуются приглушённо и участвуют в фильтре, но в
 результат попадает только заголовок. Обёртки платформ передают один заголовок.
 
-В неинтерактивном окружении (stdin не терминал или задан MARS_NONINTERACTIVE)
-диалог не запускается: в файл сразу пишется значение по умолчанию, в терминал
-не печатается ничего, код возврата 0. Это важно для CI и для конвейеров, где
-иначе скрипт ждал бы нажатия клавиши вечно.
+В неинтерактивном окружении (stdin или stderr не терминал, либо задан
+MARS_NONINTERACTIVE) диалог не запускается: в файл сразу пишется значение по
+умолчанию, в терминал не печатается ничего, код возврата 0. Это важно для CI и
+для конвейеров, где иначе скрипт ждал бы нажатия клавиши вечно, а также для
+перенаправленного stderr, куда ANSI-последовательности попадать не должны.
 
 Коды возврата: 0 — выбрано, 3 — отмена (Esc/Ctrl-C), 2 — ошибка аргументов.
 """
@@ -542,7 +543,6 @@ WINDOWS_KEYS = {
     "O": "end",
     "P": "down",
     "Q": "pgdn",
-    "\x0f": "shift_tab",
 }
 
 CSI_KEYS = {
@@ -552,6 +552,7 @@ CSI_KEYS = {
     "D": "left",
     "H": "home",
     "F": "end",
+    "Z": "shift_tab",
 }
 
 TILDE_KEYS = {
@@ -560,6 +561,16 @@ TILDE_KEYS = {
     "5": "pgup",
     "6": "pgdn",
 }
+
+
+def csi_key(symbol):
+    """Имя спецклавиши по завершающему символу CSI-последовательности."""
+    return CSI_KEYS.get(symbol, "")
+
+
+def tilde_key(digits):
+    """Имя спецклавиши по числу в последовательности `ESC [ <n> ~`."""
+    return TILDE_KEYS.get(digits, "")
 
 
 def normalize_char(char):
@@ -654,7 +665,7 @@ class UnixKeyReader:
             symbol = third.decode("latin-1")
 
             if symbol in CSI_KEYS:
-                return CSI_KEYS[symbol]
+                return csi_key(symbol)
 
             if third.isdigit():
                 digits = symbol
@@ -667,7 +678,7 @@ class UnixKeyReader:
 
                     digits += following.decode("latin-1")
 
-                return TILDE_KEYS.get(digits, "")
+                return tilde_key(digits)
 
         return "esc"
 
@@ -781,7 +792,7 @@ def run_select(state, title, subtitle, width, cap, reader, renderer):
         if key in ("esc", "ctrl_c"):
             return CANCEL
 
-        if key == "up":
+        if key in ("up", "shift_tab"):
             state.move(-1, cap)
         elif key == "down":
             state.move(1, cap)
@@ -917,13 +928,60 @@ def validate(arguments):
     return 0
 
 
-def is_interactive():
-    """Можно ли читать клавиши: stdin — терминал и режим не выключен явно."""
-    if os.environ.get("MARS_NONINTERACTIVE", ""):
+def disabled_by_env(value):
+    """MARS_NONINTERACTIVE выключает диалог, кроме пустого и «ложных» значений.
+
+    `0`, `false` и `no` в переменной означают «не задано»: их выставляет окружение
+    CI или шаблон конфигурации, и выключенный ими диалог молча брал бы значение по
+    умолчанию там, где пользователь ждал выбора.
+    """
+    return (value or "").strip().casefold() not in ("", "0", "false", "no")
+
+
+def windows_console(handle_id):
+    """Настоящая ли консоль за стандартным handle Windows.
+
+    `sys.stdin.isatty()` истинно и для `NUL`: перенаправленный из NUL stdin
+    считался бы терминалом, и `msvcrt.getwch()` ждал бы ввода вечно.
+    `GetConsoleMode` отличает именно консольный handle от файла или канала.
+    """
+    try:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        kernel32.GetStdHandle.restype = ctypes.c_void_p
+        kernel32.GetConsoleMode.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_uint32),
+        ]
+        handle = kernel32.GetStdHandle(handle_id)
+
+        if not handle or handle == ctypes.c_void_p(-1).value:
+            return False
+
+        mode = ctypes.c_uint32()
+
+        return bool(kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+    except (AttributeError, OSError):
         return False
 
+
+def is_interactive():
+    """Можно ли читать клавиши: терминал у stdin и stderr, режим не выключен.
+
+    stderr проверяется наравне с stdin: диалог рисуется туда, и при
+    перенаправленном stderr (лог, файл) ANSI-последовательности попали бы в
+    него. Без терминала на обоих потоках диалог не запускается — вместо него
+    сразу пишется значение по умолчанию.
+    """
+    if disabled_by_env(os.environ.get("MARS_NONINTERACTIVE", "")):
+        return False
+
+    if os.name == "nt":
+        return windows_console(-10) and windows_console(-12)
+
     try:
-        return sys.stdin.isatty()
+        return sys.stdin.isatty() and sys.stderr.isatty()
     except (AttributeError, ValueError):
         return False
 
@@ -1033,6 +1091,10 @@ def main(argv=None):
                 reader,
                 renderer,
             )
+    except KeyboardInterrupt:
+        # Ctrl-C в msvcrt приходит исключением, а не символом \x03. Это отмена,
+        # а не сбой: терминал восстанавливается в finally, трассировки нет.
+        result = CANCEL
     finally:
         renderer.cleanup()
 
@@ -1115,6 +1177,33 @@ def run_selftest():
     assert confirm_default_index("") == 0
     assert confirm_value(0) == "no"
     assert confirm_value(1) == "yes"
+
+    # Синонимы подтверждения: да — 1, нет — 0.
+    for value in ("yes", "y", "Y", "1", "true", "да", "ДА"):
+        assert confirm_default_index(value) == 1, value
+
+    for value in ("no", "n", "N", "0", "false", "нет", ""):
+        assert confirm_default_index(value) == 0, value
+
+    # MARS_NONINTERACTIVE: 0/false/no/пусто — «не задано», остальное выключает.
+    for value in ("", "   ", "0", "false", "FALSE", "No", "no"):
+        assert not disabled_by_env(value), value
+
+    for value in ("1", "true", "TRUE", "yes", "on", "anything", " 1 "):
+        assert disabled_by_env(value), value
+
+    # Токены отмены и Shift-Tab: ESC — отмена, ESC[Z — переключение/назад.
+    assert normalize_char("\x1b") == "esc"
+    assert normalize_char("\x03") == "ctrl_c"
+    assert normalize_char("\r") == "enter"
+    assert normalize_char("\t") == "tab"
+    assert csi_key("Z") == "shift_tab"
+    assert csi_key("A") == "up"
+    assert csi_key("D") == "left"
+    assert csi_key("") == ""
+    assert tilde_key("5") == "pgup"
+    assert tilde_key("99") == ""
+    assert "\x0f" not in WINDOWS_KEYS
 
     # Неинтерактивные значения.
     assert noninteractive_select(rows, "Beta") == "Beta"

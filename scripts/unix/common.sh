@@ -696,9 +696,23 @@ search_files() {
 # Проверка стоит до любого read и до запуска Python. В CI и в конвейере stdin —
 # не терминал, и диалог ждал бы нажатия клавиши вечно; MARS_NONINTERACTIVE
 # выключает его и при живом терминале, например в тестах.
+#
+# Значения 0/false/no в MARS_NONINTERACTIVE считаются «не задано»: их выставляет
+# окружение CI, и выключенный ими диалог молча брал бы значение по умолчанию.
+
+mars_noninteractive_env() {
+    case "$(printf '%s' "${MARS_NONINTERACTIVE:-}" | tr '[:upper:]' '[:lower:]')" in
+        '' | 0 | false | no)
+            return 1
+            ;;
+        *)
+            return 0
+            ;;
+    esac
+}
 
 mars_is_interactive() {
-    if [ -n "${MARS_NONINTERACTIVE:-}" ]; then
+    if mars_noninteractive_env; then
         return 1
     fi
 
@@ -768,7 +782,9 @@ mars_read_choice_numbered() {
     local default_index=0
     local suffix=""
 
-    printf '\n==> %s\n' "$title"
+    # Всё оформление идёт в stderr: stdout зарезервирован под одно выбранное
+    # значение, иначе вызывающий получил бы меню вместо ответа.
+    printf '\n==> %s\n' "$title" >&2
 
     for ((index = 0; index < count; index++)); do
         suffix=""
@@ -778,17 +794,22 @@ mars_read_choice_numbered() {
             default_index="$index"
         fi
 
-        printf '    %d. %s%s\n' "$((index + 1))" "${options[$index]}" "$suffix"
+        printf '    %d. %s%s\n' "$((index + 1))" "${options[$index]}" "$suffix" >&2
     done
 
     if [ "$allow_custom" = "yes" ]; then
-        printf '    %d. ввести своё значение\n' "$((count + 1))"
+        printf '    %d. ввести своё значение\n' "$((count + 1))" >&2
     fi
 
     while true; do
         local answer=""
-        printf 'Выбор [%d]: ' "$((default_index + 1))"
-        IFS= read -r answer || true
+        printf 'Выбор [%d]: ' "$((default_index + 1))" >&2
+
+        # Конец ввода (Ctrl-D) — отмена, а не бесконечный цикл на пустом ответе.
+        if ! IFS= read -r answer; then
+            printf 'Отменено.\n' >&2
+            return 130
+        fi
 
         if [ -z "$answer" ]; then
             printf '%s' "${options[$default_index]}"
@@ -806,8 +827,12 @@ mars_read_choice_numbered() {
 
                 if [ "$allow_custom" = "yes" ] && [ "$answer" -eq "$((count + 1))" ]; then
                     local custom=""
-                    printf 'Введите значение: '
-                    IFS= read -r custom || true
+                    printf 'Введите значение: ' >&2
+
+                    if ! IFS= read -r custom; then
+                        printf 'Отменено.\n' >&2
+                        return 130
+                    fi
 
                     if [ -n "$custom" ]; then
                         printf '%s' "$custom"
@@ -817,15 +842,17 @@ mars_read_choice_numbered() {
                 ;;
         esac
 
-        printf 'Введите номер из списка.\n'
+        printf 'Введите номер из списка.\n' >&2
     done
 }
 
 # mars_read_choice ЗАГОЛОВОК DEFAULT ALLOW_CUSTOM("yes"|"no") ВАРИАНТ...
 #
 # Печатает выбранное значение в stdout. Неинтерактивно сразу отдаёт default,
-# иначе первый вариант. На отмене (Esc/Ctrl-C) печатает «Отменено.» и
-# завершается кодом 0, чтобы прерванный выбор не выглядел падением скрипта.
+# иначе первый вариант. На отмене (Esc/Ctrl-C) пишет «Отменено.» в stderr и
+# возвращает 130: stdout остаётся пустым, а `set -e` обрывает присваивание
+# вроде `x="$(mars_read_choice …)"`, вместо того чтобы взять текст-уведомление
+# за выбранное значение.
 
 mars_read_choice() {
     local title="${1:-}"
@@ -876,8 +903,8 @@ mars_read_choice() {
 
         if [ "$status" -eq 3 ]; then
             rm -f "$output"
-            printf 'Отменено.\n'
-            exit 0
+            printf 'Отменено.\n' >&2
+            return 130
         fi
 
         if [ "$status" -eq 0 ] && [ -f "$output" ]; then
@@ -898,7 +925,8 @@ mars_read_choice() {
 #
 # Печатает введённый текст. Пустой Enter даёт default, а без default — пустую
 # строку: диалог не должен зависать на обязательном поле. На отмене —
-# «Отменено.» и код 0.
+# «Отменено.» в stderr и код 130, чтобы stdout остался пустым, а `set -e`
+# прервал присваивание.
 
 mars_read_text() {
     local title="${1:-}"
@@ -929,8 +957,8 @@ mars_read_text() {
 
         if [ "$status" -eq 3 ]; then
             rm -f "$output"
-            printf 'Отменено.\n'
-            exit 0
+            printf 'Отменено.\n' >&2
+            return 130
         fi
 
         if [ "$status" -eq 0 ] && [ -f "$output" ]; then
@@ -945,8 +973,13 @@ mars_read_text() {
     fi
 
     local answer=""
-    printf '%s: ' "$title"
-    IFS= read -r answer || true
+    printf '%s: ' "$title" >&2
+
+    # Конец ввода — отмена, а не тихое значение по умолчанию.
+    if ! IFS= read -r answer; then
+        printf 'Отменено.\n' >&2
+        return 130
+    fi
 
     if [ -z "$answer" ]; then
         printf '%s' "$default"
@@ -958,7 +991,8 @@ mars_read_text() {
 # mars_confirm ЗАГОЛОВОК DEFAULT_YES("yes"|"no") MESSAGE — подтверждение.
 #
 # 0 — да, 1 — нет. Неинтерактивно сразу отдаёт default_yes. На отмене —
-# «Отменено.» и код 0: интерфейс не должен выглядеть упавшим из-за Esc.
+# «Отменено.» в stderr и код 1: отмена вопроса — это «нет» для сценария, но
+# скрипт не обрывается на полпути и не выглядит упавшим.
 
 mars_confirm() {
     local title="${1:-}"
@@ -994,8 +1028,8 @@ mars_confirm() {
 
         if [ "$status" -eq 3 ]; then
             rm -f "$output"
-            printf 'Отменено.\n'
-            exit 0
+            printf 'Отменено.\n' >&2
+            return 1
         fi
 
         if [ "$status" -eq 0 ] && [ -f "$output" ]; then
@@ -1014,8 +1048,13 @@ mars_confirm() {
     fi
 
     local answer=""
-    printf '%s (д/н): ' "$title"
-    IFS= read -r answer || true
+    printf '%s (д/н): ' "$title" >&2
+
+    # Конец ввода — отмена вопроса, то есть «нет».
+    if ! IFS= read -r answer; then
+        printf 'Отменено.\n' >&2
+        return 1
+    fi
 
     if [ -z "$answer" ]; then
         if [ "$default_yes" = "yes" ]; then
