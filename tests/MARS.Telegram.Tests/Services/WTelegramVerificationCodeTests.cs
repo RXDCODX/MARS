@@ -1,6 +1,8 @@
+using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Infrastructure.MTProto.Services;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using WTelegramClient = WTelegram.Client;
 
@@ -104,9 +106,21 @@ public class WTelegramVerificationCodeTests
             .ReturnsAsync(NewClient());
         var service = Create(factory.Object);
 
-        await service.ReLoginAsync(Token);
+        await service.StartAsync(Token);
 
-        factory.Verify(item => item.LoginAsUserAsync(Token), Times.Once);
+        try
+        {
+            await service.ReLoginAsync(Token);
+
+            factory.Verify(
+                item => item.LoginAsUserAsync(It.IsAny<CancellationToken>()),
+                Times.AtLeastOnce
+            );
+        }
+        finally
+        {
+            await service.StopAsync(Token);
+        }
     }
 
     /// <summary>
@@ -139,5 +153,11 @@ public class WTelegramVerificationCodeTests
         );
 
     private static WTelegramClientService Create(IWTelegramClientFactory factory) =>
-        new(factory, NullLogger<WTelegramClientService>.Instance);
+        new(
+            factory,
+            NullLoggerFactory.Instance,
+            NullLogger<WTelegramClientService>.Instance,
+            Options.Create(new TelegramConnectionOptions()),
+            TimeProvider.System
+        );
 }

@@ -232,7 +232,7 @@ public class TelegramGooglePhotosServiceTests
                 {
                     destination.Write(Encoding.UTF8.GetBytes($"photo-{photo.id}-{size.size}"));
 
-                    return Task.CompletedTask;
+                    return Task.FromResult(Storage_FileType.jpeg);
                 }
             );
 

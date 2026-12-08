@@ -12,10 +12,9 @@ namespace MARS.Telegram.Tests.Services;
 /// Клиент WTelegram в автономном микросервисе.
 /// </summary>
 /// <remarks>
-/// Раньше здесь утверждалось, что авторизация не поддерживается: ключи Telegram
-/// лежали в другом микросервисе. Теперь сессия хранится в базе этого сервиса, а
-/// вход идёт через прокси, поэтому переподключиться можно без участия человека —
-/// и проверяется именно это.
+/// Вход и повторы принадлежат <c>TelegramClientConnection</c>; здесь проверяется
+/// обвязка службы: статус, приём кода, ожидание подключения и передача ошибки
+/// входа вызывающему.
 /// </remarks>
 public class WTelegramClientServiceTests
 {
@@ -32,45 +31,66 @@ public class WTelegramClientServiceTests
     }
 
     /// <summary>
-    /// Клиент без авторизации в памяти не остаётся: он всё равно ничего не умеет,
-    /// и следующий вызов обязан снова попробовать войти — иначе после неудачного
-    /// входа сервис молчал бы навсегда. Проверить обратное (что авторизованный
-    /// клиент кэшируется) можно только на живом входе: <c>User</c> у клиента
-    /// только для чтения, подделать его в тесте нельзя.
+    /// Пока Telegram не подключён, GetClientAsync не возвращает клиента: сервис
+    /// простаивает и ждёт, а остановка службы отменяет ожидание.
     /// </summary>
     [Fact]
-    public async Task Клиент_Без_Авторизации_Не_Остаётся_В_Памяти()
+    public async Task Клиент_Не_Выдаётся_Пока_Нет_Подключения()
     {
         var factory = new Mock<IWTelegramClientFactory>();
-        factory.Setup(item => item.LoginAsUserAsync(Token)).ReturnsAsync(NewClient());
-
+        factory
+            .Setup(item => item.LoginAsUserAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("прокси недоступен"));
         var service = Create(factory.Object);
 
-        await service.GetClientAsync(Token);
-        await service.GetClientAsync(Token);
+        await service.StartAsync(Token);
 
-        factory.Verify(item => item.LoginAsUserAsync(Token), Times.Exactly(2));
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            timeout.CancelAfter(TimeSpan.FromMilliseconds(200));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                service.GetClientAsync(timeout.Token)
+            );
+        }
+        finally
+        {
+            await service.StopAsync(Token);
+        }
     }
 
     /// <summary>
-    /// Переподключение закрывает текущий клиент и входит заново: иначе клиент после
-    /// потери сессии остался бы в памяти и следующая попытка упала бы на нём же.
+    /// Переавторизация делает новую попытку входа и не оставляет в статусе
+    /// авторизованного клиента: <c>User</c> у невошедшего клиента пуст.
     /// </summary>
     [Fact]
-    public async Task Переподключение_Закрывает_Клиента_И_Входит_Заново()
+    public async Task Переподключение_Входит_Заново()
     {
         var factory = new Mock<IWTelegramClientFactory>();
-        factory.Setup(item => item.LoginAsUserAsync(Token)).ReturnsAsync(NewClient());
-
+        factory
+            .Setup(item => item.LoginAsUserAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(NewClient());
         var service = Create(factory.Object);
 
-        await service.GetClientAsync(Token);
-        await service.ReLoginAsync(Token);
+        await service.StartAsync(Token);
 
-        var status = await service.GetClientStatusAsync(Token);
+        try
+        {
+            await service.ReLoginAsync(Token);
 
-        Assert.False(status.IsAuthenticated);
-        factory.Verify(item => item.LoginAsUserAsync(Token), Times.Exactly(2));
+            var status = await service.GetClientStatusAsync(Token);
+
+            Assert.False(status.IsAuthenticated);
+            factory.Verify(
+                item => item.LoginAsUserAsync(It.IsAny<CancellationToken>()),
+                Times.AtLeastOnce
+            );
+        }
+        finally
+        {
+            await service.StopAsync(Token);
+        }
     }
 
     /// <summary>
@@ -88,7 +108,8 @@ public class WTelegramClientServiceTests
 
     /// <summary>
     /// Без учётных данных приложения клиент не создаётся: подключаться нечем, и
-    /// внятная ошибка с именем ключа лучше молчаливого таймаута.
+    /// внятная ошибка с именем ключа лучше молчаливого таймаута. Ошибка уходит
+    /// вызывающему переавторизацию, а не глотается в лог.
     /// </summary>
     [Fact]
     public async Task MissingCredentialsAreReported()
@@ -98,12 +119,22 @@ public class WTelegramClientServiceTests
             new ChatTestDbContextFactory(),
             NullLogger<WTelegramClientFactory>.Instance
         );
+        var service = Create(factory);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Create(factory).GetClientAsync(Token)
-        );
+        await service.StartAsync(Token);
 
-        Assert.Contains("Telegram__ApiId", error.Message);
+        try
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.ReLoginAsync(Token)
+            );
+
+            Assert.Contains("Telegram__ApiId", error.Message);
+        }
+        finally
+        {
+            await service.StopAsync(Token);
+        }
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -125,5 +156,11 @@ public class WTelegramClientServiceTests
         );
 
     private static WTelegramClientService Create(IWTelegramClientFactory factory) =>
-        new(factory, NullLogger<WTelegramClientService>.Instance);
+        new(
+            factory,
+            NullLoggerFactory.Instance,
+            NullLogger<WTelegramClientService>.Instance,
+            Options.Create(new TelegramConnectionOptions()),
+            TimeProvider.System
+        );
 }
