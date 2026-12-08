@@ -1293,6 +1293,126 @@ public partial class ScriptsParityTests
         }
     }
 
+    /// <summary>
+    /// Отказ на втором барьере отменяет публикацию на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Проверяется следствие ответа, а не только текст вопроса. Если push
+    /// остаётся включённым после «нет», публикация продолжается вопреки ответу, и
+    /// скрипт при этом выглядит исправным. Тексты промптов стерегут отдельные
+    /// тесты, здесь закреплено то, что происходит после ответа.
+    /// </remarks>
+    [Fact]
+    public void Отказ_на_втором_барьере_отменяет_публикацию()
+    {
+        var windows = Read("windows", "release");
+        var windowsCall =
+            "if (-not (Read-MarsConfirm -Prompt $confirmPrompt -Message $confirmMessage"
+            + " -DefaultYes:$false)) {";
+        var windowsCallIndex = windows.IndexOf(windowsCall, StringComparison.Ordinal);
+
+        Assert.True(
+            windowsCallIndex >= 0,
+            $"{FileNameOf("windows", "release")} не подтверждает публикацию вторым вызовом"
+                + " Read-MarsConfirm с -DefaultYes:$false: Enter на втором барьере публикует"
+                + " необратимый результат без явного согласия."
+        );
+
+        var windowsCancelIndex = windows.IndexOf(
+            "$Push = $false",
+            windowsCallIndex,
+            StringComparison.Ordinal
+        );
+
+        Assert.True(
+            windowsCancelIndex > windowsCallIndex,
+            $"{FileNameOf("windows", "release")} не сбрасывает $Push после отказа на втором"
+                + " барьере: публикация продолжится, хотя человек ответил «нет»."
+        );
+
+        var unix = Read("unix", "release");
+        var unixCall = "if ! mars_confirm \"$confirm_title\" \"no\" \"$confirm_message\"; then";
+        var unixCallIndex = unix.IndexOf(unixCall, StringComparison.Ordinal);
+
+        Assert.True(
+            unixCallIndex >= 0,
+            $"{FileNameOf("unix", "release")} не проверяет ответ на второе подтверждение через"
+                + " if ! mars_confirm с \"no\": отказ не попадает в отрицательную ветку."
+        );
+
+        var unixCancelIndex = unix.IndexOf(
+            "push=\"no\"",
+            unixCallIndex + unixCall.Length,
+            StringComparison.Ordinal
+        );
+
+        Assert.True(
+            unixCancelIndex > unixCallIndex,
+            $"{FileNameOf("unix", "release")} не выставляет push=\"no\" после отказа на втором"
+                + " барьере: публикация продолжится, хотя человек ответил «нет»."
+        );
+    }
+
+    /// <summary>
+    /// Тексты диалога стоят в ветке своего действия на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Порядок текстов в файле сам по себе ничего не доказывает: если поменять
+    /// местами тела ветвей Tag и Images, вопрос о теге прозвучит перед сборкой
+    /// образов, а вопрос о registry — перед пушем тега. Поэтому проверяется не
+    /// только «текст тега раньше текста образов», но и то, что между условием
+    /// ветки и её else стоит именно текст тега.
+    /// </remarks>
+    [Fact]
+    public void Тексты_диалога_стоят_в_ветке_своего_действия()
+    {
+        (string Tag, string Images)[] texts =
+        [
+            ("Запушить тег в origin?", "Запушить образы в registry?"),
+            ("Подтвердить публикацию тега?", "Подтвердить публикацию в registry?"),
+        ];
+
+        foreach (var platform in Platforms)
+        {
+            var text = Read(platform, "release");
+            var file = FileNameOf(platform, "release");
+            var tagBranch =
+                platform == "windows"
+                    ? "if ($Action -eq \"Tag\") {"
+                    : "if [ \"$action\" = \"tag\" ]; then";
+            var imagesBranch = platform == "windows" ? "else {" : "else";
+            var from = 0;
+
+            foreach (var (tag, images) in texts)
+            {
+                var branchIndex = text.IndexOf(tagBranch, from, StringComparison.Ordinal);
+                var elseIndex =
+                    branchIndex < 0
+                        ? -1
+                        : text.IndexOf(imagesBranch, branchIndex, StringComparison.Ordinal);
+                var tagIndex = text.IndexOf(tag, StringComparison.Ordinal);
+                var imagesIndex = text.IndexOf(images, StringComparison.Ordinal);
+
+                Assert.True(
+                    branchIndex >= 0
+                        && elseIndex > branchIndex
+                        && tagIndex > branchIndex
+                        && tagIndex < elseIndex,
+                    $"{file} держит «{tag}» вне ветки Tag: текст переехал к образам,"
+                        + " и человек ответит на вопрос о теге перед публикацией образов."
+                );
+
+                Assert.True(
+                    imagesIndex > elseIndex,
+                    $"{file} держит «{images}» вне ветки образов: человек ответит на"
+                        + " вопрос о registry перед пушем тега."
+                );
+
+                from = elseIndex;
+            }
+        }
+    }
+
     [Fact]
     public void Скрипт_пуша_ветки_не_сливает_её()
     {
