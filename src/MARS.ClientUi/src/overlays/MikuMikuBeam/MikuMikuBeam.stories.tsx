@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { userEvent, within } from "storybook/test";
 
 import { OverlayStoryStage } from "@/overlays/__storybook__/OverlayStoryStage";
-import { waitFor, waitForVideoReady } from "@/overlays/__storybook__/waitFor";
+import {
+  waitForImageLoaded,
+  waitForVideoReady,
+} from "@/overlays/__storybook__/waitFor";
 import { FACE_ASSETS } from "@/shared/utils/faceUtils";
 
 import MikuMikuBeamComponent from "./MikuMikuBeamComponent";
@@ -70,13 +73,11 @@ export const Default: Story = {
 
     await userEvent.click(canvas.getByTestId("story-activate"));
 
-    await waitForVideoReady(canvasElement);
-
-    // Бегущие строки с аватарками появляются после TICKER_START_TIME (9.28 с).
-    expect(
-      await waitFor(() => canvasElement.querySelectorAll("img").length > 0, {
-        timeout: 14_000,
-      })
-    ).toBeTruthy();
+    await Promise.all([
+      waitForVideoReady(canvasElement),
+      // Бегущие строки с аватарками появляются после TICKER_START_TIME (9.28 с).
+      // Ждём именно загрузку: наличие <img> при 404 ничего не доказывает.
+      waitForImageLoaded(canvasElement, "img", 14_000),
+    ]);
   },
 };
