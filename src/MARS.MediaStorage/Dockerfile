@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 WORKDIR /app
 EXPOSE 8080 8081
 # Git-операции выполняются через LibGit2Sharp и не требуют установленного git CLI.
@@ -10,7 +10,7 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg
 
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 ARG VERSION=0.0.0-dev
@@ -99,7 +99,7 @@ RUN dotnet build "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Relea
 FROM build AS publish
 RUN dotnet publish "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# SDK 11: фикс dotnet watch (dotnet/sdk#54309), отсутствующий в 10.0.4xx; prod-стейджи остаются на LTS 10.0.
+# Dev-образ на SDK 11: нужен dotnet watch (фикс dotnet/sdk#54309) и curl для healthcheck; prod-стейджи тоже на .NET 11.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
 # Git-операции выполняются через LibGit2Sharp, системный git CLI не требуется.

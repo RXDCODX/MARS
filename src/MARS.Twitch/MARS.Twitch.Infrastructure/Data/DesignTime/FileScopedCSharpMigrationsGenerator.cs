@@ -46,10 +46,17 @@ internal sealed class FileScopedCSharpMigrationsGenerator : CSharpMigrationsGene
         string? modelSnapshotNamespace,
         Type contextType,
         string modelSnapshotName,
-        IModel model
+        IModel model,
+        string? latestMigrationId = null
     ) =>
         ToFileScopedNamespace(
-            base.GenerateSnapshot(modelSnapshotNamespace, contextType, modelSnapshotName, model)
+            base.GenerateSnapshot(
+                modelSnapshotNamespace,
+                contextType,
+                modelSnapshotName,
+                model,
+                latestMigrationId
+            )
         );
 
     internal static string ToFileScopedNamespace(string generatedCode)

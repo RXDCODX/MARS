@@ -77,4 +77,4 @@ RUN dotnet build tests/MARS.ClientUi.Tests/MARS.ClientUi.Tests.csproj \
 
 # Адрес стенда приходит переменной окружения, а порт внутри образа не
 # подставляется: CI запускает контейнер с --network host.
-ENTRYPOINT ["dotnet", "tests/MARS.ClientUi.Tests/bin/Release/net10.0-windows/MARS.ClientUi.Tests.dll"]
+ENTRYPOINT ["dotnet", "tests/MARS.ClientUi.Tests/bin/Release/net11.0-windows/MARS.ClientUi.Tests.dll"]
