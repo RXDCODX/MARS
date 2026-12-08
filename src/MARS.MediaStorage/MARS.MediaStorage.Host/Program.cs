@@ -100,6 +100,7 @@ public class Program
         // полей нет, работа с файлами идемпотентна через кэш. С scoped здесь
         // ValidateScopes роняет контейнер в Development.
         builder.Services.AddSingleton<IMediaInspector, FfprobeMediaInspector>();
+        builder.Services.AddSingleton<IMediaEncoder, FfmpegMediaEncoder>();
         builder.Services.AddSingleton<IMediaTranscoder, MediaTranscoder>();
 
         // Отчёт о перекодировании уходит в Telegram. Клиент регистрируется
@@ -128,6 +129,14 @@ public class Program
         // Перекодирование мемов (AD13). Живёт здесь, а не в MARS.TwitchCore:
         // таблицы MemeOrder и Alerts принадлежат хранилищу, и ffmpeg тоже его.
         builder.Services.AddSingleton<MemeMediaPreparationService>();
+
+        // Журнал конвертаций для суточного дайджеста. Singleton по той же
+        // причине, что и остальные фоновые зависимости: контекст создаётся
+        // фабрикой на вызов.
+        builder.Services.AddSingleton<
+            IMemeTranscodeDigestRepository,
+            MemeTranscodeDigestRepository
+        >();
 
         builder.Services.AddMediaArtifactDownloader();
         builder.Services.AddScoped<IMediaDownloadJobRepository, MediaDownloadJobRepository>();

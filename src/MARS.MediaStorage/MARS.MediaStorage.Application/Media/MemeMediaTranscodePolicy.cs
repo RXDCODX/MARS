@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Application.Media;
@@ -13,11 +14,29 @@ public static class MemeMediaTranscodePolicy
 {
     private const int MinimumAudioBitrateKbps = 128;
 
-    private const int MinimumVideoBitrateKbps = 128;
+    /// <summary>
+    /// Порог, ниже которого видео считается требующим перекода. Публичный,
+    /// потому что воркер проверяет им результат: если после перекода битрейт
+    /// всё ещё ниже, файл нельзя оставлять в обходе — он перекодировался бы
+    /// бесконечно.
+    /// </summary>
+    public const int MinimumVideoBitrateKbps = 128;
 
     private const string WebmExtension = ".webm";
 
     private const string Mp4Extension = ".mp4";
+
+    /// <summary>
+    /// Битрейт, который выставляется при перекодировании. Ниже порога
+    /// <see cref="MinimumVideoBitrateKbps"/> его опускать нельзя: правило
+    /// «битрейт &lt; 128 ⇒ нужен перекод» иначе не станет ложным никогда, и файл
+    /// будет перекодироваться бесконечно. Запас в 72 kbps покрывает
+    /// округление ffprobe при целочисленном делении.
+    /// </summary>
+    public const int OutputVideoBitrateKbps = 200;
+
+    /// <summary>Аудио после перекода: MP3 128 kbps, как в монолите.</summary>
+    public const int OutputAudioBitrateKbps = MinimumAudioBitrateKbps;
 
     /// <summary>
     /// Нужен ли перекод. Порог битрейта и признак переменной частоты кадров
@@ -92,38 +111,54 @@ public static class MemeMediaTranscodePolicy
     }
 
     /// <summary>
-    /// Отчёт по одному файлу — как в монолите: что за файл, куда попал, какие
-    /// кодеки были на входе.
+    /// Можно ли заменить оригинал результатом на месте.
     /// </summary>
-    public static string BuildFileReport(
-        string sourceFilePath,
-        string targetFilePath,
-        MediaType mediaType,
-        MediaProbeResult probe
-    )
+    /// <remarks>
+    /// Замена сохраняет путь файла, поэтому не требует правок в БД. Если
+    /// перекод меняет расширение (mkv/avi/mov → mp4), путь стал бы неверным:
+    /// такие файлы уходят в кэш <c>_converted</c>.
+    /// </remarks>
+    public static bool CanReplaceOriginal(string sourceFilePath, string targetFilePath)
+    {
+        return string.Equals(
+            Path.GetExtension(sourceFilePath),
+            Path.GetExtension(targetFilePath),
+            StringComparison.OrdinalIgnoreCase
+        );
+    }
+
+    /// <summary>
+    /// Отчёт по одному файлу: что за файл, что с ним сделали, какие кодеки были
+    /// на входе. Текст правдив: путь результата отличатся от исходника только
+    /// при работе через кэш.
+    /// </summary>
+    public static string BuildFileReport(TranscodeOutcome outcome)
     {
         var report = new StringBuilder();
-        var targetExtension = Path.GetExtension(sourceFilePath);
-        var detectedBitrateText = probe.BitrateKbps is > 0
-            ? $"{probe.BitrateKbps} kbps"
+        var sourceFilePath = outcome.SourceFilePath;
+        var detectedBitrateText = outcome.SourceProbe.BitrateKbps is > 0
+            ? $"{outcome.SourceProbe.BitrateKbps} kbps"
             : "unknown";
+        var bitrateChange = BuildBitrateChange(outcome);
 
         report.AppendLine($"Файл: {Path.GetFileName(sourceFilePath)}");
         report.AppendLine("Тип: видео");
         report.AppendLine($"Исходник: {sourceFilePath}");
-        report.AppendLine($"Результат: {targetFilePath}");
+        report.AppendLine($"Результат: {outcome.PlayablePath}");
         report.AppendLine(
-            $"Что сделано: оригинал заменён на файл с расширением {targetExtension} после успешной обработки"
+            outcome.ReplacedOriginal
+                ? $"Что сделано: оригинал заменён перекодированной версией ({bitrateChange})"
+                : $"Что сделано: перекодированная версия сохранена в кэш ({bitrateChange})"
         );
         report.AppendLine($"Подробности: исходная битрейт-оценка {detectedBitrateText}");
         report.AppendLine(
-            $"Кодеки источника: video={probe.VideoCodecName ?? "unknown"}, audio={probe.AudioCodecName ?? "unknown"}"
+            $"Кодеки источника: video={outcome.SourceProbe.VideoCodecName ?? "unknown"}, audio={outcome.SourceProbe.AudioCodecName ?? "unknown"}"
         );
 
-        if (mediaType == MediaType.Video)
+        if (outcome.MediaType == MediaType.Video)
         {
             report.AppendLine(
-                $"Кадры: average={FormatFrameRate(probe.AverageFrameRate)}, raw={FormatFrameRate(probe.RawFrameRate)}"
+                $"Кадры: average={FormatFrameRate(outcome.SourceProbe.AverageFrameRate)}, raw={FormatFrameRate(outcome.SourceProbe.RawFrameRate)}"
             );
         }
         else
@@ -137,24 +172,64 @@ public static class MemeMediaTranscodePolicy
     }
 
     /// <summary>
-    /// Сводка по проходу воркера: сколько файлов просмотрено и что именно
-    /// перекодировалось.
+    /// Суточный дайджест: все конвертации, накопившиеся с прошлой отправки,
+    /// плюс состояние git-синхронизации, потому что замена оригиналов меняет
+    /// tracked-файлы медиарепозитория.
     /// </summary>
-    public static string BuildBatchSummary(int totalCount, IReadOnlyList<string> fileReports)
+    public static string BuildDigest(
+        IReadOnlyList<MemeTranscodeConversion> conversions,
+        DateTimeOffset nowUtc,
+        string? gitNote = null
+    )
     {
-        var summary = new StringBuilder();
+        var converted = conversions.Where(conversion => conversion.Succeeded).ToList();
+        var failed = conversions.Where(conversion => !conversion.Succeeded).ToList();
+        var periodStart =
+            conversions.Count > 0
+                ? conversions.Min(conversion => conversion.OccurredAtUtc)
+                : nowUtc;
 
-        summary.AppendLine("Обработка файлов завершена");
-        summary.AppendLine($"Всего файлов: {totalCount}");
-        summary.AppendLine($"Требовали конвертацию: {fileReports.Count}");
-        summary.AppendLine("Полный список:");
+        var digest = new StringBuilder();
+        digest.AppendLine("Перекодирование мемов: сводка");
+        digest.AppendLine($"Период: {FormatMoment(periodStart)} — {FormatMoment(nowUtc)} UTC");
+        digest.AppendLine($"Сконвертировано: {converted.Count}");
 
-        for (var index = 0; index < fileReports.Count; index++)
+        for (var index = 0; index < converted.Count; index++)
         {
-            summary.AppendLine($"{index + 1}. {fileReports[index]}");
+            var conversion = converted[index];
+            var sizeText = conversion.OutputSizeBytes is > 0
+                ? $", {FormatSize(conversion.OutputSizeBytes.Value)}"
+                : string.Empty;
+            var action = conversion.ReplacedOriginal ? "оригинал заменён" : "сохранено в кэш";
+
+            digest.AppendLine(
+                $"{index + 1}. {conversion.FilePath} — {BuildBitrateChange(conversion)}{sizeText}, {action}"
+            );
         }
 
-        return summary.ToString().TrimEnd();
+        if (failed.Count > 0)
+        {
+            digest.AppendLine();
+            digest.AppendLine($"Не удалось сконвертировать: {failed.Count}");
+
+            for (var index = 0; index < failed.Count; index++)
+            {
+                var conversion = failed[index];
+                var error = string.IsNullOrWhiteSpace(conversion.Error)
+                    ? "неизвестная ошибка"
+                    : conversion.Error;
+
+                digest.AppendLine($"{index + 1}. {conversion.FilePath} — {error}");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(gitNote))
+        {
+            digest.AppendLine();
+            digest.AppendLine(gitNote);
+        }
+
+        return digest.ToString().TrimEnd();
     }
 
     /// <summary>
@@ -213,6 +288,42 @@ public static class MemeMediaTranscodePolicy
 
         return parts;
     }
+
+    private static string BuildBitrateChange(TranscodeOutcome outcome) =>
+        BuildBitrateChange(
+            outcome.SourceProbe.BitrateKbps,
+            outcome.OutputBitrateKbps ?? OutputVideoBitrateKbps
+        );
+
+    private static string BuildBitrateChange(MemeTranscodeConversion conversion) =>
+        BuildBitrateChange(
+            conversion.SourceBitrateKbps,
+            conversion.OutputBitrateKbps ?? OutputVideoBitrateKbps
+        );
+
+    private static string BuildBitrateChange(long? sourceBitrateKbps, long? outputBitrateKbps)
+    {
+        var sourceText = sourceBitrateKbps is > 0
+            ? sourceBitrateKbps.Value.ToString(CultureInfo.InvariantCulture)
+            : "unknown";
+        var outputText = outputBitrateKbps is > 0
+            ? outputBitrateKbps.Value.ToString(CultureInfo.InvariantCulture)
+            : "unknown";
+
+        return $"{sourceText} → {outputText} kbps";
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        var megabytes = bytes / 1024d / 1024d;
+
+        return megabytes >= 1
+            ? $"{megabytes.ToString("0.0", CultureInfo.InvariantCulture)} МБ"
+            : $"{Math.Max(1, bytes / 1024d).ToString("0", CultureInfo.InvariantCulture)} КБ";
+    }
+
+    private static string FormatMoment(DateTimeOffset moment) =>
+        moment.ToUniversalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture);
 
     private static string FormatFrameRate(double? frameRate)
     {

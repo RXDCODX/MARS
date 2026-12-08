@@ -11,13 +11,11 @@ namespace MARS.MediaStorage.Tests.Services;
 /// <summary>
 /// Перекодирование видео для Chrome.
 ///
-/// Низкий битрейт — единственная причина перекодировать, и проверяется именно
-/// она: лишнее перекодирование портит картинку и тратит время, а пропущенное
-/// видео в OBS не играет вообще.
-///
-/// Сам ffmpeg не проверяется: на машине разработчика он может стоять, а на
-/// CI-раннере — нет, и результат прыгал бы между прогонами. Все проверки идут по
-/// пути, где ffmpeg не нужен: кэш, отказ и отказоустойчивые ветки.
+/// Главное свойство — не «перекодировать», а «перестать перекодировать один и
+/// тот же файл»: результат заменяет оригинал на месте и имеет битрейт выше
+/// порога, поэтому следующий проход не считает файл проблемным. Сам ffmpeg не
+/// проверяется: на CI-раннере его может не быть, поэтому кодирование подменено
+/// <see cref="IMediaEncoder"/>.
 /// </summary>
 public class MediaTranscoderTests : IDisposable
 {
@@ -28,11 +26,8 @@ public class MediaTranscoderTests : IDisposable
     );
 
     private readonly Mock<IMediaInspector> _inspector = new();
-    private readonly MediaTranscoder _transcoder = new(
-        new StubEnvironment(""),
-        NullLogger<MediaTranscoder>.Instance,
-        Mock.Of<IMediaInspector>()
-    );
+    private readonly StubEncoder _encoder = new();
+    private readonly MediaTranscoder _transcoder;
 
     public MediaTranscoderTests()
     {
@@ -40,7 +35,8 @@ public class MediaTranscoderTests : IDisposable
         _transcoder = new MediaTranscoder(
             new StubEnvironment(_root),
             NullLogger<MediaTranscoder>.Instance,
-            _inspector.Object
+            _inspector.Object,
+            _encoder
         );
     }
 
@@ -55,15 +51,31 @@ public class MediaTranscoderTests : IDisposable
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    [InlineData(@"\u0000")]
     public async Task MissingSourceIsReturnedAsIs(string sourcePath)
     {
-        var path = sourcePath == "\u0000" ? Path.Combine(_root, "нет-такого.mp4") : sourcePath;
-
-        Assert.Equal(
-            path,
-            await _transcoder.EnsurePlayableAsync(path, TestContext.Current.CancellationToken)
+        var outcome = await _transcoder.EnsurePlayableAsync(
+            sourcePath,
+            TestContext.Current.CancellationToken
         );
+
+        Assert.Equal(sourcePath, outcome.PlayablePath);
+        Assert.False(outcome.WasTranscoded);
+        Assert.Null(outcome.Error);
+    }
+
+    [Fact]
+    public async Task MissingFileOnDiskIsReturnedAsIs()
+    {
+        var path = Path.Combine(_root, "нет-такого.mp4");
+
+        var outcome = await _transcoder.EnsurePlayableAsync(
+            path,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(path, outcome.PlayablePath);
+        Assert.False(outcome.WasTranscoded);
+        Assert.Empty(_encoder.Calls);
     }
 
     /// <summary>
@@ -77,12 +89,19 @@ public class MediaTranscoderTests : IDisposable
     {
         var source = WriteSource(fileName, bitrateKbps: 64);
 
-        var result = await _transcoder.EnsurePlayableAsync(
+        var outcome = await _transcoder.EnsurePlayableAsync(
             source,
             TestContext.Current.CancellationToken
         );
 
-        Assert.Equal(source, result);
+        Assert.Equal(source, outcome.PlayablePath);
+        Assert.False(outcome.WasTranscoded);
+
+        // ffprobe для не-видео не запускается: на проходе это сотни процессов.
+        _inspector.Verify(
+            inspector => inspector.ProbeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     /// <summary>
@@ -92,66 +111,126 @@ public class MediaTranscoderTests : IDisposable
     [Fact]
     public async Task VideoWithGoodBitrateIsReturnedAsIs()
     {
-        var source = WriteSource("good.mp4", bitrateKbps: 1000);
+        var source = WriteSource(
+            "good.mp4",
+            new MediaProbeResult(
+                BitrateKbps: 1000,
+                AverageFrameRate: 30,
+                RawFrameRate: 30,
+                VideoCodecName: "h264",
+                AudioCodecName: "mp3"
+            )
+        );
 
-        var result = await _transcoder.EnsurePlayableAsync(
+        var outcome = await _transcoder.EnsurePlayableAsync(
             source,
             TestContext.Current.CancellationToken
         );
 
-        Assert.Equal(source, result);
+        Assert.Equal(source, outcome.PlayablePath);
+        Assert.False(outcome.WasTranscoded);
+        Assert.Empty(_encoder.Calls);
     }
 
     /// <summary>
-    /// Готовый кэш отдаётся без перекодирования: он и существует ради этого,
-    /// а время перекодирования ушло бы на каждый просмотр заново.
+    /// Низкий битрейт — единственная причина перекода mp4: результат занимает
+    /// место оригинала, путь остаётся прежним, а новый битрейт выше порога.
+    /// Иначе следующий проход снова увидел бы 50 kbps и перекодировал файл
+    /// бесконечно.
     /// </summary>
     [Fact]
-    public async Task CachedConversionIsReused()
+    public async Task LowBitrateVideoIsReplacedInPlace()
     {
-        var source = WriteSource("cached.mp4", bitrateKbps: 64);
-        var cachePath = CachePathOf(source);
-        Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
-        File.WriteAllText(cachePath, "перекодировано");
-        File.SetLastWriteTimeUtc(cachePath, File.GetLastWriteTimeUtc(source));
+        var source = WriteSource("meme.mp4", bitrateKbps: 50);
+        ProbeOutput(source, bitrateKbps: 200);
 
-        var result = await _transcoder.EnsurePlayableAsync(
+        var outcome = await _transcoder.EnsurePlayableAsync(
             source,
             TestContext.Current.CancellationToken
         );
 
-        Assert.Equal(cachePath, result);
+        Assert.True(outcome.WasTranscoded);
+        Assert.True(outcome.ReplacedOriginal);
+        Assert.Equal(source, outcome.PlayablePath);
+        Assert.Equal(source, outcome.SourceFilePath);
+        Assert.Equal(
+            "перекодировано",
+            await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken)
+        );
+        Assert.Equal(200, outcome.OutputBitrateKbps);
+        Assert.Equal(new FileInfo(source).Length, outcome.OutputSizeBytes);
+        Assert.Single(_encoder.Calls);
     }
 
     /// <summary>
-    /// Устаревший кэш не отдаётся зрителю: он сделан для другой версии исходника.
-    /// Проверяется содержимое, а не путь: без ffmpeg метод вернёт исходник, а с
-    /// ffmpeg — свежий файл по тому же пути, и проверка пути зависела бы от того,
-    /// стоит ли ffmpeg на машине.
+    /// webm остаётся webm и тоже заменяется на месте: расширение не меняется,
+    /// значит путь в БД остаётся рабочим.
     /// </summary>
     [Fact]
-    public async Task OutdatedCacheIsNotReused()
+    public async Task LowBitrateWebmIsReplacedWithoutChangingExtension()
     {
-        var source = WriteSource("outdated.mp4", bitrateKbps: 64);
-        var cachePath = CachePathOf(source);
-        Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
-        File.WriteAllText(cachePath, "старый");
-        File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow.AddDays(-3));
+        var source = WriteSource("clip.webm", bitrateKbps: 90);
+        ProbeOutput(source, bitrateKbps: 200);
 
-        var result = await _transcoder.EnsurePlayableAsync(
+        var outcome = await _transcoder.EnsurePlayableAsync(
             source,
             TestContext.Current.CancellationToken
         );
 
-        Assert.NotEqual("старый", await ReadAsync(result));
+        Assert.True(outcome.ReplacedOriginal);
+        Assert.Equal(".webm", Path.GetExtension(outcome.PlayablePath));
+        Assert.Equal(source, outcome.PlayablePath);
     }
 
-    private static async Task<string> ReadAsync(string path) =>
-        File.Exists(path) ? await File.ReadAllTextAsync(path) : string.Empty;
+    /// <summary>
+    /// Неправильный кодек — тоже причина перекода, даже при нормальном битрейте:
+    /// именно эта проверка была в политике, но отсутствовала в транскодере.
+    /// </summary>
+    [Fact]
+    public async Task WrongVideoCodecIsTranscodedEvenWithHighBitrate()
+    {
+        var source = WriteSource(
+            "hevc.mp4",
+            new MediaProbeResult(BitrateKbps: 900, VideoCodecName: "hevc", AudioCodecName: "mp3")
+        );
+        ProbeOutput(source, bitrateKbps: 200);
+
+        var outcome = await _transcoder.EnsurePlayableAsync(
+            source,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(outcome.WasTranscoded);
+        Assert.True(outcome.ReplacedOriginal);
+    }
 
     /// <summary>
-    /// Неисправный ffprobe не должен ронять выдачу файла: лучше отдать исходник и
-    /// показать его как есть, чем ничего не отдать.
+    /// Ошибка кодирования не трогает оригинал: лучше показать исходник, чем
+    /// потерять файл. Вызывающий по <c>Error</c> пометит запись как проблемную.
+    /// </summary>
+    [Fact]
+    public async Task EncoderFailureLeavesSourceIntact()
+    {
+        var source = WriteSource("broken.mp4", bitrateKbps: 64);
+        _encoder.Error = "ffmpeg завершился с ошибкой";
+
+        var outcome = await _transcoder.EnsurePlayableAsync(
+            source,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(outcome.WasTranscoded);
+        Assert.False(outcome.ReplacedOriginal);
+        Assert.Equal("ffmpeg завершился с ошибкой", outcome.Error);
+        Assert.Equal(
+            "исходник",
+            await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken)
+        );
+    }
+
+    /// <summary>
+    /// Неисправный ffprobe не должен ронять выдачу файла и не должен помечать
+    /// его как неконвертируемый: решение просто не принимается.
     /// </summary>
     [Fact]
     public async Task InspectorFailureFallsBackToSource()
@@ -163,10 +242,15 @@ public class MediaTranscoderTests : IDisposable
             )
             .ThrowsAsync(new InvalidOperationException("ffprobe не найден"));
 
-        Assert.Equal(
+        var outcome = await _transcoder.EnsurePlayableAsync(
             source,
-            await _transcoder.EnsurePlayableAsync(source, TestContext.Current.CancellationToken)
+            TestContext.Current.CancellationToken
         );
+
+        Assert.Equal(source, outcome.PlayablePath);
+        Assert.False(outcome.WasTranscoded);
+        Assert.Null(outcome.Error);
+        Assert.Empty(_encoder.Calls);
     }
 
     /// <summary>
@@ -202,25 +286,34 @@ public class MediaTranscoderTests : IDisposable
         Assert.Contains("unknown", message);
     }
 
-    private string WriteSource(string fileName, long bitrateKbps)
+    private string WriteSource(string fileName, long bitrateKbps) =>
+        WriteSource(fileName, new MediaProbeResult(BitrateKbps: bitrateKbps));
+
+    private string WriteSource(string fileName, MediaProbeResult probe)
     {
         var path = Path.Combine(_root, fileName);
         File.WriteAllText(path, "исходник");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-5));
         _inspector
             .Setup(instance => instance.ProbeAsync(path, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MediaProbeResult(BitrateKbps: bitrateKbps));
+            .ReturnsAsync(probe);
 
         return path;
     }
 
-    private string CachePathOf(string source) =>
-        MediaTranscodePathPolicy.GetTranscodedCachePath(
-            source,
-            Path.Combine(
-                Path.GetDirectoryName(Path.GetFullPath(source))!,
-                MediaTranscodePathPolicy.ConvertedFolderName
+    /// <summary>
+    /// Повторное измерение уже записанного результата: transcoder читает битрейт
+    /// выхода, чтобы дайджест показывал «было → стало».
+    /// </summary>
+    private void ProbeOutput(string sourcePath, long bitrateKbps)
+    {
+        _inspector
+            .SetupSequence(instance =>
+                instance.ProbeAsync(sourcePath, It.IsAny<CancellationToken>())
             )
-        );
+            .ReturnsAsync(new MediaProbeResult(BitrateKbps: 50))
+            .ReturnsAsync(new MediaProbeResult(BitrateKbps: bitrateKbps));
+    }
 
     /// <summary>
     /// Текст сообщения приватный и вызывается только при перекодировании, которое
@@ -230,6 +323,33 @@ public class MediaTranscoderTests : IDisposable
         typeof(MediaTranscoder)
             .GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic)!
             .Invoke(null, arguments)!;
+
+    private sealed class StubEncoder : IMediaEncoder
+    {
+        public List<string> Calls { get; } = [];
+
+        public string? Error { get; set; }
+
+        public Task<string?> EncodeAsync(
+            string sourceFilePath,
+            string outputFilePath,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Calls.Add(sourceFilePath);
+
+            if (Error is not null)
+            {
+                return Task.FromResult<string?>(Error);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(outputFilePath)!);
+            File.WriteAllText(outputFilePath, "перекодировано");
+            File.SetLastWriteTimeUtc(outputFilePath, DateTime.UtcNow);
+
+            return Task.FromResult<string?>(null);
+        }
+    }
 
     private sealed class StubEnvironment(string webRoot) : IWebHostEnvironment
     {

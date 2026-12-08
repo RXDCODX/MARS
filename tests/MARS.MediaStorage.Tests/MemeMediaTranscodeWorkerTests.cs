@@ -1,3 +1,4 @@
+using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.Telegram;
 using Microsoft.AspNetCore.Hosting;
@@ -10,8 +11,13 @@ namespace MARS.MediaStorage.Tests;
 
 /// <summary>
 /// Фоновый проход по файлам мемов: раз в три часа проверяет, что всё
-/// проигрывается, и отчитывается в Telegram о перекодированном.
+/// проигрывается, и копит события перекодирования для суточного дайджеста.
 /// </summary>
+/// <remarks>
+/// Главное, что проверяется, — отсутствие повторов: проход без реальных
+/// перекодов не должен ни писать событий, ни отправлять сообщений, а дайджест
+/// уходит не чаще раза в сутки.
+/// </remarks>
 public class MemeMediaTranscodeWorkerTests : IDisposable
 {
     private static readonly MediaProbeResult Playable = new(
@@ -22,10 +28,9 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         AudioCodecName: "mp3"
     );
 
-    private static readonly MediaProbeResult NotPlayable = Playable with
-    {
-        VideoCodecName = "hevc",
-    };
+    private static readonly MediaProbeResult LowBitrate = Playable with { BitrateKbps = 50 };
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
 
     private readonly string _webRoot = Directory.CreateTempSubdirectory("mars-memes-").FullName;
 
@@ -49,30 +54,33 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         };
     }
 
-    private MemeMediaPreparationService Preparation(
-        Func<string, MediaProbeResult> probe,
-        Func<string, string> playable
-    )
+    private MemeMediaPreparationService Preparation(Func<string, TranscodeOutcome> transcode)
     {
         var environment = new Mock<IWebHostEnvironment>();
         environment.SetupGet(webHost => webHost.WebRootPath).Returns(_webRoot);
 
         return new MemeMediaPreparationService(
             environment.Object,
-            new StubInspector(probe),
-            new StubTranscoder(playable),
+            new StubTranscoder(transcode),
             NullLogger<MemeMediaPreparationService>.Instance
         );
     }
 
-    private (MemeMediaTranscodeWorker Worker, List<string> Sent) Build(
+    private (
+        MemeMediaTranscodeWorker Worker,
+        List<string> Sent,
+        InMemoryDigestRepository Digest
+    ) Build(
         IReadOnlyList<MemeOrder> orders,
-        Func<string, MediaProbeResult> probe,
-        Func<string, string> playable,
-        long[]? admins = null
+        Func<string, TranscodeOutcome> transcode,
+        Mock<IRandomMemeService>? memes = null,
+        long[]? admins = null,
+        IMediaGitService? gitService = null,
+        TimeProvider? timeProvider = null,
+        InMemoryDigestRepository? digest = null
     )
     {
-        var memes = new Mock<IRandomMemeService>();
+        memes ??= new Mock<IRandomMemeService>();
         memes
             .Setup(x => x.GetAllMemeOrdersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(orders);
@@ -86,16 +94,35 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             .Callback<long, string, CancellationToken>((_, text, _) => sent.Add(text))
             .Returns(Task.CompletedTask);
 
+        digest ??= new InMemoryDigestRepository();
+
         var worker = new MemeMediaTranscodeWorker(
             memes.Object,
-            Preparation(probe, playable),
+            Preparation(transcode),
+            digest,
             messenger.Object,
             Options.Create(new TelegramConfig { AdminIds = admins ?? [123] }),
-            NullLogger<MemeMediaTranscodeWorker>.Instance
+            NullLogger<MemeMediaTranscodeWorker>.Instance,
+            gitService,
+            null,
+            timeProvider ?? new FakeTimeProvider(Now)
         );
 
-        return (worker, sent);
+        return (worker, sent, digest);
     }
+
+    private static TranscodeOutcome Converted(string sourcePath) =>
+        TranscodeOutcome.Converted(
+            sourcePath,
+            sourcePath,
+            LowBitrate,
+            replacedOriginal: true,
+            outputBitrateKbps: 200,
+            outputSizeBytes: 1024
+        );
+
+    private static TranscodeOutcome Unchanged(string sourcePath) =>
+        TranscodeOutcome.Unchanged(sourcePath, MediaType.Video, Playable);
 
     /// <summary>
     /// Файл, помеченный как неконвертируемый, — уже известный битый файл:
@@ -104,82 +131,200 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
     [Fact]
     public async Task RunPassAsync_SkipsFilesMarkedAsNotConvertable()
     {
-        var (worker, sent) = Build(
-            [Order("a.mp4", notConvertable: true)],
-            _ => NotPlayable,
-            Converted
-        );
+        var (worker, sent, digest) = Build([Order("a.mp4", notConvertable: true)], Converted);
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
+        Assert.Empty(digest.Items);
         Assert.Empty(sent);
     }
 
     /// <summary>
-    /// Отчёт уходит только когда что-то реально перекодировали: пустой отчёт
-    /// каждые три часа только шумит.
+    /// Проход без реальных перекодов не пишет записи и не отправляет сообщений.
     /// </summary>
     [Fact]
-    public async Task RunPassAsync_SendsNothing_WhenNothingWasTranscoded()
+    public async Task RunPassAsync_RecordsNothing_WhenNothingWasTranscoded()
     {
-        var (worker, sent) = Build([Order("a.mp4")], _ => Playable, Converted);
+        var (worker, sent, digest) = Build([Order("a.mp4")], Unchanged);
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
+        Assert.Empty(digest.Items);
         Assert.Empty(sent);
     }
 
+    /// <summary>
+    /// Один перекод — одна запись и одно сообщение всем администраторам.
+    /// </summary>
     [Fact]
     public async Task RunPassAsync_ReportsTranscodedFilesToEveryAdmin()
     {
         var order = Order("a.mp4");
-        var (worker, sent) = Build([order], _ => NotPlayable, Converted, [111, 222]);
+        var (worker, sent, digest) = Build([order], Converted, admins: [111, 222]);
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        var conversion = Assert.Single(digest.Items);
+        Assert.True(conversion.Succeeded);
+        Assert.True(conversion.ReplacedOriginal);
+        Assert.Equal(MemeTranscodeOrigin.Worker, conversion.Origin);
 
         Assert.Equal(2, sent.Count);
-        Assert.All(sent, message => Assert.Contains("Обработка файлов завершена", message));
-        Assert.All(
-            sent,
-            message => Assert.Contains($"Файл: {Path.GetFileName(order.FilePath)}", message)
-        );
+        Assert.All(sent, message => Assert.Contains("Перекодирование мемов: сводка", message));
+        Assert.All(sent, message => Assert.Contains(Path.GetFileName(order.FilePath), message));
+        Assert.All(sent, message => Assert.Contains("Сконвертировано: 1", message));
     }
 
     /// <summary>
-    /// Сводка считает все просмотренные записи, а не только перекодированные:
-    /// иначе «Всего файлов» совпадало бы с числом проблем.
+    /// Повторный проход в тот же день не шлёт второй дайджест: записи остаются
+    /// недоставленными и попадут в следующее сообщение.
     /// </summary>
     [Fact]
-    public async Task RunPassAsync_CountsEveryInspectedFileInTheSummary()
+    public async Task RunPassAsync_DoesNotSendSecondDigestWithinADay()
     {
-        var orders = new[] { Order("a.mp4"), Order("b.mp4") };
-        var (worker, sent) = Build(
-            orders,
-            path => Path.GetFileName(path) == "a.mp4" ? NotPlayable : Playable,
-            Converted
+        var started = Now;
+        var time = new FakeTimeProvider(started);
+
+        var first = Build([Order("a.mp4")], Converted, timeProvider: time);
+        await first.Worker.RunPassAsync(TestContext.Current.CancellationToken);
+        Assert.Single(first.Sent);
+
+        time.Advance(TimeSpan.FromHours(3));
+        var second = Build([Order("b.mp4")], Converted, timeProvider: time, digest: first.Digest);
+        await second.Worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(second.Sent);
+        Assert.Equal(2, first.Digest.Items.Count);
+        Assert.Single(first.Digest.Items, conversion => conversion.DeliveredAtUtc is null);
+    }
+
+    [Fact]
+    public async Task RunPassAsync_SendsDigest_AfterADayPassed()
+    {
+        var time = new FakeTimeProvider(Now);
+        var digest = new InMemoryDigestRepository { LastDeliveredAt = Now.AddHours(-25) };
+        digest.Items.Add(
+            new MemeTranscodeConversion
+            {
+                FilePath = "Alerts/random_meme/a.mp4",
+                Succeeded = true,
+                OccurredAtUtc = Now.AddHours(-2),
+            }
+        );
+
+        var (worker, sent, _) = Build([], Unchanged, timeProvider: time, digest: digest);
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(sent);
+        Assert.Contains("Alerts/random_meme/a.mp4", sent[0]);
+    }
+
+    /// <summary>
+    /// Сбой конвертации помечает файл, чтобы битый файл не перекодировался на
+    /// каждом проходе, и попадает в дайджест как ошибка.
+    /// </summary>
+    [Fact]
+    public async Task RunPassAsync_FlagsFileAndReportsFailure()
+    {
+        var order = Order("broken.mp4");
+        var memes = new Mock<IRandomMemeService>();
+
+        var (worker, sent, digest) = Build(
+            [order],
+            _ => TranscodeOutcome.Failed(order.FilePath, LowBitrate, "ffmpeg завершился с ошибкой"),
+            memes
         );
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
-        var summary = Assert.Single(sent);
-        Assert.Contains("Всего файлов: 2", summary);
-        Assert.Contains("Требовали конвертацию: 1", summary);
+        memes.Verify(
+            service =>
+                service.SetFileNotConvertableAsync(order.Id, true, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+
+        var conversion = Assert.Single(digest.Items);
+        Assert.False(conversion.Succeeded);
+        Assert.Contains("Не удалось сконвертировать: 1", Assert.Single(sent));
     }
 
     /// <summary>
-    /// Без адресатов проход всё равно идёт: перекодирование полезно и без
-    /// отчёта, а падать из-за отсутствия Telegram нельзя.
+    /// Остаточная петля: если даже после перекода битрейт ниже порога, файл
+    /// помечается, чтобы каждый проход не запускал ffmpeg заново.
     /// </summary>
     [Fact]
-    public async Task RunPassAsync_KeepsWorking_WithoutAdmins()
+    public async Task RunPassAsync_FlagsFile_WhenTranscodedResultStaysBelowThreshold()
     {
-        var orders = new[] { Order("a.mp4") };
-        var (worker, sent) = Build(orders, _ => NotPlayable, Converted, []);
+        var order = Order("a.mp4");
+        var memes = new Mock<IRandomMemeService>();
+
+        var (worker, sent, digest) = Build(
+            [order],
+            path =>
+                TranscodeOutcome.Converted(
+                    path,
+                    path,
+                    LowBitrate,
+                    replacedOriginal: true,
+                    outputBitrateKbps: 120,
+                    outputSizeBytes: 500
+                ),
+            memes
+        );
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        memes.Verify(
+            service =>
+                service.SetFileNotConvertableAsync(order.Id, true, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+
+        var conversion = Assert.Single(digest.Items);
+        Assert.False(conversion.Succeeded);
+        Assert.Contains("остался 120 kbps", Assert.Single(sent));
+    }
+
+    /// <summary>
+    /// Каталог в списке мемов (раньше это был <c>Alerts/random_meme/.git</c>) —
+    /// не файл: ни записи, ни жалобы в журнале.
+    /// </summary>
+    [Fact]
+    public async Task RunPassAsync_IgnoresDirectories()
+    {
+        var directory = Path.Combine(_webRoot, ".git");
+        Directory.CreateDirectory(directory);
+
+        var order = new MemeOrder
+        {
+            Id = Guid.CreateVersion7(),
+            FilePath = directory,
+            Order = 1,
+        };
+
+        var (worker, sent, digest) = Build([order], Converted);
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(digest.Items);
+        Assert.Empty(sent);
+    }
+
+    /// <summary>
+    /// Без адресатов проход всё равно идёт, записи не теряются и не помечаются
+    /// доставленными.
+    /// </summary>
+    [Fact]
+    public async Task RunPassAsync_KeepsRecords_WithoutAdmins()
+    {
+        var (worker, sent, digest) = Build([Order("a.mp4")], Converted, admins: []);
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(sent);
-        Assert.Single(orders);
+        Assert.Single(digest.Items);
+        Assert.Null(Assert.Single(digest.Items).DeliveredAtUtc);
     }
 
     /// <summary>
@@ -201,12 +346,17 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             )
             .ThrowsAsync(new InvalidOperationException("Telegram недоступен"));
 
+        var digest = new InMemoryDigestRepository();
         var worker = new MemeMediaTranscodeWorker(
             memes.Object,
-            Preparation(_ => NotPlayable, Converted),
+            Preparation(Converted),
+            digest,
             messenger.Object,
             Options.Create(new TelegramConfig { AdminIds = [123] }),
-            NullLogger<MemeMediaTranscodeWorker>.Instance
+            NullLogger<MemeMediaTranscodeWorker>.Instance,
+            null,
+            null,
+            new FakeTimeProvider(Now)
         );
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
@@ -215,29 +365,125 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             x => x.SendAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Once
         );
+        Assert.Null(Assert.Single(digest.Items).DeliveredAtUtc);
     }
 
     /// <summary>
-    /// Список файлов на диске — единственное, ради чего нужен настоящий
-    /// файловый воркер: остальное подменяется.
+    /// Доставленные записи старше срока хранения удаляются, недоставленные
+    /// остаются.
     /// </summary>
-    private static string Converted(string sourceFullPath) =>
-        Path.Combine(Path.GetDirectoryName(sourceFullPath)!, "converted.mp4");
-
-    private sealed class StubInspector(Func<string, MediaProbeResult> probe) : IMediaInspector
+    [Fact]
+    public async Task RunPassAsync_CleansUpDeliveredRecordsOlderThanRetention()
     {
-        public Task<MediaProbeResult> ProbeAsync(
-            string filePath,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(probe(filePath));
+        var digest = new InMemoryDigestRepository();
+        digest.Items.Add(
+            new MemeTranscodeConversion
+            {
+                FilePath = "old.mp4",
+                Succeeded = true,
+                OccurredAtUtc = Now.AddDays(-40),
+                DeliveredAtUtc = Now.AddDays(-40),
+            }
+        );
+        digest.Items.Add(
+            new MemeTranscodeConversion
+            {
+                FilePath = "pending.mp4",
+                Succeeded = true,
+                OccurredAtUtc = Now.AddDays(-40),
+            }
+        );
+        digest.LastDeliveredAt = Now.AddHours(-1);
+
+        var (worker, _, _) = Build([], Unchanged, digest: digest);
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(digest.Items);
+        Assert.Equal("pending.mp4", digest.Items[0].FilePath);
     }
 
-    private sealed class StubTranscoder(Func<string, string> playable) : IMediaTranscoder
+    /// <summary>
+    /// Подвал дайджеста говорит, удалось ли отправить изменённые файлы в git:
+    /// замена оригиналов меняет tracked-файлы медиарепозитория.
+    /// </summary>
+    [Fact]
+    public async Task RunPassAsync_MentionsPendingGitPush()
     {
-        public Task<string> EnsurePlayableAsync(
+        var git = new Mock<IMediaGitService>();
+        git.Setup(service => service.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitStatusResult(true, [], "master", null));
+        git.SetupGet(service => service.HasPendingPush).Returns(true);
+
+        var (worker, sent, _) = Build([Order("a.mp4")], Converted, gitService: git.Object);
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("push в очереди", Assert.Single(sent));
+    }
+
+    private sealed class StubTranscoder(Func<string, TranscodeOutcome> transcode) : IMediaTranscoder
+    {
+        public Task<TranscodeOutcome> EnsurePlayableAsync(
             string sourceFullPath,
             CancellationToken cancellationToken = default
-        ) => Task.FromResult(playable(sourceFullPath));
+        ) => Task.FromResult(transcode(sourceFullPath));
+    }
+
+    private sealed class InMemoryDigestRepository : IMemeTranscodeDigestRepository
+    {
+        public List<MemeTranscodeConversion> Items { get; } = [];
+
+        public DateTimeOffset? LastDeliveredAt { get; set; }
+
+        public Task AddAsync(
+            MemeTranscodeConversion conversion,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Items.Add(conversion);
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<MemeTranscodeConversion>> GetUndeliveredAsync(
+            CancellationToken cancellationToken = default
+        ) =>
+            Task.FromResult<IReadOnlyList<MemeTranscodeConversion>>(
+                Items.Where(conversion => conversion.DeliveredAtUtc is null).ToList()
+            );
+
+        public Task<DateTimeOffset?> GetLastDeliveredAtAsync(
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(LastDeliveredAt);
+
+        public Task MarkDeliveredAsync(
+            IReadOnlyList<Guid> ids,
+            DateTimeOffset deliveredAtUtc,
+            CancellationToken cancellationToken = default
+        )
+        {
+            foreach (var conversion in Items.Where(item => ids.Contains(item.Id)))
+            {
+                conversion.DeliveredAtUtc = deliveredAtUtc;
+            }
+
+            LastDeliveredAt = deliveredAtUtc;
+
+            return Task.CompletedTask;
+        }
+
+        public Task<int> DeleteDeliveredBeforeAsync(
+            DateTimeOffset cutoffUtc,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var removed = Items.RemoveAll(conversion =>
+                conversion.DeliveredAtUtc is not null && conversion.DeliveredAtUtc < cutoffUtc
+            );
+
+            return Task.FromResult(removed);
+        }
     }
 
     /// <summary>
@@ -247,7 +493,7 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
     [Fact]
     public async Task ExecuteAsync_RunsOnce_AndStopsOnCancellation()
     {
-        var (worker, sent) = Build([], _ => new MediaProbeResult(), path => path);
+        var (worker, sent, _) = Build([], Unchanged);
 
         var execute = typeof(MemeMediaTranscodeWorker).GetMethod(
             "ExecuteAsync",
@@ -282,10 +528,12 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
 
         var worker = new MemeMediaTranscodeWorker(
             memes.Object,
-            Preparation(_ => Playable, Converted),
+            Preparation(Unchanged),
+            new InMemoryDigestRepository(),
             new Mock<ITelegramAdminMessenger>().Object,
             Options.Create(new TelegramConfig { AdminIds = [] }),
             NullLogger<MemeMediaTranscodeWorker>.Instance,
+            null,
             lifetime.Object,
             TimeProvider.System
         );
@@ -333,10 +581,12 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
 
         var worker = new MemeMediaTranscodeWorker(
             memes.Object,
-            Preparation(_ => Playable, Converted),
+            Preparation(Unchanged),
+            new InMemoryDigestRepository(),
             new Mock<ITelegramAdminMessenger>().Object,
             Options.Create(new TelegramConfig { AdminIds = [] }),
             NullLogger<MemeMediaTranscodeWorker>.Instance,
+            null,
             lifetime.Object,
             TimeProvider.System
         );

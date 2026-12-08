@@ -32,6 +32,18 @@ public interface IRandomMemeService
         MemeOrder memeOrder,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Помечает файл как неконвертируемый (или снимает пометку). Отдельный
+    /// метод, потому что <see cref="UpdateMemeOrderAsync"/> это поле не
+    /// переносит, чтобы правка очереди в UI его не сбрасывала.
+    /// </summary>
+    Task<bool> SetFileNotConvertableAsync(
+        Guid id,
+        bool isFileNotConvertable,
+        CancellationToken cancellationToken = default
+    );
+
     Task<bool> DeleteMemeOrderAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<MemeOrder?> GetRandomMemeAsync(

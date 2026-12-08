@@ -16,6 +16,9 @@ public class MediaStorageDbContext : DbContext
 
     public DbSet<MediaDownloadJob> MediaDownloadJobs => Set<MediaDownloadJob>();
 
+    public DbSet<MemeTranscodeConversion> MemeTranscodeConversions =>
+        Set<MemeTranscodeConversion>();
+
     public MediaStorageDbContext(DbContextOptions<MediaStorageDbContext> options)
         : base(options) { }
 
@@ -174,6 +177,21 @@ public class MediaStorageDbContext : DbContext
             entity.Property(e => e.ArtifactKind).HasConversion<int>();
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<MemeTranscodeConversion>(entity =>
+        {
+            entity.ToTable("MemeTranscodeConversions");
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.FilePath).IsRequired();
+            entity.Property(e => e.Origin).HasConversion<int>();
+
+            // Дайджест выбирает недоставленные и последнюю доставку, чистка —
+            // всё, что доставлено раньше порога.
+            entity.HasIndex(e => e.DeliveredAtUtc);
+            entity.HasIndex(e => e.OccurredAtUtc);
         });
     }
 

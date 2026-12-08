@@ -76,6 +76,26 @@ public class MediaTranscodePathPolicyTests
         Assert.False(result);
     }
 
+    /// <summary>
+    /// Бинд-маунт Docker Desktop теряет доли секунды при установке времени кэша:
+    /// исходник остаётся с 16.857, кэш получает 16.000. Без допуска такой кэш
+    /// считался устаревшим, и файл перекодировался на каждом проходе.
+    /// </summary>
+    [Fact]
+    public void ShouldReuseCache_ToleratesSecondPrecisionLoss()
+    {
+        var sourceWriteUtc = new DateTime(2026, 1, 1, 0, 0, 16, 857, DateTimeKind.Utc);
+        var cacheWriteUtc = new DateTime(2026, 1, 1, 0, 0, 16, DateTimeKind.Utc);
+
+        var result = MediaTranscodePathPolicy.ShouldReuseCache(
+            cacheExists: true,
+            cacheWriteUtc,
+            sourceWriteUtc
+        );
+
+        Assert.True(result);
+    }
+
     [Fact]
     public void ShouldReuseCache_WhenCacheMissing_ReturnsFalse()
     {

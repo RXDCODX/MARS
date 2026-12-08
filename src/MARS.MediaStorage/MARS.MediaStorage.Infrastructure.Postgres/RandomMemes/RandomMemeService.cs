@@ -274,6 +274,47 @@ public class RandomMemeService(
         return result;
     }
 
+    public async Task<bool> SetFileNotConvertableAsync(
+        Guid id,
+        bool isFileNotConvertable,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (id == Guid.Empty)
+        {
+            return false;
+        }
+
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        var entity = await context.RandomMemeOrder.FirstOrDefaultAsync(
+            x => x.Id == id,
+            cancellationToken
+        );
+
+        if (entity is null)
+        {
+            return false;
+        }
+
+        if (entity.IsFileNotConvertable == isFileNotConvertable)
+        {
+            return true;
+        }
+
+        entity.IsFileNotConvertable = isFileNotConvertable;
+        await context.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation(
+            "MemeOrder {Id} ({FilePath}) isFileNotConvertable={Value}",
+            id,
+            entity.FilePath,
+            isFileNotConvertable
+        );
+
+        return true;
+    }
+
     public async Task<bool> DeleteMemeOrderAsync(
         Guid id,
         CancellationToken cancellationToken = default
