@@ -246,8 +246,9 @@ def command_check(root, environment):
 
     Код возврата относится к выбранной среде (или к обеим для `all`): 0 — файл
     в порядке, 1 — файл отсутствует, ключ потерян, есть дубликат или нет
-    шаблона. Расхождение двух шаблонов печатается всегда, но на код одной среды
-    не влияет и даёт 1 только для `all`.
+    шаблона. Расхождение двух шаблонов печатается и влияет на код только в
+    агрегирующем вызове `--env all`: обёртки для одной среды опрашивают её
+    отдельно, и второй отчёт о шаблонах напечатался бы дважды.
     """
     status = 0
 
@@ -299,10 +300,12 @@ def command_check(root, environment):
                 print("    в порядке (ключей %d)" % len(template_values))
 
     # Расхождение шаблонов — глобальная проблема обеих сред, а не приговор
-    # конкретному файлу. Печатаем его всегда, но код `check --env <одна среда>`
-    # обязан отражать только её файл: иначе обёртка предложила бы «пересобрать»
-    # исправный target из-за чужого шаблона.
-    if template_parity(root) != 0 and environment == "all":
+    # конкретному файлу. Код `check --env <одна среда>` обязан отражать только
+    # её файл: иначе обёртка предложила бы «пересобрать» исправный target из-за
+    # чужого шаблона. Печатается оно только здесь, в агрегирующем вызове:
+    # интерактивная обёртка опрашивает среды по одной, и отчёт о шаблонах иначе
+    # дублировался бы.
+    if environment == "all" and template_parity(root) != 0:
         status = 1
 
     return status
@@ -447,12 +450,16 @@ def run_selftest():
     import io
 
     def invoke(argv):
-        buffer = io.StringIO()
+        stdout_buffer = io.StringIO()
+        stderr_buffer = io.StringIO()
 
-        with contextlib.redirect_stdout(buffer):
+        # stderr перехватывается вместе с stdout: отказ `sync` без --force —
+        # штатный сценарий самопроверки, и его текст не должен протекать в
+        # настоящий stderr, как и секреты, если они туда попадут.
+        with contextlib.redirect_stdout(stdout_buffer), contextlib.redirect_stderr(stderr_buffer):
             code = main(argv)
 
-        return code, buffer.getvalue()
+        return code, stdout_buffer.getvalue() + stderr_buffer.getvalue()
 
     # --- Основной сценарий: LF, значения, дубликаты, лишние ключи ---------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-") as root:
@@ -499,8 +506,11 @@ def run_selftest():
         expect(snapshot(root) == before, "check изменил файлы — он обязан только читать")
 
         before = snapshot(root)
-        code, _output = invoke(["sync", "--root", root, "--env", "dev"])
+        code, output = invoke(["sync", "--root", root, "--env", "dev"])
         expect(code == 2, "sync без --force должен вернуть 2")
+        expect("--force" in output, "отказ sync без --force не попал в перехваченный вывод")
+        expect("secret" not in output, "sync напечатал значение")
+        expect("extra-value" not in output, "sync напечатал значение")
         expect(snapshot(root) == before, "sync без --force изменил файлы")
 
         code, output = invoke(["sync", "--root", root, "--env", "dev", "--force"])
@@ -668,13 +678,21 @@ def run_selftest():
 
         code, output = invoke(["check", "--root", root, "--env", "dev"])
         expect(code == 0, "расхождение шаблонов не должно ломать check одной среды")
-        expect("B" in output, "расхождение шаблонов не напечатано")
+        expect(
+            "шаблоны:" not in output,
+            "check одной среды не должен печатать расхождение шаблонов",
+        )
         expect("dev-secret" not in output, "check напечатал значение")
 
         code, output = invoke(["check", "--root", root, "--env", "all"])
         expect(code == 1, "расхождение шаблонов должно давать код 1 для all")
         expect("B" in output, "не показан ключ, которого нет в боевом шаблоне")
         expect("C" in output, "не показан ключ, которого нет в dev-шаблоне")
+        expect("prod-secret" not in output, "check напечатал значение")
+        expect(
+            output.count("шаблоны:") == 1,
+            "расхождение шаблонов напечатано не один раз",
+        )
 
 
 # --- Точка входа -----------------------------------------------------------

@@ -119,28 +119,36 @@ try {
     }
 
     if ($Action -eq "Check") {
-        # Сначала отчёт по всем выбранным средам, затем — при интерактивном
-        # запуске — предложения. Код Python-check теперь пофайловый: 0 значит
-        # «этот файл в порядке», а не «шаблоны сошлись».
-        $itemStatus = @{}
-
-        foreach ($item in $selected) {
-            $itemExit = Invoke-MarsTool `
+        # Неинтерактивно шаблоны сверяет ОДИН агрегирующий вызов: код
+        # `--env all` включает и расхождение шаблонов, поэтому суммарный сигнал,
+        # обещанный README, действительно существует. Пофайловый цикл оставлен
+        # только интерактивному пути: он ведёт диалоги, а итоговый код всё равно
+        # берётся из одного агрегирующего вызова после них.
+        if (-not (Test-MarsInteractive)) {
+            $exitCode = Invoke-MarsTool `
                 -FilePath $python `
-                -Arguments @($generator, "check", "--root", ".", "--env", $item)
-            $itemStatus[$item] = $itemExit
-
-            if ($itemExit -ne 0) {
-                $exitCode = 1
-            }
+                -Arguments @($generator, "check", "--root", ".", "--env", $Env)
         }
+        else {
+            # Сначала отчёт по всем выбранным средам, затем — предложения.
+            # Отчёт по одной среде нужен только чтобы решить, что спрашивать:
+            # сам он не включает расхождение шаблонов и на итог не влияет.
+            $itemStatus = @{}
 
-        if (Test-MarsInteractive) {
+            foreach ($item in $selected) {
+                $itemExit = Invoke-MarsTool `
+                    -FilePath $python `
+                    -Arguments @($generator, "check", "--root", ".", "--env", $item)
+                $itemStatus[$item] = $itemExit
+            }
+
             if (-not $templatesPresent) {
                 Write-Failure "Шаблон отсутствует: создание и пересборка отменены, файлы не тронуты."
                 $exitCode = 1
             }
             else {
+                $syncFailed = $false
+
                 foreach ($item in $selected) {
                     if ($itemStatus[$item] -eq 0) {
                         continue
@@ -178,8 +186,21 @@ try {
                     }
 
                     if ($syncExit -ne 0) {
-                        $exitCode = 1
+                        $syncFailed = $true
                     }
+                }
+
+                if ($syncFailed) {
+                    $exitCode = 1
+                }
+                else {
+                    # Успешная пересборка снимает прежний «сломанный» статус:
+                    # код берётся из повторного агрегирующего вызова, а не из
+                    # отчёта до исправления. Отказ пользователя оставляет
+                    # расхождение, и повторная проверка честно вернёт 1.
+                    $exitCode = Invoke-MarsTool `
+                        -FilePath $python `
+                        -Arguments @($generator, "check", "--root", ".", "--env", $Env)
                 }
             }
         }
@@ -192,33 +213,55 @@ try {
             $exitCode = 1
         }
         else {
-            foreach ($item in $selected) {
-                $file = $environmentFile[$item].Target
-                $targetPath = Join-Path $script:MarsRoot $file
-                $applyForce = [bool]$Force
+            # Preflight перезаписи до первой записи: для `all` создание
+            # отсутствующего dev не должно начаться, если существующий prod
+            # всё равно требует подтверждения. Иначе `-Env all` оставлял бы
+            # частичный результат.
+            $applyForce = [bool]$Force
+            $existingTargets = @(
+                $selected | Where-Object {
+                    Test-Path -LiteralPath (Join-Path $script:MarsRoot $environmentFile[$_].Target)
+                }
+            )
+            $confirmed = $true
 
-                if ((Test-Path -LiteralPath $targetPath) -and -not $applyForce) {
-                    if (-not (Test-MarsInteractive)) {
-                        throw (
-                            "Файл $file уже существует. Передайте -Force, чтобы пересобрать его" +
-                            " с сохранением значений: без этого env-sync не трогает секреты" +
-                            " в CI и в конвейере."
-                        )
-                    }
+            if ($existingTargets.Count -gt 0 -and -not $applyForce) {
+                if (-not (Test-MarsInteractive)) {
+                    $names = ($existingTargets | ForEach-Object { $environmentFile[$_].Target }) -join ", "
+                    throw (
+                        "Файлы окружения уже существуют: $names. Передайте -Force, чтобы" +
+                        " пересобрать их с сохранением значений: без этого env-sync не" +
+                        " трогает секреты в CI и в конвейере."
+                    )
+                }
+
+                foreach ($item in $existingTargets) {
+                    $file = $environmentFile[$item].Target
 
                     $overwrite = Read-MarsConfirm `
-                        -Prompt "Пересобрать $file?" `
+                        -Prompt "Пересобрать ${file}?" `
                         -Message "Будет сделан .bak; значения сохранятся, комментарии и порядок строк возьмутся из шаблона." `
                         -DefaultYes:$false
 
                     if (-not $overwrite) {
-                        continue
+                        $confirmed = $false
                     }
-
-                    $applyForce = $true
                 }
 
-                $arguments = @($generator, "sync", "--root", ".", "--env", $item)
+                if (-not $confirmed) {
+                    Write-Failure "Пересборка отменена: файлы не тронуты."
+                    $exitCode = 1
+                }
+                else {
+                    $applyForce = $true
+                }
+            }
+
+            if ($confirmed) {
+                # Один вызов генератора на весь набор: он сам атомарно
+                # проверяет все среды до записи, а обёртка больше не создаёт
+                # файлы по одному.
+                $arguments = @($generator, "sync", "--root", ".", "--env", $Env)
 
                 if ($applyForce) {
                     $arguments += "--force"
