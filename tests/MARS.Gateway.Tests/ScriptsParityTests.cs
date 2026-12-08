@@ -43,7 +43,12 @@ namespace MARS.Gateway.Tests;
 /// </item>
 /// <item>
 /// merge и безусловный push не выполняются: скрипт не имеет права сливать ветку
-/// или публиковать образы без явного указания.
+/// или публиковать образы без явного указания;
+/// </item>
+/// <item>
+/// диалог предлагается только в терминале: в CI и в конвейере stdin — не
+/// терминал, и ожидание клавиши выглядело бы как зависший скрипт. Общий помощник
+/// и его неинтерактивный режим обязаны быть на обеих платформах.
 /// </item>
 /// </list>
 /// <para>
@@ -309,6 +314,215 @@ public partial class ScriptsParityTests
             Assert.False(
                 Read(platform, name).Contains(machinePath, StringComparison.OrdinalIgnoreCase),
                 $"{platform}/{FileNameOf(platform, name)} содержит путь машины: {machinePath}."
+                    + " Скрипт с таким путём работает только у автора."
+            );
+        }
+    }
+
+    /// <summary>
+    /// Скрипты, которые спрашивают пользователя, когда он за терминалом: у
+    /// каждого есть пара на обеих платформах.
+    /// </summary>
+    /// <remarks>
+    /// Список не выводится из каталога намеренно: новый скрипт попадает сюда
+    /// вместе с диалогом, а не становится «интерактивным» случайно. Тест ниже
+    /// проверяет именно эту пару — платформу без помощника видно сразу.
+    /// </remarks>
+    private static readonly string[] InteractiveScripts =
+    [
+        "build",
+        "test",
+        "coverage",
+        "migrate",
+        "stack",
+        "deploy",
+        "network-attach",
+        "ports",
+        "release",
+        "pr",
+        "clean",
+        "sweep",
+        "frontend",
+        "format",
+        "generate-contracts",
+        "local",
+        "verify",
+        "env-sync",
+    ];
+
+    /// <summary>
+    /// Диалог рисует один <c>scripts/mars_prompt.py</c>, а обёртки платформ лишь
+    /// зовут его и умеют выключить.
+    /// </summary>
+    /// <remarks>
+    /// Две реализации меню разошлись бы молча, как разошлись бы две копии
+    /// фильтров покрытия. Поэтому проверяется и общий помощник, и то, что
+    /// <c>common.ps1</c>/<c>common.sh</c> зовут именно его: файл без вызова
+    /// оставил бы на платформе самодельный <c>Read-Host</c>.
+    /// </remarks>
+    [Fact]
+    public void Помощник_интерактивного_ввода_есть_на_обеих_платформах()
+    {
+        var prompt = Path.Combine(RepositoryRoot, "scripts", "mars_prompt.py");
+
+        Assert.True(
+            File.Exists(prompt),
+            "scripts/mars_prompt.py отсутствует: общей реализации диалога нет,"
+                + " и каждая платформа рисует меню сама."
+        );
+
+        foreach (
+            var name in new[]
+            {
+                "Test-MarsInteractive",
+                "Read-MarsChoice",
+                "Read-MarsText",
+                "Read-MarsConfirm",
+                "MARS_NONINTERACTIVE",
+            }
+        )
+        {
+            Assert.True(
+                Read("windows", "common").Contains(name, StringComparison.Ordinal),
+                $"scripts/windows/common.ps1 не объявляет {name}: интерактивный режим"
+                    + " на Windows выключается или работает иначе, чем на Unix."
+            );
+        }
+
+        foreach (
+            var name in new[]
+            {
+                "mars_is_interactive",
+                "mars_read_choice",
+                "mars_read_text",
+                "mars_confirm",
+                "MARS_NONINTERACTIVE",
+            }
+        )
+        {
+            Assert.True(
+                Read("unix", "common").Contains(name, StringComparison.Ordinal),
+                $"scripts/unix/common.sh не объявляет {name}: интерактивный режим"
+                    + " на Unix выключается или работает иначе, чем на Windows."
+            );
+        }
+
+        foreach (var platform in Platforms)
+        {
+            Assert.Contains("mars_prompt.py", Read(platform, "common"), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Каждый интерактивный скрипт спрашивает через общего помощника и умеет не
+    /// спрашивать.
+    /// </summary>
+    /// <remarks>
+    /// Проверяется пара «умение вести диалог + хотя бы один вопрос»: скрипт с
+    /// <c>Test-MarsInteractive</c>, но без вызова помощника ничего не спрашивает,
+    /// а скрипт с вызовом, но без проверки, ждал бы клавиши в CI.
+    /// </remarks>
+    [Fact]
+    public void Каждый_интерактивный_скрипт_стережёт_диалог_на_обеих_платформах()
+    {
+        foreach (var name in InteractiveScripts)
+        {
+            var windows = Read("windows", name);
+            var unixText = Read("unix", name);
+
+            Assert.True(
+                windows.Contains("Test-MarsInteractive", StringComparison.Ordinal)
+                    && WindowsPrompt().IsMatch(windows),
+                $"{FileNameOf("windows", name)} не стережёт диалог помощником:"
+                    + " в CI он будет ждать нажатия клавиши вечно."
+            );
+
+            Assert.True(
+                unixText.Contains("mars_is_interactive", StringComparison.Ordinal)
+                    && UnixPrompt().IsMatch(unixText),
+                $"{FileNameOf("unix", name)} не стережёт диалог помощником:"
+                    + " в CI он будет ждать нажатия клавиши вечно."
+            );
+        }
+    }
+
+    /// <summary>
+    /// <c>env-sync</c> есть на обеих платформах и делегирует разбор одному
+    /// Python-файлу.
+    /// </summary>
+    /// <remarks>
+    /// Обёртки не разбирают файл окружения сами: значения и комментарии — это
+    /// секреты и порядок строк, и две независимые реализации разошлись бы молча.
+    /// <c>.bak</c> и <c>--force</c> — часть контракта: пересборка существующего
+    /// файла без резервной копии или без явного согласия опасна.
+    /// </remarks>
+    [Fact]
+    public void Env_sync_есть_на_обеих_платформах_и_делегирует_общему_помощнику()
+    {
+        foreach (var platform in Platforms)
+        {
+            Assert.True(
+                Read(platform, "env-sync").Contains("env_sync.py", StringComparison.Ordinal),
+                $"{FileNameOf(platform, "env-sync")} не зовёт scripts/env_sync.py:"
+                    + " разбор файла окружения живёт в двух местах и разойдётся молча."
+            );
+        }
+
+        var generator = Path.Combine(RepositoryRoot, "scripts", "env_sync.py");
+
+        Assert.True(File.Exists(generator), "scripts/env_sync.py отсутствует.");
+
+        var text = File.ReadAllText(generator);
+
+        foreach (var name in new[] { "check", "sync", "--force", ".bak" })
+        {
+            Assert.True(
+                text.Contains(name, StringComparison.Ordinal),
+                $"scripts/env_sync.py не поддерживает {name}: сверка, пересборка с"
+                    + " резервной копией или явное согласие пропали из контракта."
+            );
+        }
+    }
+
+    /// <summary>Действия и среды <c>env-sync</c> совпадают на обеих платформах.</summary>
+    [Fact]
+    public void Env_sync_предлагает_те_же_действия_и_среды_на_обеих_платформах()
+    {
+        var windows = Read("windows", "env-sync");
+        var unix = Read("unix", "env-sync");
+
+        Assert.Contains("\"Check\", \"Sync\"", windows, StringComparison.Ordinal);
+        Assert.Contains("\"dev\", \"prod\", \"all\"", windows, StringComparison.Ordinal);
+        Assert.Contains("'Check' 'Sync'", unix, StringComparison.Ordinal);
+        Assert.Contains("'dev' 'prod' 'all'", unix, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Общий помощник диалога и <c>env-sync</c> не содержат путей машины.
+    /// </summary>
+    /// <remarks>
+    /// Эти файлы лежат в <c>scripts/</c>, а не в <c>scripts/windows</c> и
+    /// <c>scripts/unix</c>, поэтому общая проверка отсутствия путей машины их не
+    /// видит. Путь, зашитый на машину автора, ломает и меню, и пересборку
+    /// окружения у всех остальных.
+    /// </remarks>
+    [Theory]
+    [InlineData("D:\\")]
+    [InlineData("C:\\Users")]
+    [InlineData("/home/")]
+    [InlineData("/Users/")]
+    [InlineData("/mnt/c/")]
+    public void Общий_помощник_и_env_sync_не_содержат_путей_машины(string machinePath)
+    {
+        foreach (var name in new[] { "mars_prompt.py", "env_sync.py" })
+        {
+            var path = Path.Combine(RepositoryRoot, "scripts", name);
+
+            Assert.True(File.Exists(path), $"scripts/{name} отсутствует.");
+
+            Assert.False(
+                File.ReadAllText(path).Contains(machinePath, StringComparison.OrdinalIgnoreCase),
+                $"scripts/{name} содержит путь машины: {machinePath}."
                     + " Скрипт с таким путём работает только у автора."
             );
         }
@@ -1107,4 +1321,12 @@ public partial class ScriptsParityTests
     /// <summary>Значения фильтров coverlet в каноническом скрипте покрытия.</summary>
     [GeneratedRegex(@"coverlet(?:Include|Exclude|ExcludeByFile)\s*=\s*'(?<value>[^']+)'")]
     private static partial Regex CoverletFilter();
+
+    /// <summary>Вызов помощника диалога в PowerShell-скрипте.</summary>
+    [GeneratedRegex(@"Read-Mars(?:Choice|Text|Confirm)")]
+    private static partial Regex WindowsPrompt();
+
+    /// <summary>Вызов помощника диалога в bash-скрипте.</summary>
+    [GeneratedRegex(@"mars_(?:read_choice|read_text|confirm)")]
+    private static partial Regex UnixPrompt();
 }
