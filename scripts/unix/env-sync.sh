@@ -131,12 +131,26 @@ env_template() {
 }
 
 if [ "$action" = "check" ]; then
+    # Неинтерактивно шаблоны сверяет ОДИН агрегирующий вызов: код `--env all`
+    # включает и расхождение шаблонов, поэтому суммарный сигнал, обещанный
+    # README, действительно существует. Пофайловый цикл оставлен только
+    # интерактивному пути: он ведёт диалоги, а итоговый код всё равно берётся
+    # из одного агрегирующего вызова после них.
+    if ! mars_is_interactive; then
+        if "$python" scripts/env_sync.py check --root . --env "$environment"; then
+            exit 0
+        else
+            exit $?
+        fi
+    fi
+
     status=0
     dev_status=0
     prod_status=0
 
-    # Сначала отчёт по всем средам. Код Python-check пофайловый: 0 значит «этот
-    # файл в порядке», а не «шаблоны сошлись».
+    # Сначала отчёт по всем средам: он нужен только чтобы решить, что
+    # спрашивать. Отчёт по одной среде не включает расхождение шаблонов и на
+    # итог не влияет.
     for item in $environments; do
         item_status=0
 
@@ -144,7 +158,6 @@ if [ "$action" = "check" ]; then
         # разбора остальных сред.
         if ! "$python" scripts/env_sync.py check --root . --env "$item"; then
             item_status=1
-            status=1
         fi
 
         case "$item" in
@@ -163,40 +176,54 @@ if [ "$action" = "check" ]; then
         fi
     done
 
-    if mars_is_interactive; then
-        if [ "$templates_present" = "no" ]; then
-            note "Шаблон отсутствует: создание и пересборка отменены, файлы не тронуты."
+    if [ "$templates_present" = "no" ]; then
+        note "Шаблон отсутствует: создание и пересборка отменены, файлы не тронуты."
+        status=1
+    else
+        sync_failed="no"
+
+        for item in $environments; do
+            case "$item" in
+                dev) item_status="$dev_status" ;;
+                *) item_status="$prod_status" ;;
+            esac
+
+            if [ "$item_status" -eq 0 ]; then
+                continue
+            fi
+
+            file="$(env_file "$item")"
+
+            if [ -f "$file" ]; then
+                if mars_confirm \
+                    "Пересоздать $file с сохранением значений?" \
+                    "no" \
+                    "Будет сделан .bak; значения сохранятся."; then
+                    if ! "$python" scripts/env_sync.py sync --root . --env "$item" --force; then
+                        sync_failed="yes"
+                    fi
+                fi
+            else
+                if mars_confirm "Создать $file из шаблона?" "yes" ""; then
+                    if ! "$python" scripts/env_sync.py sync --root . --env "$item"; then
+                        sync_failed="yes"
+                    fi
+                fi
+            fi
+        done
+
+        if [ "$sync_failed" = "yes" ]; then
             status=1
         else
-            for item in $environments; do
-                case "$item" in
-                    dev) item_status="$dev_status" ;;
-                    *) item_status="$prod_status" ;;
-                esac
-
-                if [ "$item_status" -eq 0 ]; then
-                    continue
-                fi
-
-                file="$(env_file "$item")"
-
-                if [ -f "$file" ]; then
-                    if mars_confirm \
-                        "Пересоздать $file с сохранением значений?" \
-                        "no" \
-                        "Будет сделан .bak; значения сохранятся."; then
-                        if ! "$python" scripts/env_sync.py sync --root . --env "$item" --force; then
-                            status=1
-                        fi
-                    fi
-                else
-                    if mars_confirm "Создать $file из шаблона?" "yes" ""; then
-                        if ! "$python" scripts/env_sync.py sync --root . --env "$item"; then
-                            status=1
-                        fi
-                    fi
-                fi
-            done
+            # Успешная пересборка снимает прежний «сломанный» статус: код
+            # берётся из повторного агрегирующего вызова, а не из отчёта до
+            # исправления. Отказ пользователя оставляет расхождение, и
+            # повторная проверка честно вернёт 1.
+            if "$python" scripts/env_sync.py check --root . --env "$environment"; then
+                status=0
+            else
+                status=1
+            fi
         fi
     fi
 
@@ -217,31 +244,52 @@ if [ "$templates_present" = "no" ]; then
     fail "Шаблон отсутствует: окружение $environment не будет изменено."
 fi
 
-for item in $environments; do
-    file="$(env_file "$item")"
-    force_flag=""
+# Preflight перезаписи до первой записи: для all создание отсутствующего dev не
+# должно начаться, если существующий prod всё равно требует подтверждения.
+# Иначе `--env all` оставлял бы частичный результат.
+existing=""
 
-    if [ -f "$file" ] && [ "$force" = "no" ]; then
-        if ! mars_is_interactive; then
-            fail "Файл $file уже существует. Передайте --force, чтобы пересобрать его с сохранением значений: без этого env-sync не трогает секреты в CI и в конвейере."
-        fi
+for item in $environments; do
+    if [ -f "$(env_file "$item")" ]; then
+        existing="$existing $item"
+    fi
+done
+
+force_flag=""
+
+if [ -n "$existing" ] && [ "$force" = "no" ]; then
+    if ! mars_is_interactive; then
+        names=""
+
+        for item in $existing; do
+            names="$names $(env_file "$item")"
+        done
+
+        fail "Файлы окружения уже существуют:$names. Передайте --force, чтобы пересобрать их с сохранением значений: без этого env-sync не трогает секреты в CI и в конвейере."
+    fi
+
+    for item in $existing; do
+        file="$(env_file "$item")"
 
         if ! mars_confirm \
             "Пересобрать $file?" \
             "no" \
             "Будет сделан .bak; значения сохранятся, комментарии и порядок строк возьмутся из шаблона."; then
-            continue
+            note "Пересборка отменена: файлы не тронуты."
+            exit 1
         fi
+    done
 
-        force_flag="--force"
-    elif [ "$force" = "yes" ]; then
-        force_flag="--force"
-    fi
+    force_flag="--force"
+elif [ "$force" = "yes" ]; then
+    force_flag="--force"
+fi
 
-    # force_flag намеренно без кавычек: пустая строка должна исчезнуть из
-    # аргументов, а не стать пустым аргументом.
-    # shellcheck disable=SC2086
-    if ! "$python" scripts/env_sync.py sync --root . --env "$item" $force_flag; then
-        fail "env-sync sync завершился с ошибкой."
-    fi
-done
+# Один вызов генератора на весь набор: он сам атомарно проверяет все среды до
+# записи, а обёртка больше не создаёт файлы по одному.
+# force_flag намеренно без кавычек: пустая строка должна исчезнуть из
+# аргументов, а не стать пустым аргументом.
+# shellcheck disable=SC2086
+if ! "$python" scripts/env_sync.py sync --root . --env "$environment" $force_flag; then
+    fail "env-sync sync завершился с ошибкой."
+fi
