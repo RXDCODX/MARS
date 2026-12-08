@@ -12,6 +12,9 @@
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Транзитивные зависимости тоже пинятся: иначе Roslyn из JasperFx.RuntimeCompiler
+         тянет старую версию мимо явного PackageVersion. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup Label="Бенчмарки">
     <!-- BenchmarkDotNet: измерение производительности вне CI. Не тестовый проект,
@@ -48,7 +51,7 @@
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.0" />
     <!-- Npgsql без провайдера EF: фикстура тестов создаёт и удаляет базы сырым
          SQL (CREATE/DROP DATABASE), а через провайдер это не сделать. -->
-    <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <PackageVersion Include="Npgsql" Version="11.0.0" />
     <!-- Playwright для навигационных тестов клиента (MARS.ClientUi.Tests).
       Версия обязана совпадать с образом браузеров
       mcr.microsoft.com/playwright:v1.63.0: расхождение проявилось бы падением
@@ -56,15 +59,29 @@
       неприменим — он под xunit v2, проект на xunit.v3, и вместе они не
       запускаются. -->
     <PackageVersion Include="Microsoft.Playwright" Version="1.63.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup Label="EF Core">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <!-- Явный Relational нужен тестовым проектам: он приводит все EF-пакеты
          к одной версии, иначе сборка падает с MSB3277. -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.10" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+  </ItemGroup>
+  <ItemGroup Label="Roslyn">
+    <!-- EF Core Design 11 требует Roslyn 5.9.0, а JasperFx.RuntimeCompiler
+         (транзитивно из WolverineFx) пинит 5.0.0. Держим одну версию Roslyn на
+         весь граф: иначе сборка падает с NU1608. Все пакеты Roslyn меняются
+         вместе — они делят одни и те же сборки. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Common" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Scripting" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Scripting.Common" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.Common" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.9.0" />
   </ItemGroup>
   <ItemGroup Label="Логирование и трассировка">
     <PackageVersion Include="Serilog" Version="4.4.0" />
@@ -94,7 +111,7 @@
     <PackageVersion Include="RabbitMQ.Client" Version="7.2.2" />
     <PackageVersion Include="WolverineFx.RabbitMQ" Version="6.61.0" />
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.61.0" />
-    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
     <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
   </ItemGroup>
@@ -180,10 +197,10 @@
     <PackageVersion Include="YoutubeExplode" Version="6.5.3" />
     <PackageVersion Include="SoundCloudExplode" Version="1.6.7" />
     <PackageVersion Include="SevenTV-lib" Version="1.2.5" />
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="11.0.0" />
     <!-- Клиент хаба TTS: Discord слушает TtsAudioReady/TtsStopped через тот же
          хаб, что и браузерный плеер. Версия синхронна с Protocols.MessagePack. -->
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.31.1" />
     <PackageVersion Include="ShikimoriSharp" Version="1.3.4" />
     <!-- Разбор CRON-выражений расписания автопостинга (BooruValidationHelper). -->

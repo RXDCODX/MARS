@@ -3,7 +3,7 @@
     <IntermediateOutputPath>$(IntermediateOutputPath.Replace('\\', '/'))</IntermediateOutputPath>
   </PropertyGroup>
 
-  <!-- EF Core 10 generates block-scoped namespaces. Include the same design-time
+  <!-- EF Core generates block-scoped namespaces. Include the same design-time
        services in every project that references EFCore.Design, including test
        helpers, so migrations, metadata and snapshots use file-scoped namespaces. -->
   <ItemGroup Condition="'@(PackageReference->WithMetadataValue('Identity', 'Microsoft.EntityFrameworkCore.Design'))' != ''">
