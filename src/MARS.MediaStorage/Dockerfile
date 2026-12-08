@@ -4,9 +4,10 @@ EXPOSE 8080 8081
 # Git-операции выполняются через LibGit2Sharp и не требуют установленного git CLI.
 # ffmpeg обязателен для FfprobeMediaInspector и MediaTranscoder: оба зовут
 # ffprobe/ffmpeg как внешние процессы, и без пакета в образе оба падали бы с
-# «процесс не найден».
+# «процесс не найден». `|| true` здесь больше нет: молча собранный образ без
+# ffmpeg ломает перекодирование всех мемов, и это выясняется только в бою.
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg || true
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg
 
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -102,6 +103,10 @@ RUN dotnet publish "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Rel
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 # Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
 # Git-операции выполняются через LibGit2Sharp, системный git CLI не требуется.
+# ffmpeg ставится отдельно: стадия dev не наследует base, поэтому установка в
+# base до неё не доезжает, и локальное перекодирование падало бы на всех файлах.
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg
 
 WORKDIR /src
 
