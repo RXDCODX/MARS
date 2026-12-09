@@ -48,6 +48,12 @@ public class DiscordTtsVoiceRelayService(
     /// </summary>
     private const int PlaybackTailMilliseconds = 300;
 
+    /// <summary>Причина teardown: целевой пользователь ушёл из канала.</summary>
+    private const string TargetLeftTeardownReason = "target-left";
+
+    /// <summary>Причина teardown: бота вывели из канала на стороне Discord.</summary>
+    private const string BotLeftTeardownReason = "bot-left";
+
     private static readonly TimeSpan RoutingRefreshInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan HubConnectTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan HubStateTimeout = TimeSpan.FromSeconds(5);
@@ -60,6 +66,8 @@ public class DiscordTtsVoiceRelayService(
     private readonly SemaphoreSlim _stateLock = new(1, 1);
     private readonly Lock _queueLock = new();
     private readonly Lock _playbackCancellationLock = new();
+    private readonly Lock _enableCancellationLock = new();
+    private readonly Lock _backgroundWorkLock = new();
     private readonly Channel<PlaybackItem> _queue = Channel.CreateUnbounded<PlaybackItem>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false }
     );
@@ -69,13 +77,22 @@ public class DiscordTtsVoiceRelayService(
     private Task? _monitorTask;
     private Task? _playbackTask;
     private CancellationTokenSource? _playbackCancellation;
-    private ulong? _connectedGuildId;
+    private CancellationTokenSource? _enableCancellation;
+    private Task _backgroundWork = Task.CompletedTask;
+
+    /// <summary>
+    /// Гильдия, в которой бот входит или уже вошёл в голосовой канал.
+    /// Выставляется до входа, чтобы отмена посередине (например, уход
+    /// пользователя) всё равно знала, откуда выводить бота.
+    /// </summary>
+    private ulong? _voiceGuildId;
+
     private volatile bool _isVoiceRoutingEnabled;
     private volatile bool _isHubMuted;
 
     public bool IsVoiceRoutingEnabled => _isVoiceRoutingEnabled;
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public Task StartAsync(CancellationToken cancellationToken)
     {
         if (
             _configuration.TtsRelayTargetUserId == 0
@@ -99,11 +116,20 @@ public class DiscordTtsVoiceRelayService(
         );
         _monitorTask = MonitorRoutingStateAsync(_monitorCancellation.Token);
 
-        await RefreshRoutingStateAsync(cancellationToken);
+        // Первичная реконсиляция идёт в фоне: она может занять до ~40 секунд
+        // (узел, вход в канал, хаб), а готовность хоста не должна её ждать.
+        // Монитор всё равно повторит попытку, если эта сорвётся.
+        QueueBackgroundWork(RefreshRoutingStateAsync);
+
+        return Task.CompletedTask;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        // Отменяем незавершённый вход до захвата блокировки: иначе остановка
+        // стояла бы за ConnectAsync узла и 20-секундным ожиданием сессии.
+        CancelPendingEnable();
+
         await _lifetime.CancelAsync();
         _queue.Writer.TryComplete();
 
@@ -188,25 +214,30 @@ public class DiscordTtsVoiceRelayService(
     internal async Task RefreshRoutingStateAsync(CancellationToken cancellationToken = default)
     {
         await _stateLock.WaitAsync(cancellationToken);
+        CancellationTokenSource? enableCancellation = null;
         try
         {
-            if (IsTargetUserInTargetChannel())
+            // Проверка идёт уже под блокировкой: пока ждали, пользователь мог
+            // уйти или вернуться, поэтому решение принимается по свежему
+            // голосовому состоянию, а не по тому, что было до ожидания.
+            if (!IsTargetUserInTargetChannel())
             {
-                await EnableRoutingAsync(cancellationToken);
+                if (IsVoiceRoutingEnabled || _voiceGuildId is not null || _ttsHubClient.IsConnected)
+                {
+                    await TeardownAsync("target-absent", CancellationToken.None);
+                }
+
+                return;
             }
-            else if (
-                IsVoiceRoutingEnabled
-                || _connectedGuildId is not null
-                || _ttsHubClient.IsConnected
-            )
-            {
-                await TeardownAsync("target-absent", CancellationToken.None);
-            }
+
+            enableCancellation = BeginEnable(cancellationToken);
+            await EnableRoutingAsync(enableCancellation.Token);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (OperationCanceledException)
         {
-            // Подключение отменено выходом из канала: это штатный сценарий.
+            // Вход отменён выходом из канала или остановкой: это штатный
+            // сценарий, а частично поднятое состояние снимет следующий teardown.
         }
         catch (Exception ex)
         {
@@ -215,6 +246,11 @@ public class DiscordTtsVoiceRelayService(
         }
         finally
         {
+            if (enableCancellation is not null)
+            {
+                EndEnable(enableCancellation);
+            }
+
             _stateLock.Release();
         }
     }
@@ -224,9 +260,24 @@ public class DiscordTtsVoiceRelayService(
         CancellationToken cancellationToken = default
     )
     {
+        // Отменяем незавершённый вход до ожидания блокировки: иначе выход
+        // стоял бы за ConnectAsync узла и 20-секундным ожиданием сессии, а бот
+        // успел бы войти уже после ухода пользователя.
+        CancelPendingEnable();
+
         await _stateLock.WaitAsync(cancellationToken);
         try
         {
+            // Пока ждали блокировку, пользователь мог вернуться в канал:
+            // тогда выход уже не нужен и сорвал бы только что поднятую сессию.
+            if (
+                string.Equals(reason, TargetLeftTeardownReason, StringComparison.Ordinal)
+                && IsTargetUserInTargetChannel()
+            )
+            {
+                return;
+            }
+
             await TeardownAsync(reason, CancellationToken.None);
         }
         finally
@@ -235,9 +286,55 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
+    /// <summary>
+    /// Регистрирует CTS незавершённого входа, чтобы <see cref="LeaveVoiceChannelAsync"/>
+    /// и <see cref="StopAsync"/> могли отменить его до захвата <see cref="_stateLock"/>.
+    /// </summary>
+    private CancellationTokenSource BeginEnable(CancellationToken cancellationToken)
+    {
+        var enableCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            _lifetime.Token,
+            cancellationToken
+        );
+
+        lock (_enableCancellationLock)
+        {
+            _enableCancellation = enableCancellation;
+        }
+
+        return enableCancellation;
+    }
+
+    private void EndEnable(CancellationTokenSource enableCancellation)
+    {
+        lock (_enableCancellationLock)
+        {
+            if (ReferenceEquals(_enableCancellation, enableCancellation))
+            {
+                _enableCancellation = null;
+            }
+        }
+
+        enableCancellation.Dispose();
+    }
+
+    private void CancelPendingEnable()
+    {
+        lock (_enableCancellationLock)
+        {
+            try
+            {
+                _enableCancellation?.Cancel();
+            }
+            catch (ObjectDisposedException) { }
+        }
+    }
+
     private async Task EnableRoutingAsync(CancellationToken cancellationToken)
     {
-        if (IsVoiceRoutingEnabled || _connectedGuildId is not null)
+        // Только полная готовность релея: _voiceGuildId может остаться выставленным
+        // после отменённого входа, и тогда попытку нужно повторить, а не пропускать.
+        if (IsVoiceRoutingEnabled)
         {
             return;
         }
@@ -251,7 +348,6 @@ public class DiscordTtsVoiceRelayService(
                 "Не удалось определить гильдию голосового канала {ChannelId}",
                 _configuration.TtsRelayTargetVoiceChannelId
             );
-            SetRouting(false);
             return;
         }
 
@@ -259,16 +355,18 @@ public class DiscordTtsVoiceRelayService(
         if (string.IsNullOrWhiteSpace(botUserId))
         {
             logger.LogError("Не удалось определить id бота Discord для подключения к Lavalink");
-            SetRouting(false);
             return;
         }
 
         if (!await _lavalink.ConnectAsync(botUserId, cancellationToken))
         {
             logger.LogError("Узел Lavalink не готов принимать команды");
-            SetRouting(false);
             return;
         }
+
+        // Гильдия фиксируется до входа: если вход отменят посередине, teardown
+        // должен знать, откуда выводить бота, иначе он остался бы в канале-сироте.
+        _voiceGuildId = guildId.Value;
 
         DiscordVoiceSession? session;
         try
@@ -281,6 +379,7 @@ public class DiscordTtsVoiceRelayService(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Отмена придёт в teardown, который знает _voiceGuildId.
             throw;
         }
         catch (Exception ex)
@@ -292,11 +391,7 @@ public class DiscordTtsVoiceRelayService(
                 guildId.Value
             );
             LogVoiceConnectedFailure();
-
-            // op 4 мог уже перевести бота в канал, даже если ожидание сессии
-            // завершилось ошибкой: без этого бот остался бы в канале-сироте.
-            await LeaveGuildVoiceAsync(guildId.Value);
-            SetRouting(false);
+            await TeardownAsync("voice-join-failed", CancellationToken.None);
             return;
         }
 
@@ -308,8 +403,7 @@ public class DiscordTtsVoiceRelayService(
                 guildId.Value
             );
             LogVoiceConnectedFailure();
-            await LeaveGuildVoiceAsync(guildId.Value);
-            SetRouting(false);
+            await TeardownAsync("voice-join-failed", CancellationToken.None);
             return;
         }
 
@@ -326,12 +420,10 @@ public class DiscordTtsVoiceRelayService(
         {
             logger.LogError("Lavalink отклонил voice-сессию для гильдии {GuildId}", guildId.Value);
             LogVoiceConnectedFailure();
-            await LeaveGuildVoiceAsync(guildId.Value);
-            SetRouting(false);
+            await TeardownAsync("voice-update-failed", CancellationToken.None);
             return;
         }
 
-        _connectedGuildId = guildId.Value;
         LogActivity(
             "voice-connected",
             BusinessActivityOutcome.Succeeded,
@@ -349,7 +441,7 @@ public class DiscordTtsVoiceRelayService(
     }
 
     /// <summary>
-    /// Включает релей и снимает временные соединения. Вызывается под
+    /// Выключает релей и снимает временные соединения. Вызывается под
     /// <see cref="_stateLock"/>.
     /// </summary>
     private async Task TeardownAsync(string reason, CancellationToken cancellationToken)
@@ -358,10 +450,10 @@ public class DiscordTtsVoiceRelayService(
 
         ClearQueue();
         StopCurrentPlayback();
-        SetRouting(false);
+        SetRouting(false, reason);
 
-        var guildId = _connectedGuildId;
-        _connectedGuildId = null;
+        var guildId = _voiceGuildId;
+        _voiceGuildId = null;
 
         if (guildId is { } guild)
         {
@@ -587,7 +679,7 @@ public class DiscordTtsVoiceRelayService(
         ClearQueue();
         StopCurrentPlayback();
 
-        if (_connectedGuildId is not { } guildId)
+        if (_voiceGuildId is not { } guildId)
         {
             return;
         }
@@ -618,10 +710,13 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
-    private async Task HandleVoiceStateUpdatedAsync(
-        DiscordClient client,
-        VoiceStateUpdatedEventArgs args
-    )
+    /// <summary>
+    /// Обработчик gateway только сигналит и сразу возвращает управление:
+    /// вход в канал и teardown — сетевые операции на десятки секунд, и держать
+    /// на них последовательный dispatch DSharpPlus нельзя. Отмена незавершённого
+    /// входа — локальная операция, поэтому выполняется сразу.
+    /// </summary>
+    private Task HandleVoiceStateUpdatedAsync(DiscordClient client, VoiceStateUpdatedEventArgs args)
     {
         if (
             _configuration.TtsRelayTargetUserId != 0
@@ -630,26 +725,72 @@ public class DiscordTtsVoiceRelayService(
         {
             if (args.ChannelId == _configuration.TtsRelayTargetVoiceChannelId)
             {
-                await RefreshRoutingStateAsync();
+                QueueBackgroundWork(RefreshRoutingStateAsync);
             }
             else
             {
-                // Выход не ждёт реконсиляции: иначе он стоял бы в очереди за
-                // подключением, которое в этот момент может ещё идти.
-                await LeaveVoiceChannelAsync("target-left", CancellationToken.None);
+                CancelPendingEnable();
+                QueueBackgroundWork(ct => LeaveVoiceChannelAsync(TargetLeftTeardownReason, ct));
             }
-            return;
+
+            return Task.CompletedTask;
         }
 
         if (
             client.CurrentUser is { } currentUser
             && args.UserId == currentUser.Id
             && args.ChannelId is null
-            && (_connectedGuildId is not null || IsVoiceRoutingEnabled)
+            && (_voiceGuildId is not null || IsVoiceRoutingEnabled)
         )
         {
             // Бота выкинули из канала или он отключился на стороне Discord.
-            await LeaveVoiceChannelAsync("bot-left", CancellationToken.None);
+            CancelPendingEnable();
+            QueueBackgroundWork(ct => LeaveVoiceChannelAsync(BotLeftTeardownReason, ct));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Ставит работу в фоновую очередь, сохраняя порядок событий: каждая
+    /// следующая задача ждёт предыдущую, поэтому «вошёл» не обгоняет «вышел».
+    /// Ошибки логируются здесь и не теряются; отмена по <see cref="_lifetime"/>
+    /// штатна.
+    /// </summary>
+    private void QueueBackgroundWork(Func<CancellationToken, Task> work)
+    {
+        lock (_backgroundWorkLock)
+        {
+            _backgroundWork = RunAfterAsync(_backgroundWork, work);
+        }
+    }
+
+    private async Task RunAfterAsync(Task previous, Func<CancellationToken, Task> work)
+    {
+        try
+        {
+            await previous;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            logger.LogDebug(
+                ex,
+                "Предыдущая фоновая задача Discord TTS relay завершилась с ошибкой"
+            );
+        }
+
+        try
+        {
+            if (!_lifetime.IsCancellationRequested)
+            {
+                await work(_lifetime.Token);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Фоновая задача Discord TTS relay завершилась с ошибкой");
         }
     }
 
@@ -703,7 +844,7 @@ public class DiscordTtsVoiceRelayService(
 
     private async Task PlayItemAsync(PlaybackItem item, CancellationToken cancellationToken)
     {
-        if (!IsVoiceRoutingEnabled || _isHubMuted || _connectedGuildId is not { } guildId)
+        if (!IsVoiceRoutingEnabled || _isHubMuted || _voiceGuildId is not { } guildId)
         {
             return;
         }
@@ -761,7 +902,7 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
-    internal void SetRouting(bool enabled)
+    internal void SetRouting(bool enabled, string? reason = null)
     {
         if (_isVoiceRoutingEnabled == enabled)
         {
@@ -775,7 +916,8 @@ public class DiscordTtsVoiceRelayService(
             BusinessActivityOutcome.Succeeded,
             enabled
                 ? "включил релей TTS в голосовой канал"
-                : "выключил релей TTS в голосовом канале"
+                : "выключил релей TTS в голосовом канале",
+            reason
         );
     }
 

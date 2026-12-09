@@ -29,12 +29,9 @@ public class DiscordGatewayService(
         Func<DiscordClient, ComponentInteractionCreatedEventArgs, Task>
     > _componentInteractionHandlers = [];
     private static readonly TimeSpan VoiceJoinTimeout = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan VoiceSessionCacheLifetime = TimeSpan.FromSeconds(30);
     private readonly Lock _handlersLock = new();
-    private readonly Lock _voiceJoinLock = new();
     private readonly SemaphoreSlim _connectLock = new(1, 1);
-    private readonly Dictionary<ulong, VoiceJoinWaiter> _voiceJoinWaiters = [];
-    private readonly Dictionary<ulong, CachedVoiceSession> _voiceSessionCache = [];
+    private readonly VoiceJoinCoordinator _voiceJoinCoordinator = new();
 
     public bool IsConnected { get; private set; }
     public DiscordClient? Client { get; private set; }
@@ -90,25 +87,31 @@ public class DiscordGatewayService(
 
         // SendPayloadAsync помечен как experimental, но это единственный
         // публичный путь попросить gateway выйти из голосового канала.
+        try
+        {
 #pragma warning disable DSP0004
-        await client
-            .SendPayloadAsync(
-                GatewayOpCode.VoiceStateUpdate,
-                new
-                {
-                    guild_id = guildId,
-                    channel_id = (ulong?)null,
-                    self_deaf = false,
-                    self_mute = false,
-                },
-                guildId
-            )
-            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            await client
+                .SendPayloadAsync(
+                    GatewayOpCode.VoiceStateUpdate,
+                    new
+                    {
+                        guild_id = guildId,
+                        channel_id = (ulong?)null,
+                        self_deaf = false,
+                        self_mute = false,
+                    },
+                    guildId
+                )
+                .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
 #pragma warning restore DSP0004
-
-        // Сессия больше не действительна: следующий вход должен получить свежие
-        // token и endpoint, а не отдать кэш.
-        ClearCachedVoiceSession(guildId);
+        }
+        finally
+        {
+            // Кэш чистится и при ошибке отправки: если gateway не подтвердил
+            // выход, сессия всё равно протухла, и следующий вход должен
+            // получить свежие token и endpoint, а не отдать старые.
+            _voiceJoinCoordinator.ClearSession(guildId);
+        }
     }
 
     public async Task<DiscordVoiceSession?> JoinVoiceChannelAsync(
@@ -129,12 +132,6 @@ public class DiscordGatewayService(
             return result;
         }
 
-        result = GetCachedVoiceSession(guildId, channelId);
-        if (result is not null)
-        {
-            return result;
-        }
-
         var client = await EnsureConnectedAsync(cancellationToken);
         if (client is null)
         {
@@ -146,35 +143,41 @@ public class DiscordGatewayService(
             return result;
         }
 
-        var waiter = RegisterVoiceJoinWaiter(guildId, channelId);
-
         try
         {
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(
+            var join = await _voiceJoinCoordinator.JoinAsync(
+                guildId,
+                channelId,
+                token => SendVoiceStateUpdateAsync(client, guildId, channelId, token),
+                VoiceJoinTimeout,
                 cancellationToken
             );
-            timeoutCts.CancelAfter(VoiceJoinTimeout);
 
-            await SendVoiceStateUpdateAsync(client, guildId, channelId, timeoutCts.Token);
+            result = join.Session;
 
-            result = await waiter.Completion.Task.WaitAsync(timeoutCts.Token);
-            if (result is not null)
+            switch (join.Status)
             {
-                StoreVoiceSession(result);
+                case VoiceJoinCoordinator.VoiceJoinStatus.Rejected:
+                    logger.LogWarning(
+                        "Вход в канал {ChannelId} гильдии {GuildId} отклонён: уже ожидается вход в другой канал этой гильдии",
+                        channelId,
+                        guildId
+                    );
+                    break;
+
+                case VoiceJoinCoordinator.VoiceJoinStatus.TimedOut:
+                    logger.LogWarning(
+                        "Discord не подтвердил вход бота в голосовой канал {ChannelId} гильдии {GuildId} за {TimeoutSeconds} с",
+                        channelId,
+                        guildId,
+                        VoiceJoinTimeout.TotalSeconds
+                    );
+                    break;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
-        }
-        catch (OperationCanceledException)
-        {
-            logger.LogWarning(
-                "Discord не подтвердил вход бота в голосовой канал {ChannelId} гильдии {GuildId} за {TimeoutSeconds} с",
-                channelId,
-                guildId,
-                VoiceJoinTimeout.TotalSeconds
-            );
         }
         catch (Exception ex)
         {
@@ -184,10 +187,6 @@ public class DiscordGatewayService(
                 channelId,
                 guildId
             );
-        }
-        finally
-        {
-            UnregisterVoiceJoinWaiter(guildId, waiter);
         }
 
         return result;
@@ -261,7 +260,7 @@ public class DiscordGatewayService(
             {
                 IsConnected = false;
                 Client = null;
-                ClearAllCachedVoiceSessions();
+                _voiceJoinCoordinator.ClearAllSessions();
             }
         }
     }
@@ -570,87 +569,6 @@ public class DiscordGatewayService(
 #pragma warning restore DSP0004
     }
 
-    private DiscordVoiceSession? GetCachedVoiceSession(ulong guildId, ulong channelId)
-    {
-        lock (_voiceJoinLock)
-        {
-            if (!_voiceSessionCache.TryGetValue(guildId, out var cached))
-            {
-                return null;
-            }
-
-            if (DateTimeOffset.UtcNow - cached.CachedAtUtc >= VoiceSessionCacheLifetime)
-            {
-                _voiceSessionCache.Remove(guildId);
-                return null;
-            }
-
-            return cached.Session.ChannelId == channelId ? cached.Session : null;
-        }
-    }
-
-    private void StoreVoiceSession(DiscordVoiceSession session)
-    {
-        lock (_voiceJoinLock)
-        {
-            _voiceSessionCache[session.GuildId] = new CachedVoiceSession(
-                session,
-                DateTimeOffset.UtcNow
-            );
-        }
-    }
-
-    private void ClearCachedVoiceSession(ulong guildId)
-    {
-        lock (_voiceJoinLock)
-        {
-            _voiceSessionCache.Remove(guildId);
-        }
-    }
-
-    private void ClearAllCachedVoiceSessions()
-    {
-        lock (_voiceJoinLock)
-        {
-            _voiceSessionCache.Clear();
-        }
-    }
-
-    private VoiceJoinWaiter RegisterVoiceJoinWaiter(ulong guildId, ulong channelId)
-    {
-        lock (_voiceJoinLock)
-        {
-            // Параллельный вызов для того же канала ждёт ту же пару событий,
-            // а не подменяет ожидание и не зависает до таймаута.
-            if (
-                _voiceJoinWaiters.TryGetValue(guildId, out var existing)
-                && existing.ChannelId == channelId
-                && !existing.Completion.Task.IsCompleted
-            )
-            {
-                return existing;
-            }
-
-            var waiter = new VoiceJoinWaiter(guildId, channelId);
-            _voiceJoinWaiters[guildId] = waiter;
-            return waiter;
-        }
-    }
-
-    private void UnregisterVoiceJoinWaiter(ulong guildId, VoiceJoinWaiter waiter)
-    {
-        lock (_voiceJoinLock)
-        {
-            if (
-                _voiceJoinWaiters.TryGetValue(guildId, out var current)
-                && ReferenceEquals(current, waiter)
-            )
-            {
-                _voiceJoinWaiters.Remove(guildId);
-            }
-        }
-    }
-
     private void TryCompleteVoiceJoinFromVoiceState(
         DiscordClient client,
         VoiceStateUpdatedEventArgs args
@@ -662,19 +580,12 @@ public class DiscordGatewayService(
         }
 
         var botUserId = client.CurrentUser?.Id;
-        var guildId = args.GuildId;
-        if (botUserId is null || guildId is not { } guild || args.UserId != botUserId.Value)
+        if (botUserId is null || args.GuildId is not { } guild || args.UserId != botUserId.Value)
         {
             return;
         }
 
-        VoiceJoinWaiter? waiter;
-        lock (_voiceJoinLock)
-        {
-            _voiceJoinWaiters.TryGetValue(guild, out waiter);
-        }
-
-        waiter?.SetVoiceState(args.ChannelId, args.SessionId);
+        _voiceJoinCoordinator.ObserveVoiceState(guild, args.ChannelId, args.SessionId);
     }
 
     private void TryCompleteVoiceJoinFromVoiceServer(VoiceServerUpdatedEventArgs args)
@@ -690,90 +601,6 @@ public class DiscordGatewayService(
             return;
         }
 
-        VoiceJoinWaiter? waiter;
-        lock (_voiceJoinLock)
-        {
-            _voiceJoinWaiters.TryGetValue(guildId, out waiter);
-        }
-
-        waiter?.SetVoiceServer(args.Endpoint, args.VoiceToken);
+        _voiceJoinCoordinator.ObserveVoiceServer(guildId, args.Endpoint, args.VoiceToken);
     }
-
-    /// <summary>
-    /// Ожидание пары <c>VOICE_STATE_UPDATE</c> + <c>VOICE_SERVER_UPDATE</c>
-    /// для одного входа в канал. События приходят в любом порядке, поэтому
-    /// результат собирается по частям.
-    /// </summary>
-    private sealed class VoiceJoinWaiter
-    {
-        private readonly ulong _guildId;
-        private readonly Lock _lock = new();
-        private string? _sessionId;
-        private string? _token;
-        private string? _endpoint;
-        private bool _completed;
-
-        public VoiceJoinWaiter(ulong guildId, ulong channelId)
-        {
-            _guildId = guildId;
-            ChannelId = channelId;
-        }
-
-        public ulong ChannelId { get; }
-
-        public TaskCompletionSource<DiscordVoiceSession?> Completion { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public void SetVoiceState(ulong? updatedChannelId, string sessionId)
-        {
-            if (updatedChannelId != ChannelId || string.IsNullOrWhiteSpace(sessionId))
-            {
-                return;
-            }
-
-            lock (_lock)
-            {
-                _sessionId = sessionId;
-                TryComplete();
-            }
-        }
-
-        public void SetVoiceServer(string endpoint, string voiceToken)
-        {
-            if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(voiceToken))
-            {
-                return;
-            }
-
-            lock (_lock)
-            {
-                _endpoint = endpoint;
-                _token = voiceToken;
-                TryComplete();
-            }
-        }
-
-        private void TryComplete()
-        {
-            if (
-                _completed
-                || string.IsNullOrWhiteSpace(_sessionId)
-                || string.IsNullOrWhiteSpace(_token)
-                || string.IsNullOrWhiteSpace(_endpoint)
-            )
-            {
-                return;
-            }
-
-            _completed = true;
-            Completion.TrySetResult(
-                new DiscordVoiceSession(_guildId, ChannelId, _sessionId, _token, _endpoint)
-            );
-        }
-    }
-
-    private sealed record CachedVoiceSession(
-        DiscordVoiceSession Session,
-        DateTimeOffset CachedAtUtc
-    );
 }

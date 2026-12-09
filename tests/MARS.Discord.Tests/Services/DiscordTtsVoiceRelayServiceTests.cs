@@ -91,7 +91,7 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupGuild();
         var service = CreateService();
 
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
 
         Assert.True(service.IsVoiceRoutingEnabled);
         Assert.Equal([BotUserId], _lavalink.ConnectCalls.ToArray());
@@ -114,7 +114,7 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupTargetPresence(TargetChannel);
         SetupGuild();
         var service = CreateService();
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
         Assert.True(service.IsVoiceRoutingEnabled);
 
         SetupTargetPresence(null);
@@ -142,7 +142,7 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupTargetPresence(TargetChannel);
         SetupGuild();
         var service = CreateService();
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
 
         var wav = new byte[] { 1, 2, 3, 4 };
         _hub.RaiseAudio("phrase-1", wav, durationMs: 10, text: "фраза");
@@ -166,7 +166,7 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupTargetPresence(TargetChannel);
         SetupGuild();
         var service = CreateService();
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
 
         _hub.RaiseStateChanged(true);
         await WaitUntilAsync(() => _lavalink.StoppedGuilds.Contains(GuildId));
@@ -193,7 +193,7 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupTargetPresence(TargetChannel);
         SetupGuild();
         var service = CreateService();
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
 
         _hub.RaiseStopped();
 
@@ -214,7 +214,7 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupGuild();
         _lavalink.EncodedTrack = null;
         var service = CreateService();
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
 
         _hub.RaiseAudio("missing-1", [1, 2, 3], durationMs: 10);
         await WaitUntilAsync(() => _lavalink.LoadedUrls.Count == 1);
@@ -243,6 +243,7 @@ public class DiscordTtsVoiceRelayServiceTests
         var service = CreateService();
 
         await service.StartAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => _lavalink.VoiceUpdates.Count == 1);
 
         Assert.False(service.IsVoiceRoutingEnabled);
         _gateway.Verify(
@@ -302,9 +303,10 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupTargetPresence(TargetChannel);
         SetupGuild();
         var service = CreateService();
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
         Assert.True(service.IsVoiceRoutingEnabled);
 
+        SetupTargetPresence(null);
         await service.LeaveVoiceChannelAsync("target-left", TestContext.Current.CancellationToken);
         await service.LeaveVoiceChannelAsync("target-left", TestContext.Current.CancellationToken);
 
@@ -338,7 +340,7 @@ public class DiscordTtsVoiceRelayServiceTests
         SetupTargetPresence(TargetChannel);
         SetupGuild();
         var service = CreateService();
-        await service.StartAsync(TestContext.Current.CancellationToken);
+        await StartRelayAsync(service);
 
         _hub.State = new TtsPlaybackState { IsStopped = true };
         _hub.RaiseReconnected();
@@ -347,6 +349,61 @@ public class DiscordTtsVoiceRelayServiceTests
         _hub.RaiseAudio("after-reconnect", [1, 2, 3], durationMs: 10);
         await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.Empty(_lavalink.PlayedTracks);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Готовность хоста не ждёт входа в канал: первичная реконсиляция идёт в
+    /// фоне, иначе StartAsync висел бы десятки секунд на узле, gateway и хабе.
+    /// </summary>
+    [Fact]
+    public async Task StartDoesNotWaitForPendingJoin()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _ = BlockJoin();
+
+        var service = CreateService();
+
+        await service
+            .StartAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.False(service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+        Assert.False(service.IsVoiceRoutingEnabled);
+    }
+
+    /// <summary>
+    /// Уход пользователя во время входа отменяет сам вход: иначе бот вошёл бы
+    /// уже после того, как говорить стало некому, и мог начать озвучку.
+    /// </summary>
+    [Fact]
+    public async Task LeaveDuringPendingJoinCancelsConnect()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        var joinStarted = BlockJoin();
+
+        var service = CreateService();
+        await service
+            .StartAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await joinStarted.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        SetupTargetPresence(null);
+
+        await service.LeaveVoiceChannelAsync("target-left", TestContext.Current.CancellationToken);
+
+        Assert.False(service.IsVoiceRoutingEnabled);
+        Assert.Empty(_lavalink.VoiceUpdates);
+        Assert.Empty(_lavalink.PlayedTracks);
+        _gateway.Verify(
+            gateway => gateway.SendVoiceLeaveAsync(GuildId, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
 
         await service.StopAsync(TestContext.Current.CancellationToken);
     }
@@ -392,6 +449,36 @@ public class DiscordTtsVoiceRelayServiceTests
             _activities.Object,
             NullLogger<DiscordTtsVoiceRelayService>.Instance
         );
+
+    /// <summary>
+    /// Подменяет вход в канал зависанием до отмены: так проверяется отмена
+    /// незавершённого подключения без реального ожидания 20 секунд.
+    /// Возвращает задачу, которая завершится, когда вход начался.
+    /// </summary>
+    private Task BlockJoin()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _gateway
+            .Setup(gateway =>
+                gateway.JoinVoiceChannelAsync(GuildId, TargetChannel, It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                async (ulong guildId, ulong channelId, CancellationToken cancellationToken) =>
+                {
+                    started.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                    return (DiscordVoiceSession?)null;
+                }
+            );
+
+        return started.Task;
+    }
+
+    private async Task StartRelayAsync(TestRelayService service)
+    {
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => service.IsVoiceRoutingEnabled);
+    }
 
     private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan? timeout = null)
     {
