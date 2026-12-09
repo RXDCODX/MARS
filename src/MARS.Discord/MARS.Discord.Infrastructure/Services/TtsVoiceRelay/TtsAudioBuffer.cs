@@ -33,6 +33,7 @@ public class TtsAudioBuffer : ITtsAudioBuffer
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(1);
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private readonly ILogger<TtsAudioBuffer> _logger;
     private readonly Func<DateTimeOffset> _clock;
     private readonly int _maxEntryCount;
     private readonly long _maxTotalBytes;
@@ -41,19 +42,21 @@ public class TtsAudioBuffer : ITtsAudioBuffer
     private long _nextSequence;
     private long _lastCleanupAtTicks;
 
-    public TtsAudioBuffer()
-        : this(() => DateTimeOffset.UtcNow) { }
+    public TtsAudioBuffer(ILogger<TtsAudioBuffer> logger)
+        : this(logger, () => DateTimeOffset.UtcNow) { }
 
     /// <summary>
     /// Шов для тестов: часы и уменьшенные лимиты. В production используется
     /// публичный конструктор с системным временем и штатными лимитами.
     /// </summary>
     internal TtsAudioBuffer(
+        ILogger<TtsAudioBuffer> logger,
         Func<DateTimeOffset> clock,
         int maxEntryCount = MaxEntryCount,
         long maxTotalBytes = MaxTotalBytes
     )
     {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _maxEntryCount = maxEntryCount;
         _maxTotalBytes = maxTotalBytes;
@@ -62,8 +65,31 @@ public class TtsAudioBuffer : ITtsAudioBuffer
 
     public void Put(string id, byte[] wav)
     {
-        if (!IsValidId(id) || wav is null || wav.LongLength == 0 || wav.LongLength > _maxTotalBytes)
+        if (!IsValidId(id))
         {
+            // Релей формирует URL независимо от Put, поэтому отказ обязан быть
+            // виден в журнале: иначе узел получит ссылку на отсутствующий файл.
+            _logger.LogWarning(
+                "TTS-буфер: запись отклонена — невалидный идентификатор длиной {IdLength}",
+                id?.Length ?? 0
+            );
+            return;
+        }
+
+        if (wav is null || wav.LongLength == 0)
+        {
+            _logger.LogWarning("TTS-буфер: запись {Id} отклонена — пустой WAV", id);
+            return;
+        }
+
+        if (wav.LongLength > _maxTotalBytes)
+        {
+            _logger.LogWarning(
+                "TTS-буфер: запись {Id} отклонена — {Size} байт при лимите {Limit}",
+                id,
+                wav.LongLength,
+                _maxTotalBytes
+            );
             return;
         }
 
