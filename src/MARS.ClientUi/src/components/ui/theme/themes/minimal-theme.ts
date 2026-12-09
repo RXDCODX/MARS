@@ -35,11 +35,18 @@ const lightTokens = {
 };
 
 const darkTokens = {
-  colorPrimary: "#9aa7c7",
+  // Solid primary controls keep white text, so the accent must stay dark
+  // enough for WCAG AA (>= 4.5:1). Hover/active are explicit: the default
+  // light-tinted derivations would drop contrast below the threshold.
+  colorPrimary: "#55648a",
+  colorPrimaryHover: "#4c5a7e",
+  colorPrimaryActive: "#42506f",
   colorSuccess: "#4ade80",
   colorWarning: "#fbbf24",
   colorError: "#f87171",
-  colorInfo: "#93c5fd",
+  // Links and accents stay light so they read on the dark background.
+  colorInfo: "#9aa7c7",
+  colorLink: "#9aa7c7",
   colorText: "#f4f4f5",
   colorTextBase: "#f4f4f5",
   colorTextSecondary: "#a1a1aa",

@@ -3,10 +3,10 @@ import { memo } from "react";
 
 import { StateBlock } from "@/components/ui";
 
-import type { WTelegramClientStatus } from "../WTelegramPage.types";
 import styles from "../WTelegramPage.module.scss";
+import type { WTelegramClientStatus } from "../WTelegramPage.types";
 
-interface WTelegramStatusCardProps {
+interface WTelegramStatusCardProperties {
   status: WTelegramClientStatus | undefined;
   loading: boolean;
   error: Error | null;
@@ -14,7 +14,7 @@ interface WTelegramStatusCardProps {
 }
 
 const WTelegramStatusCard = memo(
-  ({ status, loading, error, onRetry }: WTelegramStatusCardProps) => (
+  ({ status, loading, error, onRetry }: WTelegramStatusCardProperties) => (
     <section className={styles.section} data-testid="wtelegram-status-card">
       <h2 className={styles.sectionTitle}>Статус</h2>
       {!status && loading ? (

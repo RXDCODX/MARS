@@ -12,13 +12,13 @@ import { ArrowLeft, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { memo } from "react";
 
+import styles from "../RandomMemePage.module.scss";
 import {
   MemeFormData,
   MemeOrderFormData,
   MemeTypeFormData,
   RandomMemeFormProps as RandomMemeFormProperties,
 } from "../RandomMemePage.types";
-import styles from "../RandomMemePage.module.scss";
 
 const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
   memeType,

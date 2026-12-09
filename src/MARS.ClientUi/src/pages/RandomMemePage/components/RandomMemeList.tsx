@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { memo } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { RandomMemeOrdersListProps as RandomMemeOrdersListProperties } from "../RandomMemePage.types";
 import styles from "../RandomMemePage.module.scss";
+import { RandomMemeOrdersListProps as RandomMemeOrdersListProperties } from "../RandomMemePage.types";
 
 const RandomMemeList: React.FC<RandomMemeOrdersListProperties> = ({
   memeOrders,

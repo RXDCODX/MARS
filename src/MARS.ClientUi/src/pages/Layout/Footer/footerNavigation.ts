@@ -8,12 +8,6 @@ export interface FooterLinkSection {
   links: readonly FooterLink[];
 }
 
-export interface FooterSocialLink {
-  href: string;
-  label: string;
-  icon: string;
-}
-
 export const FOOTER_LINK_SECTIONS: readonly FooterLinkSection[] = [
   {
     title: "Быстрые ссылки",
@@ -32,10 +26,4 @@ export const FOOTER_LINK_SECTIONS: readonly FooterLinkSection[] = [
     title: "Панель управления",
     links: [{ to: "/activity", label: "Бизнес-активности" }],
   },
-];
-
-export const FOOTER_SOCIAL_LINKS: readonly FooterSocialLink[] = [
-  { href: "#", label: "GitHub", icon: "🐙" },
-  { href: "#", label: "Discord", icon: "💬" },
-  { href: "#", label: "Twitter", icon: "🐦" },
 ];

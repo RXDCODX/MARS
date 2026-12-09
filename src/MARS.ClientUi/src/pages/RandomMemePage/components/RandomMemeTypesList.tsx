@@ -2,8 +2,8 @@ import { Alert, Button, Flex, Spin } from "antd";
 import { Edit, Eye, Folder, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { memo } from "react";
 
-import { RandomMemeTypesListProps as RandomMemeTypesListProperties } from "../RandomMemePage.types";
 import styles from "../RandomMemePage.module.scss";
+import { RandomMemeTypesListProps as RandomMemeTypesListProperties } from "../RandomMemePage.types";
 
 const RandomMemeTypesList: React.FC<RandomMemeTypesListProperties> = ({
   memeTypes,

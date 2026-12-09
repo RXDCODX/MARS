@@ -7,11 +7,11 @@ import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import { VerificationCodeCard, WTelegramStatusCard } from "./components";
+import styles from "./WTelegramPage.module.scss";
 import type {
   WTelegramClientStatus,
   WTelegramOperationResult,
 } from "./WTelegramPage.types";
-import styles from "./WTelegramPage.module.scss";
 
 const POLL_INTERVAL_MS = 3000;
 

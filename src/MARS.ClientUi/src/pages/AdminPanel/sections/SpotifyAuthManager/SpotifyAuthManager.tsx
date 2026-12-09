@@ -34,10 +34,12 @@ const SpotifyAuthManager: React.FC = () => {
 
   useEffect(
     () => () => {
-      if (statusRefreshTimeoutReference.current !== null) {
-        clearTimeout(statusRefreshTimeoutReference.current);
-        statusRefreshTimeoutReference.current = null;
+      if (statusRefreshTimeoutReference.current === null) {
+        return;
       }
+
+      clearTimeout(statusRefreshTimeoutReference.current);
+      statusRefreshTimeoutReference.current = null;
     },
     []
   );
@@ -237,25 +239,19 @@ const SpotifyAuthManager: React.FC = () => {
 
       {!status?.isLinked && (
         <div className={styles.formContainer}>
-          <div style={{ marginBottom: 12 }}>
-            <label style={{ display: "block", marginBottom: 4 }}>
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor="spotify-client-id">
               Spotify Client ID
             </label>
             <Input
+              id="spotify-client-id"
               type="text"
               placeholder="Введите Client ID"
               value={clientId}
               onChange={e => setClientId(e.target.value)}
               disabled={isLoading || status?.hasClientCredentials}
             />
-            <span
-              style={{
-                display: "block",
-                marginTop: 4,
-                color: "#8c8c8c",
-                fontSize: 12,
-              }}
-            >
+            <span className={styles.hint}>
               Получите на{" "}
               <a
                 href="https://developer.spotify.com/dashboard"
@@ -267,26 +263,21 @@ const SpotifyAuthManager: React.FC = () => {
             </span>
           </div>
 
-          <div style={{ marginBottom: 12 }}>
-            <label style={{ display: "block", marginBottom: 4 }}>
+          <div className={styles.field}>
+            <label
+              className={styles.fieldLabel}
+              htmlFor="spotify-client-secret"
+            >
               Spotify Client Secret
             </label>
             <Input.Password
+              id="spotify-client-secret"
               placeholder="Введите Client Secret"
               value={clientSecret}
               onChange={e => setClientSecret(e.target.value)}
               disabled={isLoading || status?.hasClientCredentials}
             />
-            <span
-              style={{
-                display: "block",
-                marginTop: 4,
-                color: "#8c8c8c",
-                fontSize: 12,
-              }}
-            >
-              Никогда не делитесь этим ключом
-            </span>
+            <span className={styles.hint}>Никогда не делитесь этим ключом</span>
           </div>
 
           <div className={styles.buttonGroup}>
@@ -295,10 +286,6 @@ const SpotifyAuthManager: React.FC = () => {
               onClick={handleStartAuth}
               disabled={isLoading || !clientId || !clientSecret}
               className={styles.connectBtn}
-              style={{
-                background: isLoading ? undefined : "#52c41a",
-                borderColor: isLoading ? undefined : "#52c41a",
-              }}
             >
               {isLoading ? (
                 <>
