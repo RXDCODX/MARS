@@ -70,13 +70,25 @@ public interface IDiscordGatewayService
     );
 
     /// <summary>
+    /// Последняя полученная voice-сессия гильдии, пока бот находится в канале.
+    /// </summary>
+    /// <remarks>
+    /// В отличие от 30-секундного кэша <see cref="JoinVoiceChannelAsync"/>,
+    /// запись живёт до выхода из канала. После переподключения узла Lavalink
+    /// token/endpoint остаются действительными, и эту сессию можно передать
+    /// новой сессии узла без повторного op 4: Discord не присылает новую пару
+    /// событий, пока бот уже сидит в том же канале.
+    /// </remarks>
+    DiscordVoiceSession? GetCachedVoiceSession(ulong guildId);
+
+    /// <summary>
     /// Забывает закэшированную voice-сессию гильдии: следующий
     /// <see cref="JoinVoiceChannelAsync"/> отправит op 4 заново и дождётся
     /// свежих <c>token</c> и <c>endpoint</c>, а не отдаст сессию из кэша.
     /// </summary>
     /// <remarks>
-    /// Нужно при восстановлении после переподключения узла Lavalink: старая
-    /// voice-сессия уже не действует, и узел её не примет.
+    /// Нужно при выходе из канала и при восстановлении после переподключения
+    /// узла Lavalink, когда узел отверг последнюю voice-сессию.
     /// </remarks>
     void ClearVoiceSessionCache(ulong guildId);
 

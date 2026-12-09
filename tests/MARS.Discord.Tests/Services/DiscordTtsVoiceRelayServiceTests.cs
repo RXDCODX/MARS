@@ -157,6 +157,41 @@ public class DiscordTtsVoiceRelayServiceTests
     }
 
     /// <summary>
+    /// Событие окончания другой фразы не завершает текущее ожидание: трек
+    /// сверяется по идентификатору (URL), потому что encoded узел перекодирует
+    /// при воспроизведении и он не совпадает с выданным loadtracks.
+    /// </summary>
+    [Fact]
+    public async Task TrackEndFromOtherPhraseDoesNotCompleteCurrentWait()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.AutoRaiseTrackEnd = false;
+        var service = CreateService();
+        await StartRelayAsync(service);
+
+        _hub.RaiseAudio("phrase-1", [1, 2, 3], durationMs: 10);
+        await WaitUntilAsync(() => _lavalink.PlayedTracks.Count == 1);
+        _hub.RaiseAudio("phrase-2", [4, 5, 6], durationMs: 10);
+
+        _lavalink.RaiseTrackEnd(
+            GuildId,
+            "stale-encoded",
+            "finished",
+            "http://discord:8080/tts/audio/phrase-0"
+        );
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Single(_lavalink.PlayedTracks);
+
+        // Узел перекодировал трек: encoded здесь другой, совпадает только URL.
+        _lavalink.RaiseTrackEnd(GuildId, "reencoded-by-node", "finished", PhraseUrl);
+
+        await WaitUntilAsync(() => _lavalink.PlayedTracks.Count == 2, TimeSpan.FromSeconds(2));
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Общий mute плеера TTS останавливает текущую фразу и не пускает новые,
     /// пока состояние снова не станет «не заглушён».
     /// </summary>
@@ -409,12 +444,13 @@ public class DiscordTtsVoiceRelayServiceTests
     }
 
     /// <summary>
-    /// Переподключение узла Lavalink даёт новый sessionId и теряет плееры:
-    /// релей обязан заново войти в канал за свежими token/endpoint и передать
-    /// voice-сессию узлу. Повторный ready с тем же sessionId ничего не делает.
+    /// Переподключение узла Lavalink даёт новый sessionId и теряет плееры, но
+    /// бот остаётся в канале: последняя voice-сессия Discord ещё действует, и
+    /// повторный op 4 в тот же канал не дал бы новых событий. Релей обязан
+    /// передать узлу сохранённую сессию, не выходя из канала.
     /// </summary>
     [Fact]
-    public async Task NodeReconnectRejoinsAndResendsVoiceSession()
+    public async Task NodeReconnectResendsLastVoiceSessionWithoutRejoin()
     {
         SetupTargetPresence(TargetChannel);
         SetupGuild();
@@ -428,6 +464,54 @@ public class DiscordTtsVoiceRelayServiceTests
         _lavalink.RaiseNodeReady("node-1");
         await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.Single(_lavalink.VoiceUpdates);
+
+        _gateway
+            .Setup(gateway => gateway.GetCachedVoiceSession(GuildId))
+            .Returns(
+                new DiscordVoiceSession(
+                    GuildId,
+                    TargetChannel,
+                    "session-1",
+                    "token-1",
+                    "endpoint-1"
+                )
+            );
+
+        _lavalink.RaiseNodeReady("node-2");
+
+        await WaitUntilAsync(() => _lavalink.VoiceUpdates.Count == 2);
+
+        var restored = _lavalink.VoiceUpdates.Last();
+        Assert.Equal(GuildId, restored.GuildId);
+        Assert.Equal(TargetChannel, restored.ChannelId);
+        Assert.Equal("session-1", restored.SessionId);
+        Assert.Equal("token-1", restored.Token);
+        Assert.Equal("endpoint-1", restored.Endpoint);
+        Assert.True(service.IsVoiceRoutingEnabled);
+
+        // Выхода и повторного входа нет: канал не трогали.
+        _gateway.Verify(
+            gateway =>
+                gateway.SendVoiceLeaveAsync(It.IsAny<ulong>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        _gateway.Verify(gateway => gateway.ClearVoiceSessionCache(It.IsAny<ulong>()), Times.Never);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Если последней voice-сессии нет, восстановление выходит из канала и
+    /// входит заново: только так Discord пришлёт свежие token/endpoint.
+    /// </summary>
+    [Fact]
+    public async Task NodeReconnectWithoutCachedSessionRejoinsChannel()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        var service = CreateService();
+        await StartRelayAsync(service);
 
         _gateway
             .Setup(gateway =>
@@ -448,16 +532,164 @@ public class DiscordTtsVoiceRelayServiceTests
         await WaitUntilAsync(() => _lavalink.VoiceUpdates.Count == 2);
 
         var restored = _lavalink.VoiceUpdates.Last();
-        Assert.Equal(GuildId, restored.GuildId);
-        Assert.Equal(TargetChannel, restored.ChannelId);
         Assert.Equal("session-2", restored.SessionId);
         Assert.True(service.IsVoiceRoutingEnabled);
-        Assert.Contains(GuildId, _lavalink.StoppedGuilds);
-        Assert.Contains(GuildId, _lavalink.DestroyedGuilds);
+        _gateway.Verify(
+            gateway => gateway.SendVoiceLeaveAsync(GuildId, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
         _gateway.Verify(gateway => gateway.ClearVoiceSessionCache(GuildId), Times.Once);
 
         await service.StopAsync(TestContext.Current.CancellationToken);
     }
+
+    /// <summary>
+    /// Узел отверг сохранённую сессию: релей выходит из канала, сбрасывает
+    /// кэш и входит заново, а не остаётся без плеера.
+    /// </summary>
+    [Fact]
+    public async Task RejectedCachedSessionFallsBackToRejoin()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        _gateway
+            .Setup(gateway => gateway.GetCachedVoiceSession(GuildId))
+            .Returns(
+                new DiscordVoiceSession(
+                    GuildId,
+                    TargetChannel,
+                    "session-1",
+                    "token-1",
+                    "endpoint-1"
+                )
+            );
+        var service = CreateService();
+        await StartRelayAsync(service);
+
+        _gateway
+            .Setup(gateway =>
+                gateway.JoinVoiceChannelAsync(GuildId, TargetChannel, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new DiscordVoiceSession(
+                    GuildId,
+                    TargetChannel,
+                    "session-2",
+                    "token-2",
+                    "endpoint-2"
+                )
+            );
+
+        // Первая передача — сохранённая сессия, узел её отвергает. Вторая —
+        // после повторного входа, проходит.
+        _lavalink.VoiceUpdateResults.Enqueue(false);
+        _lavalink.VoiceUpdateResults.Enqueue(true);
+
+        _lavalink.RaiseNodeReady("node-2");
+
+        await WaitUntilAsync(() => _lavalink.VoiceUpdates.Count == 3);
+
+        Assert.Equal("session-1", _lavalink.VoiceUpdates.ElementAt(1).SessionId);
+        var restored = _lavalink.VoiceUpdates.Last();
+        Assert.Equal("session-2", restored.SessionId);
+        Assert.True(service.IsVoiceRoutingEnabled);
+        _gateway.Verify(
+            gateway => gateway.SendVoiceLeaveAsync(GuildId, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        _gateway.Verify(gateway => gateway.ClearVoiceSessionCache(GuildId), Times.Once);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// sessionId фиксируется после voice update, а не до входа в канал: если
+    /// узел переподключился за время входа, привязка должна указывать на
+    /// сессию, в которой реально создан плеер.
+    /// </summary>
+    [Fact]
+    public async Task InitialJoinBindsNodeSessionObservedAfterVoiceUpdate()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        _lavalink.VoiceUpdateCallback = () => _lavalink.SessionId = "node-2";
+        var service = CreateService();
+
+        await StartRelayAsync(service);
+        Assert.Equal("node-2", _lavalink.SessionId);
+
+        // Если бы привязка осталась на node-1, этот ready запустил бы
+        // восстановление и второй voice update.
+        _lavalink.RaiseNodeReady("node-2");
+        await Task.Delay(150, TestContext.Current.CancellationToken);
+
+        Assert.Single(_lavalink.VoiceUpdates);
+        Assert.True(service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Три подряд неудачных установки голосовой сессии исчерпывают лимит:
+    /// релей уходит на паузу и не дёргает канал до её окончания, а не
+    /// зацикливает вход-выход.
+    /// </summary>
+    [Fact]
+    public async Task ConsecutiveVoiceSessionFailuresPauseFurtherAttempts()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        _lavalink.SendVoiceUpdateResult = false;
+        var logger = new RecordingLogger<DiscordTtsVoiceRelayService>();
+        var service = CreateService(logger: logger);
+        service.VoiceSessionBackoff = TimeSpan.Zero;
+        service.VoiceSessionCooldown = TimeSpan.FromMinutes(5);
+
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => _lavalink.VoiceUpdates.Count == 1);
+
+        // Первая попытка уже провалилась при старте: добираем лимит.
+        await service.RefreshRoutingStateAsync(TestContext.Current.CancellationToken);
+        await service.RefreshRoutingStateAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => _lavalink.VoiceUpdates.Count == 3);
+
+        Assert.Contains(
+            logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("подряд", StringComparison.Ordinal)
+                && entry.Message.Contains(
+                    DiscordTtsVoiceRelayService.MaxConsecutiveVoiceSessionFailures.ToString(
+                        System.Globalization.CultureInfo.InvariantCulture
+                    ),
+                    StringComparison.Ordinal
+                )
+        );
+
+        // Узел снова исправен, но пауза ещё не истекла: ни восстановления, ни
+        // полного включения быть не должно.
+        var joinsBefore = CountJoinCalls();
+        var updatesBefore = _lavalink.VoiceUpdates.Count;
+        _lavalink.SendVoiceUpdateResult = true;
+
+        await service.RefreshRoutingStateAsync(TestContext.Current.CancellationToken);
+        _lavalink.RaiseNodeReady("node-2");
+        await Task.Delay(150, TestContext.Current.CancellationToken);
+
+        Assert.Equal(joinsBefore, CountJoinCalls());
+        Assert.Equal(updatesBefore, _lavalink.VoiceUpdates.Count);
+        Assert.False(service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    private int CountJoinCalls() =>
+        _gateway.Invocations.Count(invocation =>
+            invocation.Method.Name == nameof(IDiscordGatewayService.JoinVoiceChannelAsync)
+        );
 
     /// <summary>
     /// Неудачное восстановление не оставляет релей включённым: иначе он играл
@@ -541,6 +773,55 @@ public class DiscordTtsVoiceRelayServiceTests
             $"{DiscordEndpoint}tts/audio/during-recovery",
             Assert.Single(_lavalink.LoadedUrls)
         );
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Узел не прислал <c>TrackEndEvent</c>: релей откатывается на расчётную
+    /// паузу, очередь не встаёт, а предупреждение пишется один раз — остальные
+    /// случаи уходят в debug, чтобы не спамить на каждую фразу.
+    /// </summary>
+    [Fact]
+    public async Task MissingTrackEndFallsBackToDurationWithSingleWarning()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.AutoRaiseTrackEnd = false;
+        var logger = new RecordingLogger<DiscordTtsVoiceRelayService>();
+        var service = CreateService(logger: logger);
+        await StartRelayAsync(service);
+
+        _hub.RaiseAudio("no-end-1", [1, 2, 3], durationMs: 10);
+        _hub.RaiseAudio("no-end-2", [4, 5, 6], durationMs: 10);
+
+        await WaitUntilAsync(() => _lavalink.PlayedTracks.Count == 2, TimeSpan.FromSeconds(10));
+
+        await WaitUntilAsync(
+            () =>
+                logger.Entries.Count(entry =>
+                    entry.Message.Contains("TrackEndEvent", StringComparison.Ordinal)
+                ) == 2,
+            TimeSpan.FromSeconds(10)
+        );
+
+        Assert.Single(
+            logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("TrackEndEvent", StringComparison.Ordinal)
+        );
+        Assert.Contains(
+            logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Debug
+                && entry.Message.Contains("TrackEndEvent", StringComparison.Ordinal)
+        );
+
+        _lavalink.AutoRaiseTrackEnd = true;
+        _hub.RaiseAudio("with-end", [7, 8, 9], durationMs: 10);
+
+        await WaitUntilAsync(() => _lavalink.PlayedTracks.Count == 3);
 
         await service.StopAsync(TestContext.Current.CancellationToken);
     }

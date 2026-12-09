@@ -429,6 +429,16 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
     private void HandleMessage(string payload)
     {
         var op = LavalinkProtocol.ReadOp(payload);
+
+        // Диагностика входящего потока: без неё не видно, приходит ли событие
+        // узла вообще и с каким type. Payload не пишется никогда — в нём могут
+        // быть голосовые credentials и тексты фраз.
+        _logger.LogDebug(
+            "Lavalink: входящее сообщение op={Op} type={Type}",
+            op,
+            LavalinkProtocol.ReadEventType(payload)
+        );
+
         if (string.Equals(op, "ready", StringComparison.Ordinal))
         {
             var nodeSessionId = LavalinkProtocol.ReadReadySessionId(payload);
@@ -454,8 +464,6 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
                 return;
             }
         }
-
-        _logger.LogDebug("Lavalink: входящее сообщение op={Op}", op);
     }
 
     /// <summary>

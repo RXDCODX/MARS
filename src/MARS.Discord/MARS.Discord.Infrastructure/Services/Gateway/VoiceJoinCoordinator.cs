@@ -32,6 +32,14 @@ internal sealed class VoiceJoinCoordinator
     private readonly Dictionary<ulong, VoiceJoinAttempt> _waiters = [];
     private readonly Dictionary<ulong, CachedVoiceSession> _sessions = [];
 
+    /// <summary>
+    /// Последняя полученная voice-сессия гильдии без срока давности. Пока бот
+    /// находится в канале, Discord не отзывает её token/endpoint, поэтому после
+    /// переподключения узла Lavalink её можно передать новой сессии узла, не
+    /// выходя из канала и не ожидая повторной пары событий gateway.
+    /// </summary>
+    private readonly Dictionary<ulong, DiscordVoiceSession> _lastSessions = [];
+
     internal VoiceJoinCoordinator(
         TimeProvider? timeProvider = null,
         TimeSpan? sessionCacheLifetime = null
@@ -166,11 +174,29 @@ internal sealed class VoiceJoinCoordinator
         attempt?.ObserveVoiceServer(endpoint, token);
     }
 
+    /// <summary>
+    /// Последняя voice-сессия гильдии независимо от срока жизни короткого кэша.
+    /// </summary>
+    /// <remarks>
+    /// Возвращается до тех пор, пока сессия не будет сброшена
+    /// (<see cref="ClearSession"/>), то есть пока бот не вышел из канала.
+    /// Нужна восстановлению плеера после переподключения узла Lavalink: в канале
+    /// бот остаётся, и повторный op 4 не даст новых событий gateway.
+    /// </remarks>
+    internal DiscordVoiceSession? GetLastSession(ulong guildId)
+    {
+        lock (_lock)
+        {
+            return _lastSessions.TryGetValue(guildId, out var session) ? session : null;
+        }
+    }
+
     internal void ClearSession(ulong guildId)
     {
         lock (_lock)
         {
             _sessions.Remove(guildId);
+            _lastSessions.Remove(guildId);
         }
     }
 
@@ -179,6 +205,7 @@ internal sealed class VoiceJoinCoordinator
         lock (_lock)
         {
             _sessions.Clear();
+            _lastSessions.Clear();
         }
     }
 
@@ -203,6 +230,7 @@ internal sealed class VoiceJoinCoordinator
         lock (_lock)
         {
             _sessions[session.GuildId] = new CachedVoiceSession(session, _timeProvider.GetUtcNow());
+            _lastSessions[session.GuildId] = session;
         }
     }
 
