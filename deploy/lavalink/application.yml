@@ -1,0 +1,57 @@
+# Lavalink v4 — отдельный аудио-узел для MARS.Discord.
+#
+# Зачем он нужен. С включением Discord DAVE (E2EE) встроенный голос DSharpPlus
+# перестал работать: бот заходит в канал по gateway, но отдать звук не может.
+# Lavalink реализует DAVE сам, поэтому медиа отправляет он, а MARS.Discord
+# остаётся управляющей стороной (ws-сессия, плеер, загрузка треков).
+#
+# Файл монтируется в контейнер только на чтение:
+#   ./deploy/lavalink/application.yml:/opt/Lavalink/application.yml:ro
+#
+# Документация узла в репозитории — docs/lavalink.md.
+
+server:
+  # Внутренний порт. Наружу (на хост) он не публикуется: узел доступен только
+  # по имени lavalink внутри mars-network.
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  server:
+    # Пароль узла. Lavalink подставляет ${ИМЯ} из окружения контейнера — это
+    # проверено на 4.2.2: со значением из env вход проходит, без него — нет.
+    # В compose переменная приходит как LAVALINK_PASSWORD (см. сервис lavalink),
+    # значение задаётся в .env.production / .env.development.
+    #
+    # ВАЖНО: синтаксис с умолчанием (${ИМЯ:-значение}) Lavalink НЕ понимает.
+    # При отсутствии переменной подставляется пустая строка, и узел остаётся
+    # без действующего пароля — поэтому compose обязан передавать непустое
+    # значение всегда (у сервиса стоит дефолт, боевой шаблон требует заполнить).
+    password: "${LAVALINK_PASSWORD}"
+
+    sources:
+      # Нужен только прямой HTTP: MARS.Discord отдаёт готовые URL (медиахранилище
+      # и внешние прямые ссылки), а поиск и стриминговые платформы выключены —
+      # они тянут сторонние библиотеки и сеть, которых узлу не требуется.
+      http: true
+      youtube: false
+      bandcamp: false
+      soundcloud: false
+      twitch: false
+      vimeo: false
+      nico: false
+      local: false
+
+# Метрики в формате Prometheus. Отдельного порта в 4.2.2 нет: у конфигурации
+# только enabled и endpoint (проверено по классу MetricsPrometheusConfigProperties
+# в самом образе), поэтому /metrics отдаётся на основном порту 2333 и наружу не
+# выходит вместе с ним. Скрейпит Prometheus по адресу lavalink:2333 внутри сети.
+metrics:
+  prometheus:
+    enabled: true
+    endpoint: /metrics
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO

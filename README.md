@@ -373,6 +373,7 @@ Seq из стека убран: это был второй интерфейс л
 | `TELEGRAM_LOG_CHAT_ID` | Чат для журнала. Пусто — откат на `TELEGRAM_ADMIN_ID` |
 | `TELEGRAM_LOG_RATE_LIMIT_PER_MINUTE` | Сколько записей в минуту принимается от одного сервиса, по умолчанию 5 |
 | `DISCORD_BOT_TOKEN` / `DISCORD_TTS_RELAY_TARGET_USER_ID` / `DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID` | Бот Discord и цель голосового релея озвученного TTS. Пустой токен или нулевые ID отключают интеграцию: сервис стартует, но к Discord не подключается. Релей работает только когда к `/hubs/tts` подключён хотя бы один клиент: без слушателей TTS-очередь отбрасывает сообщения до синтеза |
+| `LAVALINK_PASSWORD` | Пароль аудио-узла Lavalink (`lavalink:2333`, только внутри сети). Значение одно на две стороны: `LAVALINK_PASSWORD` у службы `lavalink` и `Lavalink__Password` у `discord`. Обязано быть непустым — Lavalink подставляет его из окружения в свой `application.yml` без умолчаний. Подробности — [docs/lavalink.md](docs/lavalink.md) |
 
 провайдеру, а проверку безопасности делает каталог.
 
