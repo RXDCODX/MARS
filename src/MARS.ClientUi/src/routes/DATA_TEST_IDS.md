@@ -16,9 +16,6 @@ This file contains the full list of route-level components where `data-test-id` 
 | ------------------------ | -------------------- | -------------------------- |
 | `/environment-variables` | Переменные окружения | `EnvironmentVariablesPage` |
 | `/`                      | Главная страница     | `WelcomePage`              |
-| `/about`                 | О проекте            | `AboutPage`                |
-| `/docs`                  | Документация         | `DocsPage`                 |
-| `/contacts`              | Контакты             | `ContactsPage`             |
 | `/commands`              | Команды              | `CommandsPage`             |
 | `/routes`                | Все маршруты         | `RoutesPage`               |
 | `/media-info`            | Информация о медиа   | `MediaInfoListPage`        |

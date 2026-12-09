@@ -26,21 +26,6 @@
       "name": "Бизнес-активности"
     },
     {
-      "path": "/about",
-      "type": "site",
-      "name": "О проекте"
-    },
-    {
-      "path": "/docs",
-      "type": "site",
-      "name": "Документация"
-    },
-    {
-      "path": "/contacts",
-      "type": "site",
-      "name": "Контакты"
-    },
-    {
       "path": "/commands",
       "type": "site",
       "name": "Команды"

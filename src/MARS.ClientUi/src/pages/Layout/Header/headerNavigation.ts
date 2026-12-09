@@ -21,10 +21,7 @@ export interface SwaggerEntry {
 /** Страницы сайта: публичная часть и панель управления. */
 export const SITE_PAGES: readonly NavigationItem[] = [
   { label: "Главная", path: "/", icon: "🏠" },
-  { label: "О проекте", path: "/about", icon: "ℹ️" },
-  { label: "Документация", path: "/docs", icon: "📖" },
   { label: "Команды", path: "/commands", icon: "⌨️" },
-  { label: "Контакты", path: "/contacts", icon: "📧" },
   { label: "Управление алертами", path: "/media-info", icon: "🔔" },
   { label: "Все маршруты", path: "/routes", icon: "🗺️" },
 ];

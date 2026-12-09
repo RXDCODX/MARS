@@ -20,9 +20,9 @@ const WelcomePage = lazy(welcomePageLoader);
 registerCriticalComponents([welcomePageLoader]);
 
 // Некритичные компоненты - загружаются в фоне
-const aboutPageLoader = () => import("@/pages/AboutPage");
-const AboutPage = lazy(aboutPageLoader);
-registerPrefetchComponents([aboutPageLoader]);
+const commandsPageLoader = () => import("@/pages/CommandsPage");
+const CommandsPage = lazy(commandsPageLoader);
+registerPrefetchComponents([commandsPageLoader]);
 ```
 
 ### 2. Фоновая загрузка
@@ -42,7 +42,7 @@ registerPrefetchComponents([aboutPageLoader]);
 
 **Высокий приоритет (загружаются в фоне первыми):**
 
-- Часто используемые страницы: About, Docs, Contacts, Commands
+- Часто используемые страницы: Commands
 - Основные функциональные страницы
 
 **Средний приоритет:**
