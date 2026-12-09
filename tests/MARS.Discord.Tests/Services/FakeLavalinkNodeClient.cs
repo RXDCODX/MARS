@@ -17,6 +17,17 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
 
     public string? EncodedTrack { get; set; } = "encoded-track";
 
+    public string? SessionId { get; set; } = "node-session";
+
+    /// <summary>
+    /// Подтверждать окончание трека сразу после play. Выключено в тесте
+    /// отката: тогда релей обязан ждать таймаут и применить расчётную паузу.
+    /// </summary>
+    public bool AutoRaiseTrackEnd { get; set; } = true;
+
+    /// <summary>Задерживает загрузку трека, чтобы очередь успела накопиться.</summary>
+    public TaskCompletionSource? LoadTrackGate { get; set; }
+
     public ConcurrentQueue<string> ConnectCalls { get; } = new();
 
     public ConcurrentQueue<VoiceUpdate> VoiceUpdates { get; } = new();
@@ -28,6 +39,10 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
     public ConcurrentQueue<ulong> StoppedGuilds { get; } = new();
 
     public ConcurrentQueue<ulong> DestroyedGuilds { get; } = new();
+
+    public event Action<string>? NodeReady;
+
+    public event Action<LavalinkTrackEndEvent>? TrackEnded;
 
     public Task<bool> ConnectAsync(string botUserId, CancellationToken cancellationToken = default)
     {
@@ -57,10 +72,20 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
         return Task.FromResult(SendVoiceUpdateResult);
     }
 
-    public Task<string?> LoadTrackAsync(string url, CancellationToken cancellationToken = default)
+    public async Task<string?> LoadTrackAsync(
+        string url,
+        CancellationToken cancellationToken = default
+    )
     {
         LoadedUrls.Enqueue(url);
-        return Task.FromResult(EncodedTrack);
+
+        var gate = LoadTrackGate;
+        if (gate is not null)
+        {
+            await gate.Task.WaitAsync(cancellationToken);
+        }
+
+        return EncodedTrack;
     }
 
     public Task PlayAsync(
@@ -70,6 +95,12 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
     )
     {
         PlayedTracks.Enqueue(encodedTrack);
+
+        if (AutoRaiseTrackEnd)
+        {
+            RaiseTrackEnd(guildId, encodedTrack, "FINISHED");
+        }
+
         return Task.CompletedTask;
     }
 
@@ -84,6 +115,15 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
         DestroyedGuilds.Enqueue(guildId);
         return Task.CompletedTask;
     }
+
+    public void RaiseNodeReady(string sessionId)
+    {
+        SessionId = sessionId;
+        NodeReady?.Invoke(sessionId);
+    }
+
+    public void RaiseTrackEnd(ulong guildId, string? encoded, string reason) =>
+        TrackEnded?.Invoke(new LavalinkTrackEndEvent(guildId, encoded, reason));
 
     internal sealed record VoiceUpdate(
         ulong GuildId,

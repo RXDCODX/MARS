@@ -18,6 +18,28 @@ public interface ILavalinkNodeClient
     bool IsConnected { get; }
 
     /// <summary>
+    /// sessionId текущей сессии узла; <c>null</c>, пока узел не прислал <c>ready</c>.
+    /// Это идентификатор сессии Lavalink, а не голосовой сессии Discord.
+    /// </summary>
+    string? SessionId { get; }
+
+    /// <summary>
+    /// Узел прислал <c>ready</c> и готов принимать команды.
+    /// </summary>
+    /// <remarks>
+    /// Событие срабатывает на каждый <c>ready</c>, включая переподключение.
+    /// После переподключения <see cref="SessionId"/> другой, а плееры прошлой
+    /// сессии узел потерял: подписчик должен пересоздать плеер и заново
+    /// передать voice-сессию Discord.
+    /// </remarks>
+    event Action<string>? NodeReady;
+
+    /// <summary>
+    /// Трек на плеере гильдии закончился или был прерван (<c>TrackEndEvent</c>).
+    /// </summary>
+    event Action<LavalinkTrackEndEvent>? TrackEnded;
+
+    /// <summary>
     /// Открывает соединение с узлом и ждёт сообщение <c>ready</c>.
     /// При обрыве соединение восстанавливается в фоне.
     /// </summary>

@@ -69,6 +69,17 @@ public interface IDiscordGatewayService
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// Забывает закэшированную voice-сессию гильдии: следующий
+    /// <see cref="JoinVoiceChannelAsync"/> отправит op 4 заново и дождётся
+    /// свежих <c>token</c> и <c>endpoint</c>, а не отдаст сессию из кэша.
+    /// </summary>
+    /// <remarks>
+    /// Нужно при восстановлении после переподключения узла Lavalink: старая
+    /// voice-сессия уже не действует, и узел её не примет.
+    /// </remarks>
+    void ClearVoiceSessionCache(ulong guildId);
+
     void RegisterMessageCreatedHandler(Func<DiscordClient, MessageCreatedEventArgs, Task> handler);
     void RegisterVoiceStateUpdatedHandler(
         Func<DiscordClient, VoiceStateUpdatedEventArgs, Task> handler

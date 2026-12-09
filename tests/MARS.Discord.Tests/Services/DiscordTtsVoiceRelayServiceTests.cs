@@ -408,6 +408,199 @@ public class DiscordTtsVoiceRelayServiceTests
         await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// Переподключение узла Lavalink даёт новый sessionId и теряет плееры:
+    /// релей обязан заново войти в канал за свежими token/endpoint и передать
+    /// voice-сессию узлу. Повторный ready с тем же sessionId ничего не делает.
+    /// </summary>
+    [Fact]
+    public async Task NodeReconnectRejoinsAndResendsVoiceSession()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        var service = CreateService();
+        await StartRelayAsync(service);
+
+        var initial = Assert.Single(_lavalink.VoiceUpdates);
+        Assert.Equal("session-1", initial.SessionId);
+
+        _lavalink.RaiseNodeReady("node-1");
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Single(_lavalink.VoiceUpdates);
+
+        _gateway
+            .Setup(gateway =>
+                gateway.JoinVoiceChannelAsync(GuildId, TargetChannel, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new DiscordVoiceSession(
+                    GuildId,
+                    TargetChannel,
+                    "session-2",
+                    "token-2",
+                    "endpoint-2"
+                )
+            );
+
+        _lavalink.RaiseNodeReady("node-2");
+
+        await WaitUntilAsync(() => _lavalink.VoiceUpdates.Count == 2);
+
+        var restored = _lavalink.VoiceUpdates.Last();
+        Assert.Equal(GuildId, restored.GuildId);
+        Assert.Equal(TargetChannel, restored.ChannelId);
+        Assert.Equal("session-2", restored.SessionId);
+        Assert.True(service.IsVoiceRoutingEnabled);
+        Assert.Contains(GuildId, _lavalink.StoppedGuilds);
+        Assert.Contains(GuildId, _lavalink.DestroyedGuilds);
+        _gateway.Verify(gateway => gateway.ClearVoiceSessionCache(GuildId), Times.Once);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Неудачное восстановление не оставляет релей включённым: иначе он играл
+    /// бы в плеер без voice-состояния. Очередь отбрасывается, бот выходит из
+    /// канала, а монитор повторит полное включение.
+    /// </summary>
+    [Fact]
+    public async Task FailedRecoveryTurnsRelayOff()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        var service = CreateService();
+        await StartRelayAsync(service);
+        Assert.True(service.IsVoiceRoutingEnabled);
+
+        _lavalink.SendVoiceUpdateResult = false;
+        _lavalink.RaiseNodeReady("node-2");
+
+        await WaitUntilAsync(() => !service.IsVoiceRoutingEnabled);
+
+        _gateway.Verify(
+            gateway => gateway.SendVoiceLeaveAsync(GuildId, It.IsAny<CancellationToken>()),
+            Times.AtLeastOnce
+        );
+        Assert.Empty(_lavalink.PlayedTracks);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Фраза, пришедшая во время восстановления, не теряется: очередь ждёт
+    /// окончания пересоздания плеера и играет после него.
+    /// </summary>
+    [Fact]
+    public async Task PhraseQueuedDuringRecoveryPlaysAfterIt()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        var service = CreateService();
+        await StartRelayAsync(service);
+
+        var joinStarted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var joinGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _gateway
+            .Setup(gateway =>
+                gateway.JoinVoiceChannelAsync(GuildId, TargetChannel, It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                async (ulong _, ulong _, CancellationToken cancellationToken) =>
+                {
+                    joinStarted.TrySetResult();
+                    await joinGate.Task.WaitAsync(cancellationToken);
+                    return new DiscordVoiceSession(
+                        GuildId,
+                        TargetChannel,
+                        "session-2",
+                        "token-2",
+                        "endpoint-2"
+                    );
+                }
+            );
+
+        _lavalink.RaiseNodeReady("node-2");
+        await joinStarted.Task.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+
+        _hub.RaiseAudio("during-recovery", [1, 2, 3], durationMs: 10);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Empty(_lavalink.PlayedTracks);
+
+        joinGate.TrySetResult();
+
+        await WaitUntilAsync(() => _lavalink.PlayedTracks.Count == 1);
+        Assert.Equal(
+            $"{DiscordEndpoint}tts/audio/during-recovery",
+            Assert.Single(_lavalink.LoadedUrls)
+        );
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Очередь ограничена лимитом буфера WAV: при переполнении отбрасывается
+    /// старейшая фраза, иначе Lavalink получил бы 404 на вытесненный файл.
+    /// </summary>
+    [Fact]
+    public async Task OverflowingQueueDropsOldestPhraseWithWarning()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        var logger = new RecordingLogger<DiscordTtsVoiceRelayService>();
+        var service = CreateService(logger: logger);
+        await StartRelayAsync(service);
+
+        var loadGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _lavalink.LoadTrackGate = loadGate;
+
+        _hub.RaiseAudio("blocking", [1], durationMs: 10);
+        await WaitUntilAsync(() => _lavalink.LoadedUrls.Count == 1);
+
+        for (var index = 0; index <= DiscordTtsVoiceRelayService.MaxQueuedPhrases; index++)
+        {
+            _hub.RaiseAudio($"overflow-{index}", [1], durationMs: 10);
+        }
+
+        loadGate.TrySetResult();
+
+        await WaitUntilAsync(() =>
+            _lavalink.LoadedUrls.Count == DiscordTtsVoiceRelayService.MaxQueuedPhrases + 1
+        );
+
+        Assert.DoesNotContain(
+            _lavalink.LoadedUrls,
+            url => url.EndsWith("/overflow-0", StringComparison.Ordinal)
+        );
+        Assert.Contains(
+            _lavalink.LoadedUrls,
+            url => url.EndsWith("/overflow-1", StringComparison.Ordinal)
+        );
+        Assert.Contains(
+            _lavalink.LoadedUrls,
+            url =>
+                url.EndsWith(
+                    $"/overflow-{DiscordTtsVoiceRelayService.MaxQueuedPhrases}",
+                    StringComparison.Ordinal
+                )
+        );
+        Assert.Contains(
+            logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("overflow-0", StringComparison.Ordinal)
+        );
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     private void SetupTargetPresence(ulong? channel) =>
         _gateway.Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser)).Returns(channel);
 
@@ -431,7 +624,8 @@ public class DiscordTtsVoiceRelayServiceTests
 
     private TestRelayService CreateService(
         ulong targetUser = TargetUser,
-        ulong targetChannel = TargetChannel
+        ulong targetChannel = TargetChannel,
+        ILogger<DiscordTtsVoiceRelayService>? logger = null
     ) =>
         new(
             _gateway.Object,
@@ -447,7 +641,7 @@ public class DiscordTtsVoiceRelayServiceTests
             ),
             Options.Create(new ServiceEndpoints { Discord = DiscordEndpoint }),
             _activities.Object,
-            NullLogger<DiscordTtsVoiceRelayService>.Instance
+            logger ?? NullLogger<DiscordTtsVoiceRelayService>.Instance
         );
 
     /// <summary>
