@@ -1,4 +1,6 @@
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Tts;
+using MARS.Platform.Infrastructure.Http;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Twitch.Api.Controllers;
@@ -8,6 +10,7 @@ using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Connection;
 using MARS.Twitch.Infrastructure.Services.EventSub;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
+using MARS.Twitch.Infrastructure.Services.ServerStats;
 using MARS.Twitch.Infrastructure.Services.WeddingAnniversary;
 using MARS.Twitch.Tests.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -20,9 +23,9 @@ namespace MARS.Twitch.Tests.Controllers;
 /// <summary>
 /// Статистика сервера.
 ///
-/// Эндпоинт показывает оператору состояние стенда: память, время работы, подключение
-/// чата Twitch и ближайшую годовщину. Если он перестанет отвечать или начнёт врать о
-/// подключении, у оператора не будет чем проверять работу сервисов.
+/// Эндпоинт показывает оператору состояние стенда: память, время работы,
+/// подключение чата Twitch, аудиоконтроллера, TTS и Discord. Если он начнёт
+/// врать о подключении, у оператора не будет чем проверять работу сервисов.
 /// </summary>
 public class ServerStatsControllerTests
 {
@@ -30,12 +33,15 @@ public class ServerStatsControllerTests
     private readonly Mock<IPuntoSwitcherService> _punto = new();
     private readonly Mock<WeddingAnniversaryService> _anniversary = new();
     private readonly Mock<EventSubService> _eventSub = new();
+    private readonly Mock<IAudioControllerClient> _audioController = new();
+    private readonly Mock<ITtsApi> _tts = new();
+    private readonly Mock<IDiscordStatusClient> _discord = new();
     private readonly ServerStatsController _controller;
 
     public ServerStatsControllerTests()
     {
         // Менеджер подключения и служба EventSub создают клиентов TwitchLib, поэтому
-        // подменяются только те их члены, которые читает контроллер.
+        // подменяются только те их члены, которые читает снимок статистики.
         _eventSub = new Mock<EventSubService>(
             Mock.Of<ITwitchAPI>(),
             NullLogger<EventSubService>.Instance,
@@ -55,12 +61,37 @@ public class ServerStatsControllerTests
         _connection.SetupGet(service => service.IsConnected).Returns(true);
         _punto.SetupGet(service => service.IsFilterEnabled).Returns(false);
 
-        _controller = new ServerStatsController(
-            NullLogger<ServerStatsController>.Instance,
+        _audioController
+            .Setup(client => client.CheckHealthAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _tts.Setup(client => client.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TtsStatus(FilterEnabled: true, ConnectedClients: 1));
+        _discord
+            .Setup(client => client.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new DiscordStatus(
+                    true,
+                    new DiscordRelayStatus(true, true, true, true, true, true, null)
+                )
+            );
+
+        var grpc = new Mock<IMarsGrpcClient>();
+        grpc.SetupGet(client => client.Tts).Returns(_tts.Object);
+
+        var snapshotService = new ServerStatsSnapshotService(
             _eventSub.Object,
             _connection.Object,
             _anniversary.Object,
-            _punto.Object
+            _punto.Object,
+            _audioController.Object,
+            grpc.Object,
+            _discord.Object,
+            NullLogger<ServerStatsSnapshotService>.Instance
+        );
+
+        _controller = new ServerStatsController(
+            NullLogger<ServerStatsController>.Instance,
+            snapshotService
         );
     }
 
@@ -81,6 +112,7 @@ public class ServerStatsControllerTests
         Assert.True(payload.Result.ThreadCount > 0);
         Assert.True(payload.Result.MemoryWorkingSetBytes > 0);
         Assert.True(payload.Result.UptimeSeconds >= 0);
+        Assert.True(payload.Result.GeneratedAtUtc > DateTimeOffset.MinValue);
     }
 
     /// <summary>
@@ -99,6 +131,26 @@ public class ServerStatsControllerTests
         Assert.True(payload.Result!.IsEventSubConnected);
         Assert.True(payload.Result.IsTwitchChatConnected);
         Assert.False(payload.Result.IsPuntoSwitcherEnabled);
+    }
+
+    /// <summary>
+    /// Флаги внешних сервисов берутся из реальных источников, а не остаются
+    /// значением по умолчанию: карточки панели должны «ожить».
+    /// </summary>
+    [Fact]
+    public async Task StatsReportAudioTtsAndDiscordState()
+    {
+        var response = await _controller.GetStats(TestContext.Current.CancellationToken);
+
+        var payload = Assert.IsType<OperationResult<ServerStatsResponse>>(
+            Assert.IsType<OkObjectResult>(response.Result).Value
+        );
+
+        Assert.True(payload.Result!.IsAudioControllerConnected);
+        Assert.True(payload.Result.IsTtsConnected);
+        Assert.True(payload.Result.IsTtsFilterEnabled);
+        Assert.True(payload.Result.IsDiscordTtsRelayEnabled);
+        Assert.Equal("routing-active", payload.Result.DiscordRelayState);
     }
 
     /// <summary>

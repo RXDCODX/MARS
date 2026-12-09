@@ -21,6 +21,11 @@
       "name": "Welcome"
     },
     {
+      "path": "/activity",
+      "type": "control panel",
+      "name": "Бизнес-активности"
+    },
+    {
       "path": "/about",
       "type": "site",
       "name": "О проекте"
@@ -199,11 +204,6 @@
       "path": "/admin",
       "type": "control panel",
       "name": "Админ панель"
-    },
-    {
-      "path": "/dashboard",
-      "type": "control panel",
-      "name": "Дашборд"
     },
     {
       "path": "/main",

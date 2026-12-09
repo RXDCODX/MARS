@@ -73,4 +73,13 @@ internal sealed class TtsApi(GrpcClientFactory clientFactory) : ITtsApi
                 cancellationToken: cancellationToken
             );
     }
+
+    public async Task<TtsStatus> GetStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await clientFactory
+            .CreateClient<TtsControlService.TtsControlServiceClient>("Tts")
+            .GetStatusAsync(new Empty(), cancellationToken: cancellationToken);
+
+        return new TtsStatus(response.FilterEnabled, response.ConnectedClients);
+    }
 }

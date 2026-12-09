@@ -13,6 +13,8 @@ public sealed record ServiceLogQuery
 
     public string? ActivityType { get; init; }
 
+    public string? Category { get; init; }
+
     public string? Platform { get; init; }
 
     public string? Outcome { get; init; }

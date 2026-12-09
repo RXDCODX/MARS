@@ -14,6 +14,7 @@ public sealed class TtsControlGrpcService(
     ITtsNotifier notifier,
     ITtsMessageFilterService filterService,
     ITtsQueue queue,
+    ITtsHubPresence presence,
     ILogger<TtsControlGrpcService> logger
 ) : TtsControlService.TtsControlServiceBase
 {
@@ -87,4 +88,13 @@ public sealed class TtsControlGrpcService(
         await queue.SetVolumeAsync(volume, context.CancellationToken);
         return new Empty();
     }
+
+    public override Task<TtsStatusResponse> GetStatus(Empty request, ServerCallContext context) =>
+        Task.FromResult(
+            new TtsStatusResponse
+            {
+                FilterEnabled = filterService.IsFilterEnabled,
+                ConnectedClients = presence.ConnectedClients,
+            }
+        );
 }

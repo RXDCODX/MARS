@@ -141,8 +141,20 @@ public class DiscordTtsVoiceRelayService(
 
     private volatile bool _isVoiceRoutingEnabled;
     private volatile bool _isHubMuted;
+    private volatile string? _lastRelayError;
 
     public bool IsVoiceRoutingEnabled => _isVoiceRoutingEnabled;
+
+    public TtsRelayStatus GetStatus() =>
+        new(
+            IsVoiceRoutingEnabled,
+            gatewayService.IsConnected,
+            _lavalink.IsConnected,
+            _ttsHubClient.IsConnected,
+            IsTargetUserInTargetChannel(),
+            _voiceGuildId is not null,
+            _lastRelayError
+        );
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -311,6 +323,7 @@ public class DiscordTtsVoiceRelayService(
         }
         catch (Exception ex)
         {
+            _lastRelayError = ex.Message;
             logger.LogError(ex, "Ошибка обновления состояния Discord TTS routing");
             await TeardownAsync("error", CancellationToken.None);
         }
@@ -1597,6 +1610,11 @@ public class DiscordTtsVoiceRelayService(
         }
 
         _isVoiceRoutingEnabled = enabled;
+
+        if (enabled)
+        {
+            _lastRelayError = null;
+        }
 
         LogActivity(
             enabled ? "relay-enabled" : "relay-disabled",

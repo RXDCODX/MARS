@@ -10,7 +10,11 @@ public class DashboardActivityDto
 
     public string? ActivityType { get; set; }
 
+    public string? Category { get; set; }
+
     public string? Platform { get; set; }
+
+    public string? Outcome { get; set; }
 
     public string? ActorDisplayName { get; set; }
 

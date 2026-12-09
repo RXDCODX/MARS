@@ -15,7 +15,24 @@ public class ServerStatsResponse
     public int ProcessorCount { get; set; }
     public bool IsEventSubConnected { get; set; }
     public bool IsTwitchChatConnected { get; set; }
+    public bool IsAudioControllerConnected { get; set; }
+    public bool IsTtsServiceAvailable { get; set; }
+    public bool IsTtsConnected { get; set; }
     public bool IsPuntoSwitcherEnabled { get; set; }
+    public bool IsTtsFilterEnabled { get; set; }
+    public bool IsDiscordTtsRelayEnabled { get; set; }
+    public bool DiscordGatewayConnected { get; set; }
+    public bool LavalinkConnected { get; set; }
+    public bool TtsHubConnected { get; set; }
+
+    /// <summary>
+    /// Причина состояния релея: <c>routing-active</c>, <c>target-not-in-channel</c>,
+    /// <c>bot-not-in-channel</c>, <c>discord-gateway-down</c>,
+    /// <c>lavalink-down</c>, <c>tts-hub-down</c>, <c>unknown</c>.
+    /// </summary>
+    public string? DiscordRelayState { get; set; }
+
+    public DateTimeOffset GeneratedAtUtc { get; set; }
     public string? NearestWeddingAnniversaryName { get; set; }
     public DateTime? NearestWeddingAnniversaryDate { get; set; }
     public string? NearestWeddingAnniversaryUser { get; set; }

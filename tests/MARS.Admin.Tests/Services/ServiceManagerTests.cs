@@ -23,11 +23,14 @@ public class ServiceManagerTests
 
         var services = (await manager.GetAllServicesAsync()).ToArray();
 
-        Assert.Equal(11, services.Length);
+        Assert.Equal(14, services.Length);
         Assert.All(services, service => Assert.NotNull(service.HealthEndpoint));
         Assert.All(services, service => Assert.EndsWith("/health", service.HealthEndpoint));
         Assert.Contains(services, service => service.Name == "twitch-core");
         Assert.Contains(services, service => service.Name == "media-storage");
+        Assert.Contains(services, service => service.Name == "gateway");
+        Assert.Contains(services, service => service.Name == "admin");
+        Assert.Contains(services, service => service.Name == "shikimori");
     }
 
     [Fact]
@@ -115,7 +118,7 @@ public class ServiceManagerTests
 
         var statuses = await manager.GetServicesStatusAsync();
 
-        Assert.Equal(11, statuses.Count);
+        Assert.Equal(14, statuses.Count);
         Assert.All(statuses.Values, status => Assert.Equal(ServiceStatus.Running, status));
     }
 

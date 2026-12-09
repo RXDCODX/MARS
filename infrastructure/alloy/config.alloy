@@ -44,7 +44,7 @@ otelcol.processor.attributes "mars_logs" {
 
   action {
     key    = "loki.attribute.labels"
-    value  = "level, activity_action, activity_platform, activity_outcome"
+    value  = "level, activity_action, activity_platform, activity_outcome, activity_category"
     action = "insert"
   }
 

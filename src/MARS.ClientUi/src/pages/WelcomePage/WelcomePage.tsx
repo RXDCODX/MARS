@@ -1,94 +1,155 @@
 import { ReloadOutlined } from "@ant-design/icons";
-import { Button } from "antd";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Card, Skeleton, Typography } from "antd";
+import { Suspense, useMemo, useState } from "react";
 
 import { reactBitsBackgroundComponentRegistry } from "@/components/ReactBitsBackgroundsLegacy/registry";
 import { StateBlock } from "@/components/ui";
-import { useAsyncResource } from "@/shared/hooks";
+import { activityApi } from "@/shared/api/activity";
+import { dashboardApi } from "@/shared/api/dashboard";
+import { homeCardsApi } from "@/shared/api/homeCards";
+import { useCachedResource } from "@/shared/hooks";
 
-import ConnectionCard from "./components/ConnectionCard";
+import ActivityPreviewCard from "./components/ActivityPreviewCard";
 import DashboardHeader from "./components/DashboardHeader";
-import QuickLinksCard from "./components/QuickLinksCard";
+import MetricModal from "./components/MetricModal";
+import RandomMemCard from "./components/RandomMemCard";
+import ServiceTiles from "./components/ServiceTiles";
+import SoundRequestCard from "./components/SoundRequestCard";
 import StatCard from "./components/StatCard";
+import StatusCard from "./components/StatusCard";
+import WaifuCountCard from "./components/WaifuCountCard";
 import WeddingAnniversaryCard from "./components/WeddingAnniversaryCard";
 import { loadServerStats } from "./welcomeApi";
-import {
-  formatBytes,
-  formatRelativeTime,
-  formatUptime,
-} from "./welcomeFormatters";
+import { formatBytes, formatUptime } from "./welcomeFormatters";
 import type { ServerStats } from "./WelcomePage.types";
 
 const ParticlesBg = reactBitsBackgroundComponentRegistry.Particles;
-const POLL_INTERVAL_MS = 3000;
+
+type MetricKey = "cpu" | "memory" | "gc" | "uptime" | "threads";
+
+const METRIC_TITLES: Record<MetricKey, string> = {
+  cpu: "CPU",
+  memory: "Память (Working Set)",
+  gc: "GC Heap",
+  uptime: "Аптайм",
+  threads: "Потоки",
+};
+
+const RELAY_DESCRIPTIONS: Record<string, string> = {
+  "routing-active": "маршрутизирует в голосовой канал",
+  "target-not-in-channel": "цель не в голосовом канале",
+  "bot-not-in-channel": "бот не в голосовом канале",
+  idle: "ожидает цель",
+  "discord-gateway-down": "Discord gateway недоступен",
+  "lavalink-down": "Lavalink недоступен",
+  "tts-hub-down": "TTS hub недоступен",
+  unknown: "нет данных от Discord",
+};
+
+const relayTone = (state?: string | null): "ok" | "error" | "neutral" => {
+  switch (state) {
+    case "routing-active": {
+      return "ok";
+    }
+    case "discord-gateway-down":
+    case "lavalink-down":
+    case "tts-hub-down": {
+      return "error";
+    }
+    default: {
+      return "neutral";
+    }
+  }
+};
+
+const booleanTone = (value: boolean): "ok" | "error" =>
+  value ? "ok" : "error";
+
+const toggleTone = (value: boolean): "ok" | "neutral" =>
+  value ? "ok" : "neutral";
+
+const ttsTone = (stats: ServerStats): "ok" | "warning" | "error" => {
+  if (stats.isTtsConnected) return "ok";
+  return stats.isTtsServiceAvailable ? "warning" : "error";
+};
+
+const ttsState = (stats: ServerStats): string => {
+  if (stats.isTtsConnected) return "Подключено";
+  return stats.isTtsServiceAvailable ? "Плеер не подключён" : "Недоступно";
+};
 
 const WelcomePage: React.FC = () => {
-  const [liveStats, setLiveStats] = useState<ServerStats>();
-  const [pollError, setPollError] = useState<string>();
+  const [metric, setMetric] = useState<MetricKey | null>(null);
 
-  const fetchStats = useCallback(
-    (signal: AbortSignal) => loadServerStats(signal),
-    []
+  const serverStats = useCachedResource<ServerStats>(
+    "server-stats",
+    signal => loadServerStats(signal),
+    { pollMs: 5000 }
   );
 
-  const { data, loading, error, retry } = useAsyncResource(fetchStats, []);
+  const overview = useCachedResource(
+    "dashboard-overview",
+    signal => dashboardApi.overview(signal),
+    { pollMs: 15_000 }
+  );
 
-  const stats = liveStats ?? data;
-  const errorMessage = error?.message ?? pollError;
+  const activity = useCachedResource(
+    "activity-preview",
+    signal => activityApi.preview(signal),
+    { pollMs: 30_000 }
+  );
 
-  // Первичную загрузку делает useAsyncResource; после неё раз в 3 секунды
-  // обновляем только данные, не переводя страницу в состояние загрузки.
-  useEffect(() => {
-    if (!data) return;
+  const waifu = useCachedResource(
+    "waifu-count",
+    signal => homeCardsApi.waifuCount(signal),
+    { pollMs: 30_000 }
+  );
 
-    let isCancelled = false;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "hidden") return;
+  const soundRequest = useCachedResource(
+    "sound-request",
+    signal => homeCardsApi.soundRequest(signal),
+    { pollMs: 30_000 }
+  );
 
-      void loadServerStats()
-        .then(next => {
-          if (isCancelled) return;
-          setLiveStats(next);
-          setPollError(undefined);
-        })
-        .catch(() => {
-          if (!isCancelled) setPollError("Сервер недоступен");
-        });
-    }, POLL_INTERVAL_MS);
+  const randomMem = useCachedResource(
+    "random-mem",
+    async signal => {
+      const [total, types] = await Promise.all([
+        homeCardsApi.randomMemCount(signal),
+        homeCardsApi.randomMemTypes(signal),
+      ]);
+      return { total, types };
+    },
+    { pollMs: 30_000 }
+  );
 
-    return () => {
-      isCancelled = true;
-      clearInterval(timer);
+  const stats = serverStats.data;
+  const services = overview.data?.services ?? [];
+
+  const aggregate = useMemo(() => {
+    const sum = (pick: (service: (typeof services)[number]) => number | null | undefined) =>
+      services.reduce((total, service) => total + (pick(service) ?? 0), 0);
+
+    const uptime = services.reduce(
+      (max, service) => Math.max(max, service.uptimeSeconds ?? 0),
+      0
+    );
+
+    return {
+      cpu: services.length > 0 ? sum(service => service.cpuPercent) : null,
+      memory: services.length > 0 ? sum(service => service.memoryBytes) : null,
+      gc: services.length > 0 ? sum(service => service.gcHeapBytes) : null,
+      threads: services.length > 0 ? sum(service => service.threadsCount) : null,
+      uptime: services.length > 0 ? uptime : null,
+      online: services.filter(
+        service => service.status.toLowerCase() === "running"
+      ).length,
+      total: services.length,
     };
-  }, [data]);
+  }, [services]);
 
-  const memoryUsedPercent = useMemo(
-    () =>
-      stats && stats.memoryTotalBytes > 0
-        ? Math.round(
-            ((stats.memoryWorkingSetBytes ?? 0) / stats.memoryTotalBytes) * 100
-          )
-        : 0,
-    [stats]
-  );
-
-  const gcUsedPercent = useMemo(
-    () =>
-      stats && stats.memoryTotalBytes > 0
-        ? Math.round(
-            ((stats.memoryGcHeapBytes ?? 0) / stats.memoryTotalBytes) * 100
-          )
-        : 0,
-    [stats]
-  );
-
-  const handleRetry = useCallback(() => {
-    setPollError(undefined);
-    retry();
-  }, [retry]);
-
-  const showLoading = loading && !stats;
-  const isErrorVisible = Boolean(errorMessage) && !stats && !loading;
+  const statsLoading = serverStats.loading && !stats;
+  const statsError = serverStats.error?.message;
 
   return (
     <div className="relative min-h-screen" data-testid="page-welcome">
@@ -106,23 +167,22 @@ const WelcomePage: React.FC = () => {
           />
         </Suspense>
       </div>
-      <div className="mx-auto max-w-[1200px] px-6 py-8">
-        <DashboardHeader stats={stats} offline={Boolean(errorMessage)} />
 
-        {loading && stats && (
-          <span role="status" className="sr-only">
-            Обновление статистики…
-          </span>
+      <div className="mx-auto max-w-[1400px] px-6 py-8">
+        <DashboardHeader stats={stats} offline={Boolean(statsError)} />
+
+        {statsLoading && (
+          <Card className="mb-3">
+            <Skeleton active paragraph={{ rows: 2 }} />
+          </Card>
         )}
 
-        {showLoading && <StateBlock.Loading message="Загрузка статистики..." />}
-
-        {isErrorVisible && (
+        {statsError && !stats && (
           <StateBlock.Error
             title="Не удалось загрузить статистику"
-            subTitle={errorMessage}
+            subTitle={statsError}
             extra={
-              <Button icon={<ReloadOutlined />} onClick={handleRetry}>
+              <Button icon={<ReloadOutlined />} onClick={serverStats.refresh}>
                 Повторить
               </Button>
             }
@@ -137,150 +197,201 @@ const WelcomePage: React.FC = () => {
             >
               <StatCard
                 title="CPU"
-                value={`${stats.cpuUsagePercent}%`}
-                subtitle={`${stats.processorCount ?? 0} ядер`}
+                value={
+                  aggregate.cpu == null ? "—" : `${aggregate.cpu.toFixed(1)}%`
+                }
+                subtitle={`${aggregate.total} сервисов`}
                 icon="⚡"
-                progress={stats.cpuUsagePercent ?? 0}
                 dataTestId="stat-cpu"
+                onClick={() => setMetric("cpu")}
               />
               <StatCard
                 title="Память (Working Set)"
-                value={formatBytes(stats.memoryWorkingSetBytes)}
-                subtitle={`из ${formatBytes(stats.memoryTotalBytes)}`}
+                value={
+                  aggregate.memory == null
+                    ? "—"
+                    : formatBytes(aggregate.memory)
+                }
+                subtitle="суммарно по сервисам"
                 icon="💾"
-                progress={memoryUsedPercent}
                 dataTestId="stat-memory-working"
+                onClick={() => setMetric("memory")}
               />
               <StatCard
                 title="GC Heap"
-                value={formatBytes(stats.memoryGcHeapBytes)}
-                subtitle={`${gcUsedPercent}% от total`}
+                value={
+                  aggregate.gc == null ? "—" : formatBytes(aggregate.gc)
+                }
+                subtitle="суммарно по сервисам"
                 icon="🗑️"
-                progress={gcUsedPercent}
                 dataTestId="stat-gc-heap"
+                onClick={() => setMetric("gc")}
               />
               <StatCard
                 title="Аптайм"
-                value={formatUptime(stats.uptimeSeconds)}
-                subtitle="время работы"
+                value={formatUptime(aggregate.uptime)}
+                subtitle="самый старый процесс"
                 icon="⏱️"
                 dataTestId="stat-uptime"
+                onClick={() => setMetric("uptime")}
               />
-            </section>
-
-            <section
-              aria-label="Ресурсы и быстрые ссылки"
-              className="flex flex-wrap gap-3"
-            >
               <StatCard
                 title="Потоки"
-                value={String(stats.threadCount ?? 0)}
-                subtitle="активных потоков"
+                value={
+                  aggregate.threads == null
+                    ? "—"
+                    : String(aggregate.threads)
+                }
+                subtitle="суммарно по процессам"
                 icon="🧵"
                 dataTestId="stat-threads"
+                onClick={() => setMetric("threads")}
               />
               <StatCard
                 title="Сервисы"
-                value={`${stats.activeServicesCount ?? 0}/${stats.totalServicesCount ?? 0}`}
-                subtitle="активных"
+                value={`${aggregate.online}/${aggregate.total}`}
+                subtitle="запущено"
                 icon="⚙️"
                 dataTestId="stat-services"
               />
-              <QuickLinksCard />
             </section>
 
             <section
               aria-label="Состояние подключений"
-              className="mt-3 flex flex-wrap gap-3"
+              className="mb-3 flex flex-wrap gap-3"
             >
-              <ConnectionCard
+              <StatusCard
                 title="Twitch EventSub"
-                connected={stats.isEventSubConnected}
+                state={stats.isEventSubConnected ? "Подключено" : "Отключено"}
                 icon="🔌"
+                tone={booleanTone(stats.isEventSubConnected)}
                 dataTestId="stat-eventsub"
               />
-              <ConnectionCard
+              <StatusCard
                 title="Twitch Chat"
-                connected={stats.isTwitchChatConnected}
+                state={stats.isTwitchChatConnected ? "Подключено" : "Отключено"}
                 icon="💬"
+                tone={booleanTone(stats.isTwitchChatConnected)}
                 dataTestId="stat-twitch-chat"
               />
-              <ConnectionCard
+              <StatusCard
                 title="AudioController (SoundBar)"
-                connected={stats.isAudioControllerConnected}
+                state={
+                  stats.isAudioControllerConnected ? "Подключено" : "Отключено"
+                }
                 icon="🔊"
+                tone={booleanTone(stats.isAudioControllerConnected)}
                 dataTestId="stat-audio-soundbar"
               />
-              <ConnectionCard
+              <StatusCard
                 title="AudioController (TTS)"
-                connected={stats.isTtsConnected}
+                state={ttsState(stats)}
                 icon="🗣️"
+                tone={ttsTone(stats)}
                 dataTestId="stat-audio-tts"
               />
-              <ConnectionCard
+              <StatusCard
                 title="PuntoSwitcher"
-                connected={stats.isPuntoSwitcherEnabled}
+                state={stats.isPuntoSwitcherEnabled ? "Включено" : "Выключено"}
                 icon="⌨️"
+                tone={toggleTone(stats.isPuntoSwitcherEnabled)}
                 dataTestId="stat-punto-switcher"
-                connectedText="Включено"
-                disconnectedText="Выключено"
               />
-              <ConnectionCard
+              <StatusCard
                 title="TTS Filter"
-                connected={stats.isTtsFilterEnabled}
+                state={stats.isTtsFilterEnabled ? "Включено" : "Выключено"}
                 icon="🔇"
+                tone={toggleTone(stats.isTtsFilterEnabled)}
                 dataTestId="stat-tts-filter"
-                connectedText="Включено"
-                disconnectedText="Выключено"
               />
-              <ConnectionCard
+              <StatusCard
                 title="Discord TTS Relay"
-                connected={stats.isDiscordTtsRelayEnabled ?? false}
+                state={stats.isDiscordTtsRelayEnabled ? "Активно" : "Неактивно"}
+                description={
+                  RELAY_DESCRIPTIONS[stats.discordRelayState ?? "unknown"] ??
+                  RELAY_DESCRIPTIONS.unknown
+                }
                 icon="🤖"
+                tone={relayTone(stats.discordRelayState)}
                 dataTestId="stat-discord-tts-relay"
-                connectedText="Активно"
-                disconnectedText="Неактивно"
               />
             </section>
-
-            <section
-              aria-label="Активность автоматизаций"
-              className="mt-3 flex flex-wrap gap-3"
-            >
-              <StatCard
-                title="Danbooru AutoPost"
-                value={String(stats.danbooruAutoPostTotalPosts ?? 0)}
-                subtitle={`постов | ${formatRelativeTime(stats.danbooruAutoPostLastPostedAtUtc)}`}
-                icon="🎨"
-                dataTestId="stat-danbooru-autopost"
-              />
-              <StatCard
-                title="NSFWBooru AutoPost"
-                value={String(stats.nsfwBooruAutoPostTotalPosts ?? 0)}
-                subtitle={`постов | ${formatRelativeTime(stats.nsfwBooruAutoPostLastPostedAtUtc)}`}
-                icon="🔒"
-                dataTestId="stat-nsfwbooru-autopost"
-              />
-              <StatCard
-                title="Telegram-Discord Bridge"
-                value={String(stats.telegramDiscordBridgeTotalBindings ?? 0)}
-                subtitle={`связей | ${formatRelativeTime(stats.telegramDiscordBridgeLastProcessedAtUtc)}`}
-                icon="🌉"
-                dataTestId="stat-telegram-discord-bridge"
-              />
-            </section>
-
-            {(stats.nearestWeddingAnniversaryName ||
-              stats.nearestWeddingAnniversaryUser ||
-              stats.nearestWeddingAnniversaryDate) && (
-              <WeddingAnniversaryCard
-                user={stats.nearestWeddingAnniversaryUser}
-                name={stats.nearestWeddingAnniversaryName}
-                date={stats.nearestWeddingAnniversaryDate}
-              />
-            )}
           </>
         )}
+
+        <Card
+          title="Сервисы"
+          size="small"
+          className="mb-3"
+          data-testid="card-services"
+          extra={
+            overview.error ? (
+              <Typography.Text type="danger" className="text-xs">
+                {overview.error.message}
+              </Typography.Text>
+            ) : null
+          }
+        >
+          {overview.loading && !overview.data ? (
+            <Skeleton active paragraph={{ rows: 3 }} />
+          ) : services.length === 0 ? (
+            <StateBlock.Empty description="Нет данных о сервисах" />
+          ) : (
+            <ServiceTiles
+              services={services}
+              activeAlerts={overview.data?.activeAlerts}
+              infrastructure={overview.data?.infrastructure}
+            />
+          )}
+        </Card>
+
+        <section
+          aria-label="Сводка"
+          className="mb-3 flex flex-wrap items-start gap-3"
+        >
+          <WaifuCountCard
+            count={waifu.data ?? 0}
+            loading={waifu.loading}
+            error={waifu.error?.message}
+          />
+          <ActivityPreviewCard
+            items={activity.data ?? []}
+            loading={activity.loading}
+            error={activity.error?.message}
+            stale={activity.stale}
+          />
+          <SoundRequestCard
+            queueCount={soundRequest.data?.queueCount ?? 0}
+            currentTrack={soundRequest.data?.currentTrack}
+            loading={soundRequest.loading}
+            error={soundRequest.error?.message}
+          />
+          <RandomMemCard
+            total={randomMem.data?.total ?? 0}
+            types={randomMem.data?.types ?? []}
+            loading={randomMem.loading}
+            error={randomMem.error?.message}
+          />
+        </section>
+
+        {stats &&
+          (stats.nearestWeddingAnniversaryName ||
+            stats.nearestWeddingAnniversaryUser ||
+            stats.nearestWeddingAnniversaryDate) && (
+            <WeddingAnniversaryCard
+              user={stats.nearestWeddingAnniversaryUser}
+              name={stats.nearestWeddingAnniversaryName}
+              date={stats.nearestWeddingAnniversaryDate}
+            />
+          )}
+
+        <MetricModal
+          open={metric !== null}
+          title={metric ? METRIC_TITLES[metric] : ""}
+          services={services}
+          generatedAtUtc={overview.data?.generatedAtUtc}
+          onClose={() => setMetric(null)}
+        />
       </div>
     </div>
   );

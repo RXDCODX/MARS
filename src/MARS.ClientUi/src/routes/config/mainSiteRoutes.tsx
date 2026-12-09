@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { Navigate } from "react-router-dom";
 
 import { PageLoader } from "@/components/LazyLoader";
 import Layout from "@/pages/Layout/Layout";
@@ -9,14 +10,16 @@ import {
 } from "../utils/prefetchRoutes";
 import { RouteConfig } from "./RouteConfig";
 
-// КРИТИЧНЫЕ компоненты - загружаются сразу для главной страницы
-const dashboardPageLoader = () => import("@/pages/Dashboard/Dashboard");
-const DashboardPage = lazy(dashboardPageLoader);
+// КРИТИЧНЫЙ компонент — главная страница загружается сразу.
+const welcomePageLoader = () => import("@/pages/WelcomePage/WelcomePage");
+const WelcomePage = lazy(welcomePageLoader);
 
-// Регистрируем критичный компонент
-registerCriticalComponents([dashboardPageLoader]);
+registerCriticalComponents([welcomePageLoader]);
 
 // Остальные страницы - lazy loading для оптимизации производительности
+const activityPageLoader = () => import("@/pages/ActivityPage");
+const ActivityPage = lazy(activityPageLoader);
+
 const aboutPageLoader = () => import("@/pages/AboutPage");
 const AboutPage = lazy(aboutPageLoader);
 
@@ -25,9 +28,6 @@ const DocsPage = lazy(docsPageLoader);
 
 const contactsPageLoader = () => import("@/pages/ContactsPage");
 const ContactsPage = lazy(contactsPageLoader);
-
-const welcomePageLoader = () => import("@/pages/WelcomePage/WelcomePage");
-const WelcomePage = lazy(welcomePageLoader);
 
 const routesPageLoader = () => import("@/pages/RoutesPage/RoutesPage");
 const RoutesPage = lazy(routesPageLoader);
@@ -90,7 +90,7 @@ registerPrefetchComponents([
   aboutPageLoader,
   docsPageLoader,
   contactsPageLoader,
-  welcomePageLoader,
+  activityPageLoader,
   commandsPageLoader,
   routesPageLoader,
   // Тяжелые страницы
@@ -137,7 +137,7 @@ export const mainSiteRoutes: RouteConfig[] = [
     element: (
       <Layout>
         <Suspense fallback={<PageLoader />}>
-          <DashboardPage />
+          <WelcomePage />
         </Suspense>
       </Layout>
     ),
@@ -146,10 +146,16 @@ export const mainSiteRoutes: RouteConfig[] = [
     path: "/welcome",
     name: "Welcome",
     type: "site",
+    element: <Navigate to="/" replace />,
+  },
+  {
+    path: "/activity",
+    name: "Бизнес-активности",
+    type: "control panel",
     element: (
       <Layout>
         <Suspense fallback={<PageLoader />}>
-          <WelcomePage />
+          <ActivityPage />
         </Suspense>
       </Layout>
     ),

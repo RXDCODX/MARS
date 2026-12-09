@@ -57,4 +57,11 @@ public interface IAudioControllerClient
     /// Базовый адрес сервиса, откуда берутся запросы.
     /// </summary>
     string ServiceEndpoint { get; }
+
+    /// <summary>
+    /// Проверяет, что сервис отвечает на <c>/health</c>. Исключения не
+    /// пробрасываются: недоступный AudioController — штатный результат
+    /// <c>false</c> для панели состояния.
+    /// </summary>
+    Task<bool> CheckHealthAsync(CancellationToken cancellationToken = default);
 }

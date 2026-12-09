@@ -37,8 +37,10 @@ public class ServiceManager : IServiceManager
 
         var services = new (string Name, string DisplayName, string Description, string Endpoint)[]
         {
+            ("gateway", "Gateway", "YARP Gateway", _endpoints.Gateway),
             ("twitch-core", "Twitch Core", "Основной Twitch сервис", _endpoints.TwitchCore),
             ("waifu-gacha", "Waifu Gacha", "Сервис вайфу гача", _endpoints.WaifuGacha),
+            ("shikimori", "Shikimori", "Сервис Shikimori", _endpoints.Shikimori),
             ("telegram", "Telegram", "Telegram бот", _endpoints.Telegram),
             ("discord", "Discord", "Discord бот", _endpoints.Discord),
             ("commands", "Commands", "Сервис команд", _endpoints.Commands),
@@ -48,6 +50,7 @@ public class ServiceManager : IServiceManager
             ("alerts", "Alerts", "Сервис алертов", _endpoints.Alerts),
             ("scoreboard", "Scoreboard", "Сервис табло", _endpoints.Scoreboard),
             ("media-storage", "Media Storage", "Сервис хранения медиа", _endpoints.MediaStorage),
+            ("admin", "Admin", "Сервис администрирования", _endpoints.Admin),
         };
 
         foreach (var (name, displayName, description, endpoint) in services)

@@ -1,13 +1,11 @@
 import { Menu } from "antd";
 import React, { useCallback, useMemo, useState } from "react";
 
-import Dashboard from "../Dashboard/Dashboard";
 import styles from "./AdminPanel.module.scss";
 import { AdminPanelProps as AdminPanelProperties } from "./AdminPanel.types";
 import SpotifyAuthManager from "./sections/SpotifyAuthManager";
 
 const menuDefinitions = [
-  { key: "dashboard", label: "Дашборд" },
   { key: "spotify", label: "🎵 Spotify" },
   { key: "servers", label: "Серверы" },
   { key: "logs", label: "Логи" },
@@ -17,15 +15,12 @@ const menuDefinitions = [
 ];
 
 const AdminPanel: React.FC<AdminPanelProperties> = () => {
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState("spotify");
 
   const menuItems = useMemo(() => menuDefinitions, []);
 
   const renderContent = useCallback(() => {
     switch (activeTab) {
-      case "dashboard": {
-        return <Dashboard />;
-      }
       case "spotify": {
         return <SpotifyAuthManager />;
       }
@@ -70,7 +65,7 @@ const AdminPanel: React.FC<AdminPanelProperties> = () => {
         );
       }
       default: {
-        return <Dashboard />;
+        return <SpotifyAuthManager />;
       }
     }
   }, [activeTab]);

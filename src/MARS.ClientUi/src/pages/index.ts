@@ -8,7 +8,7 @@ export { default as WelcomePage } from "./WelcomePage";
 export { default as AdminPanel } from "./AdminPanel/AdminPanel";
 export { default as AutoMessageBillboardPage } from "./AutoMessageBillboardPage";
 export { default as AutoMessagesPage } from "./AutoMessagesPage";
-export { default as Dashboard } from "./Dashboard/Dashboard";
+export { default as ActivityPage } from "./ActivityPage";
 export { default as EnvironmentVariablesPage } from "./EnvironmentVariablesPage";
 export { default as RootStatePage } from "./RootStatePage";
 export { default as ServerViewer } from "./ServerViewer/ServerViewer";
