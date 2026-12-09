@@ -128,8 +128,6 @@ Loki. После изменений конфигурации Alloy нужно п
 - `GET /api/Dashboard/activity-stats` — статистика по действиям, сервисам,
   платформам, timeline и активным авторам.
 - `GET /api/Dashboard/metrics/history` — история CPU/RAM/GC из Prometheus.
-- `GET /api/ServiceManager/service/{serviceName}/logs` — технические и
-  бизнес-логи сервиса из Loki.
 
 Полный журнал открывается на `/activity`, мини-версия — в модалке главной.
 Ссылки на дашборды Grafana строятся как `/grafana/d/mars-logs` и
