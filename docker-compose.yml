@@ -1,4 +1,4 @@
-name: mars-prod
+﻿name: mars-prod
 
 # Все учётные данные приходят из переменных окружения, которые compose берёт из
 # файла, переданного флагом `--env-file`. Файла по умолчанию (.env) в репозитории
@@ -61,7 +61,7 @@ x-service-defaults: &service-defaults
     # иначе они ушли бы через мост наружу.
     HTTP_PROXY: "http://egress-proxy:7890"
     HTTPS_PROXY: "http://egress-proxy:7890"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -865,4 +865,5 @@ configs:
         - DOMAIN-SUFFIX,localhost,DIRECT
         - DOMAIN-SUFFIX,host.docker.internal,DIRECT
         - MATCH,EGRESS
+
 
