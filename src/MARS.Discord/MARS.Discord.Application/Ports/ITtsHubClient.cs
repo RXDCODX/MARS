@@ -1,3 +1,4 @@
+using MARS.Discord.Application.Models;
 using MARS.Shared.Contracts.TTS;
 
 namespace MARS.Discord.Application.Ports;
@@ -13,10 +14,10 @@ public interface ITtsHubClient
     bool IsConnected { get; }
 
     /// <summary>
-    /// Готовая фраза, приведённая к формату голосового канала Discord
-    /// (48 kHz stereo s16le). Приходит уже после ресемплинга.
+    /// Готовая фраза из хаба: WAV и его длительность. Lavalink скачивает WAV
+    /// по URL, поэтому релей сохраняет его в буфере и передаёт узлу ссылку.
     /// </summary>
-    event Action<byte[], string>? AudioReceived;
+    event Action<TtsAudioReadyMessage>? AudioReceived;
 
     /// <summary>Общий mute/stop в плеере TTS: нужно немедленно замолчать.</summary>
     event Action? Stopped;

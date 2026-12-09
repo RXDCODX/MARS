@@ -173,7 +173,6 @@
   </ItemGroup>
   <ItemGroup Label="Discord">
     <PackageVersion Include="DSharpPlus" Version="5.0.0-nightly-02624" />
-    <PackageVersion Include="DSharpPlus.Voice" Version="5.0.0-nightly-02624" />
   </ItemGroup>
   <ItemGroup Label="Аудио">
     <!-- NAudio.Wasapi, а не метапакет NAudio: Core Audio API

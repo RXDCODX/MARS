@@ -1,3 +1,4 @@
+using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.TTS;
@@ -18,9 +19,10 @@ namespace MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
 /// готов играть, и снимается вместе с маршрутизацией.
 /// </para>
 /// <para>
-/// WAV из хаба приводится к формату VoiceNext здесь же: событие несёт аудио в
-/// том виде, в котором его синтезировал TTS. Ошибка разбора не должна ронять
-/// поток событий — фраза пропускается с предупреждением.
+/// Хаб присылает WAV в том виде, в котором его синтезировал TTS: ресемплинг и
+/// отправку в канал выполняет Lavalink, поэтому клиент только передаёт фразу
+/// со всеми метаданными в релей. Ошибка обработчика не должна ронять поток
+/// событий.
 /// </para>
 /// </remarks>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
@@ -38,23 +40,20 @@ public sealed class SignalRTtsHubClient : ITtsHubClient, IAsyncDisposable
     ];
 
     private readonly string _hubUrl;
-    private readonly IWavToPcmConverter _converter;
     private readonly ILogger<SignalRTtsHubClient> _logger;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private HubConnection? _connection;
 
     public SignalRTtsHubClient(
         IOptions<ServiceEndpoints> endpoints,
-        IWavToPcmConverter converter,
         ILogger<SignalRTtsHubClient> logger
     )
     {
         _hubUrl = $"{endpoints.Value.TTS.TrimEnd('/')}/hubs/tts";
-        _converter = converter;
         _logger = logger;
     }
 
-    public event Action<byte[], string>? AudioReceived;
+    public event Action<TtsAudioReadyMessage>? AudioReceived;
 
     public event Action? Stopped;
 
@@ -157,11 +156,13 @@ public sealed class SignalRTtsHubClient : ITtsHubClient, IAsyncDisposable
             .Build();
 
         // Аргументы события должны совпадать с вызовом TtsHubBroadcaster:
-        // id, messageId, wav, sampleRate, durationMs, user, text. Неиспользуемые
-        // параметры оставлены, чтобы число аргументов совпадало с отправленным.
+        // id, messageId, wav, sampleRate, durationMs, user, text.
         connection.On<string, string, byte[], int, int, object, string>(
             TtsHubEvents.AudioReady,
-            (_, _, wav, _, _, _, text) => DispatchAudio(wav, text)
+            (id, messageId, wav, sampleRate, durationMs, user, text) =>
+                DispatchAudio(
+                    new TtsAudioReadyMessage(id, messageId, wav, sampleRate, durationMs, user, text)
+                )
         );
         connection.On(
             TtsHubEvents.Stopped,
@@ -188,22 +189,14 @@ public sealed class SignalRTtsHubClient : ITtsHubClient, IAsyncDisposable
         return connection;
     }
 
-    private void DispatchAudio(byte[] wav, string text)
+    private void DispatchAudio(TtsAudioReadyMessage message)
     {
-        if (wav.Length == 0)
+        if (message.Wav is null || message.Wav.Length == 0)
         {
             return;
         }
 
-        try
-        {
-            var pcm = _converter.Convert(wav);
-            InvokeSafely(() => AudioReceived?.Invoke(pcm, text ?? string.Empty));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Не удалось преобразовать WAV из хаба TTS");
-        }
+        InvokeSafely(() => AudioReceived?.Invoke(message));
     }
 
     private void InvokeSafely(Action? handler)
