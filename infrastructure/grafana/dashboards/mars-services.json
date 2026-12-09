@@ -56,7 +56,7 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "decmbytes", "custom": { "drawStyle": "line", "fillOpacity": 10 } },
+        "defaults": { "unit": "mbytes", "custom": { "drawStyle": "line", "fillOpacity": 10 } },
         "overrides": []
       }
     },
@@ -74,7 +74,7 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "decmbytes", "custom": { "drawStyle": "line", "fillOpacity": 10 } },
+        "defaults": { "unit": "mbytes", "custom": { "drawStyle": "line", "fillOpacity": 10 } },
         "overrides": []
       }
     },

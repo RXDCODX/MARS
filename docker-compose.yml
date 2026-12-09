@@ -698,7 +698,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-mars}
       # Grafana публикуется через Gateway по /grafana: без serve_from_sub_path
       # её ассеты и редиректы уходили бы на корень Gateway.
-      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:${MARS_PORT_GATEWAY:-6001}/grafana/}
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:6001/grafana/}
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       # Панель — внутренняя: ссылки с главной должны открывать дашборды без
       # формы входа. Viewer не даёт править и создавать дашборды.
