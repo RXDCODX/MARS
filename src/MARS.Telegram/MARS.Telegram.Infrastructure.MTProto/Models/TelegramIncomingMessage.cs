@@ -37,4 +37,10 @@ public sealed record TelegramIncomingMessage(
 {
     /// <summary>Есть ли в сообщении фото или документ.</summary>
     public bool HasMedia => Photo is not null || Document is not null;
+
+    /// <summary>
+    /// Автор сообщения. <c>null</c> у анонимных администраторов и постов от имени
+    /// канала: у них <c>from_id</c> указывает на чат, а не на человека.
+    /// </summary>
+    public long? SenderUserId { get; init; }
 }

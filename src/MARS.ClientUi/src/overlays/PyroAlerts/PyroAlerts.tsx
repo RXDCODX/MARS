@@ -85,19 +85,29 @@ export default function PyroAlerts() {
       return;
     }
 
-    // Берем первый алерт из очереди
-    const nextAlert = highPriorityQueue[0];
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCurrentHighPriority(nextAlert);
+    setCurrentHighPriority(highPriorityQueue[0]);
+  }, [highPriorityQueue, currentHighPriority]);
 
-    // Удаляем его из очереди через 2 секунды (время показа)
-    const timer = setTimeout(() => {
-      setHighPriorityQueue(previous => previous.slice(1));
-      setCurrentHighPriority(null);
-    }, 2000);
+  // Страховка на случай, если примитив не вызвал callback (например, медиа не
+  // загрузилось). Примитивы снимают алерт сами по завершении, поэтому окно
+  // считается по Duration, а не фиксированные 2 секунды: голосовое и видео
+  // иначе обрывались бы, не доиграв, и не возвращали звук OBS.
+  useEffect(() => {
+    if (!currentHighPriority) {
+      return;
+    }
+
+    const lifetimeMs =
+      Math.max(2, currentHighPriority.mediaInfo.metaInfo.duration) * 1000 +
+      5000;
+    const timer = setTimeout(
+      () => removeHighPrior(currentHighPriority),
+      lifetimeMs
+    );
 
     return () => clearTimeout(timer);
-  }, [highPriorityQueue, currentHighPriority]);
+  }, [currentHighPriority, removeHighPrior]);
 
   useInjectStyles(`
     body {

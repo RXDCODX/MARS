@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using MARS.Telegram.Infrastructure.MTProto.Models;
 using TL;
 
 namespace MARS.Telegram.Infrastructure.MTProto.Messaging;
@@ -84,6 +85,41 @@ public interface ITelegramBotConnection : IDisposable
     /// </summary>
     Task<InputPeerChannel?> ResolveChannelAsync(
         long channelId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Профиль пользователя: имя, username и признак бота. <c>null</c>, если
+    /// Telegram не отдал пользователя.
+    /// </summary>
+    Task<TelegramUserProfile?> GetUserAsync(
+        long userId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Скачивает текущую аватарку пользователя. <c>null</c>, если аватарки нет
+    /// или Telegram её не отдал.
+    /// </summary>
+    Task<byte[]?> DownloadProfilePhotoAsync(
+        long userId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Полный список участников канала/супергруппы. Боты и удалённые аккаунты
+    /// отфильтрованы: они не могут быть донатами.
+    /// </summary>
+    Task<IReadOnlyList<TelegramUserProfile>> GetChannelParticipantsAsync(
+        InputPeerChannel channel,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Ставит реакцию на сообщение от имени бота.</summary>
+    Task SendReactionAsync(
+        InputPeer peer,
+        int messageId,
+        string emoji,
         CancellationToken cancellationToken = default
     );
 }

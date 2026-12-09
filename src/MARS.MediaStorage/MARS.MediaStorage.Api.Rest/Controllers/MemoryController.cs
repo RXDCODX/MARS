@@ -25,7 +25,7 @@ public class MemoryController : Controller
             };
 
             await result.ExecuteResultAsync(context);
-            await MemoryStorage.DeleteFileAsync(fileName);
+            await MemoryStorage.MarkServedAsync(fileName);
             return;
         }
 
