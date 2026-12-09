@@ -8,7 +8,7 @@
 |---|---|
 | [Межсервисные события: Wolverine + RabbitMQ](messaging-wolverine.md) | Контракты, reflection discovery, публикация через `IMessageBus`, listener-классы, exchange/queue, DLQ, конфигурация и тесты |
 | [Бизнес-логирование и MARS Dashboard](business-activity-logging.md) | Единый `IBusinessActivityLogger`, формат бизнес-активностей, Loki labels, Dashboard API, доступ и проверка |
-| [Lavalink](lavalink.md) | Аудио-узел Discord: зачем нужен, порт, пароль, конфиг и проверка |
+| [Lavalink](lavalink.md) | Аудио-узел Discord: релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
 | [Mutation testing](mutation-testing.md) | Запуск и анализ mutation-тестов |
 
 ## Media Storage
