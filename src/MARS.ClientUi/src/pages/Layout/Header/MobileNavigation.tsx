@@ -56,7 +56,7 @@ const MobileNavigation = ({
               onClick={() => toggleSection(section.key)}
               aria-expanded={isOpen}
               aria-controls={panelId}
-              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium text-[var(--site-text-primary)] transition-colors hover:bg-[var(--site-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))] motion-reduce:transition-none"
+              className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-[14px] font-medium text-[var(--site-text-primary)] transition-colors hover:bg-[var(--site-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))] motion-reduce:transition-none"
             >
               {section.label}
               <span
@@ -71,7 +71,7 @@ const MobileNavigation = ({
             {isOpen && (
               <div
                 id={panelId}
-                className="my-1 ml-4 border-l-2 border-[var(--site-border-primary)] pl-3"
+                className="my-1 ml-4 border-l border-[var(--site-border-primary)] pl-3"
               >
                 {section.items.map(item => {
                   const active = isActive(item.path);
@@ -81,17 +81,12 @@ const MobileNavigation = ({
                       to={item.path}
                       onClick={onLinkClick}
                       aria-current={active ? "page" : undefined}
-                      className={`block rounded-lg px-3 py-1.5 text-sm no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))] motion-reduce:transition-none ${
+                      className={`block rounded-md px-3 py-1.5 text-[14px] no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))] motion-reduce:transition-none ${
                         active
-                          ? "bg-[var(--site-hover-bg)] text-[var(--site-text-accent)]"
-                          : "text-[var(--site-text-primary)] hover:bg-[var(--site-hover-bg)]"
+                          ? "bg-[var(--site-hover-bg)] font-medium text-[var(--site-text-primary)]"
+                          : "text-[var(--site-text-secondary)] hover:bg-[var(--site-hover-bg)] hover:text-[var(--site-text-primary)]"
                       }`}
                     >
-                      {item.icon && (
-                        <span aria-hidden="true" className="mr-2">
-                          {item.icon}
-                        </span>
-                      )}
                       {item.label}
                     </Link>
                   );

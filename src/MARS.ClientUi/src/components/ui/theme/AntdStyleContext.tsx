@@ -11,7 +11,13 @@ import {
 
 import { useTheme } from "@/contexts/Theme";
 
+/**
+ * Стили AntD, которые по-прежнему принимает публичный контракт провайдера.
+ * Декоративные варианты сохранены для Storybook и обратной совместимости, но
+ * оболочка сайта их больше не предлагает: по умолчанию используется `minimal`.
+ */
 export const ANTD_STYLES = [
+  "minimal",
   "illustration",
   "mui",
   "cartoon",
@@ -29,6 +35,9 @@ export const ANTD_STYLES = [
 ] as const;
 
 export type AntdStyle = (typeof ANTD_STYLES)[number];
+
+/** Новый минимальный нейтральный стиль по умолчанию. */
+export const DEFAULT_ANTD_STYLE: AntdStyle = "minimal";
 
 interface AntdStyleContextType {
   antdStyle: AntdStyle;
@@ -56,12 +65,12 @@ export const AntdStyleProvider: React.FC<AntdStyleProviderProperties> = ({
 }) => {
   const { setTheme } = useTheme();
 
-  const [antdStyle, setAntdStyleState] = useState<AntdStyle>(() => {
-    const saved = localStorage.getItem("antd-style");
-    return saved && ANTD_STYLES.includes(saved as AntdStyle)
-      ? (saved as AntdStyle)
-      : "illustration";
-  });
+  // Стили-оформления убраны из оболочки сайта: сохранённый декоративный выбор
+  // намеренно не восстанавливаем, иначе посетитель остался бы на снятом
+  // оформлении без селектора. `setAntdStyle` по-прежнему принимает любой стиль
+  // из `ANTD_STYLES`, поэтому контракт провайдера не сломан.
+  const [antdStyle, setAntdStyleState] =
+    useState<AntdStyle>(DEFAULT_ANTD_STYLE);
 
   const previousStyleReference = useRef<AntdStyle>(antdStyle);
 

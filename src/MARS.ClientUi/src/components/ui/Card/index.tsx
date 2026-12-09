@@ -12,6 +12,14 @@ import { Card as AntCard } from "antd";
  * Поиск по проекту не находит ни одного использования обёртки; она оставлена на
  * случай, если понадобится, но без выдуманных подкомпонентов.
  */
-const Card = (properties: AntCardProperties) => <AntCard {...properties} />;
+/**
+ * Hairline-поверхность по умолчанию: минимальная система не рисует карточки
+ * тяжёлыми тенями, границу и радиус берут токены ConfigProvider. Явный
+ * `variant="outlined"` фиксирует это и для вызовов без оформления; переданный
+ * вызывающим `variant` всё равно побеждает, потому что идёт после.
+ */
+const Card = (properties: AntCardProperties) => (
+  <AntCard variant="outlined" {...properties} />
+);
 
 export default Card;

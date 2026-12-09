@@ -17,7 +17,7 @@ const DashboardHeader = memo(
   ({ stats, offline }: DashboardHeaderProperties) => (
     <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="m-0 text-2xl font-semibold text-[var(--site-text-primary)]">
+        <h1 className="m-0 text-[28px] leading-tight font-semibold tracking-tight text-[var(--site-text-primary)]">
           MARS Server Dashboard
         </h1>
         <Tag
@@ -30,7 +30,7 @@ const DashboardHeader = memo(
       </div>
 
       {stats && (
-        <ul className="m-0 flex list-none flex-wrap items-center gap-x-3 gap-y-1 p-0 text-xs">
+        <ul className="m-0 flex list-none flex-wrap items-center gap-x-3 gap-y-1 p-0 text-[12px]">
           <MetaValue value={stats.machineName} />
           <li aria-hidden="true" className="text-[var(--site-text-secondary)]">
             |

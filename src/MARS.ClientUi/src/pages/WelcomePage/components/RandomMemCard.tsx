@@ -1,4 +1,4 @@
-import { Card, Modal, Table, Typography } from "antd";
+import { Card, Modal, Table } from "antd";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -31,16 +31,16 @@ const RandomMemCard = ({
       }
       data-testid="card-random-mem"
     >
-      <Typography.Title level={3} className="m-0">
+      <p className="m-0 text-[28px] leading-none font-semibold tracking-tight text-[var(--site-text-primary)]">
         {loading ? "…" : total}
-      </Typography.Title>
-      <Typography.Text type="secondary" className="text-xs">
+      </p>
+      <p className="m-0 mt-1 text-[12px] text-[var(--site-text-secondary)]">
         {error ? error : "файлов доступно"}
-      </Typography.Text>
+      </p>
       <div className="mt-2">
         <button
           type="button"
-          className="cursor-pointer border-0 bg-transparent p-0 text-xs text-[var(--site-text-accent)]"
+          className="cursor-pointer rounded border-0 bg-transparent p-0 text-[12px] text-[var(--site-text-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
           onClick={() => setOpen(true)}
           disabled={loading}
         >

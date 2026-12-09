@@ -3,73 +3,76 @@ html:not([data-storybook]) {
   font-size: 20px;
 }
 
-/* Кастомные CSS переменные для тем */
+/*
+ * Максимально минимальная нейтральная система.
+ *
+ * Базовый слой — почти монохромный zinc, единственный акцент — приглушённый
+ * индиго-слейт. Семантические цвета используются только для реального статуса.
+ * Имена переменных сохранены ради существующих страниц, компонентов и
+ * оверлеев; изменены только значения.
+ */
 :root {
   // Цвета текста
-  --site-text-primary: #212529;
-  --site-text-secondary: #6c757d;
-  --site-text-tertiary: #adb5bd;
-  --site-text-muted: #adb5bd;
+  --site-text-primary: #18181b;
+  --site-text-secondary: #52525b;
+  --site-text-tertiary: #71717a;
+  --site-text-muted: #71717a;
   --site-text-light: #fff;
-  --site-text-dark: #000;
-  --site-text-accent: #667eea;
-  --site-text-success: #198754;
-  --site-text-warning: #ffc107;
-  --site-text-danger: #eb263a;
-  --site-text-info: #0dcaf0;
+  --site-text-dark: #09090b;
+  --site-text-accent: #4c5b7d;
+  --site-text-success: #15803d;
+  --site-text-warning: #b45309;
+  --site-text-danger: #b91c1c;
+  --site-text-info: #1e40af;
 
   // Цвета фонов
   --site-bg-primary: #fff;
-  --site-bg-secondary: #f8f9fa;
-  --site-bg-tertiary: #e9ecef;
+  --site-bg-secondary: #fafafa;
+  --site-bg-tertiary: #f4f4f5;
   --site-bg-card: #fff;
-  --site-bg-overlay: rgb(255 255 255 / 90%);
-  --site-bg-accent: #667eea;
-  --site-bg-success: #00ff8c;
-  --site-bg-warning: #fbff00;
-  --site-bg-danger: #c50010;
-  --site-bg-info: #cff4fc;
+  --site-bg-overlay: rgb(255 255 255 / 92%);
+  --site-bg-accent: #4c5b7d;
+  --site-bg-success: #15803d;
+  --site-bg-warning: #b45309;
+  --site-bg-danger: #b91c1c;
+  --site-bg-info: #1e40af;
 
   // Цвета границ
-  --site-border-primary: #dee2e6;
-  --site-border-secondary: #adb5bd;
-  --site-border-accent: #667eea;
-  --site-border-success: #198754;
-  --site-border-warning: #eeff07;
-  --site-border-danger: #dc3545;
-  --site-border-info: #0dcaf0;
+  --site-border-primary: #e4e4e7;
+  --site-border-secondary: #d4d4d8;
+  --site-border-accent: #4c5b7d;
+  --site-border-success: #15803d;
+  --site-border-warning: #b45309;
+  --site-border-danger: #b91c1c;
+  --site-border-info: #1e40af;
 
-  // Цвета теней
-  --site-shadow-light: 0 1px 3px rgb(0 0 0 / 10%);
-  --site-shadow-medium: 0 4px 6px rgb(0 0 0 / 15%);
-  --site-shadow-heavy: 0 10px 15px rgb(0 0 0 / 20%);
-  --site-shadow-inset: inset 0 1px 2px rgb(0 0 0 / 10%);
+  // Цвета теней: hairline, без многослойных «карточных» теней
+  --site-shadow-light: 0 1px 2px rgb(24 24 27 / 4%);
+  --site-shadow-medium: 0 1px 3px rgb(24 24 27 / 6%);
+  --site-shadow-heavy: 0 6px 16px rgb(24 24 27 / 8%);
+  --site-shadow-inset: inset 0 1px 2px rgb(24 24 27 / 4%);
 
   // Цвета для hover эффектов
-  --site-hover-bg: rgb(0 0 0 / 5%);
-  --site-hover-text: #495057;
-  --site-hover-border: #adb5bd;
+  --site-hover-bg: rgb(24 24 27 / 4%);
+  --site-hover-text: #18181b;
+  --site-hover-border: #a1a1aa;
 
-  // Цвета для фокуса
-  --site-focus-ring: rgb(102 126 234 / 25%);
-  --site-focus-border: #667eea;
+  // Цвета для фокуса: сплошное кольцо акцента, видимое на любом фоне
+  --site-focus-ring: rgb(76 91 125 / 70%);
+  --site-focus-border: #4c5b7d;
 
   // Цвета для scroll bars
-  --site-scrollbar-track: #f8f9fa;
-  --site-scrollbar-thumb: #adb5bd;
-  --site-scrollbar-thumb-hover: #6c757d;
+  --site-scrollbar-track: #f4f4f5;
+  --site-scrollbar-thumb: #d4d4d8;
+  --site-scrollbar-thumb-hover: #a1a1aa;
 
-  // Градиенты
-  --primary-gradient: linear-gradient(
-    135deg,
-    var(--site-bg-accent) 0%,
-    #764ba2 100%
-  );
+  // Градиент оставлен как токен ради совместимости, но визуально плоский
+  --primary-gradient: linear-gradient(180deg, #4c5b7d 0%, #4c5b7d 100%);
 
-  // Тени для текста
-  --text-shadow-light: 0 1px 2px rgb(0 0 0 / 10%);
-  --text-shadow-medium: 0 2px 4px rgb(0 0 0 / 15%);
-  --text-shadow-heavy: 0 4px 8px rgb(0 0 0 / 20%);
+  // Тени текста отключены: минимализм не использует свечение
+  --text-shadow-light: none;
+  --text-shadow-medium: none;
+  --text-shadow-heavy: none;
 
   // Bootstrap CSS variable fallbacks (после миграции с react-bootstrap на antd)
   --bs-primary: var(--site-bg-accent);
@@ -78,82 +81,78 @@ html:not([data-storybook]) {
   --bs-danger: var(--site-text-danger);
   --bs-warning: var(--site-text-warning);
   --bs-info: var(--site-text-info);
-  --bs-dark: #212529;
-  --bs-light: #f8f9fa;
+  --bs-dark: #18181b;
+  --bs-light: #f4f4f5;
   --bs-border-color: var(--site-border-primary);
   --bs-card-bg: var(--site-bg-card);
-  --bs-box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
-  --bs-box-shadow-sm: 0 1px 3px rgb(0 0 0 / 10%);
-  --bs-box-shadow-lg: 0 10px 15px rgb(0 0 0 / 20%);
+  --bs-box-shadow: var(--site-shadow-medium);
+  --bs-box-shadow-sm: var(--site-shadow-light);
+  --bs-box-shadow-lg: var(--site-shadow-heavy);
   --bs-text-muted: var(--site-text-muted);
 }
 
 [data-theme="dark"] {
   // Цвета текста (инвертированы)
-  --site-text-primary: #f8f9fa;
-  --site-text-secondary: #adb5bd;
-  --site-text-tertiary: #6c757d;
-  --site-text-muted: #6c757d;
-  --site-text-light: #000;
-  --site-text-dark: #fff;
-  --site-text-accent: #7c8df8;
-  --site-text-success: #20c997;
-  --site-text-warning: #ffc107;
-  --site-text-danger: #d40015;
-  --site-text-info: #0dcaf0;
+  --site-text-primary: #f4f4f5;
+  --site-text-secondary: #a1a1aa;
+  --site-text-tertiary: #8f8f98;
+  --site-text-muted: #8f8f98;
+  --site-text-light: #09090b;
+  --site-text-dark: #fafafa;
+  --site-text-accent: #a3aecb;
+  --site-text-success: #4ade80;
+  --site-text-warning: #fbbf24;
+  --site-text-danger: #f87171;
+  --site-text-info: #93c5fd;
 
   // Цвета фонов (инвертированы)
-  --site-bg-primary: #212529;
-  --site-bg-secondary: #343a40;
-  --site-bg-tertiary: #495057;
-  --site-bg-card: #343a40;
-  --site-bg-overlay: rgb(33 37 41 / 90%);
-  --site-bg-accent: #7c8df8;
-  --site-bg-success: #0f5132;
-  --site-bg-warning: #dfa700;
-  --site-bg-danger: #ff2137;
-  --site-bg-info: #055160;
+  --site-bg-primary: #09090b;
+  --site-bg-secondary: #0f0f11;
+  --site-bg-tertiary: #18181b;
+  --site-bg-card: #111113;
+  --site-bg-overlay: rgb(9 9 11 / 92%);
+  --site-bg-accent: #9aa7c7;
+  --site-bg-success: #4ade80;
+  --site-bg-warning: #fbbf24;
+  --site-bg-danger: #f87171;
+  --site-bg-info: #93c5fd;
 
   // Цвета границ (инвертированы)
-  --site-border-primary: #495057;
-  --site-border-secondary: #6c757d;
-  --site-border-accent: #7c8df8;
-  --site-border-success: #20c997;
-  --site-border-warning: #daff07;
-  --site-border-danger: #dc3545;
-  --site-border-info: #0dcaf0;
+  --site-border-primary: #27272a;
+  --site-border-secondary: #3f3f46;
+  --site-border-accent: #9aa7c7;
+  --site-border-success: #4ade80;
+  --site-border-warning: #fbbf24;
+  --site-border-danger: #f87171;
+  --site-border-info: #93c5fd;
 
-  // Цвета теней (инвертированы)
-  --site-shadow-light: 0 1px 3px rgb(0 0 0 / 30%);
-  --site-shadow-medium: 0 4px 6px rgb(0 0 0 / 40%);
-  --site-shadow-heavy: 0 10px 15px rgb(0 0 0 / 50%);
-  --site-shadow-inset: inset 0 1px 2px rgb(0 0 0 / 30%);
+  // Цвета теней (инвертированы), по-прежнему плоские
+  --site-shadow-light: 0 1px 2px rgb(0 0 0 / 40%);
+  --site-shadow-medium: 0 1px 3px rgb(0 0 0 / 50%);
+  --site-shadow-heavy: 0 8px 24px rgb(0 0 0 / 55%);
+  --site-shadow-inset: inset 0 1px 2px rgb(0 0 0 / 50%);
 
   // Цвета для hover эффектов (инвертированы)
-  --site-hover-bg: rgb(255 255 255 / 5%);
-  --site-hover-text: #ced4da;
-  --site-hover-border: #6c757d;
+  --site-hover-bg: rgb(244 244 245 / 6%);
+  --site-hover-text: #fafafa;
+  --site-hover-border: #52525b;
 
   // Цвета для фокуса (инвертированы)
-  --site-focus-ring: rgb(124 141 248 / 25%);
-  --site-focus-border: #7c8df8;
+  --site-focus-ring: rgb(154 167 199 / 70%);
+  --site-focus-border: #9aa7c7;
 
   // Цвета для scroll bars (инвертированы)
-  --site-scrollbar-track: #343a40;
-  --site-scrollbar-thumb: #6c757d;
-  --site-scrollbar-thumb-hover: #adb5bd;
+  --site-scrollbar-track: #18181b;
+  --site-scrollbar-thumb: #3f3f46;
+  --site-scrollbar-thumb-hover: #52525b;
 
-  // Градиенты для темной темы
-  --primary-gradient: linear-gradient(
-    135deg,
-    var(--site-bg-accent) 0%,
-    #9b6bc7 100%
-  );
+  // Градиент оставлен как токен ради совместимости, но визуально плоский
+  --primary-gradient: linear-gradient(180deg, #9aa7c7 0%, #9aa7c7 100%);
 
-  // Тени для текста в темной теме
-  --text-shadow-light: 0 1px 2px rgb(0 0 0 / 30%);
-  --text-shadow-medium: 0 2px 4px rgb(0 0 0 / 40%);
-  --text-shadow-heavy: 0 4px 8px rgb(0 0 0 / 50%);
+  // Тени для текста в темной теме отключены
+  --text-shadow-light: none;
+  --text-shadow-medium: none;
+  --text-shadow-heavy: none;
 
   // Bootstrap CSS variable fallbacks (тёмная тема)
   --bs-primary: var(--site-bg-accent);
@@ -162,32 +161,46 @@ html:not([data-storybook]) {
   --bs-danger: var(--site-text-danger);
   --bs-warning: var(--site-text-warning);
   --bs-info: var(--site-text-info);
-  --bs-dark: #f8f9fa;
-  --bs-light: #212529;
+  --bs-dark: #f4f4f5;
+  --bs-light: #18181b;
   --bs-border-color: var(--site-border-primary);
   --bs-card-bg: var(--site-bg-card);
-  --bs-box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
-  --bs-box-shadow-sm: 0 1px 3px rgb(0 0 0 / 30%);
-  --bs-box-shadow-lg: 0 10px 15px rgb(0 0 0 / 50%);
+  --bs-box-shadow: var(--site-shadow-medium);
+  --bs-box-shadow-sm: var(--site-shadow-light);
+  --bs-box-shadow-lg: var(--site-shadow-heavy);
   --bs-text-muted: var(--site-text-muted);
 }
 
 body {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    roboto,
+    "Helvetica Neue",
+    arial,
+    "Noto Sans",
+    sans-serif;
+  line-height: 1.5;
   color: var(--site-text-primary) !important;
   background-color: var(--site-bg-primary) !important;
   transition:
     background-color 0.3s ease,
     color 0.3s ease;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizelegibility;
 }
 
-/* Глобальные стили для текста с тенями */
+/* Глобальные стили для заголовков: без теней, плотный межбуквенный ритм */
 h1,
 h2,
 h3,
 h4,
 h5,
 h6 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-shadow: var(--text-shadow-light);
 }
 
@@ -207,7 +220,7 @@ p,
 span,
 div {
   overflow-wrap: break-word;
-  hyphens: auto;
+  hyphens: manual;
   max-width: 100%;
 }
 
@@ -223,13 +236,13 @@ div {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--primary-gradient);
+  background: var(--site-scrollbar-thumb);
   border-radius: 4px;
   transition: background 0.3s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+  background: var(--site-scrollbar-thumb-hover);
 }
 
 /* Для Firefox */
@@ -673,11 +686,11 @@ div {
 }
 
 .rounded {
-  border-radius: 0.375rem;
+  border-radius: 8px;
 }
 
 .rounded-lg {
-  border-radius: 0.5rem;
+  border-radius: 12px;
 }
 
 .border-t {
@@ -874,7 +887,7 @@ div {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
