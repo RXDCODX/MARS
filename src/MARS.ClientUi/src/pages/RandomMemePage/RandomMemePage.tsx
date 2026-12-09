@@ -266,7 +266,7 @@ const RandomMemePage: React.FC = () => {
           <Tabs
             activeKey={activeTab}
             onChange={key => setActiveTab(key as "types" | "orders")}
-            style={{ marginBottom: 32 }}
+            className={styles.tabs}
             items={[
               {
                 key: "orders",

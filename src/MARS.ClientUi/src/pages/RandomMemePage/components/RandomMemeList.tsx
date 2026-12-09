@@ -1,19 +1,11 @@
-import { Alert, Button, Card, Flex, Input, Select, Spin } from "antd";
-import {
-  Copy,
-  Edit,
-  Eye,
-  Filter,
-  Plus,
-  RefreshCw,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Alert, Button, Flex, Input, Select, Spin } from "antd";
+import { Copy, Edit, Eye, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { memo } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { RandomMemeOrdersListProps as RandomMemeOrdersListProperties } from "../RandomMemePage.types";
+import styles from "../RandomMemePage.module.scss";
 
 const RandomMemeList: React.FC<RandomMemeOrdersListProperties> = ({
   memeOrders,
@@ -189,116 +181,107 @@ const RandomMemeList: React.FC<RandomMemeOrdersListProperties> = ({
 
   if (isLoading && memeOrders.length === 0) {
     return (
-      <div style={{ textAlign: "center", padding: "40px 0" }}>
+      <div className={styles.loadingBox}>
         <Spin size="large" />
-        <h4 style={{ marginTop: 12 }}>Загрузка очереди...</h4>
+        <p className={styles.loadingText}>Загрузка очереди...</p>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: "16px 0" }}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
+    <div>
+      <div className={styles.pageHeader}>
         <div>
-          <h1 style={{ marginBottom: 0 }}>
-            Очередь заказов ({filteredOrders.length})
+          <h1 className={styles.pageTitle}>
+            Очередь заказов
+            <span className={styles.titleCount}>{filteredOrders.length}</span>
           </h1>
           {hasActiveFilters && (
-            <div style={{ marginTop: 4 }}>
-              <span style={{ color: "#8c8c8c", fontSize: 12 }}>
-                <Filter size={14} style={{ marginRight: 4 }} />
-                Фильтры активны
-                {selectedTypeId !== "all" && (
-                  <span style={{ marginLeft: 8 }}>
-                    Тип:{" "}
-                    {selectedTypeId === "no-type"
-                      ? "Без типа"
-                      : memeTypes.find(t => t.id === selectedTypeId)?.name ||
-                        selectedTypeId}
-                  </span>
-                )}
-                {searchTerm.trim() && (
-                  <span style={{ marginLeft: 8 }}>Поиск: "{searchTerm}"</span>
-                )}
-              </span>
-            </div>
+            <p className={styles.headerNote}>
+              Фильтры активны
+              {selectedTypeId !== "all" && (
+                <span>
+                  {" · "}
+                  {selectedTypeId === "no-type"
+                    ? "Без типа"
+                    : memeTypes.find(t => t.id === selectedTypeId)?.name ||
+                      selectedTypeId}
+                </span>
+              )}
+              {searchTerm.trim() && (
+                <span>
+                  {" · "}«{searchTerm}»
+                </span>
+              )}
+            </p>
           )}
         </div>
-        <Flex gap={8}>
+        <Flex gap={8} wrap="wrap">
           {hasActiveFilters && (
             <Button
               size="small"
               onClick={copyFilteredLink}
-              style={{ display: "flex", alignItems: "center", gap: 6 }}
-              title="Копировать ссылку с фильтрами"
+              icon={<Copy size={14} />}
+              aria-label="Копировать ссылку с фильтрами"
             >
-              <Copy size={16} />
-              Копировать ссылку
+              Ссылка
             </Button>
           )}
           <Button
             size="small"
             onClick={onRefresh}
             disabled={isLoading}
-            style={{ display: "flex", alignItems: "center", gap: 6 }}
+            icon={<RefreshCw size={14} />}
           >
-            <RefreshCw size={16} />
             Обновить
           </Button>
           <Button
             type="primary"
             size="small"
             onClick={onCreate}
-            style={{ display: "flex", alignItems: "center", gap: 6 }}
+            icon={<Plus size={14} />}
           >
-            <Plus size={16} />
             Добавить заказ
           </Button>
         </Flex>
-      </Flex>
+      </div>
 
-      <Card style={{ marginBottom: 16 }}>
-        <Flex gap={12} align="end">
-          <div style={{ flex: "0 0 33.333%" }}>
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>
-              <Filter size={16} style={{ marginRight: 4 }} />
-              Фильтр по типу
-            </div>
-            <Select
-              value={selectedTypeId}
-              onChange={value => {
-                if (value === "all") {
-                  updateTypeFilter("all");
-                } else if (value === "no-type") {
-                  updateTypeFilter("no-type");
-                } else {
-                  updateTypeFilter(value);
-                }
-              }}
-              options={typeFilterOptions}
-              style={{ width: "100%" }}
-            />
-          </div>
-          <div style={{ flex: "0 0 50%" }}>
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>Поиск</div>
-            <Input
-              placeholder="Поиск по файлу, типу или номеру заказа..."
-              value={searchInput}
-              onChange={e => setSearchInput(e.target.value)}
-            />
-          </div>
-          <div style={{ flex: "0 0 16.666%" }}>
-            <Button
-              onClick={resetFilters}
-              style={{ display: "flex", alignItems: "center", gap: 4 }}
-              disabled={selectedTypeId === "all" && !searchInput.trim()}
-            >
-              <X size={16} />
-              Сбросить
-            </Button>
-          </div>
-        </Flex>
-      </Card>
+      <div className={styles.filters}>
+        <div className={styles.filterField}>
+          <span className={styles.filterLabel}>Тип</span>
+          <Select
+            value={selectedTypeId}
+            onChange={value => {
+              if (value === "all") {
+                updateTypeFilter("all");
+              } else if (value === "no-type") {
+                updateTypeFilter("no-type");
+              } else {
+                updateTypeFilter(value);
+              }
+            }}
+            options={typeFilterOptions}
+            style={{ width: "100%" }}
+            aria-label="Фильтр по типу"
+          />
+        </div>
+        <div className={styles.filterFieldGrow}>
+          <span className={styles.filterLabel}>Поиск</span>
+          <Input
+            placeholder="Файл, тип или номер заказа"
+            value={searchInput}
+            onChange={e => setSearchInput(e.target.value)}
+            aria-label="Поиск по заказам"
+          />
+        </div>
+        <Button
+          onClick={resetFilters}
+          icon={<X size={14} />}
+          disabled={selectedTypeId === "all" && !searchInput.trim()}
+        >
+          Сбросить
+        </Button>
+      </div>
 
       {error && (
         <Alert
@@ -306,142 +289,80 @@ const RandomMemeList: React.FC<RandomMemeOrdersListProperties> = ({
           showIcon
           message="Ошибка загрузки"
           description={error}
-          style={{ marginBottom: 12 }}
+          className={styles.alert}
         />
       )}
 
       {filteredOrders.length === 0 ? (
-        <Card style={{ textAlign: "center" }}>
-          <div>
-            <h5 style={{ marginBottom: 4 }}>
-              {memeOrders.length === 0 ? "Очередь пуста" : "Ничего не найдено"}
-            </h5>
-            <div style={{ color: "#8c8c8c" }}>
-              {memeOrders.length === 0
-                ? "Нет элементов в очереди"
-                : "Попробуйте изменить фильтры или поисковый запрос"}
-            </div>
-            {memeOrders.length > 0 && (
-              <Button
-                size="small"
-                onClick={resetFilters}
-                style={{ marginTop: 8 }}
-              >
-                Сбросить фильтры
-              </Button>
-            )}
-          </div>
-        </Card>
+        <div className={styles.emptyState}>
+          <p className={styles.emptyTitle}>
+            {memeOrders.length === 0 ? "Очередь пуста" : "Ничего не найдено"}
+          </p>
+          <p className={styles.emptyText}>
+            {memeOrders.length === 0
+              ? "Нет элементов в очереди"
+              : "Измените фильтры или поисковый запрос"}
+          </p>
+          {memeOrders.length > 0 && (
+            <Button size="small" onClick={resetFilters}>
+              Сбросить фильтры
+            </Button>
+          )}
+        </div>
       ) : (
-        <Flex wrap="wrap" gap={12}>
+        <div className={styles.grid}>
           {[...filteredOrders]
             .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
             .map(order => (
-              <div
+              <article
                 key={order.id}
-                style={{
-                  flex: "0 0 calc(25% - 9px)",
-                  minWidth: 220,
-                }}
+                className={styles.itemCard}
+                onClick={() => onViewDetails(order)}
               >
-                <Card
-                  hoverable
-                  style={{ height: "100%" }}
-                  onClick={() => onViewDetails(order)}
-                >
-                  <div style={{ marginBottom: 8 }}>
-                    <span
-                      style={{
-                        color: "#8c8c8c",
-                        fontSize: 12,
-                        display: "block",
-                      }}
-                    >
-                      Файл
-                    </span>
-                    <div
-                      style={{
-                        fontWeight: 600,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                      title={order.filePath}
-                    >
-                      {getFileName(order.filePath)}
-                    </div>
-                  </div>
-                  <div style={{ marginBottom: 8 }}>
-                    <span
-                      style={{
-                        color: "#8c8c8c",
-                        fontSize: 12,
-                        display: "block",
-                      }}
-                    >
-                      Тип
-                    </span>
-                    <div style={{ fontWeight: 500 }}>
-                      {order.type?.name ? (
-                        <span style={{ color: "#1677ff" }}>
-                          {order.type.name}
-                        </span>
-                      ) : (
-                        <span style={{ color: "#8c8c8c", fontStyle: "italic" }}>
-                          Без типа
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div style={{ marginBottom: 12 }}>
-                    <span
-                      style={{
-                        color: "#8c8c8c",
-                        fontSize: 12,
-                        display: "block",
-                      }}
-                    >
-                      Номер в очереди
-                    </span>
-                    <div style={{ fontWeight: 500 }}>#{order.order}</div>
-                  </div>
-                  <Flex gap={4}>
-                    <Button
-                      size="small"
-                      onClick={e => {
-                        e.stopPropagation();
-                        onViewDetails(order);
-                      }}
-                      title="Просмотр"
-                    >
-                      <Eye size={14} />
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={e => {
-                        e.stopPropagation();
-                        onEdit(order);
-                      }}
-                      title="Редактировать"
-                    >
-                      <Edit size={14} />
-                    </Button>
-                    <Button
-                      danger
-                      size="small"
-                      onClick={e => {
-                        e.stopPropagation();
-                        onDelete(order);
-                      }}
-                      title="Удалить"
-                    >
-                      <Trash2 size={14} />
-                    </Button>
-                  </Flex>
-                </Card>
-              </div>
+                <div className={styles.itemHead}>
+                  <span className={styles.itemTitle} title={order.filePath}>
+                    {getFileName(order.filePath)}
+                  </span>
+                  <span className={styles.itemMeta}>
+                    {order.type?.name ?? "Без типа"} · #{order.order}
+                  </span>
+                </div>
+                <Flex gap={4} className={styles.itemActions}>
+                  <Button
+                    size="small"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onViewDetails(order);
+                    }}
+                    icon={<Eye size={14} />}
+                    aria-label="Просмотр"
+                    title="Просмотр"
+                  />
+                  <Button
+                    size="small"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onEdit(order);
+                    }}
+                    icon={<Edit size={14} />}
+                    aria-label="Редактировать"
+                    title="Редактировать"
+                  />
+                  <Button
+                    danger
+                    size="small"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onDelete(order);
+                    }}
+                    icon={<Trash2 size={14} />}
+                    aria-label="Удалить"
+                    title="Удалить"
+                  />
+                </Flex>
+              </article>
             ))}
-        </Flex>
+        </div>
       )}
     </div>
   );

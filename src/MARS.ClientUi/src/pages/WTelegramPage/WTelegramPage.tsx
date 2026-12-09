@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Typography } from "antd";
+import { Alert, Button } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { VerificationCodeRequest } from "@/shared/api";
@@ -11,8 +11,7 @@ import type {
   WTelegramClientStatus,
   WTelegramOperationResult,
 } from "./WTelegramPage.types";
-
-const { Title } = Typography;
+import styles from "./WTelegramPage.module.scss";
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -91,11 +90,11 @@ const WTelegramPage: React.FC = () => {
   }, [api, code, refreshStatus, showToast]);
 
   return (
-    <div
-      data-testid="page-wtelegram"
-      className="mx-auto min-h-screen w-full max-w-3xl px-6 py-8"
-    >
-      <Title level={2}>WTelegram Клиент</Title>
+    <div data-testid="page-wtelegram" className={styles.page}>
+      <header className={styles.header}>
+        <h1>Telegram клиент</h1>
+        <p>Статус WTelegram, код подтверждения и переавторизация.</p>
+      </header>
 
       {error && (
         <Alert
@@ -103,40 +102,46 @@ const WTelegramPage: React.FC = () => {
           message={error}
           closable
           onClose={() => setError("")}
-          className="mb-4"
+          className={styles.alert}
           data-testid="wtelegram-error-alert"
         />
       )}
 
-      <WTelegramStatusCard
-        status={status}
-        loading={loading}
-        error={statusError}
-        onRetry={refreshStatus}
-      />
-
-      {status?.isAwaitingCode && (
-        <VerificationCodeCard
-          code={code}
-          submitting={submitting}
-          onCodeChange={setCode}
-          onSubmit={() => void handleSubmitCode()}
+      <div className={styles.panel}>
+        <WTelegramStatusCard
+          status={status}
+          loading={loading}
+          error={statusError}
+          onRetry={refreshStatus}
         />
-      )}
 
-      <Card
-        title="Управление"
-        className="mb-6"
-        data-testid="wtelegram-controls-card"
-      >
-        <Button
-          onClick={() => void handleRelogin()}
-          loading={reloginLoading}
-          data-testid="button-relogin"
+        {status?.isAwaitingCode && (
+          <VerificationCodeCard
+            code={code}
+            submitting={submitting}
+            onCodeChange={setCode}
+            onSubmit={() => void handleSubmitCode()}
+          />
+        )}
+
+        <section
+          className={styles.section}
+          data-testid="wtelegram-controls-card"
         >
-          Переавторизация
-        </Button>
-      </Card>
+          <h2 className={styles.sectionTitle}>Управление</h2>
+          <p className={styles.footerNote}>
+            Переавторизация запускает вход заново и может потребовать код из
+            Telegram.
+          </p>
+          <Button
+            onClick={() => void handleRelogin()}
+            loading={reloginLoading}
+            data-testid="button-relogin"
+          >
+            Переавторизация
+          </Button>
+        </section>
+      </div>
     </div>
   );
 };

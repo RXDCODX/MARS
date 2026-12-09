@@ -1,4 +1,4 @@
-import { Button, Typography } from "antd";
+import { Button } from "antd";
 import { Plus, RefreshCw } from "lucide-react";
 
 import { useWaifuRollStore } from "../store/useWaifuRollStore";
@@ -21,15 +21,11 @@ const WaifuRollHeader: React.FC = () => {
   return (
     <div className={styles.header} data-testid="waifu-roll-header">
       <div className={styles.headerLeft}>
-        <Typography.Title
-          level={3}
-          className={styles.title}
-          data-testid="page-title"
-        >
+        <h1 className={styles.title} data-testid="page-title">
           WaifuRoll Manager
-        </Typography.Title>
+        </h1>
       </div>
-      <div style={{ display: "flex", gap: "0.5rem" }}>
+      <div className={styles.headerActions}>
         <Button
           icon={<RefreshCw size={16} />}
           onClick={handleRefresh}

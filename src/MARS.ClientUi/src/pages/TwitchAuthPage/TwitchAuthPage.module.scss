@@ -1,18 +1,97 @@
 .page {
-  max-width: 800px;
+  max-width: 760px;
+  min-height: 100%;
   margin: 0 auto;
-  min-height: 100vh;
-  padding: 2rem 24px;
+  padding: 2rem 1.5rem;
 }
 
-.statusCard {
+.header {
   margin-bottom: 1.5rem;
+
+  h1 {
+    margin: 0;
+    color: var(--site-text-primary);
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--site-text-secondary);
+    font-size: 0.875rem;
+  }
 }
 
-.controlsCard {
-  margin-bottom: 1.5rem;
+.alert {
+  margin-bottom: 1rem;
 }
 
-.codeInput {
-  max-width: 300px;
+.panel {
+  border: 1px solid var(--site-border-primary);
+  border-radius: 10px;
+  background: var(--site-bg-card);
+}
+
+.section {
+  padding: 1.25rem;
+
+  & + & {
+    border-top: 1px solid var(--site-border-primary);
+  }
+}
+
+.sectionTitle {
+  margin: 0 0 0.75rem;
+  color: var(--site-text-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.sectionText {
+  max-width: 60ch;
+  margin: 0 0 0.875rem;
+  color: var(--site-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.875rem;
+
+  dt {
+    color: var(--site-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--site-text-primary);
+    text-align: right;
+  }
+}
+
+@media (width <= 640px) {
+  .page {
+    padding: 1.25rem 1rem;
+  }
+
+  .row {
+    flex-direction: column;
+    gap: 0.25rem;
+
+    dd {
+      text-align: left;
+    }
+  }
 }

@@ -1,5 +1,7 @@
-import { Button, Card, Input } from "antd";
+import { Button, Input } from "antd";
 import { memo } from "react";
+
+import styles from "../WTelegramPage.module.scss";
 
 interface VerificationCodeCardProps {
   code: string;
@@ -10,32 +12,23 @@ interface VerificationCodeCardProps {
 
 const VerificationCodeCard = memo(
   ({ code, submitting, onCodeChange, onSubmit }: VerificationCodeCardProps) => (
-    <Card
-      title="Код верификации"
-      className="mb-6"
-      data-testid="wtelegram-code-card"
-    >
+    <section className={styles.section} data-testid="wtelegram-code-card">
+      <h2 className={styles.sectionTitle}>Код верификации</h2>
       <form
-        className="flex flex-wrap items-end gap-3"
+        className={styles.codeForm}
         onSubmit={event => {
           event.preventDefault();
           onSubmit();
         }}
       >
-        <div>
-          <label
-            htmlFor="wtelegram-verification-code"
-            className="mb-1 block text-sm font-medium"
-          >
-            Код из Telegram
-          </label>
+        <div className={styles.codeField}>
+          <label htmlFor="wtelegram-verification-code">Код из Telegram</label>
           <Input
             id="wtelegram-verification-code"
             placeholder="Введите код из Telegram"
             value={code}
             onChange={event => onCodeChange(event.target.value)}
             disabled={submitting}
-            className="max-w-[300px]"
             autoComplete="one-time-code"
             data-testid="input-verification-code"
           />
@@ -50,7 +43,7 @@ const VerificationCodeCard = memo(
           Отправить
         </Button>
       </form>
-    </Card>
+    </section>
   )
 );
 

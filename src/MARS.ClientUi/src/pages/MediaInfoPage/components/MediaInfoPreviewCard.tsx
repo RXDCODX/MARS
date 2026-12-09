@@ -36,7 +36,6 @@ export const MediaInfoPreviewCard: React.FC<MediaInfoPreviewCardProps> = ({
     >
       <div className="preview-card-header">
         <div>
-          <p className="eyebrow">Сам алерт</p>
           <h2>{item.metaInfo.displayName || "Без названия"}</h2>
           <p className="preview-subtitle">
             {item.fileInfo.filePath || "Путь к файлу не указан"}
@@ -44,19 +43,11 @@ export const MediaInfoPreviewCard: React.FC<MediaInfoPreviewCardProps> = ({
         </div>
 
         <div className="preview-badges">
-          <Tag
-            color={
-              item.metaInfo.priority === "High"
-                ? "red"
-                : item.metaInfo.priority === "Low"
-                  ? "default"
-                  : "blue"
-            }
-          >
+          <Tag color={item.metaInfo.priority === "High" ? "red" : undefined}>
             {item.metaInfo.priority}
           </Tag>
-          <Tag color="cyan">{item.fileInfo.type}</Tag>
-          {item.metaInfo.isFreezeRequired && <Tag color="orange">Freeze</Tag>}
+          <Tag>{item.fileInfo.type}</Tag>
+          {item.metaInfo.isFreezeRequired && <Tag>Freeze</Tag>}
         </div>
       </div>
 

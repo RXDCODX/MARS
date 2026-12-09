@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Space, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Spin, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { TwitchAuth } from "@/shared/api/http-clients/TwitchAuth";
@@ -6,7 +6,7 @@ import { useToastModal } from "@/shared/utils/ToastModal";
 
 import styles from "./TwitchAuthPage.module.scss";
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -107,7 +107,10 @@ const TwitchAuthPage: React.FC = () => {
 
   return (
     <div data-testid="page-twitch-auth" className={styles.page}>
-      <Title level={2}>Twitch Авторизация</Title>
+      <header className={styles.header}>
+        <h1>Twitch</h1>
+        <p>Состояние подключения бота, токен и повторная авторизация.</p>
+      </header>
 
       {error && (
         <Alert
@@ -115,126 +118,151 @@ const TwitchAuthPage: React.FC = () => {
           message={error}
           closable
           onClose={() => setError("")}
-          style={{ marginBottom: "1rem" }}
+          className={styles.alert}
           data-testid="twitch-auth-error-alert"
         />
       )}
 
-      <Card
-        title="Статус подключения"
-        className={styles.statusCard}
-        data-testid="twitch-auth-status-card"
-      >
-        {status === null ? (
-          <Spin data-testid="twitch-auth-loading" />
-        ) : (
-          <Space direction="vertical" size="middle">
-            <div>
-              <Text strong>Чат подключён: </Text>
-              <Tag
-                color={status.isChatConnected ? "green" : "red"}
-                data-testid="twitch-chat-connected-tag"
-              >
-                {status.isChatConnected ? "Да" : "Нет"}
-              </Tag>
-            </div>
-            <div>
-              <Text strong>EventSub подключён: </Text>
-              <Tag
-                color={status.isEventSubConnected ? "green" : "red"}
-                data-testid="twitch-eventsub-connected-tag"
-              >
-                {status.isEventSubConnected ? "Да" : "Нет"}
-              </Tag>
-            </div>
-            {status.joinedChannels && (
-              <div data-testid="twitch-joined-channels">
-                <Text strong>Каналы: </Text>
-                <Text>{status.joinedChannels}</Text>
+      <div className={styles.panel}>
+        <section
+          className={styles.section}
+          data-testid="twitch-auth-status-card"
+        >
+          <h2 className={styles.sectionTitle}>Подключение</h2>
+          {status === null ? (
+            <Spin data-testid="twitch-auth-loading" />
+          ) : (
+            <dl className={styles.rows}>
+              <div className={styles.row}>
+                <dt>Чат</dt>
+                <dd>
+                  <Tag
+                    color={status.isChatConnected ? "green" : "red"}
+                    data-testid="twitch-chat-connected-tag"
+                  >
+                    {status.isChatConnected ? "Подключён" : "Отключён"}
+                  </Tag>
+                </dd>
               </div>
-            )}
-            <div data-testid="twitch-last-connected">
-              <Text strong>Последнее подключение: </Text>
-              <Text>{formatTime(status.lastConnectedAt)}</Text>
-            </div>
-            <div data-testid="twitch-last-disconnected">
-              <Text strong>Последнее отключение: </Text>
-              <Text>{formatTime(status.lastDisconnectedAt)}</Text>
-            </div>
-            {status.lastDisconnectReason && (
-              <div data-testid="twitch-disconnect-reason">
-                <Text strong>Причина отключения: </Text>
-                <Text type="danger">{status.lastDisconnectReason}</Text>
+              <div className={styles.row}>
+                <dt>EventSub</dt>
+                <dd>
+                  <Tag
+                    color={status.isEventSubConnected ? "green" : "red"}
+                    data-testid="twitch-eventsub-connected-tag"
+                  >
+                    {status.isEventSubConnected ? "Подключён" : "Отключён"}
+                  </Tag>
+                </dd>
               </div>
-            )}
-            <div data-testid="twitch-reconnect-attempts">
-              <Text strong>Попытки переподключения: </Text>
-              <Text>{status.reconnectAttempts}</Text>
-            </div>
-            {status.isReconnecting && (
-              <Tag color="orange" data-testid="twitch-reconnecting-tag">
-                Переподключение...
-              </Tag>
-            )}
-          </Space>
-        )}
-      </Card>
-
-      <Card
-        title="Токен"
-        className={styles.statusCard}
-        data-testid="twitch-auth-token-card"
-      >
-        {status === null ? (
-          <Spin data-testid="twitch-auth-token-loading" />
-        ) : (
-          <Space direction="vertical" size="middle">
-            <div>
-              <Text strong>Токен получен: </Text>
-              <Tag
-                color={status.hasToken ? "green" : "red"}
-                data-testid="twitch-token-has-tag"
+              {status.joinedChannels && (
+                <div
+                  className={styles.row}
+                  data-testid="twitch-joined-channels"
+                >
+                  <dt>Каналы</dt>
+                  <dd>{status.joinedChannels}</dd>
+                </div>
+              )}
+              <div className={styles.row} data-testid="twitch-last-connected">
+                <dt>Последнее подключение</dt>
+                <dd>{formatTime(status.lastConnectedAt)}</dd>
+              </div>
+              <div
+                className={styles.row}
+                data-testid="twitch-last-disconnected"
               >
-                {status.hasToken ? "Да" : "Нет"}
-              </Tag>
-            </div>
-            <div data-testid="twitch-token-created">
-              <Text strong>Создан: </Text>
-              <Text>{formatTime(status.tokenWhenCreated)}</Text>
-            </div>
-            <div data-testid="twitch-token-expires">
-              <Text strong>Срок действия: </Text>
-              <Text>
-                {status.tokenExpiresIn ? status.tokenExpiresIn : "не ограничен"}
-              </Text>
-            </div>
-            <div>
-              <Text strong>Истёк: </Text>
-              <Tag
-                color={status.isTokenExpired ? "red" : "green"}
-                data-testid="twitch-token-expired-tag"
+                <dt>Последнее отключение</dt>
+                <dd>{formatTime(status.lastDisconnectedAt)}</dd>
+              </div>
+              {status.lastDisconnectReason && (
+                <div
+                  className={styles.row}
+                  data-testid="twitch-disconnect-reason"
+                >
+                  <dt>Причина отключения</dt>
+                  <dd>
+                    <Text type="danger">{status.lastDisconnectReason}</Text>
+                  </dd>
+                </div>
+              )}
+              <div
+                className={styles.row}
+                data-testid="twitch-reconnect-attempts"
               >
-                {status.isTokenExpired ? "Да" : "Нет"}
-              </Tag>
-            </div>
-          </Space>
-        )}
-      </Card>
+                <dt>Попытки переподключения</dt>
+                <dd>{status.reconnectAttempts}</dd>
+              </div>
+              {status.isReconnecting && (
+                <div className={styles.row}>
+                  <dt>Состояние</dt>
+                  <dd>
+                    <Tag color="orange" data-testid="twitch-reconnecting-tag">
+                      Переподключение
+                    </Tag>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </section>
 
-      <Card
-        title="Авторизация"
-        className={styles.statusCard}
-        data-testid="twitch-auth-authorize-card"
-      >
-        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-          <div>
-            <Text>
-              Для авторизации бота нажмите «Авторизовать», войдите под
-              аккаунтом бота и подтвердите права. После подтверждения откроется
-              отдельная вкладка с результатом, а статус на этой странице
-              обновится автоматически.
-            </Text>
-          </div>
+        <section
+          className={styles.section}
+          data-testid="twitch-auth-token-card"
+        >
+          <h2 className={styles.sectionTitle}>Токен</h2>
+          {status === null ? (
+            <Spin data-testid="twitch-auth-token-loading" />
+          ) : (
+            <dl className={styles.rows}>
+              <div className={styles.row}>
+                <dt>Токен</dt>
+                <dd>
+                  <Tag
+                    color={status.hasToken ? "green" : "red"}
+                    data-testid="twitch-token-has-tag"
+                  >
+                    {status.hasToken ? "Получен" : "Отсутствует"}
+                  </Tag>
+                </dd>
+              </div>
+              <div className={styles.row} data-testid="twitch-token-created">
+                <dt>Создан</dt>
+                <dd>{formatTime(status.tokenWhenCreated)}</dd>
+              </div>
+              <div className={styles.row} data-testid="twitch-token-expires">
+                <dt>Срок действия</dt>
+                <dd>
+                  {status.tokenExpiresIn
+                    ? status.tokenExpiresIn
+                    : "не ограничен"}
+                </dd>
+              </div>
+              <div className={styles.row}>
+                <dt>Истечение</dt>
+                <dd>
+                  <Tag
+                    color={status.isTokenExpired ? "red" : "green"}
+                    data-testid="twitch-token-expired-tag"
+                  >
+                    {status.isTokenExpired ? "Истёк" : "Действителен"}
+                  </Tag>
+                </dd>
+              </div>
+            </dl>
+          )}
+        </section>
+
+        <section
+          className={styles.section}
+          data-testid="twitch-auth-authorize-card"
+        >
+          <h2 className={styles.sectionTitle}>Авторизация</h2>
+          <p className={styles.sectionText}>
+            Нажмите «Авторизовать», войдите под аккаунтом бота и подтвердите
+            права. Статус на странице обновится автоматически.
+          </p>
           <Button
             type="primary"
             onClick={() => void handleAuthorize()}
@@ -243,23 +271,25 @@ const TwitchAuthPage: React.FC = () => {
           >
             Авторизовать
           </Button>
-        </Space>
-      </Card>
+        </section>
 
-      <Card
-        title="Управление"
-        className={styles.controlsCard}
-        data-testid="twitch-auth-controls-card"
-      >
-        <Button
-          type="primary"
-          onClick={() => void handleReconnect()}
-          loading={reconnecting}
-          data-testid="button-reconnect"
+        <section
+          className={styles.section}
+          data-testid="twitch-auth-controls-card"
         >
-          Переподключить
-        </Button>
-      </Card>
+          <h2 className={styles.sectionTitle}>Управление</h2>
+          <p className={styles.sectionText}>
+            Переподключение перезапускает чат и EventSub с текущим токеном.
+          </p>
+          <Button
+            onClick={() => void handleReconnect()}
+            loading={reconnecting}
+            data-testid="button-reconnect"
+          >
+            Переподключить
+          </Button>
+        </section>
+      </div>
     </div>
   );
 };
