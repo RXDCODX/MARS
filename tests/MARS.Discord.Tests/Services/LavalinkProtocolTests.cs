@@ -1,0 +1,137 @@
+using System.Text.Json;
+using MARS.Discord.Infrastructure.Services.Lavalink;
+
+namespace MARS.Discord.Tests.Services;
+
+/// <summary>
+/// Протокол Lavalink v4: сборка путей и JSON-тел запросов, разбор ответа
+/// <c>loadtracks</c> и входящего <c>ready</c>.
+///
+/// Тесты фиксируют два решения протокола, на которых релей уже ломался:
+/// channelId уходит строкой (требование узла 4.2+), а identifier экранируется
+/// целиком, иначе <c>&amp;</c> и <c>?</c> из URL трека разрезают query.
+/// Разбор ответа обязан возвращать <c>null</c> вместо исключения: плейлисты,
+/// пустой поиск и мусор в сокете — штатные ответы узла.
+/// </summary>
+public class LavalinkProtocolTests
+{
+    [Fact]
+    public void VoiceStatePayloadWithChannelSendsChannelIdAsString()
+    {
+        var payload = LavalinkProtocol.BuildVoiceStatePayload(
+            "node-session",
+            "token-1",
+            "discord.gg",
+            123456789012345678
+        );
+
+        using var document = JsonDocument.Parse(payload);
+        var voice = document.RootElement.GetProperty("voice");
+
+        Assert.Equal("node-session", voice.GetProperty("sessionId").GetString());
+        Assert.Equal("token-1", voice.GetProperty("token").GetString());
+        Assert.Equal("discord.gg", voice.GetProperty("endpoint").GetString());
+        var channelId = voice.GetProperty("channelId");
+        Assert.Equal(JsonValueKind.String, channelId.ValueKind);
+        Assert.Equal("123456789012345678", channelId.GetString());
+    }
+
+    [Fact]
+    public void VoiceStatePayloadWithoutChannelOmitsChannelId()
+    {
+        var payload = LavalinkProtocol.BuildVoiceStatePayload(
+            "node-session",
+            "token-1",
+            "discord.gg",
+            0
+        );
+
+        using var document = JsonDocument.Parse(payload);
+        var voice = document.RootElement.GetProperty("voice");
+
+        Assert.Equal("node-session", voice.GetProperty("sessionId").GetString());
+        Assert.Equal("token-1", voice.GetProperty("token").GetString());
+        Assert.Equal("discord.gg", voice.GetProperty("endpoint").GetString());
+        Assert.False(voice.TryGetProperty("channelId", out _));
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123")]
+    [InlineData("https://example.com/песня с пробелом?x=1&y=2")]
+    [InlineData("local:track name#fragment")]
+    public void LoadTracksPathEscapesIdentifier(string identifier)
+    {
+        const string prefix = "v4/loadtracks?identifier=";
+
+        var path = LavalinkProtocol.BuildLoadTracksPath(identifier);
+
+        Assert.StartsWith(prefix, path, StringComparison.Ordinal);
+        var encoded = path[prefix.Length..];
+        Assert.Equal(identifier, Uri.UnescapeDataString(encoded));
+        Assert.DoesNotContain(' ', encoded);
+        Assert.DoesNotContain('&', encoded);
+        Assert.DoesNotContain('?', encoded);
+        Assert.DoesNotContain('#', encoded);
+        Assert.True(encoded.All(char.IsAscii));
+    }
+
+    [Theory]
+    [InlineData("node-session", 1L)]
+    [InlineData("a-b-c", 42L)]
+    [InlineData("session-x", 9223372036854775807L)]
+    public void PlayerPathUsesNodeSessionAndGuild(string sessionId, long guildId)
+    {
+        Assert.Equal(
+            $"v4/sessions/{sessionId}/players/{guildId}",
+            LavalinkProtocol.BuildPlayerPath(sessionId, (ulong)guildId)
+        );
+    }
+
+    [Fact]
+    public void ExtractEncodedTrackReturnsSingleTrack()
+    {
+        const string payload = """
+            {"loadType":"track","data":{"encoded":"encoded-track","info":{"title":"x"}}}
+            """;
+
+        Assert.Equal("encoded-track", LavalinkProtocol.ExtractEncodedTrack(payload));
+    }
+
+    [Theory]
+    [InlineData("""{"loadType":"empty","data":{}}""")]
+    [InlineData("""{"loadType":"playlist","data":{"tracks":[{"encoded":"a"}]}}""")]
+    [InlineData("""{"loadType":"search","data":[{"encoded":"a"}]}""")]
+    [InlineData("""{"loadType":"error","data":{"message":"fail"}}""")]
+    [InlineData("""{"loadType":"track","data":{}}""")]
+    [InlineData("""{"loadType":"track"}""")]
+    [InlineData("{}")]
+    [InlineData("")]
+    [InlineData("not json")]
+    public void ExtractEncodedTrackReturnsNullWithoutSingleTrack(string payload)
+    {
+        Assert.Null(LavalinkProtocol.ExtractEncodedTrack(payload));
+    }
+
+    [Fact]
+    public void ReadyMessageSessionIdIsRead()
+    {
+        const string payload = """
+            {"op":"ready","sessionId":"node-session","resumed":false}
+            """;
+
+        Assert.Equal("node-session", LavalinkProtocol.ReadReadySessionId(payload));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"op":"ready"}""")]
+    [InlineData("""{"op":"ready","sessionId":42}""")]
+    [InlineData("""{"op":"playerUpdate","sessionId":"node-session"}""")]
+    public void NonReadyOrMalformedMessageHasNoSessionId(string payload)
+    {
+        Assert.Null(LavalinkProtocol.ReadReadySessionId(payload));
+    }
+}

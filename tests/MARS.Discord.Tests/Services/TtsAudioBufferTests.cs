@@ -1,19 +1,24 @@
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.Discord.Tests.Services;
 
 /// <summary>
 /// Буфер WAV-фраз TTS: Lavalink забирает файл по URL, поэтому запись должна
 /// дожить до запроса, но не пережить всплеск озвучек и не съесть память
-/// процесса. Тесты фиксируют срок жизни, оба потолка и отказ от невалидных
-/// идентификаторов.
+/// процесса. Тесты фиксируют срок жизни, оба потолка, отказ от невалидных
+/// идентификаторов и предупреждение при отказе: релей всё равно отдаёт узлу
+/// ссылку, и молчаливая потеря записи выглядела бы как ошибка узла.
 /// </summary>
 public class TtsAudioBufferTests
 {
     private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private readonly Mock<ILogger<TtsAudioBuffer>> _logger = new();
 
     private TtsAudioBuffer Create(int maxEntryCount = 64, long maxTotalBytes = 1024 * 1024) =>
-        new(() => _now, maxEntryCount, maxTotalBytes);
+        new(_logger.Object, () => _now, maxEntryCount, maxTotalBytes);
 
     [Fact]
     public void PutThenGetReturnsSameBytes()
@@ -120,6 +125,27 @@ public class TtsAudioBufferTests
     }
 
     [Fact]
+    public void RejectedEntriesAreLoggedWithoutPayload()
+    {
+        var buffer = Create(maxTotalBytes: 10);
+
+        buffer.Put("has space", new byte[] { 1, 2, 3 });
+        buffer.Put("huge", new byte[11]);
+
+        _logger.Verify(
+            logger =>
+                logger.Log(
+                    LogLevel.Warning,
+                    It.IsAny<EventId>(),
+                    It.IsAny<It.IsAnyType>(),
+                    It.IsAny<Exception>(),
+                    It.IsAny<Func<It.IsAnyType, Exception?, string>>()
+                ),
+            Times.Exactly(2)
+        );
+    }
+
+    [Fact]
     public void PutReplacesEntryInsteadOfGrowingBuffer()
     {
         var buffer = Create(maxEntryCount: 1);
@@ -138,7 +164,12 @@ public class TtsAudioBufferTests
     public async Task ConcurrentPutAndGetKeepBufferWithinLimit()
     {
         var clock = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var buffer = new TtsAudioBuffer(() => clock, maxEntryCount: 8, maxTotalBytes: 1_000_000);
+        var buffer = new TtsAudioBuffer(
+            NullLogger<TtsAudioBuffer>.Instance,
+            () => clock,
+            maxEntryCount: 8,
+            maxTotalBytes: 1_000_000
+        );
         var cancellationToken = TestContext.Current.CancellationToken;
 
         await Task.WhenAll(
