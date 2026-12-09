@@ -3,6 +3,7 @@ using MARS.Discord.Application.Configuration;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.CommandForwarder;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Discord.Infrastructure.Services.Lavalink;
 using MARS.Discord.Infrastructure.Services.Media;
 using MARS.Discord.Infrastructure.Services.PlayRequest;
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
@@ -32,9 +33,13 @@ public class Program
         builder.Services.Configure<DiscordConfiguration>(
             builder.Configuration.GetSection(DiscordConfiguration.Configuration)
         );
+        builder.Services.Configure<LavalinkOptions>(
+            builder.Configuration.GetSection(LavalinkOptions.SectionName)
+        );
 
         builder.Services.AddSingleton<IDiscordGatewayService, DiscordGatewayService>();
         builder.Services.AddSingleton<IDiscordGatewayStatus, DiscordGatewayService>();
+        builder.Services.AddSingleton<ILavalinkNodeClient, LavalinkNodeClient>();
         builder.Services.AddSingleton<
             MARS.Platform.Infrastructure.YouTube.IYouTubeApi,
             MARS.Platform.Infrastructure.YouTube.YoutubeExplodeApi
