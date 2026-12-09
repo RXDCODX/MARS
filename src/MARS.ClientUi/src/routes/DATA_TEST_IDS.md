@@ -30,11 +30,7 @@ This file contains the full list of route-level components where `data-test-id` 
 | Path                       | Route name                | Component                   |
 | -------------------------- | ------------------------- | --------------------------- |
 | `/logs`                    | Панель логов              | `LogsPage`                  |
-| `/admin`                   | Админ панель              | `ServerViewer`              |
 | `/activity`                | Бизнес-активности         | `ActivityPage`              |
-| `/main`                    | Главная панель            | `ServerViewer`              |
-| `/services`                | Сервисы                   | `ServerViewer`              |
-| `/services/details`        | Детали сервиса            | `ServiceDetailsPage`        |
 | `/environment-variables`   | Переменные окружения      | `EnvironmentVariablesPage`  |
 | `/root-state`              | RootState                 | `RootStatePage`             |
 | `/twitch-users`            | Пользователи Twitch       | `TwitchUsersPage`           |

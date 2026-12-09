@@ -7,9 +7,6 @@ import { registerPrefetchComponents } from "../utils/prefetchRoutes";
 import { RouteConfig } from "./RouteConfig";
 
 // Тяжелые админ страницы - lazy loading
-const serverViewerLoader = () => import("@/pages/ServerViewer/ServerViewer");
-const ServerViewer = lazy(serverViewerLoader);
-
 const twitchRewardsPageLoader = () => import("@/pages/TwitchRewardsPage");
 const TwitchRewardsPage = lazy(twitchRewardsPageLoader);
 
@@ -19,9 +16,6 @@ const AutoMessagesPage = lazy(autoMessagesPageLoader);
 const telegramDiscordBridgePageLoader = () =>
   import("@/pages/TelegramDiscordBridgePage");
 const TelegramDiscordBridgePage = lazy(telegramDiscordBridgePageLoader);
-
-const serviceDetailsPageLoader = () => import("./ServiceDetailsPage");
-const ServiceDetailsPage = lazy(serviceDetailsPageLoader);
 
 const rootStatePageLoader = () =>
   import("@/pages").then(m => ({
@@ -90,11 +84,9 @@ const OverlayTestPanel = lazy(overlayTestPanelLoader);
 
 // Регистрируем админ компоненты для фоновой загрузки
 registerPrefetchComponents([
-  serverViewerLoader,
   twitchRewardsPageLoader,
   autoMessagesPageLoader,
   telegramDiscordBridgePageLoader,
-  serviceDetailsPageLoader,
   environmentVariablesPageLoader,
   rootStatePageLoader,
   commandsPageLoader,
@@ -110,54 +102,6 @@ registerPrefetchComponents([
 
 // Массив панелей управления (с Layout)
 export const adminRoutes: RouteConfig[] = [
-  {
-    path: "/admin",
-    name: "Админ панель",
-    type: "control panel",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <ServerViewer />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/main",
-    name: "Главная панель",
-    type: "control panel",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <ServerViewer />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/services",
-    name: "Сервисы",
-    type: "control panel",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <ServerViewer />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/services/details",
-    name: "Детали сервиса",
-    type: "control panel",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <ServiceDetailsPage />
-        </Suspense>
-      </Layout>
-    ),
-  },
   {
     path: "/root-state",
     name: "RootState",

@@ -27,7 +27,6 @@ export { RandomMeme } from "./http-clients/RandomMeme";
 export { RootState } from "./http-clients/RootState";
 export { RxdcodxViewers } from "./http-clients/RxdcodxViewers";
 export { ServerStats } from "./http-clients/ServerStats";
-export { ServiceManager } from "./http-clients/ServiceManager";
 export { Shikimori } from "./http-clients/Shikimori";
 export { ShikimoriRateLimiter } from "./http-clients/ShikimoriRateLimiter";
 export { SoundRequest } from "./http-clients/SoundRequest";

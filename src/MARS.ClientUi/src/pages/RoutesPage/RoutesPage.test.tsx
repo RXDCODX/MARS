@@ -12,7 +12,7 @@ vi.mock("@/routes/config", () => ({
   allRoutes: [
     { path: "/", name: "Главная", type: "site" },
     { path: "/commands", name: "Команды", type: "site" },
-    { path: "/admin", name: "Панель управления", type: "control panel" },
+    { path: "/activity", name: "Бизнес-активности", type: "control panel" },
     { path: "/pyroalerts", name: "Pyro Alerts", type: "obs" },
     { path: "/chath", name: "Горизонтальный чат", type: "obs" },
   ],

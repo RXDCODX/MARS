@@ -186,26 +186,6 @@
       "name": "AFK экран"
     },
     {
-      "path": "/admin",
-      "type": "control panel",
-      "name": "Админ панель"
-    },
-    {
-      "path": "/main",
-      "type": "control panel",
-      "name": "Главная панель"
-    },
-    {
-      "path": "/services",
-      "type": "control panel",
-      "name": "Сервисы"
-    },
-    {
-      "path": "/services/details",
-      "type": "control panel",
-      "name": "Детали сервиса"
-    },
-    {
       "path": "/root-state",
       "type": "control panel",
       "name": "RootState"
