@@ -109,8 +109,9 @@ DSharpPlus (`DSharpPlus.Voice`) опирается на реализацию DAV
 Значение обязано быть непустым. Подстановка `${ИМЯ}` в Lavalink — простая замена
 без умолчаний: синтаксис `${ИМЯ:-значение}` не поддерживается, а при отсутствии
 переменной подставляется пустая строка, и узел остаётся без действующего пароля.
-Поэтому у службы в compose стоит дефолт `${LAVALINK_PASSWORD:-mars}`, а боевой
-шаблон `.env.production.example` требует заполнить ключ на стенде.
+Поэтому у службы в compose стоит дефолт `${LAVALINK_PASSWORD:-mars}` — он
+только для стенда разработки (и срабатывает в том числе на пустое значение), —
+а боевой шаблон `.env.production.example` требует задать ключ явно.
 
 Пароль защищает весь API узла, включая `/version`, — без заголовка
 `Authorization` любой запрос получает `401`.
@@ -159,19 +160,33 @@ Lavalink: узел готов, sessionId …
 Discord подключился к хабу TTS http://tts:8080/hubs/tts
 ```
 
-Узел на уровне `INFO` печатает каждый шаг работы с фразой:
+Узел на уровне `INFO` печатает каждый шаг работы с фразой, но **без тела и без
+query string** (см. предупреждение ниже):
 
 ```text
 l.server.player.AudioLoaderRestHandler : Loaded track Unknown title
-l.server.io.RequestLoggingFilter       : GET /v4/loadtracks?identifier=http%3A%2F%2Fdiscord%3A8080%2Ftts%2Faudio%2F…
-l.server.io.RequestLoggingFilter       : PATCH /v4/sessions/<sessionId>/players/<guildId>, payload={"track":{"encoded":"…"},"volume":100}
+l.server.io.RequestLoggingFilter       : GET /v4/loadtracks
+l.server.io.RequestLoggingFilter       : PATCH /v4/sessions/<sessionId>/players/<guildId>
 ```
 
-По этой тройке видно, где оборвалась цепочка: нет `Loaded track` — узел не
-скачал WAV; нет `PATCH` — релей не дошёл до воспроизведения. Успешный `PATCH`
-клиент в свой лог не пишет, в нём появляются только отказы
+По этим строкам видно, где оборвалась цепочка: нет `Loaded track` — узел не
+скачал WAV; нет `PATCH` — релей не дошёл до воспроизведения. Детали запроса в
+логе узла не видны: у `GET /v4/loadtracks` остаётся только путь без
+`identifier`, а у `PATCH` — id сессии и гильдии без тела. Какой именно трек и
+канал просили, видно в логе `discord`. Успешный `PATCH` клиент в свой лог не
+пишет, в нём появляются только отказы
 (`Lavalink: play для guild … вернул HTTP …`), поэтому «нет строки» в логе
 `discord` само по себе ничего не доказывает — смотрите лог узла.
+
+> **Не включайте `logging.request.include-payload`.** У Lavalink 4.2.2 фильтр
+> запросов включён по умолчанию (класс `RequestLoggingConfig`,
+> префикс `logging.request`) и печатает тело, а в теле `PATCH …/players/…`
+> лежит `voiceUpdate` с голосовыми credentials Discord:
+> `{"voice":{"token":…,"endpoint":…,"sessionId":…,"channelId":…}}`. С
+> `include-payload: true` они уходят в `docker logs`, а оттуда в Loki через
+> Alloy. Поэтому в `deploy/lavalink/application.yml` стоит
+> `include-payload: false` и `include-query-string: false`; диагностика
+> строится по строке запроса и по логам `discord`, а не по телам.
 
 Типовые причины тишины:
 

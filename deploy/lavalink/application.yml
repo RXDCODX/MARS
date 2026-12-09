@@ -8,6 +8,15 @@
 # Файл монтируется в контейнер только на чтение:
 #   ./deploy/lavalink/application.yml:/opt/Lavalink/application.yml:ro
 #
+# ВАЖНО: payload запросов в лог писать нельзя. У 4.2.2 фильтр запросов включён
+# по умолчанию и печатает тело: PATCH /v4/sessions/…/players/… уходил в
+# `docker logs` вместе с `payload={"voice":{"token":…,"endpoint":…}}`, то есть
+# голосовые credentials (token, endpoint, sessionId) попадали в stdout
+# контейнера, оттуда в Loki через Alloy и в общий доступ к логам. Поэтому ниже
+# `logging.request.include-payload: false`; включать его на этом узле нельзя.
+# Query string выключен по той же причине: в нём бывают URL и идентификаторы
+# внутренних запросов, а для диагностики достаточно строки запроса.
+#
 # Документация узла в репозитории — docs/lavalink.md.
 
 server:
@@ -55,3 +64,13 @@ logging:
   level:
     root: INFO
     lavalink: INFO
+  # Ключи проверены по классу lavalink.server.config.RequestLoggingConfig
+  # (@ConfigurationProperties(prefix = "logging.request"), у 4.2.2 включён
+  # matchIfMissing = true): includeClientInfo, includeHeaders,
+  # includeQueryString, includePayload, maxPayloadLength, beforeRequest.
+  # По умолчанию payload и query string попадают в лог — здесь оба выключены,
+  # иначе в лог уходят голосовые token/endpoint из voiceUpdate. Сама строка
+  # запроса остаётся: PATCH /v4/sessions/…/players/….
+  request:
+    include-payload: false
+    include-query-string: false

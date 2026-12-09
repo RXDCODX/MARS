@@ -1,4 +1,4 @@
-﻿name: mars-prod
+name: mars-prod
 
 # Все учётные данные приходят из переменных окружения, которые compose берёт из
 # файла, переданного флагом `--env-file`. Файла по умолчанию (.env) в репозитории
@@ -865,5 +865,4 @@ configs:
         - DOMAIN-SUFFIX,localhost,DIRECT
         - DOMAIN-SUFFIX,host.docker.internal,DIRECT
         - MATCH,EGRESS
-
 
