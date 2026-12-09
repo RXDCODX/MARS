@@ -24,11 +24,73 @@ public interface IDiscordGatewayService
     /// Просит Discord отключить бота от голосового канала гильдии.
     /// </summary>
     /// <remarks>
-    /// Не ждёт закрытия voice-websocket: <c>VoiceNextConnection.Dispose</c>
-    /// синхронно ждёт его без таймаута, поэтому единственный надёжный способ
-    /// выйти — отправить состояние голоса с <c>channel_id = null</c>.
+    /// Выход выполняется состоянием голоса с <c>channel_id = null</c>: бот не
+    /// держит собственную медиа-сессию, медиа отправляет Lavalink, поэтому
+    /// gateway-состояние нужно обновить вручную.
     /// </remarks>
     Task SendVoiceLeaveAsync(ulong guildId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Просит Discord подключить бота к голосовому каналу и возвращает voice-сессию,
+    /// которую нужно передать узлу Lavalink.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Бот не создаёт собственную медиа-сессию и не вызывает
+    /// <c>DiscordChannel.ConnectAsync()</c>: медиа отправляет Lavalink. Поэтому
+    /// gateway-состояние голоса обновляется вручную — op 4
+    /// <c>VOICE_STATE_UPDATE</c> с <c>{ guild_id, channel_id, self_mute, self_deaf }</c>,
+    /// после чего Discord присылает два события:
+    /// <c>VOICE_STATE_UPDATE</c> (наш <c>SessionId</c>) и
+    /// <c>VOICE_SERVER_UPDATE</c> (<c>Endpoint</c> и <c>Token</c>).
+    /// </para>
+    /// <para>
+    /// <paramref name="channelId"/> обязателен: Lavalink 4.2+ включает DAVE (E2EE)
+    /// и отклоняет voice update без канала, потому что не может определить,
+    /// для какого канала выводить ключи шифрования. Полученные
+    /// <see cref="DiscordVoiceSession.SessionId"/>, <see cref="DiscordVoiceSession.Token"/>
+    /// и <see cref="DiscordVoiceSession.Endpoint"/> передаются узлу вместе с
+    /// <paramref name="guildId"/> и <paramref name="channelId"/>.
+    /// </para>
+    /// <para>
+    /// Ожидание обоих событий ограничено 20 секундами. Повторный вызов для того же
+    /// канала возвращает сессию из кэша, если она моложе 30 секунд, иначе
+    /// присоединяется к уже идущему ожиданию. Пока вход в канал гильдии не
+    /// завершён, параллельный вход в <b>другой</b> канал той же гильдии
+    /// отклоняется (<c>null</c>): подмена ожидания оставила бы первого
+    /// вызывающего без событий. По таймауту возвращается <c>null</c> без
+    /// раскрытия token и endpoint в логах.
+    /// </para>
+    /// </remarks>
+    /// <returns>Voice-сессия или <c>null</c>, если Discord не подтвердил вход.</returns>
+    Task<DiscordVoiceSession?> JoinVoiceChannelAsync(
+        ulong guildId,
+        ulong channelId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Последняя полученная voice-сессия гильдии, пока бот находится в канале.
+    /// </summary>
+    /// <remarks>
+    /// В отличие от 30-секундного кэша <see cref="JoinVoiceChannelAsync"/>,
+    /// запись живёт до выхода из канала. После переподключения узла Lavalink
+    /// token/endpoint остаются действительными, и эту сессию можно передать
+    /// новой сессии узла без повторного op 4: Discord не присылает новую пару
+    /// событий, пока бот уже сидит в том же канале.
+    /// </remarks>
+    DiscordVoiceSession? GetCachedVoiceSession(ulong guildId);
+
+    /// <summary>
+    /// Забывает закэшированную voice-сессию гильдии: следующий
+    /// <see cref="JoinVoiceChannelAsync"/> отправит op 4 заново и дождётся
+    /// свежих <c>token</c> и <c>endpoint</c>, а не отдаст сессию из кэша.
+    /// </summary>
+    /// <remarks>
+    /// Нужно при выходе из канала и при восстановлении после переподключения
+    /// узла Lavalink, когда узел отверг последнюю voice-сессию.
+    /// </remarks>
+    void ClearVoiceSessionCache(ulong guildId);
 
     void RegisterMessageCreatedHandler(Func<DiscordClient, MessageCreatedEventArgs, Task> handler);
     void RegisterVoiceStateUpdatedHandler(

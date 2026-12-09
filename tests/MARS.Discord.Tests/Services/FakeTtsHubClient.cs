@@ -1,3 +1,4 @@
+using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Shared.Contracts.TTS;
 
@@ -17,7 +18,7 @@ internal sealed class FakeTtsHubClient : ITtsHubClient
 
     public int DisconnectCalls { get; private set; }
 
-    public event Action<byte[], string>? AudioReceived;
+    public event Action<TtsAudioReadyMessage>? AudioReceived;
 
     public event Action? Stopped;
 
@@ -43,7 +44,10 @@ internal sealed class FakeTtsHubClient : ITtsHubClient
     public Task<TtsPlaybackState?> GetStateAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(State);
 
-    public void RaiseAudio(byte[] pcm, string text) => AudioReceived?.Invoke(pcm, text);
+    public void RaiseAudio(TtsAudioReadyMessage message) => AudioReceived?.Invoke(message);
+
+    public void RaiseAudio(string id, byte[] wav, int durationMs, string text = "") =>
+        RaiseAudio(new TtsAudioReadyMessage(id, id, wav, 48000, durationMs, null, text));
 
     public void RaiseStopped() => Stopped?.Invoke();
 

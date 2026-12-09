@@ -61,7 +61,7 @@ x-service-defaults: &service-defaults
     # иначе они ушли бы через мост наружу.
     HTTP_PROXY: "http://egress-proxy:7890"
     HTTPS_PROXY: "http://egress-proxy:7890"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -194,6 +194,52 @@ services:
       start_period: 10s
     networks:
       - mars-network
+
+  # ─── Audio (Lavalink) ───────────────────────────────────────
+  # Аудио-узел для MARS.Discord. С включением Discord DAVE (E2EE) встроенный
+  # голос DSharpPlus не работает: бот заходит в канал по gateway, а звук отдаёт
+  # этот узел. Он умеет DAVE и играет прямые HTTP-URL (`sources.http`), поэтому
+  # выключены youtube/soundcloud/twitch/…: они узлу не нужны.
+  #
+  # container_name не задаётся намеренно: в проекте его нет ни у одного сервиса,
+  # имя контейнера выводится из `name: mars-prod` и имени службы.
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    restart: unless-stopped
+    environment:
+      # Пароль узла. `${LAVALINK_PASSWORD:-mars}` подставляет `mars`, если
+      # переменная пуста или не задана. Дефолт — для стенда; в бою значение
+      # задаётся явно в .env.production и совпадает с Lavalink__Password
+      # у discord.
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-mars}
+      # Java-куче хватает 384 МБ (узел обслуживает голос одного канала), а
+      # SerialGC на таком объёме снимает лишние потоки сборщика.
+      _JAVA_OPTIONS: "-Xmx384m -XX:+UseSerialGC"
+    volumes:
+      - ./deploy/lavalink/application.yml:/opt/Lavalink/application.yml:ro
+    expose: ["2333"]
+    healthcheck:
+      # /version в 4.2.2 закрыт тем же паролем, что и остальное API (без
+      # заголовка отдаёт 401), поэтому пароль подставляется оболочкой из
+      # окружения контейнера. `$$` оставляет `$` для shell: compose его не
+      # разворачивает. curl в образе есть (Ubuntu jammy), bash-обход не нужен.
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS -o /dev/null -H \"Authorization: $$LAVALINK_PASSWORD\" http://127.0.0.1:2333/version",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      # JVM поднимается за считанные секунды; запас на холодный старт диска.
+      start_period: 20s
+    networks:
+      - mars-network
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+      - 1.0.0.1
+      - 8.8.4.4
 
 # ─── Gateway ───────────────────────────────────────────────
   gateway:
@@ -346,6 +392,13 @@ services:
       DiscordConfig__Token: ${DISCORD_BOT_TOKEN:-}
       DiscordConfig__TtsRelayTargetUserId: ${DISCORD_TTS_RELAY_TARGET_USER_ID:-0}
       DiscordConfig__TtsRelayTargetVoiceChannelId: ${DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID:-0}
+      # Аудио-узел Lavalink (служба lavalink в этой же сети). Бот заходит в
+      # канал по gateway сам, а медиа отдаёт узел: встроенный голос DSharpPlus
+      # не работает с Discord DAVE. Пароль обязан совпадать с LAVALINK_PASSWORD
+      # у службы lavalink — значение одно, из файла окружения.
+      Lavalink__Host: lavalink
+      Lavalink__Port: "2333"
+      Lavalink__Password: ${LAVALINK_PASSWORD:-mars}
 
   commands:
     <<: *service-defaults

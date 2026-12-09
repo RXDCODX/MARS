@@ -46,6 +46,16 @@ scrape_configs:
       - targets:
           - 'tempo:3200'
 
+  # Аудио-узел Lavalink: /metrics отдаётся на его основном порту 2333 (отдельного
+  # порта метрик в 4.2.2 нет), порт наружу не публикуется — скрейп идёт по имени
+  # службы внутри mars-network.
+  - job_name: 'lavalink'
+    scrape_interval: 30s
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 'lavalink:2333'
+
   # Хостовый запуск (F5 из IDE): отлаживаемый процесс не является контейнером,
   # поэтому его /metrics не попадает ни в одну задачу выше. Сервис сам записывает
   # свой порт в data/prometheus-local/<служба>.json, а каталог монтируется в

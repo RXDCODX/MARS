@@ -36,6 +36,11 @@ heartbeat-ы и прогресс воспроизведения в этот жу
 | `MARS.WaifuGacha` | успешный и неуспешный ролл вайфу |
 | `MARS.Scoreboard` | обновление табло |
 
+С релизом релея TTS через Lavalink у `MARS.Discord` появилась категория
+`discord-tts-relay`: подключение к голосовому каналу и хабу TTS,
+включение/выключение релея, сбой воспроизведения фразы. Текст фразы и WAV в
+журнал не попадают — только действие, результат и причина отказа.
+
 Остальные сервисы подключаются к этому API при изменении их кода. Новые
 бизнес-действия в затронутом сервисе должны сопровождаться записью через
 `IBusinessActivityLogger`.
@@ -75,7 +80,7 @@ businessActivity.Log(
 Стабильные поля:
 
 - `Category` — широкая предметная область: `chat`, `command`, `reward`, `waifu`,
-  `scoreboard`.
+  `scoreboard`, `discord-tts-relay`.
 - `Action` — стабильное действие в kebab-case: `message-sent`,
   `command-requested`, `waifu-rolled`.
 - `Outcome` — `Accepted`, `Succeeded`, `Rejected`, `Failed`, `Cancelled`.

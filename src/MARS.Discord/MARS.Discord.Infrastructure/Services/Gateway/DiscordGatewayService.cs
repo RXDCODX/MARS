@@ -4,7 +4,6 @@ using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using DSharpPlus.Net.Abstractions;
-using DSharpPlus.Voice;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using Microsoft.Extensions.Options;
@@ -29,8 +28,10 @@ public class DiscordGatewayService(
     private readonly List<
         Func<DiscordClient, ComponentInteractionCreatedEventArgs, Task>
     > _componentInteractionHandlers = [];
+    private static readonly TimeSpan VoiceJoinTimeout = TimeSpan.FromSeconds(20);
     private readonly Lock _handlersLock = new();
     private readonly SemaphoreSlim _connectLock = new(1, 1);
+    private readonly VoiceJoinCoordinator _voiceJoinCoordinator = new();
 
     public bool IsConnected { get; private set; }
     public DiscordClient? Client { get; private set; }
@@ -86,22 +87,116 @@ public class DiscordGatewayService(
 
         // SendPayloadAsync помечен как experimental, но это единственный
         // публичный путь попросить gateway выйти из голосового канала.
+        try
+        {
 #pragma warning disable DSP0004
-        await client
-            .SendPayloadAsync(
-                GatewayOpCode.VoiceStateUpdate,
-                new
-                {
-                    guild_id = guildId,
-                    channel_id = (ulong?)null,
-                    self_deaf = false,
-                    self_mute = false,
-                },
-                guildId
-            )
-            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            await client
+                .SendPayloadAsync(
+                    GatewayOpCode.VoiceStateUpdate,
+                    new
+                    {
+                        guild_id = guildId,
+                        channel_id = (ulong?)null,
+                        self_deaf = false,
+                        self_mute = false,
+                    },
+                    guildId
+                )
+                .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
 #pragma warning restore DSP0004
+        }
+        finally
+        {
+            // Кэш чистится и при ошибке отправки: если gateway не подтвердил
+            // выход, сессия всё равно протухла, и следующий вход должен
+            // получить свежие token и endpoint, а не отдать старые.
+            _voiceJoinCoordinator.ClearSession(guildId);
+        }
     }
+
+    public async Task<DiscordVoiceSession?> JoinVoiceChannelAsync(
+        ulong guildId,
+        ulong channelId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        DiscordVoiceSession? result = null;
+
+        if (guildId == 0 || channelId == 0)
+        {
+            logger.LogWarning(
+                "Вход в голосовой канал пропущен: некорректные GuildId={GuildId} или ChannelId={ChannelId}",
+                guildId,
+                channelId
+            );
+            return result;
+        }
+
+        var client = await EnsureConnectedAsync(cancellationToken);
+        if (client is null)
+        {
+            logger.LogWarning(
+                "Вход в голосовой канал {ChannelId} гильдии {GuildId} невозможен: Discord клиент недоступен",
+                channelId,
+                guildId
+            );
+            return result;
+        }
+
+        try
+        {
+            var join = await _voiceJoinCoordinator.JoinAsync(
+                guildId,
+                channelId,
+                token => SendVoiceStateUpdateAsync(client, guildId, channelId, token),
+                VoiceJoinTimeout,
+                cancellationToken
+            );
+
+            result = join.Session;
+
+            switch (join.Status)
+            {
+                case VoiceJoinCoordinator.VoiceJoinStatus.Rejected:
+                    logger.LogWarning(
+                        "Вход в канал {ChannelId} гильдии {GuildId} отклонён: уже ожидается вход в другой канал этой гильдии",
+                        channelId,
+                        guildId
+                    );
+                    break;
+
+                case VoiceJoinCoordinator.VoiceJoinStatus.TimedOut:
+                    logger.LogWarning(
+                        "Discord не подтвердил вход бота в голосовой канал {ChannelId} гильдии {GuildId} за {TimeoutSeconds} с",
+                        channelId,
+                        guildId,
+                        VoiceJoinTimeout.TotalSeconds
+                    );
+                    break;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Ошибка входа бота в голосовой канал {ChannelId} гильдии {GuildId}",
+                channelId,
+                guildId
+            );
+        }
+
+        return result;
+    }
+
+    public void ClearVoiceSessionCache(ulong guildId) =>
+        _voiceJoinCoordinator.ClearSession(guildId);
+
+    public DiscordVoiceSession? GetCachedVoiceSession(ulong guildId) =>
+        _voiceJoinCoordinator.GetLastSession(guildId);
 
     public void RegisterMessageCreatedHandler(
         Func<DiscordClient, MessageCreatedEventArgs, Task> handler
@@ -171,6 +266,7 @@ public class DiscordGatewayService(
             {
                 IsConnected = false;
                 Client = null;
+                _voiceJoinCoordinator.ClearAllSessions();
             }
         }
     }
@@ -314,12 +410,12 @@ public class DiscordGatewayService(
                         {
                             events.HandleMessageCreated(HandleMessageCreatedAsync);
                             events.HandleVoiceStateUpdated(HandleVoiceStateUpdatedAsync);
+                            events.HandleVoiceServerUpdated(HandleVoiceServerUpdatedAsync);
                             events.HandleInteractionCreated(HandleInteractionCreatedAsync);
                             events.HandleComponentInteractionCreated(
                                 HandleComponentInteractionCreatedAsync
                             );
                         })
-                        .UseVoice()
                         .SetLogLevel(LogLevel.Information);
 
                     result = builder.Build();
@@ -371,6 +467,8 @@ public class DiscordGatewayService(
         VoiceStateUpdatedEventArgs args
     )
     {
+        TryCompleteVoiceJoinFromVoiceState(client, args);
+
         List<Func<DiscordClient, VoiceStateUpdatedEventArgs, Task>> handlersCopy;
 
         lock (_handlersLock)
@@ -389,6 +487,16 @@ public class DiscordGatewayService(
                 logger.LogError(ex, "Ошибка обработки VoiceStateUpdated обработчиком");
             }
         }
+    }
+
+    private Task HandleVoiceServerUpdatedAsync(
+        DiscordClient client,
+        VoiceServerUpdatedEventArgs args
+    )
+    {
+        TryCompleteVoiceJoinFromVoiceServer(args);
+
+        return Task.CompletedTask;
     }
 
     private async Task HandleInteractionCreatedAsync(
@@ -439,5 +547,66 @@ public class DiscordGatewayService(
                 logger.LogError(ex, "Ошибка обработки ComponentInteractionCreated обработчиком");
             }
         }
+    }
+
+    private static async Task SendVoiceStateUpdateAsync(
+        DiscordClient client,
+        ulong guildId,
+        ulong channelId,
+        CancellationToken cancellationToken
+    )
+    {
+        // SendPayloadAsync помечен как experimental, но это единственный публичный
+        // путь отправить op 4 вручную, не создавая voice-сессию DSharpPlus.
+#pragma warning disable DSP0004
+        await client
+            .SendPayloadAsync(
+                GatewayOpCode.VoiceStateUpdate,
+                new
+                {
+                    guild_id = guildId,
+                    channel_id = channelId,
+                    self_deaf = false,
+                    self_mute = false,
+                },
+                guildId
+            )
+            .WaitAsync(cancellationToken);
+#pragma warning restore DSP0004
+    }
+
+    private void TryCompleteVoiceJoinFromVoiceState(
+        DiscordClient client,
+        VoiceStateUpdatedEventArgs args
+    )
+    {
+        if (client is null || args is null)
+        {
+            return;
+        }
+
+        var botUserId = client.CurrentUser?.Id;
+        if (botUserId is null || args.GuildId is not { } guild || args.UserId != botUserId.Value)
+        {
+            return;
+        }
+
+        _voiceJoinCoordinator.ObserveVoiceState(guild, args.ChannelId, args.SessionId);
+    }
+
+    private void TryCompleteVoiceJoinFromVoiceServer(VoiceServerUpdatedEventArgs args)
+    {
+        if (args is null)
+        {
+            return;
+        }
+
+        var guildId = args.Guild?.Id ?? 0;
+        if (guildId == 0)
+        {
+            return;
+        }
+
+        _voiceJoinCoordinator.ObserveVoiceServer(guildId, args.Endpoint, args.VoiceToken);
     }
 }

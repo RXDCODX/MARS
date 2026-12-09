@@ -5,11 +5,9 @@
 
   <ItemGroup>
     <PackageReference Include="DSharpPlus" />
-    <PackageReference Include="DSharpPlus.Voice" />
     <PackageReference Include="FFMpegCore" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" />
-    <PackageReference Include="NAudio.Core" />
     <PackageReference Include="SixLabors.ImageSharp" />
   </ItemGroup>
 
