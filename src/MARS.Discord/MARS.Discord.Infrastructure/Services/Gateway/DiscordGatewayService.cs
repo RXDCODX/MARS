@@ -4,7 +4,6 @@ using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using DSharpPlus.Net.Abstractions;
-using DSharpPlus.Voice;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using Microsoft.Extensions.Options;
@@ -412,7 +411,6 @@ public class DiscordGatewayService(
                                 HandleComponentInteractionCreatedAsync
                             );
                         })
-                        .UseVoice()
                         .SetLogLevel(LogLevel.Information);
 
                     result = builder.Build();
@@ -658,6 +656,11 @@ public class DiscordGatewayService(
         VoiceStateUpdatedEventArgs args
     )
     {
+        if (client is null || args is null)
+        {
+            return;
+        }
+
         var botUserId = client.CurrentUser?.Id;
         var guildId = args.GuildId;
         if (botUserId is null || guildId is not { } guild || args.UserId != botUserId.Value)
@@ -676,6 +679,11 @@ public class DiscordGatewayService(
 
     private void TryCompleteVoiceJoinFromVoiceServer(VoiceServerUpdatedEventArgs args)
     {
+        if (args is null)
+        {
+            return;
+        }
+
         var guildId = args.Guild?.Id ?? 0;
         if (guildId == 0)
         {

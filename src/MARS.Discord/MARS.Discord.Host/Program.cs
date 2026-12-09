@@ -48,7 +48,6 @@ public class Program
         builder.Services.AddSingleton<DiscordPlayAudioCacheService>();
         builder.Services.AddSingleton<IDiscordTtsVoiceRelayService, DiscordTtsVoiceRelayService>();
         builder.Services.AddSingleton<ITtsHubClient, SignalRTtsHubClient>();
-        builder.Services.AddSingleton<IWavToPcmConverter, WavToPcmConverter>();
         builder.Services.AddSingleton<ITtsAudioBuffer, TtsAudioBuffer>();
 
         // Сжатие вложений: ffmpeg запускается отдельным сервисом, чтобы

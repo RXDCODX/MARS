@@ -24,9 +24,9 @@ public interface IDiscordGatewayService
     /// Просит Discord отключить бота от голосового канала гильдии.
     /// </summary>
     /// <remarks>
-    /// Не ждёт закрытия voice-websocket: <c>VoiceNextConnection.Dispose</c>
-    /// синхронно ждёт его без таймаута, поэтому единственный надёжный способ
-    /// выйти — отправить состояние голоса с <c>channel_id = null</c>.
+    /// Выход выполняется состоянием голоса с <c>channel_id = null</c>: бот не
+    /// держит собственную медиа-сессию, медиа отправляет Lavalink, поэтому
+    /// gateway-состояние нужно обновить вручную.
     /// </remarks>
     Task SendVoiceLeaveAsync(ulong guildId, CancellationToken cancellationToken = default);
 
