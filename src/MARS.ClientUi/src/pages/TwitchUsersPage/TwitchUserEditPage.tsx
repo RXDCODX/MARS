@@ -195,9 +195,7 @@ const TwitchUserEditPage: React.FC = () => {
             onClick={() => navigate("/twitch-users")}
             data-testid="button-back"
           />
-          <Title level={4} style={{ margin: 0 }}>
-            Редактирование пользователя
-          </Title>
+          <h1 style={{ margin: 0 }}>Редактирование пользователя</h1>
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
           <Button
@@ -245,7 +243,7 @@ const TwitchUserEditPage: React.FC = () => {
                 style={{
                   backgroundColor:
                     !profileImageUrl && !user.profileImageUrl
-                      ? "#8c8c8c"
+                      ? "var(--site-text-tertiary)"
                       : undefined,
                 }}
                 data-testid="avatar-preview"
@@ -256,11 +254,9 @@ const TwitchUserEditPage: React.FC = () => {
                 </Title>
                 <Text type="secondary">@{userLogin || user.userLogin}</Text>
                 <div style={{ marginTop: 4 }}>
-                  {user.isBroadcaster && <Tag color="red">Broadcaster</Tag>}
-                  {(isModerator || user.isModerator) && (
-                    <Tag color="blue">Mod</Tag>
-                  )}
-                  {(isVip || user.isVip) && <Tag color="purple">VIP</Tag>}
+                  {user.isBroadcaster && <Tag>Broadcaster</Tag>}
+                  {(isModerator || user.isModerator) && <Tag>Mod</Tag>}
+                  {(isVip || user.isVip) && <Tag>VIP</Tag>}
                 </div>
               </div>
             </div>

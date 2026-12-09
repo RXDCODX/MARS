@@ -1,8 +1,8 @@
 .page {
   max-width: 1200px;
   margin: 0 auto;
-  min-height: 100vh;
-  padding: 2rem 24px;
+  min-height: 100%;
+  padding: 2rem 1.5rem;
 }
 
 .actionsRow {
@@ -18,14 +18,9 @@
 }
 
 .card {
-  transition:
-    transform 0.2s ease-in-out,
-    box-shadow 0.2s ease-in-out;
-
-  &:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
-  }
+  border: 1px solid var(--site-border-primary);
+  background: var(--site-bg-card);
+  box-shadow: none;
 }
 
 .badgeRow {
@@ -36,4 +31,10 @@
 
 .searchBar {
   max-width: 400px;
+}
+
+@media (width <= 768px) {
+  .page {
+    padding: 1rem;
+  }
 }

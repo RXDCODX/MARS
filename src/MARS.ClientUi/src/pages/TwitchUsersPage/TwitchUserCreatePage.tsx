@@ -100,9 +100,7 @@ const TwitchUserCreatePage: React.FC = () => {
             onClick={() => navigate("/twitch-users")}
             data-testid="button-back"
           />
-          <Title level={4} style={{ margin: 0 }}>
-            Создание пользователя
-          </Title>
+          <h1 style={{ margin: 0 }}>Создание пользователя</h1>
         </div>
         <Button
           type="primary"
@@ -130,7 +128,9 @@ const TwitchUserCreatePage: React.FC = () => {
               size={80}
               icon={hasAvatar ? undefined : <User size={40} />}
               style={{
-                backgroundColor: hasAvatar ? undefined : "#8c8c8c",
+                backgroundColor: hasAvatar
+                  ? undefined
+                  : "var(--site-text-tertiary)",
               }}
               data-testid="avatar-preview"
             >

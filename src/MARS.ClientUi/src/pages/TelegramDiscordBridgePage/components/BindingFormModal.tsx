@@ -49,7 +49,9 @@ const BindingFormModal = memo(
           aria-live="polite"
         >
           <Spin size="small" />
-          <span className="text-sm text-neutral-500">Загрузка каналов...</span>
+          <span className="text-sm text-[var(--site-text-secondary)]">
+            Загрузка каналов...
+          </span>
         </div>
       )}
 

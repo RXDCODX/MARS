@@ -1,4 +1,4 @@
-import { Badge, Button, Input, Modal, Typography } from "antd";
+import { Button, Input, Modal, Typography } from "antd";
 import { Save, Trash2 } from "lucide-react";
 
 import { useToastModal } from "@/shared/utils/ToastModal";
@@ -93,12 +93,9 @@ const EnvironmentVariableForm: React.FC = () => {
               : "Редактирование переменной"}
           </Typography.Title>
           {formMode === "edit" && selectedKey && selectedVariable && (
-            <Badge
-              className={styles.formModalBadge}
-              count={`Обновлено ${formatDateTime(selectedVariable.updatedAt)}`}
-              showZero
-              style={{ backgroundColor: "#8c8c8c" }}
-            />
+            <Typography.Text type="secondary" className={styles.formModalBadge}>
+              Обновлено {formatDateTime(selectedVariable.updatedAt)}
+            </Typography.Text>
           )}
         </div>
       </div>
@@ -106,8 +103,9 @@ const EnvironmentVariableForm: React.FC = () => {
       <div className={styles.formModalBody}>
         <div className={styles.formFields}>
           <div>
-            <Typography.Text>Ключ</Typography.Text>
+            <label htmlFor="env-var-key">Ключ</label>
             <Input
+              id="env-var-key"
               value={formValues.key}
               onChange={event => updateFormField("key", event.target.value)}
               placeholder="Например: Api:BaseUrl"
@@ -116,8 +114,9 @@ const EnvironmentVariableForm: React.FC = () => {
           </div>
 
           <div>
-            <Typography.Text>Значение</Typography.Text>
+            <label htmlFor="env-var-value">Значение</label>
             <Input.TextArea
+              id="env-var-value"
               value={formValues.value}
               onChange={event => updateFormField("value", event.target.value)}
               placeholder="Введите значение переменной"
@@ -125,8 +124,9 @@ const EnvironmentVariableForm: React.FC = () => {
           </div>
 
           <div>
-            <Typography.Text>Описание</Typography.Text>
+            <label htmlFor="env-var-description">Описание</label>
             <Input.TextArea
+              id="env-var-description"
               value={formValues.description}
               onChange={event =>
                 updateFormField("description", event.target.value)

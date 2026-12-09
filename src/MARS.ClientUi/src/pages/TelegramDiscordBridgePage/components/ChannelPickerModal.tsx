@@ -25,25 +25,25 @@ const ChannelPickerCard = memo(
       data-testid={testId}
       aria-pressed={selected}
       onClick={() => onSelect(item.id)}
-      className={`flex w-full flex-col rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
+      className={`flex w-full flex-col rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-border)] ${
         selected
-          ? "border-blue-500 bg-blue-50"
-          : "border-neutral-300 hover:border-blue-500"
+          ? "border-[var(--site-border-accent)] bg-[var(--site-hover-bg)]"
+          : "border-[var(--site-border-primary)] hover:border-[var(--site-border-accent)]"
       }`}
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="truncate text-sm font-semibold text-neutral-800">
+        <span className="truncate text-sm font-semibold text-[var(--site-text-primary)]">
           {item.title}
         </span>
         {selected && <Check size={16} aria-hidden="true" />}
       </span>
       {item.subtitle && (
-        <span className="mt-0.5 flex items-center gap-1 truncate text-sm font-medium text-neutral-700">
+        <span className="mt-0.5 flex items-center gap-1 truncate text-sm font-medium text-[var(--site-text-secondary)]">
           <Hash size={14} aria-hidden="true" />
           {item.subtitle}
         </span>
       )}
-      <span className="mt-1 truncate text-xs text-neutral-400">
+      <span className="mt-1 truncate text-xs text-[var(--site-text-tertiary)]">
         {item.meta}
       </span>
     </button>

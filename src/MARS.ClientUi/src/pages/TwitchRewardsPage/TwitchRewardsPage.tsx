@@ -42,19 +42,12 @@ const RewardCard = memo(
     <Card className={styles.card} aria-label={`Награда ${reward.title}`}>
       <Flex justify="space-between" align="start">
         <Space direction="vertical" style={{ width: "100%" }}>
-          <Flex justify="space-between" align="center">
-            <strong>{reward.title}</strong>
-            <Badge
-              status={current.isEnabled ? "success" : "default"}
-              text={current.isEnabled ? "Включена" : "Отключена"}
-            />
-          </Flex>
-          <div>{reward.prompt}</div>
+          <strong className="text-[15px]">{reward.title}</strong>
+          <div className="text-sm text-[var(--site-text-secondary)]">
+            {reward.prompt}
+          </div>
           <Space wrap>
-            <Badge
-              color={reward.backgroundColor}
-              text={`Стоимость: ${reward.cost}`}
-            />
+            <Badge text={`Стоимость: ${reward.cost}`} />
             <Badge text={`ID: ${reward.twitchRewardId || "—"}`} />
             <Badge
               text={reward.isUserInputRequired ? "Требует ввод" : "Без ввода"}
@@ -309,7 +302,7 @@ const TwitchRewardsPage: React.FC = () => {
 
   if (errorText) {
     return (
-      <div className="page-container" data-testid="twitch-rewards-page">
+      <div className={styles.page} data-testid="twitch-rewards-page">
         <StateBlock.Error
           title="Ошибка загрузки наград"
           subTitle={errorText}
@@ -326,7 +319,7 @@ const TwitchRewardsPage: React.FC = () => {
 
   if (isLoading && rewards.length === 0) {
     return (
-      <div className="page-container" data-testid="twitch-rewards-page">
+      <div className={styles.page} data-testid="twitch-rewards-page">
         <StateBlock.Loading
           description="Загрузка наград..."
           data-testid="loading-spinner"
@@ -337,13 +330,15 @@ const TwitchRewardsPage: React.FC = () => {
 
   if (filteredRewards.length === 0) {
     return (
-      <div className="page-container" data-testid="twitch-rewards-page">
+      <div className={styles.page} data-testid="twitch-rewards-page">
         <Flex
           justify="space-between"
           align="center"
-          style={{ marginBottom: 12 }}
+          className="mb-5 flex-wrap gap-3"
         >
-          <h1>Твич награды</h1>
+          <h1 className="m-0 text-[26px] leading-tight font-semibold tracking-tight">
+            Твич награды
+          </h1>
           <Space>
             <Input
               placeholder="Поиск"
@@ -369,9 +364,15 @@ const TwitchRewardsPage: React.FC = () => {
   }
 
   return (
-    <div className="page-container" data-testid="twitch-rewards-page">
-      <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
-        <h1>Твич награды</h1>
+    <div className={styles.page} data-testid="twitch-rewards-page">
+      <Flex
+        justify="space-between"
+        align="center"
+        className="mb-5 flex-wrap gap-3"
+      >
+        <h1 className="m-0 text-[26px] leading-tight font-semibold tracking-tight">
+          Твич награды
+        </h1>
         <Space>
           <Input
             placeholder="Поиск"
