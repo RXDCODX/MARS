@@ -29,6 +29,9 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
     private const int ReceiveBufferSize = 8192;
     private const int HttpResponseTimeoutSeconds = 15;
 
+    /// <summary>Сколько символов тела ответа узла попадает в лог.</summary>
+    private const int MaxResponseBodyLogLength = 512;
+
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan MinReconnectDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan MaxReconnectDelay = TimeSpan.FromSeconds(30);
@@ -552,7 +555,7 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
                 operation,
                 guildId,
                 (int)response.StatusCode,
-                body
+                TruncateForLog(body)
             );
             return false;
         }
@@ -575,6 +578,15 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
             _playerGate.Release();
         }
     }
+
+    /// <summary>
+    /// Тело ответа узла обрезается: в запись попадает только начало, чтобы
+    /// большой ответ не раздувал лог.
+    /// </summary>
+    private static string TruncateForLog(string body) =>
+        body.Length <= MaxResponseBodyLogLength
+            ? body
+            : string.Concat(body.AsSpan(0, MaxResponseBodyLogLength), "…");
 
     private static TimeSpan GetReconnectDelay(int attempt)
     {

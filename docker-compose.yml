@@ -207,11 +207,10 @@ services:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
     restart: unless-stopped
     environment:
-      # Пароль узла. Lavalink подставляет его в application.yml сам из ${…},
-      # поэтому переменная обязана быть непустой: при пустом значении узел
-      # остаётся без действующего пароля (проверено на 4.2.2). Дефолт `mars` —
-      # тот же, что у остальных паролей стенда; в бою значение задаётся в
-      # .env.production и совпадает с Lavalink__Password у discord.
+      # Пароль узла. `${LAVALINK_PASSWORD:-mars}` подставляет `mars`, если
+      # переменная пуста или не задана. Дефолт — для стенда; в бою значение
+      # задаётся явно в .env.production и совпадает с Lavalink__Password
+      # у discord.
       LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-mars}
       # Java-куче хватает 384 МБ (узел обслуживает голос одного канала), а
       # SerialGC на таком объёме снимает лишние потоки сборщика.

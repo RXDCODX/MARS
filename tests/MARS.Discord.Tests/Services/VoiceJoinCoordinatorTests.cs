@@ -288,6 +288,68 @@ public class VoiceJoinCoordinatorTests
         Assert.Equal(0, coordinator.PendingJoinCount);
     }
 
+    /// <summary>
+    /// Выход из канала чистит кэш: следующий вход обязан снова отправить
+    /// op 4, иначе бот попытался бы использовать протухшие token/endpoint.
+    /// </summary>
+    [Fact]
+    public async Task ClearSessionForcesNewJoinRequest()
+    {
+        var coordinator = new VoiceJoinCoordinator();
+        var sends = new SendCounter();
+        await JoinAndObserveAsync(coordinator, GuildId, ChannelId, SessionId, sends);
+
+        coordinator.ClearSession(GuildId);
+
+        await JoinAndObserveAsync(coordinator, GuildId, ChannelId, "session-2", sends);
+
+        Assert.Equal(2, sends.Count);
+    }
+
+    /// <summary>
+    /// Переподключение gateway сбрасывает кэш всех гильдий: каждый вход после
+    /// этого снова идёт через op 4.
+    /// </summary>
+    [Fact]
+    public async Task ClearAllSessionsForcesNewJoinRequestForEveryGuild()
+    {
+        var coordinator = new VoiceJoinCoordinator();
+        var sends = new SendCounter();
+        await JoinAndObserveAsync(coordinator, GuildId, ChannelId, SessionId, sends);
+        await JoinAndObserveAsync(coordinator, GuildId + 1, ChannelId, "session-2", sends);
+
+        coordinator.ClearAllSessions();
+
+        await JoinAndObserveAsync(coordinator, GuildId, ChannelId, "session-3", sends);
+        await JoinAndObserveAsync(coordinator, GuildId + 1, ChannelId, "session-4", sends);
+
+        Assert.Equal(4, sends.Count);
+    }
+
+    private static async Task JoinAndObserveAsync(
+        VoiceJoinCoordinator coordinator,
+        ulong guildId,
+        ulong channelId,
+        string sessionId,
+        SendCounter sends
+    )
+    {
+        var join = coordinator.JoinAsync(
+            guildId,
+            channelId,
+            sends.Send,
+            WaitTimeout,
+            TestContext.Current.CancellationToken
+        );
+        coordinator.ObserveVoiceState(guildId, channelId, sessionId);
+        coordinator.ObserveVoiceServer(guildId, Endpoint, Token);
+
+        var result = await join;
+
+        Assert.Equal(VoiceJoinCoordinator.VoiceJoinStatus.Joined, result.Status);
+        Assert.Equal(sessionId, result.Session?.SessionId);
+    }
+
     private sealed class SendCounter
     {
         public int Count { get; private set; }
