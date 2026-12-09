@@ -214,7 +214,12 @@ services:
       LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-mars}
       # Java-куче хватает 384 МБ (узел обслуживает голос одного канала), а
       # SerialGC на таком объёме снимает лишние потоки сборщика.
-      _JAVA_OPTIONS: "-Xmx384m -XX:+UseSerialGC"
+      #
+      # UseContainerSupport выключен: JDK 18 в этом образе падает с NPE в
+      # CgroupV2Subsystem при инициализации Prometheus-метрик на раннерах с
+      # cgroup v2 (JDK-8307409). Размер кучи задан явно, поэтому авто-детект
+      # лимитов контейнера узлу не нужен.
+      _JAVA_OPTIONS: "-Xmx384m -XX:+UseSerialGC -XX:-UseContainerSupport"
     volumes:
       - ./deploy/lavalink/application.yml:/opt/Lavalink/application.yml:ro
     expose: ["2333"]
@@ -289,6 +294,9 @@ services:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
     expose: ["8080", "8081"]
+    # AudioController живёт на Windows-хосте вне Docker: health и mute идут по REST.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       context: .
       dockerfile: src/MARS.Twitch/Dockerfile
@@ -296,6 +304,7 @@ services:
       <<: *service-env
       ConnectionStrings__TwitchDb: "Host=postgres;Database=mars_twitch;Username=mars_twitch;Password=${MARS_TWITCH_PASSWORD:-mars}"
       Redis__ConnectionString: "redis:6379"
+      AudioController__BaseUrl: "${AUDIO_CONTROLLER_URL:-http://host.docker.internal:30695}"
       # Twitch API. Регистрация приложения: https://dev.twitch.tv/console/apps
       # (ClientId/Secret). Токены не задаются вручную: сервис получает их сам
       # через OAuth-флоу (кнопка «Авторизовать» на /twitch-auth или ссылка из
@@ -692,6 +701,14 @@ services:
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-mars}
+      # Grafana публикуется через Gateway по /grafana: без serve_from_sub_path
+      # её ассеты и редиректы уходили бы на корень Gateway.
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:6001/grafana/}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # Панель — внутренняя: ссылки с главной должны открывать дашборды без
+      # формы входа. Viewer не даёт править и создавать дашборды.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infrastructure/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro

@@ -7,4 +7,5 @@ public class DashboardOverviewResponse
     public int ActiveAlerts { get; set; }
     public bool MetricsAvailable { get; set; }
     public Dictionary<string, bool> Connections { get; set; } = new();
+    public DateTimeOffset GeneratedAtUtc { get; set; }
 }

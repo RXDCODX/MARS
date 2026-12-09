@@ -34,7 +34,7 @@ This file contains the full list of route-level components where `data-test-id` 
 | -------------------------- | ------------------------- | --------------------------- |
 | `/logs`                    | Панель логов              | `LogsPage`                  |
 | `/admin`                   | Админ панель              | `ServerViewer`              |
-| `/dashboard`               | Дашборд                   | `ServerViewer`              |
+| `/activity`                | Бизнес-активности         | `ActivityPage`              |
 | `/main`                    | Главная панель            | `ServerViewer`              |
 | `/services`                | Сервисы                   | `ServerViewer`              |
 | `/services/details`        | Детали сервиса            | `ServiceDetailsPage`        |

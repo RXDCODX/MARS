@@ -66,9 +66,6 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
         "stat-uptime",
         "stat-threads",
         "stat-services",
-        "stat-danbooru-autopost",
-        "stat-nsfwbooru-autopost",
-        "stat-telegram-discord-bridge",
     };
 
     private static readonly string[] ConnectionCardIds =
@@ -190,17 +187,17 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
             }
         }
 
-        // card-quick-links — тоже antd Card.
+        // card-waifu-count — тоже antd Card.
         var quickLinksPresent = await page.EvaluateAsync<bool>(
-            "() => document.querySelector('[data-testid=\"card-quick-links\"]') !== null"
+            "() => document.querySelector('[data-testid=\"card-waifu-count\"]') !== null"
         );
         if (quickLinksPresent)
         {
-            var quickBg = await ComputedAsync(page, "card-quick-links", "backgroundColor");
+            var quickBg = await ComputedAsync(page, "card-waifu-count", "backgroundColor");
             if (quickBg != expectedStatBg)
             {
                 failures.Add(
-                    $"card-quick-links backgroundColor: ожидалось {expectedStatBg}, факт {quickBg}"
+                    $"card-waifu-count backgroundColor: ожидалось {expectedStatBg}, факт {quickBg}"
                 );
             }
         }
@@ -243,6 +240,20 @@ public class WelcomePageThemeColorTests(ClientUiFixture fixture)
                 content.Contains("Подключено")
                 || content.Contains("Включено")
                 || content.Contains("Активно");
+
+            // Нейтральное состояние (выключенный фильтр, цель не в канале) —
+            // штатное для бизнес-логики, а не ошибка: цвет не success и не error.
+            var neutral =
+                !connected
+                && (
+                    content.Contains("Выключено")
+                    || content.Contains("Неактивно")
+                    || content.Contains("Плеер не подключён")
+                );
+            if (neutral)
+            {
+                continue;
+            }
 
             var expected = connected
                 ? ExpectedSuccessBg(dark, style)

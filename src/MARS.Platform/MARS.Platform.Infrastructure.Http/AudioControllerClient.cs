@@ -32,6 +32,30 @@ public sealed class AudioControllerClient(
 
     public string ServiceEndpoint => _configuration.Value.BaseUrl;
 
+    public async Task<bool> CheckHealthAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, "health");
+            ApplyApiKey(request);
+
+            using var response = await _httpClient.SendAsync(request, timeout.Token);
+            return response.IsSuccessStatusCode;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "AudioController health-check failed");
+            return false;
+        }
+    }
+
     public Task<MuteMixerResponse> MuteAsync(
         IReadOnlyList<string>? excludedProcessNames = null,
         CancellationToken cancellationToken = default

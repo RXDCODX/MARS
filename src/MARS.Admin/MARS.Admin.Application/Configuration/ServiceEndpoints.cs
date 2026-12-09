@@ -17,4 +17,5 @@ public sealed class ServiceEndpoints
     public string Scoreboard { get; set; } = "http://scoreboard:8080";
     public string MediaStorage { get; set; } = "http://media-storage:8080";
     public string Admin { get; set; } = "http://admin:8080";
+    public string Gateway { get; set; } = "http://gateway:8080";
 }

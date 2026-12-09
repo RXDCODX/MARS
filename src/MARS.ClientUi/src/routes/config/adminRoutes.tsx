@@ -10,10 +10,6 @@ import { RouteConfig } from "./RouteConfig";
 const serverViewerLoader = () => import("@/pages/ServerViewer/ServerViewer");
 const ServerViewer = lazy(serverViewerLoader);
 
-const dashboardPageLoader = () =>
-  import("@/pages").then(m => ({ default: m.Dashboard }));
-const DashboardPage = lazy(dashboardPageLoader);
-
 const twitchRewardsPageLoader = () => import("@/pages/TwitchRewardsPage");
 const TwitchRewardsPage = lazy(twitchRewardsPageLoader);
 
@@ -95,7 +91,6 @@ const OverlayTestPanel = lazy(overlayTestPanelLoader);
 // Регистрируем админ компоненты для фоновой загрузки
 registerPrefetchComponents([
   serverViewerLoader,
-  dashboardPageLoader,
   twitchRewardsPageLoader,
   autoMessagesPageLoader,
   telegramDiscordBridgePageLoader,
@@ -123,18 +118,6 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <ServerViewer />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/dashboard",
-    name: "Дашборд",
-    type: "control panel",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <DashboardPage />
         </Suspense>
       </Layout>
     ),

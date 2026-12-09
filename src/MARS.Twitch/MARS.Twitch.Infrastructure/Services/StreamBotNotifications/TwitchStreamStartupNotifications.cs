@@ -1,9 +1,7 @@
-using System.Net.Http;
-using MARS.Twitch.Application.Configuration;
+using MARS.Platform.Infrastructure.Http;
 using MARS.Twitch.Infrastructure.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.EventSub.Core.EventArgs.Stream;
 using TwitchLib.EventSub.Websockets;
@@ -15,26 +13,20 @@ public class TwitchStreamStartupNotifications : IHostedService
     private readonly ILogger<TwitchStreamStartupNotifications> _logger;
     private readonly ITwitchClient _twitchClient;
     private readonly EventSubWebsocketClient _wsClient;
-    private readonly IOptions<AudioControllerOptions> _audioControllerOptions;
-    private readonly IHostEnvironment _environment;
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IAudioControllerClient _audioControllerClient;
 
     public TwitchStreamStartupNotifications(
         ILogger<TwitchStreamStartupNotifications> logger,
         ITwitchClient twitchClient,
         IHostApplicationLifetime lifetime,
         EventSubWebsocketClient wsClient,
-        IOptions<AudioControllerOptions> audioControllerOptions,
-        IHostEnvironment environment,
-        IHttpClientFactory httpClientFactory
+        IAudioControllerClient audioControllerClient
     )
     {
         _logger = logger;
         _twitchClient = twitchClient;
         _wsClient = wsClient;
-        _audioControllerOptions = audioControllerOptions;
-        _environment = environment;
-        _httpClientFactory = httpClientFactory;
+        _audioControllerClient = audioControllerClient;
 
         lifetime.ApplicationStarted.Register(() =>
         {
@@ -82,22 +74,7 @@ public class TwitchStreamStartupNotifications : IHostedService
     {
         try
         {
-            var config = _audioControllerOptions.Value;
-            var port = _environment.IsProduction()
-                ? config.AudioControllerProdPort
-                : config.AudioControllerDevPort;
-            if (port <= 0)
-            {
-                port = _environment.IsProduction() ? 30695 : 30691;
-            }
-
-            var healthUrl = $"http://127.0.0.1:{port}/api/health";
-            // Аудит: new HttpClient() на каждый health-check. Фабрика переиспользует сокет,
-            // таймаут задаётся на конкретном клиенте, а не на общем.
-            using var httpClient = _httpClientFactory.CreateClient("audio-controller-health");
-            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            using var response = await httpClient.GetAsync(healthUrl, timeoutCts.Token);
-            return response.IsSuccessStatusCode;
+            return await _audioControllerClient.CheckHealthAsync();
         }
         catch (Exception ex)
         {

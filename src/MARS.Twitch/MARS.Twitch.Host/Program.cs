@@ -27,6 +27,7 @@ using MARS.Twitch.Infrastructure.Services.Management;
 using MARS.Twitch.Infrastructure.Services.MiniGamesStats;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 using MARS.Twitch.Infrastructure.Services.Rewards;
+using MARS.Twitch.Infrastructure.Services.ServerStats;
 using MARS.Twitch.Infrastructure.Services.StreamBotNotifications;
 using MARS.Twitch.Infrastructure.Services.StreamManagement;
 using MARS.Twitch.Infrastructure.Services.Synthesizer;
@@ -192,13 +193,13 @@ public class Program
         builder.Services.AddSingleton<MiniGamesManager>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<MiniGamesManager>());
 
-        // WeddingAnniversary
-        builder.Services.AddScoped<WeddingAnniversaryService>();
+        // WeddingAnniversary. Служба без состояния (фабрика DbContext + gRPC),
+        // поэтому singleton: снимок статистики тоже singleton и не может
+        // зависеть от scoped-службы.
+        builder.Services.AddSingleton<WeddingAnniversaryService>();
 
-        // AudioController configuration
-        builder.Services.Configure<AudioControllerOptions>(
-            builder.Configuration.GetSection(AudioControllerOptions.SectionName)
-        );
+        // AudioController: общий HTTP-клиент (health + mute/unmute).
+        builder.Services.AddMarsAudioControllerClient(builder.Configuration);
 
         // StreamBotNotifications
         builder.Services.AddHostedService<TwitchStreamStartupNotifications>();
@@ -210,12 +211,12 @@ public class Program
         >();
         builder.Services.AddSingleton<YouTubeResolver>();
 
-        // Health-check аудиоконтроллера. Аудит: клиент создавался на каждый вызов,
-        // именованная регистрация даёт фабрике один handler на имя.
-        builder.Services.AddHttpClient(
-            "audio-controller-health",
-            client => client.Timeout = TimeSpan.FromSeconds(2)
-        );
+        // Статистика сервера: снимок с фоновым прогревом, чтобы страница не
+        // ждала health-check'ов AudioController, TTS и Discord.
+        builder.Services.AddHttpClient("discord-status");
+        builder.Services.AddSingleton<IDiscordStatusClient, DiscordStatusClient>();
+        builder.Services.AddSingleton<IServerStatsSnapshotService, ServerStatsSnapshotService>();
+        builder.Services.AddHostedService<ServerStatsWarmupService>();
 
         // Единственный издатель reward-событий (RewardRedeemedEvent) из настоящего
         // EventSub channel.channel_points_custom_reward_redemption.add. Потерян в

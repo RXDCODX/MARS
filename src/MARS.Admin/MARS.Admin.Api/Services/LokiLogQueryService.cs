@@ -100,6 +100,11 @@ public sealed class LokiLogQueryService(
             labels.Add($"activity_action=\"{EscapeLabel(query.ActivityType)}\"");
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Category))
+        {
+            labels.Add($"activity_category=\"{EscapeLabel(query.Category)}\"");
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Platform))
         {
             labels.Add($"activity_platform=\"{EscapeLabel(query.Platform)}\"");
@@ -186,6 +191,8 @@ public sealed class LokiLogQueryService(
             var serviceName = GetLabel(labels, "service.name");
             var level = GetLabel(labels, "level");
             var activityType = GetLabel(labels, "activity_action");
+            var category = GetLabel(labels, "activity_category");
+            var outcome = GetLabel(labels, "activity_outcome");
             var platform = GetLabel(labels, "activity_platform");
             var actor = GetLabel(labels, "activity_actor_display_name");
 
@@ -224,6 +231,8 @@ public sealed class LokiLogQueryService(
                         ActivityType = string.IsNullOrWhiteSpace(activityType)
                             ? null
                             : activityType,
+                        Category = string.IsNullOrWhiteSpace(category) ? null : category,
+                        Outcome = string.IsNullOrWhiteSpace(outcome) ? null : outcome,
                         ActorDisplayName = actor ?? parsedActor,
                         Platform = platform,
                     }

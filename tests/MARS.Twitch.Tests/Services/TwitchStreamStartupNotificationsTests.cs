@@ -1,7 +1,5 @@
-using System.Net;
-using MARS.Twitch.Application.Configuration;
+using MARS.Platform.Infrastructure.Http;
 using MARS.Twitch.Infrastructure.Services.StreamBotNotifications;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Client.Interfaces;
@@ -22,7 +20,7 @@ public class TwitchStreamStartupNotificationsTests
     public async Task MissingAudioControllerIsReportedToChat()
     {
         var client = ConnectedClient();
-        var notifications = Create(client.Object, http: Unreachable());
+        var notifications = Create(client.Object, health: false);
 
         await InvokeAsync(notifications, "PubSubOnlineOnStreamUp");
 
@@ -35,13 +33,13 @@ public class TwitchStreamStartupNotificationsTests
 
     /// <summary>
     /// Здоровый аудиоконтроллер не порождает сообщений: при каждом старте стрима
-    /// в чат улетало бы напоминание обратном.
+    /// в чат улетало бы напоминание обратно.
     /// </summary>
     [Fact]
     public async Task HealthyAudioControllerStaysQuiet()
     {
         var client = ConnectedClient();
-        var notifications = Create(client.Object, http: Healthy());
+        var notifications = Create(client.Object, health: true);
 
         await InvokeAsync(notifications, "PubSubOnlineOnStreamUp");
 
@@ -56,7 +54,7 @@ public class TwitchStreamStartupNotificationsTests
     public async Task OfflineStreamIsAnnounced()
     {
         var client = ConnectedClient();
-        var notifications = Create(client.Object, http: Healthy());
+        var notifications = Create(client.Object, health: true);
 
         await InvokeAsync(notifications, "PubSibOfflineStream");
 
@@ -68,33 +66,31 @@ public class TwitchStreamStartupNotificationsTests
     }
 
     /// <summary>
-    /// Health-check ходит на порт из конфигурации окружения: в проде и в
-    /// разработке это разные порты, и проверка неверного молча даёт «не
-    /// запущен» на рабочей машине.
+    /// Проверка идёт через общий клиент AudioController: адрес и таймаут живут
+    /// в его регистрации, а не в копии URL внутри уведомлений.
     /// </summary>
     [Fact]
-    public async Task HealthCheckUsesConfiguredPort()
+    public async Task HealthCheckUsesAudioControllerClient()
     {
-        var factory = new Mock<IHttpClientFactory>();
-        var handler = new RecordingHandler(HttpStatusCode.OK);
-        factory
-            .Setup(instance => instance.CreateClient("audio-controller-health"))
-            .Returns(() => new HttpClient(handler, disposeHandler: false));
-        var notifications = Create(
-            Mock.Of<ITwitchClient>(),
-            http: factory.Object,
-            options: new AudioControllerOptions { AudioControllerDevPort = 39999 }
-        );
+        var audioController = new Mock<IAudioControllerClient>();
+        audioController
+            .Setup(instance => instance.CheckHealthAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var notifications = Create(Mock.Of<ITwitchClient>(), audioController.Object);
 
         await InvokeAsync(notifications, "PubSubOnlineOnStreamUp");
 
-        Assert.Contains("39999", handler.LastUrl);
+        audioController.Verify(
+            instance => instance.CheckHealthAsync(It.IsAny<CancellationToken>()),
+            Times.Once
+        );
     }
 
     [Fact]
     public async Task StartAndStopAreNoOps()
     {
-        var notifications = Create(Mock.Of<ITwitchClient>(), http: Healthy());
+        var notifications = Create(Mock.Of<ITwitchClient>(), health: true);
 
         await notifications.StartAsync(TestContext.Current.CancellationToken);
         await notifications.StopAsync(TestContext.Current.CancellationToken);
@@ -141,75 +137,28 @@ public class TwitchStreamStartupNotificationsTests
         return client;
     }
 
+    private static TwitchStreamStartupNotifications Create(ITwitchClient client, bool health) =>
+        Create(client, AudioController(health));
+
     private static TwitchStreamStartupNotifications Create(
         ITwitchClient client,
-        IHttpClientFactory http,
-        AudioControllerOptions? options = null
+        IAudioControllerClient audioController
     ) =>
         new(
             NullLogger<TwitchStreamStartupNotifications>.Instance,
             client,
             new TestLifetime(),
             OfflineEventSub.Create(),
-            Microsoft.Extensions.Options.Options.Create(options ?? new AudioControllerOptions()),
-            new StubEnvironment(),
-            http
+            audioController
         );
 
-    private static IHttpClientFactory Unreachable()
+    private static IAudioControllerClient AudioController(bool health)
     {
-        var factory = new Mock<IHttpClientFactory>();
-        factory
-            .Setup(instance => instance.CreateClient("audio-controller-health"))
-            .Returns(() => new HttpClient(new ThrowingHandler()));
+        var client = new Mock<IAudioControllerClient>();
+        client
+            .Setup(instance => instance.CheckHealthAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(health);
 
-        return factory.Object;
-    }
-
-    private static IHttpClientFactory Healthy()
-    {
-        var factory = new Mock<IHttpClientFactory>();
-        factory
-            .Setup(instance => instance.CreateClient("audio-controller-health"))
-            .Returns(() =>
-                new HttpClient(new RecordingHandler(HttpStatusCode.OK), disposeHandler: false)
-            );
-
-        return factory.Object;
-    }
-
-    private sealed class RecordingHandler(HttpStatusCode status) : HttpMessageHandler
-    {
-        public string LastUrl { get; private set; } = string.Empty;
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        )
-        {
-            LastUrl = request.RequestUri?.ToString() ?? string.Empty;
-
-            return Task.FromResult(new HttpResponseMessage(status));
-        }
-    }
-
-    private sealed class ThrowingHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        ) => throw new HttpRequestException("аудиоконтроллер не запущен");
-    }
-
-    private sealed class StubEnvironment : IHostEnvironment
-    {
-        public string ApplicationName { get; set; } = "MARS.Twitch.Tests";
-
-        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
-            new Microsoft.Extensions.FileProviders.NullFileProvider();
-
-        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
-
-        public string EnvironmentName { get; set; } = Environments.Development;
+        return client.Object;
     }
 }

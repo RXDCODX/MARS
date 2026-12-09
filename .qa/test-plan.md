@@ -37,18 +37,19 @@
 - TwitchUsersPage smoke coverage: `src/MARS.ClientUi/src/pages/TwitchUsersPage/TwitchUsersPage.test.tsx` (Vitest unit, jsdom, Testing Library, store mocked). Scenarios: heading/toolbar render, user row with role tag and edit action, empty-table text, error state with retry.
 - No network access; store/API mocked in tests.
 
-### Dashboard and EnvironmentVariablesPage (`src/MARS.ClientUi/src/pages/Dashboard`, `EnvironmentVariablesPage`)
+### Main page, ActivityPage and EnvironmentVariablesPage (`src/MARS.ClientUi/src/pages/WelcomePage`, `ActivityPage`, `EnvironmentVariablesPage`)
 
 - Type: admin/main pages (routes preserved).
-- Dashboard: overview/activities/stats/metrics loaded from `dashboardApi` (axios), polled with interval timers; loading and partial-data states via StateBlock/antd Tag.
+- Главная: KPI по контейнерам из `/api/Dashboard/overview`, флаги подключений из `/api/ServerStats`, карточки WaifuAlerts/SoundRequest/RandomMem, мини-лента активностей и ссылки на Grafana. Кеш последнего снимка — `useCachedResource` (localStorage + stale-while-revalidate).
+- ActivityPage: полный журнал из `/api/Dashboard/activities` с фильтрами периода/сервиса/категории/исхода/поиска; сырой лог скрыт за спойлером.
 - EnvironmentVariablesPage: page shell composed of header/toolbar/error alert/table/form/delete modal; zustand store owns loading, search/sort, form and mutation state.
-- Covered by: `src/MARS.ClientUi/src/pages/Dashboard/Dashboard.test.tsx` and `src/MARS.ClientUi/src/pages/EnvironmentVariablesPage/EnvironmentVariablesPage.test.tsx` (Vitest unit, jsdom, Testing Library, API/store mocked).
-- Scenarios: Dashboard loading state before overview, overview metrics and service row, activity feed row, partial-data header on overview failure; EnvironmentVariablesPage page shell and empty state, loaded variable row/count, store error alert; helper parsing tests also cover `data` fallback for media writes and Telegram clipboard links.
-- No network access; `dashboardApi` and the zustand store are mocked with `vi.mock`.
+- Covered by: `WelcomePage.test.tsx`, `ActivityPage.test.tsx`, `useCachedResource.test.ts`, `grafanaLinks.test.ts` и `EnvironmentVariablesPage.test.tsx` (Vitest unit, jsdom, Testing Library, API/store mocked).
+- Scenarios: агрегат метрик, модалка по сервисам, реальные состояния подключений и причина релея, ссылки Grafana, переход в `/activity`, кеш переживает ошибку сети; EnvironmentVariablesPage page shell and empty state, loaded variable row/count, store error alert.
+- No network access; API modules and the zustand store are mocked with `vi.mock`.
 
 ### Pages group G8 (`src/MARS.ClientUi/src/pages/ContactsPage`, `DocsPage`, `AboutPage`, `ServerViewer`, `OverlayTestPanel`)
 
-- Type: public site pages + service manager drawer pages (routes preserved: `/contacts`, `/docs`, `/about`, `/services|/admin|/dashboard|/main`, overlay test route).
+- Type: public site pages + service manager drawer pages (routes preserved: `/contacts`, `/docs`, `/about`, `/services|/admin|/activity|/main`, overlay test route).
 - ContactsPage: SCSS module replaced with Tailwind utility classes; contact channels and FAQ hoisted to module constants and rendered by memoized `ContactCard`/`FaqItem`; form keeps simulated submit, timers are cleared on unmount, status shown via antd `Alert` inside an `aria-live="polite"` region; inputs have explicit labels and autocomplete.
 - DocsPage: Tailwind layout with sticky sidebar; accessibility `tablist`/`tab`/`tabpanel` wiring with roving `tabIndex` and Arrow/Home/End keyboard navigation; OBS/admin cards extracted as memoized components; tab data hoisted to module scope.
 - AboutPage: Tailwind layout; team/stats/timeline data hoisted and rendered by memoized `TeamCard`/`TimelineItem`; timeline is a semantic `<ol>`, stats use `<dl>`.

@@ -21,4 +21,6 @@ public interface ITtsApi
     Task<double> GetVolumeAsync(CancellationToken cancellationToken = default);
 
     Task SetVolumeAsync(double volume, CancellationToken cancellationToken = default);
+
+    Task<TtsStatus> GetStatusAsync(CancellationToken cancellationToken = default);
 }

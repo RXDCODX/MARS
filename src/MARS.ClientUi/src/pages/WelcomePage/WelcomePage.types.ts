@@ -6,8 +6,6 @@ export interface ServerStats {
   memoryTotalBytes: number;
   uptimeSeconds: number;
   threadCount: number;
-  activeServicesCount: number;
-  totalServicesCount: number;
   osVersion: string;
   runtimeVersion: string;
   machineName: string;
@@ -15,17 +13,17 @@ export interface ServerStats {
   isEventSubConnected: boolean;
   isTwitchChatConnected: boolean;
   isAudioControllerConnected: boolean;
+  isTtsServiceAvailable: boolean;
   isTtsConnected: boolean;
   isPuntoSwitcherEnabled: boolean;
   isTtsFilterEnabled: boolean;
   isDiscordTtsRelayEnabled: boolean;
+  discordGatewayConnected: boolean;
+  lavalinkConnected: boolean;
+  ttsHubConnected: boolean;
+  discordRelayState?: string | null;
+  generatedAtUtc?: string;
   nearestWeddingAnniversaryName?: string;
   nearestWeddingAnniversaryDate?: string;
   nearestWeddingAnniversaryUser?: string;
-  danbooruAutoPostTotalPosts: number;
-  danbooruAutoPostLastPostedAtUtc?: string;
-  nsfwBooruAutoPostTotalPosts: number;
-  nsfwBooruAutoPostLastPostedAtUtc?: string;
-  telegramDiscordBridgeTotalBindings: number;
-  telegramDiscordBridgeLastProcessedAtUtc?: string;
 }

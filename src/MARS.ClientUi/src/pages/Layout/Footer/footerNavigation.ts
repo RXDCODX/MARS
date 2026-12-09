@@ -37,7 +37,7 @@ export const FOOTER_LINK_SECTIONS: readonly FooterLinkSection[] = [
     title: "Панель управления",
     links: [
       { to: "/admin", label: "Админ панель" },
-      { to: "/dashboard", label: "Дашборд" },
+      { to: "/activity", label: "Бизнес-активности" },
       { to: "/main", label: "Просмотр серверов" },
       { to: "/services", label: "Сервисы" },
     ],

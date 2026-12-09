@@ -68,6 +68,8 @@ public class Program
         builder.Services.AddControllers();
         builder.Services.AddHttpClient();
         builder.Services.AddSingleton<ILogQueryService, LokiLogQueryService>();
+        builder.Services.AddSingleton<IDashboardOverviewService, DashboardOverviewService>();
+        builder.Services.AddHostedService<DashboardOverviewWarmupService>();
 
         // Журнал в Telegram больше не настраивается здесь: сборщик записей живёт
         // в MARS.Shared и подключается в AddMarsDefaults для всех сервисов сразу,

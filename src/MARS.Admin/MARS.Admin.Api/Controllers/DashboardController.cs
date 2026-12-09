@@ -1,17 +1,13 @@
 using System.Text.Json;
 using MARS.Admin.Api.Contracts;
-using MARS.Admin.Application.Configuration;
+using MARS.Admin.Api.Services;
 using MARS.Admin.Application.Services.Logging;
-using MARS.Admin.Application.Services.ServiceManager;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
-using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
-using Npgsql;
 
 namespace MARS.Admin.Api.Controllers;
 
@@ -20,14 +16,12 @@ namespace MARS.Admin.Api.Controllers;
 [Route("api/[controller]")]
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class DashboardController(
-    IServiceManager serviceManager,
     ILogQueryService logQueryService,
     IHttpClientFactory httpClientFactory,
     IDbContextFactory<AdminDbContext> dbContextFactory,
     IConfiguration configuration,
-    IMarsGrpcClient grpcClient,
-    ILogger<DashboardController> logger,
-    IMemoryCache memoryCache
+    IDashboardOverviewService overviewService,
+    ILogger<DashboardController> logger
 ) : ControllerBase
 {
     [HttpGet("overview")]
@@ -35,77 +29,23 @@ public class DashboardController(
         CancellationToken cancellationToken = default
     )
     {
-        const string cacheKey = "dashboard:overview";
-        if (
-            memoryCache.TryGetValue(cacheKey, out DashboardOverviewResponse? cached)
-            && cached is not null
-        )
-        {
-            return Ok(AdminOperationResult<DashboardOverviewResponse>.Ok("Обзор получен", cached));
-        }
-
-        var response = new DashboardOverviewResponse();
-
         try
         {
-            // Per-service health + metrics.
-            var services = (await serviceManager.GetAllServicesAsync()).ToList();
-            var metrics = await FetchPrometheusMetricsAsync(cancellationToken);
-
-            foreach (var svc in services)
-            {
-                var entry = new DashboardServiceEntry
-                {
-                    Name = svc.Name,
-                    DisplayName = svc.DisplayName,
-                    Status = svc.Status.ToString(),
-                };
-
-                if (metrics.TryGetValue(svc.Name, out var m))
-                {
-                    entry.CpuPercent = m.CpuPercent;
-                    entry.MemoryBytes = m.MemoryBytes;
-                    entry.GcHeapBytes = m.GcHeapBytes;
-                    entry.UptimeSeconds = m.UptimeSeconds;
-                    response.MetricsAvailable = true;
-                }
-
-                response.Services.Add(entry);
-            }
-
-            // Infrastructure probes.
-            response.Infrastructure.Add(
-                new DashboardInfraEntry
-                {
-                    Name = "postgres",
-                    Status = await ProbePostgresAsync(cancellationToken) ? "online" : "offline",
-                }
+            var overview = await overviewService.GetSnapshotAsync(cancellationToken);
+            return Ok(
+                AdminOperationResult<DashboardOverviewResponse>.Ok("Обзор получен", overview)
             );
-            response.Infrastructure.Add(
-                new DashboardInfraEntry
-                {
-                    Name = "rabbitmq",
-                    Status = await ProbeHttpAsync(
-                        "http://rabbitmq:15672/api/overview",
-                        cancellationToken
-                    )
-                        ? "online"
-                        : "offline",
-                }
-            );
-            response.ActiveAlerts = await FetchActiveAlertsCountAsync(cancellationToken);
-
-            // Connections: proxy twitch-core ServerStats.
-            await PopulateConnectionsAsync(response, cancellationToken);
-
-            memoryCache.Set(cacheKey, response, TimeSpan.FromSeconds(8));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to build dashboard overview");
+            return Ok(
+                AdminOperationResult<DashboardOverviewResponse>.Ok(
+                    "Обзор получен",
+                    new DashboardOverviewResponse { GeneratedAtUtc = DateTimeOffset.UtcNow }
+                )
+            );
         }
-
-        return Ok(AdminOperationResult<DashboardOverviewResponse>.Ok("Обзор получен", response));
     }
 
     [HttpGet("events")]
@@ -184,6 +124,7 @@ public class DashboardController(
         [FromQuery] int hours = 24,
         [FromQuery] string? service = null,
         [FromQuery] string? type = null,
+        [FromQuery] string? category = null,
         [FromQuery] string? platform = null,
         [FromQuery] string? outcome = null,
         [FromQuery] string? search = null,
@@ -198,6 +139,7 @@ public class DashboardController(
                 {
                     Service = service,
                     ActivityType = type,
+                    Category = category,
                     Platform = platform,
                     Outcome = outcome,
                     Search = search,
@@ -214,7 +156,9 @@ public class DashboardController(
                     Level = item.Level,
                     Service = item.Service,
                     ActivityType = item.ActivityType,
+                    Category = item.Category,
                     Platform = item.Platform,
+                    Outcome = item.Outcome,
                     ActorDisplayName = item.ActorDisplayName,
                     Message = item.Message,
                     RawMessage = item.RawMessage,
@@ -382,94 +326,6 @@ public class DashboardController(
         );
     }
 
-    private async Task<
-        Dictionary<
-            string,
-            (double? CpuPercent, long? MemoryBytes, long? GcHeapBytes, double? UptimeSeconds)
-        >
-    > FetchPrometheusMetricsAsync(CancellationToken ct)
-    {
-        var result = new Dictionary<string, (double?, long?, long?, double?)>(
-            StringComparer.OrdinalIgnoreCase
-        );
-
-        try
-        {
-            var baseUrl = configuration["Prometheus:BaseUrl"] ?? "http://prometheus:9090";
-            var client = httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(5);
-
-            var queries = new Dictionary<string, string>
-            {
-                ["mem"] = "process_working_set_bytes{job=\"mars-services\"}",
-                ["cpu"] = "rate(process_cpu_seconds_total{job=\"mars-services\"}[1m])",
-                ["gc"] = "dotnet_gc_heap_size_bytes{job=\"mars-services\"}",
-                ["uptime"] = "process_start_time_seconds{job=\"mars-services\"}",
-            };
-
-            var responses = new Dictionary<string, JsonDocument?>();
-            var queryLock = new object();
-            var queryTasks = queries
-                .Select(async kvp =>
-                {
-                    var (key, q) = kvp;
-                    try
-                    {
-                        var url = $"{baseUrl}/api/v1/query?query={Uri.EscapeDataString(q)}";
-                        using var resp = await client.GetAsync(url, ct);
-                        if (resp.IsSuccessStatusCode)
-                        {
-                            var doc = await JsonDocument.ParseAsync(
-                                await resp.Content.ReadAsStreamAsync(ct),
-                                cancellationToken: ct
-                            );
-                            lock (queryLock)
-                            {
-                                responses[key] = doc;
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        logger.LogDebug(ex, "Prometheus query {Key} failed", key);
-                    }
-                })
-                .ToArray();
-            await Task.WhenAll(queryTasks);
-
-            // Parse each vector result into per-instance values.
-            var memByInstance = ParseVector(responses.GetValueOrDefault("mem"));
-            var cpuByInstance = ParseVector(responses.GetValueOrDefault("cpu"));
-            var gcByInstance = ParseVector(responses.GetValueOrDefault("gc"));
-            var upByInstance = ParseVector(responses.GetValueOrDefault("uptime"));
-
-            var instances = memByInstance
-                .Keys.Union(cpuByInstance.Keys)
-                .Union(gcByInstance.Keys)
-                .Union(upByInstance.Keys);
-
-            foreach (var inst in instances)
-            {
-                double? cpu = cpuByInstance.TryGetValue(inst, out var c) ? c * 100 : null;
-                long? mem = memByInstance.TryGetValue(inst, out var m) ? (long)m : null;
-                long? gc = gcByInstance.TryGetValue(inst, out var g) ? (long)g : null;
-                double? uptime = null;
-                if (upByInstance.TryGetValue(inst, out var u))
-                {
-                    uptime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - u;
-                }
-
-                result[inst] = (cpu, mem, gc, uptime);
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "Prometheus metrics fetch failed");
-        }
-
-        return result;
-    }
-
     private async Task<DashboardMetricsHistoryResponse> FetchMetricsHistoryAsync(
         int hours,
         CancellationToken ct
@@ -586,122 +442,5 @@ public class DashboardController(
         }
 
         return response;
-    }
-
-    private static Dictionary<string, double> ParseVector(JsonDocument? doc)
-    {
-        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        if (doc is null)
-        {
-            return result;
-        }
-
-        try
-        {
-            var data = doc.RootElement.GetProperty("data");
-            var resultList = data.GetProperty("result");
-            foreach (var item in resultList.EnumerateArray())
-            {
-                var instance = "unknown";
-                if (
-                    item.TryGetProperty("metric", out var metric)
-                    && metric.TryGetProperty("instance", out var inst)
-                )
-                {
-                    instance = inst.GetString() ?? "unknown";
-                }
-
-                if (item.TryGetProperty("value", out var value) && value.GetArrayLength() >= 2)
-                {
-                    var valStr = value[1].GetString();
-                    if (double.TryParse(valStr, out var val))
-                    {
-                        result[instance] = val;
-                    }
-                }
-            }
-        }
-        catch
-        {
-            // ignore parse errors
-        }
-
-        return result;
-    }
-
-    private async Task<bool> ProbePostgresAsync(CancellationToken ct)
-    {
-        try
-        {
-            var cs = configuration.GetConnectionString("AdminDb");
-            if (string.IsNullOrWhiteSpace(cs))
-            {
-                return false;
-            }
-
-            await using var conn = new NpgsqlConnection(cs);
-            await conn.OpenAsync(ct);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private async Task<bool> ProbeHttpAsync(string url, CancellationToken ct)
-    {
-        try
-        {
-            var client = httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(3);
-            using var resp = await client.GetAsync(url, ct);
-            return resp.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private async Task<int> FetchActiveAlertsCountAsync(CancellationToken ct)
-    {
-        try
-        {
-            var client = httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(3);
-            using var resp = await client.GetAsync("http://alertmanager:9093/api/v2/alerts", ct);
-            if (!resp.IsSuccessStatusCode)
-            {
-                return 0;
-            }
-
-            using var doc = await JsonDocument.ParseAsync(
-                await resp.Content.ReadAsStreamAsync(ct),
-                cancellationToken: ct
-            );
-            return doc.RootElement.GetArrayLength();
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
-    private async Task PopulateConnectionsAsync(
-        DashboardOverviewResponse response,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            var state = await grpcClient.Twitch.GetConnectionStateAsync(ct);
-            response.Connections["eventSub"] = state.IsEventSubConnected;
-            response.Connections["twitchChat"] = state.IsTwitchChatConnected;
-        }
-        catch
-        {
-            // ignore
-        }
     }
 }

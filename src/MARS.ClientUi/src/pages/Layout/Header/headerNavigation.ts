@@ -65,7 +65,7 @@ export const OBS_COMPONENTS: readonly NavigationGroup[] = [
 /** Внутренние страницы панели управления. */
 export const CONTROL_ROOM_PAGES: readonly NavigationItem[] = [
   { label: "Панель управления", path: "/admin", icon: "⚙️" },
-  { label: "Дашборд", path: "/dashboard", icon: "📊" },
+  { label: "Бизнес-активности", path: "/activity", icon: "📊" },
   { label: "Просмотр серверов", path: "/main", icon: "🖥️" },
   { label: "Сервисы", path: "/services", icon: "🔌" },
   { label: "RootState", path: "/root-state", icon: "💾" },

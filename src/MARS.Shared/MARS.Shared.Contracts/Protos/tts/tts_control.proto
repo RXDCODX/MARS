@@ -13,6 +13,7 @@ service TtsControlService {
   rpc ReassignVoice (TtsReassignVoiceRequest) returns (google.protobuf.Empty);
   rpc GetVolume (google.protobuf.Empty) returns (TtsVolumeResponse);
   rpc SetVolume (TtsVolumeRequest) returns (google.protobuf.Empty);
+  rpc GetStatus (google.protobuf.Empty) returns (TtsStatusResponse);
 }
 
 message TtsMuteStateRequest {
@@ -34,6 +35,11 @@ message TtsVolumeResponse {
 
 message TtsVolumeRequest {
   double volume = 1;
+}
+
+message TtsStatusResponse {
+  bool filter_enabled = 1;
+  int32 connected_clients = 2;
 }
 
 message BoolResult {

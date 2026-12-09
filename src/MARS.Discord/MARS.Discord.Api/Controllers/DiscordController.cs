@@ -1,3 +1,4 @@
+using MARS.Discord.Api.Models;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using Microsoft.AspNetCore.Mvc;
@@ -8,16 +9,19 @@ namespace MARS.Discord.Api.Controllers;
 [Route("api/[controller]")]
 public class DiscordController(
     IDiscordGatewayStatus gatewayService,
+    IDiscordTtsVoiceRelayService relayService,
     ILogger<DiscordController> logger
 ) : ControllerBase
 {
     [HttpGet("status")]
-    public ActionResult<DiscordOperationResult<object>> GetStatus()
+    public ActionResult<DiscordOperationResult<DiscordStatusResponse>> GetStatus()
     {
-        var isConnected = gatewayService.IsConnected;
-        return Ok(
-            DiscordOperationResult<object>.Ok("Status retrieved", new { IsConnected = isConnected })
+        var status = new DiscordStatusResponse(
+            gatewayService.IsConnected,
+            relayService.GetStatus()
         );
+
+        return Ok(DiscordOperationResult<DiscordStatusResponse>.Ok("Status retrieved", status));
     }
 
     [HttpPost("send")]

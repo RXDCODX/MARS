@@ -98,11 +98,11 @@ const OBS_COMPONENTS: ObsComponentDocument[] = [
 const ADMIN_FEATURES: AdminFeatureDocument[] = [
   {
     icon: "📊",
-    title: "Дашборд",
+    title: "Бизнес-активности",
     description:
-      "Мониторинг статистики и производительности в реальном времени.",
-    path: "/dashboard",
-    action: "Открыть дашборд",
+      "Единый журнал действий сервисов с фильтрами и ссылкой в Grafana.",
+    path: "/activity",
+    action: "Открыть журнал",
   },
   {
     icon: "⚙️",
