@@ -275,7 +275,10 @@ public sealed class TelegramMessageGrpcService(
     {
         var users = await whitelistService.GetPyroAlertsUsersAsync(context.CancellationToken);
         var reply = new WhitelistReply();
-        reply.Users.AddRange(users);
+        reply.Users.AddRange(users.Select(user => user.Name));
+        reply.Entries.AddRange(
+            users.Select(user => new WhitelistEntry { Name = user.Name, Source = user.Source })
+        );
         return reply;
     }
 

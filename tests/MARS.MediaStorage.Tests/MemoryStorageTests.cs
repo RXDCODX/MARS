@@ -24,7 +24,11 @@ public sealed class MemoryStorageTests : IDisposable
 
     private static readonly IServiceProvider MvcServices = CreateMvcServices();
 
-    public void Dispose() => MemoryStorage.ClearStorage();
+    public void Dispose()
+    {
+        MemoryStorage.ClearStorage();
+        MemoryStorage.Clock = TimeProvider.System;
+    }
 
     /// <summary>
     /// MVC-результаты достают из запроса исполнители и логирование:
@@ -73,21 +77,75 @@ public sealed class MemoryStorageTests : IDisposable
     }
 
     /// <summary>
-    /// Файл удаляется по последнему использованию: после одного Delete он ещё
-    /// доступен, после второго исчезает.
+    /// После последнего потребителя файл не удаляется мгновенно: TTL даёт второму
+    /// оверлею и перезагрузке страницы дочитать его.
     /// </summary>
     [Fact]
-    public async Task FileIsRemovedOnlyAfterLastUse()
+    public async Task ServedFileLivesUntilTtlAfterLastUse()
     {
-        await MemoryStorage.AddFileAsync("/alerts/alert.png", Content);
-        await MemoryStorage.AddFileAsync("/alerts/alert.png", Content);
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        MemoryStorage.Clock = clock;
+        var ttl = TimeSpan.FromSeconds(30);
+        var maxAge = TimeSpan.FromMinutes(10);
 
-        await MemoryStorage.DeleteFileAsync("/alerts/alert.png");
+        await MemoryStorage.AddFileAsync("/alerts/alert.png", Content);
+        await MemoryStorage.MarkServedAsync("/alerts/alert.png");
+
+        Assert.Equal(0, await MemoryStorage.SweepExpiredAsync(clock.GetUtcNow(), ttl, maxAge));
         Assert.True(MemoryStorage.FileExists("/alerts/alert.png"));
 
-        await MemoryStorage.DeleteFileAsync("/alerts/alert.png");
+        clock.Advance(ttl);
+
+        Assert.Equal(1, await MemoryStorage.SweepExpiredAsync(clock.GetUtcNow(), ttl, maxAge));
         Assert.False(MemoryStorage.FileExists("/alerts/alert.png"));
-        Assert.Equal(0, MemoryStorage.FileCount);
+    }
+
+    /// <summary>
+    /// Повторный запрос продлевает TTL: очередь и перезагрузка не должны
+    /// оставлять второй запрос без файла.
+    /// </summary>
+    [Fact]
+    public async Task RepeatedRequestExtendsTtl()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        MemoryStorage.Clock = clock;
+        var ttl = TimeSpan.FromSeconds(30);
+        var maxAge = TimeSpan.FromMinutes(10);
+
+        await MemoryStorage.AddFileAsync("/alerts/alert.png", Content);
+        await MemoryStorage.MarkServedAsync("/alerts/alert.png");
+
+        clock.Advance(TimeSpan.FromSeconds(20));
+        await MemoryStorage.MarkServedAsync("/alerts/alert.png");
+
+        Assert.Equal(0, await MemoryStorage.SweepExpiredAsync(clock.GetUtcNow(), ttl, maxAge));
+
+        clock.Advance(TimeSpan.FromSeconds(20));
+        Assert.Equal(0, await MemoryStorage.SweepExpiredAsync(clock.GetUtcNow(), ttl, maxAge));
+
+        clock.Advance(TimeSpan.FromSeconds(11));
+        Assert.Equal(1, await MemoryStorage.SweepExpiredAsync(clock.GetUtcNow(), ttl, maxAge));
+    }
+
+    /// <summary>
+    /// Файл, который никто не запросил (стрим выключен), не должен жить вечно:
+    /// его убирает жёсткий предел.
+    /// </summary>
+    [Fact]
+    public async Task UnrequestedFileIsRemovedByMaxAge()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        MemoryStorage.Clock = clock;
+        var ttl = TimeSpan.FromSeconds(30);
+        var maxAge = TimeSpan.FromMinutes(10);
+
+        await MemoryStorage.AddFileAsync("/alerts/alert.png", Content);
+
+        Assert.Equal(0, await MemoryStorage.SweepExpiredAsync(clock.GetUtcNow(), ttl, maxAge));
+
+        clock.Advance(maxAge);
+
+        Assert.Equal(1, await MemoryStorage.SweepExpiredAsync(clock.GetUtcNow(), ttl, maxAge));
     }
 
     [Fact]
@@ -132,17 +190,14 @@ public sealed class MemoryStorageTests : IDisposable
     }
 
     /// <summary>
-    /// Файл отдаётся потоком и после отдачи удаляется: оверлей забирает файл
-    /// один раз, и держать его в памяти дальше незачем.
-    /// </summary>
-    /// <summary>
-    /// Имя в хранилище совпадает с тем, что приходит в маршрут: файл кладут по
-    /// пути «Alerts/photo.png», оверлей запрашивает «/memory/Alerts/photo.png»,
-    /// и контроллер получает «Alerts/photo.png» без ведущего слэша.
+    /// Контроллер отдаёт файл и только отмечает использование: удаление
+    /// откладывается до TTL, поэтому второй оверлей не получает 400.
     /// </summary>
     [Fact]
-    public async Task OverlayEndpointServesAndDeletesFile()
+    public async Task OverlayEndpointServesAndMarksUsage()
     {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        MemoryStorage.Clock = clock;
         await MemoryStorage.AddFileAsync("Alerts/alert.png", Content);
         var controller = new MemoryController
         {
@@ -153,6 +208,15 @@ public sealed class MemoryStorageTests : IDisposable
         };
 
         await controller.Index("Alerts/alert.png");
+
+        Assert.True(MemoryStorage.FileExists("Alerts/alert.png"));
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await MemoryStorage.SweepExpiredAsync(
+            clock.GetUtcNow(),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMinutes(10)
+        );
 
         Assert.False(MemoryStorage.FileExists("Alerts/alert.png"));
     }

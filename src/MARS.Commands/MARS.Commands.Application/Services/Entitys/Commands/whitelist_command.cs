@@ -3,9 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
-using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
@@ -23,14 +21,28 @@ public class WhitelistCommand(IMarsGrpcClient grpcClient) : BaseCommand
 
     public override Platform[] AvailablePlatforms => [Platform.Telegram, Platform.Api];
 
-    public override Task<CommandResult> ExecuteAsync(
+    public override async Task<CommandResult> ExecuteAsync(
         Dictionary<string, object> parameters,
         Platform platform = Platform.None,
         CancellationToken cancellationToken = default
     )
     {
-        return Task.FromResult(
-            CommandResult.Fail("Команда временно недоступна.", CommandErrorCode.TargetUnreachable)
-        );
+        var entries = await _grpcClient.Telegram.Messages.GetWhitelistAsync(cancellationToken);
+        if (entries.Count == 0)
+        {
+            return CommandResult.Ok("Список доступа PyroAlerts пуст.");
+        }
+
+        var lines = entries.Select(entry => $"{entry.Name} — {DescribeSource(entry.Source)}");
+        return CommandResult.Ok("Доступ к PyroAlerts:\n" + string.Join('\n', lines));
     }
+
+    private static string DescribeSource(string source) =>
+        source switch
+        {
+            "manual" => "вручную",
+            "chat" => "донатный чат",
+            "manual+chat" => "вручную и чат",
+            _ => source,
+        };
 }

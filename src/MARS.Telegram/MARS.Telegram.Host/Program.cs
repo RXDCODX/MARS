@@ -17,6 +17,7 @@ using MARS.Telegram.Infrastructure.MTProto.BotService;
 using MARS.Telegram.Infrastructure.MTProto.GooglePhotos;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
+using MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 using MARS.Telegram.Infrastructure.MTProto.Services;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
 using MARS.Telegram.Infrastructure.Postgres.Data;
@@ -134,6 +135,22 @@ public class Program
         // медиа в MARS.MediaStorage и событие оверлея через Wolverine.
         builder.Services.AddSingleton<IMemoryMediaUploader, MediaStorageMemoryUploader>();
         builder.Services.AddHostedService<TelegramRandomMemService>();
+
+        // PyroAlerts: медиа из секретного донатного чата и лички его участников.
+        builder.Services.AddSingleton<PyroAlertsRateLimiter>();
+        builder.Services.AddSingleton<PyroAlertsChatState>();
+        builder.Services.AddSingleton<PyroAlertsAccessService>();
+        builder.Services.AddSingleton<PyroAlertsMediaFactory>();
+        builder.Services.AddSingleton<IPyroAlertPublisher, PyroAlertPublisher>();
+        builder.Services.AddSingleton<PyroAlertsMessageHandler>();
+        builder.Services.AddSingleton<ITelegramIncomingHandler>(sp =>
+            sp.GetRequiredService<PyroAlertsMessageHandler>()
+        );
+        builder.Services.AddSingleton<
+            ITelegramChatMembershipHandler,
+            PyroAlertsMembershipEventHandler
+        >();
+        builder.Services.AddHostedService<PyroAlertsMembershipSyncService>();
 
         // Автопостинг booru: выборка постов, дедупликация и сверка расписания.
         // Клиент matoi удалён вместе с наградой RANDOM ART; автопостинг в этом

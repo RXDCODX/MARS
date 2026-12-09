@@ -27,7 +27,9 @@ public interface ITelegramMessagesApi
 
     Task SetRandomMemEnabledAsync(bool enabled, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<string>> GetWhitelistAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TelegramWhitelistEntry>> GetWhitelistAsync(
+        CancellationToken cancellationToken = default
+    );
 
     Task<string> GetWTelegramStatusAsync(CancellationToken cancellationToken = default);
 }
