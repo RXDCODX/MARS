@@ -4,33 +4,6 @@ using Microsoft.Extensions.Options;
 
 namespace MARS.Twitch.Infrastructure.Services.ServerStats;
 
-/// <summary>
-/// Состояние релея TTS в голосовом канале Discord, как его отдаёт MARS.Discord.
-/// </summary>
-public sealed record DiscordRelayStatus(
-    bool IsVoiceRoutingEnabled,
-    bool GatewayConnected,
-    bool LavalinkConnected,
-    bool TtsHubConnected,
-    bool TargetUserInChannel,
-    bool BotInChannel,
-    string? LastError
-);
-
-/// <summary>
-/// Ответ MARS.Discord на <c>GET /api/Discord/status</c>.
-/// </summary>
-public sealed record DiscordStatus(bool IsConnected, DiscordRelayStatus? TtsRelay);
-
-/// <summary>
-/// Клиент статуса Discord для панели. Недоступность сервиса — штатный
-/// <c>null</c>: панель показывает «неизвестно», а не падает.
-/// </summary>
-public interface IDiscordStatusClient
-{
-    Task<DiscordStatus?> GetStatusAsync(CancellationToken cancellationToken = default);
-}
-
 public sealed class DiscordStatusClient(
     IHttpClientFactory httpClientFactory,
     IOptions<ServiceEndpoints> endpoints,

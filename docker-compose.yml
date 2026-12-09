@@ -214,7 +214,12 @@ services:
       LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-mars}
       # Java-куче хватает 384 МБ (узел обслуживает голос одного канала), а
       # SerialGC на таком объёме снимает лишние потоки сборщика.
-      _JAVA_OPTIONS: "-Xmx384m -XX:+UseSerialGC"
+      #
+      # UseContainerSupport выключен: JDK 18 в этом образе падает с NPE в
+      # CgroupV2Subsystem при инициализации Prometheus-метрик на раннерах с
+      # cgroup v2 (JDK-8307409). Размер кучи задан явно, поэтому авто-детект
+      # лимитов контейнера узлу не нужен.
+      _JAVA_OPTIONS: "-Xmx384m -XX:+UseSerialGC -XX:-UseContainerSupport"
     volumes:
       - ./deploy/lavalink/application.yml:/opt/Lavalink/application.yml:ro
     expose: ["2333"]

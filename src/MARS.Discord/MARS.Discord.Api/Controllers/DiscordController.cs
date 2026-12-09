@@ -1,13 +1,9 @@
+using MARS.Discord.Api.Models;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MARS.Discord.Api.Controllers;
-
-/// <summary>
-/// Состояние Discord: шлюз и релей TTS в голосовой канал.
-/// </summary>
-public sealed record DiscordStatusResponse(bool IsConnected, TtsRelayStatus TtsRelay);
 
 [ApiController]
 [Route("api/[controller]")]
