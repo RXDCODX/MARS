@@ -30,6 +30,42 @@ public interface IDiscordGatewayService
     /// </remarks>
     Task SendVoiceLeaveAsync(ulong guildId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Просит Discord подключить бота к голосовому каналу и возвращает voice-сессию,
+    /// которую нужно передать узлу Lavalink.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Бот не создаёт собственную медиа-сессию и не вызывает
+    /// <c>DiscordChannel.ConnectAsync()</c>: медиа отправляет Lavalink. Поэтому
+    /// gateway-состояние голоса обновляется вручную — op 4
+    /// <c>VOICE_STATE_UPDATE</c> с <c>{ guild_id, channel_id, self_mute, self_deaf }</c>,
+    /// после чего Discord присылает два события:
+    /// <c>VOICE_STATE_UPDATE</c> (наш <c>SessionId</c>) и
+    /// <c>VOICE_SERVER_UPDATE</c> (<c>Endpoint</c> и <c>Token</c>).
+    /// </para>
+    /// <para>
+    /// <paramref name="channelId"/> обязателен: Lavalink 4.2+ включает DAVE (E2EE)
+    /// и отклоняет voice update без канала, потому что не может определить,
+    /// для какого канала выводить ключи шифрования. Полученные
+    /// <see cref="DiscordVoiceSession.SessionId"/>, <see cref="DiscordVoiceSession.Token"/>
+    /// и <see cref="DiscordVoiceSession.Endpoint"/> передаются узлу вместе с
+    /// <paramref name="guildId"/> и <paramref name="channelId"/>.
+    /// </para>
+    /// <para>
+    /// Ожидание обоих событий ограничено 20 секундами. Повторный вызов для того же
+    /// канала возвращает сессию из кэша, если она моложе 30 секунд; иначе op 4
+    /// отправляется снова. По таймауту возвращается <c>null</c> без раскрытия
+    /// token и endpoint в логах.
+    /// </para>
+    /// </remarks>
+    /// <returns>Voice-сессия или <c>null</c>, если Discord не подтвердил вход.</returns>
+    Task<DiscordVoiceSession?> JoinVoiceChannelAsync(
+        ulong guildId,
+        ulong channelId,
+        CancellationToken cancellationToken = default
+    );
+
     void RegisterMessageCreatedHandler(Func<DiscordClient, MessageCreatedEventArgs, Task> handler);
     void RegisterVoiceStateUpdatedHandler(
         Func<DiscordClient, VoiceStateUpdatedEventArgs, Task> handler
