@@ -61,9 +61,10 @@ public class DiscordTtsVoiceRelayService(
     private const int TrackEndTimeoutMarginMilliseconds = 3000;
 
     /// <summary>
-    /// Потолок очереди воспроизведения. Буфер WAV хранит 64 записи и живёт
-    /// 5 минут, поэтому очередь вдвое меньше: пока фраза ждёт своей очереди,
-    /// её WAV ещё не вытеснен по количеству, и узел не получит 404 на ссылку.
+    /// Потолок очереди воспроизведения. Буфер WAV хранит 64 записи, поэтому
+    /// очередь вдвое меньше: по количеству фраза не вытесняется, пока ждёт.
+    /// Но TTL буфера — 5 минут, и глубокая очередь длинного аудио может его
+    /// пережить: тогда узел получит 404, а фраза пропустится с warning.
     /// </summary>
     internal const int MaxQueuedPhrases = 32;
 
@@ -211,6 +212,9 @@ public class DiscordTtsVoiceRelayService(
         _ttsHubClient.StateChanged -= HandleHubStateChanged;
         _ttsHubClient.Reconnected -= HandleHubReconnected;
 
+        // Teardown выполняется и без блокировки: хост останавливается, а
+        // остановка узла, выход из канала и отключение хаба идемпотентны,
+        // поэтому лучше отпустить соединения, чем ждать зависший вход.
         var lockTaken = await _stateLock.WaitAsync(TimeSpan.FromSeconds(5));
         try
         {
