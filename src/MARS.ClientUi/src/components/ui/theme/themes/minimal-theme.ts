@@ -18,6 +18,11 @@ const lightTokens = {
   colorWarning: "#b45309",
   colorError: "#b91c1c",
   colorInfo: "#1e40af",
+  // Hover/active links darken the base accent instead of lightening it, so
+  // they stay >= 4.5:1 on white.
+  colorLink: "#4c5b7d",
+  colorLinkHover: "#3d4a66",
+  colorLinkActive: "#2f3a50",
   colorText: "#18181b",
   colorTextBase: "#18181b",
   colorTextSecondary: "#52525b",
@@ -45,8 +50,11 @@ const darkTokens = {
   colorWarning: "#fbbf24",
   colorError: "#f87171",
   // Links and accents stay light so they read on the dark background.
+  // Explicit hover/active avoid the derived `#505665` (2.71:1 on #09090b).
   colorInfo: "#9aa7c7",
   colorLink: "#9aa7c7",
+  colorLinkHover: "#b6c0da",
+  colorLinkActive: "#93a0c2",
   colorText: "#f4f4f5",
   colorTextBase: "#f4f4f5",
   colorTextSecondary: "#a1a1aa",
