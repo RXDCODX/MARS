@@ -40,15 +40,6 @@ export enum StreamArchiveVideoFormats {
   Mov = "Mov",
 }
 
-export enum ServiceStatus {
-  Running = "Running",
-  Stopped = "Stopped",
-  Starting = "Starting",
-  Stopping = "Stopping",
-  Error = "Error",
-  Unknown = "Unknown",
-}
-
 export enum MediaType {
   None = "None",
   Image = "Image",
@@ -1259,27 +1250,6 @@ export interface RootState {
   value: string;
   description: string;
   typeDescription: string;
-}
-
-export interface ServiceInfo {
-  name: string;
-  displayName: string;
-  description: string;
-  status: ServiceStatus;
-  /** @format date-time */
-  startTime?: string;
-  /** @format date-time */
-  lastActivity?: string;
-  isEnabled: boolean;
-  healthEndpoint?: string;
-}
-
-export interface ServiceLog {
-  /** @format date-time */
-  timestamp: string;
-  level: string;
-  message: string;
-  exception?: string;
 }
 
 export interface SetEnvironmentVariableRequest {
