@@ -30,6 +30,12 @@ namespace MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
 /// <c>/tts/audio/{id}</c>. Фразы играются последовательно, чтобы не
 /// перекрывать друг друга.
 /// </para>
+/// <para>
+/// Переподключение узла Lavalink даёт новый <c>sessionId</c> и теряет плееры,
+/// поэтому релей замечает смену сессии и пересоздаёт плеер, заново передав
+/// узлу свежую voice-сессию Discord. Фразы, пришедшие во время восстановления,
+/// играются после него.
+/// </para>
 /// </remarks>
 public class DiscordTtsVoiceRelayService(
     IDiscordGatewayService gatewayService,
@@ -47,6 +53,19 @@ public class DiscordTtsVoiceRelayService(
     /// хвост, прежде чем начнётся следующая.
     /// </summary>
     private const int PlaybackTailMilliseconds = 300;
+
+    /// <summary>
+    /// Запас ожидания <c>TrackEndEvent</c> сверх расчётной длительности фразы:
+    /// узел успевает доиграть трек и прислать событие.
+    /// </summary>
+    private const int TrackEndTimeoutMarginMilliseconds = 3000;
+
+    /// <summary>
+    /// Потолок очереди воспроизведения. Буфер WAV хранит 64 записи и живёт
+    /// 5 минут, поэтому очередь вдвое меньше: пока фраза ждёт своей очереди,
+    /// её WAV ещё не вытеснен по количеству, и узел не получит 404 на ссылку.
+    /// </summary>
+    internal const int MaxQueuedPhrases = 32;
 
     /// <summary>Причина teardown: целевой пользователь ушёл из канала.</summary>
     private const string TargetLeftTeardownReason = "target-left";
@@ -68,6 +87,8 @@ public class DiscordTtsVoiceRelayService(
     private readonly Lock _playbackCancellationLock = new();
     private readonly Lock _enableCancellationLock = new();
     private readonly Lock _backgroundWorkLock = new();
+    private readonly Lock _recoveryGateLock = new();
+    private readonly Lock _trackEndLock = new();
     private readonly Channel<PlaybackItem> _queue = Channel.CreateUnbounded<PlaybackItem>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false }
     );
@@ -79,6 +100,16 @@ public class DiscordTtsVoiceRelayService(
     private CancellationTokenSource? _playbackCancellation;
     private CancellationTokenSource? _enableCancellation;
     private Task _backgroundWork = Task.CompletedTask;
+    private TaskCompletionSource? _recoveryGate;
+    private TrackEndWait? _trackEndWait;
+    private int _queuedPhrases;
+    private int _recoveryQueued;
+
+    /// <summary>
+    /// sessionId узла, к которой привязан текущий плеер. Смена означает, что
+    /// узел переподключился и плееры прошлой сессии потеряны.
+    /// </summary>
+    private volatile string? _boundNodeSessionId;
 
     /// <summary>
     /// Гильдия, в которой бот входит или уже вошёл в голосовой канал.
@@ -105,6 +136,8 @@ public class DiscordTtsVoiceRelayService(
         }
 
         gatewayService.RegisterVoiceStateUpdatedHandler(HandleVoiceStateUpdatedAsync);
+        _lavalink.NodeReady += HandleNodeReady;
+        _lavalink.TrackEnded += HandleTrackEnded;
         _ttsHubClient.AudioReceived += HandleHubAudio;
         _ttsHubClient.Stopped += HandleHubStopped;
         _ttsHubClient.StateChanged += HandleHubStateChanged;
@@ -171,6 +204,8 @@ public class DiscordTtsVoiceRelayService(
             }
         }
 
+        _lavalink.NodeReady -= HandleNodeReady;
+        _lavalink.TrackEnded -= HandleTrackEnded;
         _ttsHubClient.AudioReceived -= HandleHubAudio;
         _ttsHubClient.Stopped -= HandleHubStopped;
         _ttsHubClient.StateChanged -= HandleHubStateChanged;
@@ -330,6 +365,311 @@ public class DiscordTtsVoiceRelayService(
         }
     }
 
+    /// <summary>
+    /// Узел прислал <c>ready</c>. Обработчик работает на receive-loop узла,
+    /// поэтому только сверяет идентификаторы и ставит восстановление в очередь:
+    /// вход в канал и voice update занимают секунды, и держать на них сокет
+    /// нельзя.
+    /// </summary>
+    private void HandleNodeReady(string sessionId)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId) || !_isVoiceRoutingEnabled)
+        {
+            return;
+        }
+
+        if (string.Equals(sessionId, _boundNodeSessionId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _recoveryQueued, 1) != 0)
+        {
+            // Восстановление уже стоит в очереди или идёт: оно возьмёт
+            // актуальный sessionId узла, поэтому второй ready не нужен.
+            return;
+        }
+
+        QueueBackgroundWork(RunQueuedRecoveryAsync);
+    }
+
+    private async Task RunQueuedRecoveryAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await RecoverNodeSessionAsync(cancellationToken);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _recoveryQueued, 0);
+        }
+
+        // Пока восстанавливались, узел мог переподключиться ещё раз: тогда
+        // ready был отброшен, а плеер снова потерян. Сверяемся с актуальным
+        // sessionId и повторяем, пока он не совпадёт с привязанным.
+        var currentNodeSessionId = _lavalink.SessionId;
+        if (
+            _isVoiceRoutingEnabled
+            && _voiceGuildId is not null
+            && _lavalink.IsConnected
+            && !string.IsNullOrWhiteSpace(currentNodeSessionId)
+            && !string.Equals(currentNodeSessionId, _boundNodeSessionId, StringComparison.Ordinal)
+        )
+        {
+            HandleNodeReady(currentNodeSessionId);
+        }
+    }
+
+    /// <summary>
+    /// Пересоздаёт плеер после переподключения узла: узел получил новый
+    /// sessionId и потерял плееры, а у релея осталась старая voice-сессия
+    /// Discord. Восстановление повторяет вход в канал за свежими
+    /// <c>token</c>/<c>endpoint</c> и передаёт их узлу.
+    /// </summary>
+    /// <remarks>
+    /// Идемпотентно: если сессия узла уже привязана к плееру, ничего не делает.
+    /// Отмена (уход пользователя, остановка хоста) штатна и передаётся teardown.
+    /// </remarks>
+    internal async Task<bool> RecoverNodeSessionAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_isVoiceRoutingEnabled)
+        {
+            return false;
+        }
+
+        // На время восстановления очередь ждёт: фразы, пришедшие в этот
+        // момент, не теряются и играются после него.
+        BeginRecovery();
+
+        CancellationTokenSource? enableCancellation = null;
+        var recovered = false;
+        try
+        {
+            await _stateLock.WaitAsync(cancellationToken);
+            try
+            {
+                enableCancellation = BeginEnable(cancellationToken);
+                StopCurrentPlayback();
+                recovered = await RecoverPlayerAsync(enableCancellation.Token);
+            }
+            finally
+            {
+                _stateLock.Release();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Остановка сервиса — штатно.
+        }
+        catch (OperationCanceledException)
+        {
+            // Отмена уходом пользователя: teardown выполнит LeaveVoiceChannelAsync.
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Ошибка восстановления голосовой сессии Lavalink");
+            await DisableRelayAfterRecoveryFailureAsync("lavalink-recovery-failed");
+        }
+        finally
+        {
+            if (enableCancellation is not null)
+            {
+                EndEnable(enableCancellation);
+            }
+
+            EndRecovery();
+        }
+
+        return recovered;
+    }
+
+    /// <summary>Вызывается под <see cref="_stateLock"/>.</summary>
+    private async Task<bool> RecoverPlayerAsync(CancellationToken cancellationToken)
+    {
+        if (!IsVoiceRoutingEnabled)
+        {
+            return false;
+        }
+
+        var nodeSessionId = _lavalink.SessionId;
+        if (string.IsNullOrWhiteSpace(nodeSessionId) || !_lavalink.IsConnected)
+        {
+            // Узел снова не готов: следующий ready запустит восстановление
+            // заново. Релей не выключаем — голосовая сессия Discord ещё жива,
+            // а полное включение сломало бы её без нужды.
+            logger.LogWarning("Lavalink: узел снова не готов, восстановление отложено");
+            return false;
+        }
+
+        if (string.Equals(nodeSessionId, _boundNodeSessionId, StringComparison.Ordinal))
+        {
+            // Плеер уже создан в этой сессии узла: повторный ready ничего не меняет.
+            return true;
+        }
+
+        if (_voiceGuildId is not { } guildId)
+        {
+            return false;
+        }
+
+        logger.LogWarning(
+            "Lavalink: плеер гильдии {GuildId} потерян после переподключения узла, восстанавливаю голосовую сессию",
+            guildId
+        );
+
+        await StopAndDestroyAsync(guildId, CancellationToken.None);
+
+        // В кэше координатора лежат token/endpoint прошлого входа: узел их уже
+        // не примет, поэтому вход выполняется заново.
+        gatewayService.ClearVoiceSessionCache(guildId);
+
+        DiscordVoiceSession? session;
+        try
+        {
+            session = await gatewayService.JoinVoiceChannelAsync(
+                guildId,
+                _configuration.TtsRelayTargetVoiceChannelId,
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Ошибка повторного входа в голосовой канал {ChannelId} при восстановлении",
+                _configuration.TtsRelayTargetVoiceChannelId
+            );
+            return await FailRecoveryAsync("повторный вход завершился ошибкой");
+        }
+
+        if (session is null)
+        {
+            return await FailRecoveryAsync("Discord не подтвердил повторный вход");
+        }
+
+        // Вход в канал занимает до 20 секунд: за это время узел мог
+        // переподключиться ещё раз. Тогда voice update откладывается до
+        // следующего ready, а не выключает релей.
+        var targetNodeSessionId = _lavalink.SessionId;
+        if (string.IsNullOrWhiteSpace(targetNodeSessionId) || !_lavalink.IsConnected)
+        {
+            logger.LogWarning("Lavalink: узел снова не готов, восстановление отложено");
+            return false;
+        }
+
+        if (
+            !await _lavalink.SendVoiceUpdateAsync(
+                guildId,
+                _configuration.TtsRelayTargetVoiceChannelId,
+                session.SessionId,
+                session.Token,
+                session.Endpoint,
+                cancellationToken
+            )
+        )
+        {
+            return await FailRecoveryAsync("узел отклонил voice-сессию");
+        }
+
+        _boundNodeSessionId = targetNodeSessionId;
+        logger.LogInformation(
+            "Lavalink: голосовая сессия гильдии {GuildId} восстановлена",
+            guildId
+        );
+        LogActivity(
+            "voice-restored",
+            BusinessActivityOutcome.Succeeded,
+            "восстановил голосовую сессию после переподключения узла Lavalink"
+        );
+        return true;
+    }
+
+    /// <summary>
+    /// Восстановление не удалось: релей выключается, висящая очередь
+    /// отбрасывается с предупреждением, а монитор через несколько секунд
+    /// повторит полное включение с нуля.
+    /// </summary>
+    /// <remarks>Вызывается под <see cref="_stateLock"/>.</remarks>
+    private async Task<bool> FailRecoveryAsync(string details)
+    {
+        logger.LogWarning(
+            "Lavalink: не удалось восстановить голосовую сессию ({Details}); релей выключается, отброшено фраз: {QueuedPhrases}",
+            details,
+            GetQueuedPhraseCount()
+        );
+        await TeardownAsync("lavalink-recovery-failed", CancellationToken.None);
+        return false;
+    }
+
+    private async Task DisableRelayAfterRecoveryFailureAsync(string reason)
+    {
+        var lockTaken = await _stateLock.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            if (_isVoiceRoutingEnabled)
+            {
+                await TeardownAsync(reason, CancellationToken.None);
+            }
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                _stateLock.Release();
+            }
+        }
+    }
+
+    private void BeginRecovery()
+    {
+        lock (_recoveryGateLock)
+        {
+            _recoveryGate ??= new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+        }
+    }
+
+    private void EndRecovery()
+    {
+        TaskCompletionSource? gate;
+        lock (_recoveryGateLock)
+        {
+            gate = _recoveryGate;
+            _recoveryGate = null;
+        }
+
+        gate?.TrySetResult();
+    }
+
+    /// <summary>
+    /// Ждёт завершения восстановления. Повторная проверка в цикле нужна,
+    /// потому что следующее восстановление может начаться сразу после
+    /// открытия предыдущего шлюза.
+    /// </summary>
+    private async Task WaitForRecoveryAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            Task? gate;
+            lock (_recoveryGateLock)
+            {
+                gate = _recoveryGate?.Task;
+            }
+
+            if (gate is null)
+            {
+                return;
+            }
+
+            await gate.WaitAsync(cancellationToken);
+        }
+    }
+
     private async Task EnableRoutingAsync(CancellationToken cancellationToken)
     {
         // Только полная готовность релея: _voiceGuildId может остаться выставленным
@@ -363,6 +703,11 @@ public class DiscordTtsVoiceRelayService(
             logger.LogError("Узел Lavalink не готов принимать команды");
             return;
         }
+
+        // Плеер создаётся в текущей сессии узла. Если во время входа узел
+        // переподключится, sessionId разойдётся с этим значением, и NodeReady
+        // запустит восстановление.
+        _boundNodeSessionId = _lavalink.SessionId;
 
         // Гильдия фиксируется до входа: если вход отменят посередине, teardown
         // должен знать, откуда выводить бота, иначе он остался бы в канале-сироте.
@@ -454,6 +799,7 @@ public class DiscordTtsVoiceRelayService(
 
         var guildId = _voiceGuildId;
         _voiceGuildId = null;
+        _boundNodeSessionId = null;
 
         if (guildId is { } guild)
         {
@@ -798,8 +1144,18 @@ public class DiscordTtsVoiceRelayService(
     {
         try
         {
-            await foreach (var item in _queue.Reader.ReadAllAsync(cancellationToken))
+            while (await _queue.Reader.WaitToReadAsync(cancellationToken))
             {
+                // Шлюз восстановления проверяется до извлечения фразы: так
+                // дождавшаяся своего часа фраза не теряется, даже если
+                // восстановление начнётся в этот момент.
+                await WaitForRecoveryAsync(cancellationToken);
+
+                if (!TryDequeue(out var item))
+                {
+                    continue;
+                }
+
                 using var playbackCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken
                 );
@@ -844,6 +1200,8 @@ public class DiscordTtsVoiceRelayService(
 
     private async Task PlayItemAsync(PlaybackItem item, CancellationToken cancellationToken)
     {
+        await WaitForRecoveryAsync(cancellationToken);
+
         if (!IsVoiceRoutingEnabled || _isHubMuted || _voiceGuildId is not { } guildId)
         {
             return;
@@ -859,26 +1217,155 @@ public class DiscordTtsVoiceRelayService(
             return;
         }
 
+        // Пока грузили трек, могло начаться восстановление: следующий play
+        // должен уйти уже в пересозданный плеер.
+        await WaitForRecoveryAsync(cancellationToken);
+
         if (!IsVoiceRoutingEnabled || _isHubMuted)
         {
             return;
         }
 
-        await _lavalink.PlayAsync(guildId, encoded, cancellationToken);
-        await Task.Delay(GetPlaybackDelay(item.DurationMs), cancellationToken);
+        await PlayAndWaitForTrackEndAsync(item, guildId, encoded, cancellationToken);
+    }
+
+    /// <summary>
+    /// Играет трек и ждёт <c>TrackEndEvent</c>: пауза по расчётной длительности
+    /// обрезала бы хвост фразы и копила дрейф между фразами.
+    /// </summary>
+    /// <remarks>
+    /// Если узел не прислал событие (старая версия, потеря события), остаётся
+    /// прежняя пауза <c>durationMs + 300</c> мс, чтобы очередь не встала.
+    /// </remarks>
+    private async Task PlayAndWaitForTrackEndAsync(
+        PlaybackItem item,
+        ulong guildId,
+        string encoded,
+        CancellationToken cancellationToken
+    )
+    {
+        var trackEnd = new TrackEndWait(
+            guildId,
+            encoded,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+        );
+
+        lock (_trackEndLock)
+        {
+            _trackEndWait = trackEnd;
+        }
+
+        try
+        {
+            await _lavalink.PlayAsync(guildId, encoded, cancellationToken);
+
+            try
+            {
+                await trackEnd.Completion.Task.WaitAsync(
+                    GetTrackEndTimeout(item.DurationMs),
+                    cancellationToken
+                );
+            }
+            catch (TimeoutException)
+            {
+                var timeout = GetTrackEndTimeout(item.DurationMs);
+                logger.LogWarning(
+                    "Lavalink не прислал TrackEndEvent для фразы TTS {PhraseId} за {Timeout}: пауза по расчётной длительности",
+                    item.Id,
+                    timeout
+                );
+                await Task.Delay(GetPlaybackDelay(item.DurationMs), cancellationToken);
+            }
+        }
+        finally
+        {
+            lock (_trackEndLock)
+            {
+                if (ReferenceEquals(_trackEndWait, trackEnd))
+                {
+                    _trackEndWait = null;
+                }
+            }
+        }
+    }
+
+    private void HandleTrackEnded(LavalinkTrackEndEvent trackEnd)
+    {
+        lock (_trackEndLock)
+        {
+            var wait = _trackEndWait;
+            if (wait is null || wait.GuildId != trackEnd.GuildId)
+            {
+                return;
+            }
+
+            // Сверяем encoded: событие прошлого трека, пришедшее с задержкой,
+            // иначе завершило бы ожидание следующей фразы.
+            if (
+                !string.IsNullOrEmpty(wait.Encoded)
+                && !string.IsNullOrEmpty(trackEnd.Encoded)
+                && !string.Equals(wait.Encoded, trackEnd.Encoded, StringComparison.Ordinal)
+            )
+            {
+                return;
+            }
+
+            wait.Completion.TrySetResult();
+        }
     }
 
     private static TimeSpan GetPlaybackDelay(int durationMs) =>
         TimeSpan.FromMilliseconds(Math.Max(0, durationMs) + PlaybackTailMilliseconds);
 
+    private static TimeSpan GetTrackEndTimeout(int durationMs) =>
+        TimeSpan.FromMilliseconds(Math.Max(0, durationMs) + TrackEndTimeoutMarginMilliseconds);
+
     private void Enqueue(PlaybackItem item)
     {
         lock (_queueLock)
         {
-            if (!_queue.Writer.TryWrite(item))
+            while (_queuedPhrases >= MaxQueuedPhrases && _queue.Reader.TryRead(out var dropped))
+            {
+                _queuedPhrases--;
+                logger.LogWarning(
+                    "Discord TTS relay: очередь переполнена ({Limit}), старейшая фраза {PhraseId} отброшена",
+                    MaxQueuedPhrases,
+                    dropped.Id
+                );
+            }
+
+            if (_queue.Writer.TryWrite(item))
+            {
+                _queuedPhrases++;
+            }
+            else
             {
                 logger.LogWarning("Discord TTS relay: очередь закрыта, фрагмент отброшен");
             }
+        }
+    }
+
+    private bool TryDequeue(out PlaybackItem item)
+    {
+        lock (_queueLock)
+        {
+            if (_queue.Reader.TryRead(out var dequeued))
+            {
+                _queuedPhrases--;
+                item = dequeued;
+                return true;
+            }
+        }
+
+        item = null!;
+        return false;
+    }
+
+    private int GetQueuedPhraseCount()
+    {
+        lock (_queueLock)
+        {
+            return _queuedPhrases;
         }
     }
 
@@ -887,6 +1374,8 @@ public class DiscordTtsVoiceRelayService(
         lock (_queueLock)
         {
             while (_queue.Reader.TryRead(out _)) { }
+
+            _queuedPhrases = 0;
         }
     }
 
@@ -946,4 +1435,11 @@ public class DiscordTtsVoiceRelayService(
         );
 
     private sealed record PlaybackItem(string Id, string Url, int DurationMs);
+
+    /// <summary>Ожидание окончания конкретного трека на плеере гильдии.</summary>
+    private sealed record TrackEndWait(
+        ulong GuildId,
+        string Encoded,
+        TaskCompletionSource Completion
+    );
 }

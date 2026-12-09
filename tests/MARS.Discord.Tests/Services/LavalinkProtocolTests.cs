@@ -113,6 +113,55 @@ public class LavalinkProtocolTests
     }
 
     [Fact]
+    public void TrackEndEventIsRead()
+    {
+        const string payload = """
+            {"op":"event","type":"TrackEndEvent","guildId":"123456789012345678","track":{"encoded":"encoded-track","info":{"title":"x"}},"reason":"FINISHED"}
+            """;
+
+        var trackEnd = LavalinkProtocol.ReadTrackEndEvent(payload);
+
+        Assert.NotNull(trackEnd);
+        Assert.Equal(123456789012345678UL, trackEnd.GuildId);
+        Assert.Equal("encoded-track", trackEnd.Encoded);
+        Assert.Equal("FINISHED", trackEnd.Reason);
+    }
+
+    /// <summary>
+    /// guildId в Lavalink v4 приходит строкой, но числовой вид принимается
+    /// тоже: от этого зависит, дождётся ли релей окончания своей фразы.
+    /// </summary>
+    [Fact]
+    public void TrackEndEventAcceptsNumericGuildId()
+    {
+        const string payload = """
+            {"op":"event","type":"TrackEndEvent","guildId":42,"reason":"STOPPED"}
+            """;
+
+        var trackEnd = LavalinkProtocol.ReadTrackEndEvent(payload);
+
+        Assert.NotNull(trackEnd);
+        Assert.Equal(42UL, trackEnd.GuildId);
+        Assert.Null(trackEnd.Encoded);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"op":"playerUpdate","type":"TrackEndEvent","guildId":"1"}""")]
+    [InlineData("""{"op":"event","type":"TrackStartEvent","guildId":"1"}""")]
+    [InlineData("""{"op":"event","type":"TrackEndEvent"}""")]
+    [InlineData("""{"op":"event","type":"TrackEndEvent","guildId":null}""")]
+    [InlineData("""{"op":"event","type":"TrackEndEvent","guildId":"0"}""")]
+    [InlineData("""{"op":"event","type":"TrackEndEvent","guildId":"not-a-number"}""")]
+    public void NonTrackEndOrMalformedMessageHasNoTrackEnd(string payload)
+    {
+        Assert.Null(LavalinkProtocol.ReadTrackEndEvent(payload));
+    }
+
+    [Fact]
     public void ReadyMessageSessionIdIsRead()
     {
         const string payload = """

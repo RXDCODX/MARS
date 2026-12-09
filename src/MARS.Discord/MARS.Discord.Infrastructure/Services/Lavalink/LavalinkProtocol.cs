@@ -145,6 +145,83 @@ internal static class LavalinkProtocol
     }
 
     /// <summary>
+    /// Разбирает <c>{"op":"event","type":"TrackEndEvent",...}</c>.
+    /// </summary>
+    /// <remarks>
+    /// <c>null</c> возвращается и для прочих событий узла, и для мусора в
+    /// сокете: <c>op:event</c> несут ещё TrackStartEvent, TrackExceptionEvent
+    /// и TrackStuckEvent, а релею нужно только окончание трека.
+    /// <c>guildId</c> в Lavalink v4 приходит строкой, но принимаются оба вида.
+    /// </remarks>
+    internal static LavalinkTrackEndEvent? ReadTrackEndEvent(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            if (
+                !root.TryGetProperty("op", out var op)
+                || op.ValueKind != JsonValueKind.String
+                || !string.Equals(op.GetString(), "event", StringComparison.Ordinal)
+            )
+            {
+                return null;
+            }
+
+            if (
+                !root.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String
+                || !string.Equals(type.GetString(), "TrackEndEvent", StringComparison.Ordinal)
+            )
+            {
+                return null;
+            }
+
+            if (
+                !root.TryGetProperty("guildId", out var guildElement)
+                || !TryReadUlong(guildElement, out var guildId)
+                || guildId == 0
+            )
+            {
+                return null;
+            }
+
+            string? encoded = null;
+            if (
+                root.TryGetProperty("track", out var track)
+                && track.ValueKind == JsonValueKind.Object
+                && track.TryGetProperty("encoded", out var encodedElement)
+                && encodedElement.ValueKind == JsonValueKind.String
+            )
+            {
+                encoded = encodedElement.GetString();
+            }
+
+            string? reason = null;
+            if (
+                root.TryGetProperty("reason", out var reasonElement)
+                && reasonElement.ValueKind == JsonValueKind.String
+            )
+            {
+                reason = reasonElement.GetString();
+            }
+
+            return new LavalinkTrackEndEvent(guildId, encoded, reason);
+        }
+        catch (JsonException)
+        {
+            // См. ReadOp.
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// encoded трека из ответа loadtracks. Для playlist/search/empty/error
     /// возвращает <c>null</c>.
     /// </summary>
@@ -166,6 +243,25 @@ internal static class LavalinkProtocol
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    private static bool TryReadUlong(JsonElement element, out ulong value)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                return ulong.TryParse(
+                    element.GetString(),
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out value
+                );
+            case JsonValueKind.Number:
+                return element.TryGetUInt64(out value);
+            default:
+                value = 0;
+                return false;
         }
     }
 

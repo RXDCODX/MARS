@@ -89,6 +89,12 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
     public bool IsConnected =>
         _socket?.State == WebSocketState.Open && !string.IsNullOrWhiteSpace(_nodeSessionId);
 
+    public string? SessionId => _nodeSessionId;
+
+    public event Action<string>? NodeReady;
+
+    public event Action<LavalinkTrackEndEvent>? TrackEnded;
+
     public async Task<bool> ConnectAsync(
         string botUserId,
         CancellationToken cancellationToken = default
@@ -434,11 +440,51 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
                     "Lavalink: узел готов, sessionId {SessionId}",
                     nodeSessionId
                 );
+                RaiseNodeReady(nodeSessionId);
+                return;
+            }
+        }
+
+        if (string.Equals(op, "event", StringComparison.Ordinal))
+        {
+            var trackEnd = LavalinkProtocol.ReadTrackEndEvent(payload);
+            if (trackEnd is not null)
+            {
+                RaiseTrackEnded(trackEnd);
                 return;
             }
         }
 
         _logger.LogDebug("Lavalink: входящее сообщение op={Op}", op);
+    }
+
+    /// <summary>
+    /// Подписчик не должен ронять приём сообщений: исключение в обработчике
+    /// закрыло бы WebSocket и вызвало переподключение на ровном месте.
+    /// </summary>
+    private void RaiseNodeReady(string nodeSessionId)
+    {
+        try
+        {
+            NodeReady?.Invoke(nodeSessionId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lavalink: обработчик готовности узла завершился с ошибкой");
+        }
+    }
+
+    /// <summary>См. <see cref="RaiseNodeReady"/>.</summary>
+    private void RaiseTrackEnded(LavalinkTrackEndEvent trackEnd)
+    {
+        try
+        {
+            TrackEnded?.Invoke(trackEnd);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lavalink: обработчик окончания трека завершился с ошибкой");
+        }
     }
 
     private void ConfigureSocket(ClientWebSocket socket, string userId)
