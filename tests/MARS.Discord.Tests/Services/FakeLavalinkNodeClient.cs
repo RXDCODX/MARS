@@ -84,12 +84,12 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
         DestroyedGuilds.Enqueue(guildId);
         return Task.CompletedTask;
     }
-}
 
-internal sealed record VoiceUpdate(
-    ulong GuildId,
-    ulong ChannelId,
-    string SessionId,
-    string Token,
-    string Endpoint
-);
+    internal sealed record VoiceUpdate(
+        ulong GuildId,
+        ulong ChannelId,
+        string SessionId,
+        string Token,
+        string Endpoint
+    );
+}
