@@ -20,10 +20,24 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
     public string? SessionId { get; set; } = "node-session";
 
     /// <summary>
-    /// Подтверждать окончание трека сразу после play. Выключено в тесте
+    /// Подтверждать окончание трека сразу после play. Выключено в тестах
     /// отката: тогда релей обязан ждать таймаут и применить расчётную паузу.
     /// </summary>
     public bool AutoRaiseTrackEnd { get; set; } = true;
+
+    /// <summary>
+    /// Результаты voice update по порядку. Пусто — используется
+    /// <see cref="SendVoiceUpdateResult"/>. Нужно сценариям, где первая
+    /// передача сессии отклоняется, а повторная проходит.
+    /// </summary>
+    public ConcurrentQueue<bool> VoiceUpdateResults { get; } = new();
+
+    /// <summary>
+    /// Вызывается внутри voice update до возврата результата: позволяет
+    /// сменить <see cref="SessionId"/>, как будто узел переподключился во время
+    /// запроса.
+    /// </summary>
+    public Action? VoiceUpdateCallback { get; set; }
 
     /// <summary>Задерживает загрузку трека, чтобы очередь успела накопиться.</summary>
     public TaskCompletionSource? LoadTrackGate { get; set; }
@@ -69,6 +83,13 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
     )
     {
         VoiceUpdates.Enqueue(new VoiceUpdate(guildId, channelId, sessionId, token, endpoint));
+        VoiceUpdateCallback?.Invoke();
+
+        if (VoiceUpdateResults.TryDequeue(out var result))
+        {
+            return Task.FromResult(result);
+        }
+
         return Task.FromResult(SendVoiceUpdateResult);
     }
 
@@ -122,8 +143,12 @@ internal sealed class FakeLavalinkNodeClient : ILavalinkNodeClient
         NodeReady?.Invoke(sessionId);
     }
 
-    public void RaiseTrackEnd(ulong guildId, string? encoded, string reason) =>
-        TrackEnded?.Invoke(new LavalinkTrackEndEvent(guildId, encoded, reason));
+    public void RaiseTrackEnd(
+        ulong guildId,
+        string? encoded,
+        string reason,
+        string? identifier = null
+    ) => TrackEnded?.Invoke(new LavalinkTrackEndEvent(guildId, encoded, reason, identifier));
 
     internal sealed record VoiceUpdate(
         ulong GuildId,

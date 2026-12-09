@@ -195,6 +195,9 @@ public class DiscordGatewayService(
     public void ClearVoiceSessionCache(ulong guildId) =>
         _voiceJoinCoordinator.ClearSession(guildId);
 
+    public DiscordVoiceSession? GetCachedVoiceSession(ulong guildId) =>
+        _voiceJoinCoordinator.GetLastSession(guildId);
+
     public void RegisterMessageCreatedHandler(
         Func<DiscordClient, MessageCreatedEventArgs, Task> handler
     )

@@ -145,6 +145,37 @@ internal static class LavalinkProtocol
     }
 
     /// <summary>
+    /// Значение <c>type</c> у <c>op=event</c>; <c>null</c> для остальных
+    /// сообщений и мусора. Используется диагностикой входящего потока узла:
+    /// без этого не видно, приходит ли событие вообще и в каком виде.
+    /// </summary>
+    internal static string? ReadEventType(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            var root = document.RootElement;
+            if (
+                root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("op", out var op)
+                && op.ValueKind == JsonValueKind.String
+                && string.Equals(op.GetString(), "event", StringComparison.Ordinal)
+                && root.TryGetProperty("type", out var type)
+                && type.ValueKind == JsonValueKind.String
+            )
+            {
+                return type.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            // См. ReadOp.
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Разбирает <c>{"op":"event","type":"TrackEndEvent",...}</c>.
     /// </summary>
     /// <remarks>
@@ -192,14 +223,27 @@ internal static class LavalinkProtocol
             }
 
             string? encoded = null;
+            string? identifier = null;
             if (
                 root.TryGetProperty("track", out var track)
                 && track.ValueKind == JsonValueKind.Object
-                && track.TryGetProperty("encoded", out var encodedElement)
-                && encodedElement.ValueKind == JsonValueKind.String
             )
             {
-                encoded = encodedElement.GetString();
+                if (
+                    track.TryGetProperty("encoded", out var encodedElement)
+                    && encodedElement.ValueKind == JsonValueKind.String
+                )
+                {
+                    encoded = encodedElement.GetString();
+                }
+
+                if (
+                    track.TryGetProperty("info", out var info)
+                    && info.ValueKind == JsonValueKind.Object
+                )
+                {
+                    identifier = ReadString(info, "identifier") ?? ReadString(info, "uri");
+                }
             }
 
             string? reason = null;
@@ -211,7 +255,7 @@ internal static class LavalinkProtocol
                 reason = reasonElement.GetString();
             }
 
-            return new LavalinkTrackEndEvent(guildId, encoded, reason);
+            return new LavalinkTrackEndEvent(guildId, encoded, reason, identifier);
         }
         catch (JsonException)
         {
@@ -244,6 +288,15 @@ internal static class LavalinkProtocol
         {
             return null;
         }
+    }
+
+    private static string? ReadString(JsonElement element, string property)
+    {
+        return
+            element.TryGetProperty(property, out var value)
+            && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
     }
 
     private static bool TryReadUlong(JsonElement element, out ulong value)

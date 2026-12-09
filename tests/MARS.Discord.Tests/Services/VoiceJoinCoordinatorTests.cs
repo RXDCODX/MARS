@@ -1,4 +1,4 @@
-using MARS.Discord.Application.Models;
+﻿using MARS.Discord.Application.Models;
 using MARS.Discord.Infrastructure.Services.Gateway;
 
 namespace MARS.Discord.Tests.Services;
@@ -289,6 +289,7 @@ public class VoiceJoinCoordinatorTests
     }
 
     /// <summary>
+    /// <summary>
     /// Выход из канала чистит кэш: следующий вход обязан снова отправить
     /// op 4, иначе бот попытался бы использовать протухшие token/endpoint.
     /// </summary>
@@ -324,6 +325,42 @@ public class VoiceJoinCoordinatorTests
         await JoinAndObserveAsync(coordinator, GuildId + 1, ChannelId, "session-4", sends);
 
         Assert.Equal(4, sends.Count);
+    }
+
+    /// <summary>
+    /// Последняя сессия переживает 30-секундный кэш входа: пока бот в канале,
+    /// Discord не отзывает токен, и после переподключения узла её нужно
+    /// передать новой сессии, не выходя из канала. Сбрасывает её только явный
+    /// выход.
+    /// </summary>
+    [Fact]
+    public async Task LastSessionSurvivesShortCacheExpiryUntilCleared()
+    {
+        var time = new FakeTimeProvider();
+        var coordinator = new VoiceJoinCoordinator(time);
+        var joins = new SendCounter();
+        var join = coordinator.JoinAsync(
+            GuildId,
+            ChannelId,
+            joins.Send,
+            WaitTimeout,
+            TestContext.Current.CancellationToken
+        );
+        coordinator.ObserveVoiceState(GuildId, ChannelId, SessionId);
+        coordinator.ObserveVoiceServer(GuildId, Endpoint, Token);
+        await join;
+
+        time.Advance(TimeSpan.FromSeconds(31));
+
+        var last = coordinator.GetLastSession(GuildId);
+        Assert.NotNull(last);
+        Assert.Equal(SessionId, last.SessionId);
+        Assert.Equal(Token, last.Token);
+        Assert.Equal(Endpoint, last.Endpoint);
+
+        coordinator.ClearSession(GuildId);
+
+        Assert.Null(coordinator.GetLastSession(GuildId));
     }
 
     private static async Task JoinAndObserveAsync(

@@ -116,7 +116,7 @@ public class LavalinkProtocolTests
     public void TrackEndEventIsRead()
     {
         const string payload = """
-            {"op":"event","type":"TrackEndEvent","guildId":"123456789012345678","track":{"encoded":"encoded-track","info":{"title":"x"}},"reason":"FINISHED"}
+            {"op":"event","type":"TrackEndEvent","guildId":"123456789012345678","track":{"encoded":"encoded-track","info":{"title":"x","identifier":"http://discord:8080/tts/audio/phrase-1"}},"reason":"finished"}
             """;
 
         var trackEnd = LavalinkProtocol.ReadTrackEndEvent(payload);
@@ -124,7 +124,26 @@ public class LavalinkProtocolTests
         Assert.NotNull(trackEnd);
         Assert.Equal(123456789012345678UL, trackEnd.GuildId);
         Assert.Equal("encoded-track", trackEnd.Encoded);
-        Assert.Equal("FINISHED", trackEnd.Reason);
+        Assert.Equal("finished", trackEnd.Reason);
+        Assert.Equal("http://discord:8080/tts/audio/phrase-1", trackEnd.Identifier);
+    }
+
+    /// <summary>
+    /// identifier читается и из <c>info.uri</c>: для HTTP-источника узел
+    /// присылает оба поля, но опираться на одно из них нельзя.
+    /// </summary>
+    [Fact]
+    public void TrackEndEventFallsBackToInfoUri()
+    {
+        const string payload = """
+            {"op":"event","type":"TrackEndEvent","guildId":"42","track":{"info":{"uri":"http://discord:8080/tts/audio/phrase-2"}},"reason":"finished"}
+            """;
+
+        var trackEnd = LavalinkProtocol.ReadTrackEndEvent(payload);
+
+        Assert.NotNull(trackEnd);
+        Assert.Null(trackEnd.Encoded);
+        Assert.Equal("http://discord:8080/tts/audio/phrase-2", trackEnd.Identifier);
     }
 
     /// <summary>
@@ -159,6 +178,36 @@ public class LavalinkProtocolTests
     public void NonTrackEndOrMalformedMessageHasNoTrackEnd(string payload)
     {
         Assert.Null(LavalinkProtocol.ReadTrackEndEvent(payload));
+    }
+
+    [Fact]
+    public void EventTypeIsRead()
+    {
+        const string payload = """
+            {"op":"event","type":"TrackEndEvent","guildId":"1"}
+            """;
+
+        Assert.Equal("TrackEndEvent", LavalinkProtocol.ReadEventType(payload));
+        Assert.Equal(
+            "TrackStartEvent",
+            LavalinkProtocol.ReadEventType(
+                """{"op":"event","type":"TrackStartEvent","guildId":"1"}"""
+            )
+        );
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"op":"ready","sessionId":"x"}""")]
+    [InlineData("""{"op":"stats"}""")]
+    [InlineData("""{"op":"event"}""")]
+    [InlineData("""{"op":"event","type":42}""")]
+    public void NonEventOrMalformedMessageHasNoEventType(string payload)
+    {
+        Assert.Null(LavalinkProtocol.ReadEventType(payload));
     }
 
     [Fact]
