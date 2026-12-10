@@ -27,22 +27,21 @@ public sealed class TelegramBotStatusService(
         };
     }
 
+    /// <summary>
+    /// Активная проверка: отключённого бота пробует поднять заново. Раньше метод
+    /// лишь просил подключение у сессии, а та отдавала уже сохранённый мёртвый
+    /// клиент — «проверить» ничего не проверяло.
+    /// </summary>
     public async Task<TelegramBotStatus> CheckAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            await session.GetAsync(cancellationToken);
-
-            var snapshot = session.Snapshot;
-
-            return new TelegramBotStatus
+            if (session.State != TelegramConnectionState.Connected)
             {
-                IsConnected = snapshot?.IsConnected ?? true,
-                BotUserId = snapshot?.BotUserId,
-                BotUsername = snapshot?.BotUsername,
-                ErrorMessage = snapshot?.ErrorMessage,
-                CheckedAtUtc = DateTime.UtcNow,
-            };
+                await session.ReconnectAsync(cancellationToken);
+            }
+
+            return GetStatus();
         }
         catch (Exception e)
         {

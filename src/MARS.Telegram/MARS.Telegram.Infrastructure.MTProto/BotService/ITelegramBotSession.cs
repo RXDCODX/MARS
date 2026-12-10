@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+using MARS.Telegram.Application.Models;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 
 namespace MARS.Telegram.Infrastructure.MTProto.BotService;
@@ -15,14 +15,34 @@ namespace MARS.Telegram.Infrastructure.MTProto.BotService;
 public interface ITelegramBotSession
 {
     /// <summary>
-    /// Авторизованное подключение. Вход ленивый и выполняется один раз.
+    /// Подключение бота. Ждёт входа не дольше отведённого времени; если токен не
+    /// задан — сразу сообщает об этом.
     /// </summary>
     Task<ITelegramBotConnection> GetAsync(CancellationToken cancellationToken);
 
     Task SynchronizeCommandMenuAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Пассивный снимок состояния: подключён ли бот, кто он. Не инициирует вход.
+    /// Пассивный снимок состояния: подключён ли бот, кто он и чем закончилась
+    /// последняя попытка подключения. Не инициирует вход.
     /// </summary>
     TelegramBotSessionSnapshot? Snapshot { get; }
+
+    /// <summary>Текущее состояние цикла подключения.</summary>
+    TelegramConnectionState State { get; }
+
+    /// <summary>Последняя ошибка подключения или <c>null</c>, если её не было.</summary>
+    Exception? LastFailure { get; }
+
+    /// <summary>
+    /// Смена состояния подключения. Подписчики — метрика и журнал переходов;
+    /// обработчики синхронные и обязаны быть быстрыми.
+    /// </summary>
+    event Action<TelegramConnectionState>? StateChanged;
+
+    /// <summary>
+    /// Принудительный вход заново: сбрасывает клиента, паузу и ожидание
+    /// авторизации.
+    /// </summary>
+    Task ReconnectAsync(CancellationToken cancellationToken);
 }

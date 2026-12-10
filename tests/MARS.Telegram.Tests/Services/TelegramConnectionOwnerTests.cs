@@ -10,10 +10,11 @@ using TL;
 namespace MARS.Telegram.Tests.Services;
 
 /// <summary>
-/// Цикл подключения пользовательского клиента: повторы, ожидание кода, проба
-/// живости и реакция на сбой операции.
+/// Цикл подключения к Telegram: повторы, ожидание кода, проба живости и реакция
+/// на сбой операции. Один и тот же цикл обслуживает пользовательский клиент и
+/// бота, поэтому проверяется на заглушке канала.
 /// </summary>
-public class TelegramClientConnectionTests
+public class TelegramConnectionOwnerTests
 {
     private static TelegramConnectionOptions FastOptions() =>
         new()
@@ -234,7 +235,7 @@ public class TelegramClientConnectionTests
     /// <summary>
     /// Необработанная ошибка внутри цикла (здесь — падение классификатора)
     /// раньше убивала фоновую задачу: состояние оставалось Connected, а
-    /// <see cref="TelegramClientConnection.WaitForClientAsync"/> висел вечно.
+    /// <see cref="TelegramConnectionOwner{TClient}.WaitForClientAsync"/> висел вечно.
     /// Теперь клиент освобождается, состояние переходит в Disconnected, а
     /// ожидающие получают исключение вместо бесконечного ожидания.
     /// </summary>
@@ -299,17 +300,88 @@ public class TelegramClientConnectionTests
         Assert.True(client.Disposed);
     }
 
-    private static TelegramClientConnection Create(
+    /// <summary>
+    /// Зависшая проба приравнивается к мёртвому транспорту: клиент библиотеки не
+    /// принимает токен, и без предела по времени владелец считал бы живым
+    /// подключение, которое не отвечает.
+    /// </summary>
+    [Fact]
+    public async Task Зависшая_Проба_Переподключает_По_Пределу_Времени()
+    {
+        var attempts = 0;
+        var client = new StubChannelClient { HangProbe = true };
+        var options = FastOptions();
+        options.ProbeIntervalSeconds = 1;
+        options.ProbeTimeoutSeconds = 1;
+        var connection = Create(
+            async _ =>
+            {
+                Interlocked.Increment(ref attempts);
+
+                return await Task.FromResult<IWTelegramChannelClient>(client);
+            },
+            options: options
+        );
+        connection.Start();
+
+        try
+        {
+            await WaitUntilAsync(
+                () => Volatile.Read(ref attempts) >= 2,
+                "зависшая проба не привела к повторному входу"
+            );
+        }
+        finally
+        {
+            await connection.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Проба_Без_Предела_Времени_Не_Рвёт_Подключение()
+    {
+        var attempts = 0;
+        var client = new StubChannelClient();
+        var options = FastOptions();
+        options.ProbeIntervalSeconds = 1;
+        options.ProbeTimeoutSeconds = 0;
+        var connection = Create(
+            async _ =>
+            {
+                Interlocked.Increment(ref attempts);
+
+                return await Task.FromResult<IWTelegramChannelClient>(client);
+            },
+            options: options
+        );
+        connection.Start();
+
+        try
+        {
+            await Task.Delay(1500, TestContext.Current.CancellationToken);
+
+            Assert.Equal(1, Volatile.Read(ref attempts));
+            Assert.Equal(TelegramConnectionState.Connected, connection.State);
+        }
+        finally
+        {
+            await connection.StopAsync();
+        }
+    }
+
+    private static TelegramConnectionOwner<IWTelegramChannelClient> Create(
         Func<CancellationToken, Task<IWTelegramChannelClient>> login,
         Func<Exception, bool>? isAuthorizationError = null,
-        TelegramConnectionOptions? options = null
+        TelegramConnectionOptions? options = null,
+        Func<IWTelegramChannelClient, CancellationToken, Task>? probe = null
     ) =>
         new(
-            NullLogger<TelegramClientConnection>.Instance,
+            NullLogger<TelegramConnectionOwner<IWTelegramChannelClient>>.Instance,
             Options.Create(options ?? FastOptions()),
             TimeProvider.System,
             login,
-            isAuthorizationError ?? (_ => false)
+            isAuthorizationError ?? (_ => false),
+            probe ?? ((client, _) => client.Updates_GetState())
         );
 
     private static async Task WaitUntilAsync(Func<bool> condition, string what)
@@ -331,7 +403,12 @@ public class TelegramClientConnectionTests
 
     private sealed class StubChannelClient : IWTelegramChannelClient
     {
+        private readonly TaskCompletionSource _hang = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
         public Func<Exception>? ProbeFailure { get; set; }
+        public bool HangProbe { get; set; }
         public bool Disposed { get; private set; }
 
         public event Func<UpdatesBase, Task> OnUpdates
@@ -343,7 +420,9 @@ public class TelegramClientConnectionTests
         public bool IsAuthorized => true;
 
         public Task Updates_GetState() =>
-            ProbeFailure is { } failure ? Task.FromException(failure()) : Task.CompletedTask;
+            ProbeFailure is { } failure ? Task.FromException(failure())
+            : HangProbe ? _hang.Task
+            : Task.CompletedTask;
 
         public Task<Messages_Chats> Messages_GetAllChats() => throw new NotSupportedException();
 
