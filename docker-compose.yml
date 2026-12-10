@@ -752,6 +752,13 @@ services:
     volumes:
       - ./infrastructure/grafana/apply-folder-permissions.py:/apply.py:ro
     command: ["sh", "-c", "python /apply.py || exit 1; exec sleep infinity"]
+    healthcheck:
+      # Маркер пишет сам скрипт после успешной выдачи ACL.
+      test: ["CMD-SHELL", "test -f /tmp/acl-applied"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
     networks:
       - mars-network
 

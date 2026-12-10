@@ -34,6 +34,8 @@ USER = os.environ.get("GRAFANA_ADMIN_USER", "admin")
 PASSWORD = os.environ.get("GRAFANA_ADMIN_PASSWORD", "")
 FOLDER = os.environ.get("GRAFANA_FOLDER", "MARS")
 ROLE = os.environ.get("GRAFANA_ROLE", "Viewer")
+# Маркер успешного применения ACL: его проверяет healthcheck контейнера.
+MARKER = os.environ.get("GRAFANA_ACL_MARKER", "/tmp/acl-applied")
 
 VIEW_PERMISSION = 1
 
@@ -146,6 +148,9 @@ def main() -> None:
     ]
     if not granted:
         raise SystemExit("ACL записан, но не подтверждён при чтении")
+
+    with open(MARKER, "w", encoding="utf-8") as marker:
+        marker.write(f"{FOLDER}:{ROLE}\n")
 
     print(f"ok: {ROLE} -> View на папку {FOLDER!r} ({uid})", flush=True)
 
