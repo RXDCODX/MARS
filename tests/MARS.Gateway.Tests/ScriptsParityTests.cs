@@ -74,18 +74,51 @@ public partial class ScriptsParityTests
         Assert.Equal(2, Regex.Matches(unix, Regex.Escape(unixUp)).Count);
     }
 
+    /// <summary>
+    /// Dry-run dev-стенда собирает образы поштучно отдельным шагом, и в наборе
+    /// есть <c>client-ui</c>, а <c>up</c> больше не получает <c>--build</c>.
+    /// </summary>
+    /// <remarks>
+    /// Текстовая проверка искала в исходниках <c>build client-ui</c> и не видела
+    /// возврата к <c>up --build</c>: тогда все образы снова собирались бы одним
+    /// bake, а он на этом стенде упирается в собственный дедлайн BuildKit.
+    /// Поведенческая проверка запускает скрипт с <c>--dry-run</c> и смотрит на
+    /// напечатанные команды. Явный список сервисов не требует ни Docker, ни
+    /// <c>compose config</c>, ни файла окружения — поэтому тест работает и в CI,
+    /// где <c>.env.development</c> нет и корень репозитория не мутируется.
+    /// </remarks>
     [Fact]
-    public void DevStackПересобираетClientUiДляСтатическойПубликации()
+    public void DevDryRunСобираетОбразыПоштучноИБезBuildУUp()
     {
-        var windows = Read("windows", "stack");
-        var unix = Read("unix", "stack");
+        var checkedPlatforms = 0;
 
-        Assert.Contains("build\", \"client-ui\"", windows, StringComparison.Ordinal);
-        Assert.Contains("build client-ui", unix, StringComparison.Ordinal);
-        Assert.Contains("$Dev", windows, StringComparison.Ordinal);
-        Assert.Contains("dev", unix, StringComparison.Ordinal);
-        Assert.Contains("client-ui", windows, StringComparison.Ordinal);
-        Assert.Contains("client-ui", unix, StringComparison.Ordinal);
+        var windows = RunPowerShell(
+            ". ./scripts/windows/stack.ps1 -Action Up -Dev -DryRun -Service client-ui,gateway"
+        );
+
+        if (windows is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, windows.ExitCode);
+            AssertDevBuildStep(windows.Output);
+        }
+
+        var unix = RunBash(
+            "./scripts/unix/stack.sh --action up --dev --dry-run "
+                + "--service client-ui --service gateway"
+        );
+
+        if (unix is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, unix.ExitCode);
+            AssertDevBuildStep(unix.Output);
+        }
+
+        Assert.True(
+            checkedPlatforms > 0,
+            "Не найден ни PowerShell, ни bash: поштучная сборка dev-стенда не проверена."
+        );
     }
 
     /// <summary>Каталоги скриптов: имя — платформа.</summary>
@@ -1823,6 +1856,42 @@ public partial class ScriptsParityTests
             checkedPlatforms > 0,
             "Не найден ни PowerShell, ни bash: сверка паролей ролей не проверена."
         );
+    }
+
+    /// <summary>
+    /// Сборка dev-стенда — отдельные строки по одному сервису, а <c>up</c> без
+    /// <c>--build</c>.
+    /// </summary>
+    private static void AssertDevBuildStep(string output)
+    {
+        var lines = output.Split(
+            ['\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        var builds = lines
+            .Where(line => line.Contains(" build ", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(2, builds.Count);
+        Assert.Contains(
+            builds,
+            line => line.EndsWith(" build client-ui", StringComparison.Ordinal)
+        );
+        Assert.Contains(builds, line => line.EndsWith(" build gateway", StringComparison.Ordinal));
+
+        // Оба сервиса в одной команде — это снова bake со всеми его дедлайнами.
+        Assert.DoesNotContain(
+            builds,
+            line =>
+                line.EndsWith(" build client-ui gateway", StringComparison.Ordinal)
+                || line.EndsWith(" build gateway client-ui", StringComparison.Ordinal)
+        );
+
+        var up = lines.Single(line => line.Contains(" up -d ", StringComparison.Ordinal));
+
+        Assert.Contains("--remove-orphans", up, StringComparison.Ordinal);
+        Assert.DoesNotContain("--build", up, StringComparison.Ordinal);
     }
 
     private static void AssertWaves(string output)
