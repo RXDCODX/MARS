@@ -1874,24 +1874,33 @@ public partial class ScriptsParityTests
             .ToList();
 
         Assert.Equal(2, builds.Count);
-        Assert.Contains(
-            builds,
-            line => line.EndsWith(" build client-ui", StringComparison.Ordinal)
-        );
-        Assert.Contains(builds, line => line.EndsWith(" build gateway", StringComparison.Ordinal));
+
+        // Последнее слово команды — имя сервиса: `--build-arg` из
+        // MARS_BUILD_PROXY_URL встаёт между `build` и сервисом, поэтому
+        // EndsWith по всей строке зависел от переменной окружения.
+        Assert.Contains(builds, line => LastWord(line) == "client-ui");
+        Assert.Contains(builds, line => LastWord(line) == "gateway");
 
         // Оба сервиса в одной команде — это снова bake со всеми его дедлайнами.
         Assert.DoesNotContain(
             builds,
             line =>
-                line.EndsWith(" build client-ui gateway", StringComparison.Ordinal)
-                || line.EndsWith(" build gateway client-ui", StringComparison.Ordinal)
+            {
+                var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+                return words.Length >= 2
+                    && words[^2] is "client-ui" or "gateway"
+                    && words[^1] is "client-ui" or "gateway";
+            }
         );
 
         var up = lines.Single(line => line.Contains(" up -d ", StringComparison.Ordinal));
 
         Assert.Contains("--remove-orphans", up, StringComparison.Ordinal);
         Assert.DoesNotContain("--build", up, StringComparison.Ordinal);
+
+        static string LastWord(string line) =>
+            line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1];
     }
 
     private static void AssertWaves(string output)

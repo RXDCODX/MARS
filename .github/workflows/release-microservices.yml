@@ -28,10 +28,13 @@ permissions:
   contents: read
   packages: write
 
-# Один релиз на ref: повторный запуск ждёт завершения предыдущего, чтобы
-# теги в registry не перетирались друг другом.
+# Один релиз на тег: повторный запуск ждёт завершения предыдущего, чтобы
+# теги в registry не перетирались друг другом. Группа строится по разрешённому
+# тегу, а не по ref: ручной запуск на main (inputs.tag=v0.1.0) и push тега
+# v0.1.0 иначе попали бы в разные группы и могли параллельно писать одни и те
+# же теги образов и тело релиза.
 concurrency:
-  group: release-microservices-${{ github.ref }}
+  group: release-microservices-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -69,16 +72,32 @@ jobs:
             tag="$REF_NAME"
           fi
 
+          # Пробелы вокруг ручного ввода — та же опечатка, что и пустой тег:
+          # без обрезки tag=" " проходил проверку ниже и падал позже, уже
+          # внутри docker/metadata-action.
+          tag="$(printf '%s' "$tag" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+
           if [ -z "$tag" ] || [ "$tag" = "main" ] || [ "$tag" = "master" ]; then
             echo "::error::Не указан релизный тег: ручной запуск на ветке без inputs.tag создал бы релиз «$tag». Укажите тег, например v0.1.0."
             exit 1
           fi
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Убедиться, что тег существует
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # Опечатка в inputs.tag иначе всплыла бы только на checkout в publish.
+          if ! git rev-parse --verify --quiet "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Тег $TAG не найден в репозитории: укажите существующий тег, например v0.1.0."
+            exit 1
+          fi
       - name: Убедиться, что тег указывает на main
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Тег ${{ steps.tag.outputs.tag }} не указывает на коммит из main."
+            echo "::error::Тег $TAG не указывает на коммит из main."
             exit 1
           fi
 
@@ -292,9 +311,13 @@ jobs:
     steps:
       # Сабмодули (mars.client, MARS.Server, MARS.AudioController) не нужны:
       # Dockerfile микросервисов копируют только из src.
+      # ref — разрешённый guard тег: при ручном перевыпуске github.sha указывает
+      # на голову main, и без этого собиралась бы не та ревизия, что помечена
+      # тегом. На push тега ref совпадает с уже собираемым коммитом.
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.guard.outputs.tag }}
           fetch-depth: 0
           lfs: ${{ matrix.service == 'tts' }}
 

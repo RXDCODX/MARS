@@ -195,4 +195,60 @@ public class ReleaseWorkflowDispatchTests
         Assert.DoesNotContain("github.event.inputs.tag", publish, StringComparison.Ordinal);
         Assert.DoesNotContain("github.ref_name", publish, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// <c>publish</c> выкачивает коммит тега, а не голову ref.
+    /// </summary>
+    /// <remarks>
+    /// На ручном запуске <c>github.sha</c> — голова <c>main</c>: без
+    /// <c>ref</c> образы собирались бы из неё и уходили под тегом <c>v0.1.0</c>,
+    /// расходясь с коммитом, который этим тегом помечен.
+    /// </remarks>
+    [Fact]
+    public void PublishСобираетОбразыИзТегаGuard()
+    {
+        var publish = JobBlock("publish");
+
+        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", publish, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>guard</c> проверяет существование тега и отсекает пробельный ввод.
+    /// </summary>
+    /// <remarks>
+    /// Опечатка в ручном <c>inputs.tag</c> иначе всплывала бы только на
+    /// checkout в <c>publish</c>. Тег из одних пробелов проходил проверку на
+    /// пустоту и падал позже, уже внутри <c>docker/metadata-action</c>.
+    /// </remarks>
+    [Fact]
+    public void GuardПроверяетСуществованиеТега()
+    {
+        var guard = JobBlock("guard");
+
+        Assert.Contains(
+            "git rev-parse --verify --quiet \"refs/tags/$TAG\"",
+            guard,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("TAG: ${{ steps.tag.outputs.tag }}", guard, StringComparison.Ordinal);
+        Assert.Contains("sed -e 's/^[[:space:]]*//'", guard, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>concurrency</c> группирует запуски по разрешённому тегу, а не по ref.
+    /// </summary>
+    /// <remarks>
+    /// Ручной запуск на <c>main</c> с <c>inputs.tag=v0.1.0</c> и push тега
+    /// <c>v0.1.0</c> — один и тот же релиз. В разных группах они могли бы
+    /// параллельно писать одни теги образов и тело GitHub Release.
+    /// </remarks>
+    [Fact]
+    public void ConcurrencyГруппируетПоТегу()
+    {
+        Assert.Contains(
+            "group: release-microservices-${{ github.event.inputs.tag || github.ref_name }}",
+            ReadWorkflow(),
+            StringComparison.Ordinal
+        );
+    }
 }
