@@ -1,3 +1,5 @@
+import axios from "axios";
+
 import { defaultApiConfig } from "@/shared/api/api-config";
 import { RootState } from "@/shared/api/http-clients/RootState";
 
@@ -28,11 +30,32 @@ export const SOUND_REQUEST_OVERLAY_VARIANT_STATE: ServerThemeKey = {
 };
 
 /**
+ * Ответ Admin API «такой переменной ещё нет».
+ *
+ * Клиент бросает исключение на `success: false`, поэтому «ключа нет» приходит
+ * сюда как обычная ошибка. На чистой установке ключи создаёт бэкенд, но до
+ * первого деплоя и на старых стендах это штатное состояние: молча берём
+ * localStorage/дефолт, а не пишем красную ошибку в консоль при каждом открытии
+ * `/sr` и `/sr/player`.
+ */
+const isMissingThemeError = (error: unknown): boolean => {
+  if (axios.isAxiosError(error) && error.response?.status === 404) {
+    return true;
+  }
+
+  return (
+    error instanceof Error &&
+    /не найдена|не найден|not found/i.test(error.message)
+  );
+};
+
+/**
  * Читает значение темы из `RootState`.
  *
  * `null` означает «значения нет»: записи ещё не создали, сервер ответил
  * отказом или сеть недоступна. Возвращать исключение наружу нельзя — тема
- * должна оставаться рабочей и без бэкенда, поэтому ошибка только логируется.
+ * должна оставаться рабочей и без бэкенда. Отсутствие ключа — штатный случай;
+ * остальные ошибки логируются.
  */
 export const readServerTheme = async (
   key: ServerThemeKey
@@ -40,20 +63,18 @@ export const readServerTheme = async (
   try {
     const client = new RootState(defaultApiConfig);
     const response = await client.rootStateDetail(key.name);
-    const operation = response.data;
-
-    if (!operation?.success) {
-      return null;
-    }
-
-    const value = operation.data?.value?.trim();
+    // При `success: false` сгенерированный клиент уже бросил исключение, так что
+    // здесь лежит только успешный ответ.
+    const value = response.data.data?.value?.trim();
 
     return value && value.length > 0 ? value : null;
   } catch (error) {
-    console.error(
-      `[SoundRequest] не удалось прочитать тему ${key.name} из RootState`,
-      error
-    );
+    if (!isMissingThemeError(error)) {
+      console.error(
+        `[SoundRequest] не удалось прочитать тему ${key.name} из RootState`,
+        error
+      );
+    }
 
     return null;
   }

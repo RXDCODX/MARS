@@ -5,6 +5,8 @@ namespace MARS.Admin.Domain.Entities;
 public static class RootStateKeys
 {
     public const string SoundRequestProvider = "SoundRequestProvider";
+    public const string SoundRequestLayout = "SoundRequestLayout";
+    public const string SoundRequestOverlayVariant = "SoundRequestOverlayVariant";
     public const string RandomMemeOnlineIsStop = "RandomMemeOnlineIsStop";
     public const string PuntoSwitcherFilterEnabled = "PuntoSwitcherFilterEnabled";
     public const string TtsFilterEnabled = "TtsFilterEnabled";

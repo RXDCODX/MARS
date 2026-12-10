@@ -16,32 +16,25 @@ import {
 } from "../StreamOverlay/variants";
 import styles from "./Launcher.module.scss";
 
-const SoundRequestLauncher: React.FC = () => {
-  const location = useLocation();
-  const [isInitialized, setIsInitialized] = useState(false);
+function SoundRequestOverlayPage() {
+  return <StreamOverlay />;
+}
+
+function SoundRequestConsolePage() {
+  return <StreamerConsole />;
+}
+
+/**
+ * Экран `/sr`: выбор источника и темы.
+ *
+ * Хуки темы живут здесь, а не в `SoundRequestLauncher`: на `/sr/player` и
+ * `/sr/tracklist` они не нужны, и лишний запрос `RootState` на каждом открытии
+ * источника OBS только грел бы сеть.
+ */
+function SoundRequestStartScreen() {
   const { layout, setLayout } = useSelectedLayout();
   const { variant: overlayVariant, setVariant: setOverlayVariant } =
     useSelectedOverlay();
-
-  useEffect(() => {
-    setIsInitialized(true);
-  }, []);
-
-  if (!isInitialized) {
-    return null;
-  }
-
-  const path = location.pathname;
-
-  // Если путь /sr/player - рендерим StreamOverlay
-  if (path === "/sr/player") {
-    return <StreamOverlay />;
-  }
-
-  // Если путь /sr/tracklist - рендерим StreamerConsole (Player)
-  if (path === "/sr/tracklist") {
-    return <StreamerConsole />;
-  }
 
   // Для /sr и любого неизвестного пути — выбор: оверлей эфира, пульт и темы
   return (
@@ -196,6 +189,31 @@ const SoundRequestLauncher: React.FC = () => {
       </section>
     </div>
   );
+}
+
+const SoundRequestLauncher: React.FC = () => {
+  const location = useLocation();
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  useEffect(() => {
+    setIsInitialized(true);
+  }, []);
+
+  if (!isInitialized) {
+    return null;
+  }
+
+  const path = location.pathname;
+
+  if (path === "/sr/player") {
+    return <SoundRequestOverlayPage />;
+  }
+
+  if (path === "/sr/tracklist") {
+    return <SoundRequestConsolePage />;
+  }
+
+  return <SoundRequestStartScreen />;
 };
 
 export default SoundRequestLauncher;

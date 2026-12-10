@@ -12,7 +12,6 @@ export { StreamOverlayHost } from "./StreamOverlayHost";
 export {
   OVERLAY_QUERY_KEY,
   OVERLAY_STORAGE_KEY,
-  readInitialOverlayVariant,
   useSelectedOverlay,
 } from "./useSelectedOverlay";
 export { useOverlayInfo } from "./useOverlayInfo";

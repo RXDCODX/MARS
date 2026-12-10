@@ -19,6 +19,7 @@ import {
   OVERLAY_STORAGE_KEY,
   useSelectedOverlay,
 } from "../StreamOverlay/variants/useSelectedOverlay";
+import { readServerTheme, SOUND_REQUEST_LAYOUT_STATE } from "./serverTheme";
 
 let transport: RootStateTransport;
 
@@ -86,6 +87,57 @@ describe("тема пульта", () => {
     expect(result.current.layout).toBe("rail");
     expect(localStorage.getItem(LAYOUT_STORAGE_KEY)).toBe("rail");
     errorSpy.mockRestore();
+  });
+
+  it("поздний ответ сервера не перетирает выбор пользователя", async () => {
+    let resolveDetail: ((response: { data: unknown }) => void) | undefined;
+
+    transport.request.mockImplementation(config => {
+      if (config.method === "POST") {
+        return Promise.resolve({ data: { success: true } });
+      }
+
+      return new Promise(resolve => {
+        resolveDetail = resolve;
+      });
+    });
+
+    const { result } = renderHook(() => useSelectedLayout());
+
+    act(() => result.current.setLayout("bento"));
+
+    await act(async () => {
+      resolveDetail?.({
+        data: {
+          success: true,
+          data: {
+            name: "theme",
+            value: "hud",
+            description: "",
+            typeDescription: "",
+          },
+        },
+      });
+      await Promise.resolve();
+    });
+
+    expect(result.current.layout).toBe("bento");
+    expect(localStorage.getItem(LAYOUT_STORAGE_KEY)).toBe("bento");
+  });
+
+  it("игнорирует значение из бэкенда вне реестра", async () => {
+    transport.setDetail("rainbow");
+
+    const { result } = renderHook(() => useSelectedLayout());
+
+    await waitFor(() => expect(transport.request).toHaveBeenCalled());
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.layout).toBe("classic");
+    expect(localStorage.getItem(LAYOUT_STORAGE_KEY)).toBeNull();
   });
 
   it("выбор пишется в бэкенд, localStorage и адрес", async () => {
@@ -158,5 +210,66 @@ describe("тема оверлея", () => {
         })
       )
     );
+  });
+});
+
+describe("чтение темы из RootState", () => {
+  beforeEach(() => {
+    transport = installRootStateTransport();
+    resetEnvironment();
+  });
+
+  afterEach(() => {
+    transport.restore();
+    resetEnvironment();
+  });
+
+  it("«переменная не найдена» — штатное отсутствие, без console.error", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    transport.request.mockRejectedValue(
+      new Error("Переменная с именем 'SoundRequestLayout' не найдена")
+    );
+
+    await expect(
+      readServerTheme(SOUND_REQUEST_LAYOUT_STATE)
+    ).resolves.toBeNull();
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    errorSpy.mockRestore();
+  });
+
+  it("HTTP 404 тоже считается отсутствием", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    transport.request.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404 },
+    });
+
+    await expect(
+      readServerTheme(SOUND_REQUEST_LAYOUT_STATE)
+    ).resolves.toBeNull();
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    errorSpy.mockRestore();
+  });
+
+  it("сетевая ошибка логируется", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    transport.request.mockRejectedValue(new Error("Network Error"));
+
+    await expect(
+      readServerTheme(SOUND_REQUEST_LAYOUT_STATE)
+    ).resolves.toBeNull();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+
+    errorSpy.mockRestore();
+  });
+
+  it("пустое значение считается отсутствующим", async () => {
+    transport.setDetail("");
+
+    await expect(
+      readServerTheme(SOUND_REQUEST_LAYOUT_STATE)
+    ).resolves.toBeNull();
   });
 });

@@ -1,5 +1,4 @@
 import {
-  readInitialTheme,
   useThemePreference,
   type ThemePreferenceDefinition,
 } from "../../theme/themePreference";
@@ -23,10 +22,6 @@ const OVERLAY_PREFERENCE: ThemePreferenceDefinition<StreamOverlayVariantId> = {
   defaultValue: DEFAULT_OVERLAY_VARIANT_ID,
   isValid: isStreamOverlayVariantId,
 };
-
-/** Начальный вариант без сети: адрес → localStorage → `classic`. */
-export const readInitialOverlayVariant = (): StreamOverlayVariantId =>
-  readInitialTheme(OVERLAY_PREFERENCE);
 
 export interface SelectedOverlayState {
   variant: StreamOverlayVariantId;

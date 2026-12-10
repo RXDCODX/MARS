@@ -1,11 +1,6 @@
 import { CustomMarquee } from "../../components/CustomMarquee";
 
-import {
-  OverlayBackdrop,
-  OverlayIdle,
-  OverlayProgress,
-  OverlayVideo,
-} from "../player";
+import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./TickerOverlay.module.scss";
@@ -26,7 +21,7 @@ export function TickerOverlay() {
   }
 
   if (!info.hasTrack) {
-    return <OverlayIdle />;
+    return null;
   }
 
   return (
@@ -64,6 +59,7 @@ export function TickerOverlay() {
       <OverlayProgress
         ratio={info.progressRatio}
         thickness={5}
+        valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
         className={styles.progress}
       />
     </div>

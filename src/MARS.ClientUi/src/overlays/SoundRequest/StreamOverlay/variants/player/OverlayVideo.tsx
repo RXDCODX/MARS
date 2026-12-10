@@ -1,17 +1,7 @@
 import type { ReactElement } from "react";
-import { useInjectStyles } from "@/shared/hooks/useInjectStyles";
-
-import { PlayerStateVideoStateEnum } from "@/shared/api";
 
 import { useReactCustomPlayer } from "../../components/useReactCustomPlayer";
 import { useUnifiedPlayerViewModel } from "../../components/useUnifiedPlayerViewModel";
-
-const TRANSPARENT_BACKGROUND_STYLES = `
-  body, #root, html {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-`;
 
 interface OverlayVideoProperties {
   className?: string;
@@ -24,6 +14,9 @@ interface OverlayVideoProperties {
  * оставаться один: смена варианта пересоздаёт компонент и перезапускает трек.
  * Поэтому видео вынесено в отдельный компонент, а не в общий хук с условным
  * вызовом.
+ *
+ * Компонент рендерится только в режиме `Video`; остальные режимы рисуют
+ * обложку через `OverlayBackdrop`.
  */
 export function OverlayVideo({
   className,
@@ -35,7 +28,6 @@ export function OverlayVideo({
     isMainPlayer,
     hasUserInteracted,
     localVolume,
-    videoState,
   } = useUnifiedPlayerViewModel();
 
   const { playerContainerRef, playerElement } = useReactCustomPlayer({
@@ -51,13 +43,6 @@ export function OverlayVideo({
     // «Другие видео». Управление остаётся на пульте.
     playerView: { width: "100%", height: "100%", controls: false },
   });
-
-  const isVideoMode = videoState === PlayerStateVideoStateEnum.Video;
-
-  useInjectStyles(
-    isVideoMode ? "" : TRANSPARENT_BACKGROUND_STYLES,
-    "video-screen-transparent-bg"
-  );
 
   if (!currentTrack) {
     return null;

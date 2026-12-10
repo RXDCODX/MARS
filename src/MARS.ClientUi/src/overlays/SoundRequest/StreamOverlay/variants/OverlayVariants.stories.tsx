@@ -58,20 +58,6 @@ export const MinimalChip: Story = {
   render: () => renderVariant("minimal-chip"),
 };
 
-/** Пустой эфир: подсказки команд вместо плашки. */
-export const Idle: Story = {
-  render: () => {
-    setStoredVariant("lower-third");
-    seedOverlayStore({ withTrack: false });
-
-    return (
-      <PlayerStoryStage>
-        <StreamOverlayHost />
-      </PlayerStoryStage>
-    );
-  },
-};
-
 /** Реестр и порядок не разошлись — история ловит расхождение. */
 export const RegistrySanity: Story = {
   render: () => (

@@ -1,5 +1,4 @@
 import {
-  readInitialTheme,
   useThemePreference,
   type ThemePreferenceDefinition,
 } from "../../theme/themePreference";
@@ -23,10 +22,6 @@ const LAYOUT_PREFERENCE: ThemePreferenceDefinition<SoundRequestLayoutId> = {
   defaultValue: DEFAULT_LAYOUT_ID,
   isValid: isSoundRequestLayoutId,
 };
-
-/** Начальная раскладка без сети: адрес → localStorage → «классический». */
-export const readInitialLayout = (): SoundRequestLayoutId =>
-  readInitialTheme(LAYOUT_PREFERENCE);
 
 export interface SelectedLayoutState {
   layout: SoundRequestLayoutId;

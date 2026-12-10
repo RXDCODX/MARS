@@ -50,11 +50,3 @@ export const seedOverlayStore = (seed: OverlayStorySeed = {}): void => {
     getCurrentTimeRef: withTrack ? () => progressSeconds : null,
   });
 };
-
-export const clearOverlayStore = (): void => {
-  useStreamOverlayStore.setState({
-    playerState: null,
-    currentProgressSeconds: 0,
-    getCurrentTimeRef: null,
-  });
-};

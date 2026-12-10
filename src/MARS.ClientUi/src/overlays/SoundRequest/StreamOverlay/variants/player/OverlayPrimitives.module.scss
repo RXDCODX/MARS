@@ -1,13 +1,4 @@
-/* Общие примитивы оверлеев: пустое состояние, прогресс и подложка. */
-.idle {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  background: #000;
-  overflow: hidden;
-}
-
+/* Общие примитивы оверлеев: прогресс и подложка. */
 .progressTrack {
   position: relative;
   width: 100%;

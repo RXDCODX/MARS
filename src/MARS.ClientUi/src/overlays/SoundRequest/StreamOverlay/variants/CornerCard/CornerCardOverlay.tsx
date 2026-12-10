@@ -1,6 +1,6 @@
 import { Music } from "lucide-react";
 
-import { OverlayBackdrop, OverlayIdle, OverlayVideo } from "../player";
+import { OverlayBackdrop, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./CornerCardOverlay.module.scss";
@@ -24,7 +24,7 @@ export function CornerCardOverlay() {
   }
 
   if (!info.hasTrack) {
-    return <OverlayIdle />;
+    return null;
   }
 
   return (
@@ -55,6 +55,7 @@ export function CornerCardOverlay() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(info.progressRatio * 100)}
+            aria-valuetext={`${info.elapsedLabel} из ${info.durationLabel}`}
           >
             <circle
               className={styles.ringTrack}

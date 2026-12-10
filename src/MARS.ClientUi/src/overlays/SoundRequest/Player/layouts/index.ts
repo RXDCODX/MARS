@@ -13,7 +13,6 @@ export { SoundRequestLayoutHost } from "./SoundRequestLayoutHost";
 export {
   LAYOUT_QUERY_KEY,
   LAYOUT_STORAGE_KEY,
-  readInitialLayout,
   useSelectedLayout,
 } from "./useSelectedLayout";
 export type { SelectedLayoutState } from "./useSelectedLayout";

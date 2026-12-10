@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
+import { PlayerStateVideoStateEnum } from "@/shared/api";
 
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { parseDurationToSeconds } from "../utils/parseDuration";
@@ -17,8 +17,6 @@ export interface OverlayTrackInfo {
   elapsedSeconds: number;
   elapsedLabel: string;
   progressRatio: number;
-  isPlaying: boolean;
-  isPaused: boolean;
   isVideoMode: boolean;
   isAudioOnly: boolean;
 }
@@ -114,8 +112,6 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
     elapsedSeconds: boundedElapsed,
     elapsedLabel: formatClock(boundedElapsed),
     progressRatio,
-    isPlaying: playerState?.state === PlayerStateStateEnum.Playing,
-    isPaused: playerState?.state === PlayerStateStateEnum.Paused,
     isVideoMode: videoState === PlayerStateVideoStateEnum.Video,
     isAudioOnly: videoState === PlayerStateVideoStateEnum.AudioOnly,
   };

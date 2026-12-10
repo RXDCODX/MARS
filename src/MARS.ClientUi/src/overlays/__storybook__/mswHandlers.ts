@@ -125,10 +125,14 @@ export const storybookHandlers = [
   http.get("*/api/TwitchUsers/streamer", () =>
     HttpResponse.json({ success: true, result: STREAMER })
   ),
-  // Темы SoundRequest живут в RootState. В Storybook бэкенда нет: отдаём
-  // «значения нет», чтобы виджет не ждал сеть и не писал ошибки в консоль.
-  http.get("*/api/RootState/:name", () =>
-    HttpResponse.json({ success: false, message: "Значение не задано" })
+  // Темы SoundRequest живут в RootState. В Storybook бэкенда нет: отвечаем
+  // «переменная не найдена». Для клиента это штатное отсутствие значения —
+  // он молча остаётся на localStorage и не пишет ошибку в консоль.
+  http.get("*/api/RootState/:name", ({ params }) =>
+    HttpResponse.json({
+      success: false,
+      message: `Переменная с именем '${String(params.name)}' не найдена`,
+    })
   ),
   http.post("*/api/RootState", () => HttpResponse.json({ success: true })),
 ];

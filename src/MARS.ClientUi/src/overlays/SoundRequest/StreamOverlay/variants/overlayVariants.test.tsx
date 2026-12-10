@@ -72,15 +72,6 @@ describe("StreamOverlayHost", () => {
     ).toBeInTheDocument();
   });
 
-  it("без трека показывает подсказки команд", async () => {
-    selectVariant("lower-third");
-    seedOverlayStore({ withTrack: false });
-
-    render(<StreamOverlayHost />);
-
-    expect(await screen.findByTestId("overlay-idle")).toBeInTheDocument();
-  });
-
   describe.each(CARD_VARIANTS)("вариант %s", variantId => {
     const variantTestId = `sr-overlay-${variantId}`;
 
@@ -95,6 +86,9 @@ describe("StreamOverlayHost", () => {
       ).toHaveAttribute("data-video-state", "video");
       expect(screen.getByTestId("overlay-video")).toBeInTheDocument();
       expect(screen.getByText(/Nightcall/)).toBeInTheDocument();
+      expect(
+        screen.getByRole("progressbar", { name: "Прогресс трека" })
+      ).toHaveAttribute("aria-valuetext", "1:42 из 4:18");
     });
 
     it("без видео показывает обложку вместо кадра", async () => {

@@ -1,11 +1,6 @@
 import { Music } from "lucide-react";
 
-import {
-  OverlayBackdrop,
-  OverlayIdle,
-  OverlayProgress,
-  OverlayVideo,
-} from "../player";
+import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./SplitPanelOverlay.module.scss";
@@ -25,7 +20,7 @@ export function SplitPanelOverlay() {
   }
 
   if (!info.hasTrack) {
-    return <OverlayIdle />;
+    return null;
   }
 
   return (
@@ -64,6 +59,7 @@ export function SplitPanelOverlay() {
         <OverlayProgress
           ratio={info.progressRatio}
           thickness={5}
+          valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
           className={styles.progress}
         />
       </aside>

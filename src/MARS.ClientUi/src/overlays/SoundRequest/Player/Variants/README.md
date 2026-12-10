@@ -63,5 +63,8 @@ Variants/
 ## Подключение
 
 Раскладки рендерит `Player/layouts/SoundRequestLayoutHost.tsx`, а выбирает
-`useSelectedLayout` (`?layout=` → localStorage → `classic`). Подробности — в
-`Player/layouts/README.md`.
+`useSelectedLayout`. Приоритет темы: `?layout=` → `SoundRequestLayout` в
+`RootState` → localStorage → `classic`. Адрес выше бэкенда, потому что считается
+закреплением источника OBS; при выборе темы параметр пишется в адрес. Подробности
+— в `Player/layouts/README.md`. На `/sr` темы пульта и оверлея стоят в одной
+колонке «Темы» двумя группами.

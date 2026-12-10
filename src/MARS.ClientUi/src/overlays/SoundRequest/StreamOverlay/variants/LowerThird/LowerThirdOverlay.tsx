@@ -1,11 +1,6 @@
 import { Music } from "lucide-react";
 
-import {
-  OverlayBackdrop,
-  OverlayIdle,
-  OverlayProgress,
-  OverlayVideo,
-} from "../player";
+import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./LowerThirdOverlay.module.scss";
@@ -25,7 +20,7 @@ export function LowerThirdOverlay() {
   }
 
   if (!info.hasTrack) {
-    return <OverlayIdle />;
+    return null;
   }
 
   return (
@@ -57,6 +52,7 @@ export function LowerThirdOverlay() {
           <OverlayProgress
             ratio={info.progressRatio}
             thickness={5}
+            valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
             className={styles.progress}
           />
         </span>

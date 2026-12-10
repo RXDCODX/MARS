@@ -1,9 +1,4 @@
-import {
-  OverlayBackdrop,
-  OverlayIdle,
-  OverlayProgress,
-  OverlayVideo,
-} from "../player";
+import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./MinimalChipOverlay.module.scss";
@@ -24,7 +19,7 @@ export function MinimalChipOverlay() {
   }
 
   if (!info.hasTrack) {
-    return <OverlayIdle />;
+    return null;
   }
 
   return (
@@ -56,6 +51,7 @@ export function MinimalChipOverlay() {
       <OverlayProgress
         ratio={info.progressRatio}
         thickness={6}
+        valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
         className={styles.progress}
       />
     </div>
