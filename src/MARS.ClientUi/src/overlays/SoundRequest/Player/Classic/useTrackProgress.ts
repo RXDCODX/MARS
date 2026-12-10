@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
+/** Шаг обновления состояния прогресса: 60 fps здесь только греет пульт. */
+const PROGRESS_UI_STEP_MS = 250;
+
 interface UseTrackProgressProperties {
   durationSec: number;
   isPlaying: boolean;
@@ -42,12 +45,14 @@ export function useTrackProgress({
   const rafReference = useRef<number | null>(null);
   const lastExternalProgressReference = useRef<number>(0);
   const lastTrackKeyReference = useRef<string>("");
+  const lastUiUpdateReference = useRef<number>(0);
 
   // Reset/start progress when track changes
   useEffect(() => {
     if (!trackId || !durationSec) {
       setProgress(0);
       lastExternalProgressReference.current = 0;
+      lastUiUpdateReference.current = 0;
       return;
     }
 
@@ -69,6 +74,7 @@ export function useTrackProgress({
 
       setProgress(initialProgressRatio);
       lastExternalProgressReference.current = initialProgressRatio;
+      lastUiUpdateReference.current = 0;
 
       // Устанавливаем startTime с учетом начального прогресса
       startTimeReference.current = Date.now() - initialProgressSec * 1000;
@@ -188,7 +194,16 @@ export function useTrackProgress({
         });
       }
 
-      setProgress(pr);
+      // 60 fps нужны только часам расчёта: полосе прогресса достаточно шага
+      // ~250 мс, а состояние React обновляется на каждом кадре впустую и
+      // перерисовывает всё дерево раскладки. CSS-переходы сглаживают шаг.
+      const isUpdateDue =
+        currentTime - lastUiUpdateReference.current >= PROGRESS_UI_STEP_MS;
+
+      if (pr >= 1 || isUpdateDue) {
+        lastUiUpdateReference.current = currentTime;
+        setProgress(pr);
+      }
 
       if (pr < 1 && isPlaying) {
         rafReference.current = requestAnimationFrame(loop);

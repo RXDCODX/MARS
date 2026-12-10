@@ -68,7 +68,7 @@ function TrackColumnComponent({
     handleMoveUp,
     handleMoveDown,
     handleReorder,
-  } = useQueueActions();
+  } = useQueueActions(styles.pairHovered);
 
   // Используем переименованные переменные
   const current = currentTrack;

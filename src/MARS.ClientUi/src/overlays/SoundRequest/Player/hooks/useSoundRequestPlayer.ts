@@ -483,6 +483,19 @@ export const useSoundRequestPlayer = () => {
     await updatePlayerState({ videoState: nextVideoState });
   }, [updatePlayerState]);
 
+  // Прямая установка режима: сегментированный переключатель не должен
+  // зависеть от текущего положения цикла.
+  const handleSetVideoState = useCallback(
+    async (next: PlayerStateVideoStateEnum) => {
+      if (playerStateReference.current?.videoState === next) {
+        return;
+      }
+
+      await updatePlayerState({ videoState: next });
+    },
+    [updatePlayerState]
+  );
+
   // Ближайшие 5 заказов (только для Mobile версии - не создаем для Classic)
   // Убрано из возвращаемых значений, чтобы не вызывать ререндеры Classic-компонентов
   // Mobile компонент рендерит напрямую: queue.map((item, index) => index < 5 ? ... : null)
@@ -510,6 +523,7 @@ export const useSoundRequestPlayer = () => {
     handleMute,
     handleVolumeChange,
     handleToggleVideoState,
+    handleSetVideoState,
   });
 
   // Обновляем ref при изменении функций
@@ -521,6 +535,7 @@ export const useSoundRequestPlayer = () => {
     handleMute,
     handleVolumeChange,
     handleToggleVideoState,
+    handleSetVideoState,
   };
 
   // Регистрируем actions только один раз при монтировании
@@ -537,6 +552,8 @@ export const useSoundRequestPlayer = () => {
         actionsReference.current.handleVolumeChange(volume),
       handleToggleVideoState: () =>
         actionsReference.current.handleToggleVideoState(),
+      handleSetVideoState: (next: PlayerStateVideoStateEnum) =>
+        actionsReference.current.handleSetVideoState(next),
     };
 
     usePlayerStore.getState().registerActions(actionsProxy);
@@ -569,5 +586,6 @@ export const useSoundRequestPlayer = () => {
 
     // Обработчики управления отображением (стабильные через useCallback)
     handleToggleVideoState,
+    handleSetVideoState,
   };
 };

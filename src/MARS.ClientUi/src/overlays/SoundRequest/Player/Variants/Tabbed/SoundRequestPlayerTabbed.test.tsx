@@ -3,8 +3,10 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { renderWithProviders } from "@/tests/renderWithProviders";
 
+import { usePlayerStore } from "../../stores/usePlayerStore";
 import {
   queueFixture,
   seedEmptyPlayerStore,
@@ -51,6 +53,24 @@ describe("SoundRequestPlayerTabbed", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Настройки пульта" })
     ).toBeInTheDocument();
+  });
+
+  it("выбирает режим показа напрямую из настроек", () => {
+    renderWithProviders(<SoundRequestPlayerTabbed />);
+
+    fireEvent.click(screen.getByRole("tab", { name: /Настройки/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Только аудио" }));
+
+    expect(
+      screen.getByRole("button", { name: "Только аудио" })
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Видео" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(usePlayerStore.getState().playerState?.videoState).toBe(
+      PlayerStateVideoStateEnum.AudioOnly
+    );
   });
 
   it("переключает воспроизведение через actions стора", () => {
