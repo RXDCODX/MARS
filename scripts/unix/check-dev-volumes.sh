@@ -3,10 +3,10 @@
 # Проверяет, что в docker-compose.dev.yml у каждого dev-сервиса есть obj/bin
 # volume mounts для всех проектов в замыкании ProjectReference.
 #
-# Dev-контейнер монтирует ./:/src и собирает исходники через dotnet watch/build.
+# Dev-контейнер монтирует ./:/src и собирает исходники через dotnet run/build.
 # Если у какого-то проекта нет отдельного named volume для obj/bin, контейнеры
 # перезаписывают артефакты друг друга — и это не безобидно: GenerateDepsFile,
-# AssemblyAttributes, locked dll и polling watcher ломаются на общих файлах.
+# AssemblyAttributes и locked dll ломаются на общих файлах.
 #
 # Использование:
 #   ./scripts/unix/check-dev-volumes.sh

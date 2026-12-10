@@ -11,7 +11,7 @@ namespace MARS.Gateway.Tests;
 /// финального stage в него не попадает: у образа нет ни ENTRYPOINT, ни CMD, и
 /// compose выполняет <c>command</c> как есть. Из этого следует и требование к
 /// <c>dotnet</c> в начале команды, и требование собственных <c>obj</c>/<c>bin</c>:
-/// без томов шестнадцать <c>dotnet watch</c> собирают общий <c>MARS.Shared</c>
+/// без томов тринадцать <c>dotnet run</c> собирают общий <c>MARS.Shared</c>
 /// в одни и те же файлы и блокируют их друг другу.
 /// </remarks>
 public partial class DevComposeTests
@@ -60,6 +60,57 @@ public partial class DevComposeTests
                         + command
             );
         }
+    }
+
+    /// <summary>
+    /// Dev-сервисы не наблюдают за файлами: команда собирает и запускает приложение.
+    /// </summary>
+    /// <remarks>
+    /// <c>dotnet watch</c> в контейнере постоянно пересобирает bind-mounted
+    /// исходники, шумит в логах и падает на общих артефактах. Стенд должен
+    /// стартовать через <c>dotnet run</c>; изменения применяются перезапуском
+    /// контейнера.
+    /// </remarks>
+    [Fact]
+    public void DevКомандыНеЗапускаютDotnetWatch()
+    {
+        var offenders = AppServices()
+            .Where(entry => UsesDotnetWatch(Commands(entry.Block)))
+            .Select(entry => entry.Name)
+            .ToList();
+
+        Assert.True(
+            offenders.Count == 0,
+            "Dev-сервисы не должны использовать dotnet watch: " + string.Join(", ", offenders)
+        );
+    }
+
+    /// <summary>
+    /// Команды <c>dotnet run</c> не читают launchSettings.json хоста.
+    /// </summary>
+    /// <remarks>
+    /// Без <c>--no-launch-profile</c> <c>dotnet run</c> берёт
+    /// <c>applicationUrl</c> и <c>environmentVariables</c> из
+    /// <c>Properties/launchSettings.json</c> bind-mount'а и перекрывает
+    /// environment из Compose. Анонимные тома <c>Properties</c> удалены вместе
+    /// с <c>dotnet watch</c>, поэтому защита держится только на этом флаге.
+    /// </remarks>
+    [Fact]
+    public void DevКомандыЗапускаютDotnetRunБезLaunchProfile()
+    {
+        var offenders = AppServices()
+            .Where(entry => UsesDotnetRun(Commands(entry.Block)))
+            .Where(entry =>
+                !Commands(entry.Block).Contains("--no-launch-profile", StringComparison.Ordinal)
+            )
+            .Select(entry => entry.Name)
+            .ToList();
+
+        Assert.True(
+            offenders.Count == 0,
+            "dotnet run без --no-launch-profile читает launchSettings.json хоста: "
+                + string.Join(", ", offenders)
+        );
     }
 
     /// <summary>
@@ -180,7 +231,7 @@ public partial class DevComposeTests
     /// Инфраструктура и Shikimori выходят на хост только в dev-стенде, поэтому
     /// их публикации живут в этом файле, а не в <c>docker-compose.yml</c>. Блок с
     /// командой или томом в этом списке означал бы, что сервис не просто
-    /// опубликовал порт, а поменял поведение — и <c>dotnet watch</c> у postgres
+    /// опубликовал порт, а поменял поведение — и <c>dotnet run</c> у postgres
     /// этому первый признак. Исключение — Prometheus, которому нужен каталог
     /// целей хост-запуска: см. <see cref="DevSpecificBlocks" />.
     /// </remarks>
@@ -224,12 +275,12 @@ public partial class DevComposeTests
     }
 
     /// <summary>
-    /// Сервисы, которые dev-оверрайд собирает и запускает с hot-reload.
+    /// Сервисы, которые dev-оверрайд собирает и запускает в контейнерах.
     /// </summary>
     /// <remarks>
     /// Признак — якорь <c>*dev-defaults</c>: он задаёт команду и цель сборки
     /// <c>dev</c>. Блоки-публикации (инфраструктура и Shikimori) добавляют только
-    /// <c>ports</c>; требовать от них <c>dotnet watch</c> и своих <c>obj</c>/<c>bin</c>
+    /// <c>ports</c>; требовать от них <c>dotnet run</c> и своих <c>obj</c>/<c>bin</c>
     /// значило бы требовать этого от postgres.
     /// </remarks>
     private static List<(string Name, string Block)> AppServices() =>
@@ -293,6 +344,16 @@ public partial class DevComposeTests
 
         return services;
     }
+
+    /// <summary>Команда запускает <c>dotnet watch</c> в flow- или <c>sh -c</c>-форме.</summary>
+    private static bool UsesDotnetWatch(string command) =>
+        command.Contains("dotnet watch", StringComparison.Ordinal)
+        || command.Contains("\"watch\"", StringComparison.Ordinal);
+
+    /// <summary>Команда запускает приложение через <c>dotnet run</c>.</summary>
+    private static bool UsesDotnetRun(string command) =>
+        command.Contains("dotnet run", StringComparison.Ordinal)
+        || command.Contains("\"dotnet\", \"run\"", StringComparison.Ordinal);
 
     /// <summary>Значение ключа <c>command</c> блока сервиса.</summary>
     private static string Commands(string block)

@@ -10,7 +10,8 @@ namespace MARS.Platform.Infrastructure.Development;
 /// строки не должны разойтись — сверку ведёт <c>ScriptsParityTests</c>.
 ///
 /// Оба файла на диске нужны: база — источник истины о сервисах, а dev-entrypoint
-/// подключает её через <c>include</c> и добавляет hot-reload и хостовые порты
+/// подключает её через <c>include</c> и добавляет сборку и запуск сервисов в
+/// контейнерах (<c>dotnet run</c>) и хостовые порты
 /// (<c>6017</c>, <c>6021</c>), то есть ровно те адреса, которые пробует профиль
 /// MARS.Local. Один базовый файл поднял бы стенд без портов снаружи, и сервис на
 /// хосте его бы не увидел.
@@ -28,7 +29,7 @@ public static class DevInfrastructureCompose
     /// </remarks>
     public const string ComposeFile = "docker-compose.yml";
 
-    /// <summary>Dev-entrypoint: публикация хостовых портов, hot-reload и include базы.</summary>
+    /// <summary>Dev-entrypoint: публикация хостовых портов, сборка и запуск сервисов, include базы.</summary>
     public const string DevComposeFile = "docker-compose.dev.yml";
 
     /// <summary>Файл окружения dev-стенда. Не создаётся и не правится кодом: там секреты владельца.</summary>

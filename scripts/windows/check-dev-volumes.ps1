@@ -4,13 +4,13 @@
     volume mounts для всех проектов в замыкании ProjectReference.
 
 .DESCRIPTION
-    Dev-контейнер монтирует ./:/src и собирает исходники через dotnet watch/build.
+    Dev-контейнер монтирует ./:/src и собирает исходники через dotnet run/build.
     Если у какого-то проекта нет отдельного named volume для obj/bin, контейнеры
     перезаписывают артефакты друг друга — и это не безобидно: GenerateDepsFile,
-    AssemblyAttributes, locked dll и polling watcher ломаются на общих файлах.
+    AssemblyAttributes и locked dll ломаются на общих файлах.
 
     Скрипт читает docker-compose.dev.yml, находит сервисы с ./:/src и
-    dotnet watch/build, вычисляет замыкание .csproj по ProjectReference и
+    dotnet run/build, вычисляет замыкание .csproj по ProjectReference и
     проверяет наличие obj/bin volume mount у каждого проекта.
 
 .PARAMETER Compose
