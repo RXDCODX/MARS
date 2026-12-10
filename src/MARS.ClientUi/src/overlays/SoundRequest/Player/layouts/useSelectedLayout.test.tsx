@@ -4,6 +4,11 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  installRootStateTransport,
+  type RootStateTransport,
+} from "@/tests/root-state-transport";
+
+import {
   LAYOUT_QUERY_KEY,
   LAYOUT_STORAGE_KEY,
   useSelectedLayout,
@@ -15,8 +20,17 @@ const resetLocation = () => {
 };
 
 describe("useSelectedLayout", () => {
-  beforeEach(resetLocation);
-  afterEach(resetLocation);
+  let transport: RootStateTransport;
+
+  beforeEach(() => {
+    transport = installRootStateTransport();
+    resetLocation();
+  });
+
+  afterEach(() => {
+    transport.restore();
+    resetLocation();
+  });
 
   it("по умолчанию отдаёт классическую раскладку", () => {
     const { result } = renderHook(() => useSelectedLayout());
