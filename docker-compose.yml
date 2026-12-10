@@ -382,6 +382,12 @@ services:
       Telegram__ProxyUser: "${TELEGRAM_PROXY_USER:-}"
       Telegram__ProxyPassword: "${TELEGRAM_PROXY_PASSWORD:-}"
       Telegram__RandomMemChannelIds__0: "${TELEGRAM_RANDOM_MEM_CHANNEL_IDS:-}"
+      # Секретный донатный чат PyroAlerts. Пустое значение выключает приём:
+      # бот не будет читать чат и публиковать алерты.
+      Telegram__PyroAlertsChatId: "${TELEGRAM_PYRO_ALERTS_CHAT_ID:-}"
+      Telegram__PyroAlertsPerUserPerMinute: "${TELEGRAM_PYRO_ALERTS_PER_USER_PER_MINUTE:-3}"
+      Telegram__PyroAlertsGlobalPerMinute: "${TELEGRAM_PYRO_ALERTS_GLOBAL_PER_MINUTE:-20}"
+      Telegram__PyroAlertsMaxFileMb: "${TELEGRAM_PYRO_ALERTS_MAX_FILE_MB:-20}"
 
   discord:
     <<: *service-defaults

@@ -36,4 +36,24 @@ public sealed class MediaStorageOptions
     public long MaxUploadBytes => (long)MaxUploadSizeMb * 1024 * 1024;
 
     public TimeSpan TrashRetention => TimeSpan.FromDays(TrashRetentionDays);
+
+    /// <summary>
+    /// Сколько живёт файл в memory-хранилище после того, как его забрал
+    /// последний потребитель. Даёт второму оверлею и перезагрузке страницы
+    /// дочитать файл, который иначе удалялся после первого GET.
+    /// </summary>
+    public int MemoryFileTtlSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// Жёсткий предел жизни файла в памяти. Удаляет файлы, которые никто так и
+    /// не запросил: например, алерт пришёл при выключенном стриме.
+    /// </summary>
+    public int MemoryFileMaxAgeMinutes { get; set; } = 10;
+
+    /// <summary>Как часто фоновая очистка проверяет memory-хранилище.</summary>
+    public int MemoryCleanupIntervalSeconds { get; set; } = 5;
+
+    public TimeSpan MemoryFileTtl => TimeSpan.FromSeconds(Math.Max(1, MemoryFileTtlSeconds));
+
+    public TimeSpan MemoryFileMaxAge => TimeSpan.FromMinutes(Math.Max(1, MemoryFileMaxAgeMinutes));
 }

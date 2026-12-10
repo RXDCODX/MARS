@@ -84,7 +84,7 @@ RUN dotnet build "MARS.Commands.Host/MARS.Commands.Host.csproj" -c Release -o /a
 FROM build AS publish
 RUN dotnet publish "MARS.Commands.Host/MARS.Commands.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# Dev-образ на SDK 11: нужен dotnet watch (фикс dotnet/sdk#54309) и curl для healthcheck; prod-стейджи тоже на .NET 11.
+# Dev-образ на SDK 11: нужен SDK для сборки bind-mounted исходников и curl для healthcheck; prod-стейджи тоже на .NET 11.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
 WORKDIR /src
 

@@ -75,9 +75,11 @@ public class Program
         builder.Services.AddMarsGrpcClient();
         builder.AddMarsWolverine("MARS.MediaStorage", typeof(Program).Assembly);
         builder.Services.AddMarsSignalR();
-        // Razor Pages используют встроенный .NET Hot Reload через dotnet watch
-        // в dev Compose и IDE. Не подключать AddRazorRuntimeCompilation:
-        // в .NET 10 этот механизм obsolete и отключает Hot Reload.
+        // Razor Pages компилируются Razor SDK. В dev Compose нет наблюдения за
+        // файлами: изменения .cshtml применяются после пересоздания контейнера,
+        // в IDE Hot Reload остаётся доступен. Не подключать
+        // AddRazorRuntimeCompilation: в .NET 10 этот механизм obsolete и
+        // отключает Hot Reload.
         builder.Services.AddRazorPages().AddApplicationPart(typeof(IndexModel).Assembly);
         builder.Services.AddMemoryCache();
 
@@ -230,6 +232,7 @@ public class Program
         );
         builder.Services.AddHostedService<SoftDeletePurgeWorker>();
         builder.Services.AddHostedService<MediaStorageFileWatcher>();
+        builder.Services.AddHostedService<MemoryFileSweeper>();
 
         // Лимиты приёма файлов. Дефолт Kestrel — 30 МБ на запрос, чего не
         // хватает: в хранилище лежат файлы по 63 МБ, и загрузка такого файла
@@ -243,18 +246,6 @@ public class Program
         builder.Services.Configure<FormOptions>(options =>
             options.MultipartBodyLengthLimit = requestLimit
         );
-
-        // PyroAlerts services.
-        //
-        // Регистраций здесь нет намеренно. PyroAlertsHelper и PyroAlertsHandler
-        // нигде не потребляются: рабочий близнец этого конвейера живёт в
-
-        // IAlertNotifier не имеет ни одной реализации во всём репозитории.
-        // Пока он был зарегистрирован, контейнер в Development падал на
-        // «Unable to resolve service for type IAlertNotifier», а в Production
-        // упал бы в первый же вызов — если бы он вообще случился. Разрыв
-        // оставлен намеренно: удалить тройку или довести её до gRPC-пути —
-        // решение владельца, и оно уже не про то, чтобы стенд поднимался.
 
         // RandomMeme service. Сервис и подготовка stateless: контекст создаёт
         // IDbContextFactory (синглтон) на каждый вызов, состояния нет. Оба

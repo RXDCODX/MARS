@@ -84,12 +84,13 @@ metadata continue to use their own 20-second cache.
 
 ## Development and containers
 
-The Host uses the supported .NET Hot Reload workflow through `dotnet watch`.
-Razor files in the presentation project are compiled by the Razor SDK; the CSS
-is a Razor Class Library static web asset. Do not add
+Dev containers build and start the Host with `dotnet run --no-launch-profile`;
+there is no file watching, so Razor, CSS and JS changes are applied after the
+container is recreated. Razor files in the presentation project are compiled by
+the Razor SDK; the CSS is a Razor Class Library static web asset. Do not add
 `Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation` or call
 `AddRazorRuntimeCompilation`: runtime compilation is obsolete in .NET 10 and
-disables the supported Hot Reload workflow.
+disables Hot Reload in the IDE.
 
 The MediaStorage Dockerfile must copy the Presentation project file before
 `dotnet restore`, then copy the service source before `dotnet build` and

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Commands.Catalog;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Application.PyroAlerts;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
@@ -182,6 +183,12 @@ public sealed class TelegramBotSession(
         TL.Message? message = null;
         var isChannelPost = false;
 
+        if (update is TL.UpdateChannelParticipant participantUpdate)
+        {
+            await DispatchMembershipAsync(participantUpdate);
+            return;
+        }
+
         if (update is TL.UpdateNewMessage { message: TL.Message direct })
         {
             message = direct;
@@ -314,6 +321,27 @@ public sealed class TelegramBotSession(
         }
     }
 
+    /// <summary>
+    /// Раздаёт изменение состава канала обработчикам. Ошибка одного не должна
+    /// мешать остальным: у MTProto обновления не переспрашиваются.
+    /// </summary>
+    private async Task DispatchMembershipAsync(TL.UpdateChannelParticipant update)
+    {
+        await using var scope = serviceProvider.CreateAsyncScope();
+
+        foreach (var handler in scope.ServiceProvider.GetServices<ITelegramChatMembershipHandler>())
+        {
+            try
+            {
+                await handler.HandleAsync(update, CancellationToken.None);
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Ошибка обработчика членства Telegram");
+            }
+        }
+    }
+
     private async Task HandleAsync(TL.Message message, bool isChannelPost)
     {
         var normalized = Normalize(message, isChannelPost);
@@ -404,6 +432,13 @@ public sealed class TelegramBotSession(
         TelegramIncomingMessage message
     )
     {
+        // Донатный чат читается ради алертов: пересылать каждое чужое медиа в
+        // личку администраторам нельзя, это превращало бы бота в спам-канал.
+        if (PyroAlertsChatId.Matches(options.Value.PyroAlertsChatId, message.ChatId))
+        {
+            return;
+        }
+
         var admins = options.Value.AdminIds;
 
         if (admins.Length == 0)
@@ -468,11 +503,27 @@ public sealed class TelegramBotSession(
                 message.grouped_id == 0 ? null : message.grouped_id,
                 photo,
                 document
-            );
+            )
+            {
+                SenderUserId = SenderOf(message),
+            };
         }
 
         return result;
     }
+
+    /// <summary>
+    /// Автор сообщения. У анонимного администратора и поста от имени канала
+    /// <c>from_id</c> указывает на чат — человека там нет.
+    /// </summary>
+    private static long? SenderOf(TL.Message message) =>
+        message.from_id switch
+        {
+            PeerUser user => user.ID,
+            PeerChannel => null,
+            PeerChat => null,
+            _ => message.peer_id is PeerUser privatePeer ? privatePeer.ID : null,
+        };
 
     /// <summary>
     /// Адресат в виде, в котором его ждёт протокол.
