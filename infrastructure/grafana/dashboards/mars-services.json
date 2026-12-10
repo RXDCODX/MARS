@@ -17,7 +17,7 @@
         "query": "label_values(process_cpu_seconds_total{job=\"mars-services\"}, instance)",
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": { "selected": true, "text": "All", "value": "$__all" },
         "refresh": 2
       }

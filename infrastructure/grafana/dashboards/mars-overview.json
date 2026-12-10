@@ -21,7 +21,7 @@
         "definition": "label_values(process_start_time_seconds{job=~\"mars-services|mars-local\"}, instance)",
         "query": { "query": "label_values(process_start_time_seconds{job=~\"mars-services|mars-local\"}, instance)", "refId": "instance" },
         "includeAll": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "multi": true,
         "refresh": 2,
         "sort": 1

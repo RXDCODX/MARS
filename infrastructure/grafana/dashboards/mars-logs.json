@@ -17,7 +17,7 @@
         "query": "label_values(container)",
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": { "selected": true, "text": "All", "value": "$__all" },
         "refresh": 2
       },
@@ -29,7 +29,7 @@
         "query": "label_values(activity_category)",
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": { "selected": true, "text": "All", "value": "$__all" },
         "refresh": 2
       },
@@ -41,7 +41,7 @@
         "query": "label_values(activity_action)",
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": { "selected": true, "text": "All", "value": "$__all" },
         "refresh": 2
       },
@@ -53,7 +53,7 @@
         "query": "label_values(activity_outcome)",
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": { "selected": true, "text": "All", "value": "$__all" },
         "refresh": 2
       },
@@ -65,7 +65,7 @@
         "query": "label_values(activity_platform)",
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": { "selected": true, "text": "All", "value": "$__all" },
         "refresh": 2
       }
