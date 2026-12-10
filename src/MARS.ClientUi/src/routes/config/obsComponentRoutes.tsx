@@ -24,11 +24,11 @@ const highliteMessageLoader = () =>
   import("@/overlays/HighliteMessage/HighliteMessage");
 const HighliteMessage = lazy(highliteMessageLoader);
 
-const choosePathLoader = () =>
-  import("@/overlays/SoundRequest/ChoosePath").then(m => ({
-    default: m.ChoosePath,
+const launcherLoader = () =>
+  import("@/overlays/SoundRequest/Launcher/Launcher").then(m => ({
+    default: m.SoundRequestLauncher,
   }));
-const ChoosePath = lazy(choosePathLoader);
+const SoundRequestLauncher = lazy(launcherLoader);
 
 // Тяжелые компоненты - lazy loading
 const creditsLoader = () => import("@/overlays/Credits/Credits");
@@ -110,7 +110,7 @@ registerPrefetchComponents([
   chatVerticalLoader,
   highliteMessageLoader,
   // Тяжелые компоненты
-  // choosePathLoader, - убрано из предзагрузки, чтобы CSS загружался только при рендере компонента
+  // launcherLoader, - убрано из предзагрузки, чтобы CSS загружался только при рендере компонента
   creditsLoader,
   adhdControllerLoader,
   autoMessageBillboardLoader,
@@ -198,7 +198,7 @@ export const obsComponentRoutes: RouteConfig[] = [
     type: "obs",
     element: (
       <Suspense fallback={<OBSLazyLoader />}>
-        <ChoosePath />
+        <SoundRequestLauncher />
       </Suspense>
     ),
   },

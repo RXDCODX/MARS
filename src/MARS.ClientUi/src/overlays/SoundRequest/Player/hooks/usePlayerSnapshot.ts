@@ -10,7 +10,7 @@ import {
 } from "@/shared/api";
 
 import { usePlayerStore } from "../stores/usePlayerStore";
-import { useTrackProgress } from "../Desktop/useTrackProgress";
+import { useTrackProgress } from "../Classic/useTrackProgress";
 import { formatDuration, parseDurationToSeconds } from "../utils";
 
 import { formatClock } from "./clock";

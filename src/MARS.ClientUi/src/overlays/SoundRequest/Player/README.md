@@ -6,7 +6,7 @@
 
 Плеер автоматически определяет разрешение экрана и рендерит соответствующий интерфейс:
 
-- **Десктопная версия** (≥1024px) - полный интерфейс с расширенными возможностями
+- **Классическая раскладка** (≥1024px) - полный интерфейс с расширенными возможностями
 - **Мобильная версия** (≤768px) - компактный интерфейс, оптимизированный для сенсорного управления
 
 ## Структура компонентов
@@ -18,10 +18,10 @@ Player/
 │   ├── LiquidChrome.tsx               # WebGL анимированный фон
 │   ├── LiquidChrome.css
 │   └── index.ts
-├── Desktop/
-│   ├── SoundRequestPlayerDesktop.tsx  # Десктопная версия (только UI)
-│   ├── SoundRequestPlayerDesktop.module.scss
-│   └── SoundRequestPlayerDesktop.stories.tsx
+├── Classic/
+│   ├── SoundRequestPlayerClassic.tsx  # Классическая раскладка (только UI)
+│   ├── SoundRequestPlayerClassic.module.scss
+│   └── SoundRequestPlayerClassic.stories.tsx
 ├── Mobile/
 │   ├── SoundRequestPlayerMobile.tsx   # Мобильная версия (только UI)
 │   ├── SoundRequestPlayerMobile.module.scss
@@ -50,7 +50,7 @@ function MyComponent() {
 ### Использование конкретной версии
 
 ```tsx
-import { SoundRequestPlayerDesktop } from "@/overlays/SoundRequest/Player";
+import { SoundRequestPlayerClassic } from "@/overlays/SoundRequest/Player";
 // или
 import { SoundRequestPlayerMobile } from "@/overlays/SoundRequest/Player";
 ```
@@ -171,7 +171,7 @@ import { SoundRequestPlayerMobile } from "@/overlays/SoundRequest/Player";
 - `getAuthorsString()` - форматирование списка авторов
 - `getRequestedByString()` - форматирование имени пользователя
 
-### Компоненты Desktop/Mobile
+### Компоненты Classic/Mobile
 
 Содержат только UI-логику:
 
@@ -223,7 +223,7 @@ function SoundRequestPage() {
 ### Добавление новых функций
 
 1. Добавьте новый метод в API (`SoundRequest.ts`)
-2. Создайте обработчик в обоих компонентах (Desktop/Mobile)
+2. Создайте обработчик в обоих компонентах (Classic/Mobile)
 3. Добавьте UI элемент в соответствующий компонент
 4. Обновите документацию
 
@@ -238,7 +238,7 @@ yarn storybook
 Доступные истории:
 
 - `SoundRequestPlayer` - адаптивный плеер
-- `SoundRequestPlayerDesktop` - десктопная версия
+- `SoundRequestPlayerClassic` - классическая раскладка
 - `SoundRequestPlayerMobile` - мобильная версия
 
 ## Известные ограничения

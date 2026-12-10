@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from "react";
 
-import { SoundRequestPlayerDesktop } from "../Desktop/SoundRequestPlayerDesktop";
+import { SoundRequestPlayerClassic } from "../Classic/SoundRequestPlayerClassic";
 
 /**
  * Раскладки пульта SoundRequest.
@@ -74,7 +74,7 @@ export const LAYOUT_REGISTRY: Record<
     label: "Классический",
     hint: "Текущий пульт: две колонки и тулбар с заливкой прогресса",
     accent: "#0d6efd",
-    component: SoundRequestPlayerDesktop,
+    component: SoundRequestPlayerClassic,
   },
   rail: {
     id: "rail",

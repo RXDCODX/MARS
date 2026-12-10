@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import styles from "../Desktop/SoundRequestPlayerDesktop.module.scss";
+import styles from "../Classic/SoundRequestPlayerClassic.module.scss";
 
 import { useQueueCommands } from "./useQueueCommands";
 

@@ -19,8 +19,8 @@ import { useCallback, useMemo, useState } from "react";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { assetUrl } from "@/shared/utils/publicAsset";
 
-import { AddTrackModal } from "../../Desktop/PlayerToolbar/AddTrackModal";
-import { useAddTrackModalStore } from "../../Desktop/PlayerToolbar/stores/useAddTrackModalStore";
+import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
+import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,

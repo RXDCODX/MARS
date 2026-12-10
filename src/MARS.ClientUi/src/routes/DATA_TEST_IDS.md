@@ -59,7 +59,7 @@ This file contains the full list of route-level components where `data-test-id` 
 | `/phonk-manager`    | Phonk Manager       | `PhonkLayoutManager`       |
 | `/MikuMonday`       | Miku Monday         | `MikuMonday`               |
 | `/mikumikubeam`     | Miku Miku Beam      | `MikuMikuBeam`             |
-| `/sr/*`             | SR: SoundRequest    | `ChoosePath`               |
+| `/sr/*`             | SR: SoundRequest    | `SoundRequestLauncher`               |
 | `/MichaelJackson`   | Michael Jackson     | `MichaelJackson`           |
 | `/credits`          | Титры (RXDCODX)     | `Credits`                  |
 | `/gaoalert`         | Гао алертс          | `GaoAlertController`       |
