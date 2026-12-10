@@ -1,25 +1,45 @@
 import { CustomMarquee } from "../../components/CustomMarquee";
 
-import { OverlayIdle, OverlayProgress, OverlayVideo } from "../player";
+import {
+  OverlayBackdrop,
+  OverlayIdle,
+  OverlayProgress,
+  OverlayVideo,
+} from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./TickerOverlay.module.scss";
 
 /**
- * Вариант «Ticker»: бегущая строка по верхнему краю и тонкая линия прогресса по
- * нижнему. Видео не перекрывается ничем, кроме двух узких полос — вариант для
- * кадров, где важна каждая деталь картинки.
+ * Вариант «Ticker»: бегущая строка по верхнему краю и толстая линия прогресса
+ * по нижнему.
+ *
+ * В кадре 400×400 строка остаётся читаемой за счёт крупного шрифта, а видео
+ * между двумя полосами не перекрывается статичной плашкой — это самый
+ * «эфирный» вариант из набора.
  */
 export function TickerOverlay() {
   const info = useOverlayInfo();
+
+  if (info.isAudioOnly) {
+    return null;
+  }
 
   if (!info.hasTrack) {
     return <OverlayIdle />;
   }
 
   return (
-    <div className={styles.root} data-testid="sr-overlay-ticker">
-      {info.isVideoMode && <OverlayVideo className={styles.video} />}
+    <div
+      className={styles.root}
+      data-testid="sr-overlay-ticker"
+      data-video-state={info.isVideoMode ? "video" : "no-video"}
+    >
+      {info.isVideoMode ? (
+        <OverlayVideo className={styles.video} />
+      ) : (
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={50} />
+      )}
 
       <div className={styles.ticker}>
         <CustomMarquee speed={70} trailingGapCount={4}>
@@ -43,7 +63,7 @@ export function TickerOverlay() {
 
       <OverlayProgress
         ratio={info.progressRatio}
-        thickness={4}
+        thickness={5}
         className={styles.progress}
       />
     </div>

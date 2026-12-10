@@ -61,7 +61,11 @@ export function OverlayVideo({
   }
 
   return (
-    <div ref={playerContainerRef} className={className}>
+    <div
+      ref={playerContainerRef}
+      className={className}
+      data-testid="overlay-video"
+    >
       {playerElement}
     </div>
   );

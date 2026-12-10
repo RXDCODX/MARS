@@ -21,7 +21,11 @@ export function OverlayBackdrop({
   }
 
   return (
-    <div className={styles.backdrop} aria-hidden="true">
+    <div
+      className={styles.backdrop}
+      data-testid="overlay-backdrop"
+      aria-hidden="true"
+    >
       <img
         src={artworkUrl}
         alt=""

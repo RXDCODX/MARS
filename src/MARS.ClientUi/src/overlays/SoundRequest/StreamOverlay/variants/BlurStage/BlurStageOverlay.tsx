@@ -14,25 +14,30 @@ import styles from "./BlurStageOverlay.module.scss";
  * Вариант «Blur Stage»: видео на весь кадр, подпись снизу лежит на размытой
  * обложке трека.
  *
- * Виджет занимает кадр целиком: видео не сжимается, а размытие живёт под
- * текстом подписи — так кадр не выглядит обрезанным и не оставляет полей.
+ * Подпись получает цвет и фактуру обложки через размытие, поэтому в кадре
+ * 400×400 читается как часть картинки, а не как ещё одна серая плашка.
  */
 export function BlurStageOverlay() {
   const info = useOverlayInfo();
+
+  if (info.isAudioOnly) {
+    return null;
+  }
 
   if (!info.hasTrack) {
     return <OverlayIdle />;
   }
 
   return (
-    <div className={styles.root} data-testid="sr-overlay-blur-stage">
+    <div
+      className={styles.root}
+      data-testid="sr-overlay-blur-stage"
+      data-video-state={info.isVideoMode ? "video" : "no-video"}
+    >
       {info.isVideoMode ? (
         <OverlayVideo className={styles.video} />
       ) : (
-        <div className={styles.audioStub}>
-          <OverlayBackdrop artworkUrl={info.artworkUrl} blur={54} />
-          <Music size={72} aria-hidden="true" />
-        </div>
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={54} />
       )}
 
       <div className={styles.caption}>
@@ -42,7 +47,7 @@ export function BlurStageOverlay() {
           {info.artworkUrl ? (
             <img src={info.artworkUrl} alt="" />
           ) : (
-            <Music size={18} aria-hidden="true" />
+            <Music size={22} aria-hidden="true" />
           )}
         </span>
 
@@ -59,7 +64,7 @@ export function BlurStageOverlay() {
 
         <OverlayProgress
           ratio={info.progressRatio}
-          thickness={4}
+          thickness={5}
           className={styles.progress}
         />
       </div>

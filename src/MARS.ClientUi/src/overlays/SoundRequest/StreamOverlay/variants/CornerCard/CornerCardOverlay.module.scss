@@ -1,69 +1,61 @@
-/* «Corner Card»: карточка с кольцом прогресса в правом нижнем углу. */
+/* «Corner Card»: карточка с кольцом прогресса в правом нижнем углу кадра. */
+@use "../player/card" as card;
+
 .root {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: transparent;
-  container-type: inline-size;
+  @include card.root;
 }
 
 .video {
-  position: absolute;
-  inset: 0;
-
-  > div,
-  video,
-  iframe {
-    width: 100% !important;
-    height: 100% !important;
-  }
-
-  video,
-  iframe {
-    object-fit: contain;
-  }
+  @include card.video-layer;
 }
 
 .card {
+  @include card.plate;
+
   position: absolute;
-  right: 44px;
-  bottom: 44px;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  gap: 16px;
-  width: min(420px, 46vw);
-  padding: 16px;
-  border-radius: 18px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  background: linear-gradient(160deg, rgb(16 20 28 / 88%), rgb(8 10 15 / 92%));
-  backdrop-filter: blur(16px);
-  box-shadow: 0 20px 48px rgb(0 0 0 / 52%);
-  color: #f3f7fb;
-  font-family:
-    "Segoe UI",
-    "Inter",
-    system-ui,
-    -apple-system,
-    "Helvetica Neue",
-    sans-serif;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(10px, 3cqw, 16px);
+  width: min(292px, 78cqw);
+  padding: clamp(10px, 3cqw, 14px);
+  border-radius: clamp(14px, 4.5cqw, 20px) 0 0;
 }
 
 .art {
   position: relative;
-  width: 104px;
-  height: 104px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: rgb(255 255 255 / 8%);
-  color: rgb(255 255 255 / 50%);
   display: grid;
   place-items: center;
+  width: clamp(72px, 22cqw, 88px);
+  height: clamp(72px, 22cqw, 88px);
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 9%);
+  color: rgb(255 255 255 / 55%);
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  /* Виньетка по краю: кольцо прогресса должно читаться и на светлой обложке,
+     где белая дорожка кольца иначе исчезает. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      circle at center,
+      rgb(0 0 0 / 0%) 48%,
+      rgb(0 0 0 / 46%) 68%
+    );
+    pointer-events: none;
   }
 }
 
@@ -78,7 +70,7 @@
 
 .ringTrack {
   fill: none;
-  stroke: rgb(255 255 255 / 28%);
+  stroke: rgb(255 255 255 / 45%);
   stroke-width: 4;
 }
 
@@ -93,117 +85,36 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: clamp(2px, 0.8cqw, 4px);
   min-width: 0;
 }
 
-.label {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgb(226 236 248 / 62%);
-}
-
 .title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.2;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  @include card.title(18px, 5cqw, 22px);
+  @include card.clamp-lines(2);
 }
 
 .meta {
-  font-size: 0.8rem;
-  color: rgb(226 236 248 / 74%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include card.meta;
+  @include card.ellipsis;
 }
 
 .requester {
-  margin-top: 2px;
-  font-size: 0.76rem;
+  @include card.ellipsis;
+
+  font-size: clamp(11px, 2.9cqw, 12px);
+  font-weight: 600;
   color: #7dd3fc;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .time {
-  margin-top: auto;
-  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  font-size: 0.72rem;
-  color: rgb(226 236 248 / 62%);
-  font-variant-numeric: tabular-nums;
+  @include card.time;
+
+  margin-top: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ringFill {
     transition: none;
-  }
-}
-
-@media (width <= 1280px) {
-  .card {
-    right: 24px;
-    bottom: 24px;
-    width: min(360px, 52vw);
-    grid-template-columns: 84px minmax(0, 1fr);
-    padding: 13px;
-  }
-
-  .art {
-    width: 84px;
-    height: 84px;
-  }
-}
-
-/* Компактный кадр OBS: карточка занимает низ виджета целиком. */
-@container (width <= 520px) {
-  .card {
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 10px;
-    padding: 8px 10px 10px;
-    border-radius: 0;
-    border-width: 1px 0 0;
-  }
-
-  .art {
-    width: 56px;
-    height: 56px;
-    border-radius: 8px;
-  }
-
-  .ringTrack,
-  .ringFill {
-    stroke-width: 6;
-  }
-
-  .label {
-    display: none;
-  }
-
-  .title {
-    font-size: 13px;
-    -webkit-line-clamp: 1;
-  }
-
-  .meta {
-    font-size: 10px;
-  }
-
-  .requester {
-    font-size: 9px;
-  }
-
-  .time {
-    font-size: 9px;
   }
 }

@@ -1,43 +1,12 @@
 /* «Blur Stage»: видео на весь кадр, подпись на размытой обложке. */
+@use "../player/card" as card;
+
 .root {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #05070b;
-  font-family:
-    "Segoe UI",
-    "Inter",
-    system-ui,
-    -apple-system,
-    "Helvetica Neue",
-    sans-serif;
-  container-type: inline-size;
+  @include card.root;
 }
 
 .video {
-  position: absolute;
-  inset: 0;
-
-  > div,
-  video,
-  iframe {
-    width: 100% !important;
-    height: 100% !important;
-  }
-
-  video,
-  iframe {
-    object-fit: contain;
-  }
-}
-
-.audioStub {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: rgb(255 255 255 / 45%);
+  @include card.video-layer;
 }
 
 .caption {
@@ -45,33 +14,33 @@
   inset: auto 0 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
-  margin: 0;
-  padding: 14px 26px 18px;
+  gap: clamp(8px, 2.6cqw, 12px);
   overflow: hidden;
+  padding: clamp(10px, 3cqw, 14px);
+  padding-bottom: clamp(14px, 4cqw, 18px);
   border-top: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(5 7 11 / 58%);
   color: #f3f7fb;
 }
 
+/* Затемнение поверх размытой обложки: без него светлая картинка делает
+   белый заголовок нечитаемым. */
+.caption::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, rgb(4 6 10 / 68%), rgb(4 6 10 / 90%));
+  pointer-events: none;
+}
+
 .cover {
+  @include card.cover(clamp(56px, 14cqw, 64px));
+
   position: relative;
   z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 9px;
-  overflow: hidden;
-  background: rgb(255 255 255 / 8%);
-  color: rgb(255 255 255 / 50%);
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
 }
 
 .body {
@@ -79,33 +48,26 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: clamp(3px, 1cqw, 6px);
   min-width: 0;
 }
 
 .title {
-  font-size: clamp(1rem, 1.5vw, 1.3rem);
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include card.title;
+  @include card.ellipsis;
 }
 
 .meta {
-  font-size: 0.8rem;
-  color: rgb(236 244 252 / 82%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include card.meta;
+  @include card.ellipsis;
 }
 
 .time {
+  @include card.time;
+
   position: relative;
   z-index: 1;
-  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  font-size: 0.76rem;
-  color: rgb(236 244 252 / 78%);
-  font-variant-numeric: tabular-nums;
+  align-self: end;
 }
 
 .progress {
@@ -113,45 +75,5 @@
   inset: auto 0 0;
   z-index: 2;
   border-radius: 0;
-  color: #a78bfa;
-}
-
-@media (width <= 1280px) {
-  .caption {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 11px 18px 15px;
-  }
-
-  .cover {
-    width: 44px;
-    height: 44px;
-  }
-}
-
-/* Компактный кадр OBS: подпись ниже, обложка меньше. */
-@container (width <= 520px) {
-  .caption {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    gap: 8px;
-    padding: 6px 10px 10px;
-  }
-
-  .cover {
-    width: 40px;
-    height: 40px;
-    border-radius: 6px;
-  }
-
-  .title {
-    font-size: 13px;
-  }
-
-  .meta {
-    font-size: 10px;
-  }
-
-  .time {
-    font-size: 9px;
-  }
+  color: #818cf8;
 }

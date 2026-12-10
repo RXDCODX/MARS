@@ -1,6 +1,6 @@
 import { Music } from "lucide-react";
 
-import { OverlayIdle, OverlayVideo } from "../player";
+import { OverlayBackdrop, OverlayIdle, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./CornerCardOverlay.module.scss";
@@ -9,27 +9,42 @@ const RING_RADIUS = 26;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /**
- * Вариант «Corner Card»: компактная карточка в правом нижнем углу с обложкой и
- * кольцом прогресса. Видео занимает весь кадр, карточка не мешает субтитрам и
- * чату, которые обычно стоят в других углах.
+ * Вариант «Corner Card»: карточка с обложкой и кольцом прогресса в правом
+ * нижнем углу.
+ *
+ * Кольцо заменяет линейную полосу — композиция держится на крупной обложке, а
+ * не на строке прогресса. Карточка прижата к углу кадра 400×400, чтобы не
+ * появлялось «поля» вокруг виджета.
  */
 export function CornerCardOverlay() {
   const info = useOverlayInfo();
+
+  if (info.isAudioOnly) {
+    return null;
+  }
 
   if (!info.hasTrack) {
     return <OverlayIdle />;
   }
 
   return (
-    <div className={styles.root} data-testid="sr-overlay-corner-card">
-      {info.isVideoMode && <OverlayVideo className={styles.video} />}
+    <div
+      className={styles.root}
+      data-testid="sr-overlay-corner-card"
+      data-video-state={info.isVideoMode ? "video" : "no-video"}
+    >
+      {info.isVideoMode ? (
+        <OverlayVideo className={styles.video} />
+      ) : (
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={48} />
+      )}
 
       <div className={styles.card}>
         <div className={styles.art}>
           {info.artworkUrl ? (
             <img src={info.artworkUrl} alt="" />
           ) : (
-            <Music size={26} aria-hidden="true" />
+            <Music size={34} aria-hidden="true" />
           )}
 
           <svg
@@ -61,7 +76,6 @@ export function CornerCardOverlay() {
         </div>
 
         <div className={styles.body}>
-          <span className={styles.label}>Сейчас играет</span>
           <span className={styles.title}>{info.title}</span>
           <span className={styles.meta}>{info.authors}</span>
           <span className={styles.requester}>заказал {info.requester}</span>

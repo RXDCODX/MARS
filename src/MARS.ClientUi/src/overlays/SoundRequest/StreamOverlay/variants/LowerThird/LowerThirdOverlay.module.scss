@@ -1,162 +1,58 @@
-/* «Lower Third»: титр в левом нижнем углу поверх видео. */
+/* «Lower Third»: титр прижат к нижнему краю карточки-кадра. */
+@use "../player/card" as card;
+
 .root {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: transparent;
-  container-type: inline-size;
+  @include card.root;
 }
 
 .video {
-  position: absolute;
-  inset: 0;
-
-  > div,
-  video,
-  iframe {
-    width: 100% !important;
-    height: 100% !important;
-  }
-
-  video,
-  iframe {
-    object-fit: contain;
-  }
+  @include card.video-layer;
 }
 
 .plate {
+  @include card.plate;
+
   position: absolute;
-  left: 48px;
-  bottom: 48px;
+  right: clamp(8px, 3cqw, 14px);
+  bottom: 0;
+  left: 0;
+  z-index: 1;
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 18px;
-  max-width: min(860px, 72vw);
-  padding: 14px 20px;
-  border-radius: 14px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  background: rgb(9 12 18 / 78%);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 18px 44px rgb(0 0 0 / 45%);
-  color: #f5f8fc;
-  font-family:
-    "Segoe UI",
-    "Inter",
-    system-ui,
-    -apple-system,
-    "Helvetica Neue",
-    sans-serif;
+  gap: clamp(8px, 2.6cqw, 12px);
+  padding: clamp(8px, 2.6cqw, 12px);
+  border-left: clamp(4px, 1.2cqw, 6px) solid #22c55e;
+  border-radius: 0 clamp(12px, 4cqw, 18px) 0 0;
 }
 
 .cover {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 10px;
-  overflow: hidden;
-  background: rgb(255 255 255 / 8%);
-  color: rgb(255 255 255 / 55%);
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+  @include card.cover;
 }
 
 .body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: clamp(3px, 1cqw, 6px);
   min-width: 0;
 }
 
 .title {
-  font-size: clamp(1.1rem, 1.8vw, 1.6rem);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include card.title;
+  @include card.ellipsis;
 }
 
 .meta {
-  font-size: 0.85rem;
-  color: rgb(226 236 248 / 78%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include card.meta;
+  @include card.ellipsis;
 }
 
 .progress {
-  margin-top: 2px;
   color: #22c55e;
 }
 
 .time {
+  @include card.time;
+
   align-self: end;
-  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  font-size: 0.78rem;
-  color: rgb(226 236 248 / 70%);
-  font-variant-numeric: tabular-nums;
-}
-
-@media (width <= 1280px) {
-  .plate {
-    left: 28px;
-    bottom: 28px;
-    grid-template-columns: 56px minmax(0, 1fr) auto;
-    padding: 12px 16px;
-  }
-
-  .cover {
-    width: 56px;
-    height: 56px;
-  }
-}
-
-/* Компактный кадр OBS (до 520 px): плашка становится полосой во всю ширину. */
-@container (width <= 520px) {
-  .plate {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    max-width: none;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: 8px 10px 10px;
-    border-radius: 0;
-    border-width: 1px 0 0;
-    backdrop-filter: blur(10px);
-  }
-
-  .cover {
-    width: 40px;
-    height: 40px;
-    border-radius: 6px;
-  }
-
-  .body {
-    gap: 3px;
-  }
-
-  .title {
-    font-size: 13px;
-  }
-
-  .meta {
-    font-size: 10px;
-  }
-
-  .time {
-    font-size: 9px;
-  }
-
-  .progress {
-    margin-top: 0;
-  }
 }

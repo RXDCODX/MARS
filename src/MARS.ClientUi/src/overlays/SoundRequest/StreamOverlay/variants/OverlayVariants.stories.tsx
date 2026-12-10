@@ -2,10 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { PlayerStoryStage } from "../../Player/Variants/__fixtures__";
 
-import { OVERLAY_STORAGE_KEY } from "./useSelectedOverlay";
-import { StreamOverlayHost } from "./StreamOverlayHost";
-import { OVERLAY_ORDER, OVERLAY_REGISTRY } from "./registry";
 import type { StreamOverlayVariantId } from "./types";
+import { OVERLAY_ORDER, OVERLAY_REGISTRY } from "./registry";
+import { StreamOverlayHost } from "./StreamOverlayHost";
+import { OVERLAY_STORAGE_KEY } from "./useSelectedOverlay";
 import { seedOverlayStore } from "./__fixtures__/seedOverlayStore";
 
 const setStoredVariant = (variant: StreamOverlayVariantId | undefined) => {
@@ -36,7 +36,7 @@ const meta: Meta<typeof StreamOverlayHost> = {
     docs: {
       description: {
         component:
-          "Варианты оформления оверлея для OBS: от титра в углу до панели сбоку. Выбор хранится в localStorage и в ?overlay=, кнопка в кадре гаснет через 2,5 секунды бездействия.",
+          "Варианты оформления оверлея для OBS. Тема выбирается на `/sr` и хранится в RootState и localStorage; в самом кадре кнопок нет.",
       },
     },
   },
@@ -56,20 +56,6 @@ export const SplitPanel: Story = { render: () => renderVariant("split-panel") };
 export const BlurStage: Story = { render: () => renderVariant("blur-stage") };
 export const MinimalChip: Story = {
   render: () => renderVariant("minimal-chip"),
-};
-
-/** Список вариантов открыт: проверяет панель переключателя. */
-export const SwitcherOpen: Story = {
-  render: () => renderVariant("lower-third"),
-  play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector<HTMLButtonElement>(
-      '[data-testid="sr-overlay-switcher"] button'
-    );
-
-    trigger?.click();
-
-    await new Promise(resolve => setTimeout(resolve, 150));
-  },
 };
 
 /** Пустой эфир: подсказки команд вместо плашки. */

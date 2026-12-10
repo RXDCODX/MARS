@@ -125,4 +125,10 @@ export const storybookHandlers = [
   http.get("*/api/TwitchUsers/streamer", () =>
     HttpResponse.json({ success: true, result: STREAMER })
   ),
+  // Темы SoundRequest живут в RootState. В Storybook бэкенда нет: отдаём
+  // «значения нет», чтобы виджет не ждал сеть и не писал ошибки в консоль.
+  http.get("*/api/RootState/:name", () =>
+    HttpResponse.json({ success: false, message: "Значение не задано" })
+  ),
+  http.post("*/api/RootState", () => HttpResponse.json({ success: true })),
 ];

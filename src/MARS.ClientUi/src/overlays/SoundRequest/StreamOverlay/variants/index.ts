@@ -8,7 +8,6 @@ export type {
   StreamOverlayVariantDefinition,
   StreamOverlayVariantId,
 } from "./types";
-export { OverlaySwitcher } from "./OverlaySwitcher";
 export { StreamOverlayHost } from "./StreamOverlayHost";
 export {
   OVERLAY_QUERY_KEY,
