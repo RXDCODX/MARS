@@ -78,6 +78,24 @@ services:
       - dev-gateway-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
       # Properties не исключаем: gateway собирает готовую сборку через
       # dotnet build, launchSettings.json не читается.
+      - dev-gateway-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-gateway-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-gateway-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-gateway-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-gateway-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-gateway-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-gateway-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-gateway-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-gateway-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-gateway-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-gateway-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-gateway-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-gateway-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-gateway-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-gateway-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-gateway-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
+      # Properties не исключаем: gateway не использует dotnet run/watch,
+      # launchSettings.json не читается.
     build:
       context: .
       dockerfile: src/MARS.Gateway/Dockerfile
@@ -133,6 +151,22 @@ services:
       - dev-twitch-core-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
       - dev-twitch-core-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
       - dev-twitch-core-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
+      - dev-twitch-core-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-twitch-core-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-twitch-core-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-twitch-core-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-twitch-core-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-twitch-core-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-twitch-core-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-twitch-core-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-twitch-core-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-twitch-core-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-twitch-core-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-twitch-core-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-twitch-core-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-twitch-core-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-twitch-core-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-twitch-core-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Twitch/Dockerfile
@@ -184,6 +218,24 @@ services:
       - dev-waifu-gacha-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
       - dev-waifu-gacha-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
       - dev-waifu-gacha-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
+      - dev-waifu-gacha-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-waifu-gacha-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-waifu-gacha-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-waifu-gacha-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-waifu-gacha-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-waifu-gacha-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-waifu-gacha-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-waifu-gacha-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-waifu-gacha-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-waifu-gacha-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-waifu-gacha-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-waifu-gacha-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-waifu-gacha-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-waifu-gacha-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Redis/bin
+      - dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Redis/obj
+      - dev-waifu-gacha-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-waifu-gacha-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.WaifuGacha/Dockerfile
@@ -245,6 +297,26 @@ services:
       - dev-telegram-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
       - dev-telegram-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
       - dev-telegram-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
+      - dev-telegram-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-telegram-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-telegram-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-telegram-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-telegram-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-telegram-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-telegram-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-telegram-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-telegram-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-telegram-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-telegram-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-telegram-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-telegram-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
+      - dev-telegram-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
+      - dev-telegram-MARS.Telegram.Models-bin:/src/src/MARS.Telegram/MARS.Telegram.Models/bin
+      - dev-telegram-MARS.Telegram.Models-obj:/src/src/MARS.Telegram/MARS.Telegram.Models/obj
+      - dev-telegram-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-telegram-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-telegram-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-telegram-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Telegram/MARS.Telegram.Host/Dockerfile
@@ -302,6 +374,22 @@ services:
       - dev-discord-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
       - dev-discord-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
       - dev-discord-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
+      - dev-discord-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-discord-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-discord-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-discord-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-discord-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-discord-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-discord-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-discord-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-discord-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-discord-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-discord-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-discord-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-discord-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-discord-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-discord-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-discord-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Discord/Dockerfile
@@ -358,6 +446,22 @@ services:
       - dev-commands-MARS.Commands.Domain-bin:/src/src/MARS.Commands/MARS.Commands.Domain/bin
       - dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
       - dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
+      - dev-commands-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-commands-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-commands-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-commands-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-commands-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-commands-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-commands-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-commands-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-commands-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-commands-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-commands-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-commands-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-commands-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-commands-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-commands-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-commands-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Commands/Dockerfile
@@ -418,6 +522,24 @@ services:
       - dev-sound-request-MARS.Shared.Contracts.SoundRequest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/bin
       - dev-sound-request-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
       - dev-sound-request-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
+      - dev-sound-request-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-sound-request-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-sound-request-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-sound-request-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-sound-request-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-sound-request-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-sound-request-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-sound-request-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-sound-request-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-sound-request-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-sound-request-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-sound-request-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-sound-request-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
+      - dev-sound-request-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
+      - dev-sound-request-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-sound-request-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-sound-request-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-sound-request-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.SoundRequest/Dockerfile
@@ -476,6 +598,32 @@ services:
       - dev-tts-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
       - dev-tts-MARS.Shared.Contracts.TTS-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/obj
       - dev-tts-MARS.Shared.Contracts.TTS-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/bin
+      - dev-tts-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-tts-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-tts-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-tts-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-tts-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-tts-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-tts-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-tts-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-tts-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-tts-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-tts-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-tts-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-tts-MARS.TTS.Api.Grpc-bin:/src/src/MARS.TTS/MARS.TTS.Api.Grpc/bin
+      - dev-tts-MARS.TTS.Api.Grpc-obj:/src/src/MARS.TTS/MARS.TTS.Api.Grpc/obj
+      - dev-tts-MARS.TTS.Api.Hub-bin:/src/src/MARS.TTS/MARS.TTS.Api.Hub/bin
+      - dev-tts-MARS.TTS.Api.Hub-obj:/src/src/MARS.TTS/MARS.TTS.Api.Hub/obj
+      - dev-tts-MARS.TTS.Infrastructure.Onnx-bin:/src/src/MARS.TTS/MARS.TTS.Infrastructure.Onnx/bin
+      - dev-tts-MARS.TTS.Infrastructure.Onnx-obj:/src/src/MARS.TTS/MARS.TTS.Infrastructure.Onnx/obj
+      - dev-tts-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
+      - dev-tts-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
+      - dev-tts-MARS.TTS.Presentation.Player-bin:/src/src/MARS.TTS/MARS.TTS.Presentation.Player/bin
+      - dev-tts-MARS.TTS.Presentation.Player-obj:/src/src/MARS.TTS/MARS.TTS.Presentation.Player/obj
+      - dev-tts-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-tts-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-tts-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-tts-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.TTS/Dockerfile
@@ -529,6 +677,22 @@ services:
       - dev-obs-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
       - dev-obs-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
       - dev-obs-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
+      - dev-obs-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-obs-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-obs-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-obs-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-obs-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-obs-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-obs-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-obs-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-obs-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-obs-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-obs-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-obs-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-obs-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-obs-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-obs-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-obs-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.OBS/Dockerfile
@@ -603,6 +767,26 @@ services:
       - dev-alerts-MARS.Twitch.Application-bin:/src/src/MARS.Twitch/MARS.Twitch.Application/bin
       - dev-alerts-MARS.Alerts.Models.Overlay-obj:/src/src/MARS.Alerts/MARS.Alerts.Models.Overlay/obj
       - dev-alerts-MARS.Alerts.Models.Overlay-bin:/src/src/MARS.Alerts/MARS.Alerts.Models.Overlay/bin
+      - dev-alerts-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-alerts-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-alerts-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-alerts-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-alerts-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-alerts-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-alerts-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-alerts-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-alerts-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-alerts-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-alerts-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-alerts-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-alerts-MARS.SoundRequest.Models-bin:/src/src/MARS.SoundRequest/MARS.SoundRequest.Models/bin
+      - dev-alerts-MARS.SoundRequest.Models-obj:/src/src/MARS.SoundRequest/MARS.SoundRequest.Models/obj
+      - dev-alerts-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
+      - dev-alerts-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
+      - dev-alerts-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-alerts-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-alerts-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-alerts-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Alerts/MARS.Alerts.Api/Dockerfile
@@ -666,6 +850,24 @@ services:
       - dev-scoreboard-MARS.Shared.Contracts.Scoreboard-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/bin
       - dev-scoreboard-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
       - dev-scoreboard-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
+      - dev-scoreboard-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-scoreboard-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-scoreboard-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-scoreboard-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-scoreboard-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-scoreboard-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-scoreboard-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-scoreboard-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-scoreboard-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-scoreboard-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-scoreboard-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-scoreboard-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-scoreboard-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
+      - dev-scoreboard-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
+      - dev-scoreboard-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-scoreboard-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-scoreboard-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-scoreboard-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Scoreboard/Dockerfile
@@ -734,6 +936,25 @@ services:
       # Ключи Data Protection переживают пересоздание dev-контейнера:
       # иначе формы storage-ui ломаются с «The key {…} was not found in the
       # key ring».
+      - dev-media-storage-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-media-storage-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-media-storage-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-media-storage-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-media-storage-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-media-storage-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-media-storage-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-media-storage-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-media-storage-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-media-storage-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-media-storage-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-media-storage-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-media-storage-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-media-storage-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-media-storage-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-media-storage-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
+      # Ключи Data Protection переживают пересоздание dev-контейнера и
+      # перезапуск dotnet watch: иначе формы storage-ui ломаются с
+      # «The key {…} was not found in the key ring».
       - media-storage-dataprotection:/app/dataprotection-keys
     build:
       context: .
@@ -794,6 +1015,22 @@ services:
       - dev-videos365-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
       - dev-videos365-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
       - dev-videos365-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
+      - dev-videos365-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-videos365-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-videos365-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-videos365-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-videos365-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-videos365-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-videos365-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-videos365-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-videos365-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-videos365-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-videos365-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-videos365-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-videos365-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-videos365-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-videos365-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-videos365-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Videos365/Dockerfile
@@ -853,6 +1090,24 @@ services:
       - dev-admin-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
       - dev-admin-MARS.Shared.Contracts.Scoreboard-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/obj
       - dev-admin-MARS.Shared.Contracts.Scoreboard-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/bin
+      - dev-admin-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
+      - dev-admin-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
+      - dev-admin-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
+      - dev-admin-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
+      - dev-admin-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
+      - dev-admin-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
+      - dev-admin-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
+      - dev-admin-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
+      - dev-admin-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
+      - dev-admin-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
+      - dev-admin-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
+      - dev-admin-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
+      - dev-admin-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
+      - dev-admin-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
+      - dev-admin-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
+      - dev-admin-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
+      - dev-admin-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
+      - dev-admin-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Admin/MARS.Admin.Api/Dockerfile
@@ -1505,3 +1760,253 @@ volumes:
   dev-admin-MARS.Shared.Contracts.Alerts-bin:
   dev-admin-MARS.Shared.Contracts.Scoreboard-obj:
   dev-admin-MARS.Shared.Contracts.Scoreboard-bin:
+  dev-admin-MARS.Alerts.Models-bin:
+  dev-admin-MARS.Alerts.Models-obj:
+  dev-admin-MARS.AudioController.Models-bin:
+  dev-admin-MARS.AudioController.Models-obj:
+  dev-admin-MARS.Commands.Models-bin:
+  dev-admin-MARS.Commands.Models-obj:
+  dev-admin-MARS.Discord.Models-bin:
+  dev-admin-MARS.Discord.Models-obj:
+  dev-admin-MARS.MediaStorage.Models-bin:
+  dev-admin-MARS.MediaStorage.Models-obj:
+  dev-admin-MARS.Shikimori.Models-bin:
+  dev-admin-MARS.Shikimori.Models-obj:
+  dev-admin-MARS.TTS.Models-bin:
+  dev-admin-MARS.TTS.Models-obj:
+  dev-admin-MARS.Twitch.Models-bin:
+  dev-admin-MARS.Twitch.Models-obj:
+  dev-admin-MARS.WaifuGacha.Models-bin:
+  dev-admin-MARS.WaifuGacha.Models-obj:
+  dev-alerts-MARS.Alerts.Models-bin:
+  dev-alerts-MARS.Alerts.Models-obj:
+  dev-alerts-MARS.AudioController.Models-bin:
+  dev-alerts-MARS.AudioController.Models-obj:
+  dev-alerts-MARS.Commands.Models-bin:
+  dev-alerts-MARS.Commands.Models-obj:
+  dev-alerts-MARS.Discord.Models-bin:
+  dev-alerts-MARS.Discord.Models-obj:
+  dev-alerts-MARS.MediaStorage.Models-bin:
+  dev-alerts-MARS.MediaStorage.Models-obj:
+  dev-alerts-MARS.Shikimori.Models-bin:
+  dev-alerts-MARS.Shikimori.Models-obj:
+  dev-alerts-MARS.SoundRequest.Models-bin:
+  dev-alerts-MARS.SoundRequest.Models-obj:
+  dev-alerts-MARS.TTS.Models-bin:
+  dev-alerts-MARS.TTS.Models-obj:
+  dev-alerts-MARS.Twitch.Models-bin:
+  dev-alerts-MARS.Twitch.Models-obj:
+  dev-alerts-MARS.WaifuGacha.Models-bin:
+  dev-alerts-MARS.WaifuGacha.Models-obj:
+  dev-commands-MARS.Alerts.Models-bin:
+  dev-commands-MARS.Alerts.Models-obj:
+  dev-commands-MARS.AudioController.Models-bin:
+  dev-commands-MARS.AudioController.Models-obj:
+  dev-commands-MARS.Commands.Models-bin:
+  dev-commands-MARS.Commands.Models-obj:
+  dev-commands-MARS.Discord.Models-bin:
+  dev-commands-MARS.Discord.Models-obj:
+  dev-commands-MARS.MediaStorage.Models-bin:
+  dev-commands-MARS.MediaStorage.Models-obj:
+  dev-commands-MARS.Shikimori.Models-bin:
+  dev-commands-MARS.Shikimori.Models-obj:
+  dev-commands-MARS.Twitch.Models-bin:
+  dev-commands-MARS.Twitch.Models-obj:
+  dev-commands-MARS.WaifuGacha.Models-bin:
+  dev-commands-MARS.WaifuGacha.Models-obj:
+  dev-discord-MARS.Alerts.Models-bin:
+  dev-discord-MARS.Alerts.Models-obj:
+  dev-discord-MARS.AudioController.Models-bin:
+  dev-discord-MARS.AudioController.Models-obj:
+  dev-discord-MARS.Commands.Models-bin:
+  dev-discord-MARS.Commands.Models-obj:
+  dev-discord-MARS.Discord.Models-bin:
+  dev-discord-MARS.Discord.Models-obj:
+  dev-discord-MARS.MediaStorage.Models-bin:
+  dev-discord-MARS.MediaStorage.Models-obj:
+  dev-discord-MARS.Shikimori.Models-bin:
+  dev-discord-MARS.Shikimori.Models-obj:
+  dev-discord-MARS.Twitch.Models-bin:
+  dev-discord-MARS.Twitch.Models-obj:
+  dev-discord-MARS.WaifuGacha.Models-bin:
+  dev-discord-MARS.WaifuGacha.Models-obj:
+  dev-gateway-MARS.Alerts.Models-bin:
+  dev-gateway-MARS.Alerts.Models-obj:
+  dev-gateway-MARS.AudioController.Models-bin:
+  dev-gateway-MARS.AudioController.Models-obj:
+  dev-gateway-MARS.Commands.Models-bin:
+  dev-gateway-MARS.Commands.Models-obj:
+  dev-gateway-MARS.Discord.Models-bin:
+  dev-gateway-MARS.Discord.Models-obj:
+  dev-gateway-MARS.MediaStorage.Models-bin:
+  dev-gateway-MARS.MediaStorage.Models-obj:
+  dev-gateway-MARS.Shikimori.Models-bin:
+  dev-gateway-MARS.Shikimori.Models-obj:
+  dev-gateway-MARS.Twitch.Models-bin:
+  dev-gateway-MARS.Twitch.Models-obj:
+  dev-gateway-MARS.WaifuGacha.Models-bin:
+  dev-gateway-MARS.WaifuGacha.Models-obj:
+  dev-media-storage-MARS.Alerts.Models-bin:
+  dev-media-storage-MARS.Alerts.Models-obj:
+  dev-media-storage-MARS.AudioController.Models-bin:
+  dev-media-storage-MARS.AudioController.Models-obj:
+  dev-media-storage-MARS.Commands.Models-bin:
+  dev-media-storage-MARS.Commands.Models-obj:
+  dev-media-storage-MARS.Discord.Models-bin:
+  dev-media-storage-MARS.Discord.Models-obj:
+  dev-media-storage-MARS.MediaStorage.Models-bin:
+  dev-media-storage-MARS.MediaStorage.Models-obj:
+  dev-media-storage-MARS.Shikimori.Models-bin:
+  dev-media-storage-MARS.Shikimori.Models-obj:
+  dev-media-storage-MARS.Twitch.Models-bin:
+  dev-media-storage-MARS.Twitch.Models-obj:
+  dev-media-storage-MARS.WaifuGacha.Models-bin:
+  dev-media-storage-MARS.WaifuGacha.Models-obj:
+  dev-obs-MARS.Alerts.Models-bin:
+  dev-obs-MARS.Alerts.Models-obj:
+  dev-obs-MARS.AudioController.Models-bin:
+  dev-obs-MARS.AudioController.Models-obj:
+  dev-obs-MARS.Commands.Models-bin:
+  dev-obs-MARS.Commands.Models-obj:
+  dev-obs-MARS.Discord.Models-bin:
+  dev-obs-MARS.Discord.Models-obj:
+  dev-obs-MARS.MediaStorage.Models-bin:
+  dev-obs-MARS.MediaStorage.Models-obj:
+  dev-obs-MARS.Shikimori.Models-bin:
+  dev-obs-MARS.Shikimori.Models-obj:
+  dev-obs-MARS.Twitch.Models-bin:
+  dev-obs-MARS.Twitch.Models-obj:
+  dev-obs-MARS.WaifuGacha.Models-bin:
+  dev-obs-MARS.WaifuGacha.Models-obj:
+  dev-scoreboard-MARS.Alerts.Models-bin:
+  dev-scoreboard-MARS.Alerts.Models-obj:
+  dev-scoreboard-MARS.AudioController.Models-bin:
+  dev-scoreboard-MARS.AudioController.Models-obj:
+  dev-scoreboard-MARS.Commands.Models-bin:
+  dev-scoreboard-MARS.Commands.Models-obj:
+  dev-scoreboard-MARS.Discord.Models-bin:
+  dev-scoreboard-MARS.Discord.Models-obj:
+  dev-scoreboard-MARS.MediaStorage.Models-bin:
+  dev-scoreboard-MARS.MediaStorage.Models-obj:
+  dev-scoreboard-MARS.Shikimori.Models-bin:
+  dev-scoreboard-MARS.Shikimori.Models-obj:
+  dev-scoreboard-MARS.TTS.Models-bin:
+  dev-scoreboard-MARS.TTS.Models-obj:
+  dev-scoreboard-MARS.Twitch.Models-bin:
+  dev-scoreboard-MARS.Twitch.Models-obj:
+  dev-scoreboard-MARS.WaifuGacha.Models-bin:
+  dev-scoreboard-MARS.WaifuGacha.Models-obj:
+  dev-sound-request-MARS.Alerts.Models-bin:
+  dev-sound-request-MARS.Alerts.Models-obj:
+  dev-sound-request-MARS.AudioController.Models-bin:
+  dev-sound-request-MARS.AudioController.Models-obj:
+  dev-sound-request-MARS.Commands.Models-bin:
+  dev-sound-request-MARS.Commands.Models-obj:
+  dev-sound-request-MARS.Discord.Models-bin:
+  dev-sound-request-MARS.Discord.Models-obj:
+  dev-sound-request-MARS.MediaStorage.Models-bin:
+  dev-sound-request-MARS.MediaStorage.Models-obj:
+  dev-sound-request-MARS.Shikimori.Models-bin:
+  dev-sound-request-MARS.Shikimori.Models-obj:
+  dev-sound-request-MARS.TTS.Models-bin:
+  dev-sound-request-MARS.TTS.Models-obj:
+  dev-sound-request-MARS.Twitch.Models-bin:
+  dev-sound-request-MARS.Twitch.Models-obj:
+  dev-sound-request-MARS.WaifuGacha.Models-bin:
+  dev-sound-request-MARS.WaifuGacha.Models-obj:
+  dev-telegram-MARS.Alerts.Models-bin:
+  dev-telegram-MARS.Alerts.Models-obj:
+  dev-telegram-MARS.AudioController.Models-bin:
+  dev-telegram-MARS.AudioController.Models-obj:
+  dev-telegram-MARS.Commands.Models-bin:
+  dev-telegram-MARS.Commands.Models-obj:
+  dev-telegram-MARS.Discord.Models-bin:
+  dev-telegram-MARS.Discord.Models-obj:
+  dev-telegram-MARS.MediaStorage.Models-bin:
+  dev-telegram-MARS.MediaStorage.Models-obj:
+  dev-telegram-MARS.Shikimori.Models-bin:
+  dev-telegram-MARS.Shikimori.Models-obj:
+  dev-telegram-MARS.TTS.Models-bin:
+  dev-telegram-MARS.TTS.Models-obj:
+  dev-telegram-MARS.Telegram.Models-bin:
+  dev-telegram-MARS.Telegram.Models-obj:
+  dev-telegram-MARS.Twitch.Models-bin:
+  dev-telegram-MARS.Twitch.Models-obj:
+  dev-telegram-MARS.WaifuGacha.Models-bin:
+  dev-telegram-MARS.WaifuGacha.Models-obj:
+  dev-tts-MARS.Alerts.Models-bin:
+  dev-tts-MARS.Alerts.Models-obj:
+  dev-tts-MARS.AudioController.Models-bin:
+  dev-tts-MARS.AudioController.Models-obj:
+  dev-tts-MARS.Commands.Models-bin:
+  dev-tts-MARS.Commands.Models-obj:
+  dev-tts-MARS.Discord.Models-bin:
+  dev-tts-MARS.Discord.Models-obj:
+  dev-tts-MARS.MediaStorage.Models-bin:
+  dev-tts-MARS.MediaStorage.Models-obj:
+  dev-tts-MARS.Shikimori.Models-bin:
+  dev-tts-MARS.Shikimori.Models-obj:
+  dev-tts-MARS.TTS.Api.Grpc-bin:
+  dev-tts-MARS.TTS.Api.Grpc-obj:
+  dev-tts-MARS.TTS.Api.Hub-bin:
+  dev-tts-MARS.TTS.Api.Hub-obj:
+  dev-tts-MARS.TTS.Infrastructure.Onnx-bin:
+  dev-tts-MARS.TTS.Infrastructure.Onnx-obj:
+  dev-tts-MARS.TTS.Models-bin:
+  dev-tts-MARS.TTS.Models-obj:
+  dev-tts-MARS.TTS.Presentation.Player-bin:
+  dev-tts-MARS.TTS.Presentation.Player-obj:
+  dev-tts-MARS.Twitch.Models-bin:
+  dev-tts-MARS.Twitch.Models-obj:
+  dev-tts-MARS.WaifuGacha.Models-bin:
+  dev-tts-MARS.WaifuGacha.Models-obj:
+  dev-twitch-core-MARS.Alerts.Models-bin:
+  dev-twitch-core-MARS.Alerts.Models-obj:
+  dev-twitch-core-MARS.AudioController.Models-bin:
+  dev-twitch-core-MARS.AudioController.Models-obj:
+  dev-twitch-core-MARS.Commands.Models-bin:
+  dev-twitch-core-MARS.Commands.Models-obj:
+  dev-twitch-core-MARS.Discord.Models-bin:
+  dev-twitch-core-MARS.Discord.Models-obj:
+  dev-twitch-core-MARS.MediaStorage.Models-bin:
+  dev-twitch-core-MARS.MediaStorage.Models-obj:
+  dev-twitch-core-MARS.Shikimori.Models-bin:
+  dev-twitch-core-MARS.Shikimori.Models-obj:
+  dev-twitch-core-MARS.Twitch.Models-bin:
+  dev-twitch-core-MARS.Twitch.Models-obj:
+  dev-twitch-core-MARS.WaifuGacha.Models-bin:
+  dev-twitch-core-MARS.WaifuGacha.Models-obj:
+  dev-videos365-MARS.Alerts.Models-bin:
+  dev-videos365-MARS.Alerts.Models-obj:
+  dev-videos365-MARS.AudioController.Models-bin:
+  dev-videos365-MARS.AudioController.Models-obj:
+  dev-videos365-MARS.Commands.Models-bin:
+  dev-videos365-MARS.Commands.Models-obj:
+  dev-videos365-MARS.Discord.Models-bin:
+  dev-videos365-MARS.Discord.Models-obj:
+  dev-videos365-MARS.MediaStorage.Models-bin:
+  dev-videos365-MARS.MediaStorage.Models-obj:
+  dev-videos365-MARS.Shikimori.Models-bin:
+  dev-videos365-MARS.Shikimori.Models-obj:
+  dev-videos365-MARS.Twitch.Models-bin:
+  dev-videos365-MARS.Twitch.Models-obj:
+  dev-videos365-MARS.WaifuGacha.Models-bin:
+  dev-videos365-MARS.WaifuGacha.Models-obj:
+  dev-waifu-gacha-MARS.Alerts.Models-bin:
+  dev-waifu-gacha-MARS.Alerts.Models-obj:
+  dev-waifu-gacha-MARS.AudioController.Models-bin:
+  dev-waifu-gacha-MARS.AudioController.Models-obj:
+  dev-waifu-gacha-MARS.Commands.Models-bin:
+  dev-waifu-gacha-MARS.Commands.Models-obj:
+  dev-waifu-gacha-MARS.Discord.Models-bin:
+  dev-waifu-gacha-MARS.Discord.Models-obj:
+  dev-waifu-gacha-MARS.MediaStorage.Models-bin:
+  dev-waifu-gacha-MARS.MediaStorage.Models-obj:
+  dev-waifu-gacha-MARS.Shikimori.Models-bin:
+  dev-waifu-gacha-MARS.Shikimori.Models-obj:
+  dev-waifu-gacha-MARS.Twitch.Models-bin:
+  dev-waifu-gacha-MARS.Twitch.Models-obj:
+  dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-bin:
+  dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-obj:
+  dev-waifu-gacha-MARS.WaifuGacha.Models-bin:
+  dev-waifu-gacha-MARS.WaifuGacha.Models-obj:
