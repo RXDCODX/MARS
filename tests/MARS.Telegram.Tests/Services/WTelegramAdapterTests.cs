@@ -35,13 +35,4 @@ public sealed class WTelegramAdapterTests
         Assert.False(adapter.IsAuthorized);
         adapter.Dispose();
     }
-
-    [Fact]
-    public void BotConnectionDisposesUnderlyingClient()
-    {
-        var client = CreateClient();
-        var adapter = new WTelegramBotConnection(client);
-
-        adapter.Dispose();
-    }
 }

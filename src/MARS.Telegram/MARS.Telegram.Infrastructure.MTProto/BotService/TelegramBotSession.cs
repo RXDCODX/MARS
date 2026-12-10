@@ -2,16 +2,19 @@ using System.Diagnostics.CodeAnalysis;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Commands.Catalog;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.PyroAlerts;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using MARS.Telegram.Infrastructure.MTProto.Models;
+using MARS.Telegram.Infrastructure.MTProto.Services;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using MARS.Telegram.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TL;
@@ -30,141 +33,328 @@ namespace MARS.Telegram.Infrastructure.MTProto.BotService;
 /// </para>
 /// <para>
 /// Экземпляр один на сервис: два клиента одного бота расходятся по сессиям, и
-/// обновления приходят каждому. Вход дорогой, поэтому он ленивый — клиент
-/// поднимается первым обращением, а не на старте пустого приложения.
+/// обновления приходят каждому. Подключением владеет общий цикл
+/// <see cref="TelegramConnectionOwner{TClient}"/>: он входит при старте, проверяет
+/// живость и заменяет мёртвый клиент. Раньше вход был ленивым и единственным —
+/// после первого обрыва транспорта бот молчал до перезапуска службы.
 /// </para>
 /// </remarks>
 [ExcludeFromCodeCoverage]
-public sealed class TelegramBotSession(
-    IWTelegramClientFactory factory,
-    IOptions<TelegramConfiguration> options,
-    IServiceProvider serviceProvider,
-    IDbContextFactory<ChatDbContext> dbContextFactory,
-    TelegramPeerResolver peerResolver,
-    TelegramPeerRegistry peerRegistry,
-    ITelegramChatReadStateStore readStateStore,
-    ILogger<TelegramBotSession> logger
-) : ITelegramBotSession, IDisposable
+public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, IDisposable
 {
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private readonly IDbContextFactory<ChatDbContext> _dbContextFactory = dbContextFactory;
-    private readonly TelegramPeerRegistry _peerRegistry = peerRegistry;
-    private readonly ITelegramChatReadStateStore _readStateStore = readStateStore;
-    private TelegramPeerCollector? _peerCollector;
-    private WTelegramClient? _client;
-    private global::WTelegram.UpdateManager? _updateManager;
-    private ITelegramBotConnection? _connection;
-    private IReadOnlyDictionary<long, int> _readState = new Dictionary<long, int>();
+    private const string NotConfiguredMessage =
+        "Бот не настроен: задайте Telegram__BotToken (или TELEGRAM_BOT_TOKEN в файле окружения).";
+
+    /// <summary>
+    /// Признаки того, что повтор входа бессмысленен без действия человека: токен
+    /// неверен, сессия отозвана или бот удалён. Совпадают по смыслу с маркерами
+    /// пользовательского клиента, но у бота свой набор: кода подтверждения у него нет.
+    /// </summary>
+    private static readonly string[] AuthorizationMarkers =
+    [
+        "ACCESS_TOKEN_",
+        "AUTH_KEY_",
+        "SESSION_REVOKED",
+        "SESSION_EXPIRED",
+        "USER_DEACTIVATED",
+    ];
+
+    private readonly IWTelegramClientFactory _factory;
+    private readonly IOptions<TelegramConfiguration> _options;
+    private readonly IOptions<TelegramConnectionOptions> _connectionOptions;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly IDbContextFactory<ChatDbContext> _dbContextFactory;
+    private readonly TelegramPeerResolver _peerResolver;
+    private readonly TelegramPeerRegistry _peerRegistry;
+    private readonly ITelegramChatReadStateStore _readStateStore;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<TelegramBotSession> _logger;
+    private readonly TelegramConnectionOwner<IWTelegramBotClient> _owner;
+    private readonly WTelegramBotConnection _connection;
     private readonly Lock _stateSaveLock = new();
+
+    private TelegramPeerCollector? _peerCollector;
+    private global::WTelegram.UpdateManager? _updateManager;
+    private Dictionary<long, global::WTelegram.UpdateManager.MBoxState>? _updatesState;
+    private IReadOnlyDictionary<long, int> _readState = new Dictionary<long, int>();
     private DateTimeOffset _lastStateSave = DateTimeOffset.MinValue;
+    private long? _botUserId;
+    private string? _botUsername;
+
+    public TelegramBotSession(
+        IWTelegramClientFactory factory,
+        IOptions<TelegramConfiguration> options,
+        IOptions<TelegramConnectionOptions> connectionOptions,
+        IServiceProvider serviceProvider,
+        IDbContextFactory<ChatDbContext> dbContextFactory,
+        TelegramPeerResolver peerResolver,
+        TelegramPeerRegistry peerRegistry,
+        ITelegramChatReadStateStore readStateStore,
+        ILoggerFactory loggerFactory,
+        TimeProvider timeProvider,
+        ILogger<TelegramBotSession> logger
+    )
+    {
+        _factory = factory;
+        _options = options;
+        _connectionOptions = connectionOptions;
+        _serviceProvider = serviceProvider;
+        _dbContextFactory = dbContextFactory;
+        _peerResolver = peerResolver;
+        _peerRegistry = peerRegistry;
+        _readStateStore = readStateStore;
+        _timeProvider = timeProvider;
+        _logger = logger;
+
+        _owner = new TelegramConnectionOwner<IWTelegramBotClient>(
+            loggerFactory.CreateLogger<TelegramConnectionOwner<IWTelegramBotClient>>(),
+            connectionOptions,
+            timeProvider,
+            LoginAsBotAsync,
+            IsAuthorizationError,
+            (client, _) => client.Updates_GetState()
+        );
+
+        _connection = new WTelegramBotConnection(
+            _owner,
+            connectionOptions,
+            loggerFactory.CreateLogger<WTelegramBotConnection>()
+        );
+
+        _owner.StateChanged += OnStateChanged;
+    }
 
     /// <inheritdoc />
-    public TelegramBotSessionSnapshot? Snapshot { get; private set; } = new();
+    public event Action<TelegramConnectionState>? StateChanged;
+
+    /// <inheritdoc />
+    public TelegramConnectionState State => _owner.State;
+
+    /// <inheritdoc />
+    public Exception? LastFailure => _owner.LastFailure;
+
+    /// <inheritdoc />
+    public TelegramBotSessionSnapshot? Snapshot =>
+        new()
+        {
+            IsConnected = _owner.State == TelegramConnectionState.Connected,
+            BotUserId = _botUserId,
+            BotUsername = _botUsername,
+            ErrorMessage = _owner.LastFailure?.Message,
+        };
+
+    /// <summary>Запускает цикл входа в Telegram. Без токена цикл не стартует.</summary>
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(_options.Value.BotToken))
+        {
+            _logger.LogWarning(
+                "Бот не запущен: Telegram__BotToken пуст. Подключение не будет установлено."
+            );
+
+            return Task.CompletedTask;
+        }
+
+        _owner.Start();
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Останавливает цикл, сохраняя состояние потока обновлений.</summary>
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await _owner.StopAsync();
+
+        await SaveUpdatesStateAsync(cancellationToken, force: true);
+    }
 
     /// <inheritdoc />
     public async Task<ITelegramBotConnection> GetAsync(CancellationToken cancellationToken)
     {
-        if (_connection is not null && _client is { User: not null })
-        {
-            return _connection;
-        }
+        EnsureConfigured();
 
-        await _lock.WaitAsync(cancellationToken);
+        await WaitForConnectionAsync(cancellationToken);
+
+        return _connection;
+    }
+
+    /// <inheritdoc />
+    public Task ReconnectAsync(CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+
+        return _owner.ReconnectAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task SynchronizeCommandMenuAsync(CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
 
         try
         {
-            if (_connection is not null && _client is { User: not null })
-            {
-                return _connection;
-            }
+            var client = await WaitForConnectionAsync(cancellationToken);
+            var grpcClient = _serviceProvider.GetRequiredService<IMarsGrpcClient>();
+            var catalog = await grpcClient.CommandsCatalog.GetTelegramCommandsAsync(
+                "0",
+                false,
+                Array.Empty<string>(),
+                string.Empty,
+                cancellationToken
+            );
 
-            var token = options.Value.BotToken;
-
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                var error =
-                    "Бот не настроен: задайте Telegram__BotToken (или TELEGRAM_BOT_TOKEN в файле окружения).";
-                Snapshot = new TelegramBotSessionSnapshot
+            var commands = catalog
+                .Commands.Where(command => !string.IsNullOrWhiteSpace(command.Name))
+                .Take(100)
+                .Select(command => new TL.BotCommand
                 {
-                    IsConnected = false,
-                    ErrorMessage = error,
-                };
-                throw new InvalidOperationException(error);
-            }
+                    command = command.Name.ToLowerInvariant(),
+                    description =
+                        string.IsNullOrWhiteSpace(command.Description) ? command.Name
+                        : command.Description.Length <= 256 ? command.Description
+                        : command.Description[..256],
+                })
+                .ToArray();
 
-            try
-            {
-                // Метки «прочитано» и состояние потока обновлений грузим до входа:
-                // UpdateManager нужно передать состояние при подключении, а
-                // поставщики хешей — до первого обновления.
-                _readState = await _readStateStore.LoadAllAsync(cancellationToken);
-                var updatesState = await LoadUpdatesStateAsync(cancellationToken);
-
-                _client = await factory.LoginAsBotAsync(
-                    token,
-                    cancellationToken,
-                    client =>
-                    {
-                        _peerCollector = new TelegramPeerCollector(_peerRegistry, logger);
-
-                        _updateManager = client.WithUpdateManager(
-                            OnUpdateAsync,
-                            updatesState,
-                            _peerCollector,
-                            reentrant: false
-                        );
-
-                        peerResolver.SetHashProviders(
-                            id => ResolveUserHash(id),
-                            id => ResolveChannelHash(id)
-                        );
-
-                        peerResolver.SetAsyncHashProviders(
-                            id => _peerRegistry.GetAccessHashAsync(id, CancellationToken.None),
-                            nativeId =>
-                            {
-                                var botApiId = -1_000_000_000_000L - nativeId;
-                                return _peerRegistry.GetAccessHashAsync(
-                                    botApiId,
-                                    CancellationToken.None
-                                );
-                            }
-                        );
-                    }
-                );
-
-                _connection = new WTelegramBotConnection(_client);
-
-                var user = _client.User;
-                Snapshot = new TelegramBotSessionSnapshot
-                {
-                    IsConnected = user is not null,
-                    BotUserId = user?.ID,
-                    BotUsername = user?.ActiveUsernames is null
-                        ? null
-                        : string.Join(", ", user.ActiveUsernames),
-                    ErrorMessage = null,
-                };
-
-                logger.LogInformation("Бот авторизован, обновления принимаются");
-
-                return _connection;
-            }
-            catch (Exception e)
-            {
-                Snapshot = new TelegramBotSessionSnapshot
-                {
-                    IsConnected = false,
-                    ErrorMessage = e.Message,
-                };
-                throw;
-            }
+            await client.SetBotCommands(commands);
         }
-        finally
+        catch (Exception ex)
         {
-            _lock.Release();
+            _logger.LogError(ex, "Failed to synchronize Telegram command menu.");
         }
     }
+
+    /// <summary>
+    /// Вход бота. Вызывается циклом подключения на каждую попытку, поэтому
+    /// состояние потока обновлений и метки прочтения читаются заново: после
+    /// переподключения нужно догнать пропущенное с сохранённой точки.
+    /// </summary>
+    private async Task<IWTelegramBotClient> LoginAsBotAsync(CancellationToken cancellationToken)
+    {
+        var token = _options.Value.BotToken;
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new BotNotConfiguredException(NotConfiguredMessage);
+        }
+
+        // Метки «прочитано» и состояние потока обновлений грузим до входа:
+        // UpdateManager нужно передать состояние при подключении, а поставщики
+        // хешей — до первого обновления.
+        _readState = await _readStateStore.LoadAllAsync(cancellationToken);
+        _updatesState = await LoadUpdatesStateAsync(cancellationToken);
+
+        var client = await _factory.LoginAsBotAsync(token, cancellationToken, Configure);
+
+        _botUserId = client.User?.ID;
+        _botUsername = client.User?.ActiveUsernames is null
+            ? null
+            : string.Join(", ", client.User.ActiveUsernames);
+
+        _logger.LogInformation("Бот авторизован, обновления принимаются");
+
+        return new WTelegramBotClient(client);
+    }
+
+    private void Configure(WTelegramClient client)
+    {
+        _peerCollector = new TelegramPeerCollector(_peerRegistry, _logger);
+
+        _updateManager = client.WithUpdateManager(
+            OnUpdateAsync,
+            _updatesState,
+            _peerCollector,
+            reentrant: false
+        );
+
+        _peerResolver.SetHashProviders(ResolveUserHash, ResolveChannelHash);
+
+        _peerResolver.SetAsyncHashProviders(
+            id => _peerRegistry.GetAccessHashAsync(id, CancellationToken.None),
+            nativeId =>
+            {
+                var botApiId = -1_000_000_000_000L - nativeId;
+
+                return _peerRegistry.GetAccessHashAsync(botApiId, CancellationToken.None);
+            }
+        );
+    }
+
+    /// <summary>
+    /// Смена состояния подключения: сохраняет точку догона и оповещает
+    /// подписчиков (метрика, статус). Сеть и файлы здесь не нужны — только строка
+    /// состояния в базе, поэтому ожидание допустимо.
+    /// </summary>
+    private void OnStateChanged(TelegramConnectionState state, IWTelegramBotClient? client)
+    {
+        if (state != TelegramConnectionState.Connected)
+        {
+            try
+            {
+                SaveUpdatesStateAsync(CancellationToken.None, force: true).GetAwaiter().GetResult();
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Не удалось сохранить состояние потока обновлений при разрыве"
+                );
+            }
+        }
+
+        StateChanged?.Invoke(state);
+    }
+
+    /// <summary>
+    /// Ждёт подключения не дольше отведённого времени: без предела обработчик
+    /// входящего сообщения висел бы вечно, а очередь обновлений стояла.
+    /// </summary>
+    private async Task<IWTelegramBotClient> WaitForConnectionAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var seconds = _connectionOptions.Value.CallTimeoutSeconds;
+
+        if (seconds <= 0)
+        {
+            return await _owner.WaitForClientAsync(cancellationToken);
+        }
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(seconds),
+            _timeProvider
+        );
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            timeout.Token
+        );
+
+        try
+        {
+            return await _owner.WaitForClientAsync(linked.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                "Подключение бота к Telegram не установлено за "
+                    + $"{seconds} c (Telegram:Connection:CallTimeoutSeconds)."
+            );
+        }
+    }
+
+    private void EnsureConfigured()
+    {
+        if (string.IsNullOrWhiteSpace(_options.Value.BotToken))
+        {
+            throw new InvalidOperationException(NotConfiguredMessage);
+        }
+    }
+
+    private static bool IsAuthorizationError(Exception exception) =>
+        exception is BotNotConfiguredException
+        || AuthorizationMarkers.Any(marker =>
+            exception.Message.Contains(marker, StringComparison.Ordinal)
+        );
 
     /// <summary>
     /// Обработчик одного обновления от <c>UpdateManager</c>. Менеджер уже
@@ -210,15 +400,15 @@ public sealed class TelegramBotSession(
 
     private async Task HandleInlineQueryAsync(TL.UpdateBotInlineQuery update)
     {
-        if (_client is null || update is null)
+        if (update is null)
         {
             return;
         }
 
         try
         {
-            var grpcClient = serviceProvider.GetRequiredService<IMarsGrpcClient>();
-            var isAdmin = options.Value.AdminIds.Contains(update.user_id);
+            var grpcClient = _serviceProvider.GetRequiredService<IMarsGrpcClient>();
+            var isAdmin = _options.Value.AdminIds.Contains(update.user_id);
             var response = await grpcClient.CommandsCatalog.SearchInlineCommandsAsync(
                 update.user_id.ToString(),
                 isAdmin,
@@ -243,81 +433,37 @@ public sealed class TelegramBotSession(
                 .Cast<TL.InputBotInlineResultBase>()
                 .ToArray();
 
-            await _client.Messages_SetInlineBotResults(
-                update.query_id,
-                results,
-                cache_time: response.CacheTimeSeconds,
-                next_offset: string.Empty,
-                switch_pm: null,
-                switch_webview: null,
-                gallery: false,
-                private_: true
-            );
+            var client = await WaitForConnectionAsync(CancellationToken.None);
+
+            await client.SetInlineResults(update.query_id, results, response.CacheTimeSeconds);
         }
         catch (Exception ex)
         {
-            logger.LogError(
+            _logger.LogError(
                 ex,
                 "Failed to answer Telegram inline query {QueryId}.",
                 update.query_id
             );
-            try
-            {
-                await _client.Messages_SetInlineBotResults(
-                    update.query_id,
-                    Array.Empty<TL.InputBotInlineResultBase>(),
-                    cache_time: 0,
-                    next_offset: string.Empty,
-                    switch_pm: null,
-                    switch_webview: null,
-                    gallery: false,
-                    private_: true
-                );
-            }
-            catch
-            {
-                // Ignore secondary failures while reporting an empty inline result.
-            }
+
+            await TryAnswerEmptyInlineQueryAsync(update.query_id);
         }
     }
 
-    public async Task SynchronizeCommandMenuAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Пустой ответ вместо ошибки: иначе у клиента остаётся крутящийся индикатор.
+    /// Вторая неудача уже не имеет значения — её нечем показать.
+    /// </summary>
+    private async Task TryAnswerEmptyInlineQueryAsync(long queryId)
     {
-        await GetAsync(cancellationToken);
-        if (_client is null)
-        {
-            return;
-        }
-
         try
         {
-            var grpcClient = serviceProvider.GetRequiredService<IMarsGrpcClient>();
-            var catalog = await grpcClient.CommandsCatalog.GetTelegramCommandsAsync(
-                "0",
-                false,
-                Array.Empty<string>(),
-                string.Empty,
-                cancellationToken
-            );
+            var client = await WaitForConnectionAsync(CancellationToken.None);
 
-            var commands = catalog
-                .Commands.Where(command => !string.IsNullOrWhiteSpace(command.Name))
-                .Take(100)
-                .Select(command => new TL.BotCommand
-                {
-                    command = command.Name.ToLowerInvariant(),
-                    description =
-                        string.IsNullOrWhiteSpace(command.Description) ? command.Name
-                        : command.Description.Length <= 256 ? command.Description
-                        : command.Description[..256],
-                })
-                .ToArray();
-
-            await _client.Bots_SetBotCommands(null, string.Empty, commands);
+            await client.SetInlineResults(queryId, [], 0);
         }
-        catch (Exception ex)
+        catch
         {
-            logger.LogError(ex, "Failed to synchronize Telegram command menu.");
+            // Вторичный сбой при пустом ответе игнорируется.
         }
     }
 
@@ -327,7 +473,7 @@ public sealed class TelegramBotSession(
     /// </summary>
     private async Task DispatchMembershipAsync(TL.UpdateChannelParticipant update)
     {
-        await using var scope = serviceProvider.CreateAsyncScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
 
         foreach (var handler in scope.ServiceProvider.GetServices<ITelegramChatMembershipHandler>())
         {
@@ -337,7 +483,7 @@ public sealed class TelegramBotSession(
             }
             catch (Exception e)
             {
-                logger.LogError(e, "Ошибка обработчика членства Telegram");
+                _logger.LogError(e, "Ошибка обработчика членства Telegram");
             }
         }
     }
@@ -362,7 +508,20 @@ public sealed class TelegramBotSession(
             return;
         }
 
-        var connection = await GetAsync(CancellationToken.None);
+        ITelegramBotConnection connection;
+
+        try
+        {
+            connection = await GetAsync(CancellationToken.None);
+        }
+        catch (Exception e)
+        {
+            // Метку не ставим: после восстановления подключения сообщение будет
+            // обработано повторно (at-least-once), а не потеряно.
+            _logger.LogError(e, "Входящее сообщение пропущено: подключение бота недоступно");
+
+            return;
+        }
 
         await ResendToAdminsAsync(connection, normalized);
 
@@ -370,7 +529,7 @@ public sealed class TelegramBotSession(
         // синглтоне: часть из них работает с базой и HTTP, то есть живёт по
         // области. Область создаётся на сообщение — иначе либо сработал бы запрет
         // наScoped-в-синглтон, либо обработчики делили бы одно состояние.
-        await using var scope = serviceProvider.CreateAsyncScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
 
         foreach (var handler in scope.ServiceProvider.GetServices<ITelegramIncomingHandler>())
         {
@@ -382,7 +541,7 @@ public sealed class TelegramBotSession(
             {
                 // Один обработчик не должен ронять доставку остальным: обновления
                 // MTProto не переспрашиваются, сообщение будет потеряно целиком.
-                logger.LogError(e, "Ошибка обработчика входящего сообщения");
+                _logger.LogError(e, "Ошибка обработчика входящего сообщения");
             }
         }
 
@@ -416,7 +575,7 @@ public sealed class TelegramBotSession(
         }
         catch (Exception e)
         {
-            logger.LogError(e, "Не удалось сохранить метку прочитанного сообщения");
+            _logger.LogError(e, "Не удалось сохранить метку прочитанного сообщения");
         }
 
         // Дебаунс-сохранение состояния потока обновлений.
@@ -434,16 +593,16 @@ public sealed class TelegramBotSession(
     {
         // Донатный чат читается ради алертов: пересылать каждое чужое медиа в
         // личку администраторам нельзя, это превращало бы бота в спам-канал.
-        if (PyroAlertsChatId.Matches(options.Value.PyroAlertsChatId, message.ChatId))
+        if (PyroAlertsChatId.Matches(_options.Value.PyroAlertsChatId, message.ChatId))
         {
             return;
         }
 
-        var admins = options.Value.AdminIds;
+        var admins = _options.Value.AdminIds;
 
         if (admins.Length == 0)
         {
-            logger.LogWarning(
+            _logger.LogWarning(
                 "Входящее сообщение не переслано: список администраторов пуст (Telegram__AdminIds__0)"
             );
             return;
@@ -456,14 +615,14 @@ public sealed class TelegramBotSession(
                 // Адресат берётся из сообщения, а не строится по числу: чат,
                 // группа и канал — это разные InputPeer, и по идентификатору их
                 // не различить.
-                var adminPeer = await peerResolver.ResolveAsync(
+                var adminPeer = await _peerResolver.ResolveAsync(
                     adminId,
                     connection,
                     CancellationToken.None
                 );
                 if (adminPeer is null)
                 {
-                    logger.LogError(
+                    _logger.LogError(
                         "Входящее сообщение не переслано администратору {AdminId}: не удалось определить адресат",
                         adminId
                     );
@@ -474,7 +633,7 @@ public sealed class TelegramBotSession(
             }
             catch (Exception e)
             {
-                logger.LogError(e, "Ошибка обработчика входящего сообщения");
+                _logger.LogError(e, "Ошибка обработчика входящего сообщения");
             }
         }
     }
@@ -570,7 +729,7 @@ public sealed class TelegramBotSession(
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Не удалось загрузить состояние потока обновлений Telegram");
+            _logger.LogWarning(e, "Не удалось загрузить состояние потока обновлений Telegram");
             return null;
         }
     }
@@ -627,7 +786,7 @@ public sealed class TelegramBotSession(
             return;
         }
 
-        await SaveUpdatesStateAsync(CancellationToken.None);
+        await SaveUpdatesStateAsync(CancellationToken.None, force: false);
 
         if (_peerCollector is not null)
         {
@@ -637,12 +796,12 @@ public sealed class TelegramBotSession(
             }
             catch (Exception e)
             {
-                logger.LogWarning(e, "Не удалось выгрузить реестр пиров Telegram");
+                _logger.LogWarning(e, "Не удалось выгрузить реестр пиров Telegram");
             }
         }
     }
 
-    private async Task SaveUpdatesStateAsync(CancellationToken cancellationToken)
+    private async Task SaveUpdatesStateAsync(CancellationToken cancellationToken, bool force)
     {
         if (_updateManager is null)
         {
@@ -651,7 +810,7 @@ public sealed class TelegramBotSession(
 
         lock (_stateSaveLock)
         {
-            if (DateTimeOffset.UtcNow - _lastStateSave < TimeSpan.FromSeconds(5))
+            if (!force && DateTimeOffset.UtcNow - _lastStateSave < TimeSpan.FromSeconds(5))
             {
                 return;
             }
@@ -690,7 +849,7 @@ public sealed class TelegramBotSession(
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Не удалось сохранить состояние потока обновлений Telegram");
+            _logger.LogWarning(e, "Не удалось сохранить состояние потока обновлений Telegram");
         }
     }
 
@@ -698,7 +857,7 @@ public sealed class TelegramBotSession(
     {
         try
         {
-            SaveUpdatesStateAsync(CancellationToken.None).GetAwaiter().GetResult();
+            SaveUpdatesStateAsync(CancellationToken.None, force: true).GetAwaiter().GetResult();
         }
         catch
         {
@@ -716,8 +875,6 @@ public sealed class TelegramBotSession(
                 // best effort on shutdown
             }
         }
-
-        _client?.Dispose();
     }
 
     /// <summary>
@@ -740,4 +897,7 @@ public sealed class TelegramBotSession(
 
         return result;
     }
+
+    /// <summary>Токен бота пуст или не задан: повторять вход бессмысленно.</summary>
+    private sealed class BotNotConfiguredException(string message) : Exception(message);
 }

@@ -12,7 +12,7 @@ namespace MARS.Telegram.Tests.Services;
 /// Клиент WTelegram в автономном микросервисе.
 /// </summary>
 /// <remarks>
-/// Вход и повторы принадлежат <c>TelegramClientConnection</c>; здесь проверяется
+/// Вход и повторы принадлежат <c>TelegramConnectionOwner</c>; здесь проверяется
 /// обвязка службы: статус, приём кода, ожидание подключения и передача ошибки
 /// входа вызывающему.
 /// </remarks>

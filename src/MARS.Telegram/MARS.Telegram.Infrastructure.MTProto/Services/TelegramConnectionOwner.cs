@@ -1,14 +1,13 @@
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Models;
-using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Telegram.Infrastructure.MTProto.Services;
 
 /// <summary>
-/// Владеет подключением пользовательского клиента: вход, повторы, проба живости
-/// и единственное событие смены состояния.
+/// Владеет одним подключением к Telegram: вход, повторы, проба живости и
+/// единственное событие смены состояния.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,13 +19,20 @@ namespace MARS.Telegram.Infrastructure.MTProto.Services;
 /// потребителей вовсе.
 /// </para>
 /// <para>
+/// Владелец общий для пользовательского клиента и бота: цикл одинаковый, а
+/// различаются только вход и проба. Проба — делегат, а не ещё один интерфейс:
+/// владельцу нужны лишь <see cref="IDisposable.Dispose"/> и один лёгкий запрос
+/// к Telegram, поэтому клиенты не обязаны реализовывать общий контракт.
+/// </para>
+/// <para>
 /// Ошибки входа делятся на две группы. Сетевые и прокси-ошибки повторяются с
 /// экспоненциальной паузой. Ошибки авторизации (нужен код, сессия отозвана)
 /// повторять бессмысленно: состояние <see cref="TelegramConnectionState.AwaitingAuth"/>
 /// ждёт <see cref="ReconnectAsync"/> или присланный код.
 /// </para>
 /// </remarks>
-public sealed class TelegramClientConnection
+public sealed class TelegramConnectionOwner<TClient>
+    where TClient : class, IDisposable
 {
     private enum WakeResult
     {
@@ -35,11 +41,12 @@ public sealed class TelegramClientConnection
         Cancelled,
     }
 
-    private readonly ILogger<TelegramClientConnection> _logger;
+    private readonly ILogger<TelegramConnectionOwner<TClient>> _logger;
     private readonly TelegramConnectionOptions _options;
     private readonly TimeProvider _timeProvider;
-    private readonly Func<CancellationToken, Task<IWTelegramChannelClient>> _login;
+    private readonly Func<CancellationToken, Task<TClient>> _login;
     private readonly Func<Exception, bool> _isAuthorizationError;
+    private readonly Func<TClient, CancellationToken, Task> _probe;
 
     private readonly object _sync = new();
     private readonly SemaphoreSlim _wake = new(0, 1);
@@ -48,21 +55,23 @@ public sealed class TelegramClientConnection
     private TaskCompletionSource _connected = NewSignal();
     private TaskCompletionSource? _reconnect;
     private Task? _loop;
-    private IWTelegramChannelClient? _client;
+    private TClient? _client;
     private TelegramConnectionState _state = TelegramConnectionState.Disconnected;
     private Exception? _serveFailure;
+    private Exception? _lastFailure;
     private bool _authRequired;
     private int _failures;
     private string? _lastFailureMessage;
     private bool _started;
     private bool _stopped;
 
-    public TelegramClientConnection(
-        ILogger<TelegramClientConnection> logger,
+    public TelegramConnectionOwner(
+        ILogger<TelegramConnectionOwner<TClient>> logger,
         IOptions<TelegramConnectionOptions> options,
         TimeProvider timeProvider,
-        Func<CancellationToken, Task<IWTelegramChannelClient>> login,
-        Func<Exception, bool> isAuthorizationError
+        Func<CancellationToken, Task<TClient>> login,
+        Func<Exception, bool> isAuthorizationError,
+        Func<TClient, CancellationToken, Task> probe
     )
     {
         _logger = logger;
@@ -70,6 +79,7 @@ public sealed class TelegramClientConnection
         _timeProvider = timeProvider;
         _login = login;
         _isAuthorizationError = isAuthorizationError;
+        _probe = probe;
     }
 
     /// <summary>Текущее состояние подключения.</summary>
@@ -85,10 +95,25 @@ public sealed class TelegramClientConnection
     }
 
     /// <summary>
+    /// Последняя ошибка подключения. Нужна статусу: состояние «отключён» без
+    /// причины ничего не объясняет тому, кто смотрит на панель.
+    /// </summary>
+    public Exception? LastFailure
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _lastFailure;
+            }
+        }
+    }
+
+    /// <summary>
     /// Смена состояния. Обработчики синхронные: тяжёлую работу подписчик уводит в
     /// свою задачу, иначе медленный догон истории задержал бы переподключение.
     /// </summary>
-    public event Action<TelegramConnectionState, IWTelegramChannelClient?>? StateChanged;
+    public event Action<TelegramConnectionState, TClient?>? StateChanged;
 
     /// <summary>Запускает цикл подключения. Повторный вызов ничего не делает.</summary>
     public void Start()
@@ -167,7 +192,31 @@ public sealed class TelegramClientConnection
     /// Ждёт, пока клиент войдёт в Telegram, и отдаёт общий экземпляр. Пока
     /// подключения нет, метод не возвращается: потребитель просто не работает.
     /// </summary>
-    public async Task<IWTelegramChannelClient> WaitForClientAsync(
+    public async Task<TClient> WaitForClientAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            Task signal;
+            lock (_sync)
+            {
+                if (_state == TelegramConnectionState.Connected && _client is { } client)
+                {
+                    return client;
+                }
+
+                signal = _connected.Task;
+            }
+
+            await signal.WaitAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Ждёт клиента, который заменил упавший. Нужен повторам отправки: после
+    /// сообщения о сбое нельзя отправлять на том же экземпляре — он и есть мёртвый.
+    /// </summary>
+    public async Task<TClient> WaitForNewClientAsync(
+        TClient failed,
         CancellationToken cancellationToken
     )
     {
@@ -176,7 +225,11 @@ public sealed class TelegramClientConnection
             Task signal;
             lock (_sync)
             {
-                if (_state == TelegramConnectionState.Connected && _client is { } client)
+                if (
+                    _state == TelegramConnectionState.Connected
+                    && _client is { } client
+                    && !ReferenceEquals(client, failed)
+                )
                 {
                     return client;
                 }
@@ -253,7 +306,7 @@ public sealed class TelegramClientConnection
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            IWTelegramChannelClient? client;
+            TClient? client;
             bool authRequired;
             lock (_sync)
             {
@@ -274,7 +327,7 @@ public sealed class TelegramClientConnection
                 }
 
                 var request = TakeReconnect();
-                IWTelegramChannelClient connected;
+                TClient connected;
                 try
                 {
                     connected = await _login(cancellationToken);
@@ -312,6 +365,7 @@ public sealed class TelegramClientConnection
                     _state = TelegramConnectionState.Connected;
                     _failures = 0;
                     _lastFailureMessage = null;
+                    _lastFailure = null;
                 }
 
                 SignalConnected();
@@ -336,7 +390,7 @@ public sealed class TelegramClientConnection
             }
 
             Exception? failure;
-            IWTelegramChannelClient? current;
+            TClient? current;
             lock (_sync)
             {
                 failure = _serveFailure;
@@ -354,7 +408,11 @@ public sealed class TelegramClientConnection
             {
                 try
                 {
-                    await current.Updates_GetState();
+                    await ProbeAsync(current, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
                 }
                 catch (Exception exception)
                 {
@@ -362,6 +420,26 @@ public sealed class TelegramClientConnection
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Проба живости с ограничением по времени. Клиент библиотеки не принимает
+    /// токен, поэтому ограничение — ожидание результата: зависший запрос не
+    /// должен оставлять владельца в уверенности, что транспорт жив.
+    /// </summary>
+    private async Task ProbeAsync(TClient client, CancellationToken cancellationToken)
+    {
+        var seconds = _options.ProbeTimeoutSeconds;
+
+        if (seconds <= 0)
+        {
+            await _probe(client, cancellationToken);
+
+            return;
+        }
+
+        await _probe(client, cancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(seconds), _timeProvider, cancellationToken);
     }
 
     /// <summary>
@@ -399,6 +477,12 @@ public sealed class TelegramClientConnection
     private void HandleLoginFailure(Exception exception, TaskCompletionSource? request)
     {
         var authorization = _isAuthorizationError(exception);
+
+        lock (_sync)
+        {
+            _lastFailure = exception;
+        }
+
         SetState(
             authorization
                 ? TelegramConnectionState.AwaitingAuth
@@ -413,7 +497,7 @@ public sealed class TelegramClientConnection
     private void HandleConnectionFailure(Exception exception)
     {
         var authorization = _isAuthorizationError(exception);
-        IWTelegramChannelClient? client;
+        TClient? client;
         TelegramConnectionState state;
 
         lock (_sync)
@@ -423,6 +507,7 @@ public sealed class TelegramClientConnection
             _serveFailure = null;
             _authRequired = authorization;
             _failures = 0;
+            _lastFailure = exception;
             _state = authorization
                 ? TelegramConnectionState.AwaitingAuth
                 : TelegramConnectionState.Disconnected;
@@ -436,7 +521,7 @@ public sealed class TelegramClientConnection
 
     private void DisposeCurrent(TelegramConnectionState state)
     {
-        IWTelegramChannelClient? client;
+        TClient? client;
 
         lock (_sync)
         {
@@ -451,7 +536,7 @@ public sealed class TelegramClientConnection
         RaiseStateChanged(state, null);
     }
 
-    private void SetState(TelegramConnectionState state, IWTelegramChannelClient? client)
+    private void SetState(TelegramConnectionState state, TClient? client)
     {
         lock (_sync)
         {
@@ -560,7 +645,7 @@ public sealed class TelegramClientConnection
         signal.TrySetResult();
     }
 
-    private void RaiseStateChanged(TelegramConnectionState state, IWTelegramChannelClient? client)
+    private void RaiseStateChanged(TelegramConnectionState state, TClient? client)
     {
         var handlers = StateChanged;
         if (handlers is null)
@@ -571,7 +656,7 @@ public sealed class TelegramClientConnection
         foreach (
             var handler in handlers
                 .GetInvocationList()
-                .Cast<Action<TelegramConnectionState, IWTelegramChannelClient?>>()
+                .Cast<Action<TelegramConnectionState, TClient?>>()
         )
         {
             try
@@ -623,7 +708,7 @@ public sealed class TelegramClientConnection
 
     private void DisposeClient()
     {
-        IWTelegramChannelClient? client;
+        TClient? client;
         lock (_sync)
         {
             client = _client;

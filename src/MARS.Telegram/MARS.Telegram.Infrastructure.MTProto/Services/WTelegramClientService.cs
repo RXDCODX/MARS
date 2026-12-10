@@ -15,7 +15,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.Services;
 /// Клиент WTelegram пользовательского аккаунта и владелец его подключения.
 /// </summary>
 /// <remarks>
-/// Служба держит подключение через <see cref="TelegramClientConnection"/>:
+/// Служба держит подключение через <see cref="TelegramConnectionOwner{TClient}"/>:
 /// входит с повторами, проверяет живость и раздаёт один экземпляр всем
 /// потребителям. Пока Telegram недоступен, <see cref="GetClientAsync"/> ждёт, а
 /// потребители простаивают.
@@ -48,7 +48,7 @@ public class WTelegramClientService
 
     private readonly IWTelegramClientFactory factory;
     private readonly ILogger<WTelegramClientService> logger;
-    private readonly TelegramClientConnection connection;
+    private readonly TelegramConnectionOwner<IWTelegramChannelClient> connection;
 
     private volatile WTelegramClient? _client;
 
@@ -62,12 +62,13 @@ public class WTelegramClientService
     {
         this.factory = factory;
         this.logger = logger;
-        connection = new TelegramClientConnection(
-            loggerFactory.CreateLogger<TelegramClientConnection>(),
+        connection = new TelegramConnectionOwner<IWTelegramChannelClient>(
+            loggerFactory.CreateLogger<TelegramConnectionOwner<IWTelegramChannelClient>>(),
             options,
             timeProvider,
             LoginAsync,
-            IsAuthorizationError
+            IsAuthorizationError,
+            (client, _) => client.Updates_GetState()
         );
         connection.StateChanged += OnConnectionStateChanged;
     }
