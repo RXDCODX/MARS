@@ -124,6 +124,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Матрица считается с того же коммита, с которого работает гейт:
+          # mutation-testing-release исполняет скрипт из checkout по тегу, и
+          # список сервисов, собранный по голове события (main), разъехался бы
+          # с ним. Сервис из main, отсутствующий в теге, уронил бы гейт на
+          # `Unknown mutation target(s)`, а обратный случай молча сузил бы его.
+          ref: ${{ needs.guard.outputs.tag }}
 
       - name: Сформировать матрицу сервисов
         id: matrix
@@ -493,6 +500,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          # Релиз — один коммит: заметки и тег относятся к тому же коммиту, что
+          # проверил гейт и собрал publish, а не к голове события.
+          ref: ${{ needs.guard.outputs.tag }}
           fetch-depth: 0
 
       - name: Скачать digest'ы

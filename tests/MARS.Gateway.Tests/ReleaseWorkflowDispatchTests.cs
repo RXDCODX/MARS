@@ -87,6 +87,48 @@ public class ReleaseWorkflowDispatchTests
     }
 
     /// <summary>
+    /// Список <c>needs</c> джобы: и одной строкой, и отдельными пунктами.
+    /// </summary>
+    /// <remarks>
+    /// <c>needs.guard.outputs.tag</c> доступен только в джобе, которая прямо
+    /// зависит от <c>guard</c>: без записи в <c>needs</c> GitHub подставит пустую
+    /// строку, и checkout уйдёт на голову события вместо коммита тега.
+    /// </remarks>
+    private static IReadOnlyList<string> Needs(string body)
+    {
+        var lines = body.Split('\n');
+        var start = Array.FindIndex(
+            lines,
+            line => line.TrimEnd('\r').StartsWith("    needs:", StringComparison.Ordinal)
+        );
+
+        Assert.True(start >= 0, "У джобы нет поля needs.");
+
+        var inline = lines[start].TrimEnd('\r')["    needs:".Length..].Trim();
+
+        if (inline.Length > 0)
+        {
+            return [inline];
+        }
+
+        var needs = new List<string>();
+
+        for (var i = start + 1; i < lines.Length; i++)
+        {
+            var line = lines[i].TrimEnd('\r');
+
+            if (!line.StartsWith("      - ", StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            needs.Add(line["      - ".Length..].Trim());
+        }
+
+        return needs;
+    }
+
+    /// <summary>
     /// Тег вычисляется один раз в <c>guard</c>: <c>inputs.tag</c>, иначе имя ref.
     /// </summary>
     /// <remarks>
@@ -246,8 +288,64 @@ public class ReleaseWorkflowDispatchTests
     {
         var mutation = JobBlock("mutation-testing-release");
 
-        Assert.Contains("- guard", mutation, StringComparison.Ordinal);
+        Assert.Contains("guard", Needs(mutation));
         Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", mutation, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Матрица мутаций считается с коммита тега, а не с головы события.
+    /// </summary>
+    /// <remarks>
+    /// <c>mutation-testing-release</c> исполняет
+    /// <c>run-mutation-tests.py</c> из checkout по тегу, а матрицу формировала
+    /// джоба с checkout по голове события (<c>main</c> при ручном запуске).
+    /// Сервис или таргет, появившийся в <c>main</c> после тега, валил гейт на
+    /// <c>Unknown mutation target(s)</c>; обратный случай молча сужал гейт.
+    /// </remarks>
+    [Fact]
+    public void MutationМатрицаСчитаетсяСКоммитаТега()
+    {
+        var matrix = JobBlock("mutation-matrix");
+
+        // Без guard в needs выражение needs.guard.outputs.tag было бы пустым,
+        // и checkout молча вернулся бы к голове события.
+        Assert.Contains("guard", Needs(matrix));
+        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", matrix, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>guard</c> сверяет коммит тега с <c>main</c>, а не <c>$GITHUB_SHA</c>.
+    /// </summary>
+    /// <remarks>
+    /// При ручном запуске на <c>main</c> <c>$GITHUB_SHA</c> — голова ветки, и
+    /// проверка предка по ней проходила бы даже для тега из посторонней ветки.
+    /// <c>^{commit}</c> обязателен: без него <c>merge-base</c> получил бы объект
+    /// аннотированного тега, а не его коммит.
+    /// </remarks>
+    [Fact]
+    public void GuardПроверяетЧтоТегВMain()
+    {
+        const string ancestry =
+            "git merge-base --is-ancestor \"refs/tags/$TAG^{commit}\" origin/main";
+
+        Assert.Contains(ancestry, JobBlock("guard"), StringComparison.Ordinal);
+
+        // Ровно одно вхождение на файл: иначе Assert.Contains выше проходил бы
+        // за счёт другой джобы, а в guard проверки могло не быть.
+        var occurrences = ReadWorkflow().Split(ancestry).Length - 1;
+        Assert.Equal(1, occurrences);
+    }
+
+    /// <summary>
+    /// <c>release</c> выкачивает коммит тега: релиз — один коммит от гейта до заметок.
+    /// </summary>
+    [Fact]
+    public void ReleaseЧекаутитКоммитТега()
+    {
+        var release = JobBlock("release");
+
+        Assert.Contains("guard", Needs(release));
+        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", release, StringComparison.Ordinal);
     }
 
     /// <summary>
