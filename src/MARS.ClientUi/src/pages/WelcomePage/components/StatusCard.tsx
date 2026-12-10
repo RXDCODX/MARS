@@ -17,60 +17,41 @@ export interface StatusCardProperties {
  * штатное выключенное состояние бизнес-логики, а не ошибка.
  */
 const StatusCard = memo(
-  ({
-    title,
-    state,
-    icon,
-    tone,
-    description,
-    dataTestId,
-  }: StatusCardProperties) => {
+  ({ title, state, tone, description, dataTestId }: StatusCardProperties) => {
     const { token } = theme.useToken();
 
-    const background =
+    // Статус кодируется маленькой цветной точкой и текстом; заливка карточки
+    // остаётся нейтральной, поэтому семантика не превращает экран в светофор.
+    const toneColor =
       tone === "ok"
         ? token.colorSuccess
         : tone === "warning"
           ? token.colorWarning
           : tone === "error"
             ? token.colorError
-            : token.colorFillQuaternary;
-
-    const border =
-      tone === "ok"
-        ? token.colorSuccessBorder
-        : tone === "warning"
-          ? token.colorWarningBorder
-          : tone === "error"
-            ? token.colorErrorBorder
-            : token.colorBorder;
-
-    const foreground = tone === "neutral" ? token.colorText : "#fff";
+            : token.colorTextTertiary;
 
     return (
       <Card
         className="min-w-[180px] flex-1 basis-[180px]"
-        style={{ backgroundColor: background, borderColor: border }}
         data-testid={dataTestId}
         aria-label={`${title}: ${state}${description ? `. ${description}` : ""}`}
-        title={
-          <span
-            className="flex items-center gap-2 text-xs font-medium tracking-[0.08em] uppercase"
-            style={{ color: foreground }}
-          >
-            <span aria-hidden="true" className="text-base">
-              {icon}
-            </span>
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-[var(--site-text-secondary)]">
             {title}
           </span>
-        }
-      >
-        <strong style={{ color: foreground }}>{state}</strong>
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: toneColor }}
+          />
+        </div>
+        <strong className="mt-2 block text-[16px] font-semibold text-[var(--site-text-primary)]">
+          {state}
+        </strong>
         {description && (
-          <p
-            className="m-0 mt-1 text-xs"
-            style={{ color: foreground, opacity: 0.85 }}
-          >
+          <p className="m-0 mt-1 text-[12px] text-[var(--site-text-secondary)]">
             {description}
           </p>
         )}

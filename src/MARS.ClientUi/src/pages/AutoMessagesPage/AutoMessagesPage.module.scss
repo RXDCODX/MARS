@@ -2,7 +2,7 @@
   max-width: 1200px;
   margin: 0 auto;
   min-height: 100%;
-  padding: 1.5rem;
+  padding: 2rem 1.5rem;
 }
 
 .header {
@@ -10,18 +10,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
 
   h1 {
     margin: 0;
     color: var(--site-text-primary);
-    font-size: 1.5rem;
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 }
 
 .card {
   border: 1px solid var(--site-border-primary);
-  box-shadow: var(--site-shadow-light);
+  background: var(--site-bg-card);
+  box-shadow: none;
 }
 
 .actions {
@@ -53,4 +56,14 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@media (width <= 768px) {
+  .page {
+    padding: 1rem;
+  }
+
+  .header {
+    flex-wrap: wrap;
+  }
 }

@@ -31,15 +31,16 @@ import {
   type SortField,
   useTwitchUsersStore,
 } from "./store/useTwitchUsersStore";
+import styles from "./TwitchUsersPage.module.scss";
 import type { TwitchUserViewModel } from "./TwitchUsersPage.types";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const roleTags = (user: TwitchUserViewModel) => (
   <Space wrap size={[4, 4]}>
-    {user.isBroadcaster && <Tag color="red">Broadcaster</Tag>}
-    {user.isModerator && <Tag color="blue">Mod</Tag>}
-    {user.isVip && <Tag color="purple">VIP</Tag>}
+    {user.isBroadcaster && <Tag>Broadcaster</Tag>}
+    {user.isModerator && <Tag>Mod</Tag>}
+    {user.isVip && <Tag>VIP</Tag>}
     {user.isInBlockList && <Tag color="red">Blocked</Tag>}
     {!user.isBroadcaster &&
       !user.isModerator &&
@@ -113,7 +114,9 @@ const TwitchUsersPage: React.FC = () => {
               size={48}
               icon={user.profileImageUrl ? undefined : <User size={24} />}
               style={{
-                backgroundColor: user.profileImageUrl ? undefined : "#8c8c8c",
+                backgroundColor: user.profileImageUrl
+                  ? undefined
+                  : "var(--site-text-tertiary)",
               }}
               aria-label={`Аватар ${user.displayName}`}
             />
@@ -181,7 +184,7 @@ const TwitchUsersPage: React.FC = () => {
 
   if (errorText) {
     return (
-      <div className="page-container" data-testid="twitch-users-page">
+      <div className={styles.pageContainer} data-testid="twitch-users-page">
         <StateBlock.Error
           title="Ошибка загрузки пользователей"
           subTitle={errorText}
@@ -198,12 +201,10 @@ const TwitchUsersPage: React.FC = () => {
   }
 
   return (
-    <div className="page-container" data-testid="twitch-users-page">
+    <div className={styles.pageContainer} data-testid="twitch-users-page">
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <Title level={3} style={{ margin: 0 }}>
-            Пользователи Twitch
-          </Title>
+        <div className={styles.header}>
+          <h1>Пользователи Twitch</h1>
           <div
             className="flex flex-wrap items-center gap-2"
             role="toolbar"

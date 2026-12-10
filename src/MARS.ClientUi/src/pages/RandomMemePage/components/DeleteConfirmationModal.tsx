@@ -31,12 +31,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProperties> = ({
       open={isOpen}
       onCancel={onCancel}
       centered
-      title={
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <AlertTriangle size={20} style={{ color: "#faad14" }} />
-          Подтверждение удаления
-        </span>
-      }
+      title="Подтверждение удаления"
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
           <Button onClick={onCancel} disabled={isDeleting}>
@@ -46,7 +41,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProperties> = ({
             danger
             onClick={handleConfirm}
             disabled={isDeleting}
-            style={{ display: "flex", alignItems: "center", gap: 8 }}
+            icon={isDeleting ? undefined : <Trash2 size={16} />}
           >
             {isDeleting ? (
               <>
@@ -54,38 +49,30 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProperties> = ({
                 Удаление...
               </>
             ) : (
-              <>
-                <Trash2 size={16} />
-                Удалить {getItemTypeTextAccusative()}
-              </>
+              `Удалить ${getItemTypeTextAccusative()}`
             )}
           </Button>
         </div>
       }
     >
-      <div style={{ textAlign: "center", marginBottom: 32 }}>
-        <Trash2 size={48} style={{ color: "#ff4d4f", marginBottom: 12 }} />
-        <h5 style={{ marginBottom: 12 }}>Вы уверены?</h5>
-        <p style={{ color: "#8c8c8c", marginBottom: 0 }}>
-          Вы собираетесь удалить {getItemTypeText()}{" "}
-          <strong>"{itemName}"</strong>.
-          <br />
-          Это действие нельзя отменить.
-        </p>
-      </div>
+      <p style={{ marginTop: 0 }}>
+        Удалить {getItemTypeText()} <strong>«{itemName}»</strong>? Действие
+        нельзя отменить.
+      </p>
 
       {itemType === "type" && (
-        <div
+        <p
           style={{
-            padding: "8px 12px",
-            background: "#fffbe6",
-            border: "1px solid #ffe58f",
-            borderRadius: 4,
+            display: "flex",
+            gap: 8,
+            margin: 0,
+            color: "var(--site-text-warning)",
+            fontSize: "0.875rem",
           }}
         >
-          <strong>Внимание!</strong> При удалении типа мема будут также удалены
-          все связанные с ним заказы.
-        </div>
+          <AlertTriangle size={16} aria-hidden="true" />
+          Вместе с типом будут удалены все связанные с ним заказы.
+        </p>
       )}
     </Modal>
   );

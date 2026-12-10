@@ -1,4 +1,4 @@
-import { Card, Typography } from "antd";
+import { Card } from "antd";
 import { Link } from "react-router-dom";
 
 export interface WaifuCountCardProperties {
@@ -23,12 +23,12 @@ const WaifuCountCard = ({
     }
     data-testid="card-waifu-count"
   >
-    <Typography.Title level={3} className="m-0">
+    <p className="m-0 text-[28px] leading-none font-semibold tracking-tight text-[var(--site-text-primary)]">
       {loading ? "…" : count}
-    </Typography.Title>
-    <Typography.Text type="secondary" className="text-xs">
+    </p>
+    <p className="m-0 mt-1 text-[12px] text-[var(--site-text-secondary)]">
       {error ? error : "вайфу в каталоге"}
-    </Typography.Text>
+    </p>
   </Card>
 );
 

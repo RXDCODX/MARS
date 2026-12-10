@@ -199,8 +199,6 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
     <section className="form-section-card">
       <div className="section-heading">
         <h2>Файл</h2>
-        <p>Путь, тип и локальность медиа.</p>
-        {helpText ? <p>{helpText}</p> : null}
       </div>
 
       <Flex gap={14} wrap="wrap">
@@ -244,7 +242,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
         />
       </Form.Item>
 
-      <Form.Item label="Загрузить файл" layout="vertical">
+      <Form.Item label="Загрузить файл" layout="vertical" help={helpText}>
         <input
           type="file"
           data-testid="input-file-upload"

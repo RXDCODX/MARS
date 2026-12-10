@@ -216,8 +216,6 @@ const RootStatePage: React.FC = () => {
           <div className={styles.actionsRight}>
             <Button
               size="small"
-              type="primary"
-              ghost
               onClick={() => handleEdit(record)}
               aria-label={`Изменить ${record.name}`}
             >
@@ -226,7 +224,6 @@ const RootStatePage: React.FC = () => {
             <Button
               size="small"
               danger
-              ghost
               disabled={deletingName === record.name}
               onClick={() => void handleDelete(record.name)}
               aria-label={`Удалить ${record.name}`}
@@ -261,7 +258,7 @@ const RootStatePage: React.FC = () => {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <h1 style={{ marginBottom: 0 }}>Управление RootState</h1>
+        <h1>Управление RootState</h1>
         <Button onClick={() => void loadItems()}>Обновить</Button>
       </div>
 
@@ -277,8 +274,14 @@ const RootStatePage: React.FC = () => {
             </h5>
             <form onSubmit={handleSubmit} style={{ marginTop: 16 }}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", marginBottom: 4 }}>Имя</label>
+                <label
+                  htmlFor="rootstate-name"
+                  style={{ display: "block", marginBottom: 4 }}
+                >
+                  Имя
+                </label>
                 <Input
+                  id="rootstate-name"
                   value={form.name}
                   onChange={e =>
                     setForm(state => ({ ...state, name: e.target.value }))
@@ -289,10 +292,14 @@ const RootStatePage: React.FC = () => {
               </div>
 
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", marginBottom: 4 }}>
+                <label
+                  htmlFor="rootstate-value"
+                  style={{ display: "block", marginBottom: 4 }}
+                >
                   Значение
                 </label>
                 <Input.TextArea
+                  id="rootstate-value"
                   rows={3}
                   value={form.value}
                   onChange={e =>
@@ -303,10 +310,14 @@ const RootStatePage: React.FC = () => {
               </div>
 
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", marginBottom: 4 }}>
+                <label
+                  htmlFor="rootstate-description"
+                  style={{ display: "block", marginBottom: 4 }}
+                >
                   Описание
                 </label>
                 <Input
+                  id="rootstate-description"
                   value={form.description}
                   onChange={e =>
                     setForm(state => ({
@@ -320,10 +331,14 @@ const RootStatePage: React.FC = () => {
               </div>
 
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", marginBottom: 4 }}>
+                <label
+                  htmlFor="rootstate-type"
+                  style={{ display: "block", marginBottom: 4 }}
+                >
                   Type Description
                 </label>
                 <Input
+                  id="rootstate-type"
                   value={form.typeDescription}
                   onChange={e =>
                     setForm(state => ({

@@ -116,24 +116,21 @@ export const MediaInfoCreatePage: React.FC = () => {
       className="media-info-page media-info-create-page"
       data-testid="media-info-create-page"
     >
-      <section className="media-info-hero">
-        <div className="hero-copy">
-          <p className="eyebrow">Новая запись</p>
+      <header className="media-info-header">
+        <div className="header-copy">
           <h1>Создание MediaInfo</h1>
-          <p className="hero-description">
-            Полная карточка алерта с reward-привязкой. После сохранения
-            откроется экран редактирования.
+          <p className="header-description">
+            Заполните карточку алерта. После сохранения откроется
+            редактирование.
           </p>
         </div>
 
-        <div className="hero-actions">
+        <div className="header-actions">
           <Link to="/media-info">
-            <Button className="hero-button" data-testid="button-back-to-list">
-              К списку
-            </Button>
+            <Button data-testid="button-back-to-list">К списку</Button>
           </Link>
         </div>
-      </section>
+      </header>
 
       {error && (
         <Alert
@@ -141,7 +138,7 @@ export const MediaInfoCreatePage: React.FC = () => {
           message={`Ошибка: ${error}`}
           closable
           onClose={() => setError(null)}
-          style={{ marginBottom: 18, borderRadius: 18 }}
+          style={{ marginBottom: 16 }}
           data-testid="error-alert"
         />
       )}
@@ -150,7 +147,6 @@ export const MediaInfoCreatePage: React.FC = () => {
         <section className="preview-card card-shell">
           <div className="preview-card-header">
             <div>
-              <p className="eyebrow">Предпросмотр</p>
               <h2>{formData.metaInfo.displayName || "Без названия"}</h2>
               <p className="preview-subtitle">
                 {formData.fileInfo.filePath || "Путь к файлу не указан"}
@@ -160,19 +156,13 @@ export const MediaInfoCreatePage: React.FC = () => {
             <div className="preview-badges">
               <Tag
                 color={
-                  formData.metaInfo.priority === "High"
-                    ? "red"
-                    : formData.metaInfo.priority === "Low"
-                      ? "default"
-                      : "blue"
+                  formData.metaInfo.priority === "High" ? "red" : undefined
                 }
               >
                 {formData.metaInfo.priority}
               </Tag>
-              <Tag color="cyan">{formData.fileInfo.type}</Tag>
-              {formData.metaInfo.isFreezeRequired && (
-                <Tag color="orange">Freeze</Tag>
-              )}
+              <Tag>{formData.fileInfo.type}</Tag>
+              {formData.metaInfo.isFreezeRequired && <Tag>Freeze</Tag>}
             </div>
           </div>
 

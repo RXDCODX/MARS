@@ -1,8 +1,7 @@
-import { Badge, Card } from "antd";
+import { Card } from "antd";
 import { KeyRound } from "lucide-react";
 
 import { DataTable, StateBlock } from "@/components/ui";
-import { useSiteColors } from "@/shared/utils/useSiteColors";
 
 import styles from "../EnvironmentVariablesPage.module.scss";
 import {
@@ -12,7 +11,6 @@ import {
 import { formatDateTime } from "../utils/formatDateTime";
 
 const EnvironmentVariablesTable: React.FC = () => {
-  const colors = useSiteColors();
   const filteredVariables = useEnvironmentVariablesStore(
     selectFilteredVariables
   );
@@ -30,7 +28,7 @@ const EnvironmentVariablesTable: React.FC = () => {
       key: "key",
       render: (key: string) => (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <KeyRound size={16} />
+          <KeyRound size={14} aria-hidden="true" />
           <span>{key}</span>
         </div>
       ),
@@ -69,13 +67,7 @@ const EnvironmentVariablesTable: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Card
-        className={styles.tableCard}
-        style={{
-          backgroundColor: colors.background.card,
-          borderColor: colors.border.primary,
-        }}
-      >
+      <Card className={styles.tableCard}>
         <StateBlock.Loading message="Загрузка переменных..." />
       </Card>
     );
@@ -83,13 +75,7 @@ const EnvironmentVariablesTable: React.FC = () => {
 
   if (filteredVariables.length === 0) {
     return (
-      <Card
-        className={styles.tableCard}
-        style={{
-          backgroundColor: colors.background.card,
-          borderColor: colors.border.primary,
-        }}
-      >
+      <Card className={styles.tableCard}>
         <StateBlock.Empty
           description={
             searchQuery
@@ -102,25 +88,10 @@ const EnvironmentVariablesTable: React.FC = () => {
   }
 
   return (
-    <Card
-      className={styles.tableCard}
-      style={{
-        backgroundColor: colors.background.card,
-        borderColor: colors.border.primary,
-      }}
-    >
-      <div
-        className={styles.tableHeader}
-        style={{
-          backgroundColor: colors.background.secondary,
-          borderColor: colors.border.primary,
-        }}
-      >
+    <Card className={styles.tableCard}>
+      <div className={styles.tableHeader}>
         <h2>Список переменных</h2>
-        <Badge
-          count={filteredVariables.length}
-          style={{ backgroundColor: "#1677ff" }}
-        />
+        <span className={styles.count}>{filteredVariables.length}</span>
       </div>
       <div className={styles.tableWrapper}>
         <DataTable
@@ -144,7 +115,11 @@ const EnvironmentVariablesTable: React.FC = () => {
               cursor: "pointer",
               backgroundColor:
                 selectedKey === record.key
-                  ? "var(--chakra-colors-blue-50, #e6f4ff)"
+                  ? "var(--site-bg-tertiary)"
+                  : undefined,
+              boxShadow:
+                selectedKey === record.key
+                  ? "inset 3px 0 0 var(--site-border-accent)"
                   : undefined,
             },
           })}

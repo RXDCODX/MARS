@@ -1,414 +1,311 @@
-// Стили для выбранной команды
-.selectedCommand {
-  transform: translateX(4px);
-  box-shadow: 0 8px 25px rgb(0 0 0 / 15%);
-  border: 2px solid var(--site-text-accent) !important;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+.page {
+  max-width: 1280px;
+  min-height: 100%;
+  padding: 2rem 1.5rem;
 }
 
-// Стили для карточек команд
-.commandCard {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  height: 100%;
-  border-radius: 12px;
-  overflow: hidden;
-  position: relative;
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
 
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 30px rgb(0 0 0 / 15%);
+  h1 {
+    margin: 0;
+    color: var(--site-text-primary);
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
-  &:active {
-    transform: translateY(-2px);
-  }
-
-  // Эффект свечения при наведении
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      135deg,
-      rgb(255 255 255 / 10%) 0%,
-      transparent 100%
-    );
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    pointer-events: none;
-  }
-
-  &:hover::before {
-    opacity: 1;
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--site-text-secondary);
+    font-size: 0.875rem;
   }
 }
 
-// Стили для сетки команд
-.commandGrid {
-  .commandCard {
-    height: 100%;
-    min-height: 140px;
-
-    .card-body {
-      display: flex;
-      flex-direction: column;
-
-      .commandDescription {
-        flex-grow: 1;
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-    }
-  }
+.alert {
+  margin-bottom: 1rem;
 }
 
-// Стили для полей ввода параметров
-.parameterInput {
-  transition: all 0.3s ease;
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background: var(--site-bg-secondary);
-
-  &:focus {
-    border-color: var(--site-text-accent);
-    box-shadow: 0 0 0 0.2rem rgb(0 123 255 / 15%);
-    transform: translateY(-1px);
-  }
-
-  &:hover {
-    border-color: var(--site-text-accent);
-  }
-}
-
-// Контейнер для результатов
-.resultContainer {
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  border-radius: 12px;
-  border-left: 4px solid var(--site-text-accent);
-  padding: 1.5rem;
-}
-
-// Стили для списка команд
-.commandList {
-  scrollbar-width: thin;
-  scrollbar-color: var(--site-text-secondary) transparent;
-
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-    border-radius: 4px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background-color: var(--site-text-secondary);
-    border-radius: 4px;
-
-    &:hover {
-      background-color: var(--site-text-secondary);
-    }
-  }
-}
-
-// Анимация загрузки
-.loadingSpinner {
-  animation: pulse 2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  50% {
-    opacity: 0.7;
-    transform: scale(1.05);
-  }
-}
-
-// Стили для бейджей
-.badge {
-  font-size: 0.75rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 6px;
-  font-weight: 500;
-  letter-spacing: 0.025em;
-}
-
-// Счетчик платформ
-.platformCount {
-  font-size: 0.7rem;
-  opacity: 0.8;
-  font-weight: 500;
-}
-
-// Описание команды
-.commandDescription {
-  line-height: 1.5;
-  margin-bottom: 0.75rem;
+.mutedText {
+  margin: 0;
   color: var(--site-text-secondary);
+  font-size: 0.875rem;
 }
 
-// Группа параметров
-.parameterGroup {
-  border-left: 3px solid var(--site-text-accent);
-  padding-left: 1.25rem;
-  margin-bottom: 2rem;
-  position: relative;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-
-  &::before {
-    content: "";
-    position: absolute;
-    left: -6px;
-    top: 0;
-    width: 9px;
-    height: 9px;
-    background: var(--site-text-accent);
-    border-radius: 50%;
-  }
+.loadingState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
 }
 
-// Кнопки выполнения
-.executeButton {
-  min-width: 160px;
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.searchIcon {
+  color: var(--site-text-tertiary);
+}
+
+.searchCount {
+  color: var(--site-text-tertiary);
+  font-size: 0.8125rem;
+}
+
+.commandsPanel {
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--site-border-primary);
   border-radius: 8px;
+  background: var(--site-bg-card);
+}
+
+.tabs {
+  margin-bottom: 0.75rem;
+}
+
+.commandList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.commandCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--site-border-primary);
+  border-radius: 8px;
+  background: var(--site-bg-card);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--site-border-secondary);
+  }
+
+  &.grid {
+    height: 100%;
+  }
+}
+
+.selectedCommand {
+  border-color: var(--site-border-accent);
+  background: var(--site-bg-secondary);
+}
+
+.commandBody {
+  min-width: 0;
+}
+
+.commandTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.commandName {
+  color: var(--site-text-primary);
+  font-size: 0.9375rem;
   font-weight: 600;
-  padding: 0.75rem 1.5rem;
-  transition: all 0.3s ease;
-
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgb(0 123 255 / 30%);
-  }
-
-  &:active {
-    transform: translateY(0);
-  }
 }
 
-.cancelButton {
-  min-width: 120px;
-  border-radius: 8px;
-  font-weight: 500;
-  padding: 0.75rem 1.5rem;
-  transition: all 0.3s ease;
-
-  &:hover {
-    transform: translateY(-1px);
-  }
+.adminMark {
+  padding: 0 0.375rem;
+  border: 1px solid var(--site-border-primary);
+  border-radius: 999px;
+  color: var(--site-text-secondary);
+  font-size: 0.75rem;
 }
 
-// Текст результата
-.resultText {
-  font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
-  font-size: 0.9rem;
-  line-height: 1.6;
-  background: var(--site-bg-primary);
-  color: var(--site-bg-tertiary);
-  padding: 1rem;
-  border-radius: 8px;
-  overflow-x: auto;
+.commandDescription {
+  display: -webkit-box;
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  color: var(--site-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
-// Состояние пустого списка
+.commandFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.commandMeta {
+  color: var(--site-text-tertiary);
+  font-size: 0.75rem;
+}
+
 .emptyState {
-  opacity: 0.7;
-  transition: opacity 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+}
 
-  .icon {
-    font-size: 4rem;
-    margin-bottom: 1.5rem;
-    color: var(--site-text-muted);
-  }
+.emptyTitle {
+  margin: 0;
+  color: var(--site-text-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
 
-  &:hover {
-    opacity: 1;
+.parametersSticky {
+  position: sticky;
+  top: 1rem;
+}
+
+.parametersPanel {
+  border: 1px solid var(--site-border-primary);
+  border-radius: 8px;
+  background: var(--site-bg-card);
+}
+
+.parametersHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--site-border-primary);
+
+  p {
+    margin: 0.125rem 0 0;
   }
 }
 
-// Группа вкладок
-.tabGroup {
-  .nav-tabs {
-    border-bottom: 2px solid var(--site-border-secondary);
-
-    .nav-link {
-      border: none;
-      border-bottom: 3px solid transparent;
-      border-radius: 0;
-      padding: 0.75rem 1.5rem;
-      font-weight: 500;
-      color: var(--site-text-secondary);
-      transition: all 0.3s ease;
-      position: relative;
-
-      &:hover {
-        border-color: transparent;
-        color: var(--site-text-accent);
-        background: transparent;
-      }
-
-      &.active {
-        color: var(--site-text-accent);
-        border-bottom-color: var(--site-text-accent);
-        background: transparent;
-        font-weight: 600;
-      }
-    }
-  }
+.parametersTitle {
+  margin: 0;
+  color: var(--site-text-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
-// Переключатель режимов отображения
-.displayModeToggle {
-  .btn-group {
-    .btn {
-      min-width: 90px;
-      border-radius: 8px;
-      font-weight: 500;
-      padding: 0.5rem 1rem;
-      transition: all 0.3s ease;
-
-      i {
-        font-size: 0.9rem;
-      }
-
-      &:hover {
-        transform: translateY(-1px);
-      }
-
-      &:active {
-        transform: translateY(0);
-      }
-    }
-  }
+.parametersSubtitle {
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
 }
 
-// Адаптивность для сетки
-@media (width <= 1200px) {
-  .commandGrid {
-    .row {
-      --bs-gutter-x: 1rem;
-      --bs-gutter-y: 1rem;
-    }
+.parametersBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1rem;
+}
+
+.parameterField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.parameterLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+  color: var(--site-text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.required {
+  color: var(--site-text-danger);
+}
+
+.parameterDefault {
+  color: var(--site-text-tertiary);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.parameterHint {
+  color: var(--site-text-tertiary);
+  font-size: 0.75rem;
+}
+
+.parameterActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.noParameters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.noParametersText {
+  margin: 0;
+  color: var(--site-text-secondary);
+  font-size: 0.875rem;
+}
+
+.jobPanel {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--site-border-primary);
+  border-radius: 8px;
+  background: var(--site-bg-card);
+}
+
+.jobTitle {
+  margin: 0 0 0.5rem;
+  color: var(--site-text-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.jobStatus {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--site-text-secondary);
+  font-size: 0.875rem;
+
+  div {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  dt {
+    color: var(--site-text-tertiary);
+  }
+
+  dd {
+    margin: 0;
   }
 }
 
 @media (width <= 768px) {
-  .commandGrid {
-    .row {
-      --bs-gutter-x: 0.75rem;
-      --bs-gutter-y: 0.75rem;
-    }
+  .page {
+    padding: 1.25rem 1rem;
   }
 
-  .executeButton,
-  .cancelButton {
-    min-width: auto;
-    width: 100%;
-    margin-bottom: 0.5rem;
-  }
-
-  .displayModeToggle {
-    .btn-group {
-      .btn {
-        min-width: 80px;
-        font-size: 0.875rem;
-        padding: 0.375rem 0.75rem;
-      }
-    }
-  }
-}
-
-@media (width <= 576px) {
-  .commandCard {
-    .card-body {
-      padding: 1rem !important;
-    }
-  }
-
-  .badge {
-    font-size: 0.7rem;
-    padding: 0.25rem 0.5rem;
-  }
-}
-
-// Анимации появления
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.commandCard {
-  animation: fadeInUp 0.6s ease-out;
-}
-
-// Стили для поиска
-.searchContainer {
-  .input-group {
-    .form-control {
-      border-radius: 8px 0 0 8px;
-      border-right: none;
-
-      &:focus {
-        border-color: var(--site-text-accent);
-        box-shadow: none;
-      }
-    }
-
-    .input-group-text {
-      border-radius: 0 8px 8px 0;
-      border-left: none;
-      background: white;
-
-      &:focus-within {
-        border-color: var(--site-text-accent);
-      }
-    }
-  }
-}
-
-// Стили для параметров команды
-.parameterSection {
-  .form-label {
-    font-weight: 600;
-    color: var(--site-bg-secondary);
-    margin-bottom: 0.5rem;
-  }
-
-  .form-text {
-    font-size: 0.8rem;
-    color: var(--site-text-secondary);
-    margin-top: 0.25rem;
-  }
-
-  .form-check {
-    .form-check-input {
-      &:checked {
-        background-color: var(--site-text-accent);
-        border-color: var(--site-text-accent);
-      }
-
-      &:focus {
-        box-shadow: 0 0 0 0.2rem rgb(0 123 255 / 15%);
-      }
-    }
+  .parametersSticky {
+    position: static;
+    margin-top: 1rem;
   }
 }

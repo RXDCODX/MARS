@@ -1,7 +1,8 @@
-import { Alert, Button, Card, Flex, Spin } from "antd";
+import { Alert, Button, Flex, Spin } from "antd";
 import { Edit, Eye, Folder, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { memo } from "react";
 
+import styles from "../RandomMemePage.module.scss";
 import { RandomMemeTypesListProps as RandomMemeTypesListProperties } from "../RandomMemePage.types";
 
 const RandomMemeTypesList: React.FC<RandomMemeTypesListProperties> = ({
@@ -16,36 +17,39 @@ const RandomMemeTypesList: React.FC<RandomMemeTypesListProperties> = ({
 }) => {
   if (isLoading && memeTypes.length === 0) {
     return (
-      <div style={{ textAlign: "center", padding: "40px 0" }}>
+      <div className={styles.loadingBox}>
         <Spin size="large" />
-        <h4 style={{ marginTop: 12 }}>Загрузка типов мемов...</h4>
+        <p className={styles.loadingText}>Загрузка типов мемов...</p>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: "16px 0" }}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 12 }}>
-        <h1 style={{ marginBottom: 0 }}>Типы мемов</h1>
-        <Flex gap={8}>
+    <div>
+      <div className={styles.pageHeader}>
+        <h1 className={styles.pageTitle}>
+          Типы мемов
+          <span className={styles.titleCount}>{memeTypes.length}</span>
+        </h1>
+        <Flex gap={8} wrap="wrap">
           <Button
+            size="small"
             onClick={onRefresh}
             disabled={isLoading}
-            style={{ display: "flex", alignItems: "center", gap: 6 }}
+            icon={<RefreshCw size={14} />}
           >
-            <RefreshCw size={16} />
             Обновить
           </Button>
           <Button
             type="primary"
+            size="small"
             onClick={onCreate}
-            style={{ display: "flex", alignItems: "center", gap: 6 }}
+            icon={<Plus size={14} />}
           >
-            <Plus size={16} />
             Добавить тип
           </Button>
         </Flex>
-      </Flex>
+      </div>
 
       {error && (
         <Alert
@@ -53,105 +57,68 @@ const RandomMemeTypesList: React.FC<RandomMemeTypesListProperties> = ({
           showIcon
           message="Ошибка загрузки"
           description={error}
-          style={{ marginBottom: 12 }}
+          className={styles.alert}
         />
       )}
 
       {memeTypes.length === 0 ? (
-        <Card style={{ textAlign: "center" }}>
-          <Folder size={64} style={{ color: "#8c8c8c", marginBottom: 12 }} />
-          <h5 style={{ marginBottom: 4 }}>Типы мемов не найдены</h5>
-          <div style={{ color: "#8c8c8c" }}>Создайте первый тип мема</div>
-        </Card>
+        <div className={styles.emptyState}>
+          <Folder size={32} className={styles.emptyIcon} aria-hidden="true" />
+          <p className={styles.emptyTitle}>Типы мемов не найдены</p>
+          <p className={styles.emptyText}>Создайте первый тип мема</p>
+        </div>
       ) : (
-        <Flex wrap="wrap" gap={12}>
+        <div className={styles.grid}>
           {memeTypes.map(type => (
-            <div
+            <article
               key={type.id}
-              style={{
-                flex: "0 0 calc(25% - 9px)",
-                minWidth: 220,
-              }}
+              className={styles.itemCard}
+              onClick={() => onViewDetails(type)}
             >
-              <Card
-                hoverable
-                style={{ height: "100%", cursor: "pointer" }}
-                onClick={() => onViewDetails(type)}
-              >
-                <Flex align="center" style={{ marginBottom: 12 }}>
-                  <div style={{ marginRight: 12 }}>
-                    <Folder size={32} style={{ color: "#1677ff" }} />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <h6 style={{ marginBottom: 2, fontWeight: 600 }}>
-                      {type.name}
-                    </h6>
-                    <span style={{ color: "#8c8c8c", fontSize: 12 }}>
-                      ID: {type.id}
-                    </span>
-                  </div>
-                </Flex>
-
-                <div style={{ marginBottom: 12 }}>
-                  <span
-                    style={{ color: "#8c8c8c", fontSize: 12, display: "block" }}
-                  >
-                    Папка
-                  </span>
-                  <code
-                    style={{
-                      display: "block",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      backgroundColor: "var(--bs-light)",
-                      padding: "0.25rem 0.5rem",
-                      borderRadius: "0.25rem",
-                      fontSize: "0.8rem",
-                    }}
-                    title={type.folderPath}
-                  >
-                    {type.folderPath}
-                  </code>
-                </div>
-
-                <Flex gap={4}>
-                  <Button
-                    size="small"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onViewDetails(type);
-                    }}
-                    title="Просмотр"
-                  >
-                    <Eye size={14} />
-                  </Button>
-                  <Button
-                    size="small"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onEdit(type);
-                    }}
-                    title="Редактировать"
-                  >
-                    <Edit size={14} />
-                  </Button>
-                  <Button
-                    danger
-                    size="small"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onDelete(type);
-                    }}
-                    title="Удалить"
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                </Flex>
-              </Card>
-            </div>
+              <div className={styles.itemHead}>
+                <span className={styles.itemTitle} title={type.name}>
+                  {type.name}
+                </span>
+                <span className={styles.itemMeta}>
+                  #{type.id} · {type.folderPath}
+                </span>
+              </div>
+              <Flex gap={4} className={styles.itemActions}>
+                <Button
+                  size="small"
+                  onClick={e => {
+                    e.stopPropagation();
+                    onViewDetails(type);
+                  }}
+                  icon={<Eye size={14} />}
+                  aria-label="Просмотр"
+                  title="Просмотр"
+                />
+                <Button
+                  size="small"
+                  onClick={e => {
+                    e.stopPropagation();
+                    onEdit(type);
+                  }}
+                  icon={<Edit size={14} />}
+                  aria-label="Редактировать"
+                  title="Редактировать"
+                />
+                <Button
+                  danger
+                  size="small"
+                  onClick={e => {
+                    e.stopPropagation();
+                    onDelete(type);
+                  }}
+                  icon={<Trash2 size={14} />}
+                  aria-label="Удалить"
+                  title="Удалить"
+                />
+              </Flex>
+            </article>
           ))}
-        </Flex>
+        </div>
       )}
     </div>
   );

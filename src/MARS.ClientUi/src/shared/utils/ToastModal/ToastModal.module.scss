@@ -99,7 +99,10 @@
 // Ключ метаданных
 .metadataKey {
   font-weight: 600;
-  color: var(--bs-primary);
+  // `--bs-primary` теперь указывает на `--site-bg-accent` (тёмная заливка
+  // #55648a), поэтому как цвет текста на `--bs-light` (#18181b) он даёт
+  // ~3:1. Для текста нужен именно текстовый акцент темы.
+  color: var(--site-text-accent);
   min-width: 80px;
   flex-shrink: 0;
 }

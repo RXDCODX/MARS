@@ -1,5 +1,5 @@
 import { ReloadOutlined } from "@ant-design/icons";
-import { Button, Card, Input, Select, Space, Typography } from "antd";
+import { Button, Card, Input, Select, Space } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -88,25 +88,38 @@ const ActivityPage = () => {
   ]);
 
   return (
-    <div className="mx-auto max-w-[1500px] px-6 py-8" data-testid="page-activity">
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Typography.Title level={2} className="m-0">
+    <div
+      className="mx-auto max-w-[1500px] px-6 py-8"
+      data-testid="page-activity"
+    >
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 text-[26px] leading-tight font-semibold tracking-tight">
             Бизнес-активности
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            Единый журнал действий сервисов; сырой лог скрыт за спойлером.
-          </Typography.Text>
+          </h1>
+          <p className="m-0 text-sm text-[var(--site-text-secondary)]">
+            Действия сервисов за выбранный период.
+          </p>
         </div>
-        <Space wrap>
-          <a href={grafanaLogsUrl()} target="_blank" rel="noopener noreferrer">
+        <Space wrap size="small">
+          <a
+            className="text-sm text-[var(--site-text-secondary)] hover:text-[var(--site-text-primary)]"
+            href={grafanaLogsUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Открыть в Grafana
           </a>
-          <Link to="/">На главную</Link>
+          <Link
+            className="text-sm text-[var(--site-text-secondary)] hover:text-[var(--site-text-primary)]"
+            to="/"
+          >
+            На главную
+          </Link>
         </Space>
       </header>
 
-      <Card size="small" className="mb-3">
+      <Card size="small" className="mb-4">
         <Space wrap>
           <Select
             value={hours}

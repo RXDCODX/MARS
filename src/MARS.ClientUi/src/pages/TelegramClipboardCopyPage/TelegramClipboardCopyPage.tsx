@@ -199,9 +199,9 @@ const TelegramClipboardCopyPage: React.FC = () => {
       <div className={styles.container}>
         <section className={styles.panel}>
           <header className={styles.header}>
-            <h1 className={styles.title}>Telegram Copy</h1>
+            <h1>Telegram Copy</h1>
             <p className={styles.subtitle}>
-              Нажми кнопку, чтобы скопировать изображения или ссылки
+              Скопируйте изображения или ссылки одним действием
             </p>
           </header>
 
@@ -245,7 +245,10 @@ const TelegramClipboardCopyPage: React.FC = () => {
                       className={styles.image}
                       loading="lazy"
                     />
-                    <figcaption className={styles.caption}>
+                    <figcaption
+                      className={styles.caption}
+                      title={item.sourceUrl}
+                    >
                       {item.sourceUrl}
                     </figcaption>
                   </figure>

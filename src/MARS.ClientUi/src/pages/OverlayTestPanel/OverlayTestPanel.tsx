@@ -16,7 +16,7 @@ import { OverlayTest } from "@/shared/api/http-clients/OverlayTest";
 
 import { OVERLAY_TEMPLATES, type OverlayTemplate } from "./templates";
 
-const { Text, Title, Paragraph } = Typography;
+const { Paragraph } = Typography;
 const { TextArea } = Input;
 
 interface SendState {
@@ -80,7 +80,7 @@ const TemplateCard = memo(
         title={
           <Space wrap>
             <span>{template.title}</span>
-            <Tag color="blue">{template.event}</Tag>
+            <Tag>{template.event}</Tag>
           </Space>
         }
         extra={
@@ -108,7 +108,7 @@ const TemplateCard = memo(
         <Space wrap className="mb-2">
           {template.overlayRoutes.map(route => (
             <a key={route} href={route} target="_blank" rel="noreferrer">
-              <Tag color="green">{route}</Tag>
+              <Tag>{route}</Tag>
             </a>
           ))}
         </Space>
@@ -147,7 +147,7 @@ const TemplateCard = memo(
 TemplateCard.displayName = "TemplateCard";
 
 const CoverageTag = memo(({ entry }: { entry: OverlayCoverageEntry }) => (
-  <Tag color={entry.events.length > 0 ? "green" : "default"}>
+  <Tag color={entry.events.length > 0 ? "success" : "default"}>
     {entry.path}
     {entry.events.length > 0 ? ` (${entry.events.length})` : " — без хаба"}
   </Tag>
@@ -188,14 +188,18 @@ export default function OverlayTestPanel() {
   }, []);
 
   return (
-    <div className="p-4 sm:p-6">
-      <Title level={2}>Пульт тестирования оверлеев</Title>
-      <Paragraph>
-        Отправляет фейковые события через Gateway →{" "}
-        <Text code>/api/overlay-test/event</Text> → MARS.Alerts → SignalR{" "}
-        <Text code>/hubs/overlay</Text>. Откройте нужный оверлей в другой
-        вкладке/OBS и нажмите «Отправить». Для звука кликните по странице
-        оверлея (браузерный autoplay policy).
+    <div className="mx-auto max-w-[1200px] p-4 sm:p-6">
+      <header className="mb-6 flex flex-col gap-1">
+        <h1 className="m-0 text-[26px] leading-tight font-semibold tracking-tight">
+          Пульт тестирования оверлеев
+        </h1>
+        <p className="m-0 text-sm text-[var(--site-text-secondary)]">
+          Отправляет события через Gateway и SignalR. Откройте оверлей в другой
+          вкладке и нажмите «Отправить».
+        </p>
+      </header>
+      <Paragraph type="secondary" className="mb-4 text-sm!">
+        Для звука кликните по странице оверлея (браузерный autoplay policy).
       </Paragraph>
       <Alert
         type="info"

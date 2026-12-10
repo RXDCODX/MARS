@@ -50,18 +50,9 @@ const columnLabels: Record<MediaInfoSortField, string> = {
   "metaInfo.twitchPointsCost": "Баллы",
 };
 
-const typeTagColor: Record<string, string> = {
-  Image: "cyan",
-  Audio: "purple",
-  Video: "blue",
-  Gif: "magenta",
-  TelegramSticker: "orange",
-  None: "default",
-};
-
 const priorityTagColor: Record<string, string> = {
   Low: "default",
-  Normal: "blue",
+  Normal: "default",
   High: "red",
 };
 
@@ -212,11 +203,6 @@ export const MediaInfoListPage: React.FC = () => {
     setFilters(defaultFilters);
   }, []);
 
-  const activeFiltersCount = useMemo(
-    () => Object.values(filters).filter(value => value.length > 0).length,
-    [filters]
-  );
-
   const tableColumns: ColumnsType<ApiMediaInfo> = useMemo(
     () => [
       {
@@ -298,10 +284,7 @@ export const MediaInfoListPage: React.FC = () => {
         dataIndex: ["fileInfo", "type"],
         key: "type",
         render: (_: unknown, record: ApiMediaInfo) => (
-          <Tag
-            color={typeTagColor[record.fileInfo.type] || "default"}
-            data-testid={`tag-type-${record.id}`}
-          >
+          <Tag data-testid={`tag-type-${record.id}`}>
             {record.fileInfo.type}
           </Tag>
         ),
@@ -383,17 +366,15 @@ export const MediaInfoListPage: React.FC = () => {
             className="status-stack"
             data-testid={`cell-status-${record.id}`}
           >
-            <Tag color={record.fileInfo.isLocalFile ? "cyan" : "default"}>
+            <Tag>
               {record.fileInfo.isLocalFile ? "Локальный файл" : "Внешний файл"}
-            </Tag>
+            </Tag>{" "}
             <Tag color={record.metaInfo.twitchGuid ? "green" : "default"}>
               {record.metaInfo.twitchGuid
                 ? formatMediaRewardId(record.metaInfo.twitchGuid)
                 : "Награда не привязана"}
             </Tag>
-            {record.metaInfo.isFreezeRequired && (
-              <Tag color="orange">Freeze</Tag>
-            )}
+            {record.metaInfo.isFreezeRequired && <Tag>Freeze</Tag>}
           </div>
         ),
       },
@@ -427,35 +408,25 @@ export const MediaInfoListPage: React.FC = () => {
       className="media-info-page media-info-list-page"
       data-testid="media-info-list-page"
     >
-      <section className="media-info-hero">
-        <div className="hero-copy">
-          <p className="eyebrow">Media info manager</p>
+      <header className="media-info-header">
+        <div className="header-copy">
           <h1>Медиа-алерты и кастомные награды</h1>
-          <p className="hero-description">
-            Таблица с поиском, фильтрами и быстрыми действиями для создания,
-            редактирования и удаления записей.
+          <p className="header-description">
+            Медиа для алертов, кастомных наград и их параметров.
           </p>
         </div>
 
-        <div className="hero-actions">
+        <div className="header-actions">
           <Link to="/media-info/create">
-            <Button
-              type="primary"
-              className="hero-button"
-              data-testid="button-create"
-            >
+            <Button type="primary" data-testid="button-create">
               Создать запись
             </Button>
           </Link>
-          <Button
-            className="hero-button"
-            onClick={loadItems}
-            data-testid="button-refresh"
-          >
-            Обновить список
+          <Button onClick={loadItems} data-testid="button-refresh">
+            Обновить
           </Button>
         </div>
-      </section>
+      </header>
 
       <section className="media-info-toolbar card-shell">
         <Flex
@@ -575,9 +546,9 @@ export const MediaInfoListPage: React.FC = () => {
         </Flex>
 
         <Flex gap={10} wrap="wrap" className="toolbar-summary">
-          <span>Всего: {items.length}</span>
-          <span>Показано: {sortedItems.length}</span>
-          <span>Активных фильтров: {activeFiltersCount}</span>
+          <span>
+            Показано {sortedItems.length} из {items.length}
+          </span>
         </Flex>
       </section>
 
@@ -587,7 +558,7 @@ export const MediaInfoListPage: React.FC = () => {
           message={`Ошибка: ${error}`}
           closable
           onClose={() => setDeleteError(null)}
-          style={{ marginBottom: 18, borderRadius: 18 }}
+          style={{ marginBottom: 16 }}
           data-testid="error-alert"
         />
       )}

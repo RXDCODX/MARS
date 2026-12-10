@@ -42,24 +42,21 @@ const ActivityPreviewCard = ({
         <Typography.Text type="danger">{error}</Typography.Text>
       ) : (
         <>
-          <Typography.Title level={3} className="m-0">
+          <p className="m-0 text-[28px] leading-none font-semibold tracking-tight text-[var(--site-text-primary)]">
             {loading ? "…" : items.length}
-          </Typography.Title>
-          <Typography.Text type="secondary" className="text-xs">
+          </p>
+          <p className="m-0 mt-1 text-[12px] text-[var(--site-text-secondary)]">
             событий за 24 часа
-          </Typography.Text>
-          <p
-            className="m-0 mt-2 truncate text-xs"
-            title={latest?.message}
-          >
+          </p>
+          <p className="m-0 mt-2 truncate text-[12px]" title={latest?.message}>
             {latest
               ? `${latest.service}: ${latest.message}`
               : "Событий пока нет"}
           </p>
           {stale && (
-            <Typography.Text type="secondary" className="mt-1 block text-xs">
+            <p className="m-0 mt-1 text-[12px] text-[var(--site-text-secondary)]">
               Данные из кеша, обновляются…
-            </Typography.Text>
+            </p>
           )}
           <Button
             size="small"

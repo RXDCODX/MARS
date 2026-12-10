@@ -139,18 +139,12 @@ const AutoMessagesPage: React.FC = () => {
         align: "right" as const,
         render: (_: unknown, record: AutoMessageDto) => (
           <div className={styles.actionsRight}>
-            <Button
-              size="small"
-              type="primary"
-              ghost
-              onClick={() => handleEdit(record)}
-            >
+            <Button size="small" onClick={() => handleEdit(record)}>
               Изменить
             </Button>
             <Button
               size="small"
               danger
-              ghost
               disabled={deletingId === record.id}
               onClick={() => void handleDelete(record.id)}
             >
@@ -189,10 +183,14 @@ const AutoMessagesPage: React.FC = () => {
             </h5>
             <form onSubmit={handleSubmit} style={{ marginTop: 16 }}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", marginBottom: 4 }}>
+                <label
+                  htmlFor="auto-message-text"
+                  style={{ display: "block", marginBottom: 4 }}
+                >
                   Текст сообщения
                 </label>
                 <Input.TextArea
+                  id="auto-message-text"
                   rows={4}
                   value={message}
                   onChange={e => setMessage(e.target.value)}

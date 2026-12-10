@@ -1,4 +1,4 @@
-import { Card, Typography } from "antd";
+import { Card } from "antd";
 import { Link } from "react-router-dom";
 
 export interface SoundRequestCardProperties {
@@ -25,13 +25,16 @@ const SoundRequestCard = ({
     }
     data-testid="card-sound-request"
   >
-    <Typography.Title level={3} className="m-0">
+    <p className="m-0 text-[28px] leading-none font-semibold tracking-tight text-[var(--site-text-primary)]">
       {loading ? "…" : queueCount}
-    </Typography.Title>
-    <Typography.Text type="secondary" className="text-xs">
+    </p>
+    <p className="m-0 mt-1 text-[12px] text-[var(--site-text-secondary)]">
       треков в очереди
-    </Typography.Text>
-    <p className="m-0 mt-2 truncate text-xs" title={currentTrack ?? undefined}>
+    </p>
+    <p
+      className="m-0 mt-2 truncate text-[12px] text-[var(--site-text-secondary)]"
+      title={currentTrack ?? undefined}
+    >
       {error
         ? error
         : currentTrack

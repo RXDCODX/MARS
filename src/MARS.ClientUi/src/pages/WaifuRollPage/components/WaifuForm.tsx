@@ -1,4 +1,4 @@
-import { Button, Input, InputNumber, Select, Typography } from "antd";
+import { Button, Input, InputNumber, Select } from "antd";
 import { Save, Upload, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
@@ -64,9 +64,9 @@ const WaifuForm: React.FC = () => {
   return (
     <div className={styles.formOverlay} data-testid="waifu-form-overlay">
       <div className={styles.formPanel} data-testid="waifu-form">
-        <Typography.Title level={4} className={styles.formTitle}>
+        <h2 className={styles.formTitle}>
           {formMode === "create" ? "Создать вайфу" : "Редактировать вайфу"}
-        </Typography.Title>
+        </h2>
 
         <div className={styles.formRow}>
           <div className={styles.formField}>
