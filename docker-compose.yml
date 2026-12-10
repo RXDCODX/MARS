@@ -270,13 +270,13 @@ services:
     build:
       context: .
       dockerfile: src/MARS.ClientUi/Dockerfile
-    expose: ["80"]
+    expose: ["8080"]
     restart: unless-stopped
     healthcheck:
       # Адрес — 127.0.0.1, а не localhost: внутри контейнера localhost
       # резолвится в ::1, nginx слушает только 0.0.0.0, и wget не откатывается
       # на IPv4. С localhost проверка была вечно неуспешной.
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/healthz"]
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -576,6 +576,11 @@ services:
 
   media-storage:
     <<: *service-defaults
+    # Медиа-репозиторий приходит host bind-mount'ом (MEDIA_STORAGE_HOST_PATH).
+    # LibGit2Sharp отказывается работать с репозиторием, владелец которого не
+    # совпадает с текущим пользователем (dubious ownership), поэтому сервис
+    # запускается под root. Остальные образы работают под app (USER 1654).
+    user: "0:0"
     healthcheck:
       <<: *service-healthcheck
       interval: 12s

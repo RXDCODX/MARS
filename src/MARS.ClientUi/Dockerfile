@@ -20,16 +20,16 @@ FROM dependencies AS build
 COPY ["src/MARS.ClientUi/", "./"]
 RUN corepack yarn build
 
-FROM nginx:alpine AS final
+FROM nginxinc/nginx-unprivileged:alpine AS final
 
 COPY ["infrastructure/nginx/client-ui.conf", "/etc/nginx/conf.d/default.conf"]
 COPY --from=build /ui/ClientApp/dist /usr/share/nginx/html
 
-EXPOSE 80
+EXPOSE 8080
 
-# busybox-wget is available in nginx:alpine; curl is not.
+# nginx-unprivileged (alpine) даёт busybox-wget; curl в образе нет.
 HEALTHCHECK --interval=10s --timeout=5s --retries=12 --start-period=10s \
-    CMD wget --spider -q http://127.0.0.1/healthz || exit 1
+    CMD wget --spider -q http://127.0.0.1:8080/healthz || exit 1
 
 STOPSIGNAL SIGQUIT
 CMD ["nginx", "-g", "daemon off;"]

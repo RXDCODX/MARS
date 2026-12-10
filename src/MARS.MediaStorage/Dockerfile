@@ -99,22 +99,15 @@ RUN dotnet build "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Relea
 FROM build AS publish
 RUN dotnet publish "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# Dev-образ на SDK 11: нужен SDK для сборки bind-mounted исходников и curl для healthcheck; prod-стейджи тоже на .NET 11.
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
-# Dev-образ для docker-compose.dev.yml: нужен SDK для сборки и запуска bind-mounted исходников и curl для healthcheck.
-# Git-операции выполняются через LibGit2Sharp, системный git CLI не требуется.
-# ffmpeg ставится отдельно: стадия dev не наследует base, поэтому установка в
-# base до неё не доезжает, и локальное перекодирование падало бы на всех файлах.
-USER root
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg
-
-WORKDIR /src
-
-ARG VERSION=0.0.0-dev
-ARG SHA=
-# Razor Pages and Razor Class Library static assets are served from the mounted source tree in dev.
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 EXPOSE 8080 8081
+# Каталоги ключей Data Protection монтируются томом; их владельца
+# задаём в образе, иначе процесс под app не сможет писать ключи.
+RUN mkdir -p /app/dataprotection-keys \
+    && chown -R $APP_UID:$APP_UID /app/dataprotection-keys
+# Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
+USER $APP_UID
+
 ENTRYPOINT ["dotnet", "MARS.MediaStorage.dll"]

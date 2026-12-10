@@ -5,14 +5,13 @@
 # этот файл подключается только явно, чтобы `docker compose up` не менял
 # поведение молча.
 #
-# Backend-сервисы собираются и запускаются в контейнере: 13 приложений через
-# `dotnet run`, gateway — готовой сборкой после `dotnet build`. Наблюдения за
-# файлами нет: `dotnet watch` убран, потому что он постоянно пересобирает
-# bind-mounted исходники, шумит в логах и падает на общих артефактах.
-# Изменения кода применяются перезапуском контейнера
-# (`stack.ps1 -Action Restart`). `--no-launch-profile` не даёт прочитать
-# Properties/launchSettings.json хоста и подменить переменные Compose
-# (например, ConnectionStrings__TwitchDb=Host=localhost из локального профиля).
+# Backend-сервисы запускаются готовым publish-артефактом — тем же, что и в
+# проде: стадия `final` собирает Release-сборку внутри `docker compose build`,
+# а контейнер только исполняет `dotnet MARS.<Service>.Host.dll`. SDK, restore
+# и компиляция на старте контейнера не нужны: исходники не монтируются.
+# Правка кода видна только после пересборки образа:
+# `docker compose build <service>` (или `stack.ps1 -Action Up`), затем
+# `stack.ps1 -Action Restart -Recreate`. Горячей перезагрузки нет.
 
 name: mars-dev
 
@@ -24,15 +23,12 @@ include:
 x-dev-defaults: &dev-defaults
   build:
     context: .
-    target: dev
+    target: final
   restart: unless-stopped
-  working_dir: /src
-  command: ["dotnet", "run", "--project", "{PROJECT}", "--no-launch-profile", "--urls", "http://+:8080"]
-  # В dev контейнер сначала восстанавливает и собирает bind-mounted исходники.
-  # На холодном томе это занимает минуты; start_period не задерживает успешный
-  # healthcheck, но не даёт Compose объявить ещё собирающийся сервис unhealthy.
+  # Образ уже содержит готовую сборку, поэтому старт быстрый. Запас
+  # start_period остаётся для миграций БД и прогрева подключений.
   healthcheck:
-    start_period: 600s
+    start_period: 60s
 
 services:
   # Egress-мост из базового compose публикует mixed-порт на хост: он нужен
@@ -43,754 +39,121 @@ services:
 
   gateway:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-gateway-obj:/src/src/MARS.Gateway/obj
-      - dev-gateway-bin:/src/src/MARS.Gateway/bin
-      - dev-gateway-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-gateway-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-gateway-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-gateway-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-gateway-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-gateway-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-gateway-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-gateway-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-gateway-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-gateway-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-gateway-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-gateway-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-gateway-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-gateway-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      # Properties не исключаем: gateway собирает готовую сборку через
-      # dotnet build, launchSettings.json не читается.
-      - dev-gateway-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-gateway-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-gateway-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-gateway-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-gateway-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-gateway-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-gateway-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-gateway-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-gateway-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-gateway-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-gateway-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-gateway-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-gateway-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-gateway-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-gateway-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-gateway-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
-      # Properties не исключаем: gateway не использует dotnet run/watch,
-      # launchSettings.json не читается.
     build:
       context: .
       dockerfile: src/MARS.Gateway/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: "http://+:8080"
       DOTNET_ROLL_FORWARD: latestMajor
-    command: ["sh", "-c", "dotnet build src/MARS.Gateway/MARS.Gateway.csproj -v:q --nologo && cd src/MARS.Gateway/bin/Debug/net11.0-windows && exec dotnet MARS.Gateway.dll --urls http://+:8080"]
 
   twitch-core:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-twitch-core-obj:/src/src/MARS.Twitch/MARS.Twitch.Host/obj
-      - dev-twitch-core-bin:/src/src/MARS.Twitch/MARS.Twitch.Host/bin
-      - dev-twitch-core-MARS.Twitch.Api-obj:/src/src/MARS.Twitch/MARS.Twitch.Api/obj
-      - dev-twitch-core-MARS.Twitch.Api-bin:/src/src/MARS.Twitch/MARS.Twitch.Api/bin
-      - dev-twitch-core-MARS.Twitch.Application-obj:/src/src/MARS.Twitch/MARS.Twitch.Application/obj
-      - dev-twitch-core-MARS.Twitch.Application-bin:/src/src/MARS.Twitch/MARS.Twitch.Application/bin
-      - dev-twitch-core-MARS.Twitch.Domain-obj:/src/src/MARS.Twitch/MARS.Twitch.Domain/obj
-      - dev-twitch-core-MARS.Twitch.Domain-bin:/src/src/MARS.Twitch/MARS.Twitch.Domain/bin
-      - dev-twitch-core-MARS.Twitch.Infrastructure-obj:/src/src/MARS.Twitch/MARS.Twitch.Infrastructure/obj
-      - dev-twitch-core-MARS.Twitch.Infrastructure-bin:/src/src/MARS.Twitch/MARS.Twitch.Infrastructure/bin
-      - dev-twitch-core-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-twitch-core-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-twitch-core-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-twitch-core-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-twitch-core-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-twitch-core-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.YouTube-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-twitch-core-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-twitch-core-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-twitch-core-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-twitch-core-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-twitch-core-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-twitch-core-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-twitch-core-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-twitch-core-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-twitch-core-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-twitch-core-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-twitch-core-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-twitch-core-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-twitch-core-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-twitch-core-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-twitch-core-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-twitch-core-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-twitch-core-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-twitch-core-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-twitch-core-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-twitch-core-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-twitch-core-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-twitch-core-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Twitch/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_TWITCH_CORE}:8080"
       - "${MARS_PORT_TWITCH_CORE_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.Twitch/MARS.Twitch.Host/MARS.Twitch.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
 
   waifu-gacha:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-waifu-gacha-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Host/obj
-      - dev-waifu-gacha-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Host/bin
-      - dev-waifu-gacha-MARS.WaifuGacha.Application-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Application/obj
-      - dev-waifu-gacha-MARS.WaifuGacha.Application-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Application/bin
-      - dev-waifu-gacha-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-waifu-gacha-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Postgres-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Postgres/obj
-      - dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Postgres-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Postgres/bin
-      - dev-waifu-gacha-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-waifu-gacha-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-waifu-gacha-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-waifu-gacha-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-waifu-gacha-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-waifu-gacha-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-waifu-gacha-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-waifu-gacha-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-waifu-gacha-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-waifu-gacha-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-waifu-gacha-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-waifu-gacha-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-waifu-gacha-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-waifu-gacha-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-waifu-gacha-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-waifu-gacha-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-waifu-gacha-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-waifu-gacha-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-waifu-gacha-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-waifu-gacha-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-waifu-gacha-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-waifu-gacha-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-waifu-gacha-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Redis/bin
-      - dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Redis/obj
-      - dev-waifu-gacha-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-waifu-gacha-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.WaifuGacha/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_WAIFU_GACHA}:8080"
       - "${MARS_PORT_WAIFU_GACHA_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.WaifuGacha/MARS.WaifuGacha.Host/MARS.WaifuGacha.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
 
   telegram:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-telegram-obj:/src/src/MARS.Telegram/MARS.Telegram.Host/obj
-      - dev-telegram-bin:/src/src/MARS.Telegram/MARS.Telegram.Host/bin
-      - dev-telegram-MARS.Telegram.Api.Rest-obj:/src/src/MARS.Telegram/MARS.Telegram.Api.Rest/obj
-      - dev-telegram-MARS.Telegram.Api.Rest-bin:/src/src/MARS.Telegram/MARS.Telegram.Api.Rest/bin
-      - dev-telegram-MARS.Telegram.Domain-obj:/src/src/MARS.Telegram/MARS.Telegram.Domain/obj
-      - dev-telegram-MARS.Telegram.Domain-bin:/src/src/MARS.Telegram/MARS.Telegram.Domain/bin
-      - dev-telegram-MARS.Telegram.Application-obj:/src/src/MARS.Telegram/MARS.Telegram.Application/obj
-      - dev-telegram-MARS.Telegram.Application-bin:/src/src/MARS.Telegram/MARS.Telegram.Application/bin
-      - dev-telegram-MARS.Telegram.Infrastructure.Postgres-obj:/src/src/MARS.Telegram/MARS.Telegram.Infrastructure.Postgres/obj
-      - dev-telegram-MARS.Telegram.Infrastructure.Postgres-bin:/src/src/MARS.Telegram/MARS.Telegram.Infrastructure.Postgres/bin
-      - dev-telegram-MARS.Telegram.Infrastructure.MTProto-obj:/src/src/MARS.Telegram/MARS.Telegram.Infrastructure.MTProto/obj
-      - dev-telegram-MARS.Telegram.Infrastructure.MTProto-bin:/src/src/MARS.Telegram/MARS.Telegram.Infrastructure.MTProto/bin
-      - dev-telegram-MARS.Telegram.Infrastructure.GooglePhotos-obj:/src/src/MARS.Telegram/MARS.Telegram.Infrastructure.GooglePhotos/obj
-      - dev-telegram-MARS.Telegram.Infrastructure.GooglePhotos-bin:/src/src/MARS.Telegram/MARS.Telegram.Infrastructure.GooglePhotos/bin
-      - dev-telegram-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-telegram-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-telegram-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-telegram-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-telegram-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-telegram-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-telegram-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-telegram-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-telegram-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-telegram-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-telegram-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-telegram-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-telegram-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-telegram-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-telegram-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
-      - dev-telegram-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
-      - dev-telegram-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-telegram-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-telegram-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-telegram-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-telegram-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-telegram-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-telegram-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-telegram-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-telegram-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-telegram-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-telegram-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-telegram-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-telegram-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
-      - dev-telegram-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
-      - dev-telegram-MARS.Telegram.Models-bin:/src/src/MARS.Telegram/MARS.Telegram.Models/bin
-      - dev-telegram-MARS.Telegram.Models-obj:/src/src/MARS.Telegram/MARS.Telegram.Models/obj
-      - dev-telegram-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-telegram-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-telegram-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-telegram-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Telegram/MARS.Telegram.Host/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_TELEGRAM}:8080"
       - "${MARS_PORT_TELEGRAM_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.Telegram/MARS.Telegram.Host/MARS.Telegram.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
 
   discord:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-discord-obj:/src/src/MARS.Discord/MARS.Discord.Host/obj
-      - dev-discord-bin:/src/src/MARS.Discord/MARS.Discord.Host/bin
-      - dev-discord-MARS.Discord.Api-obj:/src/src/MARS.Discord/MARS.Discord.Api/obj
-      - dev-discord-MARS.Discord.Api-bin:/src/src/MARS.Discord/MARS.Discord.Api/bin
-      - dev-discord-MARS.Discord.Application-obj:/src/src/MARS.Discord/MARS.Discord.Application/obj
-      - dev-discord-MARS.Discord.Application-bin:/src/src/MARS.Discord/MARS.Discord.Application/bin
-      - dev-discord-MARS.Discord.Infrastructure-obj:/src/src/MARS.Discord/MARS.Discord.Infrastructure/obj
-      - dev-discord-MARS.Discord.Infrastructure-bin:/src/src/MARS.Discord/MARS.Discord.Infrastructure/bin
-      - dev-discord-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-discord-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-discord-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-discord-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-discord-MARS.Shared.Contracts.TTS-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/obj
-      - dev-discord-MARS.Shared.Contracts.TTS-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/bin
-      - dev-discord-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-discord-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-discord-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
-      - dev-discord-MARS.Platform.Infrastructure.YouTube-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/bin
-      - dev-discord-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-discord-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-discord-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-discord-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-discord-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-discord-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-discord-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-discord-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-discord-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-discord-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-discord-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-discord-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-discord-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-discord-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-discord-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-discord-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-discord-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-discord-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-discord-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-discord-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-discord-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-discord-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-discord-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-discord-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-discord-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-discord-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-discord-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-discord-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-discord-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-discord-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-discord-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-discord-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-discord-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-discord-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-discord-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-discord-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-discord-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-discord-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Discord/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_DISCORD}:8080"
       - "${MARS_PORT_DISCORD_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.Discord/MARS.Discord.Host/MARS.Discord.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
   commands:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-commands-obj:/src/src/MARS.Commands/MARS.Commands.Host/obj
-      - dev-commands-bin:/src/src/MARS.Commands/MARS.Commands.Host/bin
-      - dev-commands-MARS.Commands.Api-obj:/src/src/MARS.Commands/MARS.Commands.Api/obj
-      - dev-commands-MARS.Commands.Api-bin:/src/src/MARS.Commands/MARS.Commands.Api/bin
-      - dev-commands-MARS.Commands.Application-obj:/src/src/MARS.Commands/MARS.Commands.Application/obj
-      - dev-commands-MARS.Commands.Application-bin:/src/src/MARS.Commands/MARS.Commands.Application/bin
-      - dev-commands-MARS.Commands.Infrastructure-obj:/src/src/MARS.Commands/MARS.Commands.Infrastructure/obj
-      - dev-commands-MARS.Commands.Infrastructure-bin:/src/src/MARS.Commands/MARS.Commands.Infrastructure/bin
-      - dev-commands-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-commands-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-commands-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-commands-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-commands-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-commands-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-commands-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-commands-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-commands-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-commands-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-commands-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-commands-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-commands-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-commands-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-commands-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-commands-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-commands-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-commands-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-commands-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-commands-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-commands-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-commands-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-commands-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-commands-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-commands-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-commands-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-commands-MARS.Commands.Infrastructure.Postgres-obj:/src/src/MARS.Commands/MARS.Commands.Infrastructure.Postgres/obj
-      - dev-commands-MARS.Commands.Infrastructure.Postgres-bin:/src/src/MARS.Commands/MARS.Commands.Infrastructure.Postgres/bin
-      - dev-commands-MARS.Commands.Domain-obj:/src/src/MARS.Commands/MARS.Commands.Domain/obj
-      - dev-commands-MARS.Commands.Domain-bin:/src/src/MARS.Commands/MARS.Commands.Domain/bin
-      - dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-commands-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-commands-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-commands-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-commands-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-commands-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-commands-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-commands-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-commands-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-commands-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-commands-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-commands-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-commands-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-commands-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-commands-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-commands-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-commands-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Commands/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_COMMANDS}:8080"
       - "${MARS_PORT_COMMANDS_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.Commands/MARS.Commands.Host/MARS.Commands.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
   sound-request:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-sound-request-obj:/src/src/MARS.SoundRequest/MARS.SoundRequest.Host/obj
-      - dev-sound-request-bin:/src/src/MARS.SoundRequest/MARS.SoundRequest.Host/bin
-      - dev-sound-request-MARS.SoundRequest.Api-obj:/src/src/MARS.SoundRequest/MARS.SoundRequest.Api/obj
-      - dev-sound-request-MARS.SoundRequest.Api-bin:/src/src/MARS.SoundRequest/MARS.SoundRequest.Api/bin
-      - dev-sound-request-MARS.SoundRequest.Application-obj:/src/src/MARS.SoundRequest/MARS.SoundRequest.Application/obj
-      - dev-sound-request-MARS.SoundRequest.Application-bin:/src/src/MARS.SoundRequest/MARS.SoundRequest.Application/bin
-      - dev-sound-request-MARS.SoundRequest.Domain-obj:/src/src/MARS.SoundRequest/MARS.SoundRequest.Domain/obj
-      - dev-sound-request-MARS.SoundRequest.Domain-bin:/src/src/MARS.SoundRequest/MARS.SoundRequest.Domain/bin
-      - dev-sound-request-MARS.SoundRequest.Infrastructure-obj:/src/src/MARS.SoundRequest/MARS.SoundRequest.Infrastructure/obj
-      - dev-sound-request-MARS.SoundRequest.Infrastructure-bin:/src/src/MARS.SoundRequest/MARS.SoundRequest.Infrastructure/bin
-      - dev-sound-request-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-sound-request-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-sound-request-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-sound-request-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-sound-request-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-sound-request-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Events-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Events-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-sound-request-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-sound-request-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-sound-request-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-sound-request-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-sound-request-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-sound-request-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-sound-request-MARS.Shared.Contracts.SoundRequest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/obj
-      - dev-sound-request-MARS.Shared.Contracts.SoundRequest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/bin
-      - dev-sound-request-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
-      - dev-sound-request-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
-      - dev-sound-request-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-sound-request-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-sound-request-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-sound-request-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-sound-request-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-sound-request-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-sound-request-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-sound-request-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-sound-request-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-sound-request-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-sound-request-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-sound-request-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-sound-request-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
-      - dev-sound-request-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
-      - dev-sound-request-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-sound-request-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-sound-request-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-sound-request-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.SoundRequest/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_SOUND_REQUEST}:8080"
       - "${MARS_PORT_SOUND_REQUEST_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.SoundRequest/MARS.SoundRequest.Host/MARS.SoundRequest.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
   tts:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-tts-obj:/src/src/MARS.TTS/MARS.TTS.Host/obj
-      - dev-tts-bin:/src/src/MARS.TTS/MARS.TTS.Host/bin
-      - dev-tts-MARS.TTS.Api.Rest-obj:/src/src/MARS.TTS/MARS.TTS.Api.Rest/obj
-      - dev-tts-MARS.TTS.Api.Rest-bin:/src/src/MARS.TTS/MARS.TTS.Api.Rest/bin
-      - dev-tts-MARS.TTS.Application-obj:/src/src/MARS.TTS/MARS.TTS.Application/obj
-      - dev-tts-MARS.TTS.Application-bin:/src/src/MARS.TTS/MARS.TTS.Application/bin
-      - dev-tts-MARS.TTS.Infrastructure-obj:/src/src/MARS.TTS/MARS.TTS.Infrastructure/obj
-      - dev-tts-MARS.TTS.Infrastructure-bin:/src/src/MARS.TTS/MARS.TTS.Infrastructure/bin
-      - dev-tts-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-tts-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-tts-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-tts-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-tts-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-tts-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-tts-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-tts-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-tts-MARS.Platform.Infrastructure.Events-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/obj
-      - dev-tts-MARS.Platform.Infrastructure.Events-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/bin
-      - dev-tts-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-tts-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-tts-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-tts-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-tts-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-tts-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-tts-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-tts-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-tts-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-tts-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-tts-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-tts-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-tts-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-tts-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-tts-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-tts-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-tts-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-tts-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-tts-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-tts-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-tts-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
-      - dev-tts-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
-      - dev-tts-MARS.Shared.Contracts.TTS-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/obj
-      - dev-tts-MARS.Shared.Contracts.TTS-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.TTS/bin
-      - dev-tts-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-tts-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-tts-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-tts-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-tts-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-tts-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-tts-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-tts-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-tts-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-tts-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-tts-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-tts-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-tts-MARS.TTS.Api.Grpc-bin:/src/src/MARS.TTS/MARS.TTS.Api.Grpc/bin
-      - dev-tts-MARS.TTS.Api.Grpc-obj:/src/src/MARS.TTS/MARS.TTS.Api.Grpc/obj
-      - dev-tts-MARS.TTS.Api.Hub-bin:/src/src/MARS.TTS/MARS.TTS.Api.Hub/bin
-      - dev-tts-MARS.TTS.Api.Hub-obj:/src/src/MARS.TTS/MARS.TTS.Api.Hub/obj
-      - dev-tts-MARS.TTS.Infrastructure.Onnx-bin:/src/src/MARS.TTS/MARS.TTS.Infrastructure.Onnx/bin
-      - dev-tts-MARS.TTS.Infrastructure.Onnx-obj:/src/src/MARS.TTS/MARS.TTS.Infrastructure.Onnx/obj
-      - dev-tts-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
-      - dev-tts-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
-      - dev-tts-MARS.TTS.Presentation.Player-bin:/src/src/MARS.TTS/MARS.TTS.Presentation.Player/bin
-      - dev-tts-MARS.TTS.Presentation.Player-obj:/src/src/MARS.TTS/MARS.TTS.Presentation.Player/obj
-      - dev-tts-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-tts-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-tts-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-tts-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.TTS/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
-      Tts__AssetsRoot: /src/src/MARS.TTS/assets
+      Tts__AssetsRoot: /app/assets
     ports:
       - "${MARS_PORT_TTS}:8080"
       - "${MARS_PORT_TTS_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.TTS/MARS.TTS.Host/MARS.TTS.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
   obs:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-obs-obj:/src/src/MARS.OBS/MARS.OBS.Host/obj
-      - dev-obs-bin:/src/src/MARS.OBS/MARS.OBS.Host/bin
-      - dev-obs-MARS.OBS.Api.Rest-obj:/src/src/MARS.OBS/MARS.OBS.Api.Rest/obj
-      - dev-obs-MARS.OBS.Api.Rest-bin:/src/src/MARS.OBS/MARS.OBS.Api.Rest/bin
-      - dev-obs-MARS.OBS.Application-obj:/src/src/MARS.OBS/MARS.OBS.Application/obj
-      - dev-obs-MARS.OBS.Application-bin:/src/src/MARS.OBS/MARS.OBS.Application/bin
-      - dev-obs-MARS.OBS.Infrastructure-obj:/src/src/MARS.OBS/MARS.OBS.Infrastructure/obj
-      - dev-obs-MARS.OBS.Infrastructure-bin:/src/src/MARS.OBS/MARS.OBS.Infrastructure/bin
-      - dev-obs-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-obs-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-obs-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-obs-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-obs-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-obs-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-obs-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-obs-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-obs-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-obs-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-obs-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-obs-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-obs-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-obs-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-obs-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-obs-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-obs-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-obs-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-obs-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-obs-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-obs-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-obs-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-obs-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-obs-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-obs-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-obs-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-obs-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-obs-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-obs-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-obs-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-obs-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-obs-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-obs-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-obs-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-obs-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-obs-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-obs-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-obs-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-obs-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-obs-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-obs-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-obs-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-obs-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-obs-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.OBS/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_WEBROOT: /app/wwwroot
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_OBS}:8080"
-    command: ["dotnet", "run", "--project", "src/MARS.OBS/MARS.OBS.Host/MARS.OBS.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
   alerts:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-alerts-obj:/src/src/MARS.Alerts/MARS.Alerts.Api/obj
-      - dev-alerts-bin:/src/src/MARS.Alerts/MARS.Alerts.Api/bin
-      - dev-alerts-MARS.Alerts.Application-obj:/src/src/MARS.Alerts/MARS.Alerts.Application/obj
-      - dev-alerts-MARS.Alerts.Application-bin:/src/src/MARS.Alerts/MARS.Alerts.Application/bin
-      - dev-alerts-MARS.Alerts.Presentation.Overlay-obj:/src/src/MARS.Alerts/MARS.Alerts.Presentation.Overlay/obj
-      - dev-alerts-MARS.Alerts.Presentation.Overlay-bin:/src/src/MARS.Alerts/MARS.Alerts.Presentation.Overlay/bin
-      - dev-alerts-MARS.Alerts.Infrastructure-obj:/src/src/MARS.Alerts/MARS.Alerts.Infrastructure/obj
-      - dev-alerts-MARS.Alerts.Infrastructure-bin:/src/src/MARS.Alerts/MARS.Alerts.Infrastructure/bin
-      - dev-alerts-MARS.Modules.Alerts.Application.Adhd-obj:/src/src/MARS.Modules.Alerts/MARS.Modules.Alerts.Application.Adhd/obj
-      - dev-alerts-MARS.Modules.Alerts.Application.Adhd-bin:/src/src/MARS.Modules.Alerts/MARS.Modules.Alerts.Application.Adhd/bin
-      - dev-alerts-MARS.Modules.Alerts.Infrastructure.Postgres-obj:/src/src/MARS.Modules.Alerts/MARS.Modules.Alerts.Infrastructure.Postgres/obj
-      - dev-alerts-MARS.Modules.Alerts.Infrastructure.Postgres-bin:/src/src/MARS.Modules.Alerts/MARS.Modules.Alerts.Infrastructure.Postgres/bin
-      - dev-alerts-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-alerts-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-alerts-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-alerts-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-alerts-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-alerts-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-alerts-MARS.Alerts.Application.TwitchRewards-obj:/src/src/MARS.Alerts/MARS.Alerts.Application.TwitchRewards/obj
-      - dev-alerts-MARS.Alerts.Application.TwitchRewards-bin:/src/src/MARS.Alerts/MARS.Alerts.Application.TwitchRewards/bin
-      - dev-alerts-MARS.Alerts.Application.TwitchMessages-obj:/src/src/MARS.Alerts/MARS.Alerts.Application.TwitchMessages/obj
-      - dev-alerts-MARS.Alerts.Application.TwitchMessages-bin:/src/src/MARS.Alerts/MARS.Alerts.Application.TwitchMessages/bin
-      - dev-alerts-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
-      - dev-alerts-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
-      - dev-alerts-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-alerts-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-alerts-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-alerts-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-alerts-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-alerts-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Events-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Events-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-alerts-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-alerts-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-alerts-MARS.Twitch.Infrastructure-obj:/src/src/MARS.Twitch/MARS.Twitch.Infrastructure/obj
-      - dev-alerts-MARS.Twitch.Infrastructure-bin:/src/src/MARS.Twitch/MARS.Twitch.Infrastructure/bin
-      - dev-alerts-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
-      - dev-alerts-MARS.Platform.Infrastructure.YouTube-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/bin
-      - dev-alerts-MARS.Twitch.Domain-obj:/src/src/MARS.Twitch/MARS.Twitch.Domain/obj
-      - dev-alerts-MARS.Twitch.Domain-bin:/src/src/MARS.Twitch/MARS.Twitch.Domain/bin
-      - dev-alerts-MARS.Twitch.Application-obj:/src/src/MARS.Twitch/MARS.Twitch.Application/obj
-      - dev-alerts-MARS.Twitch.Application-bin:/src/src/MARS.Twitch/MARS.Twitch.Application/bin
-      - dev-alerts-MARS.Alerts.Models.Overlay-obj:/src/src/MARS.Alerts/MARS.Alerts.Models.Overlay/obj
-      - dev-alerts-MARS.Alerts.Models.Overlay-bin:/src/src/MARS.Alerts/MARS.Alerts.Models.Overlay/bin
-      - dev-alerts-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-alerts-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-alerts-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-alerts-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-alerts-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-alerts-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-alerts-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-alerts-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-alerts-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-alerts-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-alerts-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-alerts-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-alerts-MARS.SoundRequest.Models-bin:/src/src/MARS.SoundRequest/MARS.SoundRequest.Models/bin
-      - dev-alerts-MARS.SoundRequest.Models-obj:/src/src/MARS.SoundRequest/MARS.SoundRequest.Models/obj
-      - dev-alerts-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
-      - dev-alerts-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
-      - dev-alerts-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-alerts-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-alerts-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-alerts-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Alerts/MARS.Alerts.Api/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_WEBROOT: /app/wwwroot
@@ -799,167 +162,34 @@ services:
     ports:
       - "${MARS_PORT_ALERTS}:8080"
       - "${MARS_PORT_ALERTS_GRPC}:8081"
-    command: ["dotnet", "run", "--project", "src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
 
   scoreboard:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-scoreboard-obj:/src/src/MARS.Scoreboard/MARS.Scoreboard.Host/obj
-      - dev-scoreboard-bin:/src/src/MARS.Scoreboard/MARS.Scoreboard.Host/bin
-      - dev-scoreboard-MARS.Scoreboard.Api-obj:/src/src/MARS.Scoreboard/MARS.Scoreboard.Api/obj
-      - dev-scoreboard-MARS.Scoreboard.Api-bin:/src/src/MARS.Scoreboard/MARS.Scoreboard.Api/bin
-      - dev-scoreboard-MARS.Scoreboard.Application-obj:/src/src/MARS.Scoreboard/MARS.Scoreboard.Application/obj
-      - dev-scoreboard-MARS.Scoreboard.Application-bin:/src/src/MARS.Scoreboard/MARS.Scoreboard.Application/bin
-      - dev-scoreboard-MARS.Scoreboard.Domain-obj:/src/src/MARS.Scoreboard/MARS.Scoreboard.Domain/obj
-      - dev-scoreboard-MARS.Scoreboard.Domain-bin:/src/src/MARS.Scoreboard/MARS.Scoreboard.Domain/bin
-      - dev-scoreboard-MARS.Scoreboard.Infrastructure.Postgres-obj:/src/src/MARS.Scoreboard/MARS.Scoreboard.Infrastructure.Postgres/obj
-      - dev-scoreboard-MARS.Scoreboard.Infrastructure.Postgres-bin:/src/src/MARS.Scoreboard/MARS.Scoreboard.Infrastructure.Postgres/bin
-      - dev-scoreboard-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-scoreboard-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-scoreboard-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-scoreboard-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-scoreboard-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-scoreboard-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Events-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Events-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Events/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-scoreboard-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-scoreboard-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-scoreboard-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-scoreboard-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-scoreboard-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-scoreboard-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-scoreboard-MARS.Shared.Contracts.Scoreboard-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/obj
-      - dev-scoreboard-MARS.Shared.Contracts.Scoreboard-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/bin
-      - dev-scoreboard-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
-      - dev-scoreboard-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
-      - dev-scoreboard-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-scoreboard-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-scoreboard-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-scoreboard-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-scoreboard-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-scoreboard-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-scoreboard-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-scoreboard-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-scoreboard-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-scoreboard-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-scoreboard-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-scoreboard-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-scoreboard-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
-      - dev-scoreboard-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
-      - dev-scoreboard-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-scoreboard-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-scoreboard-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-scoreboard-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Scoreboard/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_SCOREBOARD}:8080"
-    command: ["dotnet", "run", "--project", "src/MARS.Scoreboard/MARS.Scoreboard.Host/MARS.Scoreboard.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
   media-storage:
     <<: *dev-defaults
+    # Медиа-каталог приходит host bind-mount'ом и под Windows виден как 0:0,
+    # а LibGit2Sharp отказывается работать с репозиторием «чужого» владельца
+    # (dubious ownership). Поэтому сервис запускается под root и в dev, и в
+    # проде; остальные сервисы работают под app (USER $APP_UID в образе).
+    user: "0:0"
     volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-media-storage-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Host/obj
-      - dev-media-storage-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Host/bin
-      - dev-media-storage-MARS.MediaStorage.Api.Rest-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Api.Rest/obj
-      - dev-media-storage-MARS.MediaStorage.Api.Rest-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Api.Rest/bin
-      - dev-media-storage-MARS.MediaStorage.Application-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Application/obj
-      - dev-media-storage-MARS.MediaStorage.Application-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Application/bin
-      - dev-media-storage-MARS.MediaStorage.Domain-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Domain/obj
-      - dev-media-storage-MARS.MediaStorage.Domain-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Domain/bin
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Git-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/obj
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Git-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/bin
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Media-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Media/obj
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Media-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Media/bin
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Postgres-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Postgres/obj
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Postgres-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Postgres/bin
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Telegram-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Telegram/obj
-      - dev-media-storage-MARS.MediaStorage.Infrastructure.Telegram-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Telegram/bin
-      - dev-media-storage-MARS.MediaStorage.Presentation.Storage-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Presentation.Storage/obj
-      - dev-media-storage-MARS.MediaStorage.Presentation.Storage-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Presentation.Storage/bin
-      - dev-media-storage-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-media-storage-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-media-storage-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-media-storage-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-media-storage-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-media-storage-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-media-storage-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-media-storage-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-media-storage-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-media-storage-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.SoundCloud/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.SoundCloud/bin
-      - dev-media-storage-MARS.Platform.Infrastructure.YouTube-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/obj
-      - dev-media-storage-MARS.Platform.Infrastructure.YouTube-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.YouTube/bin
       # Ключи Data Protection переживают пересоздание dev-контейнера:
-      # иначе формы storage-ui ломаются с «The key {…} was not found in the
-      # key ring».
-      - dev-media-storage-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-media-storage-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-media-storage-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-media-storage-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-media-storage-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-media-storage-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-media-storage-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-media-storage-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-media-storage-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-media-storage-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-media-storage-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-media-storage-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-media-storage-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-media-storage-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-media-storage-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-media-storage-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
-      # Ключи Data Protection переживают пересоздание dev-контейнера и
-      # перезапуск dotnet watch: иначе формы storage-ui ломаются с
+      # иначе формы storage-ui ломаются с
       # «The key {…} was not found in the key ring».
       - media-storage-dataprotection:/app/dataprotection-keys
     build:
       context: .
       dockerfile: src/MARS.MediaStorage/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_WEBROOT: /app/wwwroot
@@ -970,154 +200,31 @@ services:
     ports:
       - "${MARS_PORT_MEDIA_STORAGE}:8080"
       - "${MARS_PORT_MEDIA_STORAGE_GRPC}:8081"
-    # Сборка и запуск при старте контейнера. Hot Reload нет: изменения
-    # .cshtml, CSS и JS применяются после пересоздания контейнера.
-    command: ["dotnet", "run", "--project", "src/MARS.MediaStorage/MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
+    # Образ собирается стадией final: правки .cshtml, CSS и JS видны только
+    # после пересборки образа и пересоздания контейнера.
 
   videos365:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-videos365-obj:/src/src/MARS.Videos365/MARS.Videos365.Host/obj
-      - dev-videos365-bin:/src/src/MARS.Videos365/MARS.Videos365.Host/bin
-      - dev-videos365-MARS.Videos365.Application-obj:/src/src/MARS.Videos365/MARS.Videos365.Application/obj
-      - dev-videos365-MARS.Videos365.Application-bin:/src/src/MARS.Videos365/MARS.Videos365.Application/bin
-      - dev-videos365-MARS.Videos365.Domain-obj:/src/src/MARS.Videos365/MARS.Videos365.Domain/obj
-      - dev-videos365-MARS.Videos365.Domain-bin:/src/src/MARS.Videos365/MARS.Videos365.Domain/bin
-      - dev-videos365-MARS.Videos365.Infrastructure-obj:/src/src/MARS.Videos365/MARS.Videos365.Infrastructure/obj
-      - dev-videos365-MARS.Videos365.Infrastructure-bin:/src/src/MARS.Videos365/MARS.Videos365.Infrastructure/bin
-      - dev-videos365-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-videos365-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-videos365-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-videos365-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-videos365-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-videos365-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-videos365-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-videos365-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-videos365-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-videos365-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-videos365-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-videos365-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-videos365-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-videos365-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-videos365-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-videos365-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-videos365-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-videos365-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-videos365-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-videos365-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-videos365-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-videos365-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-videos365-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-videos365-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-videos365-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-videos365-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-videos365-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-videos365-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-videos365-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-videos365-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Videos365/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_VIDEOS365}:8080"
-    command: ["dotnet", "run", "--project", "src/MARS.Videos365/MARS.Videos365.Host/MARS.Videos365.Host.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
   admin:
     <<: *dev-defaults
-    volumes:
-      - ./:/src
-      - nuget-packages:/root/.nuget/packages
-      - dev-admin-obj:/src/src/MARS.Admin/MARS.Admin.Api/obj
-      - dev-admin-bin:/src/src/MARS.Admin/MARS.Admin.Api/bin
-      - dev-admin-MARS.Admin.Application-obj:/src/src/MARS.Admin/MARS.Admin.Application/obj
-      - dev-admin-MARS.Admin.Application-bin:/src/src/MARS.Admin/MARS.Admin.Application/bin
-      - dev-admin-MARS.Admin.Domain-obj:/src/src/MARS.Admin/MARS.Admin.Domain/obj
-      - dev-admin-MARS.Admin.Domain-bin:/src/src/MARS.Admin/MARS.Admin.Domain/bin
-      - dev-admin-MARS.Admin.Infrastructure.Postgres-obj:/src/src/MARS.Admin/MARS.Admin.Infrastructure.Postgres/obj
-      - dev-admin-MARS.Admin.Infrastructure.Postgres-bin:/src/src/MARS.Admin/MARS.Admin.Infrastructure.Postgres/bin
-      - dev-admin-MARS.Admin.Infrastructure.Shikimori-obj:/src/src/MARS.Admin/MARS.Admin.Infrastructure.Shikimori/obj
-      - dev-admin-MARS.Admin.Infrastructure.Shikimori-bin:/src/src/MARS.Admin/MARS.Admin.Infrastructure.Shikimori/bin
-      - dev-admin-MARS.Shared.Kernel-obj:/src/src/MARS.Shared/MARS.Shared.Kernel/obj
-      - dev-admin-MARS.Shared.Kernel-bin:/src/src/MARS.Shared/MARS.Shared.Kernel/bin
-      - dev-admin-MARS.Shared.Contracts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts/obj
-      - dev-admin-MARS.Shared.Contracts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts/bin
-      - dev-admin-MARS.WaifuGacha.Domain-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/obj
-      - dev-admin-MARS.WaifuGacha.Domain-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/bin
-      - dev-admin-MARS.Platform.Infrastructure.RabbitMq-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/obj
-      - dev-admin-MARS.Platform.Infrastructure.RabbitMq-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/bin
-      - dev-admin-MARS.Platform.Infrastructure.Postgres-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/obj
-      - dev-admin-MARS.Platform.Infrastructure.Postgres-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Postgres/bin
-      - dev-admin-MARS.Platform.Infrastructure.Observability.Logging-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/obj
-      - dev-admin-MARS.Platform.Infrastructure.Observability.Logging-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Logging/bin
-      - dev-admin-MARS.Platform.Infrastructure.Observability.Telemetry-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/obj
-      - dev-admin-MARS.Platform.Infrastructure.Observability.Telemetry-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Observability.Telemetry/bin
-      - dev-admin-MARS.Platform.Infrastructure.Web.AspNetCore-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/obj
-      - dev-admin-MARS.Platform.Infrastructure.Web.AspNetCore-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/bin
-      - dev-admin-MARS.Platform.Infrastructure.Development-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/obj
-      - dev-admin-MARS.Platform.Infrastructure.Development-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Development/bin
-      - dev-admin-MARS.Platform.Infrastructure.Hosting-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/obj
-      - dev-admin-MARS.Platform.Infrastructure.Hosting-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Hosting/bin
-      - dev-admin-MARS.Platform.Infrastructure.Http-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/obj
-      - dev-admin-MARS.Platform.Infrastructure.Grpc-obj:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/obj
-      - dev-admin-MARS.Platform.Infrastructure.Grpc-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Grpc/bin
-      - dev-admin-MARS.Shared.Contracts.WaifuGacha.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/obj
-      - dev-admin-MARS.Shared.Contracts.WaifuGacha.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.WaifuGacha.Rest/bin
-      - dev-admin-MARS.Shared.Contracts.Twitch.Rest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/obj
-      - dev-admin-MARS.Shared.Contracts.Twitch.Rest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Twitch.Rest/bin
-      - dev-admin-MARS.Platform.Infrastructure.Http-bin:/src/src/MARS.Platform/MARS.Platform.Infrastructure.Http/bin
-      - dev-admin-MARS.Shared.Contracts.SoundRequest-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/obj
-      - dev-admin-MARS.Shared.Contracts.SoundRequest-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.SoundRequest/bin
-      - dev-admin-MARS.Shared.Contracts.Alerts-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/obj
-      - dev-admin-MARS.Shared.Contracts.Alerts-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Alerts/bin
-      - dev-admin-MARS.Shared.Contracts.Scoreboard-obj:/src/src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/obj
-      - dev-admin-MARS.Shared.Contracts.Scoreboard-bin:/src/src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/bin
-      - dev-admin-MARS.Alerts.Models-bin:/src/src/MARS.Alerts/MARS.Alerts.Models/bin
-      - dev-admin-MARS.Alerts.Models-obj:/src/src/MARS.Alerts/MARS.Alerts.Models/obj
-      - dev-admin-MARS.AudioController.Models-bin:/src/src/MARS.AudioController/MARS.AudioController.Models/bin
-      - dev-admin-MARS.AudioController.Models-obj:/src/src/MARS.AudioController/MARS.AudioController.Models/obj
-      - dev-admin-MARS.Commands.Models-bin:/src/src/MARS.Commands/MARS.Commands.Models/bin
-      - dev-admin-MARS.Commands.Models-obj:/src/src/MARS.Commands/MARS.Commands.Models/obj
-      - dev-admin-MARS.Discord.Models-bin:/src/src/MARS.Discord/MARS.Discord.Models/bin
-      - dev-admin-MARS.Discord.Models-obj:/src/src/MARS.Discord/MARS.Discord.Models/obj
-      - dev-admin-MARS.MediaStorage.Models-bin:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/bin
-      - dev-admin-MARS.MediaStorage.Models-obj:/src/src/MARS.MediaStorage/MARS.MediaStorage.Models/obj
-      - dev-admin-MARS.Shikimori.Models-bin:/src/src/MARS.Shikimori/MARS.Shikimori.Models/bin
-      - dev-admin-MARS.Shikimori.Models-obj:/src/src/MARS.Shikimori/MARS.Shikimori.Models/obj
-      - dev-admin-MARS.TTS.Models-bin:/src/src/MARS.TTS/MARS.TTS.Models/bin
-      - dev-admin-MARS.TTS.Models-obj:/src/src/MARS.TTS/MARS.TTS.Models/obj
-      - dev-admin-MARS.Twitch.Models-bin:/src/src/MARS.Twitch/MARS.Twitch.Models/bin
-      - dev-admin-MARS.Twitch.Models-obj:/src/src/MARS.Twitch/MARS.Twitch.Models/obj
-      - dev-admin-MARS.WaifuGacha.Models-bin:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/bin
-      - dev-admin-MARS.WaifuGacha.Models-obj:/src/src/MARS.WaifuGacha/MARS.WaifuGacha.Models/obj
     build:
       context: .
       dockerfile: src/MARS.Admin/MARS.Admin.Api/Dockerfile
-      target: dev
+      target: final
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_ADMIN}:8080"
-    command: ["dotnet", "run", "--project", "src/MARS.Admin/MARS.Admin.Api/MARS.Admin.Api.csproj", "--no-launch-profile", "--urls", "http://+:8080"]
 
   shikimori:
     ports:
@@ -1175,838 +282,6 @@ services:
 volumes:
   # Ключи Data Protection MediaStorage (antiforgery форм storage-ui). Том тот же,
   # что в базовом compose; здесь объявлен повторно, потому что
-  # check_dev_volumes.py сверяет top-level volumes именно dev-файла.
+  # DevComposeTests.DevСервисыИспользуютТолькоОбъявленныеИменованныеТома
+  # сверяет объявления томов именно dev-файла.
   media-storage-dataprotection:
-  dev-alerts-MARS.Twitch.Infrastructure-obj:
-  dev-alerts-MARS.Twitch.Infrastructure-bin:
-  dev-alerts-MARS.Platform.Infrastructure.YouTube-obj:
-  dev-alerts-MARS.Platform.Infrastructure.YouTube-bin:
-  dev-alerts-MARS.Twitch.Domain-obj:
-  dev-alerts-MARS.Twitch.Domain-bin:
-  dev-alerts-MARS.Twitch.Application-obj:
-  dev-alerts-MARS.Twitch.Application-bin:
-  dev-commands-MARS.Commands.Infrastructure.Postgres-obj:
-  dev-commands-MARS.Commands.Infrastructure.Postgres-bin:
-  dev-commands-MARS.Commands.Domain-obj:
-  dev-commands-MARS.Commands.Domain-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.SoundCloud-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.YouTube-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.YouTube-bin:
-  nuget-packages:
-  dev-gateway-obj:
-  dev-gateway-bin:
-  dev-gateway-MARS.Shared.Kernel-obj:
-  dev-gateway-MARS.Shared.Kernel-bin:
-  dev-gateway-MARS.Shared.Contracts-obj:
-  dev-gateway-MARS.Shared.Contracts-bin:
-  dev-gateway-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-gateway-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Development-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Development-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Http-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-gateway-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-gateway-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-gateway-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-gateway-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-gateway-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-gateway-MARS.Platform.Infrastructure.Http-bin:
-  dev-twitch-core-obj:
-  dev-twitch-core-bin:
-  dev-twitch-core-MARS.Shared.Kernel-obj:
-  dev-twitch-core-MARS.Shared.Kernel-bin:
-  dev-twitch-core-MARS.Shared.Contracts-obj:
-  dev-twitch-core-MARS.Shared.Contracts-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Development-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Development-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Http-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.Http-bin:
-  dev-twitch-core-MARS.Twitch.Api-obj:
-  dev-twitch-core-MARS.Twitch.Api-bin:
-  dev-twitch-core-MARS.Twitch.Application-obj:
-  dev-twitch-core-MARS.Twitch.Application-bin:
-  dev-twitch-core-MARS.Twitch.Domain-obj:
-  dev-twitch-core-MARS.Twitch.Domain-bin:
-  dev-twitch-core-MARS.Twitch.Infrastructure-obj:
-  dev-twitch-core-MARS.Twitch.Infrastructure-bin:
-  dev-waifu-gacha-obj:
-  dev-waifu-gacha-bin:
-  dev-waifu-gacha-MARS.WaifuGacha.Application-obj:
-  dev-waifu-gacha-MARS.WaifuGacha.Application-bin:
-  dev-waifu-gacha-MARS.WaifuGacha.Domain-obj:
-  dev-waifu-gacha-MARS.WaifuGacha.Domain-bin:
-  dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Postgres-obj:
-  dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Postgres-bin:
-  dev-waifu-gacha-MARS.Shared.Kernel-obj:
-  dev-waifu-gacha-MARS.Shared.Kernel-bin:
-  dev-waifu-gacha-MARS.Shared.Contracts-obj:
-  dev-waifu-gacha-MARS.Shared.Contracts-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Development-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Development-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Http-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-waifu-gacha-MARS.Platform.Infrastructure.Http-bin:
-  dev-telegram-obj:
-  dev-telegram-bin:
-  dev-telegram-MARS.Telegram.Api.Rest-obj:
-  dev-telegram-MARS.Telegram.Api.Rest-bin:
-  dev-telegram-MARS.Telegram.Domain-obj:
-  dev-telegram-MARS.Telegram.Domain-bin:
-  dev-telegram-MARS.Telegram.Application-obj:
-  dev-telegram-MARS.Telegram.Application-bin:
-  dev-telegram-MARS.Telegram.Infrastructure.Postgres-obj:
-  dev-telegram-MARS.Telegram.Infrastructure.Postgres-bin:
-  dev-telegram-MARS.Telegram.Infrastructure.MTProto-obj:
-  dev-telegram-MARS.Telegram.Infrastructure.MTProto-bin:
-  dev-telegram-MARS.Telegram.Infrastructure.GooglePhotos-obj:
-  dev-telegram-MARS.Telegram.Infrastructure.GooglePhotos-bin:
-  dev-telegram-MARS.Shared.Kernel-obj:
-  dev-telegram-MARS.Shared.Kernel-bin:
-  dev-telegram-MARS.Shared.Contracts-obj:
-  dev-telegram-MARS.Shared.Contracts-bin:
-  dev-telegram-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-telegram-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Development-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Development-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Http-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-telegram-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-telegram-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-telegram-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-telegram-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-telegram-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-telegram-MARS.Platform.Infrastructure.Http-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Events-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Events-bin:
-  dev-alerts-obj:
-  dev-alerts-bin:
-  dev-alerts-MARS.Alerts.Application-obj:
-  dev-alerts-MARS.Alerts.Application-bin:
-  dev-alerts-MARS.Alerts.Presentation.Overlay-obj:
-  dev-alerts-MARS.Alerts.Presentation.Overlay-bin:
-  dev-alerts-MARS.Alerts.Infrastructure-obj:
-  dev-alerts-MARS.Alerts.Infrastructure-bin:
-  dev-alerts-MARS.Modules.Alerts.Application.Adhd-obj:
-  dev-alerts-MARS.Modules.Alerts.Application.Adhd-bin:
-  dev-alerts-MARS.Modules.Alerts.Infrastructure.Postgres-obj:
-  dev-alerts-MARS.Modules.Alerts.Infrastructure.Postgres-bin:
-  dev-alerts-MARS.Shared.Kernel-obj:
-  dev-alerts-MARS.Shared.Kernel-bin:
-  dev-alerts-MARS.Shared.Contracts-obj:
-  dev-alerts-MARS.Shared.Contracts-bin:
-  dev-alerts-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-alerts-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Development-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Development-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Http-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-alerts-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-alerts-MARS.Platform.Infrastructure.Http-bin:
-  dev-media-storage-obj:
-  dev-media-storage-bin:
-  dev-media-storage-MARS.MediaStorage.Api.Rest-obj:
-  dev-media-storage-MARS.MediaStorage.Api.Rest-bin:
-  dev-media-storage-MARS.MediaStorage.Application-obj:
-  dev-media-storage-MARS.MediaStorage.Application-bin:
-  dev-media-storage-MARS.MediaStorage.Domain-obj:
-  dev-media-storage-MARS.MediaStorage.Domain-bin:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Git-obj:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Git-bin:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Media-obj:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Media-bin:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Postgres-obj:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Postgres-bin:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Telegram-obj:
-  dev-media-storage-MARS.MediaStorage.Infrastructure.Telegram-bin:
-  dev-media-storage-MARS.MediaStorage.Presentation.Storage-obj:
-  dev-media-storage-MARS.MediaStorage.Presentation.Storage-bin:
-  dev-media-storage-MARS.Shared.Kernel-obj:
-  dev-media-storage-MARS.Shared.Kernel-bin:
-  dev-media-storage-MARS.Shared.Contracts-obj:
-  dev-media-storage-MARS.Shared.Contracts-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Development-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Development-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Http-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-media-storage-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-media-storage-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-media-storage-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-media-storage-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-media-storage-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-media-storage-MARS.Platform.Infrastructure.Http-bin:
-  dev-admin-MARS.Admin.Application-obj:
-  dev-admin-MARS.Admin.Application-bin:
-  dev-admin-MARS.Admin.Domain-obj:
-  dev-admin-MARS.Admin.Domain-bin:
-  dev-admin-MARS.Admin.Infrastructure.Postgres-obj:
-  dev-admin-MARS.Admin.Infrastructure.Postgres-bin:
-  dev-admin-MARS.Admin.Infrastructure.Shikimori-obj:
-  dev-admin-MARS.Admin.Infrastructure.Shikimori-bin:
-  dev-admin-obj:
-  dev-admin-bin:
-  dev-admin-MARS.Shared.Kernel-obj:
-  dev-admin-MARS.Shared.Kernel-bin:
-  dev-admin-MARS.Shared.Contracts-obj:
-  dev-admin-MARS.Shared.Contracts-bin:
-  dev-admin-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-admin-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-admin-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-admin-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-admin-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-admin-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-admin-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-admin-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-admin-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-admin-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-admin-MARS.Platform.Infrastructure.Development-obj:
-  dev-admin-MARS.Platform.Infrastructure.Development-bin:
-  dev-admin-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-admin-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-admin-MARS.Platform.Infrastructure.Http-obj:
-  dev-admin-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-admin-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-admin-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-admin-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-admin-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-admin-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-admin-MARS.Platform.Infrastructure.Http-bin:
-  dev-commands-MARS.Commands.Api-bin:
-  dev-commands-MARS.Commands.Api-obj:
-  dev-commands-MARS.Commands.Application-bin:
-  dev-commands-MARS.Commands.Application-obj:
-  dev-commands-MARS.Commands.Infrastructure-bin:
-  dev-commands-MARS.Commands.Infrastructure-obj:
-  dev-commands-MARS.Platform.Infrastructure.Development-bin:
-  dev-commands-MARS.Platform.Infrastructure.Development-obj:
-  dev-commands-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-commands-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-commands-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-commands-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-commands-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-commands-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-commands-MARS.Platform.Infrastructure.Http-bin:
-  dev-commands-MARS.Platform.Infrastructure.Http-obj:
-  dev-commands-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-commands-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-commands-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-commands-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-commands-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-commands-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-commands-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-commands-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-commands-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-commands-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-commands-MARS.Shared.Contracts-bin:
-  dev-commands-MARS.Shared.Contracts-obj:
-  dev-commands-MARS.Shared.Kernel-bin:
-  dev-commands-MARS.Shared.Kernel-obj:
-  dev-commands-bin:
-  dev-commands-obj:
-  dev-discord-MARS.Discord.Api-bin:
-  dev-discord-MARS.Discord.Api-obj:
-  dev-discord-MARS.Discord.Application-bin:
-  dev-discord-MARS.Discord.Application-obj:
-  dev-discord-MARS.Discord.Infrastructure-bin:
-  dev-discord-MARS.Discord.Infrastructure-obj:
-  dev-discord-MARS.Platform.Infrastructure.Development-bin:
-  dev-discord-MARS.Platform.Infrastructure.Development-obj:
-  dev-discord-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-discord-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-discord-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-discord-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-discord-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-discord-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-discord-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-discord-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-discord-MARS.Platform.Infrastructure.Http-bin:
-  dev-discord-MARS.Platform.Infrastructure.Http-obj:
-  dev-discord-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-discord-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-discord-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-discord-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-discord-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-discord-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-discord-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-discord-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-discord-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-discord-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-discord-MARS.Shared.Contracts-bin:
-  dev-discord-MARS.Shared.Contracts-obj:
-  dev-discord-MARS.Shared.Contracts.TTS-bin:
-  dev-discord-MARS.Shared.Contracts.TTS-obj:
-  dev-discord-MARS.Shared.Kernel-bin:
-  dev-discord-MARS.Shared.Kernel-obj:
-  dev-discord-bin:
-  dev-discord-obj:
-  dev-obs-MARS.OBS.Api.Rest-bin:
-  dev-obs-MARS.OBS.Api.Rest-obj:
-  dev-obs-MARS.OBS.Application-bin:
-  dev-obs-MARS.OBS.Application-obj:
-  dev-obs-MARS.OBS.Infrastructure-bin:
-  dev-obs-MARS.OBS.Infrastructure-obj:
-  dev-obs-MARS.Platform.Infrastructure.Development-bin:
-  dev-obs-MARS.Platform.Infrastructure.Development-obj:
-  dev-obs-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-obs-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-obs-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-obs-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-obs-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-obs-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-obs-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-obs-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-obs-MARS.Platform.Infrastructure.Http-bin:
-  dev-obs-MARS.Platform.Infrastructure.Http-obj:
-  dev-obs-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-obs-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-obs-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-obs-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-obs-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-obs-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-obs-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-obs-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-obs-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-obs-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-obs-MARS.Shared.Contracts-bin:
-  dev-obs-MARS.Shared.Contracts-obj:
-  dev-obs-MARS.Shared.Kernel-bin:
-  dev-obs-MARS.Shared.Kernel-obj:
-  dev-obs-bin:
-  dev-obs-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Development-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Development-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Events-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Events-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-scoreboard-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-scoreboard-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-scoreboard-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-scoreboard-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Http-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Http-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-scoreboard-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-scoreboard-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-scoreboard-MARS.Scoreboard.Api-bin:
-  dev-scoreboard-MARS.Scoreboard.Api-obj:
-  dev-scoreboard-MARS.Scoreboard.Application-bin:
-  dev-scoreboard-MARS.Scoreboard.Application-obj:
-  dev-scoreboard-MARS.Scoreboard.Domain-bin:
-  dev-scoreboard-MARS.Scoreboard.Domain-obj:
-  dev-scoreboard-MARS.Scoreboard.Infrastructure.Postgres-bin:
-  dev-scoreboard-MARS.Scoreboard.Infrastructure.Postgres-obj:
-  dev-scoreboard-MARS.Shared.Contracts-bin:
-  dev-scoreboard-MARS.Shared.Contracts-obj:
-  dev-scoreboard-MARS.Shared.Kernel-bin:
-  dev-scoreboard-MARS.Shared.Kernel-obj:
-  dev-scoreboard-bin:
-  dev-scoreboard-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Development-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Development-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Events-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Events-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-sound-request-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-sound-request-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-sound-request-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-sound-request-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Http-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Http-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-sound-request-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-sound-request-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-sound-request-MARS.Shared.Contracts-bin:
-  dev-sound-request-MARS.Shared.Contracts-obj:
-  dev-sound-request-MARS.Shared.Kernel-bin:
-  dev-sound-request-MARS.Shared.Kernel-obj:
-  dev-sound-request-MARS.SoundRequest.Api-bin:
-  dev-sound-request-MARS.SoundRequest.Api-obj:
-  dev-sound-request-MARS.SoundRequest.Application-bin:
-  dev-sound-request-MARS.SoundRequest.Application-obj:
-  dev-sound-request-MARS.SoundRequest.Domain-bin:
-  dev-sound-request-MARS.SoundRequest.Domain-obj:
-  dev-sound-request-MARS.SoundRequest.Infrastructure-bin:
-  dev-sound-request-MARS.SoundRequest.Infrastructure-obj:
-  dev-sound-request-bin:
-  dev-sound-request-obj:
-  dev-tts-MARS.Platform.Infrastructure.Development-bin:
-  dev-tts-MARS.Platform.Infrastructure.Development-obj:
-  dev-tts-MARS.Platform.Infrastructure.Events-bin:
-  dev-tts-MARS.Platform.Infrastructure.Events-obj:
-  dev-tts-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-tts-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-tts-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-tts-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-tts-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-tts-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-tts-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-tts-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-tts-MARS.Platform.Infrastructure.Http-bin:
-  dev-tts-MARS.Platform.Infrastructure.Http-obj:
-  dev-tts-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-tts-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-tts-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-tts-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-tts-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-tts-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-tts-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-tts-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-tts-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-tts-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-tts-MARS.Shared.Contracts-bin:
-  dev-tts-MARS.Shared.Contracts-obj:
-  dev-tts-MARS.Shared.Contracts.TTS-bin:
-  dev-tts-MARS.Shared.Contracts.TTS-obj:
-  dev-tts-MARS.Shared.Kernel-bin:
-  dev-tts-MARS.Shared.Kernel-obj:
-  dev-tts-MARS.TTS.Api.Rest-bin:
-  dev-tts-MARS.TTS.Api.Rest-obj:
-  dev-tts-MARS.TTS.Application-bin:
-  dev-tts-MARS.TTS.Application-obj:
-  dev-tts-MARS.TTS.Infrastructure-bin:
-  dev-tts-MARS.TTS.Infrastructure-obj:
-  dev-tts-bin:
-  dev-tts-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Development-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Development-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Hosting-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Hosting-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Grpc-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Grpc-bin:
-  dev-videos365-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-videos365-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-videos365-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-videos365-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Http-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Http-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Observability.Logging-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Observability.Logging-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Observability.Telemetry-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Observability.Telemetry-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Postgres-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Postgres-obj:
-  dev-videos365-MARS.Platform.Infrastructure.RabbitMq-bin:
-  dev-videos365-MARS.Platform.Infrastructure.RabbitMq-obj:
-  dev-videos365-MARS.Platform.Infrastructure.Web.AspNetCore-bin:
-  dev-videos365-MARS.Platform.Infrastructure.Web.AspNetCore-obj:
-  dev-videos365-MARS.Shared.Contracts-bin:
-  dev-videos365-MARS.Shared.Contracts-obj:
-  dev-videos365-MARS.Shared.Kernel-bin:
-  dev-videos365-MARS.Shared.Kernel-obj:
-  dev-videos365-MARS.Videos365.Application-bin:
-  dev-videos365-MARS.Videos365.Application-obj:
-  dev-videos365-MARS.Videos365.Domain-bin:
-  dev-videos365-MARS.Videos365.Domain-obj:
-  dev-videos365-MARS.Videos365.Infrastructure-bin:
-  dev-videos365-MARS.Videos365.Infrastructure-obj:
-  dev-videos365-bin:
-  dev-videos365-obj:
-  dev-gateway-MARS.WaifuGacha.Domain-bin:
-  dev-gateway-MARS.WaifuGacha.Domain-obj:
-  dev-twitch-core-MARS.WaifuGacha.Domain-bin:
-  dev-twitch-core-MARS.WaifuGacha.Domain-obj:
-  dev-telegram-MARS.WaifuGacha.Domain-bin:
-  dev-telegram-MARS.WaifuGacha.Domain-obj:
-  dev-discord-MARS.WaifuGacha.Domain-bin:
-  dev-discord-MARS.WaifuGacha.Domain-obj:
-  dev-commands-MARS.WaifuGacha.Domain-bin:
-  dev-commands-MARS.WaifuGacha.Domain-obj:
-  dev-sound-request-MARS.WaifuGacha.Domain-bin:
-  dev-sound-request-MARS.WaifuGacha.Domain-obj:
-  dev-tts-MARS.WaifuGacha.Domain-bin:
-  dev-tts-MARS.WaifuGacha.Domain-obj:
-  dev-obs-MARS.WaifuGacha.Domain-bin:
-  dev-obs-MARS.WaifuGacha.Domain-obj:
-  dev-alerts-MARS.WaifuGacha.Domain-bin:
-  dev-alerts-MARS.WaifuGacha.Domain-obj:
-  dev-scoreboard-MARS.WaifuGacha.Domain-bin:
-  dev-scoreboard-MARS.WaifuGacha.Domain-obj:
-  dev-media-storage-MARS.WaifuGacha.Domain-bin:
-  dev-media-storage-MARS.WaifuGacha.Domain-obj:
-  dev-videos365-MARS.WaifuGacha.Domain-bin:
-  dev-videos365-MARS.WaifuGacha.Domain-obj:
-  dev-admin-MARS.WaifuGacha.Domain-bin:
-  dev-admin-MARS.WaifuGacha.Domain-obj:
-  dev-discord-MARS.Platform.Infrastructure.YouTube-bin:
-  dev-discord-MARS.Platform.Infrastructure.YouTube-obj:
-  dev-twitch-core-MARS.Platform.Infrastructure.YouTube-bin:
-  dev-twitch-core-MARS.Platform.Infrastructure.YouTube-obj:
-  dev-alerts-MARS.Alerts.Application.TwitchRewards-bin:
-  dev-alerts-MARS.Alerts.Application.TwitchRewards-obj:
-  dev-alerts-MARS.Alerts.Application.TwitchMessages-bin:
-  dev-alerts-MARS.Alerts.Application.TwitchMessages-obj:
-  dev-alerts-MARS.Shared.Contracts.Alerts-bin:
-  dev-alerts-MARS.Shared.Contracts.Alerts-obj:
-  dev-alerts-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-alerts-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-alerts-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-alerts-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-alerts-MARS.Alerts.Models.Overlay-obj:
-  dev-alerts-MARS.Alerts.Models.Overlay-bin:
-  dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-commands-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-scoreboard-MARS.Shared.Contracts.Scoreboard-obj:
-  dev-scoreboard-MARS.Shared.Contracts.Scoreboard-bin:
-  dev-scoreboard-MARS.Shared.Contracts.Alerts-obj:
-  dev-scoreboard-MARS.Shared.Contracts.Alerts-bin:
-  dev-sound-request-MARS.Shared.Contracts.SoundRequest-obj:
-  dev-sound-request-MARS.Shared.Contracts.SoundRequest-bin:
-  dev-sound-request-MARS.Shared.Contracts.Alerts-obj:
-  dev-sound-request-MARS.Shared.Contracts.Alerts-bin:
-  dev-telegram-MARS.Shared.Contracts.Alerts-obj:
-  dev-telegram-MARS.Shared.Contracts.Alerts-bin:
-  dev-tts-MARS.Shared.Contracts.Alerts-obj:
-  dev-tts-MARS.Shared.Contracts.Alerts-bin:
-  dev-twitch-core-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-twitch-core-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-twitch-core-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-twitch-core-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-waifu-gacha-MARS.Shared.Contracts.Twitch.Rest-obj:
-  dev-waifu-gacha-MARS.Shared.Contracts.Twitch.Rest-bin:
-  dev-waifu-gacha-MARS.Shared.Contracts.WaifuGacha.Rest-obj:
-  dev-waifu-gacha-MARS.Shared.Contracts.WaifuGacha.Rest-bin:
-  dev-admin-MARS.Shared.Contracts.SoundRequest-obj:
-  dev-admin-MARS.Shared.Contracts.SoundRequest-bin:
-  dev-admin-MARS.Shared.Contracts.Alerts-obj:
-  dev-admin-MARS.Shared.Contracts.Alerts-bin:
-  dev-admin-MARS.Shared.Contracts.Scoreboard-obj:
-  dev-admin-MARS.Shared.Contracts.Scoreboard-bin:
-  dev-admin-MARS.Alerts.Models-bin:
-  dev-admin-MARS.Alerts.Models-obj:
-  dev-admin-MARS.AudioController.Models-bin:
-  dev-admin-MARS.AudioController.Models-obj:
-  dev-admin-MARS.Commands.Models-bin:
-  dev-admin-MARS.Commands.Models-obj:
-  dev-admin-MARS.Discord.Models-bin:
-  dev-admin-MARS.Discord.Models-obj:
-  dev-admin-MARS.MediaStorage.Models-bin:
-  dev-admin-MARS.MediaStorage.Models-obj:
-  dev-admin-MARS.Shikimori.Models-bin:
-  dev-admin-MARS.Shikimori.Models-obj:
-  dev-admin-MARS.TTS.Models-bin:
-  dev-admin-MARS.TTS.Models-obj:
-  dev-admin-MARS.Twitch.Models-bin:
-  dev-admin-MARS.Twitch.Models-obj:
-  dev-admin-MARS.WaifuGacha.Models-bin:
-  dev-admin-MARS.WaifuGacha.Models-obj:
-  dev-alerts-MARS.Alerts.Models-bin:
-  dev-alerts-MARS.Alerts.Models-obj:
-  dev-alerts-MARS.AudioController.Models-bin:
-  dev-alerts-MARS.AudioController.Models-obj:
-  dev-alerts-MARS.Commands.Models-bin:
-  dev-alerts-MARS.Commands.Models-obj:
-  dev-alerts-MARS.Discord.Models-bin:
-  dev-alerts-MARS.Discord.Models-obj:
-  dev-alerts-MARS.MediaStorage.Models-bin:
-  dev-alerts-MARS.MediaStorage.Models-obj:
-  dev-alerts-MARS.Shikimori.Models-bin:
-  dev-alerts-MARS.Shikimori.Models-obj:
-  dev-alerts-MARS.SoundRequest.Models-bin:
-  dev-alerts-MARS.SoundRequest.Models-obj:
-  dev-alerts-MARS.TTS.Models-bin:
-  dev-alerts-MARS.TTS.Models-obj:
-  dev-alerts-MARS.Twitch.Models-bin:
-  dev-alerts-MARS.Twitch.Models-obj:
-  dev-alerts-MARS.WaifuGacha.Models-bin:
-  dev-alerts-MARS.WaifuGacha.Models-obj:
-  dev-commands-MARS.Alerts.Models-bin:
-  dev-commands-MARS.Alerts.Models-obj:
-  dev-commands-MARS.AudioController.Models-bin:
-  dev-commands-MARS.AudioController.Models-obj:
-  dev-commands-MARS.Commands.Models-bin:
-  dev-commands-MARS.Commands.Models-obj:
-  dev-commands-MARS.Discord.Models-bin:
-  dev-commands-MARS.Discord.Models-obj:
-  dev-commands-MARS.MediaStorage.Models-bin:
-  dev-commands-MARS.MediaStorage.Models-obj:
-  dev-commands-MARS.Shikimori.Models-bin:
-  dev-commands-MARS.Shikimori.Models-obj:
-  dev-commands-MARS.Twitch.Models-bin:
-  dev-commands-MARS.Twitch.Models-obj:
-  dev-commands-MARS.WaifuGacha.Models-bin:
-  dev-commands-MARS.WaifuGacha.Models-obj:
-  dev-discord-MARS.Alerts.Models-bin:
-  dev-discord-MARS.Alerts.Models-obj:
-  dev-discord-MARS.AudioController.Models-bin:
-  dev-discord-MARS.AudioController.Models-obj:
-  dev-discord-MARS.Commands.Models-bin:
-  dev-discord-MARS.Commands.Models-obj:
-  dev-discord-MARS.Discord.Models-bin:
-  dev-discord-MARS.Discord.Models-obj:
-  dev-discord-MARS.MediaStorage.Models-bin:
-  dev-discord-MARS.MediaStorage.Models-obj:
-  dev-discord-MARS.Shikimori.Models-bin:
-  dev-discord-MARS.Shikimori.Models-obj:
-  dev-discord-MARS.Twitch.Models-bin:
-  dev-discord-MARS.Twitch.Models-obj:
-  dev-discord-MARS.WaifuGacha.Models-bin:
-  dev-discord-MARS.WaifuGacha.Models-obj:
-  dev-gateway-MARS.Alerts.Models-bin:
-  dev-gateway-MARS.Alerts.Models-obj:
-  dev-gateway-MARS.AudioController.Models-bin:
-  dev-gateway-MARS.AudioController.Models-obj:
-  dev-gateway-MARS.Commands.Models-bin:
-  dev-gateway-MARS.Commands.Models-obj:
-  dev-gateway-MARS.Discord.Models-bin:
-  dev-gateway-MARS.Discord.Models-obj:
-  dev-gateway-MARS.MediaStorage.Models-bin:
-  dev-gateway-MARS.MediaStorage.Models-obj:
-  dev-gateway-MARS.Shikimori.Models-bin:
-  dev-gateway-MARS.Shikimori.Models-obj:
-  dev-gateway-MARS.Twitch.Models-bin:
-  dev-gateway-MARS.Twitch.Models-obj:
-  dev-gateway-MARS.WaifuGacha.Models-bin:
-  dev-gateway-MARS.WaifuGacha.Models-obj:
-  dev-media-storage-MARS.Alerts.Models-bin:
-  dev-media-storage-MARS.Alerts.Models-obj:
-  dev-media-storage-MARS.AudioController.Models-bin:
-  dev-media-storage-MARS.AudioController.Models-obj:
-  dev-media-storage-MARS.Commands.Models-bin:
-  dev-media-storage-MARS.Commands.Models-obj:
-  dev-media-storage-MARS.Discord.Models-bin:
-  dev-media-storage-MARS.Discord.Models-obj:
-  dev-media-storage-MARS.MediaStorage.Models-bin:
-  dev-media-storage-MARS.MediaStorage.Models-obj:
-  dev-media-storage-MARS.Shikimori.Models-bin:
-  dev-media-storage-MARS.Shikimori.Models-obj:
-  dev-media-storage-MARS.Twitch.Models-bin:
-  dev-media-storage-MARS.Twitch.Models-obj:
-  dev-media-storage-MARS.WaifuGacha.Models-bin:
-  dev-media-storage-MARS.WaifuGacha.Models-obj:
-  dev-obs-MARS.Alerts.Models-bin:
-  dev-obs-MARS.Alerts.Models-obj:
-  dev-obs-MARS.AudioController.Models-bin:
-  dev-obs-MARS.AudioController.Models-obj:
-  dev-obs-MARS.Commands.Models-bin:
-  dev-obs-MARS.Commands.Models-obj:
-  dev-obs-MARS.Discord.Models-bin:
-  dev-obs-MARS.Discord.Models-obj:
-  dev-obs-MARS.MediaStorage.Models-bin:
-  dev-obs-MARS.MediaStorage.Models-obj:
-  dev-obs-MARS.Shikimori.Models-bin:
-  dev-obs-MARS.Shikimori.Models-obj:
-  dev-obs-MARS.Twitch.Models-bin:
-  dev-obs-MARS.Twitch.Models-obj:
-  dev-obs-MARS.WaifuGacha.Models-bin:
-  dev-obs-MARS.WaifuGacha.Models-obj:
-  dev-scoreboard-MARS.Alerts.Models-bin:
-  dev-scoreboard-MARS.Alerts.Models-obj:
-  dev-scoreboard-MARS.AudioController.Models-bin:
-  dev-scoreboard-MARS.AudioController.Models-obj:
-  dev-scoreboard-MARS.Commands.Models-bin:
-  dev-scoreboard-MARS.Commands.Models-obj:
-  dev-scoreboard-MARS.Discord.Models-bin:
-  dev-scoreboard-MARS.Discord.Models-obj:
-  dev-scoreboard-MARS.MediaStorage.Models-bin:
-  dev-scoreboard-MARS.MediaStorage.Models-obj:
-  dev-scoreboard-MARS.Shikimori.Models-bin:
-  dev-scoreboard-MARS.Shikimori.Models-obj:
-  dev-scoreboard-MARS.TTS.Models-bin:
-  dev-scoreboard-MARS.TTS.Models-obj:
-  dev-scoreboard-MARS.Twitch.Models-bin:
-  dev-scoreboard-MARS.Twitch.Models-obj:
-  dev-scoreboard-MARS.WaifuGacha.Models-bin:
-  dev-scoreboard-MARS.WaifuGacha.Models-obj:
-  dev-sound-request-MARS.Alerts.Models-bin:
-  dev-sound-request-MARS.Alerts.Models-obj:
-  dev-sound-request-MARS.AudioController.Models-bin:
-  dev-sound-request-MARS.AudioController.Models-obj:
-  dev-sound-request-MARS.Commands.Models-bin:
-  dev-sound-request-MARS.Commands.Models-obj:
-  dev-sound-request-MARS.Discord.Models-bin:
-  dev-sound-request-MARS.Discord.Models-obj:
-  dev-sound-request-MARS.MediaStorage.Models-bin:
-  dev-sound-request-MARS.MediaStorage.Models-obj:
-  dev-sound-request-MARS.Shikimori.Models-bin:
-  dev-sound-request-MARS.Shikimori.Models-obj:
-  dev-sound-request-MARS.TTS.Models-bin:
-  dev-sound-request-MARS.TTS.Models-obj:
-  dev-sound-request-MARS.Twitch.Models-bin:
-  dev-sound-request-MARS.Twitch.Models-obj:
-  dev-sound-request-MARS.WaifuGacha.Models-bin:
-  dev-sound-request-MARS.WaifuGacha.Models-obj:
-  dev-telegram-MARS.Alerts.Models-bin:
-  dev-telegram-MARS.Alerts.Models-obj:
-  dev-telegram-MARS.AudioController.Models-bin:
-  dev-telegram-MARS.AudioController.Models-obj:
-  dev-telegram-MARS.Commands.Models-bin:
-  dev-telegram-MARS.Commands.Models-obj:
-  dev-telegram-MARS.Discord.Models-bin:
-  dev-telegram-MARS.Discord.Models-obj:
-  dev-telegram-MARS.MediaStorage.Models-bin:
-  dev-telegram-MARS.MediaStorage.Models-obj:
-  dev-telegram-MARS.Shikimori.Models-bin:
-  dev-telegram-MARS.Shikimori.Models-obj:
-  dev-telegram-MARS.TTS.Models-bin:
-  dev-telegram-MARS.TTS.Models-obj:
-  dev-telegram-MARS.Telegram.Models-bin:
-  dev-telegram-MARS.Telegram.Models-obj:
-  dev-telegram-MARS.Twitch.Models-bin:
-  dev-telegram-MARS.Twitch.Models-obj:
-  dev-telegram-MARS.WaifuGacha.Models-bin:
-  dev-telegram-MARS.WaifuGacha.Models-obj:
-  dev-tts-MARS.Alerts.Models-bin:
-  dev-tts-MARS.Alerts.Models-obj:
-  dev-tts-MARS.AudioController.Models-bin:
-  dev-tts-MARS.AudioController.Models-obj:
-  dev-tts-MARS.Commands.Models-bin:
-  dev-tts-MARS.Commands.Models-obj:
-  dev-tts-MARS.Discord.Models-bin:
-  dev-tts-MARS.Discord.Models-obj:
-  dev-tts-MARS.MediaStorage.Models-bin:
-  dev-tts-MARS.MediaStorage.Models-obj:
-  dev-tts-MARS.Shikimori.Models-bin:
-  dev-tts-MARS.Shikimori.Models-obj:
-  dev-tts-MARS.TTS.Api.Grpc-bin:
-  dev-tts-MARS.TTS.Api.Grpc-obj:
-  dev-tts-MARS.TTS.Api.Hub-bin:
-  dev-tts-MARS.TTS.Api.Hub-obj:
-  dev-tts-MARS.TTS.Infrastructure.Onnx-bin:
-  dev-tts-MARS.TTS.Infrastructure.Onnx-obj:
-  dev-tts-MARS.TTS.Models-bin:
-  dev-tts-MARS.TTS.Models-obj:
-  dev-tts-MARS.TTS.Presentation.Player-bin:
-  dev-tts-MARS.TTS.Presentation.Player-obj:
-  dev-tts-MARS.Twitch.Models-bin:
-  dev-tts-MARS.Twitch.Models-obj:
-  dev-tts-MARS.WaifuGacha.Models-bin:
-  dev-tts-MARS.WaifuGacha.Models-obj:
-  dev-twitch-core-MARS.Alerts.Models-bin:
-  dev-twitch-core-MARS.Alerts.Models-obj:
-  dev-twitch-core-MARS.AudioController.Models-bin:
-  dev-twitch-core-MARS.AudioController.Models-obj:
-  dev-twitch-core-MARS.Commands.Models-bin:
-  dev-twitch-core-MARS.Commands.Models-obj:
-  dev-twitch-core-MARS.Discord.Models-bin:
-  dev-twitch-core-MARS.Discord.Models-obj:
-  dev-twitch-core-MARS.MediaStorage.Models-bin:
-  dev-twitch-core-MARS.MediaStorage.Models-obj:
-  dev-twitch-core-MARS.Shikimori.Models-bin:
-  dev-twitch-core-MARS.Shikimori.Models-obj:
-  dev-twitch-core-MARS.Twitch.Models-bin:
-  dev-twitch-core-MARS.Twitch.Models-obj:
-  dev-twitch-core-MARS.WaifuGacha.Models-bin:
-  dev-twitch-core-MARS.WaifuGacha.Models-obj:
-  dev-videos365-MARS.Alerts.Models-bin:
-  dev-videos365-MARS.Alerts.Models-obj:
-  dev-videos365-MARS.AudioController.Models-bin:
-  dev-videos365-MARS.AudioController.Models-obj:
-  dev-videos365-MARS.Commands.Models-bin:
-  dev-videos365-MARS.Commands.Models-obj:
-  dev-videos365-MARS.Discord.Models-bin:
-  dev-videos365-MARS.Discord.Models-obj:
-  dev-videos365-MARS.MediaStorage.Models-bin:
-  dev-videos365-MARS.MediaStorage.Models-obj:
-  dev-videos365-MARS.Shikimori.Models-bin:
-  dev-videos365-MARS.Shikimori.Models-obj:
-  dev-videos365-MARS.Twitch.Models-bin:
-  dev-videos365-MARS.Twitch.Models-obj:
-  dev-videos365-MARS.WaifuGacha.Models-bin:
-  dev-videos365-MARS.WaifuGacha.Models-obj:
-  dev-waifu-gacha-MARS.Alerts.Models-bin:
-  dev-waifu-gacha-MARS.Alerts.Models-obj:
-  dev-waifu-gacha-MARS.AudioController.Models-bin:
-  dev-waifu-gacha-MARS.AudioController.Models-obj:
-  dev-waifu-gacha-MARS.Commands.Models-bin:
-  dev-waifu-gacha-MARS.Commands.Models-obj:
-  dev-waifu-gacha-MARS.Discord.Models-bin:
-  dev-waifu-gacha-MARS.Discord.Models-obj:
-  dev-waifu-gacha-MARS.MediaStorage.Models-bin:
-  dev-waifu-gacha-MARS.MediaStorage.Models-obj:
-  dev-waifu-gacha-MARS.Shikimori.Models-bin:
-  dev-waifu-gacha-MARS.Shikimori.Models-obj:
-  dev-waifu-gacha-MARS.Twitch.Models-bin:
-  dev-waifu-gacha-MARS.Twitch.Models-obj:
-  dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-bin:
-  dev-waifu-gacha-MARS.WaifuGacha.Infrastructure.Redis-obj:
-  dev-waifu-gacha-MARS.WaifuGacha.Models-bin:
-  dev-waifu-gacha-MARS.WaifuGacha.Models-obj:

@@ -1,17 +1,15 @@
-﻿<#
+<#
 .SYNOPSIS
-    Проверяет, что в docker-compose.dev.yml у каждого dev-сервиса есть obj/bin
-    volume mounts для всех проектов в замыкании ProjectReference.
+    Проверяет, что dev-стенд собирает и запускает готовый publish-артефакт.
 
 .DESCRIPTION
-    Dev-контейнер монтирует ./:/src и собирает исходники через dotnet run/build.
-    Если у какого-то проекта нет отдельного named volume для obj/bin, контейнеры
-    перезаписывают артефакты друг друга — и это не безобидно: GenerateDepsFile,
-    AssemblyAttributes и locked dll ломаются на общих файлах.
+    Dev-сервисы используют стадию final (multi-stage build внутри
+    docker compose build) и исполняют ENTRYPOINT образа. Исходники в контейнер
+    не монтируются, SDK внутри нет: компиляции на старте нет, гонок за общие
+    obj/bin тоже. Проверка падает, если кто-то вернёт bind-mount ./:/src,
+    монтирование под /src, command с dotnet run/build/watch или stub-стадию
+    FROM ... AS dev в Dockerfile.
 
-    Скрипт читает docker-compose.dev.yml, находит сервисы с ./:/src и
-    dotnet run/build, вычисляет замыкание .csproj по ProjectReference и
-    проверяет наличие obj/bin volume mount у каждого проекта.
 
 .PARAMETER Compose
     Путь к dev compose-файлу с проверяемым набором сервисов.
