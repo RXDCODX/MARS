@@ -107,7 +107,7 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
     hasTrack: Boolean(track),
     title: track?.trackName ?? "Ничего не играет",
     authors: track?.authors?.join(", ") ?? "Неизвестный автор",
-    requester: currentQueueItem?.requestedByTwitchId ?? "нет заказа",
+    requester: currentQueueItem?.requestedByTwitchId?.trim() || "аноним",
     artworkUrl: track?.artworkUrl,
     durationSeconds,
     durationLabel: formatClock(durationSeconds),
