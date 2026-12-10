@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Col, Input, Row, Spin } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DataTable, StateBlock } from "@/components/ui";
 import { defaultApiConfig } from "@/shared/api/api-config";
@@ -26,6 +27,15 @@ const defaultForm: RootStateForm = {
   typeDescription: "",
 };
 
+const SEARCH_FIELDS = [
+  "name",
+  "value",
+  "description",
+  "typeDescription",
+] as const;
+
+const TABLE_SCROLL = { x: 780, y: "calc(100vh - 24rem)" } as const;
+
 const RootStatePage: React.FC = () => {
   const { showToast } = useToastModal();
   const appConfigService = useMemo(() => new RootState(defaultApiConfig), []);
@@ -36,6 +46,9 @@ const RootStatePage: React.FC = () => {
   const [error, setError] = useState("");
   const [editingName, setEditingName] = useState<string | null>(null);
   const [form, setForm] = useState<RootStateForm>(defaultForm);
+  const [search, setSearch] = useState("");
+  const [canScrollHorizontally, setCanScrollHorizontally] = useState(false);
+  const tableHostReference = useRef<HTMLDivElement | null>(null);
 
   const {
     data: loadedItems,
@@ -80,6 +93,57 @@ const RootStatePage: React.FC = () => {
     setError(message);
     showToast({ success: false, message });
   }, [resourceError, showToast]);
+
+  const normalizedSearch = search.trim().toLowerCase();
+
+  const filteredItems = useMemo(() => {
+    if (!normalizedSearch) {
+      return items;
+    }
+
+    return items.filter(item =>
+      SEARCH_FIELDS.some(field =>
+        item[field]?.toLowerCase().includes(normalizedSearch)
+      )
+    );
+  }, [items, normalizedSearch]);
+
+  /**
+   * AntD не даёт доступа к собственному скролл-контейнеру тела таблицы, а без
+   * `tabindex` область с `overflow` недоступна с клавиатуры (WCAG 2.1.1).
+   * Там же определяется, нужна ли подсказка про горизонтальную прокрутку.
+   */
+  useEffect(() => {
+    const scroller =
+      tableHostReference.current?.querySelector<HTMLElement>(".ant-table-body");
+
+    if (!scroller) {
+      setCanScrollHorizontally(false);
+      return;
+    }
+
+    scroller.tabIndex = 0;
+    scroller.setAttribute("role", "region");
+    scroller.setAttribute(
+      "aria-label",
+      "Список RootState, прокручиваемая область"
+    );
+
+    const updateOverflow = () => {
+      setCanScrollHorizontally(scroller.scrollWidth - scroller.clientWidth > 1);
+    };
+
+    updateOverflow();
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(updateOverflow);
+    observer.observe(scroller);
+
+    return () => observer.disconnect();
+  }, [filteredItems.length, resourceLoading]);
 
   const resetForm = useCallback(() => {
     setForm(defaultForm);
@@ -190,27 +254,51 @@ const RootStatePage: React.FC = () => {
         title: "Имя",
         dataIndex: "name",
         key: "name",
+        width: 156,
+        fixed: "left" as const,
         render: (text: string) => (
-          <span className={styles.nameCell}>{text}</span>
+          <span className={styles.nameCell} title={text}>
+            {text}
+          </span>
         ),
       },
       {
         title: "Значение",
         dataIndex: "value",
         key: "value",
+        width: 196,
         render: (text: string) => (
-          <span className={styles.valueCell}>{text}</span>
+          <span className={styles.valueCell} title={text}>
+            {text || "—"}
+          </span>
         ),
       },
-      { title: "Описание", dataIndex: "description", key: "description" },
+      {
+        title: "Описание",
+        dataIndex: "description",
+        key: "description",
+        width: 166,
+        render: (text: string) => (
+          <span className={styles.descriptionCell} title={text}>
+            {text || "—"}
+          </span>
+        ),
+      },
       {
         title: "Тип",
         dataIndex: "typeDescription",
         key: "typeDescription",
+        width: 86,
+        render: (text: string) => (
+          <span className={styles.typeCell} title={text}>
+            {text || "—"}
+          </span>
+        ),
       },
       {
         title: "Действия",
         key: "actions",
+        width: 176,
         align: "right" as const,
         render: (_: unknown, record: RootStateDto) => (
           <div className={styles.actionsRight}>
@@ -266,8 +354,8 @@ const RootStatePage: React.FC = () => {
         <Alert type="error" message={error} style={{ marginBottom: 12 }} />
       )}
 
-      <Row gutter={16}>
-        <Col xl={8}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} xl={6}>
           <Card className={styles.card}>
             <h5 style={{ marginBottom: 0 }}>
               {editingName ? "Редактирование значения" : "Создание"}
@@ -375,10 +463,36 @@ const RootStatePage: React.FC = () => {
           </Card>
         </Col>
 
-        <Col xl={16}>
+        <Col xs={24} xl={18}>
           <Card className={styles.card}>
-            <h5 style={{ marginBottom: 0 }}>Список RootState</h5>
-            <div style={{ marginTop: 16 }}>
+            <div className={styles.tableHeader}>
+              <div className={styles.tableTitle}>
+                <h5 className={styles.tableHeading}>Список RootState</h5>
+                <span className={styles.count} aria-live="polite">
+                  {normalizedSearch
+                    ? `Найдено ${filteredItems.length} из ${items.length}`
+                    : `Всего ${items.length}`}
+                </span>
+              </div>
+              <Input
+                allowClear
+                size="small"
+                className={styles.searchInput}
+                prefix={<Search size={14} aria-hidden="true" />}
+                placeholder="Поиск по имени, значению, описанию"
+                aria-label="Поиск по RootState"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                disabled={items.length === 0}
+              />
+            </div>
+            {canScrollHorizontally && (
+              <p className={styles.hint}>
+                Таблица прокручивается внутри блока: заголовок и колонка «Имя»
+                остаются на месте.
+              </p>
+            )}
+            <div ref={tableHostReference}>
               {loading ? (
                 <StateBlock.Loading message="Загрузка RootState..." />
               ) : items.length === 0 ? (
@@ -386,11 +500,13 @@ const RootStatePage: React.FC = () => {
               ) : (
                 <DataTable<RootStateDto>
                   columns={columns}
-                  dataSource={items}
+                  dataSource={filteredItems}
                   rowKey="name"
                   size="small"
                   pagination={false}
-                  className={styles.tableWrap}
+                  className={styles.table}
+                  scroll={TABLE_SCROLL}
+                  emptyText="Ничего не найдено — измените поисковый запрос"
                 />
               )}
             </div>
