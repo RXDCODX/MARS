@@ -54,7 +54,7 @@ docker-compose up -d postgres rabbitmq
 # All services
 docker-compose up -d
 
-# Development mode (hot-reload)
+# Development mode (services built and started in containers)
 docker-compose -f docker-compose.dev.yml up -d
 ```
 

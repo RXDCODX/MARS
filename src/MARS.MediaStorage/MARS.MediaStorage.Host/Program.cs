@@ -75,9 +75,11 @@ public class Program
         builder.Services.AddMarsGrpcClient();
         builder.AddMarsWolverine("MARS.MediaStorage", typeof(Program).Assembly);
         builder.Services.AddMarsSignalR();
-        // Razor Pages используют встроенный .NET Hot Reload через dotnet watch
-        // в dev Compose и IDE. Не подключать AddRazorRuntimeCompilation:
-        // в .NET 10 этот механизм obsolete и отключает Hot Reload.
+        // Razor Pages компилируются Razor SDK. В dev Compose нет наблюдения за
+        // файлами: изменения .cshtml применяются после пересоздания контейнера,
+        // в IDE Hot Reload остаётся доступен. Не подключать
+        // AddRazorRuntimeCompilation: в .NET 10 этот механизм obsolete и
+        // отключает Hot Reload.
         builder.Services.AddRazorPages().AddApplicationPart(typeof(IndexModel).Assembly);
         builder.Services.AddMemoryCache();
 

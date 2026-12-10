@@ -91,9 +91,9 @@ RUN dotnet build -c Release -o /app/build
 FROM build AS publish
 RUN dotnet publish -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# Dev-образ на SDK 11: нужен dotnet watch (фикс dotnet/sdk#54309) и curl для healthcheck; prod-стейджи тоже на .NET 11.
+# Dev-образ на SDK 11: нужен SDK для сборки bind-mounted исходников и curl для healthcheck; prod-стейджи тоже на .NET 11.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
-# Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
+# Dev-образ для docker-compose.dev.yml: нужен SDK для сборки и запуска bind-mounted исходников и curl для healthcheck.
 WORKDIR /src
 
 ARG VERSION=0.0.0-dev

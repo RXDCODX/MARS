@@ -7,7 +7,7 @@
 #
 #   - docker-compose.dev.yml подключается только с --dev. Он переименован из
 #     override намеренно, чтобы обычный `docker compose up` не подхватывал
-#     hot-reload (dotnet watch) молча. В dev-режиме client-ui тоже собирается как
+#     dev-сборку (dotnet run) молча. В dev-режиме client-ui тоже собирается как
 #     обычный статический nginx-образ и пересобирается автоматически при
 #     up/recreate;
 #   - up собирает образы по умолчанию: compose собирает образ только тогда, когда
@@ -41,7 +41,7 @@
 # Опции:
 #   --action up|down|remove|restart|logs|ps|pull|config   что сделать (по умолчанию up)
 #   --service ИМЯ                                    ограничить сервисами
-#   --dev                                            стенд разработки: dev-оверрайд и hot-reload
+#   --dev                                            стенд разработки: dev-оверрайд, сборка и запуск в контейнерах
 #   --build                                         (устарело) сборка теперь по умолчанию
 #   --no-build                                      не пересобирать образы при up/restart
 #   --volumes                                        снести тома при down
@@ -146,7 +146,7 @@ if [ "$volumes" = "yes" ] && mars_is_interactive; then
 fi
 
 if [ "$mode" = "dev" ]; then
-    label="dev (hot-reload)"
+    label="dev (containers)"
 else
     label="production"
 fi

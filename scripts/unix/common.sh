@@ -319,7 +319,7 @@ select_release_services() {
 #
 # Каждый режим — ровно один -f: entrypoint подключает базу через include, поэтому
 # цепочка оверрайдов не может разъехаться. Прямой `docker compose up` берёт только
-# базу и hot-reload молча не включает.
+# базу и dev-сборку (dotnet run) молча не включает.
 
 compose_args() {
     case "${1:-local}" in

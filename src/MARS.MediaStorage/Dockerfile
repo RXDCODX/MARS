@@ -99,9 +99,9 @@ RUN dotnet build "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Relea
 FROM build AS publish
 RUN dotnet publish "MARS.MediaStorage.Host/MARS.MediaStorage.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# Dev-образ на SDK 11: нужен dotnet watch (фикс dotnet/sdk#54309) и curl для healthcheck; prod-стейджи тоже на .NET 11.
+# Dev-образ на SDK 11: нужен SDK для сборки bind-mounted исходников и curl для healthcheck; prod-стейджи тоже на .NET 11.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
-# Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
+# Dev-образ для docker-compose.dev.yml: нужен SDK для сборки и запуска bind-mounted исходников и curl для healthcheck.
 # Git-операции выполняются через LibGit2Sharp, системный git CLI не требуется.
 # ffmpeg ставится отдельно: стадия dev не наследует base, поэтому установка в
 # base до неё не доезжает, и локальное перекодирование падало бы на всех файлах.

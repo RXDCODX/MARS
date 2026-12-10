@@ -4,11 +4,10 @@
 Dev services bind-mount the repo at /src and overlay named volumes for project
 obj/bin directories. If a project in a service's transitive dependency closure
 is built without an isolated obj/bin mount, multiple containers share the same
-bind-mount artifacts and dotnet watch/build race on them.
+bind-mount artifacts and dotnet run/build race on them.
 
-Additional hygiene checks (polling file watcher, SDK tag consistency,
-.dockerignore, Properties overlay, top-level volume declarations) are reported
-as warnings.
+Additional hygiene checks (dotnet watch, launch profiles, SDK tag consistency,
+.dockerignore, top-level volume declarations) are reported as warnings.
 
 Usage:
   python3 scripts/check_dev_volumes.py --root .
@@ -240,19 +239,11 @@ def expected_mounts_for_project(csproj_path: str, root: str):
 
 def volume_targets(volumes):
     targets = set()
-    anon = set()
     for v in volumes:
         parts = v.split(":")
         if len(parts) >= 2 and VOLUME_NAME_RE.match(parts[0]):
             targets.add(parts[1].rstrip("/"))
-        else:
-            anon.add(v.strip().rstrip("/"))
-    return targets, anon
-
-
-def is_watch_service(svc) -> bool:
-    cmd = svc.get("command", "")
-    return bool(re.search(r'["\']watch["\']', cmd)) or bool(re.search(r'["\']run["\']', cmd))
+    return targets
 
 
 def is_dotnet_service(svc) -> bool:
@@ -292,7 +283,7 @@ def main():
 
         checked += 1
         closure = transitive_closure(project_path, root)
-        targets, anon = volume_targets(svc["volumes"])
+        targets = volume_targets(svc["volumes"])
 
         for dep in closure:
             dep_rel, obj_t, bin_t = expected_mounts_for_project(dep, root)
@@ -304,13 +295,17 @@ def main():
             if missing:
                 problems.append((name, dep_rel, ",".join(missing), ""))
 
-        if is_watch_service(svc):
-            proj_dir = posixpath.dirname(project_rel)
-            props_target = f"/src/{proj_dir}/Properties"
-            if props_target not in anon:
-                warnings.append(f"{name}: нет анонимного overlay Properties ({props_target})")
-            if "DOTNET_USE_POLLING_FILE_WATCHER" not in svc.get("env", []):
-                warnings.append(f"{name}: нет DOTNET_USE_POLLING_FILE_WATCHER=1")
+        command = svc.get("command", "")
+        if '"watch"' in command:
+            warnings.append(f"{name}: команда всё ещё использует dotnet watch")
+        if (
+            is_dotnet_service(svc)
+            and '"run"' in command
+            and "--no-launch-profile" not in command
+        ):
+            warnings.append(
+                f"{name}: dotnet run без --no-launch-profile читает launchSettings.json хоста"
+            )
 
     if unchecked:
         warnings.append("не проверены (нет парсируемого .csproj в command): " + ", ".join(unchecked))
@@ -386,7 +381,7 @@ def main():
 
     if problems:
         print("    Причина: dev-сервисы используют ./:/src и сборка без изолированного")
-        print("    obj/bin volume приводит к гонкам dotnet watch/build на общих артефактах.")
+        print("    obj/bin volume приводит к гонкам dotnet run/build на общих артефактах.")
         print("    Исправление: добавить obj/bin named volumes для каждого проекта")
         print("    из транзитивного замыкания ProjectReference.")
         return 1

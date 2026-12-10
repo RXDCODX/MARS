@@ -88,7 +88,7 @@ FROM build AS publish
 RUN dotnet publish -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
-# Dev-образ для docker-compose.override.yml: нужен SDK для dotnet watch и curl для healthcheck.
+# Dev-образ для docker-compose.dev.yml: нужен SDK для сборки и запуска bind-mounted исходников и curl для healthcheck.
 WORKDIR /src
 
 ARG VERSION=0.0.0-dev

@@ -8,7 +8,7 @@
 
     - `docker-compose.dev.yml` подключается только с `-Dev`. Он переименован из
       `override` намеренно, чтобы обычный `docker compose up` не подхватывал
-      hot-reload (`dotnet watch`) молча;
+      dev-сборку (`dotnet run`) молча;
     - `up` собирает образы по умолчанию: compose собирает образ только тогда,
       когда его нет, и после правки кода молча запускал предыдущую сборку.
       Явный отказ — `-NoBuild`;
@@ -35,7 +35,7 @@
     Up, Down, Remove, Restart, Logs, Ps, Pull, Config.
 
 .PARAMETER Dev
-    Подключить `docker-compose.dev.yml`: backend с hot-reload через `dotnet watch`, client-ui как обычный статический nginx-образ. В dev-режиме client-ui пересобирается автоматически при `Up` и при `Restart -Recreate`.
+    Подключить `docker-compose.dev.yml`: backend собирается и запускается в контейнере через `dotnet run` (без наблюдения за файлами; изменения применяются после restart), client-ui как обычный статический nginx-образ. В dev-режиме client-ui пересобирается автоматически при `Up` и при `Restart -Recreate`.
 
 .PARAMETER Build
     (Устарело) сборка теперь выполняется по умолчанию; переключатель оставлен для
@@ -56,7 +56,7 @@
 
 .EXAMPLE
     .\scripts\windows\stack.ps1 -Action Up -Dev
-    Поднять стенд с hot-reload.
+    Поднять dev-стенд.
 
 .EXAMPLE
     .\scripts\windows\stack.ps1 -Action Logs -Service gateway -Tail 200
@@ -182,7 +182,7 @@ try {
     }
 
     $compose = @("compose") + @(Get-MarsComposeArgument -Mode $mode)
-    $label = if ($Dev) { "dev (hot-reload)" } else { "production" }
+    $label = if ($Dev) { "dev (containers)" } else { "production" }
     $environment = if ($Dev) { ".env.development" } else { ".env.production" }
 
     Write-Step "compose: $Action, стенд $label, окружение $environment"
