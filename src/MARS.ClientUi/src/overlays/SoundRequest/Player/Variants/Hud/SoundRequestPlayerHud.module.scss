@@ -388,6 +388,7 @@
   height: 100%;
   background: linear-gradient(90deg, var(--hud-cyan), var(--hud-magenta));
   box-shadow: 0 0 12px rgb(0 229 255 / 60%);
+  transition: width 220ms linear;
 }
 
 .transport {

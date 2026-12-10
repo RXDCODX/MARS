@@ -575,11 +575,7 @@ export function SoundRequestPlayerTabbed({
                         className={`${styles.segment} ${
                           videoState === mode.value ? styles.segmentActive : ""
                         }`}
-                        onClick={() => {
-                          if (videoState !== mode.value) {
-                            actions?.handleToggleVideoState();
-                          }
-                        }}
+                        onClick={() => actions?.handleSetVideoState(mode.value)}
                         disabled={controlsDisabled}
                         aria-pressed={videoState === mode.value}
                       >

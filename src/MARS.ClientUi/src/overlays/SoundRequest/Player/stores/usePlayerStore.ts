@@ -1,6 +1,10 @@
 import { create } from "zustand";
 
-import { PlayerState, QueueItem } from "@/shared/api";
+import {
+  PlayerState,
+  PlayerStateVideoStateEnum,
+  QueueItem,
+} from "@/shared/api";
 
 export enum StreamerConsoleViewMode {
   Default = "default", // Текущий трек сверху + очередь
@@ -57,6 +61,8 @@ export interface PlayerActions {
   handleMute: () => void;
   handleVolumeChange: (volume: number) => void;
   handleToggleVideoState: () => void;
+  /** Установить режим показа напрямую, без циклического переключения. */
+  handleSetVideoState: (next: PlayerStateVideoStateEnum) => void;
 }
 
 export const usePlayerStore = create<PlayerStore>((set, get) => ({

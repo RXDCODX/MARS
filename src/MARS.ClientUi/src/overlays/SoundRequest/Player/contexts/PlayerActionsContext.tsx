@@ -1,5 +1,7 @@
 import { createContext, ReactNode, useContext } from "react";
 
+import type { PlayerStateVideoStateEnum } from "@/shared/api";
+
 /**
  * Контекст для передачи обработчиков управления плеером
  * Избегает props drilling для обработчиков
@@ -12,6 +14,8 @@ interface PlayerActions {
   handleMute: () => void;
   handleVolumeChange: (volume: number) => void;
   handleToggleVideoState: () => void;
+  /** Установить режим показа напрямую, без циклического переключения. */
+  handleSetVideoState: (next: PlayerStateVideoStateEnum) => void;
 }
 
 const PlayerActionsContext = createContext<PlayerActions | null>(null);

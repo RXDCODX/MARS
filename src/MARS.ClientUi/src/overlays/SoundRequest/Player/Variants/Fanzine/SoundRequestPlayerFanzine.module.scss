@@ -237,6 +237,7 @@
   height: 100%;
   background: var(--fz-accent);
   border-right: 4px solid var(--fz-ink);
+  transition: width 220ms linear;
 }
 
 .transport {

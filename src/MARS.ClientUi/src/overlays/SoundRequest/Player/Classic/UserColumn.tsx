@@ -44,7 +44,7 @@ function UserColumnComponent({
   );
 
   // Получаем обработчики из хука
-  const { handleItemHover } = useQueueActions();
+  const { handleItemHover } = useQueueActions(styles.pairHovered);
 
   // Используем переименованные переменные
   const current = currentTrack;

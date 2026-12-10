@@ -3,8 +3,10 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { renderWithProviders } from "@/tests/renderWithProviders";
 
+import { usePlayerStore } from "../../stores/usePlayerStore";
 import {
   queueFixture,
   seedEmptyPlayerStore,
@@ -56,13 +58,20 @@ describe("SoundRequestPlayerBento", () => {
   it("переключает режим показа сегментами", () => {
     renderWithProviders(<SoundRequestPlayerBento />);
 
-    // Режим переключается циклом: видео → без видео → только аудио.
-    fireEvent.click(screen.getByRole("button", { name: "Аудио" }));
+    // Сегмент выбирает режим напрямую: один клик по «Аудио» из «Видео»
+    // должен дать именно аудио, а не следующий шаг цикла.
     fireEvent.click(screen.getByRole("button", { name: "Аудио" }));
 
     expect(screen.getByRole("button", { name: "Аудио" })).toHaveAttribute(
       "aria-pressed",
       "true"
+    );
+    expect(screen.getByRole("button", { name: "Видео" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(usePlayerStore.getState().playerState?.videoState).toBe(
+      PlayerStateVideoStateEnum.AudioOnly
     );
   });
 });

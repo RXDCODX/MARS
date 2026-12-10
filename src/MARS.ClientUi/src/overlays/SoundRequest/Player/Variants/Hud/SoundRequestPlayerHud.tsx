@@ -169,7 +169,7 @@ export function SoundRequestPlayerHud() {
           className={`${styles.panel} ${styles.targetPanel}`}
           aria-label="Цель"
         >
-          <p className={styles.panelLabel}>TARGET</p>
+          <h2 className={styles.panelLabel}>TARGET</h2>
 
           <div className={styles.targetArt}>
             {currentTrack?.artworkUrl ? (
@@ -217,7 +217,7 @@ export function SoundRequestPlayerHud() {
           aria-label="Передача"
         >
           <div className={styles.panelHeader}>
-            <p className={styles.panelLabel}>TRANSMISSION</p>
+            <h2 className={styles.panelLabel}>TRANSMISSION</h2>
             <span className={styles.panelValue}>
               {elapsedLabel} / {durationLabel}
             </span>
@@ -373,7 +373,7 @@ export function SoundRequestPlayerHud() {
           aria-label="Поток запросов"
         >
           <div className={styles.panelHeader}>
-            <p className={styles.panelLabel}>QUEUE STREAM</p>
+            <h2 className={styles.panelLabel}>QUEUE STREAM</h2>
             <span className={styles.panelValue}>
               {String(queueSnapshot.queuedCount).padStart(2, "0")}
             </span>

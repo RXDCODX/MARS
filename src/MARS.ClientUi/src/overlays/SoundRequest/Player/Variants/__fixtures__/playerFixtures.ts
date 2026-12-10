@@ -311,4 +311,13 @@ export const createStoryPlayerActions = (): PlayerActions => ({
       playerState: { ...current, videoState: nextVideoState },
     });
   },
+  handleSetVideoState: nextVideoState => {
+    const current = usePlayerStore.getState().playerState;
+
+    if (!current || current.videoState === nextVideoState) return;
+
+    usePlayerStore.setState({
+      playerState: { ...current, videoState: nextVideoState },
+    });
+  },
 });

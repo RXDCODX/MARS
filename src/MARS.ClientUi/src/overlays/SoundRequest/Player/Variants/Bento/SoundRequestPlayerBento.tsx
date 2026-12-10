@@ -158,7 +158,7 @@ export function SoundRequestPlayerBento() {
           className={`${styles.tile} ${styles.nowTile}`}
           aria-label="Сейчас играет"
         >
-          <p className={styles.tileLabel}>Сейчас играет</p>
+          <h2 className={styles.tileLabel}>Сейчас играет</h2>
           <h1 className={styles.title}>
             {currentTrack?.trackName ?? "Очередь пуста"}
           </h1>
@@ -260,7 +260,7 @@ export function SoundRequestPlayerBento() {
           className={`${styles.tile} ${styles.controlsTile}`}
           aria-label="Управление"
         >
-          <p className={styles.tileLabel}>Управление</p>
+          <h2 className={styles.tileLabel}>Управление</h2>
 
           <div className={styles.volumeRow}>
             <button
@@ -305,11 +305,7 @@ export function SoundRequestPlayerBento() {
                   className={`${styles.segment} ${
                     videoState === mode.value ? styles.segmentActive : ""
                   }`}
-                  onClick={() => {
-                    if (videoState !== mode.value) {
-                      actions?.handleToggleVideoState();
-                    }
-                  }}
+                  onClick={() => actions?.handleSetVideoState(mode.value)}
                   disabled={controlsDisabled}
                   aria-pressed={videoState === mode.value}
                   title={mode.label}
@@ -353,7 +349,7 @@ export function SoundRequestPlayerBento() {
           aria-label="Очередь"
         >
           <div className={styles.tileHeader}>
-            <p className={styles.tileLabel}>Очередь</p>
+            <h2 className={styles.tileLabel}>Очередь</h2>
             <span className={styles.tileMeta}>
               {String(queueSnapshot.queuedCount).padStart(2, "0")}
             </span>
@@ -375,7 +371,7 @@ export function SoundRequestPlayerBento() {
           aria-label="История"
         >
           <div className={styles.tileHeader}>
-            <p className={styles.tileLabel}>История</p>
+            <h2 className={styles.tileLabel}>История</h2>
             <span className={styles.tileMeta}>
               {String(queueSnapshot.history.length).padStart(2, "0")}
             </span>
@@ -424,7 +420,7 @@ export function SoundRequestPlayerBento() {
           aria-label="Далее"
         >
           <div className={styles.tileHeader}>
-            <p className={styles.tileLabel}>Далее</p>
+            <h2 className={styles.tileLabel}>Далее</h2>
             <span className={styles.tileMeta}>NEXT</span>
           </div>
 
