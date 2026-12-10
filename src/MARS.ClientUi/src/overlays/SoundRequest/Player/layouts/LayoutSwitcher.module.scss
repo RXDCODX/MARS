@@ -1,0 +1,211 @@
+/* Плавающий переключатель темы: висит поверх любой раскладки пульта. */
+.root {
+  --switcher-surface: rgb(12 15 22 / 94%);
+  --switcher-line: rgb(255 255 255 / 14%);
+  --switcher-text: #f2f5fa;
+  --switcher-muted: #93a0b4;
+  --switcher-accent: #22c55e;
+
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family:
+    "Segoe UI",
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Helvetica Neue",
+    sans-serif;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--switcher-line);
+  border-radius: 999px;
+  background: var(--switcher-surface);
+  color: var(--switcher-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 38%);
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    transform 150ms ease;
+
+  &:hover {
+    border-color: rgb(255 255 255 / 30%);
+    background: rgb(20 25 34 / 96%);
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--switcher-accent);
+    outline-offset: 2px;
+  }
+}
+
+.triggerText {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel {
+  width: 316px;
+  max-height: min(88vh, 560px);
+  padding: 10px;
+  border: 1px solid var(--switcher-line);
+  border-radius: 16px;
+  background: var(--switcher-surface);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 22px 54px rgb(0 0 0 / 52%);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 8px;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--switcher-muted);
+}
+
+.closeButton {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--switcher-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--switcher-text);
+    border-color: var(--switcher-line);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--switcher-accent);
+    outline-offset: 1px;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--switcher-text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+
+  &:hover {
+    background: rgb(255 255 255 / 6%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--switcher-accent);
+    outline-offset: 1px;
+  }
+}
+
+.optionActive {
+  background: rgb(255 255 255 / 8%);
+  border-color: rgb(255 255 255 / 20%);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionLabel {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.optionHint {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--switcher-muted);
+}
+
+.check {
+  margin-left: auto;
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--switcher-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    transition: none !important;
+  }
+}
+
+@media (width <= 520px) {
+  .root {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .panel {
+    width: min(92vw, 316px);
+  }
+}
