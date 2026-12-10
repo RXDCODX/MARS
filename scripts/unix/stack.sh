@@ -172,12 +172,20 @@ if [ "$dry_run" = "yes" ]; then
     [ "$mode" = "local" ] && dry_env_file=".env.production"
 
     if [ "$build_images" = "yes" ] &&
-        { [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; } &&
-        [ -f "$dry_env_file" ]; then
+        { [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; }; then
         if [ -n "$services" ]; then
+            # Явный список печатается всегда: он уже задан, docker и
+            # `compose config` для него не нужны, а реальный запуск создаёт файл
+            # среды через ensure_env_file до сборки.
             dry_build_targets="$services"
-        else
+        elif [ -f "$dry_env_file" ]; then
+            # Автоопределение идёт через `docker compose config --format json`,
+            # а compose с --env-file падает на отсутствующем файле среды (он в
+            # .gitignore, и на чистом клоне его нет). В dry-run docker не нужен,
+            # поэтому без файла печатается только команда up.
             dry_build_targets="$(mars_buildable_services $(compose_args "$mode"))"
+        else
+            dry_build_targets=""
         fi
 
         for dry_build_target in $dry_build_targets; do
