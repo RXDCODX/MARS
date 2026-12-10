@@ -1,8 +1,6 @@
-/* «Blur Stage»: видео целиком, поля закрывает размытая обложка. */
+/* «Blur Stage»: видео на весь кадр, подпись на размытой обложке. */
 .root {
   position: relative;
-  display: flex;
-  flex-direction: column;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
@@ -16,25 +14,9 @@
     sans-serif;
 }
 
-.stage {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px 20px 0;
-}
-
-/* Видео намеренно уже кадра: по краям видна размытая обложка, поэтому кадр
-   читается как «сцена», а не как обрезка. */
 .video {
-  width: min(100%, 88%);
-  height: 100%;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 55%);
+  position: absolute;
+  inset: 0;
 
   > div,
   video,
@@ -50,30 +32,31 @@
 }
 
 .audioStub {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
-  color: rgb(255 255 255 / 40%);
+  color: rgb(255 255 255 / 45%);
 }
 
 .caption {
-  position: relative;
+  position: absolute;
+  inset: auto 0 0;
   z-index: 1;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  margin: 0 16px 18px;
-  padding: 12px 18px;
-  border-radius: 14px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  background: rgb(6 9 14 / 74%);
-  backdrop-filter: blur(14px);
+  margin: 0;
+  padding: 14px 26px 18px;
+  overflow: hidden;
+  border-top: 1px solid rgb(255 255 255 / 14%);
   color: #f3f7fb;
 }
 
 .cover {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 56px;
@@ -91,6 +74,8 @@
 }
 
 .body {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -107,23 +92,26 @@
 
 .meta {
   font-size: 0.8rem;
-  color: rgb(226 236 248 / 74%);
+  color: rgb(236 244 252 / 82%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .time {
+  position: relative;
+  z-index: 1;
   font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
   font-size: 0.76rem;
-  color: rgb(226 236 248 / 66%);
+  color: rgb(236 244 252 / 78%);
   font-variant-numeric: tabular-nums;
 }
 
 .progress {
-  position: relative;
-  z-index: 1;
-  margin: 0 16px 14px;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  border-radius: 0;
   color: #a78bfa;
 }
 
@@ -131,7 +119,7 @@
   .caption {
     grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 12px;
-    padding: 10px 14px;
+    padding: 11px 18px 15px;
   }
 
   .cover {

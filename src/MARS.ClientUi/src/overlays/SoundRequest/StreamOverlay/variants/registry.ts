@@ -98,7 +98,7 @@ export const OVERLAY_REGISTRY: Record<
   "blur-stage": {
     id: "blur-stage",
     label: "Blur Stage",
-    hint: "Видео целиком, поля закрывает размытая обложка",
+    hint: "Видео на весь кадр, подпись снизу на размытой обложке",
     accent: "#818cf8",
     component: BlurStageOverlay,
   },

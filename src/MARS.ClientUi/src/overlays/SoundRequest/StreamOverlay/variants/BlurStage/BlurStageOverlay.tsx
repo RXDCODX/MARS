@@ -11,11 +11,11 @@ import { useOverlayInfo } from "../useOverlayInfo";
 import styles from "./BlurStageOverlay.module.scss";
 
 /**
- * Вариант «Blur Stage»: видео вписано в кадр целиком, а поля заполняет
- * размытая обложка трека.
+ * Вариант «Blur Stage»: видео на весь кадр, подпись снизу лежит на размытой
+ * обложке трека.
  *
- * Так вертикальные клипы и записи 4:3 не оставляют чёрных полос, и кадр
- * выглядит цельным даже в OBS с прозрачным фоном.
+ * Виджет занимает кадр целиком: видео не сжимается, а размытие живёт под
+ * текстом подписи — так кадр не выглядит обрезанным и не оставляет полей.
  */
 export function BlurStageOverlay() {
   const info = useOverlayInfo();
@@ -26,19 +26,18 @@ export function BlurStageOverlay() {
 
   return (
     <div className={styles.root} data-testid="sr-overlay-blur-stage">
-      <OverlayBackdrop artworkUrl={info.artworkUrl} blur={54} />
-
-      <div className={styles.stage}>
-        {info.isVideoMode ? (
-          <OverlayVideo className={styles.video} />
-        ) : (
-          <div className={styles.audioStub}>
-            <Music size={72} aria-hidden="true" />
-          </div>
-        )}
-      </div>
+      {info.isVideoMode ? (
+        <OverlayVideo className={styles.video} />
+      ) : (
+        <div className={styles.audioStub}>
+          <OverlayBackdrop artworkUrl={info.artworkUrl} blur={54} />
+          <Music size={72} aria-hidden="true" />
+        </div>
+      )}
 
       <div className={styles.caption}>
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={38} />
+
         <span className={styles.cover}>
           {info.artworkUrl ? (
             <img src={info.artworkUrl} alt="" />
@@ -57,13 +56,13 @@ export function BlurStageOverlay() {
         <span className={styles.time}>
           {info.elapsedLabel} / {info.durationLabel}
         </span>
-      </div>
 
-      <OverlayProgress
-        ratio={info.progressRatio}
-        thickness={4}
-        className={styles.progress}
-      />
+        <OverlayProgress
+          ratio={info.progressRatio}
+          thickness={4}
+          className={styles.progress}
+        />
+      </div>
     </div>
   );
 }
