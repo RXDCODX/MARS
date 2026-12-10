@@ -1,0 +1,119 @@
+/* «Lower Third»: титр в левом нижнем углу поверх видео. */
+.root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+
+  > div,
+  video,
+  iframe {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  video,
+  iframe {
+    object-fit: contain;
+  }
+}
+
+.plate {
+  position: absolute;
+  left: 48px;
+  bottom: 48px;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  max-width: min(860px, 72vw);
+  padding: 14px 20px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(9 12 18 / 78%);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 45%);
+  color: #f5f8fc;
+  font-family:
+    "Segoe UI",
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Helvetica Neue",
+    sans-serif;
+}
+
+.cover {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 8%);
+  color: rgb(255 255 255 / 55%);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  font-size: 0.85rem;
+  color: rgb(226 236 248 / 78%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress {
+  margin-top: 2px;
+  color: #22c55e;
+}
+
+.time {
+  align-self: end;
+  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  font-size: 0.78rem;
+  color: rgb(226 236 248 / 70%);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width <= 1280px) {
+  .plate {
+    left: 28px;
+    bottom: 28px;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    padding: 12px 16px;
+  }
+
+  .cover {
+    width: 56px;
+    height: 56px;
+  }
+}
