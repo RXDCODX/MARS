@@ -329,7 +329,7 @@ const WelcomePage: React.FC = () => {
 
         <section
           aria-label="Сводка"
-          className="mb-6 flex flex-wrap items-start gap-4"
+          className="mt-6 mb-6 flex flex-wrap items-start gap-4"
         >
           <WaifuCountCard
             count={waifu.data ?? 0}
