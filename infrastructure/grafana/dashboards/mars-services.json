@@ -69,7 +69,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "dotnet_gc_heap_size_bytes{job=\"mars-services\", instance=~\"$instance\"} / 1024 / 1024",
+          "expr": "system_runtime_gc_heap_size{job=\"mars-services\", instance=~\"$instance\"}",
           "legendFormat": "{{instance}}"
         }
       ],
