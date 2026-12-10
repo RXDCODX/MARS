@@ -1,0 +1,21 @@
+groups:
+  - name: mars-telegram-bot
+    rules:
+      # Бот — единственный владелец MTProto-подключения: без него не работает ни
+      # пересылка входящих администратору, ни доставка журнала ошибок сервисов.
+      #
+      # Доставка алертов идёт через самого бота (Alertmanager → MARS.Telegram),
+      # поэтому в Telegram это правило придёт после восстановления подключения.
+      # В Prometheus и Grafana оно видно сразу — и именно там его и надо смотреть.
+      - alert: MarsTelegramBotDisconnected
+        # absent() — на случай, когда пропал сам ряд: служба упала или отвязалась
+        # от Prometheus. Без него «бот мёртв» и «бота нет вовсе» выглядели бы
+        # по-разному, а последствий у них ровно два: некому пересылать и некому
+        # доставлять журнал.
+        expr: (mars_telegram_bot_connected == 0) or absent(mars_telegram_bot_connected)
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Telegram-бот отключён ({{ $labels.instance }})"
+          description: "Бот не подключён к Telegram больше 5 минут: входящие сообщения не пересылаются администратору, журнал ошибок не доставляется."

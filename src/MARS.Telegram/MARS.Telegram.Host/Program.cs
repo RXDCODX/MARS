@@ -87,7 +87,14 @@ public class Program
         // Бот: сессия с входом и приёмом обновлений, отправитель сообщений.
         // Регистрируются всегда: без токена вход не состоится, но об этом должна
         // сказать служба, а не DI-контейнер сообщением «Unable to resolve service».
-        builder.Services.AddSingleton<ITelegramBotSession, TelegramBotSession>();
+        builder.Services.AddSingleton<TelegramBotSession>();
+        builder.Services.AddSingleton<ITelegramBotSession>(sp =>
+            sp.GetRequiredService<TelegramBotSession>()
+        );
+        // Цикл входа стартует вместе с хостом: бот онлайн и без трафика. Иначе
+        // обрыв транспорта замечает лишь тот, кто первым попробует отправить
+        // сообщение, — а входящие к этому моменту уже не приходят.
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<TelegramBotSession>());
         builder.Services.AddSingleton<ITelegramBotStatusService, TelegramBotStatusService>();
         builder.Services.AddSingleton<ITelegramWhitelistService, TelegramWhitelistService>();
         builder.Services.AddSingleton<TelegramPeerResolver>();
@@ -129,6 +136,9 @@ public class Program
         // Пересылка сообщений из приватных каналов: тоже MTProto, через
         // пользовательский клиент, а не через ботский опрос.
         builder.Services.AddHostedService<TelegramChannelsResenderService>();
+        // Метрика состояния бота и запись переходов подключения. Стартует после
+        // сессии бота: подписка на событие должна застать уже начатый цикл.
+        builder.Services.AddHostedService<TelegramBotMetricsPublisher>();
         builder.Services.AddHostedService<TelegramCommandMenuSyncHostedService>();
 
         // Случайные мемы из каналов: юзер-клиент (MTProto) + доставка

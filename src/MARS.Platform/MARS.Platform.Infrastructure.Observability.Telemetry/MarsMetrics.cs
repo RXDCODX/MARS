@@ -10,6 +10,7 @@ public static class MarsMetrics
     private static readonly Meter Alerts = new("MARS.Alerts", "1.0.0");
     private static readonly Meter RabbitMq = new("MARS.RabbitMQ", "1.0.0");
     private static readonly Meter Commands = new("MARS.Commands", "1.0.0");
+    private static readonly Meter Telegram = new("MARS.Telegram", "1.0.0");
 
     // Core
     public static readonly Counter<long> InterServiceCalls = Core.CreateCounter<long>(
@@ -155,4 +156,15 @@ public static class MarsMetrics
         "mars.commands.unknown",
         description: "Unknown commands"
     );
+
+    // Telegram
+    //
+    // Состояние подключения бота — gauge 1/0, а не счётчик: мосту OTel в
+    // prometheus-net UpDownCounter соответствует Set, поэтому абсолютное значение
+    // 1/0 и есть текущее состояние. По нему строится алерт «бот отключён».
+    public static readonly UpDownCounter<int> TelegramBotConnected =
+        Telegram.CreateUpDownCounter<int>(
+            "mars.telegram.bot_connected",
+            description: "Telegram bot MTProto connection state (1 — connected, 0 — not)"
+        );
 }

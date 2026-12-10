@@ -31,6 +31,13 @@ public class PublicContractTests
             "MARS.Telegram.Infrastructure.MTProto.Messaging.WTelegramBotConnection"
         );
 
+        // Сырой клиент бота — такая же тонкая обёртка над WTelegramClient, как и
+        // обёртка каналов: её конструктор требует живой клиент с настоящими
+        // api_id/api_hash.
+        options.IgnoredTypes.Add(
+            "MARS.Telegram.Infrastructure.MTProto.Messaging.WTelegramBotClient"
+        );
+
         var host = PublicContractVerifier.VerifyAssembly("MARS.Telegram.Host", options);
         var domain = PublicContractVerifier.VerifyAssembly("MARS.Telegram.Domain");
         var application = PublicContractVerifier.VerifyAssembly("MARS.Telegram.Application");
