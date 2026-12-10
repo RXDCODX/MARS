@@ -45,15 +45,40 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    # Единственная точка, где решается, под каким тегом выходит релиз.
+    # publish и release читают этот выход, чтобы ручной перевыпуск не разъехался
+    # с публикацией тега: при workflow_dispatch на ветке github.ref_name — это
+    # `main`, и без общего источника релиз создавался бы как `main`.
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Определить тег релиза
+        id: tag
+        env:
+          # inputs.tag существует только для workflow_dispatch; на push-событии
+          # он пуст, и тег берётся из имени ref.
+          DISPATCH_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag="$DISPATCH_TAG"
+          if [ -z "$tag" ]; then
+            tag="$REF_NAME"
+          fi
+
+          if [ -z "$tag" ] || [ "$tag" = "main" ] || [ "$tag" = "master" ]; then
+            echo "::error::Не указан релизный тег: ручной запуск на ветке без inputs.tag создал бы релиз «$tag». Укажите тег, например v0.1.0."
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Убедиться, что тег указывает на main
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Тег $GITHUB_REF_NAME не указывает на коммит из main."
+            echo "::error::Тег ${{ steps.tag.outputs.tag }} не указывает на коммит из main."
             exit 1
           fi
 
@@ -292,20 +317,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Итоговый тег: имя тега из ref (или ручной ввод). latest двигаем только
-      # для семантических версий vX.Y.Z, чтобы тег v1.0.0-rc1 не стал прод-образом.
+      # Итоговый тег: его разрешает guard (inputs.tag или имя ref), latest
+      # двигаем только для семантических версий vX.Y.Z, чтобы тег v1.0.0-rc1 не
+      # стал прод-образом.
       - name: Определить теги
         id: meta
+        env:
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
         run: |
-          # inputs.tag существует только для workflow_dispatch. На push-событии
-          # обращение к inputs.* недопустимо, поэтому берём event.inputs.
-          tag='${{ github.event.inputs.tag }}'
-          if [ -z "$tag" ]; then
-            tag='${{ github.ref_name }}'
-          fi
-          if [ -z "$tag" ] || [ "$tag" = "main" ] || [ "$tag" = "master" ]; then
-            tag="sha-$(git rev-parse --short HEAD)"
-          fi
+          tag="$RELEASE_TAG"
 
           latest=false
           if printf '%s' "$tag" | grep -Eq '^v[0-9]+(\.[0-9]+)*$'; then
@@ -417,7 +437,9 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: publish
+    needs:
+      - guard
+      - publish
     if: needs.publish.result == 'success'
     runs-on: ubuntu-latest
     permissions:
@@ -436,8 +458,10 @@ jobs:
           merge-multiple: true
 
       - name: Сформировать заметки
+        env:
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
         run: |
-          tag='${{ github.ref_name }}'
+          tag="$RELEASE_TAG"
           {
             echo "## Образы"
             echo ""
@@ -454,11 +478,26 @@ jobs:
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Создать Release
+      # Перевыпуск под тем же тегом — штатный сценарий, поэтому релиз не
+      # создаётся повторно: gh release create падает, если релиз уже есть.
+      # Пересоздание тега остаётся за человеком, CI его не двигает.
+      #
+      # Ветки намеренно асимметричны: создание нового релиза сохраняет прежний
+      # автогенерируемый changelog (--generate-notes), а у gh release edit такого
+      # флага нет, поэтому при перевыпуске тело берётся только из notes.md.
+      - name: Опубликовать Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
         run: |
-          gh release create '${{ github.ref_name }}' \
-            --title 'MARS ${{ github.ref_name }}' \
-            --generate-notes \
-            --notes-file notes.md
+          tag="$RELEASE_TAG"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release edit "$tag" \
+              --title "MARS $tag" \
+              --notes-file notes.md
+          else
+            gh release create "$tag" \
+              --title "MARS $tag" \
+              --generate-notes \
+              --notes-file notes.md
+          fi

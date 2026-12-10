@@ -1,0 +1,198 @@
+namespace MARS.Gateway.Tests;
+
+/// <summary>
+/// Ручной перевыпуск релиза: единый тег и идемпотентный GitHub Release.
+/// </summary>
+/// <remarks>
+/// В шапке <c>release-microservices.yml</c> обещано, что <c>workflow_dispatch</c>
+/// перевыпускает образы под тем же тегом без создания нового. На деле джоба
+/// <c>release</c> брала <c>github.ref_name</c>, а при ручном запуске на ветке это
+/// <c>main</c>: CI пытался создать релиз с именем <c>main</c> вместо
+/// перевыпуска <c>v0.1.0</c>. Вдобавок <c>gh release create</c> падает, если
+/// релиз под тегом уже существует, поэтому второй перевыпуск подряд ломался.
+///
+/// Тег теперь разрешается в джобе <c>guard</c>, а релиз обновляется через
+/// <c>gh release edit</c>. Тесты держат эти два свойства: они проверяют тело
+/// конкретной джобы, а не файл целиком, иначе <c>needs.guard.outputs.tag</c> из
+/// <c>publish</c> закрывал бы отсутствие выхода в <c>release</c>.
+/// </remarks>
+public class ReleaseWorkflowDispatchTests
+{
+    private static string ReadWorkflow() =>
+        File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(
+                ".github",
+                "workflows",
+                "release-microservices.yml"
+            )
+        );
+
+    /// <summary>
+    /// Тело джобы целиком: от строки <c>  имя:</c> до начала следующей джобы.
+    /// </summary>
+    private static string JobBlock(string jobName)
+    {
+        var lines = ReadWorkflow().Split('\n');
+        var start = Array.FindIndex(lines, line => line.TrimEnd('\r') == $"  {jobName}:");
+
+        Assert.True(start >= 0, $"В release-microservices.yml нет джобы `{jobName}`.");
+
+        var end = start + 1;
+
+        while (end < lines.Length && !IsJobStart(lines[end]))
+        {
+            end++;
+        }
+
+        return string.Join('\n', lines[start..end]);
+    }
+
+    /// <summary>
+    /// Джоба — ключ с двумя пробелами отступа и непробельным третьим символом.
+    /// Шаги и поля джобы сдвинуты минимум на четыре пробела.
+    /// </summary>
+    private static bool IsJobStart(string line)
+    {
+        var trimmed = line.TrimEnd('\r');
+
+        return trimmed.Length > 2
+            && trimmed[0] == ' '
+            && trimmed[1] == ' '
+            && trimmed[2] != ' '
+            && trimmed[2] != '#';
+    }
+
+    /// <summary>
+    /// Команда вместе с продолжениями через <c>\</c>: от строки с её началом до
+    /// первой строки без обратного слэша в конце.
+    /// </summary>
+    private static string CommandBlock(string body, string firstLine)
+    {
+        var lines = body.Split('\n');
+        var start = Array.FindIndex(
+            lines,
+            line => line.Contains(firstLine, StringComparison.Ordinal)
+        );
+
+        Assert.True(start >= 0, $"В теле джобы нет команды `{firstLine}`.");
+
+        var end = start;
+
+        while (end + 1 < lines.Length && lines[end].TrimEnd('\r').EndsWith('\\'))
+        {
+            end++;
+        }
+
+        return string.Join('\n', lines[start..(end + 1)]);
+    }
+
+    /// <summary>
+    /// Тег вычисляется один раз в <c>guard</c>: <c>inputs.tag</c>, иначе имя ref.
+    /// </summary>
+    /// <remarks>
+    /// Пока каждая джоба решала это сама, правка одной из них молча расходилась
+    /// с остальными: <c>publish</c> публиковал образы под одним тегом, а
+    /// <c>release</c> создавал релиз под другим.
+    /// </remarks>
+    [Fact]
+    public void GuardОбъявляетТегВыходомИзInputs()
+    {
+        var guard = JobBlock("guard");
+
+        Assert.Contains("outputs:", guard, StringComparison.Ordinal);
+        Assert.Contains("tag: ${{ steps.tag.outputs.tag }}", guard, StringComparison.Ordinal);
+        Assert.Contains("id: tag", guard, StringComparison.Ordinal);
+        Assert.Contains("DISPATCH_TAG: ${{ inputs.tag }}", guard, StringComparison.Ordinal);
+        Assert.Contains("REF_NAME: ${{ github.ref_name }}", guard, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Ручной запуск на ветке без <c>inputs.tag</c> обязан падать.
+    /// </summary>
+    /// <remarks>
+    /// Раньше в этом случае подставлялся <c>sha-&lt;short&gt;</c>, и релиз
+    /// выходил под бессмысленным тегом вместо осмысленного отказа. Теперь
+    /// <c>main</c>, <c>master</c> и пустой тег — ошибка с явным сообщением.
+    /// </remarks>
+    [Fact]
+    public void GuardПадаетНаВеткеБезТега()
+    {
+        var guard = JobBlock("guard");
+
+        Assert.Contains("-z \"$tag\"", guard, StringComparison.Ordinal);
+        Assert.Contains("\"$tag\" = \"main\"", guard, StringComparison.Ordinal);
+        Assert.Contains("\"$tag\" = \"master\"", guard, StringComparison.Ordinal);
+        Assert.Contains("::error::", guard, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>release</c> берёт тег из выхода <c>guard</c>, а не из
+    /// <c>github.ref_name</c>.
+    /// </summary>
+    /// <remarks>
+    /// Это и есть исходная поломка: на ручном запуске <c>github.ref_name</c> —
+    /// ветка, поэтому CI создавал релиз <c>main</c>.
+    /// </remarks>
+    [Fact]
+    public void ReleaseБерётТегИзGuard()
+    {
+        var release = JobBlock("release");
+
+        Assert.Contains("- guard", release, StringComparison.Ordinal);
+        Assert.Contains("needs.guard.outputs.tag", release, StringComparison.Ordinal);
+        Assert.DoesNotContain("github.ref_name", release, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Повторный перевыпуск обновляет существующий релиз, а не падает.
+    /// </summary>
+    /// <remarks>
+    /// <c>gh release create</c> не перезаписывает релиз: под существующим тегом
+    /// он завершается ошибкой. Поэтому наличие релиза проверяется, и при
+    /// повторном запуске вызывается <c>gh release edit</c> по тому же тегу —
+    /// тег при этом двигает человек, CI его не пересоздаёт.
+    ///
+    /// Создание обязано остаться прежним: все релизы v0.0.1–v0.0.6.2 выходили с
+    /// автогенерируемым changelog'ом, и новый релиз без него был бы регрессией.
+    /// </remarks>
+    [Fact]
+    public void ПовторныйПеревыпускОбновляетСуществующийRelease()
+    {
+        var release = JobBlock("release");
+
+        Assert.Contains("gh release view \"$tag\"", release, StringComparison.Ordinal);
+
+        var create = CommandBlock(release, "gh release create \"$tag\"");
+        Assert.Contains("--title \"MARS $tag\"", create, StringComparison.Ordinal);
+        Assert.Contains("--generate-notes", create, StringComparison.Ordinal);
+        Assert.Contains("--notes-file notes.md", create, StringComparison.Ordinal);
+
+        // У gh release edit нет --generate-notes: тело задаётся только notes.md.
+        var edit = CommandBlock(release, "gh release edit \"$tag\"");
+        Assert.Contains("--title \"MARS $tag\"", edit, StringComparison.Ordinal);
+        Assert.DoesNotContain("--generate-notes", edit, StringComparison.Ordinal);
+        Assert.Contains("--notes-file notes.md", edit, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>publish</c> тоже читает тег из <c>guard</c>, без собственной копии
+    /// выбора между <c>inputs.tag</c> и <c>ref_name</c>.
+    /// </summary>
+    /// <remarks>
+    /// Вторая копия логики разъезжается с релизом при правке одной джобы:
+    /// образы уходят под одним тегом, а релиз создаётся под другим.
+    /// </remarks>
+    [Fact]
+    public void PublishБерётТегИзGuard()
+    {
+        var publish = JobBlock("publish");
+
+        Assert.Contains(
+            "RELEASE_TAG: ${{ needs.guard.outputs.tag }}",
+            publish,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("github.event.inputs.tag", publish, StringComparison.Ordinal);
+        Assert.DoesNotContain("github.ref_name", publish, StringComparison.Ordinal);
+    }
+}
