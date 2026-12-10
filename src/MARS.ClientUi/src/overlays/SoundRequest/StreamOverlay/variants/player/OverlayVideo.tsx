@@ -46,7 +46,10 @@ export function OverlayVideo({
     hasUserInteracted,
     localVolume,
     pauseSuppressionMs: 900,
-    playerView: { width: "100%", height: "100%", controls: true },
+    // В OBS никто не нажимает кнопки в кадре, а родная панель YouTube на
+    // карточке 400 px съедает четверть виджета: заголовок ролика, канал,
+    // «Другие видео». Управление остаётся на пульте.
+    playerView: { width: "100%", height: "100%", controls: false },
   });
 
   const isVideoMode = videoState === PlayerStateVideoStateEnum.Video;
