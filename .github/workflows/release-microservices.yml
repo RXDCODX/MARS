@@ -87,6 +87,15 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
+          # Тег приходит из inputs.tag, то есть из пользовательского ввода.
+          # Перевод строки после trim сохраняется внутри строки и, попав в
+          # rev-parse, позволил бы подделать ::error:: в логе. Поэтому сначала
+          # проверяем, что это вообще допустимое имя ref, и только потом ищем.
+          if ! git check-ref-format "refs/tags/$TAG"; then
+            echo "::error::Недопустимое имя тега: укажите имя в форме v0.1.0."
+            exit 1
+          fi
+
           # Опечатка в inputs.tag иначе всплыла бы только на checkout в publish.
           if ! git rev-parse --verify --quiet "refs/tags/$TAG" > /dev/null; then
             echo "::error::Тег $TAG не найден в репозитории: укажите существующий тег, например v0.1.0."
@@ -96,7 +105,10 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+          # Проверяется коммит самого тега, а не $GITHUB_SHA: publish собирает
+          # образы из checkout по ref тега, и при ручном запуске на main это
+          # разные коммиты.
+          if ! git merge-base --is-ancestor "refs/tags/$TAG^{commit}" origin/main; then
             echo "::error::Тег $TAG не указывает на коммит из main."
             exit 1
           fi
@@ -145,6 +157,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          # Гейт проверяет тот же коммит, что публикуется: раньше checkout брал
+          # голову события (main), а publish — коммит тега.
+          ref: ${{ needs.guard.outputs.tag }}
           fetch-depth: 0
           fetch-tags: true
 
@@ -358,10 +373,14 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "tag_nov=${tag#v}" >> "$GITHUB_OUTPUT"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          # Оба значения — из checkout по ref тега: docker/metadata-action берёт
+          # GITHUB_SHA события, а это голова main при ручном перевыпуске.
           echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha_full=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # Формирует набор тегов: релизный тег всегда, sha- всегда, latest — только
-      # для семантических версий.
+      # для семантических версий. sha- строится из коммита тега, а не из
+      # GITHUB_SHA, иначе под ним уехал бы образ другого коммита.
       - name: Подготовить теги и метки
         id: docker_meta
         uses: docker/metadata-action@v5
@@ -369,12 +388,12 @@ jobs:
           images: ${{ steps.names.outputs.image }}
           tags: |
             type=raw,value=${{ steps.meta.outputs.tag }}
-            type=sha,prefix=sha-
+            type=raw,value=sha-${{ steps.meta.outputs.sha }}
             type=raw,value=latest,enable=${{ steps.meta.outputs.latest == 'true' }}
           labels: |
             org.opencontainers.image.title=${{ matrix.project }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha_full }}
             org.opencontainers.image.version=${{ steps.meta.outputs.tag }}
 
       - name: Собрать и запушить образ
@@ -432,6 +451,9 @@ jobs:
       contents: read
     steps:
       - name: Список образов
+        # Список образов — утверждение, что они опубликованы: при упавшем publish
+        # или guard печатать его нельзя.
+        if: needs.publish.result == 'success'
         run: |
           owner="$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
           # Список повторяет матрицу `publish`. Расхождение ловится тестом
