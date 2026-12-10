@@ -10,7 +10,6 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import StyleSelector from "@/components/StyleSelector/StyleSelector";
 import ThemeToggle from "@/components/ThemeToggle";
 
 import DesktopNavigation from "./DesktopNavigation";
@@ -29,12 +28,15 @@ const HeaderBrand = () => (
     to="/"
     data-testid="nav-logo"
     aria-label="MARS — на главную"
-    className="flex items-center gap-2 rounded-xl px-2 py-1 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
+    className="flex items-center gap-2.5 rounded-lg px-1 py-1 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
   >
-    <span aria-hidden="true" className="text-xl">
-      🚀
+    <span
+      aria-hidden="true"
+      className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--site-text-primary)] text-[13px] font-semibold text-[var(--site-bg-primary)]"
+    >
+      M
     </span>
-    <span className="bg-gradient-to-br from-[var(--site-text-primary)] to-[var(--site-text-accent)] bg-clip-text text-lg font-bold text-transparent">
+    <span className="text-[15px] font-semibold tracking-tight text-[var(--site-text-primary)]">
       MARS
     </span>
   </Link>
@@ -130,9 +132,9 @@ const Header: React.FC = () => {
   return (
     <header
       data-testid="navbar"
-      className="sticky top-0 z-[1030] border-b-[3px] border-[var(--site-border-primary)] bg-[var(--site-bg-secondary)] backdrop-blur-md"
+      className="sticky top-0 z-[1030] border-b border-[var(--site-border-primary)] bg-[var(--site-bg-primary)]"
     >
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-6 py-2">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-6 px-5 py-2.5">
         <HeaderBrand />
 
         <Button
@@ -153,7 +155,6 @@ const Header: React.FC = () => {
           <Suspense fallback={undefined}>
             <ThemeToggle />
           </Suspense>
-          <StyleSelector />
           <SwaggerMenu />
           <Button
             type="text"
@@ -183,7 +184,6 @@ const Header: React.FC = () => {
             <Suspense fallback={undefined}>
               <ThemeToggle />
             </Suspense>
-            <StyleSelector />
           </div>
         </div>
       )}

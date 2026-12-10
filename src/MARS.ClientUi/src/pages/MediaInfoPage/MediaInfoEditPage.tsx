@@ -255,27 +255,20 @@ export const MediaInfoEditPage: React.FC = () => {
       className="media-info-page media-info-edit-page"
       data-testid="media-info-edit-page"
     >
-      <section className="media-info-hero">
-        <div className="hero-copy">
-          <p className="eyebrow">Редактирование</p>
+      <header className="media-info-header">
+        <div className="header-copy">
           <h1>Карточка медиа-алерта</h1>
-          <p className="hero-description">
-            Здесь видно сам алерт, его reward-привязку и все параметры
-            поведения.
+          <p className="header-description">
+            Предпросмотр, reward-привязка и параметры поведения.
           </p>
         </div>
 
-        <div className="hero-actions">
-          <Button
-            className="hero-button"
-            onClick={handleCancel}
-            data-testid="button-back"
-          >
+        <div className="header-actions">
+          <Button onClick={handleCancel} data-testid="button-back">
             Назад
           </Button>
           <Button
             danger
-            className="hero-button"
             onClick={handleDelete}
             loading={saving}
             data-testid="button-delete"
@@ -283,7 +276,7 @@ export const MediaInfoEditPage: React.FC = () => {
             Удалить
           </Button>
         </div>
-      </section>
+      </header>
 
       {(error || loadErrorText) && (
         <Alert
@@ -291,7 +284,7 @@ export const MediaInfoEditPage: React.FC = () => {
           message={`Ошибка: ${error || loadErrorText}`}
           closable
           onClose={() => setError(null)}
-          style={{ marginBottom: 18, borderRadius: 18 }}
+          style={{ marginBottom: 16 }}
           data-testid="error-alert"
         />
       )}
@@ -302,7 +295,7 @@ export const MediaInfoEditPage: React.FC = () => {
           message={success}
           closable
           onClose={() => setSuccess(null)}
-          style={{ marginBottom: 18, borderRadius: 18 }}
+          style={{ marginBottom: 16 }}
           data-testid="success-alert"
         />
       )}

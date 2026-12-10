@@ -3,13 +3,16 @@
   margin: 20px auto;
 
   .header {
-    background-color: #1db954;
-    color: white;
-    border-bottom: 2px solid #1ed760;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--site-border-primary);
+    color: var(--site-text-primary);
 
     h3 {
       margin: 0;
-      font-size: 1.5rem;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--site-text-primary);
     }
   }
 
@@ -31,27 +34,26 @@
         height: 56px;
         border-radius: 50%;
         object-fit: cover;
-        border: 2px solid rgb(29 185 84 / 40%);
+        border: 1px solid var(--site-border-primary);
         background: var(--site-bg-primary);
       }
 
       .userInfo {
         margin: 5px 0 0;
         font-size: 0.95rem;
-        opacity: 0.95;
       }
 
       .nickInfo,
       .productInfo {
         margin: 5px 0 0;
         font-size: 0.9rem;
-        opacity: 0.9;
+        color: var(--site-text-secondary);
       }
 
       .deviceInfo {
         margin: 5px 0 0;
         font-size: 0.9rem;
-        opacity: 0.85;
+        color: var(--site-text-tertiary);
       }
 
       .disconnectBtn {
@@ -77,6 +79,24 @@
   }
 
   .formContainer {
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .fieldLabel {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--site-text-primary);
+      font-weight: 500;
+    }
+
+    .hint {
+      display: block;
+      margin-top: 4px;
+      color: var(--site-text-tertiary);
+      font-size: 12px;
+    }
+
     .buttonGroup {
       display: flex;
       gap: 10px;
@@ -94,12 +114,13 @@
     background-color: var(--site-bg-secondary);
     color: var(--site-text-primary);
     border: 1px solid var(--site-border-primary);
-    border-left: 4px solid #1db954;
+    border-left: 2px solid var(--site-border-accent);
     border-radius: 4px;
 
     h5 {
       margin-bottom: 10px;
-      color: #1db954;
+      color: var(--site-text-accent);
+      font-weight: 600;
     }
 
     ul {

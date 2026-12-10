@@ -1,4 +1,4 @@
-import { Button, Input, InputNumber, Switch, Typography } from "antd";
+import { Button, Input, InputNumber, Switch } from "antd";
 import { Save, X } from "lucide-react";
 
 import { useToastModal } from "@/shared/utils/ToastModal";
@@ -33,9 +33,7 @@ const HusbandForm: React.FC = () => {
   return (
     <div className={styles.formOverlay} data-testid="husband-form-overlay">
       <div className={styles.formPanel} data-testid="husband-form">
-        <Typography.Title level={4} className={styles.formTitle}>
-          Редактировать мужа
-        </Typography.Title>
+        <h2 className={styles.formTitle}>Редактировать мужа</h2>
 
         <div className={styles.formRow}>
           <div className={styles.formField}>

@@ -59,7 +59,7 @@ const WaifuList: React.FC = () => {
           placeholder="Поиск по имени, аниме, манге..."
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          style={{ width: 300 }}
+          className={styles.searchInput}
           data-testid="input-search"
           allowClear
         />

@@ -1,10 +1,10 @@
-import { Card, Tag, theme } from "antd";
+import { Card, Tag } from "antd";
 import { memo } from "react";
 
 import type { DashboardService } from "@/shared/api/dashboard";
 
-import { formatBytes } from "../welcomeFormatters";
 import { grafanaServicesUrl } from "../grafanaLinks";
+import { formatBytes } from "../welcomeFormatters";
 
 const statusTone = (status: string): "ok" | "warning" | "error" | "neutral" => {
   switch (status.toLowerCase()) {
@@ -45,26 +45,7 @@ const statusLabel = (status: string): string => {
 };
 
 const ServiceTile = memo(({ service }: { service: DashboardService }) => {
-  const { token } = theme.useToken();
   const tone = statusTone(service.status);
-
-  const background =
-    tone === "ok"
-      ? token.colorSuccessBg
-      : tone === "warning"
-        ? token.colorWarningBg
-        : tone === "error"
-          ? token.colorErrorBg
-          : token.colorFillQuaternary;
-
-  const border =
-    tone === "ok"
-      ? token.colorSuccessBorder
-      : tone === "warning"
-        ? token.colorWarningBorder
-        : tone === "error"
-          ? token.colorErrorBorder
-          : token.colorBorder;
 
   return (
     <a
@@ -75,22 +56,24 @@ const ServiceTile = memo(({ service }: { service: DashboardService }) => {
       data-testid={`service-tile-${service.name}`}
       aria-label={`${service.displayName || service.name}: ${statusLabel(service.status)}. Открыть в Grafana`}
     >
-      <Card
-        size="small"
-        className="h-full transition-colors"
-        style={{ backgroundColor: background, borderColor: border }}
-        hoverable
-      >
+      <Card size="small" className="h-full transition-colors" hoverable>
         <div className="flex items-start justify-between gap-2">
-          <strong className="text-sm text-[var(--site-text-primary)]">
+          <strong className="text-[14px] font-semibold text-[var(--site-text-primary)]">
             {service.displayName || service.name}
           </strong>
-          <Tag color={tone === "ok" ? "green" : tone === "error" ? "red" : "default"}>
+          <Tag
+            color={
+              tone === "ok" ? "green" : tone === "error" ? "red" : "default"
+            }
+          >
             {statusLabel(service.status)}
           </Tag>
         </div>
-        <p className="m-0 mt-2 text-xs text-[var(--site-text-secondary)]">
-          CPU: {service.cpuPercent == null ? "—" : `${service.cpuPercent.toFixed(1)}%`}
+        <p className="m-0 mt-2 text-[12px] text-[var(--site-text-secondary)]">
+          CPU:{" "}
+          {service.cpuPercent == undefined
+            ? "—"
+            : `${service.cpuPercent.toFixed(1)}%`}
           {" · "}
           RAM: {formatBytes(service.memoryBytes)}
         </p>

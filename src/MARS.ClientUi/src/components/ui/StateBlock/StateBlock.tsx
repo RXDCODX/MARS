@@ -37,7 +37,11 @@ function EmptyState({ description, ...rest }: StateBlockEmptyProps) {
       aria-live="polite"
       className="flex min-h-[120px] w-full items-center justify-center"
     >
-      <AntEmpty description={description} {...rest} />
+      <AntEmpty
+        image={AntEmpty.PRESENTED_IMAGE_SIMPLE}
+        description={description}
+        {...rest}
+      />
     </div>
   );
 }

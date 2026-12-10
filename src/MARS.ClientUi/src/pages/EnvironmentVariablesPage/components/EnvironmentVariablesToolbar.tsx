@@ -54,11 +54,13 @@ const EnvironmentVariablesToolbar: React.FC = () => {
       <div className={styles.toolbarLeft}>
         <Space className={styles.searchControl}>
           <Input
-            prefix={<Search size={16} />}
+            prefix={<Search size={16} aria-hidden="true" />}
             placeholder="Поиск по ключу, описанию или значению..."
             value={searchQuery}
             onChange={event => setSearchQuery(event.target.value)}
             allowClear
+            aria-label="Поиск переменных"
+            style={{ width: "100%" }}
           />
           <Button onClick={clearSearch} disabled={!searchQuery.trim()}>
             Очистить

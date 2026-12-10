@@ -2,10 +2,12 @@ import type { ConfigProviderProps } from "antd";
 import { useMemo } from "react";
 
 import { useTheme } from "@/contexts/Theme";
+
 import { useAntdStyle } from "./AntdStyleContext";
 import { useCartoonTheme } from "./themes/cartoonTheme";
 import { useGeekTheme } from "./themes/geekTheme";
 import { useIllustrationTheme } from "./themes/illustrationTheme";
+import { useMinimalTheme } from "./themes/minimal-theme";
 import { MODERN_ANTD_STYLES, useModernTheme } from "./themes/modernThemes";
 import { useMuiTheme } from "./themes/muiTheme";
 
@@ -15,6 +17,7 @@ const useAntdTheme = () => {
 
   const isDark = antdStyle === "geek" || resolvedTheme === "dark";
 
+  const minimalProperties = useMinimalTheme(isDark);
   const illustrationProperties = useIllustrationTheme(isDark);
   const muiProperties = useMuiTheme(isDark);
   const cartoonProperties = useCartoonTheme(isDark);
@@ -31,6 +34,9 @@ const useAntdTheme = () => {
     }
 
     switch (antdStyle) {
+      case "minimal": {
+        return minimalProperties;
+      }
       case "mui": {
         return muiProperties;
       }
@@ -40,13 +46,16 @@ const useAntdTheme = () => {
       case "geek": {
         return geekProperties;
       }
-      case "illustration":
-      default: {
+      case "illustration": {
         return illustrationProperties;
+      }
+      default: {
+        return minimalProperties;
       }
     }
   }, [
     antdStyle,
+    minimalProperties,
     illustrationProperties,
     muiProperties,
     cartoonProperties,

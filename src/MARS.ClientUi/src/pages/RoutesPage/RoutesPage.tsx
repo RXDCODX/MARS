@@ -1,9 +1,8 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { Button, Card, Flex, Input, Tag, Typography } from "antd";
-import { Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { reactBitsBackgroundComponentRegistry } from "@/components/ReactBitsBackgroundsLegacy/registry";
 import { StateBlock } from "@/components/ui";
 import {
   allRoutes,
@@ -11,8 +10,6 @@ import {
   externalRoutes,
   RouteConfig,
 } from "@/routes/config";
-
-const GridMotionBg = reactBitsBackgroundComponentRegistry.GridMotion;
 
 /** Маршрут в том виде, в каком его показывает страница. */
 type DisplayRoute = RouteConfig | ExternalRouteConfig;
@@ -95,18 +92,12 @@ const RoutesPage: React.FC = () => {
       style={{ position: "relative", minHeight: "100vh" }}
       data-testid="routes-page"
     >
-      <div style={{ position: "fixed", inset: 0, zIndex: -10, opacity: 0.3 }}>
-        <Suspense fallback={null}>
-          <GridMotionBg style={{ position: "absolute", inset: 0 }} />
-        </Suspense>
-      </div>
-
-      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
+      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "40px 24px" }}>
         <Flex align="center" gap={12} style={{ marginBottom: 24 }}>
           <Typography.Title level={2} style={{ margin: 0 }}>
             Все маршруты
           </Typography.Title>
-          <Tag color="purple">{displayRoutes.length}</Tag>
+          <Tag>{displayRoutes.length}</Tag>
         </Flex>
 
         <Flex
@@ -147,6 +138,7 @@ const RoutesPage: React.FC = () => {
 
           <Input
             placeholder="Поиск маршрутов..."
+            aria-label="Поиск маршрутов"
             prefix={<SearchOutlined />}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
@@ -264,8 +256,8 @@ const RoutesPage: React.FC = () => {
           style={{
             marginTop: 32,
             padding: "16px 24px",
-            borderRadius: 16,
-            border: "3px solid var(--site-border-primary)",
+            borderRadius: 12,
+            border: "1px solid var(--site-border-primary)",
             backgroundColor: "var(--site-bg-secondary)",
           }}
         >

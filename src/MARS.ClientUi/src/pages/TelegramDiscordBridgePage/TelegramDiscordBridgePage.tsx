@@ -1,5 +1,6 @@
 import { Alert, Badge, Button, Card, Input, Space, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
+import { RefreshCw } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 import { DataTable, StateBlock } from "@/components/ui";
@@ -480,8 +481,7 @@ const TelegramDiscordBridgePage: React.FC = () => {
             <Space>
               <Button
                 size="small"
-                type="primary"
-                ghost
+                type="default"
                 disabled={isProcessing}
                 onClick={() => void handleToggleEnabled(record)}
               >
@@ -490,7 +490,6 @@ const TelegramDiscordBridgePage: React.FC = () => {
               <Button
                 size="small"
                 danger
-                ghost
                 disabled={isProcessing}
                 onClick={() => void handleDelete(record.id)}
               >
@@ -536,8 +535,10 @@ const TelegramDiscordBridgePage: React.FC = () => {
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-[1200px] px-6 py-8">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="m-0 text-2xl font-semibold">Мост Telegram ↔ Discord</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="m-0 text-[26px] leading-tight font-semibold tracking-tight">
+          Мост Telegram ↔ Discord
+        </h1>
         <div className="flex items-center gap-2">
           <Button type="primary" onClick={openCreateModal}>
             Создать мост
@@ -548,7 +549,9 @@ const TelegramDiscordBridgePage: React.FC = () => {
             onClick={reloadBridge}
             loading={loading}
             aria-label="Обновить данные моста"
-            icon={loading ? undefined : <i className="bi bi-arrow-clockwise" />}
+            icon={
+              loading ? undefined : <RefreshCw size={14} aria-hidden="true" />
+            }
           />
         </div>
       </div>
@@ -619,8 +622,8 @@ const TelegramDiscordBridgePage: React.FC = () => {
       ) : (
         <>
           <Card className="mb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
-              <h2 className="m-0 text-base font-semibold">Привязки</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--site-border-primary)] px-4 py-3">
+              <h2 className="m-0 text-[15px] font-semibold">Привязки</h2>
               <Input
                 aria-label="Поиск привязок"
                 className="max-w-80"
@@ -639,7 +642,6 @@ const TelegramDiscordBridgePage: React.FC = () => {
                   columns={bindingColumns}
                   dataSource={filteredBindings}
                   rowKey="id"
-                  bordered
                   pagination={false}
                   emptyText="Привязок пока нет"
                 />
@@ -648,8 +650,10 @@ const TelegramDiscordBridgePage: React.FC = () => {
           </Card>
 
           <Card>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
-              <h2 className="m-0 text-base font-semibold">Состояние каналов</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--site-border-primary)] px-4 py-3">
+              <h2 className="m-0 text-[15px] font-semibold">
+                Состояние каналов
+              </h2>
               <Input
                 aria-label="Поиск по ID Telegram-канала"
                 className="max-w-80"
@@ -670,7 +674,6 @@ const TelegramDiscordBridgePage: React.FC = () => {
                   rowKey={record =>
                     `${record.telegramChannelId}-${record.lastProcessedMessageId}`
                   }
-                  bordered
                   pagination={false}
                   emptyText="Состояний пока нет"
                 />

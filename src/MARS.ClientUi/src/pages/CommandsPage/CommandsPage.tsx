@@ -1,33 +1,16 @@
 import {
   Alert,
-  Badge,
   Button,
-  Card,
   Checkbox,
   Col,
-  Flex,
   Input,
   InputNumber,
   Row,
   Space,
   Spin,
   Tabs,
-  Typography,
 } from "antd";
-import {
-  ArrowLeft,
-  CheckCircle,
-  Grid3x3,
-  Info,
-  List,
-  Play,
-  Search,
-  Settings,
-  Shield,
-  Terminal,
-  User,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft, Play, Search, XCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -38,7 +21,6 @@ import {
 } from "@/shared/api";
 import { defaultApiConfig } from "@/shared/api/api-config";
 import { useToastModal } from "@/shared/utils/ToastModal";
-import { useSiteColors } from "@/shared/utils/useSiteColors";
 
 import styles from "./CommandsPage.module.scss";
 
@@ -57,214 +39,72 @@ interface CommandsPageState {
   showParameters: boolean;
 }
 
+const CommandCard: React.FC<{
+  command: BaseCommand;
+  selected: boolean;
+  layout: "list" | "grid";
+  onSelect: (command: BaseCommand) => void;
+}> = ({ command, selected, layout, onSelect }) => (
+  <article
+    className={`${styles.commandCard} ${layout === "grid" ? styles.grid : ""} ${selected ? styles.selectedCommand : ""}`}
+    onClick={() => onSelect(command)}
+  >
+    <div className={styles.commandBody}>
+      <div className={styles.commandTitleRow}>
+        <span className={styles.commandName}>/{command.commandName}</span>
+        {command.isAdminCommand && (
+          <span className={styles.adminMark}>Админ</span>
+        )}
+      </div>
+      <p className={styles.commandDescription}>{command.description}</p>
+    </div>
+    <div className={styles.commandFooter}>
+      <span className={styles.commandMeta}>
+        {command.availablePlatforms.length} платформ
+      </span>
+      <Button size="small" type="text" icon={<Play size={14} />}>
+        Выполнить
+      </Button>
+    </div>
+  </article>
+);
+
 const ListView: React.FC<{
   commands: BaseCommand[];
   selectedCommand: BaseCommand | null;
   onCommandSelect: (command: BaseCommand) => void;
-  colors: ReturnType<typeof useSiteColors>;
-  styles: Record<string, string>;
-}> = ({ commands, selectedCommand, onCommandSelect, colors, styles }) => {
-  const renderCommandCard = (command: BaseCommand) => (
-    <Card
-      key={command.commandName}
-      className={`${styles.commandCard} ${selectedCommand?.commandName === command.commandName ? styles.selectedCommand : ""}`}
-      style={{
-        marginBottom: 12,
-        backgroundColor:
-          selectedCommand?.commandName === command.commandName
-            ? colors.background.accent
-            : colors.background.card,
-        borderColor: colors.border.primary,
-        cursor: "pointer",
-        transition: "all 0.2s ease-in-out",
-      }}
-      styles={{ body: { padding: 16 } }}
-      onClick={() => onCommandSelect(command)}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-        }}
-      >
-        <div style={{ flex: 1 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              marginBottom: 8,
-            }}
-          >
-            <Terminal size={20} style={{ color: colors.text.primary }} />
-            <h6
-              style={{
-                marginBottom: 0,
-                fontWeight: "bold",
-                ...colors.utils.getTextStyle("primary"),
-              }}
-            >
-              /{command.commandName}
-            </h6>
-          </div>
-          <p
-            style={{
-              marginBottom: 8,
-              // Цвет берётся из палитры страницы. Раньше он был задан ещё и
-              // жёстко, но следующая строка его перекрывала: hardcode не
-              // действовал и только вводил в заблуждение при чтении.
-              ...colors.utils.getTextStyle("secondary"),
-            }}
-          >
-            {command.description}
-          </p>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Badge
-              color={command.isAdminCommand ? "red" : "blue"}
-              style={{ display: "flex", alignItems: "center", gap: 4 }}
-            >
-              {command.isAdminCommand ? (
-                <Shield size={14} />
-              ) : (
-                <User size={14} />
-              )}
-              {command.isAdminCommand ? "Админ" : "Пользователь"}
-            </Badge>
-            <Badge
-              color="default"
-              style={{ display: "flex", alignItems: "center", gap: 4 }}
-            >
-              <Grid3x3 size={14} />
-              {command.availablePlatforms.length} платформ
-            </Badge>
-          </div>
-        </div>
-        <div style={{ marginLeft: 12 }}>
-          <Button
-            size="small"
-            type="primary"
-            ghost
-            style={{ display: "flex", alignItems: "center", gap: 4 }}
-          >
-            <Play size={16} />
-            Выполнить
-          </Button>
-        </div>
-      </div>
-    </Card>
-  );
-
-  return <div>{commands.map(renderCommandCard)}</div>;
-};
+}> = ({ commands, selectedCommand, onCommandSelect }) => (
+  <div className={styles.commandList}>
+    {commands.map(command => (
+      <CommandCard
+        key={command.commandName}
+        command={command}
+        layout="list"
+        selected={selectedCommand?.commandName === command.commandName}
+        onSelect={onCommandSelect}
+      />
+    ))}
+  </div>
+);
 
 const GridView: React.FC<{
   commands: BaseCommand[];
   selectedCommand: BaseCommand | null;
   onCommandSelect: (command: BaseCommand) => void;
-  colors: ReturnType<typeof useSiteColors>;
-  styles: Record<string, string>;
-}> = ({ commands, selectedCommand, onCommandSelect, colors, styles }) => {
-  const renderCommandGridCard = (command: BaseCommand) => (
-    <Card
-      key={command.commandName}
-      className={`${styles.commandCard} ${selectedCommand?.commandName === command.commandName ? styles.selectedCommand : ""}`}
-      style={{
-        height: "100%",
-        backgroundColor:
-          selectedCommand?.commandName === command.commandName
-            ? colors.background.accent
-            : colors.background.card,
-        borderColor: colors.border.primary,
-        cursor: "pointer",
-        transition: "all 0.2s ease-in-out",
-      }}
-      styles={{
-        body: {
-          padding: 16,
-          display: "flex",
-          flexDirection: "column",
-          textAlign: "center",
-        },
-      }}
-      onClick={() => onCommandSelect(command)}
-    >
-      <div style={{ marginBottom: 12 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            marginBottom: 8,
-          }}
-        >
-          <Terminal size={32} style={{ color: colors.text.primary }} />
-        </div>
-        <h6
-          style={{
-            marginBottom: 8,
-            fontWeight: "bold",
-            ...colors.utils.getTextStyle("primary"),
-          }}
-        >
-          /{command.commandName}
-        </h6>
-        {command.isAdminCommand && (
-          <Badge
-            color="red"
-            style={{
-              marginBottom: 8,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 4,
-              margin: "0 auto 8px",
-            }}
-          >
-            <Shield size={14} />
-            Админ
-          </Badge>
-        )}
-      </div>
-      <p
-        style={{
-          fontSize: 12,
-          flex: 1,
-          marginBottom: 12,
-          // Цвет берётся из палитры страницы; жёсткое значение было
-          // перекрыто следующей строкой и не действовало.
-          ...colors.utils.getTextStyle("secondary"),
-        }}
-      >
-        {command.description}
-      </p>
-      <div style={{ marginTop: "auto" }}>
-        <Badge
-          color="default"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 4,
-            margin: "0 auto",
-          }}
-        >
-          <Grid3x3 size={14} />
-          {command.availablePlatforms.length} платформ
-        </Badge>
-      </div>
-    </Card>
-  );
-
-  return (
-    <Row gutter={[16, 16]}>
-      {commands.map(command => (
-        <Col key={command.commandName} xs={24} sm={12} lg={8}>
-          {renderCommandGridCard(command)}
-        </Col>
-      ))}
-    </Row>
-  );
-};
+}> = ({ commands, selectedCommand, onCommandSelect }) => (
+  <Row gutter={[12, 12]}>
+    {commands.map(command => (
+      <Col key={command.commandName} xs={24} sm={12} lg={8}>
+        <CommandCard
+          command={command}
+          layout="grid"
+          selected={selectedCommand?.commandName === command.commandName}
+          onSelect={onCommandSelect}
+        />
+      </Col>
+    ))}
+  </Row>
+);
 
 const CommandParameters: React.FC<{
   command: BaseCommand;
@@ -274,7 +114,6 @@ const CommandParameters: React.FC<{
   onExecute: () => void;
   onCancel: () => void;
   isExecuting: boolean;
-  colors: ReturnType<typeof useSiteColors>;
 }> = ({
   command,
   parameters,
@@ -283,7 +122,6 @@ const CommandParameters: React.FC<{
   onExecute,
   onCancel,
   isExecuting,
-  colors,
 }) => {
   const renderParameterInput = (parameter: CommandParameterInfo) => {
     const value =
@@ -292,22 +130,14 @@ const CommandParameters: React.FC<{
     switch (parameter.type.toLowerCase()) {
       case "bool": {
         return (
-          <div
-            style={{
-              marginTop: 8,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-            }}
+          <Checkbox
+            checked={value === "true"}
+            onChange={e =>
+              onParameterChange(parameter.name, e.target.checked.toString())
+            }
           >
-            <Checkbox
-              checked={value === "true"}
-              onChange={e =>
-                onParameterChange(parameter.name, e.target.checked.toString())
-              }
-            />
-            <span>{parameter.description}</span>
-          </div>
+            {parameter.description || parameter.name}
+          </Checkbox>
         );
       }
       case "int":
@@ -319,7 +149,6 @@ const CommandParameters: React.FC<{
             onChange={value_ =>
               onParameterChange(parameter.name, value_?.toString() ?? "")
             }
-            className={styles.parameterInput}
             style={{ width: "100%" }}
           />
         );
@@ -333,7 +162,6 @@ const CommandParameters: React.FC<{
             onChange={value_ =>
               onParameterChange(parameter.name, value_?.toString() ?? "")
             }
-            className={styles.parameterInput}
             style={{ width: "100%" }}
           />
         );
@@ -344,7 +172,6 @@ const CommandParameters: React.FC<{
             placeholder={parameter.description}
             value={value}
             onChange={e => onParameterChange(parameter.name, e.target.value)}
-            className={styles.parameterInput}
           />
         );
       }
@@ -352,114 +179,46 @@ const CommandParameters: React.FC<{
   };
 
   return (
-    <Card
-      style={{
-        backgroundColor: colors.background.card,
-        borderColor: colors.border.primary,
-        height: "100%",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "12px 16px",
-          backgroundColor: colors.background.secondary,
-          borderBottom: `1px solid ${colors.border.primary}`,
-        }}
-      >
+    <section className={styles.parametersPanel}>
+      <div className={styles.parametersHeader}>
         <div>
-          <h5
-            style={{
-              marginBottom: 0,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              ...colors.utils.getTextStyle("primary"),
-            }}
-          >
-            <Terminal size={20} />/{command.commandName}
-          </h5>
-          <small style={colors.utils.getTextStyle("secondary")}>
-            {command.description}
-          </small>
+          <h2 className={styles.parametersTitle}>/{command.commandName}</h2>
+          <p className={styles.parametersSubtitle}>{command.description}</p>
         </div>
-        <Button
-          size="small"
-          type="default"
-          style={{ display: "flex", alignItems: "center", gap: 4 }}
-          onClick={onCancel}
-        >
-          <ArrowLeft size={16} />
+        <Button size="small" onClick={onCancel} icon={<ArrowLeft size={14} />}>
           Назад
         </Button>
       </div>
-      <div style={{ padding: 16 }}>
+
+      <div className={styles.parametersBody}>
         {parameters.length > 0 ? (
           <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                marginBottom: 16,
-              }}
-            >
-              <Settings size={20} style={{ color: colors.text.primary }} />
-              <h6
-                style={{
-                  marginBottom: 0,
-                  ...colors.utils.getTextStyle("primary"),
-                }}
-              >
-                Параметры команды
-              </h6>
-            </div>
-
             {parameters.map(parameter => (
-              <div key={parameter.name} style={{ marginBottom: 16 }}>
-                <label
-                  style={{
-                    fontWeight: 600,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    marginBottom: 4,
-                    ...colors.utils.getTextStyle("primary"),
-                  }}
-                >
+              <div key={parameter.name} className={styles.parameterField}>
+                <label className={styles.parameterLabel}>
                   {parameter.name}
-                  {parameter.required && <Badge color="red" count="*" />}
+                  {parameter.required && (
+                    <span className={styles.required}>*</span>
+                  )}
                   {parameter.defaultValue && (
-                    <small style={{ color: "#8c8c8c", marginLeft: 8 }}>
-                      (по умолчанию: {parameter.defaultValue})
-                    </small>
+                    <span className={styles.parameterDefault}>
+                      по умолчанию: {parameter.defaultValue}
+                    </span>
                   )}
                 </label>
                 {renderParameterInput(parameter)}
-                <Typography.Text
-                  type="secondary"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    marginTop: 4,
-                  }}
-                >
-                  <Info size={14} />
-                  {parameter.description} (тип: {parameter.type})
-                </Typography.Text>
+                <span className={styles.parameterHint}>
+                  {parameter.description} · {parameter.type}
+                </span>
               </div>
             ))}
 
-            <div style={{ display: "flex", gap: 12, marginTop: 16 }}>
+            <div className={styles.parameterActions}>
               <Button
                 type="primary"
-                className={styles.executeButton}
-                style={{ display: "flex", alignItems: "center", gap: 8 }}
                 onClick={onExecute}
                 disabled={isExecuting}
+                icon={isExecuting ? undefined : <Play size={14} />}
               >
                 {isExecuting ? (
                   <>
@@ -467,46 +226,22 @@ const CommandParameters: React.FC<{
                     Выполняется...
                   </>
                 ) : (
-                  <>
-                    <Play size={18} />
-                    Выполнить команду
-                  </>
+                  "Выполнить"
                 )}
               </Button>
-
-              <Button
-                type="default"
-                size="large"
-                className={styles.cancelButton}
-                onClick={onCancel}
-              >
-                Отменить
-              </Button>
+              <Button onClick={onCancel}>Отменить</Button>
             </div>
           </>
         ) : (
-          <div style={{ textAlign: "center", padding: "20px 0" }}>
-            <Settings
-              size={48}
-              style={{ color: "#8c8c8c", marginBottom: 12 }}
-            />
-            <h6 style={colors.utils.getTextStyle("primary")}>
-              У этой команды нет параметров
-            </h6>
-            <p style={{ color: "#8c8c8c", marginBottom: 16 }}>
-              Команда готова к выполнению без дополнительных настроек
+          <div className={styles.noParameters}>
+            <p className={styles.noParametersText}>
+              У команды нет параметров — её можно выполнить сразу.
             </p>
             <Button
               type="primary"
-              size="small"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                margin: "0 auto",
-              }}
               onClick={onExecute}
               disabled={isExecuting}
+              icon={isExecuting ? undefined : <Play size={14} />}
             >
               {isExecuting ? (
                 <>
@@ -514,16 +249,13 @@ const CommandParameters: React.FC<{
                   Выполняется...
                 </>
               ) : (
-                <>
-                  <Play size={18} />
-                  Выполнить команду
-                </>
+                "Выполнить"
               )}
             </Button>
           </div>
         )}
       </div>
-    </Card>
+    </section>
   );
 };
 
@@ -532,63 +264,25 @@ const CommandSearch: React.FC<{
   onSearchChange: (query: string) => void;
   onClear: () => void;
   resultCount: number;
-  colors: ReturnType<typeof useSiteColors>;
-}> = ({ searchQuery, onSearchChange, onClear, resultCount, colors }) => (
-  <Card
-    style={{
-      marginBottom: 16,
-      backgroundColor: colors.background.card,
-      borderColor: colors.border.primary,
-    }}
-  >
-    <div style={{ padding: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <div style={{ flex: 1 }}>
-          <Input
-            prefix={
-              <Search size={20} style={{ color: colors.text.secondary }} />
-            }
-            placeholder="🔍 Поиск команд по названию или описанию..."
-            value={searchQuery}
-            onChange={e => onSearchChange(e.target.value)}
-            style={{
-              backgroundColor: colors.background.card,
-              borderColor: colors.border.primary,
-              color: colors.text.primary,
-            }}
-            className={styles.parameterInput}
-          />
-        </div>
-        {searchQuery && (
-          <Button
-            size="small"
-            type="default"
-            style={{ display: "flex", alignItems: "center", gap: 4 }}
-            onClick={onClear}
-            title="Очистить поиск"
-          >
-            <XCircle size={16} />
-            Очистить
-          </Button>
-        )}
-      </div>
-      {searchQuery && (
-        <div style={{ marginTop: 12 }}>
-          <small
-            style={{
-              ...colors.utils.getTextStyle("secondary"),
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-            }}
-          >
-            <CheckCircle size={14} />
-            Найдено: {resultCount} команд
-          </small>
-        </div>
-      )}
-    </div>
-  </Card>
+}> = ({ searchQuery, onSearchChange, onClear, resultCount }) => (
+  <div className={styles.searchRow}>
+    <Input
+      prefix={<Search size={16} className={styles.searchIcon} />}
+      placeholder="Поиск по названию или описанию"
+      value={searchQuery}
+      onChange={e => onSearchChange(e.target.value)}
+      allowClear
+      aria-label="Поиск команд"
+    />
+    {searchQuery && (
+      <Button size="small" onClick={onClear} icon={<XCircle size={14} />}>
+        Очистить
+      </Button>
+    )}
+    {searchQuery && (
+      <span className={styles.searchCount}>Найдено: {resultCount}</span>
+    )}
+  </div>
 );
 
 const DisplayModeToggle: React.FC<{
@@ -598,25 +292,22 @@ const DisplayModeToggle: React.FC<{
   <Space.Compact>
     <Button
       type={displayMode === "list" ? "primary" : "default"}
-      style={{ display: "flex", alignItems: "center", gap: 8 }}
+      size="small"
       onClick={() => onModeChange("list")}
     >
-      <List size={16} />
       Список
     </Button>
     <Button
       type={displayMode === "grid" ? "primary" : "default"}
-      style={{ display: "flex", alignItems: "center", gap: 8 }}
+      size="small"
       onClick={() => onModeChange("grid")}
     >
-      <Grid3x3 size={16} />
       Сетка
     </Button>
   </Space.Compact>
 );
 
 const CommandsPage: React.FC = () => {
-  const colors = useSiteColors();
   const { showToast } = useToastModal();
   const [commandsService] = useState(() => new Commands(defaultApiConfig));
   const parametersPanelReference = useRef<HTMLDivElement>(null);
@@ -656,7 +347,9 @@ const CommandsPage: React.FC = () => {
       const payload = await response.json();
       if (!payload?.success) {
         setDownloadJobStatus(null);
-        setDownloadJobError(payload?.errorMessage ?? "Не удалось получить статус");
+        setDownloadJobError(
+          payload?.errorMessage ?? "Не удалось получить статус"
+        );
         return;
       }
       setDownloadJobStatus(payload.data);
@@ -679,7 +372,9 @@ const CommandsPage: React.FC = () => {
       );
       const payload = await response.json();
       if (!payload?.success) {
-        setDownloadJobError(payload?.errorMessage ?? "Не удалось отменить задачу");
+        setDownloadJobError(
+          payload?.errorMessage ?? "Не удалось отменить задачу"
+        );
         return;
       }
       setDownloadJobStatus(payload.data);
@@ -851,14 +546,11 @@ const CommandsPage: React.FC = () => {
 
   if (state.isLoading) {
     return (
-      <div style={{ textAlign: "center", padding: "20px 0" }}>
-        <Flex vertical align="center" gap={16}>
+      <div className={`page-container ${styles.page}`}>
+        <div className={styles.loadingState}>
           <Spin size="large" />
-          <h4 style={colors.utils.getTextStyle("primary")}>Загрузка команд</h4>
-          <p style={colors.utils.getTextStyle("secondary")}>
-            Получаем список доступных команд...
-          </p>
-        </Flex>
+          <p className={styles.mutedText}>Загрузка команд...</p>
+        </div>
       </div>
     );
   }
@@ -868,100 +560,30 @@ const CommandsPage: React.FC = () => {
   const tabItems = [
     {
       key: "user",
-      label: (
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <User size={16} />
-          Пользовательские ({state.userCommands.length})
-        </div>
-      ),
+      label: `Пользовательские (${state.userCommands.length})`,
     },
     {
       key: "admin",
-      label: (
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Shield size={16} />
-          Админские ({state.adminCommands.length})
-        </div>
-      ),
+      label: `Админские (${state.adminCommands.length})`,
     },
   ];
 
   return (
-    <div className="page-container">
-      <Card style={{ marginBottom: 16 }}>
-        <Space direction="vertical" style={{ width: "100%" }}>
-          <Typography.Text strong>Статус и отмена download job</Typography.Text>
-          <Space.Compact style={{ width: "100%" }}>
-            <Input
-              placeholder="Job ID из стартового сообщения"
-              value={downloadJobId}
-              onChange={e => setDownloadJobId(e.target.value)}
-            />
-            <Button onClick={checkDownloadJob} loading={isCheckingDownloadJob}>
-              Статус
-            </Button>
-            <Button danger onClick={cancelDownloadJob} loading={isCheckingDownloadJob}>
-              Отмена
-            </Button>
-          </Space.Compact>
-          {downloadJobError && <Alert type="error" message={downloadJobError} />}
-          {downloadJobStatus && (
-            <div>
-              <div>Стадия: {downloadJobStatus.stage}</div>
-              <div>Статус: {downloadJobStatus.status}</div>
-              {downloadJobStatus.artifactSizeBytes > 0 && (
-                <div>Размер: {(downloadJobStatus.artifactSizeBytes / 1000000).toFixed(2)} МБ</div>
-              )}
-              {downloadJobStatus.failureReason && (
-                <div>Ошибка: {downloadJobStatus.failureReason}</div>
-              )}
-            </div>
-          )}
-        </Space>
-      </Card>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 16,
-        }}
-      >
+    <div className={`page-container ${styles.page}`}>
+      <header className={styles.header}>
         <div>
-          <h1
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              marginBottom: 8,
-              ...colors.utils.getTextStyle("primary"),
-            }}
-          >
-            <Terminal size={32} />
-            Выполнение команд
-          </h1>
-          <p style={{ color: "#8c8c8c", marginBottom: 0 }}>
-            Управляйте системой MARS через командный интерфейс
-          </p>
+          <h1>Выполнение команд</h1>
+          <p>Запуск команд MARS и просмотр их параметров.</p>
         </div>
 
         <DisplayModeToggle
           displayMode={state.displayMode}
           onModeChange={mode => updateState({ displayMode: mode })}
         />
-      </div>
+      </header>
 
       {state.error && (
-        <Alert
-          type="error"
-          message={
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <XCircle size={20} />
-              {state.error}
-            </span>
-          }
-          style={{ marginBottom: 16 }}
-        />
+        <Alert type="error" message={state.error} className={styles.alert} />
       )}
 
       <Row gutter={16}>
@@ -971,112 +593,54 @@ const CommandsPage: React.FC = () => {
             onSearchChange={query => updateState({ searchQuery: query })}
             onClear={() => updateState({ searchQuery: "" })}
             resultCount={currentCommands.length}
-            colors={colors}
           />
 
-          <Card
-            style={{
-              backgroundColor: colors.background.card,
-              borderColor: colors.border.primary,
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "12px 16px",
-                backgroundColor: colors.background.secondary,
-                borderBottom: `1px solid ${colors.border.primary}`,
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <span
-                  style={{
-                    fontWeight: 600,
-                    ...colors.utils.getTextStyle("primary"),
-                  }}
-                >
-                  Доступные команды
-                </span>
-                <Badge color="default" count={currentCommands.length} />
-              </div>
-            </div>
-            <div style={{ padding: 16 }}>
-              <div style={{ marginBottom: 16 }}>
-                <Tabs
-                  activeKey={state.activeTab}
-                  onChange={key =>
-                    updateState({ activeTab: key as "user" | "admin" })
-                  }
-                  className={styles.tabGroup}
-                  items={tabItems}
-                />
-              </div>
+          <section className={styles.commandsPanel}>
+            <Tabs
+              activeKey={state.activeTab}
+              onChange={key =>
+                updateState({ activeTab: key as "user" | "admin" })
+              }
+              className={styles.tabs}
+              items={tabItems}
+            />
 
-              {currentCommands.length > 0 ? (
-                state.displayMode === "list" ? (
-                  <ListView
-                    commands={currentCommands}
-                    selectedCommand={state.selectedCommand}
-                    onCommandSelect={handleCommandSelect}
-                    colors={colors}
-                    styles={styles}
-                  />
-                ) : (
-                  <GridView
-                    commands={currentCommands}
-                    selectedCommand={state.selectedCommand}
-                    onCommandSelect={handleCommandSelect}
-                    colors={colors}
-                    styles={styles}
-                  />
-                )
+            {currentCommands.length > 0 ? (
+              state.displayMode === "list" ? (
+                <ListView
+                  commands={currentCommands}
+                  selectedCommand={state.selectedCommand}
+                  onCommandSelect={handleCommandSelect}
+                />
               ) : (
-                <div style={{ textAlign: "center", padding: "20px 0" }}>
-                  <div className={styles.emptyState}>
-                    <Terminal
-                      size={64}
-                      style={{ color: "#8c8c8c", marginBottom: 12 }}
-                    />
-                    <h5 style={colors.utils.getTextStyle("primary")}>
-                      {state.searchQuery
-                        ? "Команды не найдены"
-                        : "Нет доступных команд"}
-                    </h5>
-                    <p style={colors.utils.getTextStyle("secondary")}>
-                      {state.searchQuery ? (
-                        <>
-                          По запросу <strong>"{state.searchQuery}"</strong>{" "}
-                          ничего не найдено.
-                          <br />
-                          Попробуйте изменить поисковый запрос.
-                        </>
-                      ) : (
-                        `В данный момент нет ${state.activeTab === "user" ? "пользовательских" : "админских"} команд для выполнения.`
-                      )}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </Card>
+                <GridView
+                  commands={currentCommands}
+                  selectedCommand={state.selectedCommand}
+                  onCommandSelect={handleCommandSelect}
+                />
+              )
+            ) : (
+              <div className={styles.emptyState}>
+                <p className={styles.emptyTitle}>
+                  {state.searchQuery
+                    ? "Команды не найдены"
+                    : "Нет доступных команд"}
+                </p>
+                <p className={styles.mutedText}>
+                  {state.searchQuery
+                    ? `По запросу «${state.searchQuery}» ничего не найдено.`
+                    : `В данный момент нет ${state.activeTab === "user" ? "пользовательских" : "админских"} команд.`}
+                </p>
+              </div>
+            )}
+          </section>
         </Col>
 
         {state.showParameters && state.selectedCommand && (
           <Col lg={8}>
             <div
               ref={parametersPanelReference}
-              style={{
-                position: "sticky",
-                top: 87,
-              }}
+              className={styles.parametersSticky}
             >
               <CommandParameters
                 command={state.selectedCommand}
@@ -1086,12 +650,65 @@ const CommandsPage: React.FC = () => {
                 onExecute={executeCommand}
                 onCancel={handleCancelCommand}
                 isExecuting={state.isExecuting}
-                colors={colors}
               />
             </div>
           </Col>
         )}
       </Row>
+
+      <section className={styles.jobPanel}>
+        <h2 className={styles.jobTitle}>Download job</h2>
+        <Space direction="vertical" style={{ width: "100%" }}>
+          <Space.Compact style={{ width: "100%" }}>
+            <Input
+              placeholder="Job ID из стартового сообщения"
+              value={downloadJobId}
+              onChange={e => setDownloadJobId(e.target.value)}
+              aria-label="Job ID"
+            />
+            <Button onClick={checkDownloadJob} loading={isCheckingDownloadJob}>
+              Статус
+            </Button>
+            <Button
+              danger
+              onClick={cancelDownloadJob}
+              loading={isCheckingDownloadJob}
+            >
+              Отмена
+            </Button>
+          </Space.Compact>
+          {downloadJobError && (
+            <Alert type="error" message={downloadJobError} />
+          )}
+          {downloadJobStatus && (
+            <dl className={styles.jobStatus}>
+              <div>
+                <dt>Стадия</dt>
+                <dd>{downloadJobStatus.stage}</dd>
+              </div>
+              <div>
+                <dt>Статус</dt>
+                <dd>{downloadJobStatus.status}</dd>
+              </div>
+              {downloadJobStatus.artifactSizeBytes > 0 && (
+                <div>
+                  <dt>Размер</dt>
+                  <dd>
+                    {(downloadJobStatus.artifactSizeBytes / 1000000).toFixed(2)}{" "}
+                    МБ
+                  </dd>
+                </div>
+              )}
+              {downloadJobStatus.failureReason && (
+                <div>
+                  <dt>Ошибка</dt>
+                  <dd>{downloadJobStatus.failureReason}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </Space>
+      </section>
     </div>
   );
 };

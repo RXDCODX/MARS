@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Spin, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -6,7 +6,7 @@ import { TwitchAuth } from "@/shared/api/http-clients/TwitchAuth";
 
 import styles from "./TwitchAuthCallbackPage.module.scss";
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 const POLL_INTERVAL_MS = 3000;
 const AUTO_CLOSE_DELAY_MS = 4000;
@@ -83,7 +83,10 @@ const TwitchAuthCallbackPage: React.FC = () => {
 
   return (
     <div data-testid="page-twitch-auth-callback" className={styles.page}>
-      <Title level={2}>Результат авторизации Twitch</Title>
+      <header className={styles.header}>
+        <h1>Авторизация Twitch</h1>
+        <p>Результат входа и состояние токена.</p>
+      </header>
 
       {status === null && (
         <Alert
@@ -91,7 +94,7 @@ const TwitchAuthCallbackPage: React.FC = () => {
           message="Результат авторизации неизвестен"
           description="Откройте страницу Twitch Auth и повторите вход."
           showIcon
-          style={{ marginBottom: "1rem" }}
+          className={styles.alert}
           data-testid="twitch-auth-callback-unknown"
         />
       )}
@@ -107,7 +110,7 @@ const TwitchAuthCallbackPage: React.FC = () => {
           }
           showIcon
           closable
-          style={{ marginBottom: "1rem" }}
+          className={styles.alert}
           data-testid="twitch-auth-callback-success"
         />
       )}
@@ -119,46 +122,64 @@ const TwitchAuthCallbackPage: React.FC = () => {
           description={message || "Не удалось завершить авторизацию."}
           showIcon
           closable
-          style={{ marginBottom: "1rem" }}
+          className={styles.alert}
           data-testid="twitch-auth-callback-error"
         />
       )}
 
-      <Card title="Статус токена" className={styles.card} data-testid="twitch-auth-callback-status-card">
-        {loading && authStatus === null ? (
-          <Spin data-testid="twitch-auth-callback-loading" />
-        ) : (
-          <div>
-            <Text strong>Токен получен: </Text>
-            <Tag
-              color={authStatus?.hasToken ? "green" : "red"}
-              data-testid="twitch-auth-callback-has-token-tag"
-            >
-              {authStatus?.hasToken ? "Да" : "Нет"}
-            </Tag>
-            {authStatus?.isTokenExpired && (
-              <Tag color="red" data-testid="twitch-auth-callback-expired-tag" style={{ marginLeft: 8 }}>
-                Истёк
-              </Tag>
+      <div className={styles.panel}>
+        <section
+          className={styles.section}
+          data-testid="twitch-auth-callback-status-card"
+        >
+          <h2 className={styles.sectionTitle}>Статус токена</h2>
+          {loading && authStatus === null ? (
+            <Spin data-testid="twitch-auth-callback-loading" />
+          ) : (
+            <div className={styles.statusRow}>
+              <Text type="secondary">Токен</Text>
+              <span className={styles.statusValue}>
+                <Tag
+                  color={authStatus?.hasToken ? "green" : "red"}
+                  data-testid="twitch-auth-callback-has-token-tag"
+                >
+                  {authStatus?.hasToken ? "Получен" : "Отсутствует"}
+                </Tag>
+                {authStatus?.isTokenExpired && (
+                  <Tag
+                    color="red"
+                    data-testid="twitch-auth-callback-expired-tag"
+                  >
+                    Истёк
+                  </Tag>
+                )}
+              </span>
+            </div>
+          )}
+        </section>
+
+        <section
+          className={styles.section}
+          data-testid="twitch-auth-callback-actions-card"
+        >
+          <h2 className={styles.sectionTitle}>Действия</h2>
+          <div className={styles.actions}>
+            <Link to="/twitch-auth">
+              <Button type="primary" data-testid="button-go-to-twitch-auth">
+                К странице Twitch Auth
+              </Button>
+            </Link>
+            {window.opener && (
+              <Button
+                onClick={handleManualClose}
+                data-testid="button-close-tab"
+              >
+                Закрыть вкладку
+              </Button>
             )}
           </div>
-        )}
-      </Card>
-
-      <Card title="Действия" className={styles.card} data-testid="twitch-auth-callback-actions-card">
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Link to="/twitch-auth">
-            <Button type="primary" data-testid="button-go-to-twitch-auth">
-              К странице Twitch Auth
-            </Button>
-          </Link>
-          {window.opener && (
-            <Button onClick={handleManualClose} data-testid="button-close-tab">
-              Закрыть вкладку
-            </Button>
-          )}
-        </div>
-      </Card>
+        </section>
+      </div>
     </div>
   );
 };

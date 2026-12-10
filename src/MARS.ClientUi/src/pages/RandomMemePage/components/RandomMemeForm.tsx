@@ -1,7 +1,6 @@
 import {
   Alert,
   Button,
-  Card,
   Flex,
   Form,
   Input,
@@ -13,6 +12,7 @@ import { ArrowLeft, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { memo } from "react";
 
+import styles from "../RandomMemePage.module.scss";
 import {
   MemeFormData,
   MemeOrderFormData,
@@ -133,51 +133,37 @@ const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
     const data = formData as MemeTypeFormData;
 
     return (
-      <Flex gap={12} wrap="wrap">
-        <div style={{ flex: "0 0 100%" }}>
-          <Form.Item
-            label={
-              <span style={{ fontWeight: 600 }}>
-                Название типа <span style={{ color: "#ff4d4f" }}>*</span>
-              </span>
-            }
-            validateStatus={errors.name ? "error" : undefined}
-            help={errors.name}
-          >
-            <Input
-              value={data.name}
-              onChange={e => handleInputChange("name", e.target.value)}
-              placeholder="Введите название типа мема"
-              maxLength={50}
-              status={errors.name ? "error" : undefined}
-            />
-            <span style={{ color: "#8c8c8c", fontSize: 12 }}>
-              Максимум 50 символов
-            </span>
-          </Form.Item>
-        </div>
+      <Flex vertical gap={12}>
+        <Form.Item
+          label="Название типа"
+          required
+          validateStatus={errors.name ? "error" : undefined}
+          help={errors.name || "Максимум 50 символов"}
+        >
+          <Input
+            value={data.name}
+            onChange={e => handleInputChange("name", e.target.value)}
+            placeholder="Введите название типа мема"
+            maxLength={50}
+            status={errors.name ? "error" : undefined}
+          />
+        </Form.Item>
 
-        <div style={{ flex: "0 0 100%" }}>
-          <Form.Item
-            label={
-              <span style={{ fontWeight: 600 }}>
-                Путь к папке <span style={{ color: "#ff4d4f" }}>*</span>
-              </span>
-            }
-            validateStatus={errors.folderPath ? "error" : undefined}
-            help={errors.folderPath}
-          >
-            <Input
-              value={data.folderPath}
-              onChange={e => handleInputChange("folderPath", e.target.value)}
-              placeholder="Введите путь к папке с мемами"
-              status={errors.folderPath ? "error" : undefined}
-            />
-            <span style={{ color: "#8c8c8c", fontSize: 12 }}>
-              Абсолютный или относительный путь к папке
-            </span>
-          </Form.Item>
-        </div>
+        <Form.Item
+          label="Путь к папке"
+          required
+          validateStatus={errors.folderPath ? "error" : undefined}
+          help={
+            errors.folderPath || "Абсолютный или относительный путь к папке"
+          }
+        >
+          <Input
+            value={data.folderPath}
+            onChange={e => handleInputChange("folderPath", e.target.value)}
+            placeholder="Введите путь к папке с мемами"
+            status={errors.folderPath ? "error" : undefined}
+          />
+        </Form.Item>
       </Flex>
     );
   };
@@ -186,36 +172,26 @@ const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
     const data = formData as MemeOrderFormData;
 
     return (
-      <Flex gap={12} wrap="wrap">
-        <div style={{ flex: "0 0 100%" }}>
-          <Form.Item
-            label={
-              <span style={{ fontWeight: 600 }}>
-                Путь к файлу <span style={{ color: "#ff4d4f" }}>*</span>
-              </span>
-            }
-            validateStatus={errors.filePath ? "error" : undefined}
-            help={errors.filePath}
-          >
-            <Input
-              value={data.filePath}
-              onChange={e => handleInputChange("filePath", e.target.value)}
-              placeholder="Введите путь к файлу мема"
-              status={errors.filePath ? "error" : undefined}
-            />
-            <span style={{ color: "#8c8c8c", fontSize: 12 }}>
-              Полный путь к файлу мема
-            </span>
-          </Form.Item>
-        </div>
+      <Flex vertical gap={12}>
+        <Form.Item
+          label="Путь к файлу"
+          required
+          validateStatus={errors.filePath ? "error" : undefined}
+          help={errors.filePath || "Полный путь к файлу мема"}
+        >
+          <Input
+            value={data.filePath}
+            onChange={e => handleInputChange("filePath", e.target.value)}
+            placeholder="Введите путь к файлу мема"
+            status={errors.filePath ? "error" : undefined}
+          />
+        </Form.Item>
 
-        <div style={{ flex: "0 0 calc(50% - 6px)", minWidth: 200 }}>
+        <Flex gap={12} wrap="wrap">
           <Form.Item
-            label={
-              <span style={{ fontWeight: 600 }}>
-                Тип мема <span style={{ color: "#ff4d4f" }}>*</span>
-              </span>
-            }
+            label="Тип мема"
+            required
+            style={{ flex: 1, minWidth: 200 }}
             validateStatus={errors.memeTypeId ? "error" : undefined}
             help={errors.memeTypeId}
           >
@@ -233,17 +209,13 @@ const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
               ]}
             />
           </Form.Item>
-        </div>
 
-        <div style={{ flex: "0 0 calc(50% - 6px)", minWidth: 200 }}>
           <Form.Item
-            label={
-              <span style={{ fontWeight: 600 }}>
-                Порядок <span style={{ color: "#ff4d4f" }}>*</span>
-              </span>
-            }
+            label="Порядок"
+            required
+            style={{ flex: 1, minWidth: 200 }}
             validateStatus={errors.order ? "error" : undefined}
-            help={errors.order}
+            help={errors.order || "Порядок отображения в рандомизации"}
           >
             <InputNumber
               min={1}
@@ -253,46 +225,31 @@ const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
               style={{ width: "100%" }}
               status={errors.order ? "error" : undefined}
             />
-            <span style={{ color: "#8c8c8c", fontSize: 12 }}>
-              Порядок отображения в рандомизации
-            </span>
           </Form.Item>
-        </div>
+        </Flex>
       </Flex>
     );
   };
 
   return (
-    <div style={{ padding: "16px 0" }}>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
+    <div>
+      <header className={styles.pageHeader}>
         <div>
-          <h1
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              marginBottom: 8,
-            }}
-          >
-            <Save size={32} />
+          <h1 className={styles.pageTitle}>
             {isEdit ? "Редактирование" : "Создание"}{" "}
             {isType ? "типа мема" : "заказа мема"}
           </h1>
-          <p style={{ color: "#8c8c8c", marginBottom: 0 }}>
+          <p className={styles.headerNote}>
             {isEdit
-              ? `Редактирование ${isType ? "типа мема" : "заказа мема"}`
-              : `Создание нового ${isType ? "типа мема" : "заказа мема"}`}
+              ? `Изменения для ${isType ? "типа мема" : "заказа мема"}`
+              : `Новый ${isType ? "тип мема" : "заказ мема"}`}
           </p>
         </div>
 
-        <Button
-          onClick={onCancel}
-          style={{ display: "flex", alignItems: "center", gap: 6 }}
-        >
-          <ArrowLeft size={16} />
+        <Button onClick={onCancel} icon={<ArrowLeft size={14} />}>
           Отмена
         </Button>
-      </Flex>
+      </header>
 
       {submitError && (
         <Alert
@@ -300,15 +257,18 @@ const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
           showIcon
           message="Ошибка сохранения"
           description={submitError}
-          style={{ marginBottom: 16 }}
+          className={styles.alert}
         />
       )}
 
-      <Card title={isType ? "Параметры типа мема" : "Параметры заказа мема"}>
+      <section className={styles.panel}>
+        <h2 className={styles.panelTitle}>
+          {isType ? "Параметры типа мема" : "Параметры заказа мема"}
+        </h2>
         <Form onSubmitCapture={handleSubmit}>
           {isType ? renderTypeForm() : renderOrderForm()}
 
-          <Flex justify="flex-end" gap={12} style={{ marginTop: 16 }}>
+          <Flex justify="flex-end" gap={12} className={styles.formActions}>
             <Button onClick={onCancel} disabled={isSubmitting}>
               Отмена
             </Button>
@@ -316,48 +276,22 @@ const RandomMemeForm: React.FC<RandomMemeFormProperties> = ({
               type="primary"
               htmlType="submit"
               disabled={isSubmitting}
-              style={{ display: "flex", alignItems: "center", gap: 6 }}
+              icon={isSubmitting ? undefined : <Save size={14} />}
             >
               {isSubmitting ? (
                 <>
                   <Spin size="small" />
                   Сохранение...
                 </>
+              ) : isEdit ? (
+                "Сохранить изменения"
               ) : (
-                <>
-                  <Save size={16} />
-                  {isEdit ? "Сохранить изменения" : "Создать"}
-                </>
+                "Создать"
               )}
             </Button>
           </Flex>
         </Form>
-      </Card>
-
-      <Alert
-        type="info"
-        showIcon
-        message="Правила валидации"
-        description={
-          <ul style={{ marginBottom: 0 }}>
-            {isType ? (
-              <>
-                <li>
-                  Название типа обязательно и не может быть длиннее 50 символов
-                </li>
-                <li>Путь к папке обязателен</li>
-              </>
-            ) : (
-              <>
-                <li>Путь к файлу обязателен</li>
-                <li>Необходимо выбрать тип мема</li>
-                <li>Порядок должен быть положительным числом</li>
-              </>
-            )}
-          </ul>
-        }
-        style={{ marginTop: 16 }}
-      />
+      </section>
     </div>
   );
 };

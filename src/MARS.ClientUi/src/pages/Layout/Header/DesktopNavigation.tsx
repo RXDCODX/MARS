@@ -6,16 +6,10 @@ import { Link } from "react-router-dom";
 import styles from "./Header.module.scss";
 import type { NavigationGroup, NavigationItem } from "./headerNavigation";
 
-const linkIcon = (icon?: string) =>
-  icon ? (
-    <span aria-hidden="true" className="mr-1.5">
-      {icon}
-    </span>
-  ) : undefined;
-
+// Иконки-эмодзи из данных навигации больше не рисуются: минимальная шапка
+// держит только текстовые подписи. Сами данные и маршруты не меняются.
 const buildLinkLabel = (item: NavigationItem) => (
   <Link to={item.path} data-testid={`nav-link-${item.path}`}>
-    {linkIcon(item.icon)}
     {item.label}
   </Link>
 );
@@ -27,12 +21,7 @@ const buildDropdownItems = (
     "children" in item
       ? {
           key: item.label,
-          label: (
-            <span>
-              {linkIcon(item.icon)}
-              {item.label}
-            </span>
-          ),
+          label: item.label,
           children: item.children.map(child => ({
             key: child.path,
             label: buildLinkLabel(child),
@@ -60,7 +49,7 @@ const HeaderDropdown = memo(
       <button
         type="button"
         data-testid={testId}
-        className="rounded-lg px-2.5 py-1 text-sm font-medium text-[var(--site-text-primary)] transition-colors hover:bg-[var(--site-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))] motion-reduce:transition-none"
+        className="rounded-md px-2.5 py-1.5 text-[14px] font-medium text-[var(--site-text-secondary)] transition-colors hover:bg-[var(--site-hover-bg)] hover:text-[var(--site-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))] motion-reduce:transition-none"
       >
         {label} <span aria-hidden="true">▾</span>
       </button>

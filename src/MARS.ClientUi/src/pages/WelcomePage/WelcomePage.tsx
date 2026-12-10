@@ -1,8 +1,7 @@
 import { ReloadOutlined } from "@ant-design/icons";
 import { Button, Card, Skeleton, Typography } from "antd";
-import { Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { reactBitsBackgroundComponentRegistry } from "@/components/ReactBitsBackgroundsLegacy/registry";
 import { StateBlock } from "@/components/ui";
 import { activityApi } from "@/shared/api/activity";
 import { dashboardApi } from "@/shared/api/dashboard";
@@ -22,8 +21,6 @@ import WeddingAnniversaryCard from "./components/WeddingAnniversaryCard";
 import { loadServerStats } from "./welcomeApi";
 import { formatBytes, formatUptime } from "./welcomeFormatters";
 import type { ServerStats } from "./WelcomePage.types";
-
-const ParticlesBg = reactBitsBackgroundComponentRegistry.Particles;
 
 type MetricKey = "cpu" | "memory" | "gc" | "uptime" | "threads";
 
@@ -153,26 +150,11 @@ const WelcomePage: React.FC = () => {
 
   return (
     <div className="relative min-h-screen" data-testid="page-welcome">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 hidden motion-safe:block"
-      >
-        <Suspense fallback={undefined}>
-          <ParticlesBg
-            style={{ position: "absolute", inset: 0 }}
-            particleCount={80}
-            speed={1}
-            color="#667eea"
-            opacity={0.3}
-          />
-        </Suspense>
-      </div>
-
-      <div className="mx-auto max-w-[1400px] px-6 py-8">
+      <div className="mx-auto max-w-[1200px] px-5 py-8">
         <DashboardHeader stats={stats} offline={Boolean(statsError)} />
 
         {statsLoading && (
-          <Card className="mb-3">
+          <Card className="mb-6">
             <Skeleton active paragraph={{ rows: 2 }} />
           </Card>
         )}
@@ -193,7 +175,7 @@ const WelcomePage: React.FC = () => {
           <>
             <section
               aria-label="Основные метрики"
-              className="mb-3 flex flex-wrap gap-3"
+              className="mb-6 flex flex-wrap gap-4"
             >
               <StatCard
                 title="CPU"
@@ -258,7 +240,7 @@ const WelcomePage: React.FC = () => {
 
             <section
               aria-label="Состояние подключений"
-              className="mb-3 flex flex-wrap gap-3"
+              className="mb-6 flex flex-wrap gap-4"
             >
               <StatusCard
                 title="Twitch EventSub"
@@ -322,7 +304,7 @@ const WelcomePage: React.FC = () => {
         <Card
           title="Сервисы"
           size="small"
-          className="mb-3"
+          className="mb-6"
           data-testid="card-services"
           extra={
             overview.error ? (
@@ -347,7 +329,7 @@ const WelcomePage: React.FC = () => {
 
         <section
           aria-label="Сводка"
-          className="mb-3 flex flex-wrap items-start gap-3"
+          className="mb-6 flex flex-wrap items-start gap-4"
         >
           <WaifuCountCard
             count={waifu.data ?? 0}

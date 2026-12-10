@@ -40,22 +40,21 @@ const DemoControls = memo(
         </label>
         <Input
           id="billboard-test-message"
-          size="large"
           value={testMessage}
           onChange={event => onTestMessageChange(event.target.value)}
           placeholder="Введите тестовое сообщение..."
           autoComplete="off"
         />
-        <Button type="primary" size="large" htmlType="submit">
+        <Button type="primary" htmlType="submit">
           Отправить
         </Button>
       </form>
 
       <div className="mb-5 flex flex-wrap gap-2.5">
-        <Button size="large" onClick={onSendRandomMessages}>
+        <Button onClick={onSendRandomMessages}>
           Отправить серию сообщений
         </Button>
-        <Button size="large" onClick={onSendEmoteMessages}>
+        <Button onClick={onSendEmoteMessages}>
           Отправить сообщения с эмодзи
         </Button>
       </div>
