@@ -1,7 +1,11 @@
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using MARS.Admin.Api.Contracts;
 using MARS.Admin.Application.Services.ServiceManager;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using Npgsql;
 
 namespace MARS.Admin.Api.Services;
@@ -15,6 +19,7 @@ public sealed class DashboardOverviewService(
     IHttpClientFactory httpClientFactory,
     IConfiguration configuration,
     IMarsGrpcClient grpcClient,
+    RabbitMqOptions rabbitMqOptions,
     ILogger<DashboardOverviewService> logger
 ) : IDashboardOverviewService
 {
@@ -100,12 +105,7 @@ public sealed class DashboardOverviewService(
                 new DashboardInfraEntry
                 {
                     Name = "rabbitmq",
-                    Status = await ProbeHttpAsync(
-                        "http://rabbitmq:15672/api/overview",
-                        cancellationToken
-                    )
-                        ? "online"
-                        : "offline",
+                    Status = await ProbeRabbitMqAsync(cancellationToken) ? "online" : "offline",
                 }
             );
             response.ActiveAlerts = await FetchActiveAlertsCountAsync(cancellationToken);
@@ -147,7 +147,10 @@ public sealed class DashboardOverviewService(
             {
                 ["mem"] = "process_working_set_bytes{job=\"mars-services\"}",
                 ["cpu"] = "rate(process_cpu_seconds_total{job=\"mars-services\"}[1m])",
-                ["gc"] = "dotnet_gc_heap_size_bytes{job=\"mars-services\"}",
+                // prometheus-net.SystemMetrics отдаёт heap в мегабайтах
+                // (help: "(MB) GC Heap Size"), поэтому приводим к байтам, чтобы
+                // контракт GcHeapBytes остался прежним.
+                ["gc"] = "system_runtime_gc_heap_size{job=\"mars-services\"} * 1024 * 1024",
                 ["threads"] = "process_num_threads{job=\"mars-services\"}",
                 ["uptime"] = "process_start_time_seconds{job=\"mars-services\"}",
             };
@@ -243,7 +246,14 @@ public sealed class DashboardOverviewService(
                 if (item.TryGetProperty("value", out var value) && value.GetArrayLength() >= 2)
                 {
                     var valStr = value[1].GetString();
-                    if (double.TryParse(valStr, out var val))
+                    if (
+                        double.TryParse(
+                            valStr,
+                            NumberStyles.Float,
+                            CultureInfo.InvariantCulture,
+                            out var val
+                        )
+                    )
                     {
                         result[instance] = val;
                     }
@@ -278,20 +288,50 @@ public sealed class DashboardOverviewService(
         }
     }
 
-    private async Task<bool> ProbeHttpAsync(string url, CancellationToken ct)
+    /// <summary>
+    /// Проверяет RabbitMQ через management API. Учётные данные берутся из той же
+    /// секции <c>RabbitMq</c>, что и AMQP-подключение: у брокера отключён guest,
+    /// поэтому анонимный запрос получал 401 и панель показывала offline при
+    /// живом контейнере.
+    /// </summary>
+    private async Task<bool> ProbeRabbitMqAsync(CancellationToken ct)
     {
         try
         {
             var client = httpClientFactory.CreateClient();
             client.Timeout = TimeSpan.FromSeconds(3);
-            using var resp = await client.GetAsync(url, ct);
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, BuildRabbitMqOverviewUri());
+            request.Headers.Authorization = new AuthenticationHeaderValue(
+                "Basic",
+                BuildRabbitMqBasicCredentials()
+            );
+
+            using var resp = await client.SendAsync(request, ct);
             return resp.IsSuccessStatusCode;
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogDebug(ex, "RabbitMQ management probe failed");
             return false;
         }
     }
+
+    private Uri BuildRabbitMqOverviewUri()
+    {
+        var baseUrl = rabbitMqOptions.ManagementUrl;
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            baseUrl = $"http://{rabbitMqOptions.Host}:15672";
+        }
+
+        return new Uri($"{baseUrl.TrimEnd('/')}/api/overview");
+    }
+
+    private string BuildRabbitMqBasicCredentials() =>
+        Convert.ToBase64String(
+            Encoding.UTF8.GetBytes($"{rabbitMqOptions.UserName}:{rabbitMqOptions.Password}")
+        );
 
     private async Task<int> FetchActiveAlertsCountAsync(CancellationToken ct)
     {

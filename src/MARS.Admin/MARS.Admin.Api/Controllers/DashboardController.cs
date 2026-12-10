@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using MARS.Admin.Api.Contracts;
 using MARS.Admin.Api.Services;
@@ -349,7 +350,9 @@ public class DashboardController(
             ["cpu"] =
                 "sum(rate(process_cpu_seconds_total{job=~\"mars-services|mars-local\"}[5m]))*100",
             ["mem"] = "sum(process_working_set_bytes{job=~\"mars-services|mars-local\"})",
-            ["gc"] = "sum(dotnet_gc_heap_size_bytes{job=~\"mars-services|mars-local\"})",
+            // prometheus-net.SystemMetrics отдаёт heap в мегабайтах — приводим к байтам.
+            ["gc"] =
+                "sum(system_runtime_gc_heap_size{job=~\"mars-services|mars-local\"}) * 1024 * 1024",
         };
 
         var series = new Dictionary<string, Dictionary<long, double>>();
@@ -397,7 +400,14 @@ public class DashboardController(
 
                     var timestamp = (long)value[0].GetDouble();
                     var text = value[1].GetString();
-                    if (double.TryParse(text, out var parsed))
+                    if (
+                        double.TryParse(
+                            text,
+                            NumberStyles.Float,
+                            CultureInfo.InvariantCulture,
+                            out var parsed
+                        )
+                    )
                     {
                         points[timestamp] = parsed;
                     }

@@ -31,4 +31,27 @@
   <ItemGroup>
     <ProjectReference Include="../../src/MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!--
+        Тесты сверяют реальные настройки Admin: контейнеры получают endpoints из
+        appsettings.json, а хостовый запуск — из launchSettings.json. Файлы
+        репозитория не попадают в вывод тестового проекта сами.
+        -->
+    <None
+      Include="..\..\src\MARS.Admin\MARS.Admin.Api\appsettings.json"
+      Link="admin.appsettings.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="..\..\src\MARS.Admin\MARS.Admin.Api\appsettings.Development.json"
+      Link="admin.appsettings.Development.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="..\..\src\MARS.Admin\MARS.Admin.Api\Properties\launchSettings.json"
+      Link="admin.launchSettings.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
 </Project>

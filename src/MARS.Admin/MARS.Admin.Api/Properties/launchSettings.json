@@ -9,6 +9,7 @@
         "RabbitMq__Port": "6018",
         "RabbitMq__UserName": "mars",
         "RabbitMq__Password": "mars",
+        "RabbitMq__ManagementUrl": "http://localhost:6019",
         "ServiceAuth__ApiKey": "mars-dev-service-key",
         "ApplicationInsights__ConnectionString": "",
         "Otlp__Endpoint": "http://localhost:6021",

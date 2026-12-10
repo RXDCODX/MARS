@@ -17,6 +17,13 @@ public class RabbitMqOptions
     public string? PasswordFile { get; set; }
     public string VirtualHost { get; set; } = "/";
 
+    /// <summary>
+    /// Базовый URL management API (HTTP), например <c>http://rabbitmq:15672</c>.
+    /// Используется панелью для проверки доступности брокера; если не задан,
+    /// строится из <see cref="Host"/> и стандартного порта 15672.
+    /// </summary>
+    public string? ManagementUrl { get; set; }
+
     /// <summary>Задержка перед повторной попыткой подключения/потребления, мс.</summary>
     public int ReconnectDelayMilliseconds { get; set; } = 5000;
 

@@ -4,6 +4,7 @@ using MARS.Admin.Api.Services;
 using MARS.Admin.Application.Services.ServiceManager;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Twitch;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -40,6 +41,7 @@ public class DashboardControllerGrpcTests
             Mock.Of<IHttpClientFactory>(),
             new ConfigurationBuilder().Build(),
             grpcClient,
+            new RabbitMqOptions(),
             NullLogger<DashboardOverviewService>.Instance
         );
 

@@ -101,6 +101,7 @@ public static class WebApplicationBuilderExtensions
                         options.Password = configured.Password;
                         options.PasswordFile = configured.PasswordFile;
                         options.VirtualHost = configured.VirtualHost;
+                        options.ManagementUrl = configured.ManagementUrl;
                         options.ReconnectDelayMilliseconds = configured.ReconnectDelayMilliseconds;
                         options.MaxDeliveryAttempts = configured.MaxDeliveryAttempts;
                     }
