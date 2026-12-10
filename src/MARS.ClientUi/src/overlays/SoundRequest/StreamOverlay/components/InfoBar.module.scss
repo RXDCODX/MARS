@@ -314,3 +314,61 @@
     gap: 6px;
   }
 }
+
+/* Компактный кадр OBS (до 520 px): виджет живёт в углу сцены, поэтому
+   плашка, аватары и бегущая строка ужимаются до читаемых размеров. */
+@media (width <= 520px) {
+  .infoBar {
+    height: 64px;
+    border-top-width: 2px;
+  }
+
+  .infoBarContent {
+    padding: 0 10px;
+  }
+
+  .mainMarqueeContainer {
+    padding-right: 70px;
+  }
+
+  .avatar {
+    width: 28px;
+    height: 28px;
+    border-width: 2px;
+  }
+
+  .userName {
+    font-size: 1.05rem;
+    text-shadow: rgb(0 0 0) 1px 1px 0;
+  }
+
+  .trackName {
+    font-size: 0.95rem;
+    text-shadow: rgb(0 0 0) 1px 1px 0;
+  }
+
+  .contentSeparator {
+    font-size: 0.85rem;
+    text-shadow: rgb(0 0 0) 1px 1px 0;
+  }
+
+  .commandName {
+    font-size: 1rem;
+    text-shadow: rgb(0 0 0) 1px 1px 0;
+  }
+
+  .commandSep {
+    font-size: 0.85rem;
+    text-shadow: rgb(0 0 0) 1px 1px 0;
+  }
+
+  .commandDesc {
+    font-size: 0.78rem;
+    text-shadow: rgb(0 0 0) 1px 1px 0;
+  }
+
+  .commandItem {
+    margin-right: 14px;
+    gap: 6px;
+  }
+}

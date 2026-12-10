@@ -1,10 +1,11 @@
 /* «Ticker»: бегущая строка сверху, линия прогресса снизу. */
 .root {
   position: relative;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background: transparent;
+  container-type: inline-size;
 }
 
 .video {
@@ -99,5 +100,23 @@
   .item {
     gap: 12px;
     font-size: 0.95rem;
+  }
+}
+
+/* Компактный кадр OBS: строка тоньше, шрифт мельче. */
+@container (width <= 520px) {
+  .ticker {
+    height: 32px;
+    padding: 0 10px;
+  }
+
+  .item {
+    gap: 8px;
+    padding-right: 18px;
+    font-size: 12px;
+  }
+
+  .time {
+    font-size: 10px;
   }
 }
