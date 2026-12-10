@@ -28,10 +28,13 @@ permissions:
   contents: read
   packages: write
 
-# Один релиз на ref: повторный запуск ждёт завершения предыдущего, чтобы
-# теги в registry не перетирались друг другом.
+# Один релиз на тег: повторный запуск ждёт завершения предыдущего, чтобы
+# теги в registry не перетирались друг другом. Группа строится по разрешённому
+# тегу, а не по ref: ручной запуск на main (inputs.tag=v0.1.0) и push тега
+# v0.1.0 иначе попали бы в разные группы и могли параллельно писать одни и те
+# же теги образов и тело релиза.
 concurrency:
-  group: release-microservices-${{ github.ref }}
+  group: release-microservices-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -45,15 +48,68 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    # Единственная точка, где решается, под каким тегом выходит релиз.
+    # publish и release читают этот выход, чтобы ручной перевыпуск не разъехался
+    # с публикацией тега: при workflow_dispatch на ветке github.ref_name — это
+    # `main`, и без общего источника релиз создавался бы как `main`.
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Убедиться, что тег указывает на main
+      - name: Определить тег релиза
+        id: tag
+        env:
+          # inputs.tag существует только для workflow_dispatch; на push-событии
+          # он пуст, и тег берётся из имени ref.
+          DISPATCH_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Тег $GITHUB_REF_NAME не указывает на коммит из main."
+          tag="$DISPATCH_TAG"
+          if [ -z "$tag" ]; then
+            tag="$REF_NAME"
+          fi
+
+          # Пробелы вокруг ручного ввода — та же опечатка, что и пустой тег:
+          # без обрезки tag=" " проходил проверку ниже и падал позже, уже
+          # внутри docker/metadata-action.
+          tag="$(printf '%s' "$tag" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+
+          if [ -z "$tag" ] || [ "$tag" = "main" ] || [ "$tag" = "master" ]; then
+            echo "::error::Не указан релизный тег: ручной запуск на ветке без inputs.tag создал бы релиз «$tag». Укажите тег, например v0.1.0."
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Убедиться, что тег существует
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # Тег приходит из inputs.tag, то есть из пользовательского ввода.
+          # Перевод строки после trim сохраняется внутри строки и, попав в
+          # rev-parse, позволил бы подделать ::error:: в логе. Поэтому сначала
+          # проверяем, что это вообще допустимое имя ref, и только потом ищем.
+          if ! git check-ref-format "refs/tags/$TAG"; then
+            echo "::error::Недопустимое имя тега: укажите имя в форме v0.1.0."
+            exit 1
+          fi
+
+          # Опечатка в inputs.tag иначе всплыла бы только на checkout в publish.
+          if ! git rev-parse --verify --quiet "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Тег $TAG не найден в репозитории: укажите существующий тег, например v0.1.0."
+            exit 1
+          fi
+      - name: Убедиться, что тег указывает на main
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # Проверяется коммит самого тега, а не $GITHUB_SHA: publish собирает
+          # образы из checkout по ref тега, и при ручном запуске на main это
+          # разные коммиты.
+          if ! git merge-base --is-ancestor "refs/tags/$TAG^{commit}" origin/main; then
+            echo "::error::Тег $TAG не указывает на коммит из main."
             exit 1
           fi
 
@@ -68,6 +124,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Матрица считается с того же коммита, с которого работает гейт:
+          # mutation-testing-release исполняет скрипт из checkout по тегу, и
+          # список сервисов, собранный по голове события (main), разъехался бы
+          # с ним. Сервис из main, отсутствующий в теге, уронил бы гейт на
+          # `Unknown mutation target(s)`, а обратный случай молча сузил бы его.
+          ref: ${{ needs.guard.outputs.tag }}
 
       - name: Сформировать матрицу сервисов
         id: matrix
@@ -101,6 +164,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          # Гейт проверяет тот же коммит, что публикуется: раньше checkout брал
+          # голову события (main), а publish — коммит тега.
+          ref: ${{ needs.guard.outputs.tag }}
           fetch-depth: 0
           fetch-tags: true
 
@@ -267,9 +333,13 @@ jobs:
     steps:
       # Сабмодули (mars.client, MARS.Server, MARS.AudioController) не нужны:
       # Dockerfile микросервисов копируют только из src.
+      # ref — разрешённый guard тег: при ручном перевыпуске github.sha указывает
+      # на голову main, и без этого собиралась бы не та ревизия, что помечена
+      # тегом. На push тега ref совпадает с уже собираемым коммитом.
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.guard.outputs.tag }}
           fetch-depth: 0
           lfs: ${{ matrix.service == 'tts' }}
 
@@ -292,20 +362,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Итоговый тег: имя тега из ref (или ручной ввод). latest двигаем только
-      # для семантических версий vX.Y.Z, чтобы тег v1.0.0-rc1 не стал прод-образом.
+      # Итоговый тег: его разрешает guard (inputs.tag или имя ref), latest
+      # двигаем только для семантических версий vX.Y.Z, чтобы тег v1.0.0-rc1 не
+      # стал прод-образом.
       - name: Определить теги
         id: meta
+        env:
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
         run: |
-          # inputs.tag существует только для workflow_dispatch. На push-событии
-          # обращение к inputs.* недопустимо, поэтому берём event.inputs.
-          tag='${{ github.event.inputs.tag }}'
-          if [ -z "$tag" ]; then
-            tag='${{ github.ref_name }}'
-          fi
-          if [ -z "$tag" ] || [ "$tag" = "main" ] || [ "$tag" = "master" ]; then
-            tag="sha-$(git rev-parse --short HEAD)"
-          fi
+          tag="$RELEASE_TAG"
 
           latest=false
           if printf '%s' "$tag" | grep -Eq '^v[0-9]+(\.[0-9]+)*$'; then
@@ -315,10 +380,14 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "tag_nov=${tag#v}" >> "$GITHUB_OUTPUT"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          # Оба значения — из checkout по ref тега: docker/metadata-action берёт
+          # GITHUB_SHA события, а это голова main при ручном перевыпуске.
           echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha_full=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # Формирует набор тегов: релизный тег всегда, sha- всегда, latest — только
-      # для семантических версий.
+      # для семантических версий. sha- строится из коммита тега, а не из
+      # GITHUB_SHA, иначе под ним уехал бы образ другого коммита.
       - name: Подготовить теги и метки
         id: docker_meta
         uses: docker/metadata-action@v5
@@ -326,12 +395,12 @@ jobs:
           images: ${{ steps.names.outputs.image }}
           tags: |
             type=raw,value=${{ steps.meta.outputs.tag }}
-            type=sha,prefix=sha-
+            type=raw,value=sha-${{ steps.meta.outputs.sha }}
             type=raw,value=latest,enable=${{ steps.meta.outputs.latest == 'true' }}
           labels: |
             org.opencontainers.image.title=${{ matrix.project }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha_full }}
             org.opencontainers.image.version=${{ steps.meta.outputs.tag }}
 
       - name: Собрать и запушить образ
@@ -389,6 +458,9 @@ jobs:
       contents: read
     steps:
       - name: Список образов
+        # Список образов — утверждение, что они опубликованы: при упавшем publish
+        # или guard печатать его нельзя.
+        if: needs.publish.result == 'success'
         run: |
           owner="$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
           # Список повторяет матрицу `publish`. Расхождение ловится тестом
@@ -417,7 +489,9 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: publish
+    needs:
+      - guard
+      - publish
     if: needs.publish.result == 'success'
     runs-on: ubuntu-latest
     permissions:
@@ -426,6 +500,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          # Релиз — один коммит: заметки и тег относятся к тому же коммиту, что
+          # проверил гейт и собрал publish, а не к голове события.
+          ref: ${{ needs.guard.outputs.tag }}
           fetch-depth: 0
 
       - name: Скачать digest'ы
@@ -436,8 +513,10 @@ jobs:
           merge-multiple: true
 
       - name: Сформировать заметки
+        env:
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
         run: |
-          tag='${{ github.ref_name }}'
+          tag="$RELEASE_TAG"
           {
             echo "## Образы"
             echo ""
@@ -454,11 +533,26 @@ jobs:
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Создать Release
+      # Перевыпуск под тем же тегом — штатный сценарий, поэтому релиз не
+      # создаётся повторно: gh release create падает, если релиз уже есть.
+      # Пересоздание тега остаётся за человеком, CI его не двигает.
+      #
+      # Ветки намеренно асимметричны: создание нового релиза сохраняет прежний
+      # автогенерируемый changelog (--generate-notes), а у gh release edit такого
+      # флага нет, поэтому при перевыпуске тело берётся только из notes.md.
+      - name: Опубликовать Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
         run: |
-          gh release create '${{ github.ref_name }}' \
-            --title 'MARS ${{ github.ref_name }}' \
-            --generate-notes \
-            --notes-file notes.md
+          tag="$RELEASE_TAG"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release edit "$tag" \
+              --title "MARS $tag" \
+              --notes-file notes.md
+          else
+            gh release create "$tag" \
+              --title "MARS $tag" \
+              --generate-notes \
+              --notes-file notes.md
+          fi
