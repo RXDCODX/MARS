@@ -210,6 +210,44 @@ public class ReleaseWorkflowDispatchTests
         var publish = JobBlock("publish");
 
         Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", publish, StringComparison.Ordinal);
+
+        // sha- и OCI-метка revision обязаны описывать тот же коммит тега:
+        // GITHUB_SHA при ручном запуске — голова main, и под sha-<main> уехал
+        // бы образ другого коммита.
+        Assert.DoesNotContain("type=sha,prefix=sha-", publish, StringComparison.Ordinal);
+        Assert.Contains(
+            "type=raw,value=sha-${{ steps.meta.outputs.sha }}",
+            publish,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "org.opencontainers.image.revision=${{ steps.meta.outputs.sha_full }}",
+            publish,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain(
+            "org.opencontainers.image.revision=${{ github.sha }}",
+            publish,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("sha_full=$(git rev-parse HEAD)", publish, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Мутационный гейт проверяет коммит тега, а не голову события.
+    /// </summary>
+    /// <remarks>
+    /// Гейт стоит перед <c>publish</c>, который собирает образы из checkout по
+    /// <c>ref</c> тега. Без своего <c>ref</c> он проверял голову <c>main</c> и
+    /// пропускал мутации в другом коммите.
+    /// </remarks>
+    [Fact]
+    public void MutationГейтПроверяетКоммитТега()
+    {
+        var mutation = JobBlock("mutation-testing-release");
+
+        Assert.Contains("- guard", mutation, StringComparison.Ordinal);
+        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", mutation, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -219,19 +257,43 @@ public class ReleaseWorkflowDispatchTests
     /// Опечатка в ручном <c>inputs.tag</c> иначе всплывала бы только на
     /// checkout в <c>publish</c>. Тег из одних пробелов проходил проверку на
     /// пустоту и падал позже, уже внутри <c>docker/metadata-action</c>.
+    ///
+    /// Порядок шагов не менее важен, чем их наличие: trim обязан идти до
+    /// проверки на пустоту, а <c>check-ref-format</c> — до <c>rev-parse</c>,
+    /// иначе перевод строки в <c>inputs.tag</c> дойдёт до git и подделает
+    /// <c>::error::</c> в логе.
     /// </remarks>
     [Fact]
     public void GuardПроверяетСуществованиеТега()
     {
         var guard = JobBlock("guard");
 
-        Assert.Contains(
-            "git rev-parse --verify --quiet \"refs/tags/$TAG\"",
-            guard,
+        Assert.Contains("TAG: ${{ steps.tag.outputs.tag }}", guard, StringComparison.Ordinal);
+
+        var trim = guard.IndexOf("sed -e 's/^[[:space:]]*//'", StringComparison.Ordinal);
+        // Именно проверка после trim: `-z` встречается ещё и в ветке выбора
+        // имени ref, но нас интересует валидация уже обрезанного значения.
+        var emptiness = guard.IndexOf(
+            "if [ -z \"$tag\" ] || [ \"$tag\" = \"main\" ]",
             StringComparison.Ordinal
         );
-        Assert.Contains("TAG: ${{ steps.tag.outputs.tag }}", guard, StringComparison.Ordinal);
-        Assert.Contains("sed -e 's/^[[:space:]]*//'", guard, StringComparison.Ordinal);
+        var refFormat = guard.IndexOf(
+            "git check-ref-format \"refs/tags/$TAG\"",
+            StringComparison.Ordinal
+        );
+        var revParse = guard.IndexOf(
+            "git rev-parse --verify --quiet \"refs/tags/$TAG\"",
+            StringComparison.Ordinal
+        );
+
+        Assert.True(trim >= 0, "В guard нет trim пробелов вокруг тега.");
+        Assert.True(emptiness >= 0, "В guard нет проверки тега на пустоту.");
+        Assert.True(refFormat >= 0, "В guard нет git check-ref-format для тега.");
+        Assert.True(revParse >= 0, "В guard нет git rev-parse для тега.");
+
+        Assert.True(trim < emptiness, "Trim должен идти до проверки тега на пустоту.");
+        Assert.True(emptiness < refFormat, "Проверка на пустоту должна идти до check-ref-format.");
+        Assert.True(refFormat < revParse, "check-ref-format должен идти до git rev-parse.");
     }
 
     /// <summary>
