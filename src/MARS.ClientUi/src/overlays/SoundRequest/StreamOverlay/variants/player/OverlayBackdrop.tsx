@@ -26,7 +26,7 @@ export function OverlayBackdrop({
         src={artworkUrl}
         alt=""
         className={styles.backdropImage}
-        style={{ filter: `blur(${blur}px) saturate(1.2) brightness(0.55)` }}
+        style={{ filter: `blur(${blur}px) saturate(1.4) brightness(0.8)` }}
       />
       <div className={styles.backdropScrim} />
     </div>

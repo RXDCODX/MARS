@@ -24,12 +24,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px 16px 0;
+  padding: 20px 20px 0;
 }
 
+/* Видео намеренно уже кадра: по краям видна размытая обложка, поэтому кадр
+   читается как «сцена», а не как обрезка. */
 .video {
-  width: 100%;
+  width: min(100%, 88%);
   height: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 55%);
 
   > div,
   video,
