@@ -17,12 +17,7 @@ export interface FooterSocialLink {
 export const FOOTER_LINK_SECTIONS: readonly FooterLinkSection[] = [
   {
     title: "Быстрые ссылки",
-    links: [
-      { to: "/", label: "Главная" },
-      { to: "/about", label: "О проекте" },
-      { to: "/docs", label: "Документация" },
-      { to: "/contacts", label: "Контакты" },
-    ],
+    links: [{ to: "/", label: "Главная" }],
   },
   {
     title: "OBS Компоненты",
@@ -35,12 +30,7 @@ export const FOOTER_LINK_SECTIONS: readonly FooterLinkSection[] = [
   },
   {
     title: "Панель управления",
-    links: [
-      { to: "/admin", label: "Админ панель" },
-      { to: "/activity", label: "Бизнес-активности" },
-      { to: "/main", label: "Просмотр серверов" },
-      { to: "/services", label: "Сервисы" },
-    ],
+    links: [{ to: "/activity", label: "Бизнес-активности" }],
   },
 ];
 

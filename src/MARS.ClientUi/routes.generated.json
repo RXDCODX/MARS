@@ -26,21 +26,6 @@
       "name": "Бизнес-активности"
     },
     {
-      "path": "/about",
-      "type": "site",
-      "name": "О проекте"
-    },
-    {
-      "path": "/docs",
-      "type": "site",
-      "name": "Документация"
-    },
-    {
-      "path": "/contacts",
-      "type": "site",
-      "name": "Контакты"
-    },
-    {
       "path": "/commands",
       "type": "site",
       "name": "Команды"
@@ -199,26 +184,6 @@
       "path": "/afkscreen",
       "type": "obs",
       "name": "AFK экран"
-    },
-    {
-      "path": "/admin",
-      "type": "control panel",
-      "name": "Админ панель"
-    },
-    {
-      "path": "/main",
-      "type": "control panel",
-      "name": "Главная панель"
-    },
-    {
-      "path": "/services",
-      "type": "control panel",
-      "name": "Сервисы"
-    },
-    {
-      "path": "/services/details",
-      "type": "control panel",
-      "name": "Детали сервиса"
     },
     {
       "path": "/root-state",

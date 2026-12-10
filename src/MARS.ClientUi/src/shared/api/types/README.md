@@ -4,7 +4,7 @@
 
 ## Файлы
 
-- `data-contracts.ts` — интерфейсы DTO (`AutoMessageDto`, `TwitchUser`, `ScoreboardDto`, `MediaStorageEntryDto`, …) и enum'ы (`MediaType`, `ServiceStatus`, `Platform`, …). Файл большой (генерируется) и помечен `@ts-nocheck`.
+- `data-contracts.ts` — интерфейсы DTO (`AutoMessageDto`, `TwitchUser`, `ScoreboardDto`, `MediaStorageEntryDto`, …) и enum'ы (`MediaType`, `MediaAlertPriority`, `Platform`, …). Файл большой (генерируется) и помечен `@ts-nocheck`.
 
 ## Особенности
 

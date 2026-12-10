@@ -20,15 +20,6 @@ registerCriticalComponents([welcomePageLoader]);
 const activityPageLoader = () => import("@/pages/ActivityPage");
 const ActivityPage = lazy(activityPageLoader);
 
-const aboutPageLoader = () => import("@/pages/AboutPage");
-const AboutPage = lazy(aboutPageLoader);
-
-const docsPageLoader = () => import("@/pages/DocsPage");
-const DocsPage = lazy(docsPageLoader);
-
-const contactsPageLoader = () => import("@/pages/ContactsPage");
-const ContactsPage = lazy(contactsPageLoader);
-
 const routesPageLoader = () => import("@/pages/RoutesPage/RoutesPage");
 const RoutesPage = lazy(routesPageLoader);
 
@@ -87,9 +78,6 @@ const WaifuRollPage = lazy(waifuRollPageLoader);
 // Регистрируем все некритичные компоненты для фоновой загрузки
 registerPrefetchComponents([
   // Часто используемые страницы
-  aboutPageLoader,
-  docsPageLoader,
-  contactsPageLoader,
   activityPageLoader,
   commandsPageLoader,
   routesPageLoader,
@@ -156,42 +144,6 @@ export const mainSiteRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <ActivityPage />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/about",
-    name: "О проекте",
-    type: "site",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <AboutPage />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/docs",
-    name: "Документация",
-    type: "site",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <DocsPage />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/contacts",
-    name: "Контакты",
-    type: "site",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <ContactsPage />
         </Suspense>
       </Layout>
     ),

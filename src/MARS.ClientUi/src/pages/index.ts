@@ -1,7 +1,4 @@
-export { default as AboutPage } from "./AboutPage";
 export { default as CommandsPage } from "./CommandsPage";
-export { default as ContactsPage } from "./ContactsPage";
-export { default as DocsPage } from "./DocsPage";
 export { default as WelcomePage } from "./WelcomePage";
 
 // Новые страницы
@@ -11,7 +8,6 @@ export { default as AutoMessagesPage } from "./AutoMessagesPage";
 export { default as ActivityPage } from "./ActivityPage";
 export { default as EnvironmentVariablesPage } from "./EnvironmentVariablesPage";
 export { default as RootStatePage } from "./RootStatePage";
-export { default as ServerViewer } from "./ServerViewer/ServerViewer";
 export { default as TelegramDiscordBridgePage } from "./TelegramDiscordBridgePage";
 
 export { default as TwitchUsersPage } from "./TwitchUsersPage/TwitchUsersPage";
