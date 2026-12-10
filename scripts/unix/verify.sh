@@ -207,11 +207,11 @@ if [ "$duplicate_check_exit" -ne 0 ]; then
 fi
 
 dev_volumes_exit=0
-run_step "Dev compose obj/bin volumes" \
+run_step "Dev compose prebuilt-инвариант" \
     "$MARS_SCRIPT_DIR/check-dev-volumes.sh" || dev_volumes_exit=$?
 
 if [ "$dev_volumes_exit" -ne 0 ]; then
-    note "Поправить: ./scripts/unix/check-dev-volumes.sh (и docker-compose.dev.yml volumes)"
+    note "Поправить: ./scripts/unix/check-dev-volumes.sh (и docker-compose.dev.yml / Dockerfile)"
     step "Итог гейта"
     printf '%s' "$summary" | while IFS='|' read -r name seconds verdict; do
         [ -n "$name" ] || continue

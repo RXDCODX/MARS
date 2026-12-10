@@ -22,15 +22,15 @@ cp -a "${source_dist}/." "${build_context}/dist/"
 cp infrastructure/nginx/client-ui.conf "${build_context}/default.conf"
 
 cat > "${build_context}/Dockerfile" <<'DOCKERFILE'
-FROM nginx:alpine
+FROM nginxinc/nginx-unprivileged:alpine
 
 COPY default.conf /etc/nginx/conf.d/default.conf
 COPY dist/ /usr/share/nginx/html/
 
-EXPOSE 80
+EXPOSE 8080
 
 HEALTHCHECK --interval=10s --timeout=5s --retries=12 --start-period=10s \
-    CMD wget --spider -q http://127.0.0.1/healthz || exit 1
+    CMD wget --spider -q http://127.0.0.1:8080/healthz || exit 1
 
 STOPSIGNAL SIGQUIT
 CMD ["nginx", "-g", "daemon off;"]

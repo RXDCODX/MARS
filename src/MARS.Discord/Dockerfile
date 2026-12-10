@@ -86,16 +86,10 @@ RUN dotnet build "MARS.Discord.Host/MARS.Discord.Host.csproj" -c Release -o /app
 FROM build AS publish
 RUN dotnet publish "MARS.Discord.Host/MARS.Discord.Host.csproj" -c Release -o /app/publish -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
-# Dev-образ на SDK 11: нужен SDK для сборки bind-mounted исходников; healthcheck
-# compose ходит через `bash /dev/tcp`, поэтому curl в образ не ставится.
-# Prod-стейджи тоже на .NET 11.
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
-WORKDIR /src
-
-ARG VERSION=0.0.0-dev
-ARG SHA=
-
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+# Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
+USER $APP_UID
+
 ENTRYPOINT ["dotnet", "MARS.Discord.Host.dll"]

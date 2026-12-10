@@ -26,7 +26,7 @@ MEDIA_GIT_ENABLED=true
 
 Compose намеренно не имеет fallback на именованный Docker volume: если `MEDIA_STORAGE_HOST_PATH` не задана или пуста, `docker compose config/up` завершится ошибкой ещё до запуска контейнеров. В шаблонах окружения записан пример пути — замени его фактическим каталогом на своей машине.
 
-Один и тот же bind mount подключается к `/app/wwwroot` у трёх контейнеров: `obs`, `alerts` и `media-storage`. В dev compose для них также задан `ASPNETCORE_WEBROOT=/app/wwwroot`, несмотря на то что исходный код смонтирован в `/src`.
+Один и тот же bind mount подключается к `/app/wwwroot` у трёх контейнеров: `obs`, `alerts` и `media-storage`. В dev compose для них также задан `ASPNETCORE_WEBROOT=/app/wwwroot`; исходники в контейнер не монтируются — образ собирается стадией `final`.
 
 ## Подготовка Git-репозитория
 

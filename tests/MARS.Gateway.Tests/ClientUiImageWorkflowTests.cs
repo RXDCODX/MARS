@@ -213,7 +213,13 @@ public partial class ClientUiImageWorkflowTests
         var dockerfile = File.ReadAllText(FindRepositoryFile("src", "MARS.ClientUi", "Dockerfile"));
 
         Assert.Contains("RUN corepack yarn build", dockerfile, StringComparison.Ordinal);
-        Assert.Contains("FROM nginx:alpine AS final", dockerfile, StringComparison.Ordinal);
+        // nginx-unprivileged: слушает 8080 и работает не под root.
+        Assert.Contains(
+            "FROM nginxinc/nginx-unprivileged:alpine AS final",
+            dockerfile,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("EXPOSE 8080", dockerfile, StringComparison.Ordinal);
         Assert.Contains(
             "COPY --from=build /ui/ClientApp/dist /usr/share/nginx/html",
             dockerfile,

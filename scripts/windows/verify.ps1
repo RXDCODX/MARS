@@ -294,12 +294,12 @@ try {
         exit $duplicateCheckExit
     }
 
-    $devVolumesExit = Invoke-MarsGateStep -Name "Dev compose obj/bin volumes" -Body {
+    $devVolumesExit = Invoke-MarsGateStep -Name "Dev compose prebuilt-инвариант" -Body {
         & $devVolumesScript
     }
 
     if ($devVolumesExit -ne 0) {
-        Write-Note "Поправить: .\scripts\windows\check-dev-volumes.ps1 (и docker-compose.dev.yml volumes)"
+        Write-Note "Поправить: .\scripts\windows\check-dev-volumes.ps1 (и docker-compose.dev.yml / Dockerfile)"
         $null = Complete-MarsGate
         exit $devVolumesExit
     }

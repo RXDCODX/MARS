@@ -126,7 +126,7 @@ jobs:
           mkdir .e2e-media
           git -C .e2e-media init --initial-branch=master
           git -C .e2e-media remote add origin https://github.com/RXDCODX/random-memes.git
-          sudo chown -R root:root .e2e-media
+          sudo chown -R 1654:1654 .e2e-media
           sed -i 's|^MEDIA_STORAGE_HOST_PATH=.*|MEDIA_STORAGE_HOST_PATH=./.e2e-media|' .env.production
 
       - name: Собрать сервисы стенда
