@@ -322,6 +322,9 @@ namespace MARS.Telegram.Infrastructure.Postgres.Migrations
                     b.Property<bool>("PyroAlertsAccess")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("PyroAlertsChatMember")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("RaidHelper")
                         .HasColumnType("boolean");
 

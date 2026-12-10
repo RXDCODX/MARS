@@ -47,6 +47,12 @@ message RandomMemEnabledRequest {
 
 message WhitelistReply {
   repeated string users = 1;
+  repeated WhitelistEntry entries = 2;
+}
+
+message WhitelistEntry {
+  string name = 1;
+  string source = 2;
 }
 
 message WTelegramStatusReply {

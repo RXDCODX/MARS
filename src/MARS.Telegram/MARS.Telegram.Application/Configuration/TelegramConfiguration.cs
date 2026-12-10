@@ -103,6 +103,30 @@ public class TelegramConfiguration
     public long[] RandomMemChannelIds { get; set; } = [];
 
     /// <summary>
+    /// Секретный донатный чат PyroAlerts. <c>null</c> или пусто отключает приём
+    /// медиа из Telegram. Допустима форма Bot API (<c>-100…</c>) и native id.
+    /// </summary>
+    public long? PyroAlertsChatId { get; set; }
+
+    /// <summary>Сколько алертов один человек может отправить за минуту.</summary>
+    public int PyroAlertsPerUserPerMinute { get; set; } = 3;
+
+    /// <summary>Суммарный лимит алертов в минуту по всем отправителям.</summary>
+    public int PyroAlertsGlobalPerMinute { get; set; } = 20;
+
+    /// <summary>Максимальный размер файла алерта в мегабайтах.</summary>
+    public int PyroAlertsMaxFileMb { get; set; } = 20;
+
+    /// <summary>Как часто сверять состав донатного чата с базой, в минутах.</summary>
+    public int PyroAlertsSyncIntervalMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// Как часто напоминать в личке не-участнику, что доступа нет. Ограничение
+    /// защищает от ответа на каждое сообщение.
+    /// </summary>
+    public int PyroAlertsDmRefusalThrottleMinutes { get; set; } = 60;
+
+    /// <summary>
     /// Режим подключения к Telegram: через внешний MTProto-прокси, через
     /// HTTP-прокси или напрямую. По умолчанию <see cref="TelegramProxyMode.None"/>.
     /// </summary>

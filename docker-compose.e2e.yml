@@ -1,4 +1,4 @@
-# E2E entrypoint: тот же боевой стенд, что в CI, с двумя отличиями.
+# E2E entrypoint: тот же боевой стенд, что в CI, с тремя отличиями.
 #
 #   MARS_IMAGE_TAG не нужен: сборка из исходников.
 #   docker compose --env-file .env.production -f docker-compose.e2e.yml up -d --build --wait
@@ -8,6 +8,10 @@
 # 2. rabbitmq публикует 5672: сквозные тесты идут в контейнер с --network host и
 #    обращаются к брокеру на localhost:5672. Без этого локальный e2e расходится
 #    с CI, и RewardAlertFlowTests не видит брокер.
+# 3. lavalink стартует без Prometheus-метрик: в образе 4.2.2 Java 18 на
+#    cgroup-v2 раннере GitHub падает в PrometheusMetrics конструкторе
+#    (NPE в CgroupV2Subsystem.getMountPoint), и стенд не проходит --wait.
+#    Метрики узла e2e не нужны — боевой конфиг не меняется.
 #
 # Это единственный e2e-файл: прежние docker-compose.ci.yml и
 # docker-compose.test-ports.yml свёрнуты сюда.
@@ -25,3 +29,11 @@ services:
   rabbitmq:
     ports:
       - "5672:5672"
+
+  lavalink:
+    environment:
+      # @ConditionalOnProperty("metrics.prometheus.enabled"): false не создаёт
+      # бин, который падает до старта узла. Spring читает JSON выше
+      # application.yml, поэтому боевой deploy/lavalink/application.yml
+      # остаётся как есть.
+      SPRING_APPLICATION_JSON: '{"metrics":{"prometheus":{"enabled":false}}}'

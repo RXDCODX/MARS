@@ -86,14 +86,23 @@ internal sealed class TelegramMessagesApi(GrpcClientFactory clientFactory) : ITe
             );
     }
 
-    public async Task<IReadOnlyList<string>> GetWhitelistAsync(
+    public async Task<IReadOnlyList<TelegramWhitelistEntry>> GetWhitelistAsync(
         CancellationToken cancellationToken = default
     )
     {
         var response = await clientFactory
             .CreateClient<TelegramMessageService.TelegramMessageServiceClient>("TelegramMessage")
             .GetWhitelistAsync(new Empty(), cancellationToken: cancellationToken);
-        return response.Users;
+
+        if (response.Entries.Count > 0)
+        {
+            return response
+                .Entries.Select(entry => new TelegramWhitelistEntry(entry.Name, entry.Source))
+                .ToList();
+        }
+
+        // Совместимость с сервисами, которые ещё отдают только имена.
+        return response.Users.Select(name => new TelegramWhitelistEntry(name, "chat")).ToList();
     }
 
     public async Task<string> GetWTelegramStatusAsync(CancellationToken cancellationToken = default)

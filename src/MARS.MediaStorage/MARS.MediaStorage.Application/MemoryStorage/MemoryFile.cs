@@ -9,6 +9,13 @@ public class MemoryFile
 {
     public required string FileName { get; init; }
     public ushort UseCount { get; set; }
+
+    /// <summary>Когда файл попал в память: по нему работает жёсткий предел.</summary>
+    public DateTimeOffset CreatedUtc { get; set; }
+
+    /// <summary>Когда файл в последний раз отдавали потребителю.</summary>
+    public DateTimeOffset? LastAccessUtc { get; set; }
+
     public required MediaType MediaType { get; init; }
     public required byte[] FileContent
     {

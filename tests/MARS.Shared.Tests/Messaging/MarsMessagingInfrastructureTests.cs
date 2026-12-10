@@ -284,7 +284,7 @@ public sealed class MarsMessagingInfrastructureTests
 
         var exchangeNames = contracts.Select(contract => contract.ExchangeName).ToArray();
 
-        Assert.Equal(9, contracts.Count);
+        Assert.Equal(10, contracts.Count);
         Assert.Equal(
             new[]
             {
@@ -295,6 +295,7 @@ public sealed class MarsMessagingInfrastructureTests
                 "mars.event-sub-raw",
                 "mars.media-download-delivery-completed",
                 "mars.media-download-job-completed",
+                "mars.pyro-alert-requested",
                 "mars.reward-input-chat-message",
                 "mars.reward-redeemed",
             },
@@ -310,6 +311,8 @@ public sealed class MarsMessagingInfrastructureTests
             contract => contract.Type == typeof(RewardInputChatMessageEvent)
         );
         Assert.Contains(contracts, contract => contract.Type == typeof(ChatMessageDeletedEvent));
+
+        Assert.Contains(contracts, contract => contract.Type == typeof(PyroAlertRequested));
 
         Assert.Contains(
             contracts,
