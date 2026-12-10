@@ -600,6 +600,21 @@ dotnet_tool_restore() {
 
 # python_cmd печатает имя команды Python: python3 в linux, python в venv.
 
+# mars_buildable_services печатает по одному сервису compose с build-контекстом.
+# Список берётся из `docker compose config --format json`: compose сам знает,
+# какие службы собираются, а какие тянутся готовым образом (postgres, rabbitmq
+# и прочая инфраструктура). Параметры — аргументы compose (-f …).
+mars_buildable_services() {
+    local py
+    py="$(python_cmd)"
+
+    docker compose "$@" config --format json |
+        "$py" -c 'import json,sys
+data = json.load(sys.stdin)
+names = [n for n, s in (data.get("services") or {}).items() if isinstance(s, dict) and "build" in s]
+print("\n".join(names))'
+}
+
 python_cmd() {
     if command -v python3 >/dev/null 2>&1; then
         printf 'python3'

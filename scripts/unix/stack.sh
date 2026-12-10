@@ -165,11 +165,26 @@ if [ "$dry_run" = "yes" ]; then
     dry_arguments="$action"
     if [ "$action" = "up" ]; then
         dry_arguments="up -d --remove-orphans"
-        if [ "$build_images" = "yes" ]; then
-            dry_arguments="$dry_arguments --build"
-        fi
         dry_arguments="$dry_arguments --wait --wait-timeout $wait_timeout"
     fi
+    # Сборка идёт отдельным шагом по одному сервису — показать и её.
+    dry_env_file=".env.development"
+    [ "$mode" = "local" ] && dry_env_file=".env.production"
+
+    if [ "$build_images" = "yes" ] &&
+        { [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; } &&
+        [ -f "$dry_env_file" ]; then
+        if [ -n "$services" ]; then
+            dry_build_targets="$services"
+        else
+            dry_build_targets="$(mars_buildable_services $(compose_args "$mode"))"
+        fi
+
+        for dry_build_target in $dry_build_targets; do
+            printf 'docker compose %s build %s\n' "$(compose_args "$mode")" "$dry_build_target"
+        done
+    fi
+
     printf 'docker compose %s %s\n' "$(compose_args "$mode")" "$dry_arguments"
     exit 0
 fi
@@ -195,8 +210,6 @@ case "$action" in
         # service_healthy, и на холодном томе postgres это минуты.
         arguments=(up -d --remove-orphans)
 
-        [ "$build_images" = "yes" ] && arguments+=(--build)
-
         [ "$recreate" = "yes" ] && arguments+=(--force-recreate)
 
         arguments+=(--wait --wait-timeout "$wait_timeout")
@@ -218,7 +231,6 @@ case "$action" in
     restart)
         if [ "$recreate" = "yes" ]; then
             arguments=(up -d --remove-orphans)
-            [ "$build_images" = "yes" ] && arguments+=(--build)
             arguments+=(--force-recreate --wait --wait-timeout "$wait_timeout")
         else
             arguments=(restart)
@@ -235,22 +247,28 @@ esac
 # `docker compose -f … gateway up` — это «сервис gateway и подкоманда up», а
 # compose ждёт подкоманду сразу после -f.
 
-build_client_ui="no"
-if [ "$mode" = "dev" ] && [ "$build_images" = "yes" ]; then
-    if [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; then
-        if [ -z "$services" ]; then
-            build_client_ui="yes"
-        else
-            case " $services " in
-                *" client-ui "*) build_client_ui="yes" ;;
-            esac
-        fi
+# Сборка идёт отдельным шагом и по одному сервису: `up --build` уходит в bake,
+# где Docker Desktop не укладывается в дедлайн BuildKit
+# ("Internal: context deadline exceeded"), хотя код собирается.
+if [ "$build_images" = "yes" ] &&
+    { [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; }; then
+    build_args=""
+    if [ -n "${MARS_BUILD_PROXY_URL:-}" ]; then
+        # Оба регистра: apt/git читают нижний, .NET/NuGet — верхний.
+        build_args="--build-arg HTTP_PROXY=$MARS_BUILD_PROXY_URL --build-arg HTTPS_PROXY=$MARS_BUILD_PROXY_URL --build-arg http_proxy=$MARS_BUILD_PROXY_URL --build-arg https_proxy=$MARS_BUILD_PROXY_URL --build-arg NO_PROXY=127.0.0.1,localhost,::1 --build-arg no_proxy=127.0.0.1,localhost,::1"
     fi
-fi
 
-if [ "$build_client_ui" = "yes" ]; then
-    step "compose: build client-ui (dev static image)"
-    run_or_fail docker "compose build client-ui" compose $(compose_args "$mode") build client-ui
+    if [ -n "$services" ]; then
+        build_targets="$services"
+    else
+        build_targets="$(mars_buildable_services $(compose_args "$mode"))"
+    fi
+
+    for build_target in $build_targets; do
+        step "Сборка: $build_target"
+        # shellcheck disable=SC2086
+        run_or_fail docker "compose build $build_target" compose $(compose_args "$mode") build $build_args "$build_target"
+    done
 fi
 
 # shellcheck disable=SC2086

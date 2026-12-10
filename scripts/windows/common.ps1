@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Общие помощники скриптов scripts/windows.
 
@@ -384,6 +384,118 @@ function Test-MarsFilePattern {
     }
 
     return $false
+}
+
+function Get-MarsBuildableService {
+    <#
+    .SYNOPSIS
+        Сервисы compose, у которых есть build-контекст.
+    .DESCRIPTION
+        Список берётся из `docker compose config --format json`, а не из grep по
+        YAML: compose сам знает, какие службы собираются, а какие тянутся
+        готовым образом (postgres, rabbitmq, loki и прочая инфраструктура).
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument
+    )
+
+    $raw = & docker @ComposeArgument config --format json
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "docker compose config --format json завершился с ошибкой."
+    }
+
+    $config = $raw | ConvertFrom-Json
+    $names = @(
+        $config.services.PSObject.Properties |
+            Where-Object { $_.Value.PSObject.Properties.Name -contains 'build' } |
+            ForEach-Object { $_.Name }
+    )
+
+    return $names
+}
+
+function Get-MarsComposeBuildArgument {
+    <#
+    .SYNOPSIS
+        Аргументы сборки образов; прокси подставляется, если он задан.
+    .DESCRIPTION
+        `MARS_BUILD_PROXY_URL` (например http://host.docker.internal:7890)
+        пробрасывается в оба регистра: apt и git читают нижний (http_proxy),
+        .NET и NuGet - верхний (HTTP_PROXY). Без него сборка идёт напрямую.
+    #>
+    $proxy = $env:MARS_BUILD_PROXY_URL
+
+    if ([string]::IsNullOrWhiteSpace($proxy)) {
+        return @()
+    }
+
+    return @(
+        "--build-arg", "HTTP_PROXY=$proxy"
+        "--build-arg", "HTTPS_PROXY=$proxy"
+        "--build-arg", "http_proxy=$proxy"
+        "--build-arg", "https_proxy=$proxy"
+        "--build-arg", "NO_PROXY=127.0.0.1,localhost,::1"
+        "--build-arg", "no_proxy=127.0.0.1,localhost,::1"
+    )
+}
+
+function Invoke-MarsComposeBuildSequential {
+    <#
+    .SYNOPSIS
+        Собирает образы по одному сервису за раз.
+    .DESCRIPTION
+        `docker compose up --build` (и `compose build` без имени) запускает bake:
+        все сборки идут параллельно, и Docker Desktop на этом стенде не
+        укладывается в собственный дедлайн BuildKit:
+
+            target obs: failed to solve: Internal: context deadline exceeded
+
+        Компиляция при этом успешна ("0 Error(s)"), падает только доставка
+        результата в образ. Поштучная сборка того же набора проходит; цена -
+        последовательность. Порядок - порядок `config --format json`.
+
+        `MARS_COMPOSE_DRY_RUN=1` печатает команды вместо выполнения.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [string[]]$Service
+    )
+
+    $targets = @(
+        if ($Service -and $Service.Count -gt 0) {
+            $Service
+        }
+        else {
+            Get-MarsBuildableService -ComposeArgument $ComposeArgument
+        }
+    )
+
+    if ($targets.Count -eq 0) {
+        Write-Note "Собирать нечего: ни у одной службы нет build-контекста."
+        return
+    }
+
+    $dryRun = $env:MARS_COMPOSE_DRY_RUN -eq "1"
+    $buildArgument = @("build") + @(Get-MarsComposeBuildArgument)
+    $index = 0
+
+    foreach ($service in $targets) {
+        $index++
+
+        Write-Info ("Сборка " + $index + "/" + $targets.Count + ": " + $service)
+
+        if ($dryRun) {
+            Write-Host ("docker " + (($ComposeArgument + $buildArgument + @($service)) -join " "))
+            continue
+        }
+
+        & docker @ComposeArgument @buildArgument $service
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "docker compose build $service завершился с ошибкой; остальные образы не собирались. Причина чаще всего в логах выше: дедлайн BuildKit или недоступный NuGet."
+        }
+    }
 }
 
 function Get-MarsSearchFile {

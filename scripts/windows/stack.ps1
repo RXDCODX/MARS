@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Стенд на docker compose: поднять, погасить, посмотреть логи.
 
@@ -198,11 +198,19 @@ try {
             $dryArguments = @("up", "-d")
             $dryArguments += "--remove-orphans"
 
-            if ($buildImages) {
-                $dryArguments += "--build"
-            }
-
             $dryArguments += @("--wait", "--wait-timeout", $WaitTimeout)
+        }
+
+        if ($buildImages -and ($Action -eq "Up" -or ($Action -eq "Restart" -and $Recreate))) {
+            $previous = $env:MARS_COMPOSE_DRY_RUN
+            $env:MARS_COMPOSE_DRY_RUN = "1"
+
+            try {
+                Invoke-MarsComposeBuildSequential -ComposeArgument $compose -Service $Service
+            }
+            finally {
+                $env:MARS_COMPOSE_DRY_RUN = $previous
+            }
         }
 
         Write-Host ("docker " + (($compose + $dryArguments) -join " "))
@@ -229,10 +237,6 @@ try {
     $arguments = switch ($Action) {
         "Up" {
             $up = @("up", "-d", "--remove-orphans")
-
-            if ($buildImages) {
-                $up += "--build"
-            }
 
             if ($Recreate) {
                 $up += "--force-recreate"
@@ -263,10 +267,6 @@ try {
             if ($Recreate) {
                 $r = @("up", "-d", "--remove-orphans")
 
-                if ($buildImages) {
-                    $r += "--build"
-                }
-
                 $r += "--force-recreate"
                 $r += @("--wait", "--wait-timeout", $WaitTimeout)
                 $r
@@ -290,17 +290,14 @@ try {
         $serviceArguments = @($Service)
     }
 
-    $shouldBuildClientUi =
-        $Dev -and $buildImages -and
-        ($Action -eq "Up" -or ($Action -eq "Restart" -and $Recreate)) -and
-        (-not $Service -or $Service -contains "client-ui")
+    # Сборка - отдельным шагом и по одному сервису: `up --build` уходит в bake,
+    # где Docker Desktop не укладывается в дедлайн BuildKit
+    # ("Internal: context deadline exceeded"), хотя код собирается.
+    $buildsImages = $buildImages -and ($Action -eq "Up" -or ($Action -eq "Restart" -and $Recreate))
 
-    if ($shouldBuildClientUi) {
-        Write-Step "compose: build client-ui (dev static image)"
-        $null = Invoke-MarsToolOrFail `
-            -FilePath "docker" `
-            -Arguments ($compose + @("build", "client-ui")) `
-            -Description "compose build client-ui"
+    if ($buildsImages) {
+        Write-Step "compose: последовательная сборка образов"
+        Invoke-MarsComposeBuildSequential -ComposeArgument $compose -Service $Service
     }
 
     $null = Invoke-MarsToolOrFail `
