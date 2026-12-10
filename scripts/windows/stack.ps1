@@ -201,7 +201,21 @@ try {
             $dryArguments += @("--wait", "--wait-timeout", $WaitTimeout)
         }
 
-        if ($buildImages -and ($Action -eq "Up" -or ($Action -eq "Restart" -and $Recreate))) {
+        # Сборка — отдельный шаг, а не `up --build`: поштучно она проходит там,
+        # где bake упирается в дедлайн BuildKit (см. Invoke-MarsComposeBuildSequential).
+        #
+        # Список сервисов по умолчанию определяется через `docker compose config`,
+        # а compose с `--env-file` падает на отсутствующем файле окружения (он в
+        # .gitignore, и на чистом клоне и в CI его нет). В dry-run docker не нужен
+        # вовсе, поэтому без файла среды автоопределение пропускается — так же,
+        # как в unix-версии. Явный -Service compose не спрашивает, и его строки
+        # печатаются всегда.
+        $hasServiceList = $Service -and $Service.Count -gt 0
+        $hasEnvironmentFile = Test-Path -LiteralPath (Join-Path $script:MarsRoot $environment)
+
+        if ($buildImages -and
+            ($Action -eq "Up" -or ($Action -eq "Restart" -and $Recreate)) -and
+            ($hasServiceList -or $hasEnvironmentFile)) {
             $previous = $env:MARS_COMPOSE_DRY_RUN
             $env:MARS_COMPOSE_DRY_RUN = "1"
 
