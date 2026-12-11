@@ -12,12 +12,17 @@ export interface PlayableTrack {
  *
  * Пока кеш не отдал `mediaUrl`, играть исходный YouTube-адрес нельзя: это и был
  * прежний обходной путь, который на стриме упирался в недоступный iframe.
- * Ждём только реальные состояния кеша: `none`/отсутствие статуса — это трек не
- * из YouTube-кеша (Spotify, SoundCloud), и для него `url` и есть источник.
+ * Для YouTube (`videoId` непустой) ждём даже при `cacheStatus === "none"` —
+ * так выглядит трек из старой БД до первого Ensure. Spotify/SoundCloud
+ * (`videoId` пуст) играют `url`: это и есть их источник.
  */
 export function isWaitingForCache(track: PlayableTrack | undefined): boolean {
   if (!track || track.mediaUrl) {
     return false;
+  }
+
+  if (track.videoId) {
+    return true;
   }
 
   return track.cacheStatus !== undefined && track.cacheStatus !== "none";
