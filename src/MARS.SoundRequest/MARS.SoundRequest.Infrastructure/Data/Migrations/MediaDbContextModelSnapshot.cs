@@ -8,168 +8,188 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace MARS.SoundRequest.Infrastructure.Data.Migrations{
-    [DbContext(typeof(MediaDbContext))]
-    partial class MediaDbContextModelSnapshot : ModelSnapshot
+namespace MARS.SoundRequest.Infrastructure.Data.Migrations;
+
+[DbContext(typeof(MediaDbContext))]
+partial class MediaDbContextModelSnapshot : ModelSnapshot
+{
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261211031320_AddTrackMediaCacheFields";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasDefaultSchema("media")
-                .HasAnnotation("ProductVersion", "10.0.10")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+        modelBuilder
+            .HasDefaultSchema("media")
+            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("MARS.SoundRequest.Entities.BaseTrackInfo", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.BaseTrackInfo", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("ArtworkUrl")
-                        .HasColumnType("text");
+                b.Property<string>("ArtworkUrl")
+                    .HasColumnType("text");
 
-                    b.PrimitiveCollection<string[]>("Authors")
-                        .HasColumnType("text[]");
+                b.PrimitiveCollection<string[]>("Authors")
+                    .HasColumnType("text[]");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("CacheStatus")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasDefaultValue("none");
 
-                    b.Property<TimeSpan>("Duration")
-                        .HasColumnType("interval");
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
+                b.Property<TimeSpan>("Duration")
+                    .HasColumnType("interval");
 
-                    b.Property<DateTime>("LastTimePlays")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("TrackName")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                b.Property<DateTime>("LastTimePlays")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("MediaKind")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
 
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("MediaUrl")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
 
-                    b.Property<string>("VideoId")
-                        .HasColumnType("text");
+                b.Property<string>("TrackName")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
 
-                    b.HasKey("Id");
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.ToTable("Tracks", "media");
-                });
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-            modelBuilder.Entity("MARS.SoundRequest.Entities.PlayerState", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.Property<string>("VideoId")
+                    .HasColumnType("text");
 
-                    b.Property<Guid?>("CurrentQueueItemId")
-                        .HasColumnType("uuid");
+                b.HasKey("Id");
 
-                    b.Property<TimeSpan?>("CurrentTrackProgress")
-                        .HasColumnType("interval");
+                b.ToTable("Tracks", "media");
+            });
 
-                    b.Property<bool>("IsMuted")
-                        .HasColumnType("boolean");
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.PlayerState", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<bool>("PausedByMute")
-                        .HasColumnType("boolean");
+                b.Property<Guid?>("CurrentQueueItemId")
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("State")
-                        .HasColumnType("integer");
+                b.Property<TimeSpan?>("CurrentTrackProgress")
+                    .HasColumnType("interval");
 
-                    b.Property<int>("VideoState")
-                        .HasColumnType("integer");
+                b.Property<bool>("IsMuted")
+                    .HasColumnType("boolean");
 
-                    b.Property<float>("Volume")
-                        .HasColumnType("real");
+                b.Property<bool>("PausedByMute")
+                    .HasColumnType("boolean");
 
-                    b.HasKey("Id");
+                b.Property<int>("State")
+                    .HasColumnType("integer");
 
-                    b.HasIndex("CurrentQueueItemId");
+                b.Property<int>("VideoState")
+                    .HasColumnType("integer");
 
-                    b.ToTable("PlayerStates", "media");
-                });
+                b.Property<float>("Volume")
+                    .HasColumnType("real");
 
-            modelBuilder.Entity("MARS.SoundRequest.Entities.QueueItem", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.HasKey("Id");
 
-                    b.Property<int>("QueueOrder")
-                        .HasColumnType("integer");
+                b.HasIndex("CurrentQueueItemId");
 
-                    b.Property<DateTime>("RequestedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.ToTable("PlayerStates", "media");
+            });
 
-                    b.Property<string>("RequestedByTwitchId")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.QueueItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("TrackId")
-                        .HasColumnType("uuid");
+                b.Property<int>("QueueOrder")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.Property<DateTime>("RequestedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasIndex("TrackId");
+                b.Property<string>("RequestedByTwitchId")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                    b.ToTable("QueueItems", "media");
-                });
+                b.Property<Guid>("TrackId")
+                    .HasColumnType("uuid");
 
-            modelBuilder.Entity("MARS.SoundRequest.Entities.SoundRequestRootState", b =>
-                {
-                    b.Property<string>("Name")
-                        .HasColumnType("text");
+                b.HasKey("Id");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.HasIndex("TrackId");
 
-                    b.Property<string>("TypeDescription")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.ToTable("QueueItems", "media");
+            });
 
-                    b.Property<string>("Value")
-                        .IsRequired()
-                        .HasColumnType("text");
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.SoundRequestRootState", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("text");
 
-                    b.HasKey("Name");
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.ToTable("SoundRequestRootState", "media");
-                });
+                b.Property<string>("TypeDescription")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-            modelBuilder.Entity("MARS.SoundRequest.Entities.PlayerState", b =>
-                {
-                    b.HasOne("MARS.SoundRequest.Entities.QueueItem", "CurrentQueueItem")
-                        .WithMany()
-                        .HasForeignKey("CurrentQueueItemId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Navigation("CurrentQueueItem");
-                });
+                b.HasKey("Name");
 
-            modelBuilder.Entity("MARS.SoundRequest.Entities.QueueItem", b =>
-                {
-                    b.HasOne("MARS.SoundRequest.Entities.BaseTrackInfo", "Track")
-                        .WithMany()
-                        .HasForeignKey("TrackId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.ToTable("SoundRequestRootState", "media");
+            });
 
-                    b.Navigation("Track");
-                });
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.PlayerState", b =>
+            {
+                b.HasOne("MARS.SoundRequest.Domain.Entities.QueueItem", "CurrentQueueItem")
+                    .WithMany()
+                    .HasForeignKey("CurrentQueueItemId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("CurrentQueueItem");
+            });
+
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.QueueItem", b =>
+            {
+                b.HasOne("MARS.SoundRequest.Domain.Entities.BaseTrackInfo", "Track")
+                    .WithMany()
+                    .HasForeignKey("TrackId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Track");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

@@ -95,6 +95,7 @@
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts.TTS/MARS.Shared.Contracts.TTS.csproj" />
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts.Scoreboard/MARS.Shared.Contracts.Scoreboard.csproj" />
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts.Alerts/MARS.Shared.Contracts.Alerts.csproj" />
+    <Project Path="src/MARS.Shared/MARS.Shared.Contracts.YouTube.Rest/MARS.Shared.Contracts.YouTube.Rest.csproj" />
     <Project Path="src/MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Shikimori/">
@@ -151,6 +152,12 @@
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Postgres/MARS.WaifuGacha.Infrastructure.Postgres.csproj" />
     <Project Path="src/MARS.WaifuGacha/MARS.WaifuGacha.Infrastructure.Redis/MARS.WaifuGacha.Infrastructure.Redis.csproj" />
   </Folder>
+  <Folder Name="/src/MARS.YouTube/">
+    <Project Path="src/MARS.YouTube/MARS.YouTube.Api.Rest/MARS.YouTube.Api.Rest.csproj" />
+    <Project Path="src/MARS.YouTube/MARS.YouTube.Application/MARS.YouTube.Application.csproj" />
+    <Project Path="src/MARS.YouTube/MARS.YouTube.Infrastructure.YtDlp/MARS.YouTube.Infrastructure.YtDlp.csproj" />
+    <Project Path="src/MARS.YouTube/MARS.YouTube.Host/MARS.YouTube.Host.csproj" />
+  </Folder>
   <!-- Тесты: отдельный проект на каждый сервис в src/, чтобы набор ссылок и
            зависимостей у тестов точно соответствовал проверяемому сервису.
            MARS.TestKit — библиотека общих проверок, а не тестовый проект: в ней
@@ -187,6 +194,9 @@
   <Folder Name="/tests/MARS.OBS.Tests/">
     <Project Path="tests/MARS.OBS.Tests/MARS.OBS.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/MARS.Platform.Tests/">
+    <Project Path="tests/MARS.Platform.Tests/MARS.Platform.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/MARS.Scoreboard.Tests/">
     <Project Path="tests/MARS.Scoreboard.Tests/MARS.Scoreboard.Tests.csproj" />
   </Folder>
@@ -216,5 +226,8 @@
   </Folder>
   <Folder Name="/tests/MARS.WaifuGacha.Tests/">
     <Project Path="tests/MARS.WaifuGacha.Tests/MARS.WaifuGacha.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.YouTube.Tests/">
+    <Project Path="tests/MARS.YouTube.Tests/MARS.YouTube.Tests.csproj" />
   </Folder>
 </Solution>

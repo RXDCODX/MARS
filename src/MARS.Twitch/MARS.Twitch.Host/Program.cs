@@ -7,6 +7,7 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.Twitch.Api.Endpoints;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Application.Services;
@@ -205,10 +206,7 @@ public class Program
         builder.Services.AddHostedService<TwitchStreamStartupNotifications>();
 
         // YouTubeResolver
-        builder.Services.AddSingleton<
-            MARS.Platform.Infrastructure.YouTube.IYouTubeApi,
-            MARS.Platform.Infrastructure.YouTube.YoutubeExplodeApi
-        >();
+        builder.Services.AddYtDlpYouTube();
         builder.Services.AddSingleton<YouTubeResolver>();
 
         // Статистика сервера: снимок с фоновым прогревом, чтобы страница не

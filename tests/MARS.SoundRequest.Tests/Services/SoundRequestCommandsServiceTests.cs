@@ -1,4 +1,7 @@
 using MARS.Platform.Infrastructure.Events;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.MediaStorage;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
@@ -10,7 +13,6 @@ using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
 using MARS.SoundRequest.Infrastructure.Services.Spotify;
-using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Tests.Services;
 
@@ -39,6 +42,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
     private readonly SoundRequestCommandsService _commands;
     private readonly EventBroadcaster<SoundRequestEvent> _broadcaster = new();
     private readonly Mock<SoundRequestNotifier> _notifier;
+    private readonly Mock<IYouTubeApi> _youTubeApi = new();
+    private readonly Mock<IMediaStorageApi> _mediaStorage = new();
+    private readonly Mock<IMarsGrpcClient> _grpcClient = new();
 
     public SoundRequestCommandsServiceTests()
     {
@@ -53,6 +59,31 @@ public class SoundRequestCommandsServiceTests : IDisposable
         }
 
         _notifier = new Mock<SoundRequestNotifier>(_broadcaster);
+        _grpcClient.SetupGet(client => client.MediaStorage).Returns(_mediaStorage.Object);
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (string videoId, string url, bool wantVideo, CancellationToken cancellationToken) =>
+                    new YouTubeCacheInfo(
+                        videoId,
+                        "queued",
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        0,
+                        null,
+                        "queued",
+                        "none",
+                        null
+                    )
+            );
         _stateManager = new StateManager(_factory, _lifetime, NullLogger<StateManager>.Instance);
         _queue = new SoundRequestUserQueue(_factory, _lifetime, _stateManager);
         _player = new MainPlayer(
@@ -70,10 +101,8 @@ public class SoundRequestCommandsServiceTests : IDisposable
         );
 
         _commands = new SoundRequestCommandsService(
-            new YouTubeResolver(
-                NullLogger<YouTubeResolver>.Instance,
-                new Mock<IHttpClientFactory>().Object
-            ),
+            _youTubeApi.Object,
+            _grpcClient.Object,
             new SpotifyResolver(CreateSpotifyApiClient()),
             new SoundCloudResolver(NullLogger<SoundCloudResolver>.Instance),
             _queue,
@@ -81,7 +110,8 @@ public class SoundRequestCommandsServiceTests : IDisposable
             _player,
             _stateManager,
             _notifier.Object,
-            Options.Create(new SoundRequestConfiguration())
+            Options.Create(new SoundRequestConfiguration()),
+            NullLogger<SoundRequestCommandsService>.Instance
         );
     }
 
@@ -539,8 +569,8 @@ public class SoundRequestCommandsServiceTests : IDisposable
     public void YouTubeVideoIdIsExtracted()
     {
         Assert.Equal(
-            "abc123",
-            Invoke<string?>("ExtractYouTubeVideoId", ["https://youtu.be/abc123"])
+            "dQw4w9WgXcQ",
+            Invoke<string?>("ExtractYouTubeVideoId", ["https://youtu.be/dQw4w9WgXcQ"])
         );
         Assert.Null(Invoke<string?>("ExtractYouTubeVideoId", ["https://example.org/abc123"]));
     }
@@ -556,6 +586,436 @@ public class SoundRequestCommandsServiceTests : IDisposable
 
         Assert.Contains("меньше секунды", formatted);
     }
+
+    [Fact]
+    public async Task VideoLinkIsResolvedThroughApiAndCached()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var video = Video("dQw4w9WgXcQ", "Начало");
+        _youTubeApi
+            .Setup(api =>
+                api.GetVideoAsync("https://youtu.be/dQw4w9WgXcQ", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(video);
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    video.Id,
+                    It.IsAny<string>(),
+                    true,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new YouTubeCacheInfo(
+                    video.Id,
+                    "ready",
+                    $"/api/MediaStorage/cache/{video.Id}/audio.m4a",
+                    "audio",
+                    video.Title,
+                    180,
+                    video.ThumbnailUrl,
+                    "ready",
+                    "none",
+                    null
+                )
+            );
+
+        var answer = await _commands.AddTrackAsync(
+            "https://youtu.be/dQw4w9WgXcQ",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Начало", answer);
+        var added = (await _queue.GetQueueAsync()).Single(item => item.Track!.VideoId == video.Id);
+        Assert.Equal("Начало", added.Track!.TrackName);
+        Assert.Equal(["Miku"], added.Track.Authors!);
+        Assert.Equal(new Uri("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), added.Track.Url);
+        Assert.Equal($"/api/MediaStorage/cache/{video.Id}/audio.m4a", added.Track.MediaUrl);
+        Assert.Equal("audio", added.Track.MediaKind);
+        Assert.Equal("ready", added.Track.CacheStatus);
+        _mediaStorage.Verify(
+            storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    video.Id,
+                    It.IsAny<string>(),
+                    true,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task TextQueryIsResolvedThroughApiAndCached()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var first = Video("dQw4w9WgXcQ", "Первое совпадение");
+        var second = Video("9bZkp7q19f0", "Второе совпадение");
+        _youTubeApi
+            .Setup(api => api.SearchVideosAsync("miku", 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([first, second]);
+
+        var answer = await _commands.AddTrackAsync(
+            "miku",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains(first.Title, answer);
+        var added = (await _queue.GetQueueAsync()).Single(item => item.Track!.VideoId == first.Id);
+        Assert.Equal(first.Title, added.Track!.TrackName);
+    }
+
+    [Fact]
+    public async Task CacheFailureKeepsTrackQueuedWithFailedStatus()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var video = Video("dQw4w9WgXcQ", "Начало");
+        _youTubeApi
+            .Setup(api =>
+                api.GetVideoAsync("https://youtu.be/dQw4w9WgXcQ", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(video);
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(
+                new global::Grpc.Core.RpcException(
+                    new global::Grpc.Core.Status(
+                        global::Grpc.Core.StatusCode.Unavailable,
+                        "yt-dlp down"
+                    )
+                )
+            );
+
+        var answer = await _commands.AddTrackAsync(
+            "https://youtu.be/dQw4w9WgXcQ",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+        var added = (await _queue.GetQueueAsync()).Single(item => item.Track!.VideoId == video.Id);
+        Assert.Equal("failed", added.Track!.CacheStatus);
+        Assert.Null(added.Track.MediaUrl);
+    }
+
+    [Fact]
+    public async Task BareVideoIdIsResolvedWithoutTextSearch()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var video = Video("dQw4w9WgXcQ", "Прямой идентификатор");
+        _youTubeApi
+            .Setup(api => api.GetVideoAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(video);
+
+        var answer = await _commands.AddTrackAsync(
+            "dQw4w9WgXcQ",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Прямой идентификатор", answer);
+        _youTubeApi.Verify(
+            api =>
+                api.SearchVideosAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    /// <summary>
+    /// Повторный заказ после вытеснения: ответ <c>queued</c> без URL обязан
+    /// очистить старую ссылку, иначе клиент проигрывает её и получает 404.
+    /// </summary>
+    [Fact]
+    public async Task QueuedCacheClearsStaleMediaUrlAfterInsert()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await using (var database = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            database.Tracks.Add(
+                new BaseTrackInfo
+                {
+                    Id = Guid.NewGuid(),
+                    TrackName = "Старый трек",
+                    Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                    VideoId = videoId,
+                    MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                    MediaKind = "audio",
+                    CacheStatus = "ready",
+                }
+            );
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        var trackWasInsertedBeforeEnsure = false;
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (
+                    string requestedVideoId,
+                    string url,
+                    bool wantVideo,
+                    CancellationToken token
+                ) =>
+                {
+                    await using var database = await _factory.CreateDbContextAsync(token);
+                    trackWasInsertedBeforeEnsure = await database.QueueItems.AnyAsync(
+                        item => item.Track!.VideoId == videoId,
+                        token
+                    );
+
+                    return new YouTubeCacheInfo(
+                        requestedVideoId,
+                        "queued",
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        0,
+                        null,
+                        "queued",
+                        "none",
+                        null
+                    );
+                }
+            );
+
+        var answer = await _commands.AddTrackAsync(
+            $"https://youtu.be/{videoId}",
+            "viewer",
+            cancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+        Assert.True(trackWasInsertedBeforeEnsure, "кеш запрошен до вставки трека в очередь");
+
+        await using var verify = await _factory.CreateDbContextAsync(cancellationToken);
+        var stored = await verify
+            .Tracks.AsNoTracking()
+            .SingleAsync(track => track.VideoId == videoId, cancellationToken);
+
+        Assert.Null(stored.MediaUrl);
+        Assert.Equal("queued", stored.CacheStatus);
+        Assert.Equal("video", stored.MediaKind);
+    }
+
+    /// <summary>
+    /// Переиспользованный трек не должен уехать в старт со старым объектом:
+    /// Ensure возвращает ready, события готовности в этом случае нет, и без
+    /// переноса полей в queueItem.Track плеер увидел бы mediaUrl=null.
+    /// </summary>
+    [Fact]
+    public async Task ExistingTrackGetsFreshReadyMediaOnAutoplay()
+    {
+        await InitializeAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var readyUrl = $"/api/MediaStorage/cache/{videoId}/video.mp4";
+
+        await _stateManager.SetCurrentQueueItemAsync(null, notify: false);
+
+        await using (var database = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            database.Tracks.Add(
+                new BaseTrackInfo
+                {
+                    TrackName = "Старый трек",
+                    Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                    VideoId = videoId,
+                    MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                    MediaKind = "audio",
+                    CacheStatus = "ready",
+                }
+            );
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    videoId,
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new YouTubeCacheInfo(
+                    videoId,
+                    "ready",
+                    readyUrl,
+                    "video",
+                    "Старый трек",
+                    180,
+                    null,
+                    "ready",
+                    "ready",
+                    null
+                )
+            );
+
+        var answer = await _commands.AddTrackAsync(
+            $"https://youtu.be/{videoId}",
+            "viewer",
+            cancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+
+        var currentTrack = _player.GetState().CurrentQueueItem?.Track;
+        Assert.NotNull(currentTrack);
+        Assert.Equal(readyUrl, currentTrack.MediaUrl);
+        Assert.Equal("ready", currentTrack.CacheStatus);
+        Assert.Equal("video", currentTrack.MediaKind);
+    }
+
+    [Fact]
+    public async Task PlaylistTracksAreQueuedWithAudioOnlyCacheRequests()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var first = Video("dQw4w9WgXcQ", "Первый");
+        var second = Video("9bZkp7q19f0", "Второй");
+        _youTubeApi
+            .Setup(api =>
+                api.GetPlaylistVideosAsync(
+                    "https://youtube.com/playlist?list=PL1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync([first, second]);
+
+        var insertedIds = new List<string>();
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (
+                    string requestedVideoId,
+                    string url,
+                    bool wantVideo,
+                    CancellationToken token
+                ) =>
+                {
+                    await using var database = await _factory.CreateDbContextAsync(token);
+                    var isInserted = await database.QueueItems.AnyAsync(
+                        item => item.Track!.VideoId == requestedVideoId,
+                        token
+                    );
+
+                    if (isInserted)
+                    {
+                        insertedIds.Add(requestedVideoId);
+                    }
+
+                    return new YouTubeCacheInfo(
+                        requestedVideoId,
+                        "ready",
+                        $"/api/MediaStorage/cache/{requestedVideoId}/audio.m4a",
+                        "audio",
+                        string.Empty,
+                        0,
+                        null,
+                        "ready",
+                        "none",
+                        null
+                    );
+                }
+            );
+
+        var answer = await _commands.AddPlaylistAsync(
+            "https://youtube.com/playlist?list=PL1",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("2", answer);
+        _mediaStorage.Verify(
+            storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    false,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Exactly(2)
+        );
+        _mediaStorage.Verify(
+            storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    true,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+        Assert.Equal(new[] { first.Id, second.Id }, insertedIds);
+
+        await using var verify = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var stored = await verify
+            .Tracks.AsNoTracking()
+            .Where(track => track.VideoId == first.Id || track.VideoId == second.Id)
+            .OrderBy(track => track.VideoId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, stored.Count);
+        Assert.All(
+            stored,
+            track =>
+            {
+                Assert.Equal($"/api/MediaStorage/cache/{track.VideoId}/audio.m4a", track.MediaUrl);
+                Assert.Equal("ready", track.CacheStatus);
+                Assert.Equal("audio", track.MediaKind);
+            }
+        );
+    }
+
+    private static YouTubeVideoInfo Video(string id, string title) =>
+        new(
+            id,
+            $"https://www.youtube.com/watch?v={id}",
+            title,
+            "Miku",
+            TimeSpan.FromMinutes(3),
+            "https://example.test/art.jpg"
+        );
 
     private async Task<TimeSpan> InvokeAsync(
         string name,

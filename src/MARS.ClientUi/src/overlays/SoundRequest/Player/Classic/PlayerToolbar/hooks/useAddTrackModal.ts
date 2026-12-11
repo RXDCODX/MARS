@@ -1,36 +1,90 @@
 import { useCallback, useMemo } from "react";
 
+import type { YouTubeSearchResult } from "@/shared/api";
 import { SoundRequest } from "@/shared/api";
 import { defaultApiConfig } from "@/shared/api/api-config";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
+const SEARCH_LIMIT = 10;
+const SEARCH_FAILED_MESSAGE =
+  "Не удалось выполнить поиск. Проверьте подключение и попробуйте снова.";
+const ADD_FAILED_MESSAGE = "Произошла ошибка при добавлении трека";
+
+export interface AddTrackSearchOutcome {
+  results: YouTubeSearchResult[];
+  error?: string;
+}
+
 /**
- * Хук для работы с добавлением трека
- * Содержит только бизнес-логику добавления
+ * Хук для работы с добавлением трека.
+ *
+ * Поиск отдаёт результат, а не бросает исключение: модальное окно показывает
+ * ошибку рядом со списком и позволяет повторить запрос. Добавление оставляет
+ * прежний контракт — `true` только при успехе, а сообщение пользователю
+ * приходит через общий ToastModal.
  */
 export function useAddTrackModal() {
   const { showToast } = useToastModal();
   const soundRequestApi = useMemo(() => new SoundRequest(defaultApiConfig), []);
 
+  const search = useCallback(
+    async (query: string): Promise<AddTrackSearchOutcome> => {
+      const trimmed = query.trim();
+
+      if (!trimmed) {
+        return { results: [] };
+      }
+
+      try {
+        const response = await soundRequestApi.soundRequestSearchList({
+          query: trimmed,
+          limit: SEARCH_LIMIT,
+        });
+        const payload = response.data;
+
+        if (payload?.success === false) {
+          return {
+            results: [],
+            error:
+              payload.errorMessage ?? payload.message ?? SEARCH_FAILED_MESSAGE,
+          };
+        }
+
+        const results = payload?.data ?? payload?.result ?? [];
+
+        return {
+          results: Array.isArray(results) ? results : [],
+        };
+      } catch (error) {
+        console.error("Ошибка при поиске треков:", error);
+        return { results: [], error: SEARCH_FAILED_MESSAGE };
+      }
+    },
+    [soundRequestApi]
+  );
+
   const addTrack = useCallback(
-    async (query: string) => {
-      if (!query.trim()) {
+    async (queryOrVideoId: string) => {
+      const value = queryOrVideoId.trim();
+
+      if (!value) {
         return false;
       }
 
       try {
         const response = await soundRequestApi.soundRequestAddTrackCreate({
-          query: query.trim(),
+          query: value,
         });
 
         showToast(response.data);
+
         // Очередь обновится автоматически через SignalR
-        return true;
+        return response.data?.success !== false;
       } catch (error) {
         console.error("Ошибка при добавлении трека:", error);
         showToast({
           success: false,
-          message: "Произошла ошибка при добавлении трека",
+          message: ADD_FAILED_MESSAGE,
         });
         return false;
       }
@@ -39,6 +93,7 @@ export function useAddTrackModal() {
   );
 
   return {
+    search,
     addTrack,
   };
 }

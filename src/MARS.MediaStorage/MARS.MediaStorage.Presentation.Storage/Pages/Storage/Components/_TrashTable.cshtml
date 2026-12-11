@@ -39,7 +39,7 @@ else
                     <td class="file-actions-cell">
                         <div class="row-actions">
                             <form method="post" asp-page-handler="Restore" class="row-action-form">
-                                <partial name="Components/_FormState" model="Model" />
+                                @await Html.PartialAsync("Components/_FormState", Model)
                                 <input type="hidden" name="SelectedIds" value="@entry.Id" />
                                 <button class="row-action" type="submit" title="Восстановить" aria-label="Восстановить @entry.FileName">↶</button>
                             </form>

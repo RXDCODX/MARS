@@ -121,6 +121,28 @@ public class DashboardOverviewServiceTests
         Assert.False(response.MetricsAvailable);
     }
 
+    /// <summary>
+    /// Свежий снимок отдаётся без нового обхода Prometheus и RabbitMQ: страница
+    /// и REST-эндпоинт не должны платить за каждый запрос.
+    /// </summary>
+    [Fact]
+    public async Task SnapshotIsCachedUntilMaxAge()
+    {
+        var (service, handler) = CreateService();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        Assert.Null(service.Current);
+
+        var first = await service.GetSnapshotAsync(cancellationToken);
+        var requestsAfterFirst = handler.Requests.Count;
+
+        var second = await service.GetSnapshotAsync(cancellationToken);
+
+        Assert.Same(first, second);
+        Assert.Same(first, service.Current);
+        Assert.Equal(requestsAfterFirst, handler.Requests.Count);
+    }
+
     private static (DashboardOverviewService Service, StubHandler Handler) CreateService(
         HttpStatusCode rabbitMqStatusCode = HttpStatusCode.OK,
         bool prometheusAvailable = true,

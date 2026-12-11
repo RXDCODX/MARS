@@ -4,7 +4,9 @@ using MARS.Platform.Infrastructure.Events.Extensions;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
+using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.SoundRequest.Api.Hubs;
 using MARS.SoundRequest.Application.Configuration;
@@ -31,6 +33,7 @@ public class Program
         builder.AddMarsDefaults("MARS.SoundRequest", "MediaDb");
         builder.AddMarsGrpcHosting();
         builder.Services.AddMarsGrpcClient();
+        builder.AddMarsWolverine("MARS.SoundRequest", typeof(Program).Assembly);
 
         // Второй Swagger-документ с описанием SignalR-хабов: генератор клиента
         // берёт из него обёртки hubs/* (soundrequest).
@@ -71,7 +74,7 @@ public class Program
         // HttpClient-ы. Аудит: SpotifyAuthService создавал new HttpClient() на каждый
         // вызов. Именованный клиент переиспользует сокеты.
         builder.Services.AddHttpClient("spotify-auth");
-        builder.Services.AddHttpClient("youtube-oembed");
+        builder.Services.AddYtDlpYouTube();
 
         // Services
         builder.Services.AddSingleton<StateManager>();
@@ -93,7 +96,7 @@ public class Program
             client.Timeout = TimeSpan.FromSeconds(20);
         });
         builder.Services.AddSingleton<SpotifyPlaybackService>();
-        builder.Services.AddSingleton<YouTubeResolver>();
+        builder.Services.AddSingleton<YouTubeCatalogService>();
         builder.Services.AddSingleton<SpotifyResolver>();
         builder.Services.AddSingleton<SoundCloudResolver>();
         builder.Services.AddSingleton<MainPlayer>();

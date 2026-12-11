@@ -167,6 +167,42 @@ public sealed class CachedMediaGitStatusServiceTests
         Assert.Equal(2, inner.StatusCalls);
     }
 
+    /// <summary>
+    /// Старт хоста прогревает снимок в фоне и не ждёт обхода: страница,
+    /// открытая сразу после запуска, уже получает актуальные данные.
+    /// </summary>
+    [Fact]
+    public async Task StartAsyncWarmsSnapshotInBackground()
+    {
+        var inner = new ControllableGitService();
+        using var cache = CreateCache(inner);
+
+        await cache.StartAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, inner.StatusCalls);
+        Assert.True(cache.IsRefreshing);
+
+        inner.Complete(new GitStatusResult(true, ["warm.txt"], "master", null));
+        await WaitForAsync(() => cache.GetStatus().PendingPaths.Contains("warm.txt"));
+
+        Assert.False(cache.IsRefreshing);
+        Assert.Contains("warm.txt", cache.GetStatus().PendingPaths, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Проверка и инициализация репозитория декоратором не кэшируются: это
+    /// редкие операции, и их результат должен быть свежим.
+    /// </summary>
+    [Fact]
+    public async Task RepositoryLifecycleCallsAreForwardedToInnerService()
+    {
+        using var cache = CreateCache(new ControllableGitService());
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        Assert.True((await cache.ValidateRepositoryAsync(cancellationToken)).Success);
+        Assert.True((await cache.EnsureInitializedAsync(cancellationToken)).Success);
+    }
+
     private static CachedMediaGitStatusService CreateCache(
         IMediaGitService inner,
         TimeProvider? timeProvider = null

@@ -21,4 +21,13 @@ public class TrackInfoHubDto
     public string? ArtworkUrl { get; set; }
 
     public string? VideoId { get; set; }
+
+    /// <summary>Относительный путь к RAM-кешу MediaStorage.</summary>
+    public string? MediaUrl { get; set; }
+
+    /// <summary>Вид медиа в кеше: <c>audio</c> или <c>video</c>.</summary>
+    public string? MediaKind { get; set; }
+
+    /// <summary>Статус кеша: <c>none|queued|downloading|ready|failed|evicted</c>.</summary>
+    public string CacheStatus { get; set; } = "none";
 }

@@ -6,6 +6,7 @@ using MARS.MediaStorage.Application.Alerts;
 using MARS.MediaStorage.Application.Downloads;
 using MARS.MediaStorage.Application.MemoryStorage;
 using MARS.MediaStorage.Application.RandomMemes;
+using MARS.MediaStorage.Application.YouTubeCache;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.Shared.Contracts.MediaStorage;
 using Microsoft.Extensions.Logging;
@@ -18,7 +19,8 @@ namespace MARS.MediaStorage.Api.Rest.Grpc;
 public sealed class MediaStorageGrpcService(
     IAlertService alerts,
     IRandomMemePlaybackService playbackService,
-    IMediaDownloadJobService downloadJobs
+    IMediaDownloadJobService downloadJobs,
+    IYouTubeMediaCache youTubeCache
 ) : MediaStorageService.MediaStorageServiceBase
 {
     public override async Task<ProtoMedia.MediaInfo> GetMediaInfo(
@@ -184,6 +186,77 @@ public sealed class MediaStorageGrpcService(
 
         return ToDownloadJobResponse(job);
     }
+
+    public override async Task<ProtoMedia.YouTubeCacheResponse> EnsureYouTubeCache(
+        ProtoMedia.EnsureYouTubeCacheRequest request,
+        ServerCallContext context
+    )
+    {
+        if (!IsValidVideoId(request.VideoId))
+        {
+            throw new RpcException(
+                new Status(StatusCode.InvalidArgument, "Некорректный идентификатор видео")
+            );
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Url))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "URL видео не указан"));
+        }
+
+        var info = await youTubeCache.EnsureAsync(
+            request.VideoId,
+            request.Url,
+            request.WantVideo,
+            context.CancellationToken
+        );
+
+        return ToYouTubeCacheResponse(info);
+    }
+
+    public override async Task<ProtoMedia.YouTubeCacheResponse> GetYouTubeCacheStatus(
+        ProtoMedia.YouTubeCacheStatusRequest request,
+        ServerCallContext context
+    )
+    {
+        if (!IsValidVideoId(request.VideoId))
+        {
+            throw new RpcException(
+                new Status(StatusCode.InvalidArgument, "Некорректный идентификатор видео")
+            );
+        }
+
+        var info = await youTubeCache.GetStatusAsync(request.VideoId, context.CancellationToken);
+
+        if (info is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Кеш видео не найден"));
+        }
+
+        return ToYouTubeCacheResponse(info);
+    }
+
+    private static bool IsValidVideoId(string videoId) =>
+        !string.IsNullOrWhiteSpace(videoId)
+        && videoId.Length <= 64
+        && videoId.All(character =>
+            char.IsAsciiLetterOrDigit(character) || character is '_' or '-'
+        );
+
+    private static ProtoMedia.YouTubeCacheResponse ToYouTubeCacheResponse(YouTubeCacheInfo info) =>
+        new()
+        {
+            VideoId = info.VideoId,
+            Status = info.Status,
+            MediaUrl = info.MediaUrl,
+            MediaKind = info.MediaKind,
+            Title = info.Title,
+            DurationSeconds = info.DurationSeconds,
+            ArtworkUrl = info.ArtworkUrl ?? string.Empty,
+            AudioStatus = info.AudioStatus,
+            VideoStatus = info.VideoStatus,
+            FailureReason = info.FailureReason ?? string.Empty,
+        };
 
     private static ProtoMedia.DownloadJobResponse ToDownloadJobResponse(MediaDownloadJob job) =>
         new()

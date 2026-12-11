@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
@@ -72,17 +71,7 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
             {
                 Directory.CreateDirectory(outputDirectory);
 
-                result = await TryDownloadWithYoutubeReExplodeAsync(
-                    track,
-                    videoId,
-                    outputDirectory,
-                    ct
-                );
-
-                if (string.IsNullOrWhiteSpace(result))
-                {
-                    result = await TryDownloadWithYtDlpAsync(track, videoId, outputDirectory, ct);
-                }
+                result = await TryDownloadAudioAsync(track, videoId, outputDirectory, ct);
 
                 if (string.IsNullOrWhiteSpace(result))
                 {
@@ -117,7 +106,9 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
             }
             else if (track.Url is not null)
             {
-                result = TryExtractVideoId(track.Url.ToString());
+                result = YouTubeVideoId.TryExtract(track.Url.ToString(), out var videoId)
+                    ? videoId
+                    : null;
             }
         }
 
@@ -145,7 +136,7 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
             {
                 logger.LogWarning(
                     ex,
-                    "[YouTubeResolver] Не удалось обновить video id через Videos.GetAsync для URL={Url}",
+                    "[YouTubeResolver] Не удалось обновить video id через API для URL={Url}",
                     track.Url
                 );
             }
@@ -154,7 +145,7 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
         return result;
     }
 
-    private async Task<string?> TryDownloadWithYoutubeReExplodeAsync(
+    private async Task<string?> TryDownloadAudioAsync(
         BaseTrackInfo track,
         string videoId,
         string outputDirectory,
@@ -163,125 +154,35 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
     {
         string? result = null;
 
-        for (var attempt = 1; attempt <= 2 && string.IsNullOrWhiteSpace(result); attempt++)
+        try
         {
-            try
+            var streams = await api.GetAudioStreamsAsync(videoId, ct);
+            var streamInfo = SelectBestStream(streams);
+
+            if (streamInfo is not null)
             {
-                var streams = await api.GetAudioStreamsAsync(videoId, ct);
-                var streamInfo = SelectBestStream(streams);
-
-                if (streamInfo is not null)
-                {
-                    var fileName = string.Concat(
-                        BuildSafeFileName(track.Title, videoId),
-                        ".",
-                        GetStreamExtension(streamInfo)
-                    );
-                    var filePath = Path.Combine(outputDirectory, fileName);
-
-                    await api.DownloadAsync(videoId, streamInfo, filePath, ct);
-
-                    if (File.Exists(filePath))
-                    {
-                        result = filePath;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(
-                    ex,
-                    "[YouTubeResolver] Попытка {Attempt} скачать через YoutubeReExplode завершилась ошибкой для videoId={VideoId}",
-                    attempt,
-                    videoId
+                var fileName = string.Concat(
+                    BuildSafeFileName(track.Title, videoId),
+                    ".",
+                    GetStreamExtension(streamInfo)
                 );
+                var filePath = Path.Combine(outputDirectory, fileName);
+
+                await api.DownloadAsync(videoId, streamInfo, filePath, ct);
+
+                if (File.Exists(filePath))
+                {
+                    result = filePath;
+                }
             }
         }
-
-        return result;
-    }
-
-    private async Task<string?> TryDownloadWithYtDlpAsync(
-        BaseTrackInfo track,
-        string videoId,
-        string outputDirectory,
-        CancellationToken ct
-    )
-    {
-        string? result = null;
-        var videoUrl = BuildVideoUrl(track, videoId);
-
-        if (!string.IsNullOrWhiteSpace(videoUrl))
+        catch (Exception ex)
         {
-            var safeBaseName = BuildSafeFileName(track.Title, videoId);
-            var outputTemplate = Path.Combine(
-                outputDirectory,
-                string.Concat(safeBaseName, ".%(ext)s")
+            logger.LogWarning(
+                ex,
+                "[YouTubeResolver] Не удалось скачать аудио для videoId={VideoId}",
+                videoId
             );
-            var existingFiles = Directory
-                .GetFiles(outputDirectory, string.Concat(safeBaseName, ".*"))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            try
-            {
-                using var process = new Process();
-
-                process.StartInfo = new ProcessStartInfo
-                {
-                    FileName = "yt-dlp",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardError = true,
-                    RedirectStandardOutput = true,
-                };
-
-                process.StartInfo.ArgumentList.Add("--no-playlist");
-                process.StartInfo.ArgumentList.Add("-f");
-                process.StartInfo.ArgumentList.Add("bestaudio/best");
-                process.StartInfo.ArgumentList.Add("-o");
-                process.StartInfo.ArgumentList.Add(outputTemplate);
-                process.StartInfo.ArgumentList.Add(videoUrl);
-
-                if (process.Start())
-                {
-                    var standardErrorTask = process.StandardError.ReadToEndAsync(ct);
-                    var standardOutputTask = process.StandardOutput.ReadToEndAsync(ct);
-
-                    await process.WaitForExitAsync(ct);
-
-                    var standardError = await standardErrorTask;
-                    await standardOutputTask;
-
-                    if (process.ExitCode == 0)
-                    {
-                        result = FindDownloadedFile(outputDirectory, safeBaseName, existingFiles);
-                    }
-                    else
-                    {
-                        logger.LogWarning(
-                            "[YouTubeResolver] yt-dlp завершился с кодом {ExitCode} для videoId={VideoId}. stderr: {StandardError}",
-                            process.ExitCode,
-                            videoId,
-                            standardError
-                        );
-                    }
-                }
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-                logger.LogWarning(
-                    "[YouTubeResolver] yt-dlp не найден в PATH. videoId={VideoId}",
-                    videoId
-                );
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(
-                    ex,
-                    "[YouTubeResolver] Ошибка fallback-загрузки через yt-dlp для videoId={VideoId}",
-                    videoId
-                );
-            }
         }
 
         return result;
@@ -302,53 +203,6 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
             .Where(stream => !stream.IsAudioOnly)
             .OrderByDescending(stream => stream.BitsPerSecond)
             .FirstOrDefault();
-
-        return result;
-    }
-
-    private static string BuildVideoUrl(BaseTrackInfo track, string videoId)
-    {
-        var result = !string.IsNullOrWhiteSpace(track?.Url?.ToString())
-            ? track.Url.ToString()
-            : string.Concat("https://www.youtube.com/watch?v=", videoId);
-
-        return result;
-    }
-
-    private static string? FindDownloadedFile(
-        string outputDirectory,
-        string safeBaseName,
-        HashSet<string> existingFiles
-    )
-    {
-        string? result = null;
-
-        var candidates = Directory
-            .GetFiles(outputDirectory, string.Concat(safeBaseName, ".*"))
-            .Where(path =>
-                !path.EndsWith(".part", StringComparison.OrdinalIgnoreCase)
-                && !path.EndsWith(".ytdl", StringComparison.OrdinalIgnoreCase)
-            )
-            .Where(path => !existingFiles.Contains(path))
-            .OrderByDescending(path => File.GetLastWriteTimeUtc(path))
-            .ToArray();
-
-        if (candidates.Length == 0)
-        {
-            candidates = Directory
-                .GetFiles(outputDirectory, string.Concat(safeBaseName, ".*"))
-                .Where(path =>
-                    !path.EndsWith(".part", StringComparison.OrdinalIgnoreCase)
-                    && !path.EndsWith(".ytdl", StringComparison.OrdinalIgnoreCase)
-                )
-                .OrderByDescending(File.GetLastWriteTimeUtc)
-                .ToArray();
-        }
-
-        if (candidates.Length > 0)
-        {
-            result = candidates[0];
-        }
 
         return result;
     }
@@ -394,14 +248,9 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
     /// <summary>
     /// Символы, недопустимые в имени файла, объединённые для всех ОС.
     /// <see cref="Path.GetInvalidFileNameChars"/> на Linux знает только про NUL и
-    /// «/» и пропустил бы «?», «:» и кавычку, а такой файл не открывается на
+    /// «/» и пропустил бы «?», «:» и кавычку, а файл с ними не открывается на
     /// Windows. Поэтому запрещённое берётся не с текущей ОС, а из константы.
     /// </summary>
-    private static readonly Regex VideoIdRegex = new(
-        @"(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/))([^?&/]+)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant
-    );
-
     private static readonly char[] ForbiddenFileNameChars =
     [
         .. Path.GetInvalidFileNameChars().Concat("\\\"<>|:?*"),
@@ -425,23 +274,6 @@ public class YouTubeResolver(IYouTubeApi api, ILogger<YouTubeResolver> logger) :
             if (!string.IsNullOrWhiteSpace(normalizedTitle))
             {
                 result = normalizedTitle;
-            }
-        }
-
-        return result;
-    }
-
-    private static string? TryExtractVideoId(string url)
-    {
-        string? result = null;
-
-        if (!string.IsNullOrWhiteSpace(url))
-        {
-            var match = VideoIdRegex.Match(url);
-
-            if (match.Success)
-            {
-                result = match.Groups[1].Value;
             }
         }
 

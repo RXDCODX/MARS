@@ -5,8 +5,8 @@
 }
 
 <main class="storage-app">
-    <partial name="Components/_PageHeader" model="Model" />
-    <partial name="Components/_SearchToolbar" model="Model" />
+    @await Html.PartialAsync("Components/_PageHeader", Model)
+    @await Html.PartialAsync("Components/_SearchToolbar", Model)
 
     @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
     {
@@ -16,11 +16,11 @@
     }
 
     <section class="browser-layout">
-        <partial name="Components/_DirectoryTree" model="Model" />
-        <partial name="Components/_FilePanel" model="Model" />
-        <partial name="Components/_PreviewPane" model="Model" />
+        @await Html.PartialAsync("Components/_DirectoryTree", Model)
+        @await Html.PartialAsync("Components/_FilePanel", Model)
+        @await Html.PartialAsync("Components/_PreviewPane", Model)
     </section>
 
-    <partial name="Components/_Footer" model="Model" />
-    <partial name="Components/_Dialogs" model="Model" />
+    @await Html.PartialAsync("Components/_Footer", Model)
+    @await Html.PartialAsync("Components/_Dialogs", Model)
 </main>

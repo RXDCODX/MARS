@@ -1,0 +1,280 @@
+using MARS.YouTube.Application;
+using MARS.YouTube.Application.Models;
+using MARS.YouTube.Application.Ports;
+using MARS.YouTube.Application.Services;
+using MARS.YouTube.Infrastructure.YtDlp.Configuration;
+using MARS.YouTube.Infrastructure.YtDlp.Processes;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace MARS.YouTube.Infrastructure.YtDlp;
+
+/// <summary>
+/// Запускает yt-dlp, ограничивает параллелизм и превращает ответы процесса в
+/// прикладные модели.
+/// </summary>
+public sealed class YtDlpRunner : IYtDlpRunner
+{
+    private static readonly string[] UnavailableMarkers =
+    [
+        "Video unavailable",
+        "This video is unavailable",
+        "Private video",
+        "This video is private",
+        "Video has been removed",
+        "This video has been removed",
+        "account associated with this video has been terminated",
+        "Incomplete YouTube ID",
+        "does not exist",
+        "HTTP Error 404",
+    ];
+
+    private readonly IYtDlpBinaryManager _binaryManager;
+    private readonly IYtDlpProcessExecutor _processExecutor;
+    private readonly YouTubeOptions _options;
+    private readonly ILogger<YtDlpRunner> _logger;
+    private readonly SemaphoreSlim _concurrency;
+
+    public YtDlpRunner(
+        IYtDlpBinaryManager binaryManager,
+        IYtDlpProcessExecutor processExecutor,
+        IOptions<YouTubeOptions> options,
+        ILogger<YtDlpRunner> logger
+    )
+    {
+        _binaryManager = binaryManager;
+        _processExecutor = processExecutor;
+        _options = options.Value;
+        _logger = logger;
+        _concurrency = new SemaphoreSlim(_options.EffectiveMaxConcurrentDownloads);
+    }
+
+    public async Task<YtDlpVideoInfo> FetchVideoAsync(
+        string videoId,
+        CancellationToken cancellationToken
+    )
+    {
+        var json = await RunJsonAsync(
+            YtDlpArguments.BuildMetadata(YouTubeUrls.Watch(videoId), _options),
+            cancellationToken
+        );
+
+        return YtDlpJsonParser.ParseVideo(json);
+    }
+
+    public async Task<IReadOnlyList<YtDlpSearchItem>> SearchAsync(
+        string query,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var json = await RunJsonAsync(
+            YtDlpArguments.BuildSearch(query, limit, _options),
+            cancellationToken
+        );
+
+        return YtDlpJsonParser.ParseEntries(json, limit);
+    }
+
+    public async Task<IReadOnlyList<YtDlpPlaylistItem>> SearchPlaylistsAsync(
+        string query,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var json = await RunJsonAsync(
+            YtDlpArguments.BuildPlaylistSearch(YouTubeUrls.PlaylistSearch(query), limit, _options),
+            cancellationToken
+        );
+
+        return YtDlpJsonParser.ParsePlaylists(json, limit);
+    }
+
+    public async Task<IReadOnlyList<YtDlpSearchItem>> GetPlaylistVideosAsync(
+        string playlistUrl,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var json = await RunJsonAsync(
+            YtDlpArguments.BuildPlaylistVideos(playlistUrl, _options),
+            cancellationToken
+        );
+
+        return YtDlpJsonParser.ParseEntries(json, limit);
+    }
+
+    public async Task<YtDlpDownloadResult> DownloadAsync(
+        YtDlpDownloadRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var directory = Path.Combine(_options.WorkDirectory, $"download-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+
+        var outputTemplate = Path.Combine(directory, "%(id)s.%(ext)s");
+        var titleFilePath = Path.Combine(directory, ".youtube-title.txt");
+        var formatIdFilePath = Path.Combine(directory, ".youtube-format.txt");
+
+        try
+        {
+            var arguments = YtDlpArguments.BuildDownload(
+                request,
+                _options,
+                outputTemplate,
+                titleFilePath,
+                formatIdFilePath
+            );
+
+            await ExecuteAsync(arguments, _options.DownloadTimeout, cancellationToken);
+
+            var filePath = FindDownloadedFile(directory, titleFilePath, formatIdFilePath);
+
+            return new YtDlpDownloadResult(
+                filePath,
+                directory,
+                ReadPrintedValue(titleFilePath) ?? request.VideoId,
+                ReadPrintedValue(formatIdFilePath)
+                    ?? request.FormatId
+                    ?? YtDlpArguments.BuildSelector(request)
+            );
+        }
+        catch
+        {
+            TryDeleteDirectory(directory);
+            throw;
+        }
+    }
+
+    private async Task<string> RunJsonAsync(
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await ExecuteAsync(arguments, _options.MetadataTimeout, cancellationToken);
+
+        return result.StandardOutput;
+    }
+
+    private async Task<YtDlpProcessResult> ExecuteAsync(
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout,
+        CancellationToken cancellationToken
+    )
+    {
+        var executable = await _binaryManager.GetExecutablePathAsync(cancellationToken);
+
+        await _concurrency.WaitAsync(cancellationToken);
+
+        YtDlpProcessResult result;
+
+        try
+        {
+            result = await _processExecutor.ExecuteAsync(
+                executable,
+                arguments,
+                timeout,
+                cancellationToken
+            );
+        }
+        finally
+        {
+            _concurrency.Release();
+        }
+
+        if (result.TimedOut)
+        {
+            _logger.LogWarning("yt-dlp did not finish within {Timeout}.", timeout);
+
+            throw YtDlpException.Timeout(
+                $"yt-dlp did not finish within {timeout.TotalSeconds:0} seconds."
+            );
+        }
+
+        if (result.ExitCode != 0)
+        {
+            throw ToFailure(result.StandardError);
+        }
+
+        return result;
+    }
+
+    private YtDlpException ToFailure(string standardError)
+    {
+        if (
+            UnavailableMarkers.Any(marker =>
+                standardError.Contains(marker, StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            return YtDlpException.NotFound("The YouTube video is not available.");
+        }
+
+        return YtDlpException.ProcessFailed(YtDlpErrorSanitizer.Sanitize(standardError, _options));
+    }
+
+    private static string FindDownloadedFile(
+        string directory,
+        string titleFilePath,
+        string formatIdFilePath
+    )
+    {
+        var file = Directory
+            .EnumerateFiles(directory)
+            .Where(path =>
+                !string.Equals(path, titleFilePath, StringComparison.Ordinal)
+                && !string.Equals(path, formatIdFilePath, StringComparison.Ordinal)
+                && !path.EndsWith(".part", StringComparison.OrdinalIgnoreCase)
+                && !path.EndsWith(".ytdl", StringComparison.OrdinalIgnoreCase)
+                && !path.EndsWith(".temp", StringComparison.OrdinalIgnoreCase)
+            )
+            .Where(path => new FileInfo(path).Length > 0)
+            .OrderByDescending(path => new FileInfo(path).Length)
+            .FirstOrDefault();
+
+        if (file is null)
+        {
+            throw YtDlpException.InvalidResponse("yt-dlp finished without producing a media file.");
+        }
+
+        return file;
+    }
+
+    private static string? ReadPrintedValue(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            var value = File.ReadAllText(path).Trim();
+
+            return string.IsNullOrWhiteSpace(value) ? null : value;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Каталог уже удалён или занят: временный мусор уберёт следующая попытка.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // То же: не превращаем ошибку уборки в ошибку запроса.
+        }
+    }
+}

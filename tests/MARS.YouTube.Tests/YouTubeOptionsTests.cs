@@ -1,0 +1,61 @@
+using MARS.YouTube.Infrastructure.YtDlp.Configuration;
+
+namespace MARS.YouTube.Tests;
+
+public class YouTubeOptionsTests
+{
+    [Fact]
+    public void DefaultsMatchContainerLayout()
+    {
+        var options = new YouTubeOptions();
+
+        Assert.Equal("/app/yt-dlp", options.BinaryDirectory);
+        Assert.Equal("/tmp/mars-ytdlp", options.WorkDirectory);
+        Assert.Equal("stable", options.UpdateChannel);
+        Assert.Equal(6, options.UpdateIntervalHours);
+        Assert.Equal(2, options.MaxConcurrentDownloads);
+        Assert.Equal(60, options.MetadataTimeoutSeconds);
+        Assert.Equal(15, options.DownloadTimeoutMinutes);
+        Assert.Equal(Path.Combine("/app/yt-dlp", "versions"), options.VersionsDirectory);
+        Assert.Equal(Path.Combine("/app/yt-dlp", "plugins"), options.PluginsDirectory);
+        Assert.Equal(Path.Combine("/app/yt-dlp", "current"), options.CurrentBinaryPath);
+        Assert.Equal(TimeSpan.FromSeconds(60), options.MetadataTimeout);
+        Assert.Equal(TimeSpan.FromMinutes(15), options.DownloadTimeout);
+        Assert.Equal(TimeSpan.FromHours(6), options.UpdateInterval);
+        Assert.False(options.HasProxy);
+        Assert.False(options.HasCookies);
+        Assert.False(options.HasPoTokenProvider);
+    }
+
+    [Fact]
+    public void EmptyOrNegativeNumbersFallBackToUsableValues()
+    {
+        var options = new YouTubeOptions
+        {
+            MetadataTimeoutSeconds = 0,
+            DownloadTimeoutMinutes = -1,
+            UpdateIntervalHours = 0,
+            MaxConcurrentDownloads = 0,
+        };
+
+        Assert.Equal(TimeSpan.FromSeconds(1), options.MetadataTimeout);
+        Assert.Equal(TimeSpan.FromMinutes(1), options.DownloadTimeout);
+        Assert.Equal(TimeSpan.FromHours(1), options.UpdateInterval);
+        Assert.Equal(1, options.EffectiveMaxConcurrentDownloads);
+    }
+
+    [Fact]
+    public void ConnectionFlagsFollowConfiguredValues()
+    {
+        var options = new YouTubeOptions
+        {
+            ProxyUrl = " http://proxy ",
+            CookiesFile = " /cookies.txt ",
+            PoTokenProviderUrl = " http://pot ",
+        };
+
+        Assert.True(options.HasProxy);
+        Assert.True(options.HasCookies);
+        Assert.True(options.HasPoTokenProvider);
+    }
+}

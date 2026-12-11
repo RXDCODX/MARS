@@ -16,7 +16,6 @@
     <PackageReference Include="TwitchLib.EventSub.Websockets" />
     <PackageReference Include="FuzzySharp" />
     <PackageReference Include="Telegram.Bot" />
-    <PackageReference Include="YoutubeExplode" />
     <PackageReference Include="SevenTV-lib" />
   </ItemGroup>
 

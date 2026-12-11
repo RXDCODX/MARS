@@ -13,7 +13,7 @@
         @if (Model.PreviewFile is not null)
         {
             <h3 class="preview-file-name">@Model.PreviewFile.Name</h3>
-            <partial name="Components/_PreviewContent" model="Model" />
+            @await Html.PartialAsync("Components/_PreviewContent", Model)
 
             <div class="preview-details">
                 <dl>
@@ -33,7 +33,7 @@
             <div class="preview-actions">
                 <a class="button button-primary" href="@Model.DownloadUrl">Скачать</a>
                 <form method="post" asp-page-handler="DeletePath" class="inline-form">
-                    <partial name="Components/_FormState" model="Model" />
+                    @await Html.PartialAsync("Components/_FormState", Model)
                     <input type="hidden" name="DeletePath" value="@Model.PreviewFile.RelativePath" />
                     <button class="button button-danger" type="submit">Удалить в корзину</button>
                 </form>

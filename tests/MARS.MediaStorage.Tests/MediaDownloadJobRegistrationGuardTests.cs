@@ -17,7 +17,7 @@ public class MediaDownloadJobRegistrationGuardTests
             RepositoryFile.Find("src/MARS.MediaStorage/MARS.MediaStorage.Host/Program.cs")
         );
 
-        Assert.Contains("AddSingleton<IYouTubeApi, YoutubeExplodeApi>()", source);
+        Assert.Contains("AddYtDlpYouTube()", source);
         Assert.Contains("AddSingleton<ISoundCloudApi, SoundCloudApi>()", source);
     }
 }

@@ -1,3 +1,5 @@
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
@@ -7,14 +9,15 @@ using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
 using MARS.SoundRequest.Infrastructure.Services.Spotify;
-using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Infrastructure.Services;
 
 public class SoundRequestCommandsService(
-    YouTubeResolver ytResolver,
+    IYouTubeApi youTubeApi,
+    IMarsGrpcClient grpcClient,
     SpotifyResolver spotifyResolver,
     SoundCloudResolver soundCloudResolver,
     SoundRequestUserQueue queue,
@@ -22,7 +25,8 @@ public class SoundRequestCommandsService(
     MainPlayer mainPlayer,
     StateManager stateManager,
     SoundRequestNotifier notifier,
-    IOptions<SoundRequestConfiguration> soundRequestOptions
+    IOptions<SoundRequestConfiguration> soundRequestOptions,
+    ILogger<SoundRequestCommandsService> logger
 )
 {
     public async Task<string> AddTrackAsync(
@@ -103,20 +107,35 @@ public class SoundRequestCommandsService(
                 }
                 else if (isYouTubeAllowed)
                 {
-                    info = await ytResolver.ResolveVideoAsync(normalizedQuery, cancellationToken);
+                    info = await ResolveYouTubeVideoAsync(normalizedQuery, cancellationToken);
                 }
             }
         }
         else
         {
-            // Поисковый запрос
-            if (isSpotifyAllowed)
+            // Поисковый запрос. Провайдер выбирает источник по умолчанию: при
+            // YouTube-режиме текст не должен уходить в Spotify только потому,
+            // что тот тоже включён в списке платформ.
+            if (isYouTubeAllowed && YouTubeVideoId.TryExtract(query, out _))
+            {
+                // Голый 11-символьный id — уже точный выбор. Текстовый поиск
+                // здесь лишний и мог вернуть другое видео.
+                info = await ResolveYouTubeVideoAsync(query, cancellationToken);
+            }
+            else if (
+                soundRequestOptions.Value.Provider == SoundRequestProvider.Spotify
+                && isSpotifyAllowed
+            )
             {
                 info = await spotifyResolver.ResolveQueryAsync(query, cancellationToken);
             }
             else if (isYouTubeAllowed)
             {
-                info = await ytResolver.ResolveQueryAsync(query, cancellationToken);
+                info = await SearchYouTubeAsync(query, cancellationToken);
+            }
+            else if (isSpotifyAllowed)
+            {
+                info = await spotifyResolver.ResolveQueryAsync(query, cancellationToken);
             }
         }
 
@@ -131,6 +150,18 @@ public class SoundRequestCommandsService(
                 return result;
             }
 
+            // Кеш ставится после вставки трека: иначе событие готовности может
+            // прийти раньше, чем трек появится в очереди, и потеряется. Пока
+            // прогрева ещё не было, старая ссылка снята — мёртвый URL после
+            // вытеснения не должен мелькнуть в оверлее.
+            var isYouTubeTrack = TryGetYouTubeVideoId(info, out _);
+
+            if (isYouTubeTrack)
+            {
+                info.MediaUrl = null;
+                info.CacheStatus = "queued";
+            }
+
             var currentState = await stateManager.GetStateAsync();
             var wasPlayerStopped = currentState.State == PlaybackState.Stopped;
             var wasPlayerWaiting = currentState.State == PlaybackState.WaitingForTrack;
@@ -141,6 +172,14 @@ public class SoundRequestCommandsService(
 
             if (queueItem != null)
             {
+                await EnsureYouTubeCacheAsync(info, wantVideo: true, cancellationToken);
+                ApplyTrackMedia(queueItem.Track, info);
+
+                if (isYouTubeTrack)
+                {
+                    await PersistTrackMediaAsync(queueItem.TrackId, info, cancellationToken);
+                }
+
                 if ((wasPlayerStopped || wasPlayerWaiting) && queueCountBefore == 0)
                 {
                     await mainPlayer.PlayAsync(queueItem, cancellationToken);
@@ -284,7 +323,7 @@ public class SoundRequestCommandsService(
         }
         else
         {
-            items = await ytResolver.ResolvePlaylistAsync(playlistUrl);
+            items = await ResolveYouTubePlaylistAsync(playlistUrl, cancellationToken);
         }
 
         if (items is { Length: > 0 })
@@ -314,9 +353,32 @@ public class SoundRequestCommandsService(
                     continue;
                 }
 
+                // Как и для одиночного трека: сначала вставка, затем Ensure.
+                // Иначе мгновенное событие готовности теряется — трека в
+                // очереди ещё нет, и listener его не найдёт.
+                var isYouTubeTrack = TryGetYouTubeVideoId(info, out _);
+
+                if (isYouTubeTrack)
+                {
+                    info.MediaUrl = null;
+                    info.CacheStatus = "queued";
+                }
+
                 var queueItem = await queue.AddToQueueAsync(info, requestedByTwitchId, requestedAt);
                 firstQueueItem ??= queueItem;
                 addedTracks++;
+
+                await EnsureYouTubeCacheAsync(info, wantVideo: false, cancellationToken);
+
+                if (queueItem is not null)
+                {
+                    ApplyTrackMedia(queueItem.Track, info);
+
+                    if (isYouTubeTrack)
+                    {
+                        await PersistTrackMediaAsync(queueItem.TrackId, info, cancellationToken);
+                    }
+                }
             }
 
             if (
@@ -867,15 +929,260 @@ public class SoundRequestCommandsService(
         }
         else
         {
-            result = YouTubeResolver.ExtractVideoId(normalizedQuery);
+            result = YouTubeVideoId.TryExtract(normalizedQuery, out var videoId) ? videoId : null;
         }
 
         return result;
     }
 
-    private static string? ExtractYouTubeVideoId(string url)
+    private static string? ExtractYouTubeVideoId(string? url)
     {
-        return YouTubeResolver.ExtractVideoId(url);
+        return YouTubeVideoId.TryExtract(url, out var videoId) ? videoId : null;
+    }
+
+    private const int SearchResultLimit = 10;
+
+    private async Task<BaseTrackInfo?> ResolveYouTubeVideoAsync(
+        string url,
+        CancellationToken cancellationToken
+    )
+    {
+        BaseTrackInfo? result = null;
+
+        try
+        {
+            var video = await youTubeApi.GetVideoAsync(url, cancellationToken);
+
+            if (video is not null)
+            {
+                result = CreateTrackInfo(video);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Не удалось получить метаданные YouTube для {Url}", url);
+        }
+
+        return result;
+    }
+
+    private async Task<BaseTrackInfo?> SearchYouTubeAsync(
+        string query,
+        CancellationToken cancellationToken
+    )
+    {
+        BaseTrackInfo? result = null;
+
+        try
+        {
+            var videos = await youTubeApi.SearchVideosAsync(
+                query,
+                SearchResultLimit,
+                cancellationToken
+            );
+
+            // Текущая семантика «лучшее совпадение»: один результат — он,
+            // несколько — первый из выдачи.
+            var best = videos.FirstOrDefault();
+            result = best is null ? null : CreateTrackInfo(best);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Не удалось выполнить поиск YouTube по запросу {Query}", query);
+        }
+
+        return result;
+    }
+
+    private async Task<BaseTrackInfo[]?> ResolveYouTubePlaylistAsync(
+        string playlistUrl,
+        CancellationToken cancellationToken
+    )
+    {
+        BaseTrackInfo[]? result = null;
+
+        try
+        {
+            var videos = await youTubeApi.GetPlaylistVideosAsync(playlistUrl, cancellationToken);
+            result = [.. videos.Select(CreateTrackInfo)];
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Не удалось получить плейлист YouTube {Url}", playlistUrl);
+            result = [];
+        }
+
+        return result;
+    }
+
+    private static BaseTrackInfo CreateTrackInfo(YouTubeVideoInfo video)
+    {
+        var videoId = video.Id;
+
+        if (
+            string.IsNullOrWhiteSpace(videoId) && !YouTubeVideoId.TryExtract(video.Url, out videoId)
+        )
+        {
+            videoId = string.Empty;
+        }
+
+        var canonicalUrl =
+            !string.IsNullOrWhiteSpace(videoId)
+            && YouTubeVideoId.Normalize(videoId) is { } normalized
+                ? normalized
+                : video.Url;
+
+        return new BaseTrackInfo
+        {
+            Id = Guid.CreateVersion7(DateTime.Now),
+            VideoId = string.IsNullOrWhiteSpace(videoId) ? null : videoId,
+            TrackName = video.Title,
+            Authors = string.IsNullOrWhiteSpace(video.Author) ? [] : [video.Author],
+            Duration = video.Duration ?? TimeSpan.Zero,
+            Url = new Uri(canonicalUrl),
+            ArtworkUrl = Uri.TryCreate(video.ThumbnailUrl, UriKind.Absolute, out var artwork)
+                ? artwork
+                : null,
+            CreatedAt = DateTime.Now,
+        };
+    }
+
+    private async Task EnsureYouTubeCacheAsync(
+        BaseTrackInfo track,
+        bool wantVideo,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!TryGetYouTubeVideoId(track, out var videoId))
+        {
+            return;
+        }
+
+        var url = track.Url.ToString();
+
+        try
+        {
+            var info = await grpcClient.MediaStorage.EnsureYouTubeCacheAsync(
+                videoId,
+                url,
+                wantVideo,
+                cancellationToken
+            );
+
+            // Поля перезаписываются целиком, включая очистку: старый mediaUrl
+            // после вытеснения — мёртвая ссылка, и клиент не должен её увидеть.
+            track.MediaUrl = string.IsNullOrWhiteSpace(info.MediaUrl) ? null : info.MediaUrl;
+
+            if (!string.IsNullOrWhiteSpace(info.MediaKind))
+            {
+                track.MediaKind = info.MediaKind;
+            }
+            else if (wantVideo || info.VideoStatus is not ("none" or ""))
+            {
+                // Пока видео качается, MediaKind показывает, какой вид запрошен:
+                // иначе событие готовности аудио нельзя отличить от видеорежима.
+                track.MediaKind = "video";
+            }
+            else
+            {
+                track.MediaKind = "audio";
+            }
+
+            track.CacheStatus = string.IsNullOrWhiteSpace(info.Status) ? "failed" : info.Status;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Запрос трека остаётся успешным: очередь важнее кеша, но состояние
+            // явно помечается, чтобы клиент не ждал данные, которых не будет.
+            logger.LogError(
+                ex,
+                "Не удалось поставить YouTube-кеш для {VideoId} ({Url})",
+                videoId,
+                url
+            );
+            track.MediaUrl = null;
+            track.MediaKind = null;
+            track.CacheStatus = "failed";
+        }
+    }
+
+    private static bool TryGetYouTubeVideoId(BaseTrackInfo track, out string videoId)
+    {
+        videoId = string.Empty;
+
+        return (
+                !string.IsNullOrWhiteSpace(track.VideoId)
+                && YouTubeVideoId.TryExtract(track.VideoId, out videoId)
+            ) || YouTubeVideoId.TryExtract(track.Url?.ToString(), out videoId);
+    }
+
+    /// <summary>
+    /// Переносит поля кеша в объект трека, который уже лежит в
+    /// <c>QueueItem</c>. Ensure мутирует исходный <c>info</c>; без этого
+    /// переиспользованный из БД трек уехал бы в старт со старыми полями.
+    /// </summary>
+    private static void ApplyTrackMedia(BaseTrackInfo? target, BaseTrackInfo source)
+    {
+        if (target is null)
+        {
+            return;
+        }
+
+        target.MediaUrl = source.MediaUrl;
+        target.MediaKind = source.MediaKind;
+        target.CacheStatus = source.CacheStatus;
+        target.UpdatedAt = DateTime.Now;
+    }
+
+    /// <summary>
+    /// Переносит поля кеша в сохранённый трек после <see cref="EnsureYouTubeCacheAsync"/>.
+    /// Готовность могла прийти событием раньше сохранения: тогда более свежий
+    /// <c>ready</c> не затирается ответом <c>queued</c>.
+    /// </summary>
+    private async Task PersistTrackMediaAsync(
+        Guid trackId,
+        BaseTrackInfo source,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var entity = await db.Tracks.FirstOrDefaultAsync(
+            track => track.Id == trackId,
+            cancellationToken
+        );
+
+        if (entity is null || string.Equals(entity.CacheStatus, "ready", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        entity.MediaUrl = source.MediaUrl;
+        entity.MediaKind = source.MediaKind;
+
+        if (!string.IsNullOrWhiteSpace(source.CacheStatus))
+        {
+            entity.CacheStatus = source.CacheStatus;
+        }
+
+        entity.UpdatedAt = DateTime.Now;
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private bool IsPlatformAllowed(string platformName)

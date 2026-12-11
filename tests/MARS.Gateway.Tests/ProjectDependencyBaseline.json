@@ -180,6 +180,12 @@
     "Key": "Api-\u003EInfrastructure|MARS.Twitch.Api|MARS.Twitch.Infrastructure"
   },
   {
+    "Rule": "Api-\u003EInfrastructure",
+    "Source": "MARS.YouTube.Api.Rest",
+    "Target": "MARS.Platform.Infrastructure.Web.AspNetCore",
+    "Key": "Api-\u003EInfrastructure|MARS.YouTube.Api.Rest|MARS.Platform.Infrastructure.Web.AspNetCore"
+  },
+  {
     "Rule": "Api-\u003EPresentation",
     "Source": "MARS.Alerts.Api",
     "Target": "MARS.Alerts.Presentation.Overlay",

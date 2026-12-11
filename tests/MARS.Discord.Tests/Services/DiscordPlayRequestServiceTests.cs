@@ -467,8 +467,8 @@ public class DiscordPlayRequestServiceTests
     }
 
     /// <summary>
-    /// Резолвер YouTube подставляется интерфейсом: сам класс создаёт клиент
-    /// YoutubeExplode в конструкторе и уводит тест в сеть.
+    /// Резолвер YouTube подставляется интерфейсом: конкретная реализация ходит в
+    /// сервис MARS.YouTube и уводит тест в сеть.
     /// </summary>
     private static DiscordPlayRequestService Service(IDiscordGatewayService gateway)
     {

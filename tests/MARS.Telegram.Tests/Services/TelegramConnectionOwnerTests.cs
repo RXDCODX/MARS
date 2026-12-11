@@ -225,6 +225,16 @@ public class TelegramConnectionOwnerTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 connection.WaitForClientAsync(timeout.Token)
             );
+
+            await WaitUntilAsync(
+                () => connection.LastFailure is not null,
+                "последняя ошибка подключения не сохранилась"
+            );
+            Assert.Contains(
+                "недоступен",
+                connection.LastFailure!.Message,
+                StringComparison.Ordinal
+            );
         }
         finally
         {

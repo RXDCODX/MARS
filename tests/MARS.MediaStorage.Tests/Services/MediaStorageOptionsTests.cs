@@ -59,4 +59,27 @@ public class MediaStorageOptionsTests
     {
         Assert.Equal("MediaStorage", MediaStorageOptions.SectionName);
     }
+
+    /// <summary>
+    /// TTL и жёсткий предел жизни memory-файла не могут стать нулевыми или
+    /// отрицательными: иначе очистка удаляла бы файл до первого GET.
+    /// </summary>
+    [Fact]
+    public void MemoryFileLifetimesHaveLowerBounds()
+    {
+        var options = new MediaStorageOptions
+        {
+            MemoryFileTtlSeconds = 0,
+            MemoryFileMaxAgeMinutes = -5,
+        };
+
+        Assert.Equal(TimeSpan.FromSeconds(1), options.MemoryFileTtl);
+        Assert.Equal(TimeSpan.FromMinutes(1), options.MemoryFileMaxAge);
+
+        options.MemoryFileTtlSeconds = 45;
+        options.MemoryFileMaxAgeMinutes = 15;
+
+        Assert.Equal(TimeSpan.FromSeconds(45), options.MemoryFileTtl);
+        Assert.Equal(TimeSpan.FromMinutes(15), options.MemoryFileMaxAge);
+    }
 }

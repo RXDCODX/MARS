@@ -1,14 +1,11 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace MARS.Platform.Infrastructure.YouTube;
 
 /// <summary>
 /// Поверхность YouTube, которой пользуется резолвер.
 ///
-/// Интерфейс существует из-за YoutubeExplode: <c>YoutubeClient</c> умеет только
-/// скачивать и искать по сети, в тесте он не собирается, а обращение к его типам
-/// вешает процесс при загрузке сборки. Поэтому всё, что нужно резолверу, описано
-/// своими типами, а работа с библиотекой осталась в реализации по интерфейсу.
+/// Работа с сетью и yt-dlp осталась в сервисе <c>MARS.YouTube</c>; клиент по
+/// интерфейсу только передаёт параметры и разбирает ответы. Поэтому резолверы и
+/// тесты не зависят от конкретного HTTP-клиента.
 /// </summary>
 public interface IYouTubeApi
 {
@@ -54,7 +51,12 @@ public interface IYouTubeApi
         CancellationToken cancellationToken = default
     );
 
-    Task DownloadVideoAsync(
+    /// <summary>
+    /// Скачивает выбранный видеопоток в <paramref name="filePath"/> и возвращает
+    /// фактический контейнер файла (mp4/mkv/webm), чтобы URL и MIME совпадали с
+    /// байтами. <c>null</c> — сервис не сообщил контейнер.
+    /// </summary>
+    Task<string?> DownloadVideoAsync(
         string videoId,
         YouTubeVideoStream stream,
         string filePath,

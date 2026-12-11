@@ -1,4 +1,6 @@
 using MARS.Platform.Infrastructure.Events;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.SoundRequest.Application.Configuration;
@@ -35,6 +37,8 @@ public class MainPlayerTests : IDisposable
     private readonly StateManager _stateManager;
     private readonly SoundRequestUserQueue _queue;
     private readonly MainPlayer _player;
+    private readonly Mock<IMediaStorageApi> _mediaStorage = new();
+    private readonly Mock<IMarsGrpcClient> _grpcClient = new();
     private bool _started;
 
     public MainPlayerTests()
@@ -48,6 +52,32 @@ public class MainPlayerTests : IDisposable
             database.PlayerStates.RemoveRange(database.PlayerStates);
             database.SaveChanges();
         }
+
+        _grpcClient.SetupGet(client => client.MediaStorage).Returns(_mediaStorage.Object);
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (string videoId, string url, bool wantVideo, CancellationToken cancellationToken) =>
+                    new YouTubeCacheInfo(
+                        videoId,
+                        "queued",
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        0,
+                        null,
+                        "queued",
+                        "none",
+                        null
+                    )
+            );
 
         _stateManager = new StateManager(_factory, _lifetime, NullLogger<StateManager>.Instance);
         _queue = new SoundRequestUserQueue(_factory, _lifetime, _stateManager);
@@ -63,7 +93,8 @@ public class MainPlayerTests : IDisposable
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             Options.Create(new SoundRequestConfiguration()),
             Options.Create(new SpotifySoundRequestConfiguration()),
-            NullLogger<MainPlayer>.Instance
+            NullLogger<MainPlayer>.Instance,
+            _grpcClient.Object
         );
     }
 
@@ -397,6 +428,108 @@ public class MainPlayerTests : IDisposable
     }
 
     /// <summary>
+    /// После рестарта MediaStorage в БД остаётся старый mediaUrl, а RAM-кеша нет.
+    /// Старт обязан сверить кеш и снять мёртвую ссылку до публикации состояния,
+    /// иначе плеер получит 404 и молча пропустит трек.
+    /// </summary>
+    [Fact]
+    public async Task PlayRefreshesYouTubeCacheAndDropsStaleMediaUrl()
+    {
+        await StartAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        var queueItem = await AddToQueueAsync(
+            new BaseTrackInfo
+            {
+                TrackName = "Кешированный трек",
+                Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                VideoId = videoId,
+                MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                MediaKind = "audio",
+                CacheStatus = "ready",
+            }
+        );
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    videoId,
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new YouTubeCacheInfo(
+                    videoId,
+                    "queued",
+                    string.Empty,
+                    string.Empty,
+                    string.Empty,
+                    0,
+                    null,
+                    "queued",
+                    "queued",
+                    null
+                )
+            );
+
+        await _player.PlayAsync(queueItem, TestContext.Current.CancellationToken);
+
+        var currentTrack = _player.GetState().CurrentQueueItem!.Track!;
+        Assert.Null(currentTrack.MediaUrl);
+        Assert.Equal("queued", currentTrack.CacheStatus);
+        Assert.Equal("video", currentTrack.MediaKind);
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var stored = await db
+            .Tracks.AsNoTracking()
+            .SingleAsync(track => track.VideoId == videoId, TestContext.Current.CancellationToken);
+        Assert.Null(stored.MediaUrl);
+        Assert.Equal("queued", stored.CacheStatus);
+    }
+
+    /// <summary>
+    /// Событие Started приходит уже после старта. Ответ Ensure queued не должен
+    /// понижать готовый кеш: иначе прогретый трек на секунду потерял бы URL.
+    /// </summary>
+    [Fact]
+    public async Task WarmDoesNotDowngradeReadyCache()
+    {
+        await StartAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        const string readyUrl = "/api/MediaStorage/cache/dQw4w9WgXcQ/audio.m4a";
+        var queueItem = await AddToQueueAsync(
+            new BaseTrackInfo
+            {
+                TrackName = "Готовый трек",
+                Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                VideoId = videoId,
+                MediaUrl = readyUrl,
+                MediaKind = "audio",
+                CacheStatus = "ready",
+            }
+        );
+
+        var warm = typeof(MainPlayer).GetMethod(
+            "WarmYouTubeCacheAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        )!;
+        await (Task)warm.Invoke(_player, [queueItem.Track!])!;
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var stored = await db
+            .Tracks.AsNoTracking()
+            .SingleAsync(track => track.VideoId == videoId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(readyUrl, stored.MediaUrl);
+        Assert.Equal("ready", stored.CacheStatus);
+        Assert.Equal("audio", stored.MediaKind);
+    }
+
+    /// <summary>
     /// Url и VideoId уникальны на каждый трек: очередь ищет существующий трек по
     /// VideoId или Url и обновляет его, а не добавляет новый — с одинаковыми
     /// ссылками два трека слились бы в один.
@@ -411,6 +544,9 @@ public class MainPlayerTests : IDisposable
 
     private async Task<QueueItem> AddToQueueAsync(string name) =>
         await _queue.AddToQueueAsync(Track(name), "viewer", DateTime.UtcNow);
+
+    private async Task<QueueItem> AddToQueueAsync(BaseTrackInfo track) =>
+        await _queue.AddToQueueAsync(track, "viewer", DateTime.UtcNow);
 
     private async Task StartAsync()
     {

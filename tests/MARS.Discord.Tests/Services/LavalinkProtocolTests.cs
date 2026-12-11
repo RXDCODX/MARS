@@ -88,6 +88,61 @@ public class LavalinkProtocolTests
     }
 
     [Fact]
+    public void PlayPayloadCarriesEncodedTrackAndVolume()
+    {
+        var payload = LavalinkProtocol.BuildPlayPayload("encoded-track", 120);
+
+        using var document = JsonDocument.Parse(payload);
+        var track = document.RootElement.GetProperty("track");
+
+        Assert.Equal("encoded-track", track.GetProperty("encoded").GetString());
+        Assert.Equal(120, document.RootElement.GetProperty("volume").GetInt32());
+    }
+
+    [Fact]
+    public void PlayPayloadDefaultsToProtocolVolume()
+    {
+        var payload = LavalinkProtocol.BuildPlayPayload("encoded-track");
+
+        using var document = JsonDocument.Parse(payload);
+
+        Assert.Equal(
+            LavalinkProtocol.DefaultVolume,
+            document.RootElement.GetProperty("volume").GetInt32()
+        );
+    }
+
+    [Fact]
+    public void StopPayloadSendsNullEncodedTrack()
+    {
+        var payload = LavalinkProtocol.BuildStopPayload();
+
+        using var document = JsonDocument.Parse(payload);
+        var encoded = document.RootElement.GetProperty("track").GetProperty("encoded");
+
+        Assert.Equal(JsonValueKind.Null, encoded.ValueKind);
+    }
+
+    [Theory]
+    [InlineData("""{"op":"ready","sessionId":"x"}""", "ready")]
+    [InlineData("""{"op":"event","type":"TrackEndEvent"}""", "event")]
+    public void ReadOpReturnsOperationForJsonObject(string payload, string expected)
+    {
+        Assert.Equal(expected, LavalinkProtocol.ReadOp(payload));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"op":42}""")]
+    public void ReadOpReturnsNullForNonOperationPayload(string payload)
+    {
+        Assert.Null(LavalinkProtocol.ReadOp(payload));
+    }
+
+    [Fact]
     public void ExtractEncodedTrackReturnsSingleTrack()
     {
         const string payload = """

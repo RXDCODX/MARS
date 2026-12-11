@@ -62,6 +62,9 @@ services:
   admin:
     image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-admin:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
     build: !reset null
+  youtube:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-youtube:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
   # lavalink — единственная служба стека с чужим образом (ghcr.io/lavalink-devs).
   # MARS_IMAGE_TAG ей не нужен: тег закреплён в docker-compose.yml, а build в
   # базовом файле не объявлен, поэтому собирать нечего. Сброс build записан явно:
