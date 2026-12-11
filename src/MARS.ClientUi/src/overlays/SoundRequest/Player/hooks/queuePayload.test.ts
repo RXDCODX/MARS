@@ -67,6 +67,28 @@ describe("разбор очереди звуковых запросов", () => 
     expect(items?.[0]?.track?.duration).toBe("00:04:05");
   });
 
+  it("сохраняет поля медиакеша в треке очереди", () => {
+    // Оверлей выбирает источник по mediaUrl и cacheStatus, поэтому потеря этих
+    // полей при разборе снова включила бы воспроизведение YouTube-ссылки.
+    const cachedItem = {
+      ...protoItem,
+      track: {
+        ...protoItem.track,
+        mediaUrl: "https://media-storage.local/media/abc.mp4",
+        mediaKind: "video",
+        cacheStatus: "ready",
+      },
+    };
+
+    const items = readQueueItems({ queue: [cachedItem] });
+
+    expect(items?.[0]?.track).toMatchObject({
+      mediaUrl: "https://media-storage.local/media/abc.mp4",
+      mediaKind: "video",
+      cacheStatus: "ready",
+    });
+  });
+
   it("пустая очередь остаётся пустой", () => {
     expect(readQueueItems({ queue: [] })).toEqual([]);
   });
