@@ -5,16 +5,19 @@ using MARS.MediaStorage.Application.Git;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
 using MARS.MediaStorage.Application.Storage;
+using MARS.MediaStorage.Application.YouTubeCache;
 using MARS.MediaStorage.Host.Hubs;
 using MARS.MediaStorage.Host.Services;
 using MARS.MediaStorage.Infrastructure.Git;
 using MARS.MediaStorage.Infrastructure.Media;
 using MARS.MediaStorage.Infrastructure.Media.Downloads;
+using MARS.MediaStorage.Infrastructure.Media.YouTube;
 using MARS.MediaStorage.Infrastructure.Postgres.Alerts;
 using MARS.MediaStorage.Infrastructure.Postgres.Data;
 using MARS.MediaStorage.Infrastructure.Postgres.Downloads;
 using MARS.MediaStorage.Infrastructure.Postgres.RandomMemes;
 using MARS.MediaStorage.Infrastructure.Postgres.Storage;
+using MARS.MediaStorage.Infrastructure.Postgres.YouTubeCache;
 using MARS.MediaStorage.Infrastructure.Telegram;
 using MARS.MediaStorage.Presentation.Storage.Pages.Storage;
 using MARS.MediaStorage.Presentation.Storage.Services;
@@ -144,6 +147,26 @@ public class Program
         builder.Services.AddScoped<IMediaDownloadJobRepository, MediaDownloadJobRepository>();
         builder.Services.AddScoped<IMediaDownloadJobService, MediaDownloadJobService>();
         builder.Services.AddYtDlpYouTube();
+
+        // Предварительный RAM-кеш YouTube. Медиа живёт только в managed-куче:
+        // ни диск, ни Redis не участвуют. Статусы — в PostgreSQL.
+        builder.Services.Configure<YouTubeCacheOptions>(
+            builder.Configuration.GetSection(YouTubeCacheOptions.SectionName)
+        );
+        builder.Services.AddSingleton<YouTubeMediaCacheStore>();
+        builder.Services.AddSingleton<IYouTubeMediaCacheRepository, YouTubeMediaCacheRepository>();
+        builder.Services.AddSingleton<YouTubeMediaCacheService>();
+        builder.Services.AddSingleton<IYouTubeMediaCache>(provider =>
+            provider.GetRequiredService<YouTubeMediaCacheService>()
+        );
+        builder.Services.AddSingleton<YouTubeMediaCachePrefetchService>();
+        builder.Services.AddSingleton<IYouTubeMediaCachePrefetcher>(provider =>
+            provider.GetRequiredService<YouTubeMediaCachePrefetchService>()
+        );
+        builder.Services.AddHostedService(provider =>
+            provider.GetRequiredService<YouTubeMediaCachePrefetchService>()
+        );
+
         builder.Services.AddSingleton<ISoundCloudApi, SoundCloudApi>();
         builder.Services.AddSingleton<IMediaDownloadJobProcessor, MediaDownloadJobProcessor>();
         builder.Services.AddHttpClient<
@@ -305,6 +328,13 @@ public class Program
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают
         // обратиться к ещё не созданным таблицам (42P01).
         await app.RunMarsSchemaMigrationsAsync();
+
+        // После рестарта managed-куча пуста: записи, которые в прошлом процессе
+        // были готовы или качались, помечаются Evicted, чтобы клиент не получил
+        // ссылку на несуществующий файл.
+        await app
+            .Services.GetRequiredService<IYouTubeMediaCache>()
+            .ResetOnStartupAsync(CancellationToken.None);
 
         await app.RunAsync();
     }
