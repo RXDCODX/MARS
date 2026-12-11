@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { SpotifyAuth } from "@/shared/api";
 import { defaultApiConfig } from "@/shared/api/api-config";
@@ -54,6 +54,19 @@ export const useSoundRequestProvider = (): SoundRequestProviderState => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Ответ сервера приходит асинхронно и может обогнать размонтирование
+  // раскладки. Без этого флага обновление состояния после teardown падало
+  // с «window is not defined» уже вне теста: в консоли CI это выглядело как
+  // упавший набор тестов, хотя все тесты проходили.
+  const isMountedReference = useRef(true);
+
+  useEffect(
+    () => () => {
+      isMountedReference.current = false;
+    },
+    []
+  );
+
   const reload = useCallback(async () => {
     setIsLoading(true);
 
@@ -62,15 +75,25 @@ export const useSoundRequestProvider = (): SoundRequestProviderState => {
       const response = await client.rootStateDetail(SOUND_REQUEST_PROVIDER_KEY);
       const operation = response.data;
 
+      if (!isMountedReference.current) {
+        return;
+      }
+
       setProvider(
         operation.success
           ? parseProvider(operation.data?.value)
           : PROVIDER_YOUTUBE
       );
     } catch {
+      if (!isMountedReference.current) {
+        return;
+      }
+
       setProvider(PROVIDER_YOUTUBE);
     } finally {
-      setIsLoading(false);
+      if (isMountedReference.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
