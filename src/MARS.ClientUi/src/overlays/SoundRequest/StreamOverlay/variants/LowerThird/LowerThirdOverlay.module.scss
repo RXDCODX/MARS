@@ -1,0 +1,58 @@
+/* «Lower Third»: титр прижат к нижнему краю карточки-кадра. */
+@use "../player/card" as card;
+
+.root {
+  @include card.root;
+}
+
+.video {
+  @include card.video-layer;
+}
+
+.plate {
+  @include card.plate;
+
+  position: absolute;
+  right: clamp(8px, 3cqw, 14px);
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(8px, 2.6cqw, 12px);
+  padding: clamp(8px, 2.6cqw, 12px);
+  border-left: clamp(4px, 1.2cqw, 6px) solid #22c55e;
+  border-radius: 0 clamp(12px, 4cqw, 18px) 0 0;
+}
+
+.cover {
+  @include card.cover;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 1cqw, 6px);
+  min-width: 0;
+}
+
+.title {
+  @include card.title;
+  @include card.ellipsis;
+}
+
+.meta {
+  @include card.meta;
+  @include card.ellipsis;
+}
+
+.progress {
+  color: #22c55e;
+}
+
+.time {
+  @include card.time;
+
+  align-self: end;
+}

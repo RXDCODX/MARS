@@ -2,9 +2,10 @@ import { useCallback, useEffect } from "react";
 
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 
-import { CommandCarousel, InfoBar, UnifiedPlayerView } from "./components";
+import { CommandCarousel, InfoBar } from "./components";
 import { useStreamOverlayStore } from "./store/useStreamOverlayStore";
 import styles from "./StreamOverlay.module.scss";
+import { StreamOverlayHost } from "./variants";
 
 interface Properties {
   groupName?: string;
@@ -104,23 +105,13 @@ export function StreamOverlay({
     );
   }
 
-  const videoSectionClassName = [
-    styles.videoSection,
-    styles.fullScreen,
-    className,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
   return (
     <div
-      className={styles.container}
+      className={[styles.container, className].filter(Boolean).join(" ")}
       style={{ padding: 0 }}
       data-testid="obs-video-screen"
     >
-      <div className={videoSectionClassName}>
-        <UnifiedPlayerView />
-      </div>
+      <StreamOverlayHost />
     </div>
   );
 }

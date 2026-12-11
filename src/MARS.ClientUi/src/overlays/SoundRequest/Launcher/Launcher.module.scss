@@ -111,6 +111,21 @@
   color: var(--theme-muted);
 }
 
+.themeGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.themeGroupTitle {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--theme-muted);
+}
+
 .themeList {
   display: flex;
   flex-direction: column;

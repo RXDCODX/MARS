@@ -1,0 +1,69 @@
+import { Music } from "lucide-react";
+
+import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
+import { useOverlayInfo } from "../useOverlayInfo";
+
+import styles from "./BlurStageOverlay.module.scss";
+
+/**
+ * Вариант «Blur Stage»: видео на весь кадр, подпись снизу лежит на размытой
+ * обложке трека.
+ *
+ * Подпись получает цвет и фактуру обложки через размытие, поэтому в кадре
+ * 400×400 читается как часть картинки, а не как ещё одна серая плашка.
+ */
+export function BlurStageOverlay() {
+  const info = useOverlayInfo();
+
+  if (info.isAudioOnly) {
+    return null;
+  }
+
+  if (!info.hasTrack) {
+    return null;
+  }
+
+  return (
+    <div
+      className={styles.root}
+      data-testid="sr-overlay-blur-stage"
+      data-video-state={info.isVideoMode ? "video" : "no-video"}
+    >
+      {info.isVideoMode ? (
+        <OverlayVideo className={styles.video} />
+      ) : (
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={54} />
+      )}
+
+      <div className={styles.caption}>
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={38} />
+
+        <span className={styles.cover}>
+          {info.artworkUrl ? (
+            <img src={info.artworkUrl} alt="" />
+          ) : (
+            <Music size={22} aria-hidden="true" />
+          )}
+        </span>
+
+        <span className={styles.body}>
+          <span className={styles.title}>{info.title}</span>
+          <span className={styles.meta}>
+            {info.authors} · заказал {info.requester}
+          </span>
+        </span>
+
+        <span className={styles.time}>
+          {info.elapsedLabel} / {info.durationLabel}
+        </span>
+
+        <OverlayProgress
+          ratio={info.progressRatio}
+          thickness={5}
+          valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
+          className={styles.progress}
+        />
+      </div>
+    </div>
+  );
+}

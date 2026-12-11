@@ -1,0 +1,90 @@
+import { Music } from "lucide-react";
+
+import { OverlayBackdrop, OverlayVideo } from "../player";
+import { useOverlayInfo } from "../useOverlayInfo";
+
+import styles from "./CornerCardOverlay.module.scss";
+
+const RING_RADIUS = 26;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+/**
+ * Вариант «Corner Card»: карточка с обложкой и кольцом прогресса в правом
+ * нижнем углу.
+ *
+ * Кольцо заменяет линейную полосу — композиция держится на крупной обложке, а
+ * не на строке прогресса. Карточка прижата к углу кадра 400×400, чтобы не
+ * появлялось «поля» вокруг виджета.
+ */
+export function CornerCardOverlay() {
+  const info = useOverlayInfo();
+
+  if (info.isAudioOnly) {
+    return null;
+  }
+
+  if (!info.hasTrack) {
+    return null;
+  }
+
+  return (
+    <div
+      className={styles.root}
+      data-testid="sr-overlay-corner-card"
+      data-video-state={info.isVideoMode ? "video" : "no-video"}
+    >
+      {info.isVideoMode ? (
+        <OverlayVideo className={styles.video} />
+      ) : (
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={48} />
+      )}
+
+      <div className={styles.card}>
+        <div className={styles.art}>
+          {info.artworkUrl ? (
+            <img src={info.artworkUrl} alt="" />
+          ) : (
+            <Music size={34} aria-hidden="true" />
+          )}
+
+          <svg
+            className={styles.ring}
+            viewBox="0 0 64 64"
+            role="progressbar"
+            aria-label="Прогресс трека"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(info.progressRatio * 100)}
+            aria-valuetext={`${info.elapsedLabel} из ${info.durationLabel}`}
+          >
+            <circle
+              className={styles.ringTrack}
+              cx="32"
+              cy="32"
+              r={RING_RADIUS}
+            />
+            <circle
+              className={styles.ringFill}
+              cx="32"
+              cy="32"
+              r={RING_RADIUS}
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={
+                RING_CIRCUMFERENCE * (1 - Math.min(info.progressRatio, 1))
+              }
+            />
+          </svg>
+        </div>
+
+        <div className={styles.body}>
+          <span className={styles.title}>{info.title}</span>
+          <span className={styles.meta}>{info.authors}</span>
+          <span className={styles.requester}>заказал {info.requester}</span>
+          <span className={styles.time}>
+            {info.elapsedLabel} / {info.durationLabel}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

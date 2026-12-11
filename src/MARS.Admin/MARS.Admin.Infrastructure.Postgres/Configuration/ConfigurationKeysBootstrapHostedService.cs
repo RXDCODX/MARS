@@ -209,6 +209,20 @@ public sealed class ConfigurationKeysBootstrapHostedService(
                 Description = "Активный провайдер SoundRequest (YouTube/Spotify)",
                 TypeDescription = "enum: SoundRequestProvider",
             },
+            RootStateKeys.SoundRequestLayout => new RootState
+            {
+                Name = key,
+                Value = "classic",
+                Description = "Тема пульта SoundRequest",
+                TypeDescription = "string: SoundRequestLayoutId",
+            },
+            RootStateKeys.SoundRequestOverlayVariant => new RootState
+            {
+                Name = key,
+                Value = "classic",
+                Description = "Тема оверлея SoundRequest для OBS",
+                TypeDescription = "string: StreamOverlayVariantId",
+            },
             _ => new RootState
             {
                 Name = key,

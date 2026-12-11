@@ -1,0 +1,59 @@
+import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
+import { useOverlayInfo } from "../useOverlayInfo";
+
+import styles from "./MinimalChipOverlay.module.scss";
+
+/**
+ * Вариант «Minimal Chip»: видео на весь кадр, чип с треком в верхнем углу и
+ * толстая линия прогресса по нижнему краю.
+ *
+ * Минимум графики, но не минимум читаемости: заголовок остаётся крупным, а
+ * видео ничем не перекрыто, кроме двух узких полос. Вариант для нарезок, где
+ * важна каждая деталь картинки.
+ */
+export function MinimalChipOverlay() {
+  const info = useOverlayInfo();
+
+  if (info.isAudioOnly) {
+    return null;
+  }
+
+  if (!info.hasTrack) {
+    return null;
+  }
+
+  return (
+    <div
+      className={styles.root}
+      data-testid="sr-overlay-minimal-chip"
+      data-video-state={info.isVideoMode ? "video" : "no-video"}
+    >
+      {info.isVideoMode ? (
+        <OverlayVideo className={styles.video} />
+      ) : (
+        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={50} />
+      )}
+
+      <div className={styles.chip}>
+        <span className={styles.titleRow}>
+          <span className={styles.dot} aria-hidden="true" />
+          <span className={styles.title}>{info.title}</span>
+        </span>
+
+        <span className={styles.metaRow}>
+          <span className={styles.requester}>{info.requester}</span>
+          <span className={styles.time}>
+            {info.elapsedLabel} / {info.durationLabel}
+          </span>
+        </span>
+      </div>
+
+      <OverlayProgress
+        ratio={info.progressRatio}
+        thickness={6}
+        valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
+        className={styles.progress}
+      />
+    </div>
+  );
+}

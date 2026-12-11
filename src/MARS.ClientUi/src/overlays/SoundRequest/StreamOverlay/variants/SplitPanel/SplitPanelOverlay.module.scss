@@ -1,0 +1,74 @@
+/* «Split Panel»: видео сверху, панель с треком снизу. */
+@use "../player/card" as card;
+
+.root {
+  @include card.root;
+
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.video {
+  @include card.video-layer;
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: clamp(8px, 2.4cqw, 12px);
+  padding: clamp(10px, 3cqw, 14px);
+  padding-bottom: clamp(14px, 4cqw, 18px);
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  background: linear-gradient(180deg, #12161f, #0a0d13);
+  color: #f2f6fb;
+}
+
+.cover {
+  @include card.cover(clamp(56px, 16cqw, 72px));
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.8cqw, 4px);
+  min-width: 0;
+}
+
+.title {
+  @include card.title(18px, 5cqw, 22px);
+  @include card.clamp-lines(2);
+}
+
+.authors {
+  @include card.meta;
+  @include card.ellipsis;
+}
+
+.requester {
+  @include card.ellipsis;
+
+  font-size: clamp(11px, 2.9cqw, 12px);
+  font-weight: 600;
+  color: #7dd3fc;
+}
+
+.time {
+  @include card.time;
+
+  align-self: end;
+}
+
+.progress {
+  grid-column: 1 / -1;
+  color: #a78bfa;
+}

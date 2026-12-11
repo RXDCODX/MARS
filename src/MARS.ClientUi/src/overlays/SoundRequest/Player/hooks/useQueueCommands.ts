@@ -112,7 +112,7 @@ export const useQueueCommands = (): QueueCommands => {
         const response = await soundRequestApi.soundRequestQueueReorderCreate({
           queueItemId,
           newPosition: position,
-        } as never);
+        });
 
         if (!response.data.success) {
           usePlayerStore.getState().rollbackQueue(previousQueue);

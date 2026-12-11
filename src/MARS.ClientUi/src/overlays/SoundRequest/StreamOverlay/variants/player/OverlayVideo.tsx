@@ -1,0 +1,60 @@
+import type { ReactElement } from "react";
+
+import { useReactCustomPlayer } from "../../components/useReactCustomPlayer";
+import { useUnifiedPlayerViewModel } from "../../components/useUnifiedPlayerViewModel";
+
+interface OverlayVideoProperties {
+  className?: string;
+}
+
+/**
+ * Видео-слой оверлея.
+ *
+ * Каждый вариант оформления рисует видео сам, но экземпляр ReactPlayer должен
+ * оставаться один: смена варианта пересоздаёт компонент и перезапускает трек.
+ * Поэтому видео вынесено в отдельный компонент, а не в общий хук с условным
+ * вызовом.
+ *
+ * Компонент рендерится только в режиме `Video`; остальные режимы рисуют
+ * обложку через `OverlayBackdrop`.
+ */
+export function OverlayVideo({
+  className,
+}: OverlayVideoProperties): ReactElement | null {
+  const {
+    currentTrack,
+    queueItemId,
+    playerState,
+    isMainPlayer,
+    hasUserInteracted,
+    localVolume,
+  } = useUnifiedPlayerViewModel();
+
+  const { playerContainerRef, playerElement } = useReactCustomPlayer({
+    track: currentTrack,
+    queueItemId,
+    playerState,
+    isMainPlayer,
+    hasUserInteracted,
+    localVolume,
+    pauseSuppressionMs: 900,
+    // В OBS никто не нажимает кнопки в кадре, а родная панель YouTube на
+    // карточке 400 px съедает четверть виджета: заголовок ролика, канал,
+    // «Другие видео». Управление остаётся на пульте.
+    playerView: { width: "100%", height: "100%", controls: false },
+  });
+
+  if (!currentTrack) {
+    return null;
+  }
+
+  return (
+    <div
+      ref={playerContainerRef}
+      className={className}
+      data-testid="overlay-video"
+    >
+      {playerElement}
+    </div>
+  );
+}

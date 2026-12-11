@@ -1,7 +1,9 @@
 import { create } from "zustand";
 
-import type { PlayerState, QueueItem } from "@/shared/api";
+import { SoundRequest } from "@/shared/api";
 import { PlayerStateStateEnum } from "@/shared/api";
+import { defaultApiConfig } from "@/shared/api/api-config";
+import type { PlayerState, QueueItem } from "@/shared/api";
 import type { HubAdapter } from "@/shared/api/realtime/hubAdapter";
 import { soundRequestConnection } from "@/shared/api/realtime/hubConnections";
 
@@ -64,6 +66,14 @@ async function sendToHub(
  */
 let releaseConnection: (() => void) | null = null;
 
+/**
+ * Клиент REST для снимка состояния на старте.
+ *
+ * Хаб приносит только изменения, поэтому без этого запроса оверлей оставался
+ * пустым, пока стример не нажмёт play/pause.
+ */
+const soundRequestApi = new SoundRequest(defaultApiConfig);
+
 export const useStreamOverlayStore = create<StreamOverlayStoreState>(
   (set, get) => ({
     playerState: null,
@@ -90,6 +100,38 @@ export const useStreamOverlayStore = create<StreamOverlayStoreState>(
         hasUserInteracted: defaultHasUserInteracted,
         isInitialized: true,
       });
+
+      // Снимок состояния обязателен: хаб при подключении не присылает текущее
+      // состояние, только последующие изменения. Без запроса оверлей в OBS
+      // висел пустым до первого play/pause — на стриме это выглядело как
+      // «оверлей не работает».
+      void soundRequestApi
+        .soundRequestStateList()
+        .then(response => {
+          const snapshot = response.data?.data;
+
+          if (!snapshot || get().playerState !== null) {
+            return;
+          }
+
+          const state = get();
+
+          set({
+            playerState: snapshot,
+            currentProgressSeconds: parseDurationToSeconds(
+              snapshot.currentTrackProgress
+            ),
+            localVolume: state.isVolumeManuallyChanged
+              ? state.localVolume
+              : snapshot.volume,
+          });
+        })
+        .catch(error => {
+          console.error(
+            "[StreamOverlayStore] Не удалось загрузить состояние плеера",
+            error
+          );
+        });
 
       // Обработчик забирается вместе с владением соединением. У адаптера есть on, и
       // он возвращает отписку, — утверждение «отписки у адаптера нет» было
