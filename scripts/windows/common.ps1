@@ -711,6 +711,421 @@ function Sync-MarsDatabasePasswords {
     Write-Info "Пароли сервисных ролей Postgres сверены с $EnvFile."
 }
 
+function ConvertTo-MarsProcessArgument {
+    <#
+    .SYNOPSIS
+        Превращает один аргумент в элемент командной строки Windows.
+    .DESCRIPTION
+        System.Diagnostics.Process получает одну строку, а не список аргументов:
+        `ArgumentList` есть только в .NET Core. Аргументы здесь — флаги и имена
+        сервисов, но путь к env-файлу может прийти с пробелом, поэтому нужны
+        кавычки и экранирование, а не голый `join " "`.
+    #>
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Value)
+
+    if ($Value.Length -eq 0) {
+        return '""'
+    }
+
+    if ($Value -notmatch '[\s"]') {
+        return $Value
+    }
+
+    $escaped = $Value -replace '(\\*)"', '$1$1\"'
+    $escaped = $escaped -replace '(\\+)$', '$1$1'
+
+    return '"' + $escaped + '"'
+}
+
+function Start-MarsComposeProcess {
+    <#
+    .SYNOPSIS
+        Запускает `docker compose …` отдельным процессом с общей консолью.
+    .DESCRIPTION
+        Вывод `up` (прогресс pull, предупреждения compose) должен идти
+        пользователю вживую, как у обычного вызова `& docker`. Поэтому процесс
+        стартует без перенаправления потоков: он пишет в ту же консоль, а
+        вызывающий скрипт остаётся свободным и может следить за контейнерами.
+
+        CreateProcess (`UseShellExecute = $false`) запускает только исполняемые
+        файлы, а `docker` бывает и пакетной обёрткой: такой запускается через
+        `cmd.exe`, иначе молча взялся бы первый `docker.exe` из PATH.
+    #>
+    param([Parameter(Mandatory = $true)][string[]]$Argument)
+
+    $line = (@($Argument | ForEach-Object { ConvertTo-MarsProcessArgument -Value $_ }) -join " ")
+    $command = Get-Command -Name "docker" -CommandType Application -ErrorAction Stop |
+        Select-Object -First 1
+
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $false
+
+    if ($command.Source -match '\.(cmd|bat)$') {
+        $startInfo.FileName = $env:ComSpec
+        $startInfo.Arguments = '/c ""' + $command.Source + '" ' + $line + '"'
+    }
+    else {
+        $startInfo.FileName = $command.Source
+        $startInfo.Arguments = $line
+    }
+
+    $process = [System.Diagnostics.Process]::Start($startInfo)
+
+    # Дескриптор читается сразу: PowerShell 5.1 не кэширует его у процесса, и
+    # .ExitCode позже недоступен (та же ловушка, что в test.ps1).
+    $null = $process.Handle
+
+    return $process
+}
+
+function Invoke-MarsComposeQuery {
+    <#
+    .SYNOPSIS
+        Выполняет служебный запрос `docker compose …` и возвращает вывод и код.
+    .DESCRIPTION
+        `ps` и `logs` — не тот вывод, ради которого стоит валить скрипт: при
+        `$ErrorActionPreference = "Stop"` stderr нативной программы превращается
+        в terminating ошибку (см. Invoke-MarsTool), а неподдерживаемый флаг
+        старого compose — в падение диагностики вместо её вывода. Поэтому код
+        возврата собирается отдельно, а ошибка запуска даёт пустой результат.
+    #>
+    param([Parameter(Mandatory = $true)][string[]]$Argument)
+
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+
+    try {
+        $output = @(& docker @Argument 2>&1 | ForEach-Object { "$_" })
+        $exit = $LASTEXITCODE
+    }
+    catch {
+        return [pscustomobject]@{ Output = @(); ExitCode = -1 }
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
+
+    return [pscustomobject]@{ Output = $output; ExitCode = $exit }
+}
+
+function Get-MarsComposeContainerBaseline {
+    <#
+    .SYNOPSIS
+        ID контейнеров проекта до запуска волны: сервис → ID.
+    .DESCRIPTION
+        `docker compose ps -a --format "{{.Service}}={{.ID}}"` даёт снимок до
+        `up`. Он нужен, чтобы отличить контейнер, пересозданный этой волной, от
+        старого: если прошлый деплой оставил сервис в цикле перезапуска, первый
+        же опрос иначе принял бы чужую аварию за новую и снял `up` раньше, чем
+        compose успел пересоздать контейнер.
+
+        `-a` обязателен: без него `ps` показывает только работающие контейнеры, а
+        перезапускающийся в это состояние не попадает. Проверено на живом
+        краш-лупе (`Restarting (139)`, RestartCount=7): без `-a` вывод пуст при
+        коде 0.
+
+        Недоступный снимок возвращает пустоту — вызывающий тогда сравнивает
+        только состояние, как до появления baseline: лучше сработать на старом
+        контейнере, чем не сработать вовсе.
+    #>
+    param([Parameter(Mandatory = $true)][string[]]$ComposeArgument)
+
+    $query = @($ComposeArgument) + @("ps", "-a", "--format", "{{.Service}}={{.ID}}")
+    $result = Invoke-MarsComposeQuery -Argument $query
+
+    if ($result.ExitCode -ne 0) {
+        return
+    }
+
+    $baseline = @{}
+
+    foreach ($line in $result.Output) {
+        $parts = "$line".Trim() -split '=', 2
+
+        if ($parts.Count -ne 2) {
+            continue
+        }
+
+        $name = $parts[0].Trim()
+
+        if ($name.Length -eq 0) {
+            continue
+        }
+
+        $baseline[$name] = $parts[1].Trim()
+    }
+
+    return $baseline
+}
+
+function Get-MarsComposeContainerState {
+    <#
+    .SYNOPSIS
+        ID и состояние контейнеров волны одним запросом: сервис → { Id; State }.
+    .DESCRIPTION
+        `docker compose ps -a --format "{{.Service}}={{.ID}}={{.State}}"`. ID
+        сравнивается со снимком до волны, состояние — с `restarting`; оба поля
+        должны прийти из одного ответа, иначе сравнение разъедется по времени.
+        Сервисы вне волны отбрасываются здесь же.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [Parameter(Mandatory = $true)][string[]]$Service
+    )
+
+    $query = @($ComposeArgument) + @("ps", "-a", "--format", "{{.Service}}={{.ID}}={{.State}}")
+    $result = Invoke-MarsComposeQuery -Argument $query
+    $snapshot = @{}
+
+    if ($result.ExitCode -ne 0) {
+        return $snapshot
+    }
+
+    foreach ($line in $result.Output) {
+        $parts = "$line".Trim() -split '=', 3
+
+        if ($parts.Count -ne 3) {
+            continue
+        }
+
+        $name = $parts[0].Trim()
+
+        if ($name.Length -eq 0 -or $Service -notcontains $name) {
+            continue
+        }
+
+        $snapshot[$name] = [pscustomobject]@{
+            Id    = $parts[1].Trim()
+            State = $parts[2].Trim()
+        }
+    }
+
+    return $snapshot
+}
+
+function Get-MarsComposeLogTail {
+    <#
+    .SYNOPSIS
+        Последние строки лога перечисленных сервисов.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [Parameter(Mandatory = $true)][string[]]$Service
+    )
+
+    $query = @($ComposeArgument) + @("logs", "--tail", "40", "--no-color") + $Service
+    $result = Invoke-MarsComposeQuery -Argument $query
+
+    if ($result.ExitCode -ne 0) {
+        return
+    }
+
+    $lines = @($result.Output | ForEach-Object { "$_".TrimEnd() } | Where-Object { $_.Trim().Length -gt 0 })
+
+    if ($lines.Count -eq 0) {
+        return
+    }
+
+    $lines
+}
+
+function Get-MarsComposeServiceState {
+    <#
+    .SYNOPSIS
+        Краткое состояние контейнеров перечисленных сервисов.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [Parameter(Mandatory = $true)][string[]]$Service
+    )
+
+    $query = @($ComposeArgument) + @("ps", "-a", "--format", "{{.Service}}={{.State}}")
+    $result = Invoke-MarsComposeQuery -Argument $query
+
+    if ($result.ExitCode -ne 0) {
+        return
+    }
+
+    foreach ($line in $result.Output) {
+        $state = "$line".Trim()
+
+        if ($state.Length -eq 0) {
+            continue
+        }
+
+        foreach ($name in $Service) {
+            if ($state.StartsWith($name + "=", [StringComparison]::Ordinal)) {
+                $state
+            }
+        }
+    }
+}
+
+function Invoke-MarsComposeUpWave {
+    <#
+    .SYNOPSIS
+        Поднимает одну волну и обрывает ожидание на цикле перезапуска.
+    .DESCRIPTION
+        `docker compose up -d --wait` считает готовым только здоровый контейнер.
+        Контейнер с `restart: unless-stopped`, падающий при старте (например,
+        образ собран без нужной сборки и процесс выходит с 139), готовым не
+        станет никогда: `up --wait` молча ждёт весь `--wait-timeout` и падает
+        общим «timed out» — без имени сервиса и без причины, а пользователь всё
+        это время думает, что стенд поднимается.
+
+        Поэтому ожидание не отдаётся целиком compose: он запускается фоновым
+        процессом с общей консолью, а скрипт раз в пару секунд спрашивает
+        `docker compose ps -a --format "{{.Service}}={{.ID}}={{.State}}"`. Как
+        только в текущей волне появляется перезапускающийся сервис с ID,
+        отличным от снимка до волны, ожидание снимается, его последний лог
+        печатается, а ошибка называет сервис и причину.
+
+        Два условия отсекают ложные срабатывания: старый контейнер, оставшийся в
+        `restarting` с прошлого деплоя (ID из снимка), и одиночный перезапуск —
+        состояние должно наблюдаться два опроса подряд.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [Parameter(Mandatory = $true)][int]$WaitTimeout,
+        [Parameter(Mandatory = $true)][string[]]$Service,
+        [Parameter(Mandatory = $true)][string]$Label,
+        [switch]$RemoveOrphans,
+        [switch]$DryRun
+    )
+
+    $command = @($ComposeArgument) + @("up", "-d", "--wait", "--wait-timeout", "$WaitTimeout")
+
+    if ($RemoveOrphans) {
+        $command += "--remove-orphans"
+    }
+
+    $command += $Service
+
+    # Dry-run печатает ровно ту же строку, что напечатал бы `& docker`:
+    # существующие тесты сравнивают её, а человек читает её как план.
+    if ($DryRun) {
+        Write-Host ("docker " + ($command -join " "))
+        return
+    }
+
+    # Снимок до `up`: контейнер, который перезапускался ещё до этой волны, — не
+    # наша авария, compose его вот-вот пересоздаст. Пустой снимок (запрос не
+    # удался) оставляет сравнение только по состоянию.
+    $baseline = Get-MarsComposeContainerBaseline -ComposeArgument $ComposeArgument
+    $hasBaseline = $null -ne $baseline
+    $observed = @{}
+
+    if (-not $hasBaseline) {
+        $baseline = @{}
+    }
+
+    $process = Start-MarsComposeProcess -Argument $command
+
+    try {
+        while (-not $process.HasExited) {
+            $snapshot = Get-MarsComposeContainerState -ComposeArgument $ComposeArgument -Service $Service
+            $fallen = @()
+
+            foreach ($name in $Service) {
+                $entry = $null
+
+                if ($snapshot.ContainsKey($name)) {
+                    $entry = $snapshot[$name]
+                }
+
+                $restarting = ($null -ne $entry) -and ($entry.State -eq "restarting")
+                $fresh = $true
+
+                if ($restarting -and $hasBaseline) {
+                    # Тот же ID, что до волны, — старый контейнер, ещё не
+                    # пересозданный: ждать его в текущей волне бессмысленно, но и
+                    # винить волну не в чем.
+                    $fresh = (-not $baseline.ContainsKey($name)) -or ($baseline[$name] -ne $entry.Id)
+                }
+
+                # Одиночный перезапуск не авария: рвём ожидание на втором
+                # наблюдении подряд, а не на первом.
+                if ($restarting -and $fresh) {
+                    if ($observed.ContainsKey($name)) {
+                        $observed[$name] = $observed[$name] + 1
+                    }
+                    else {
+                        $observed[$name] = 1
+                    }
+
+                    if ($observed[$name] -ge 2) {
+                        $fallen += $name
+                    }
+                }
+                else {
+                    $observed.Remove($name)
+                }
+            }
+
+            if ($fallen.Count -gt 0) {
+                $logs = @(Get-MarsComposeLogTail -ComposeArgument $ComposeArgument -Service $fallen)
+
+                Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+                $null = $process.WaitForExit(5000)
+
+                $message = @()
+                $message += (
+                    "docker compose up ({0}; сервисы: {1}) прерван: контейнер ушёл в цикл перезапуска — {2}." -f
+                    $Label, ($Service -join ", "), ($fallen -join ", ")
+                )
+                $message += (
+                    "Это цикл перезапуска, а не таймаут готовности: такой контейнер не станет" +
+                    " готовым никогда, поэтому ожидание (до $WaitTimeout с) оборвано сразу."
+                )
+                $message += (
+                    "Что смотреть: docker $($ComposeArgument -join ' ') logs --tail 40" +
+                    " $($fallen -join ' '); docker ps -a"
+                )
+
+                if ($logs.Count -gt 0) {
+                    $message += "Последние строки лога:"
+                    $message += $logs
+                }
+                else {
+                    $message += "Лог получить не удалось — смотрите его вручную по команде выше."
+                }
+
+                throw ($message -join [Environment]::NewLine)
+            }
+
+            # Ждём до следующего опроса, но не дольше: завершившийся `up` не должен
+            # добавлять к волне ещё пару секунд.
+            $null = $process.WaitForExit(2000)
+        }
+
+        if ($process.ExitCode -ne 0) {
+            $states = @(Get-MarsComposeServiceState -ComposeArgument $ComposeArgument -Service $Service)
+
+            $message = @()
+            $message += (
+                "docker compose up ({0}; сервисы: {1}) завершился с ошибкой (код {2})." -f
+                $Label, ($Service -join ", "), $process.ExitCode
+            )
+
+            if ($states.Count -gt 0) {
+                $message += "Состояние контейнеров: " + ($states -join "; ") + "."
+            }
+
+            $message += (
+                "Смотрите логи: docker $($ComposeArgument -join ' ') logs --tail 40 <service>;" +
+                " docker ps -a"
+            )
+
+            throw ($message -join [Environment]::NewLine)
+        }
+    }
+    finally {
+        # Процесс уже завершён или снят; Dispose освобождает дескриптор.
+        $process.Dispose()
+    }
+}
+
 function Invoke-MarsComposeUpInWaves {
     <#
     .SYNOPSIS
@@ -723,6 +1138,11 @@ function Invoke-MarsComposeUpInWaves {
         unavailable`. Волновой старт снижает burst: сначала инфраструктура и
         фоновые сервисы (`--remove-orphans` только здесь), затем приложение
         порциями по `-WaveSize`.
+
+        Каждая волна идёт через `Invoke-MarsComposeUpWave`, а не одним
+        блокирующим `up --wait`: сервис, ушедший в цикл перезапуска, не станет
+        готовым никогда, и без собственного опроса стенд висел бы весь
+        `-WaitTimeout`, а падал бы безымянным «завершился с ошибкой».
 
         Порядок волн детерминирован порядком `docker compose config --services`;
         для тестов список можно подменить переменной окружения
@@ -762,20 +1182,10 @@ function Invoke-MarsComposeUpInWaves {
 
     # Первая волна: база, брокер и фоновые сервисы. Только здесь --remove-orphans:
     # он относится ко всему проекту и не должен выполняться на каждой порции.
-    $infraCommand = @($ComposeArgument) + @("up", "-d", "--wait", "--wait-timeout", "$WaitTimeout", "--remove-orphans") + $infra
-
     Write-Info ("Волна 1/{0}: инфраструктура ({1})" -f ([Math]::Ceiling($appServices.Count / $WaveSize) + 1), ($infra -join ", "))
 
-    if ($dryRun) {
-        Write-Host ("docker " + ($infraCommand -join " "))
-    }
-    else {
-        & docker @infraCommand
-
-        if ($LASTEXITCODE -ne 0) {
-            throw "docker compose up (инфраструктура) завершился с ошибкой."
-        }
-    }
+    Invoke-MarsComposeUpWave -ComposeArgument $ComposeArgument -WaitTimeout $WaitTimeout `
+        -Service $infra -Label "инфраструктура" -RemoveOrphans -DryRun:$dryRun
 
     # Сверка паролей ролей — после Postgres, но до первого сервиса приложения:
     # иначе сервис стартует с новым паролем, роль ещё со старым, и мигратор
@@ -789,20 +1199,11 @@ function Invoke-MarsComposeUpInWaves {
     for ($i = 0; $i -lt $appServices.Count; $i += $WaveSize) {
         $last = [Math]::Min($i + $WaveSize - 1, $appServices.Count - 1)
         $chunk = @($appServices[$i..$last])
-        $command = @($ComposeArgument) + @("up", "-d", "--wait", "--wait-timeout", "$WaitTimeout") + $chunk
 
         Write-Info ("Волна {0}: {1}" -f $wave, ($chunk -join ", "))
 
-        if ($dryRun) {
-            Write-Host ("docker " + ($command -join " "))
-        }
-        else {
-            & docker @command
-
-            if ($LASTEXITCODE -ne 0) {
-                throw "docker compose up (волна $wave) завершился с ошибкой."
-            }
-        }
+        Invoke-MarsComposeUpWave -ComposeArgument $ComposeArgument -WaitTimeout $WaitTimeout `
+            -Service $chunk -Label ("волна {0}" -f $wave) -DryRun:$dryRun
 
         $wave++
     }
