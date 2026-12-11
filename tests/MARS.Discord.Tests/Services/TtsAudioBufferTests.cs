@@ -32,6 +32,16 @@ public class TtsAudioBufferTests
     }
 
     [Fact]
+    public void PublicConstructorUsesSystemClockAndDefaultLimits()
+    {
+        var buffer = new TtsAudioBuffer(NullLogger<TtsAudioBuffer>.Instance);
+
+        buffer.Put("phrase-1", new byte[] { 1, 2, 3 });
+
+        Assert.NotNull(buffer.Get("phrase-1"));
+    }
+
+    [Fact]
     public void UnknownIdReturnsNull()
     {
         var buffer = Create();

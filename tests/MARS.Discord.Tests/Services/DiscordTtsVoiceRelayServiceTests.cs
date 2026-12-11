@@ -1,4 +1,5 @@
 using DSharpPlus;
+using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
@@ -882,6 +883,106 @@ public class DiscordTtsVoiceRelayServiceTests
         await service.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// Диагностика релея объясняет, почему он выключен: проба инфраструктуры и
+    /// присутствие цели в канале.
+    /// </summary>
+    [Fact]
+    public async Task GetStatusDescribesRoutingState()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        var service = CreateService();
+
+        var before = service.GetStatus();
+        Assert.False(before.IsVoiceRoutingEnabled);
+        Assert.True(before.TargetUserInChannel);
+        Assert.False(before.BotInChannel);
+        Assert.Null(before.LastError);
+
+        await StartRelayAsync(service);
+
+        var after = service.GetStatus();
+        Assert.True(after.IsVoiceRoutingEnabled);
+        Assert.True(after.BotInChannel);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Базовый резолвер id бота читает пользователя из gateway; без клиента он
+    /// честно возвращает null, а не падает.
+    /// </summary>
+    [Fact]
+    public void ResolveBotUserIdReturnsNullWithoutGatewayClient()
+    {
+        var service = CreateBaseService();
+
+        Assert.Null(service.ResolveBotUserId());
+    }
+
+    /// <summary>
+    /// Gateway-событие переключает маршрутизацию: вход цели в канал поднимает
+    /// релей, выход — выключает и убирает бота из канала.
+    /// </summary>
+    [Fact]
+    public async Task VoiceStateEventsEnableAndDisableRouting()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        Func<DiscordClient, VoiceStateUpdatedEventArgs, Task>? handler = null;
+        _gateway
+            .Setup(gateway =>
+                gateway.RegisterVoiceStateUpdatedHandler(
+                    It.IsAny<Func<DiscordClient, VoiceStateUpdatedEventArgs, Task>>()
+                )
+            )
+            .Callback<Func<DiscordClient, VoiceStateUpdatedEventArgs, Task>>(registered =>
+                handler = registered
+            );
+
+        var service = CreateService();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(handler);
+
+        await handler!(null!, CreateVoiceStateArgs(TargetUser, TargetChannel));
+        await WaitUntilAsync(() => service.IsVoiceRoutingEnabled);
+
+        SetupTargetPresence(null);
+        await handler!(null!, CreateVoiceStateArgs(TargetUser, null));
+        await WaitUntilAsync(() => !service.IsVoiceRoutingEnabled);
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Исключение внутри восстановления плеера обязано выключить релей и убрать
+    /// бота из канала: иначе он «играл» бы в плеер без voice-состояния.
+    /// </summary>
+    [Fact]
+    public async Task RecoveryExceptionTurnsRelayOff()
+    {
+        SetupTargetPresence(TargetChannel);
+        SetupGuild();
+        _lavalink.SessionId = "node-1";
+        var service = CreateService();
+        await StartRelayAsync(service);
+        Assert.True(service.IsVoiceRoutingEnabled);
+
+        _gateway
+            .Setup(gateway => gateway.GetCachedVoiceSession(GuildId))
+            .Throws(new InvalidOperationException("кэш сессий недоступен"));
+        _lavalink.RaiseNodeReady("node-2");
+
+        await WaitUntilAsync(() => !service.IsVoiceRoutingEnabled);
+        _gateway.Verify(
+            gateway => gateway.SendVoiceLeaveAsync(GuildId, It.IsAny<CancellationToken>()),
+            Times.AtLeastOnce
+        );
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     private void SetupTargetPresence(ulong? channel) =>
         _gateway.Setup(gateway => gateway.GetUserVoiceChannelId(TargetUser)).Returns(channel);
 
@@ -947,6 +1048,49 @@ public class DiscordTtsVoiceRelayServiceTests
             );
 
         return started.Task;
+    }
+
+    private DiscordTtsVoiceRelayService CreateBaseService() =>
+        new(
+            _gateway.Object,
+            _hub,
+            _lavalink,
+            _buffer,
+            Options.Create(
+                new DiscordConfiguration
+                {
+                    TtsRelayTargetUserId = TargetUser,
+                    TtsRelayTargetVoiceChannelId = TargetChannel,
+                }
+            ),
+            Options.Create(new ServiceEndpoints { Discord = DiscordEndpoint }),
+            _activities.Object,
+            NullLogger<DiscordTtsVoiceRelayService>.Instance
+        );
+
+    /// <summary>
+    /// DSharpPlus создаёт аргументы события внутри клиента, публичного
+    /// конструктора нет: для проверки обработчика состояние собирается
+    /// отражением.
+    /// </summary>
+    private static VoiceStateUpdatedEventArgs CreateVoiceStateArgs(ulong userId, ulong? channelId)
+    {
+        var state = (DiscordVoiceState)
+            Activator.CreateInstance(typeof(DiscordVoiceState), nonPublic: true)!;
+        typeof(DiscordVoiceState)
+            .GetProperty(nameof(DiscordVoiceState.UserId))!
+            .SetValue(state, userId);
+        typeof(DiscordVoiceState)
+            .GetProperty(nameof(DiscordVoiceState.ChannelId))!
+            .SetValue(state, channelId);
+
+        var args = (VoiceStateUpdatedEventArgs)
+            Activator.CreateInstance(typeof(VoiceStateUpdatedEventArgs), nonPublic: true)!;
+        typeof(VoiceStateUpdatedEventArgs)
+            .GetProperty(nameof(VoiceStateUpdatedEventArgs.After))!
+            .SetValue(args, state);
+
+        return args;
     }
 
     private async Task StartRelayAsync(TestRelayService service)
