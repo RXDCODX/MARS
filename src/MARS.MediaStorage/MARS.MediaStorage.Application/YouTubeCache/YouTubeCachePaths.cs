@@ -29,16 +29,19 @@ public static class YouTubeCachePaths
 
     public static string ContentType(YouTubeMediaKind kind, string? container)
     {
-        var normalized = NormalizeContainer(container) ?? DefaultExtension(kind);
+        // Расширение и MIME строятся из одного решения: неизвестный контейнер
+        // даёт дефолтное расширение, и MIME обязан быть MIME этого расширения,
+        // а не application/octet-stream поверх audio.m4a.
+        var extension = Extension(kind, container);
 
-        return normalized switch
+        return extension switch
         {
             "m4a" => "audio/mp4",
             "mp4" => "video/mp4",
             "webm" => kind == YouTubeMediaKind.Video ? "video/webm" : "audio/webm",
-            "opus" => "audio/webm",
+            "opus" => "audio/ogg",
             "mkv" => "video/x-matroska",
-            _ => "application/octet-stream",
+            _ => kind == YouTubeMediaKind.Video ? "video/mp4" : "audio/mp4",
         };
     }
 
@@ -62,8 +65,9 @@ public static class YouTubeCachePaths
 
     /// <summary>
     /// Приводит контейнер yt-dlp к нижнему регистру без точки. Неизвестное
-    /// значение не подменяется: <see cref="ContentType"/> тогда честно отдаёт
-    /// <c>application/octet-stream</c>.
+    /// значение не подменяется здесь: <see cref="Extension"/> отдаёт дефолт,
+    /// а <see cref="ContentType"/> — MIME этого дефолта, чтобы пара
+    /// «расширение — content type» всегда совпадала.
     /// </summary>
     public static string? NormalizeContainer(string? container)
     {

@@ -152,6 +152,20 @@ public sealed class YouTubeMediaCacheStore
         }
     }
 
+    /// <summary>
+    /// Лежит ли файл вида в памяти прямо сейчас. Нужен, чтобы статус в БД
+    /// <c>Ready</c> не пережил LRU-вытеснение и не отдавал мёртвую ссылку.
+    /// </summary>
+    public bool Contains(string videoId, YouTubeMediaKind kind)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(videoId);
+
+        lock (_sync)
+        {
+            return _entries.ContainsKey(new EntryKey(videoId, kind));
+        }
+    }
+
     public void Remove(string videoId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(videoId);

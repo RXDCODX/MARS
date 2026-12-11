@@ -40,14 +40,14 @@ public sealed class YouTubeMediaCachePrefetchService
     private readonly IYouTubeApi _youTubeApi;
     private readonly IYouTubeMediaCacheRepository _repository;
     private readonly YouTubeMediaCacheStore _store;
-    private readonly IServiceProvider _serviceProvider;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<YouTubeMediaCachePrefetchService> _logger;
 
     public YouTubeMediaCachePrefetchService(
         IYouTubeApi youTubeApi,
         IYouTubeMediaCacheRepository repository,
         YouTubeMediaCacheStore store,
-        IServiceProvider serviceProvider,
+        IServiceScopeFactory scopeFactory,
         IOptions<YouTubeCacheOptions> options,
         TimeProvider timeProvider,
         ILogger<YouTubeMediaCachePrefetchService> logger
@@ -56,7 +56,7 @@ public sealed class YouTubeMediaCachePrefetchService
         _youTubeApi = youTubeApi;
         _repository = repository;
         _store = store;
-        _serviceProvider = serviceProvider;
+        _scopeFactory = scopeFactory;
         _options = options.Value;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -273,7 +273,12 @@ public sealed class YouTubeMediaCachePrefetchService
             {
                 var stream = await SelectVideoStreamAsync(entry.VideoId, cancellationToken);
                 formatId = stream.FormatId;
-                container = YouTubeCachePaths.NormalizeContainer(stream.Container);
+
+                // yt-dlp получает --merge-output-format mp4 и --recode-video mp4,
+                // поэтому итоговый файл всегда mp4, даже если исходный поток был
+                // webm. Записывать контейнер потока нельзя: URL и MIME разошлись
+                // бы с реальными байтами.
+                container = "mp4";
 
                 await _youTubeApi.DownloadVideoAsync(
                     entry.VideoId,
@@ -339,8 +344,12 @@ public sealed class YouTubeMediaCachePrefetchService
                 ? streams.Where(stream => stream.Height > 0 && stream.Height <= maxHeight)
                 : streams.Where(stream => stream.Height > 0);
 
+        // Muxed-формат (1080p+ обычно video-only) несёт звук сам: предпочитаем
+        // его, иначе оверлей получает видео без аудио. Video-only берём только
+        // если muxed нет — тогда DownloadVideoAsync докачает bestaudio.
         var best = candidates
-            .OrderByDescending(stream => stream.Height)
+            .OrderByDescending(stream => stream.HasAudio)
+            .ThenByDescending(stream => stream.Height)
             .ThenByDescending(stream => stream.BitsPerSecond)
             .FirstOrDefault();
 
@@ -349,7 +358,8 @@ public sealed class YouTubeMediaCachePrefetchService
             // Ролик может не иметь потоков ниже лимита: лучше взять лучший
             // доступный, чем отказать в прогреве целиком.
             best = streams
-                .OrderByDescending(stream => stream.Height)
+                .OrderByDescending(stream => stream.HasAudio)
+                .ThenByDescending(stream => stream.Height)
                 .ThenByDescending(stream => stream.BitsPerSecond)
                 .FirstOrDefault();
         }
@@ -444,7 +454,12 @@ public sealed class YouTubeMediaCachePrefetchService
     {
         try
         {
-            var bus = _serviceProvider.GetRequiredService<IMessageBus>();
+            // IMessageBus в Wolverine 6 scoped: singleton-служба не имеет права
+            // брать его из корневого провайдера — ValidateScopes в Development
+            // бросил бы, а публикация потерялась. Свой scope на каждое событие
+            // разрывает captive-зависимость.
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
             var status = succeeded ? "ready" : "failed";
 
             await bus.PublishAsync(

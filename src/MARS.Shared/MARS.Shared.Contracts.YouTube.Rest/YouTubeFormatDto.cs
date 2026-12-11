@@ -9,5 +9,7 @@ public sealed record YouTubeFormatDto(
     double BitsPerSecond,
     int Width,
     int Height,
-    bool IsAudioOnly
+    bool IsAudioOnly,
+    bool HasAudio,
+    bool HasVideo
 );

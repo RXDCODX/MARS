@@ -96,7 +96,11 @@ public static class YtDlpArguments
     {
         if (!string.IsNullOrWhiteSpace(request.FormatId))
         {
-            return request.FormatId.Trim();
+            var formatId = request.FormatId.Trim();
+
+            // Явно выбранный video-only формат не содержит звука: yt-dlp должен
+            // докачать лучшую аудио-дорожку и слить её с видео.
+            return request.WithAudio ? $"{formatId}+bestaudio/best" : formatId;
         }
 
         if (request.Kind == YouTubeDownloadKind.Audio)

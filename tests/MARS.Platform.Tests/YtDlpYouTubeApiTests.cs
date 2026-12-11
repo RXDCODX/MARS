@@ -285,6 +285,101 @@ public class YtDlpYouTubeApiTests
     }
 
     [Fact]
+    public async Task DownloadVideoOnlyStreamAsksServiceToMergeAudio()
+    {
+        var (api, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent([7, 8]),
+        });
+        var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "video.mp4");
+
+        try
+        {
+            await api.DownloadVideoAsync(
+                VideoId,
+                new YouTubeVideoStream("137", "mp4", 1920, 1080, 4_000_000, HasAudio: false),
+                path,
+                Token
+            );
+
+            var request = Assert.Single(handler.Requests);
+            Assert.Contains("formatId=137", request, StringComparison.Ordinal);
+            Assert.Contains("withAudio=true", request, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DownloadMuxedStreamDoesNotDuplicateAudio()
+    {
+        var (api, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent([9]),
+        });
+        var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "video.mp4");
+
+        try
+        {
+            await api.DownloadVideoAsync(
+                VideoId,
+                new YouTubeVideoStream("18", "mp4", 640, 360, 500_000, HasAudio: true),
+                path,
+                Token
+            );
+
+            var request = Assert.Single(handler.Requests);
+            Assert.Contains("formatId=18", request, StringComparison.Ordinal);
+            Assert.DoesNotContain("withAudio", request, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task FormatsExposeAudioAndVideoFlags()
+    {
+        var (api, _) = Create(_ =>
+            RecordingHttpMessageHandler.Json(
+                """
+                {
+                  "audio": [],
+                  "video": [
+                    {
+                      "formatId": "18",
+                      "container": "mp4",
+                      "bitsPerSecond": 500000,
+                      "width": 640,
+                      "height": 360,
+                      "isAudioOnly": false,
+                      "hasAudio": true,
+                      "hasVideo": true
+                    }
+                  ]
+                }
+                """
+            )
+        );
+
+        var stream = Assert.Single(await api.GetVideoStreamsAsync(VideoId, Token));
+
+        Assert.Equal("18", stream.FormatId);
+        Assert.True(stream.HasAudio);
+    }
+
+    [Fact]
     public async Task DownloadFailureDoesNotLeaveFile()
     {
         var (api, _) = Create(_ =>

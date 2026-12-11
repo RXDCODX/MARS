@@ -77,6 +77,7 @@ public sealed class YouTubeController(IYouTubeService youtube) : ControllerBase
         [FromQuery] string? kind = "audio",
         [FromQuery] int maxHeight = 1080,
         [FromQuery] string? formatId = null,
+        [FromQuery] bool withAudio = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -102,6 +103,7 @@ public sealed class YouTubeController(IYouTubeService youtube) : ControllerBase
             downloadKind.Value,
             maxHeight,
             string.IsNullOrWhiteSpace(formatId) ? null : formatId.Trim(),
+            withAudio,
             cancellationToken
         );
 

@@ -48,6 +48,11 @@ public sealed class YouTubeMediaCacheService(
             LastAccessUtc = now,
         };
 
+        // LRU-вытеснение не трогает БД: статус Ready там остаётся, а файла в
+        // памяти уже нет. Сверяем память с БД и возвращаем Evicted, чтобы
+        // Ensure поставил прогрев заново, а /cache не отдавал 404 под видом ready.
+        ReconcileWithMemory(entry);
+
         var wantAudio = IsMissing(entry.AudioStatus);
         var needVideo = wantVideo && IsMissing(entry.VideoStatus);
 
@@ -100,7 +105,18 @@ public sealed class YouTubeMediaCacheService(
 
         var entry = await repository.GetAsync(videoId, cancellationToken);
 
-        return entry is null ? null : Map(entry);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        if (ReconcileWithMemory(entry))
+        {
+            entry.UpdatedAtUtc = timeProvider.GetUtcNow();
+            await repository.UpdateAsync(entry, cancellationToken);
+        }
+
+        return Map(entry);
     }
 
     public Task<YouTubeCachedMedia?> OpenMediaAsync(
@@ -212,4 +228,33 @@ public sealed class YouTubeMediaCacheService(
             is YouTubeMediaCacheStatus.None
                 or YouTubeMediaCacheStatus.Failed
                 or YouTubeMediaCacheStatus.Evicted;
+
+    /// <summary>
+    /// Понижает <c>Ready</c> до <c>Evicted</c>, если файла в памяти больше нет.
+    /// Возвращает <c>true</c>, если запись изменилась.
+    /// </summary>
+    private bool ReconcileWithMemory(YouTubeMediaCacheEntry entry)
+    {
+        var changed = false;
+
+        if (
+            entry.AudioStatus == YouTubeMediaCacheStatus.Ready
+            && !store.Contains(entry.VideoId, YouTubeMediaKind.Audio)
+        )
+        {
+            entry.AudioStatus = YouTubeMediaCacheStatus.Evicted;
+            changed = true;
+        }
+
+        if (
+            entry.VideoStatus == YouTubeMediaCacheStatus.Ready
+            && !store.Contains(entry.VideoId, YouTubeMediaKind.Video)
+        )
+        {
+            entry.VideoStatus = YouTubeMediaCacheStatus.Evicted;
+            changed = true;
+        }
+
+        return changed;
+    }
 }

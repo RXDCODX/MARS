@@ -113,11 +113,18 @@ public static class YtDlpJsonParser
             }
 
             var videoCodec = ReadString(format, "vcodec");
-            var isAudioOnly = string.Equals(videoCodec, "none", StringComparison.OrdinalIgnoreCase);
+            var audioCodec = ReadString(format, "acodec");
+            var hasVideo = !string.Equals(videoCodec, "none", StringComparison.OrdinalIgnoreCase);
+            var hasAudio = !string.Equals(audioCodec, "none", StringComparison.OrdinalIgnoreCase);
             var width = (int)ReadDouble(format, "width");
             var height = (int)ReadDouble(format, "height");
 
-            if (!isAudioOnly && (width == 0 || height == 0))
+            if (hasVideo && (width == 0 || height == 0))
+            {
+                continue;
+            }
+
+            if (!hasAudio && !hasVideo)
             {
                 continue;
             }
@@ -135,7 +142,15 @@ public static class YtDlpJsonParser
             }
 
             result.Add(
-                new YtDlpFormat(formatId, container, bitsPerSecond, width, height, isAudioOnly)
+                new YtDlpFormat(
+                    formatId,
+                    container,
+                    bitsPerSecond,
+                    width,
+                    height,
+                    hasAudio,
+                    hasVideo
+                )
             );
         }
 

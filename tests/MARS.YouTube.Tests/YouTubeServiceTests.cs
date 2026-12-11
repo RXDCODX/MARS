@@ -48,8 +48,16 @@ public class YouTubeServiceTests
                 null,
                 false,
                 [
-                    new YtDlpFormat("140", "m4a", 128, 0, 0, true),
-                    new YtDlpFormat("137", "mp4", 4000, 1920, 1080, false),
+                    new YtDlpFormat("140", "m4a", 128, 0, 0, HasAudio: true, HasVideo: false),
+                    new YtDlpFormat(
+                        "137",
+                        "mp4",
+                        4000,
+                        1920,
+                        1080,
+                        HasAudio: false,
+                        HasVideo: true
+                    ),
                 ]
             ),
         };
@@ -206,7 +214,14 @@ public class YouTubeServiceTests
         };
         var service = new YouTubeService(runner, new StubStatusSource());
 
-        var media = await service.DownloadAsync("dQw4w9WgXcQ", kind, 1080, null, cancellationToken);
+        var media = await service.DownloadAsync(
+            "dQw4w9WgXcQ",
+            kind,
+            1080,
+            null,
+            withAudio: false,
+            cancellationToken
+        );
 
         Assert.Equal(expected, media.ContentType);
         Assert.Equal("Title", media.Title);

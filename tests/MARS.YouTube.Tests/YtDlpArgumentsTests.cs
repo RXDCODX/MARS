@@ -152,6 +152,20 @@ public class YtDlpArgumentsTests
     }
 
     [Fact]
+    public void VideoOnlyFormatIdMergesBestAudio()
+    {
+        var request = new YtDlpDownloadRequest(
+            "dQw4w9WgXcQ",
+            YouTubeDownloadKind.Video,
+            1080,
+            "137",
+            WithAudio: true
+        );
+
+        Assert.Equal("137+bestaudio/best", YtDlpArguments.BuildSelector(request));
+    }
+
+    [Fact]
     public void EmptyOptionalSettingsAddNoArguments()
     {
         var options = new YouTubeOptions

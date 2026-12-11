@@ -73,10 +73,11 @@ public sealed class YouTubeService(IYtDlpRunner runner, IYouTubeStatusSource sta
         YouTubeDownloadKind kind,
         int maxHeight,
         string? formatId,
+        bool withAudio,
         CancellationToken cancellationToken
     )
     {
-        var request = new YtDlpDownloadRequest(videoId, kind, maxHeight, formatId);
+        var request = new YtDlpDownloadRequest(videoId, kind, maxHeight, formatId, withAudio);
         var result = await runner.DownloadAsync(request, cancellationToken);
 
         return new YouTubeMediaFile(
@@ -159,7 +160,9 @@ public sealed class YouTubeService(IYtDlpRunner runner, IYouTubeStatusSource sta
             format.BitsPerSecond,
             format.Width,
             format.Height,
-            format.IsAudioOnly
+            format.IsAudioOnly,
+            format.HasAudio,
+            format.HasVideo
         );
 
     private static string RequireQuery(string query)

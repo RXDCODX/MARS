@@ -85,7 +85,14 @@ public class YouTubeControllerTests
         };
         var controller = Create(service);
 
-        var result = await controller.GetFile(VideoId, "video", 1080, null, cancellationToken);
+        var result = await controller.GetFile(
+            VideoId,
+            "video",
+            1080,
+            null,
+            withAudio: false,
+            cancellationToken
+        );
 
         var file = Assert.IsType<FileStreamResult>(result);
         Assert.Equal("video/mp4", file.ContentType);
@@ -107,10 +114,27 @@ public class YouTubeControllerTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         AssertProblem(
-            await controller.GetFile(VideoId, "other", 1080, null, cancellationToken),
+            await controller.GetFile(
+                VideoId,
+                "other",
+                1080,
+                null,
+                withAudio: false,
+                cancellationToken
+            ),
             400
         );
-        AssertProblem(await controller.GetFile(VideoId, "video", 1, null, cancellationToken), 400);
+        AssertProblem(
+            await controller.GetFile(
+                VideoId,
+                "video",
+                1,
+                null,
+                withAudio: false,
+                cancellationToken
+            ),
+            400
+        );
     }
 
     [Fact]
@@ -212,6 +236,7 @@ public class YouTubeControllerTests
             YouTubeDownloadKind kind,
             int maxHeight,
             string? formatId,
+            bool withAudio,
             CancellationToken cancellationToken
         ) => Task.FromResult(Media);
 

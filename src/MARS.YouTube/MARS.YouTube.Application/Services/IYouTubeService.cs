@@ -23,6 +23,7 @@ public interface IYouTubeService
         YouTubeDownloadKind kind,
         int maxHeight,
         string? formatId,
+        bool withAudio,
         CancellationToken cancellationToken
     );
 

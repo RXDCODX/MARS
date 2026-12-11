@@ -19,6 +19,7 @@ public class YtDlpJsonParserTests
                 { "format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "abr": 128, "width": null, "height": null },
                 { "format_id": "137", "ext": "mp4", "vcodec": "avc1.640028", "acodec": "none", "tbr": 4000, "width": 1920, "height": 1080 },
                 { "format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "tbr": 160 },
+                { "format_id": "18", "ext": "mp4", "vcodec": "avc1.42001E", "acodec": "mp4a.40.2", "tbr": 500, "width": 640, "height": 360 },
                 { "format_id": "sb0", "ext": "mhtml", "vcodec": "none" }
               ]
             }
@@ -32,15 +33,28 @@ public class YtDlpJsonParserTests
         Assert.Equal(212.5, video.DurationSeconds);
         Assert.Equal("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", video.ThumbnailUrl);
         Assert.False(video.IsLive);
-        Assert.Equal(3, video.Formats.Count);
+        Assert.Equal(4, video.Formats.Count);
         Assert.Contains(
             video.Formats,
             format =>
-                format is { FormatId: "137", Container: "mp4", Height: 1080, IsAudioOnly: false }
+                format
+                    is {
+                        FormatId: "137",
+                        Container: "mp4",
+                        Height: 1080,
+                        IsAudioOnly: false,
+                        HasVideo: true,
+                        HasAudio: false
+                    }
         );
         Assert.Contains(
             video.Formats,
             format => format is { FormatId: "140", Container: "m4a", IsAudioOnly: true }
+        );
+        Assert.Contains(
+            video.Formats,
+            format =>
+                format is { FormatId: "18", IsAudioOnly: false, HasVideo: true, HasAudio: true }
         );
     }
 

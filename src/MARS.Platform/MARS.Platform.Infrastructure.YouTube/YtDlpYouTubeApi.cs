@@ -146,7 +146,8 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
                 format.Container,
                 format.Width,
                 format.Height,
-                (long)format.BitsPerSecond
+                (long)format.BitsPerSecond,
+                format.HasAudio
             )),
         ];
     }
@@ -170,7 +171,7 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
         CancellationToken cancellationToken = default
     ) =>
         DownloadToFileAsync(
-            BuildFileUrl(videoId, "video", stream.FormatId),
+            BuildFileUrl(videoId, "video", stream.FormatId, withAudio: !stream.HasAudio),
             filePath,
             cancellationToken
         );
@@ -253,13 +254,23 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
         }
     }
 
-    private static string BuildFileUrl(string videoId, string kind, string? formatId)
+    private static string BuildFileUrl(
+        string videoId,
+        string kind,
+        string? formatId,
+        bool withAudio = false
+    )
     {
         var url = $"api/YouTube/videos/{Uri.EscapeDataString(videoId)}/file?kind={kind}";
 
         if (!string.IsNullOrWhiteSpace(formatId))
         {
             url = string.Concat(url, "&formatId=", Uri.EscapeDataString(formatId));
+        }
+
+        if (withAudio)
+        {
+            url = string.Concat(url, "&withAudio=true");
         }
 
         return url;

@@ -3,6 +3,7 @@ using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Infrastructure.Media.YouTube;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Messaging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -305,6 +306,110 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         Assert.Single(events);
     }
 
+    [Fact]
+    public async Task PrefersMuxedStreamOverHigherVideoOnly()
+    {
+        var workDirectory = CreateWorkDirectory();
+        var entry = CreateEntry();
+        entry.VideoStatus = YouTubeMediaCacheStatus.None;
+        entry.AudioStatus = YouTubeMediaCacheStatus.None;
+        var repository = new InMemoryRepository(entry);
+        var api = CreateApi(
+            onVideo: path => File.WriteAllBytes(path, "muxed-bytes"u8.ToArray()),
+            videoStreams:
+            [
+                new YouTubeVideoStream("video-only-1080", "mp4", 1920, 1080, 4_000_000),
+                new YouTubeVideoStream("muxed-720", "mp4", 1280, 720, 2_000_000, HasAudio: true),
+            ]
+        );
+        var events = new List<YouTubeMediaCacheCompletedEvent>();
+        var store = CreateStore(workDirectory);
+        var service = CreateService(api, repository, store, CreateBus(events), workDirectory);
+
+        try
+        {
+            await service.ProcessAsync(
+                new YouTubeCachePrefetchRequest("video-1", "https://youtu.be/video-1", false, true),
+                TestContext.Current.CancellationToken
+            );
+
+            api.Verify(
+                client =>
+                    client.DownloadVideoAsync(
+                        It.IsAny<string>(),
+                        It.Is<YouTubeVideoStream>(stream => stream.FormatId == "muxed-720"),
+                        It.IsAny<string>(),
+                        It.IsAny<CancellationToken>()
+                    ),
+                Times.Once
+            );
+
+            Assert.Equal(
+                "video.mp4",
+                YouTubeCachePaths.FileName(YouTubeMediaKind.Video, entry.VideoContainer)
+            );
+            Assert.EndsWith("/video-1/video.mp4", Assert.Single(events).MediaUrl);
+        }
+        finally
+        {
+            DeleteDirectory(workDirectory);
+        }
+    }
+
+    [Fact]
+    public async Task PublishesFromSingletonWithValidatedScopes()
+    {
+        var workDirectory = CreateWorkDirectory();
+        var entry = CreateEntry();
+        entry.VideoStatus = YouTubeMediaCacheStatus.None;
+        var repository = new InMemoryRepository(entry);
+        var api = CreateApi(onAudio: path => File.WriteAllBytes(path, "audio"u8.ToArray()));
+        var events = new List<YouTubeMediaCacheCompletedEvent>();
+        var bus = CreateBus(events);
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(api.Object);
+        services.AddSingleton<IYouTubeMediaCacheRepository>(repository);
+        services.AddSingleton(CreateStore(workDirectory));
+        services.AddSingleton<IOptions<YouTubeCacheOptions>>(
+            Options.Create(
+                new YouTubeCacheOptions
+                {
+                    ChunkSizeBytes = 4,
+                    PinWindowMinutes = 10,
+                    PublicPathPrefix = "/api/MediaStorage/cache",
+                    WorkDirectory = workDirectory,
+                    VideoMaxHeight = 1080,
+                }
+            )
+        );
+        services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
+        services.AddScoped(_ => bus.Object);
+        services.AddSingleton<YouTubeMediaCachePrefetchService>();
+
+        await using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }
+        );
+
+        try
+        {
+            var service = provider.GetRequiredService<YouTubeMediaCachePrefetchService>();
+
+            await service.ProcessAsync(
+                new YouTubeCachePrefetchRequest("video-1", "https://youtu.be/video-1", true, false),
+                TestContext.Current.CancellationToken
+            );
+        }
+        finally
+        {
+            DeleteDirectory(workDirectory);
+        }
+
+        Assert.Single(events);
+        Assert.True(events[0].Succeeded);
+    }
+
     private static Mock<IYouTubeApi> CreateApi(
         Action<string>? onAudio = null,
         Action<string>? onVideo = null,
@@ -405,16 +510,16 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         int retryCount = 0
     )
     {
-        var provider = new Mock<IServiceProvider>();
-        provider
-            .Setup(serviceProvider => serviceProvider.GetService(typeof(IMessageBus)))
-            .Returns(bus.Object);
+        var services = new ServiceCollection();
+        services.AddScoped(_ => bus.Object);
+
+        var provider = services.BuildServiceProvider();
 
         return new YouTubeMediaCachePrefetchService(
             api.Object,
             repository,
             store,
-            provider.Object,
+            provider.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(
                 new YouTubeCacheOptions
                 {
