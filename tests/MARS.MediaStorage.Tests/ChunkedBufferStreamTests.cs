@@ -75,6 +75,62 @@ public sealed class ChunkedBufferStreamTests
     }
 
     [Fact]
+    public void PositionSetterSeeksFromStart()
+    {
+        var buffer = CreateBuffer(4, "0123456789");
+        using var stream = new ChunkedBufferStream(buffer);
+
+        stream.Position = 3;
+
+        Assert.Equal(3, stream.Position);
+        var target = new byte[2];
+        Assert.Equal(2, stream.Read(target, 0, target.Length));
+        Assert.Equal("34"u8.ToArray(), target);
+    }
+
+    [Fact]
+    public async Task ReadAsyncByteArrayOverloadReadsFromPosition()
+    {
+        var buffer = CreateBuffer(3, "abcdef");
+        using var stream = new ChunkedBufferStream(buffer);
+        stream.Position = 1;
+
+        var target = new byte[4];
+        var read = await stream.ReadAsync(
+            target,
+            0,
+            target.Length,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(4, read);
+        Assert.Equal("bcde"u8.ToArray(), target);
+    }
+
+    [Fact]
+    public void FlushDoesNothing()
+    {
+        var buffer = CreateBuffer(4, "0123");
+        using var stream = new ChunkedBufferStream(buffer);
+
+        stream.Flush();
+
+        Assert.Equal(0, stream.Position);
+        Assert.True(stream.CanRead);
+    }
+
+    [Fact]
+    public void ChunkCountReflectsAppendedChunks()
+    {
+        var buffer = new ChunkedBuffer(chunkSizeBytes: 4);
+        buffer.Append("abcdef"u8);
+
+        Assert.Equal(2, buffer.ChunkCount);
+
+        buffer.Complete();
+    }
+
+    [Fact]
     public void CompleteRejectsFurtherAppends()
     {
         var buffer = new ChunkedBuffer(chunkSizeBytes: 4);

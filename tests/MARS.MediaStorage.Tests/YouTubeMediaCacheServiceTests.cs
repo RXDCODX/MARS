@@ -68,6 +68,72 @@ public sealed class YouTubeMediaCacheServiceTests
         Assert.EndsWith("/video-1/audio.m4a", status.MediaUrl);
     }
 
+    /// <summary>
+    /// Открытие кэша отдаёт настоящий контейнер и поток: клиент получает
+    /// Content-Type и имя файла, совпадающие с байтами, а не заглушку mp4.
+    /// </summary>
+    [Fact]
+    public async Task OpenMediaAsyncReturnsCachedStreamWithRealContainer()
+    {
+        var repository = new InMemoryRepository(ReadyAudioEntry());
+        var store = CreateStore(budgetBytes: 1024);
+        var service = CreateService(repository, store, new RecordingPrefetcher());
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        store.Write("video-1", YouTubeMediaKind.Audio, CreateBuffer("aaaaaa"), "140", "m4a");
+
+        var media = await service.OpenMediaAsync(
+            "video-1",
+            YouTubeMediaKind.Audio,
+            cancellationToken
+        );
+
+        Assert.NotNull(media);
+        Assert.Equal("audio/mp4", media.ContentType);
+        Assert.Equal("audio.m4a", media.FileName);
+        Assert.Equal(6, media.Length);
+
+        media.Stream.Dispose();
+    }
+
+    [Fact]
+    public async Task OpenMediaAsyncReturnsNullWhenNothingIsCached()
+    {
+        var service = CreateService(
+            new InMemoryRepository(),
+            CreateStore(budgetBytes: 1024),
+            new RecordingPrefetcher()
+        );
+
+        var media = await service.OpenMediaAsync(
+            "video-1",
+            YouTubeMediaKind.Audio,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Null(media);
+    }
+
+    /// <summary>
+    /// После рестарта процесса память пуста, а статусы Ready в БД лгут: сброс
+    /// помечает записи Evicted и чистит RAM, чтобы прогрев пошёл заново.
+    /// </summary>
+    [Fact]
+    public async Task ResetOnStartupMarksEntriesEvictedAndClearsStore()
+    {
+        var repository = new InMemoryRepository(ReadyAudioEntry());
+        var store = CreateStore(budgetBytes: 1024);
+        var service = CreateService(repository, store, new RecordingPrefetcher());
+
+        store.Write("video-1", YouTubeMediaKind.Audio, CreateBuffer("aaaaaa"), "140", "m4a");
+
+        await service.ResetOnStartupAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, repository.ResetCalls);
+        Assert.False(store.Contains("video-1", YouTubeMediaKind.Audio));
+        Assert.Equal(0, store.TotalBytes);
+    }
+
     private static YouTubeMediaCacheEntry ReadyAudioEntry() =>
         new()
         {
@@ -163,6 +229,12 @@ public sealed class YouTubeMediaCacheServiceTests
         public Task<int> ResetToEvictedAsync(
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken = default
-        ) => Task.FromResult(0);
+        )
+        {
+            ResetCalls++;
+            return Task.FromResult(0);
+        }
+
+        public int ResetCalls { get; private set; }
     }
 }

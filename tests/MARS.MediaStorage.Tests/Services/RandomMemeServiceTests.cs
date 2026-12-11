@@ -440,6 +440,36 @@ public class RandomMemeServiceTests : IDisposable
         );
     }
 
+    /// <summary>
+    /// Пометка «файл не конвертируется» снимается и ставится без создания
+    /// второй записи; неизвестный и пустой id не считаются успехом.
+    /// </summary>
+    [Fact]
+    public async Task FileNotConvertableFlagIsSetIdempotently()
+    {
+        var type = await CreateTypeAsync("коты");
+        var order = await CreateOrderAsync(type.Id, "кот.mp4");
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        Assert.True(await _service.SetFileNotConvertableAsync(order.Id, true, cancellationToken));
+        var marked = await _service.GetMemeOrderByIdAsync(order.Id, cancellationToken);
+        Assert.True(marked!.IsFileNotConvertable);
+
+        // Повторное значение уже стоит: операция успешна и запись не меняется.
+        Assert.True(await _service.SetFileNotConvertableAsync(order.Id, true, cancellationToken));
+
+        Assert.True(await _service.SetFileNotConvertableAsync(order.Id, false, cancellationToken));
+        var unmarked = await _service.GetMemeOrderByIdAsync(order.Id, cancellationToken);
+        Assert.False(unmarked!.IsFileNotConvertable);
+
+        Assert.False(
+            await _service.SetFileNotConvertableAsync(Guid.NewGuid(), true, cancellationToken)
+        );
+        Assert.False(
+            await _service.SetFileNotConvertableAsync(Guid.Empty, true, cancellationToken)
+        );
+    }
+
     private async Task<MemeType> CreateTypeAsync(string name) =>
         await _service.CreateMemeTypeAsync(
             new MemeType { Name = name, FolderPath = $"Alerts/random_meme/{name}" },

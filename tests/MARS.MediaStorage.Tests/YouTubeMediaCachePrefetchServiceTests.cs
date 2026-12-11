@@ -70,6 +70,71 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         Assert.EndsWith("/video-1/video.mp4", events[1].MediaUrl);
     }
 
+    /// <summary>
+    /// Очередь разбирает фоновый воркер, а не прямой вызов шага: проверяется
+    /// связка Enqueue → ExecuteAsync → RunWorkerAsync и штатная остановка.
+    /// Ждём наблюдаемое состояние, а не фиксированную паузу.
+    /// </summary>
+    [Fact]
+    public async Task EnqueuedRequestIsDrainedByBackgroundWorkerAndStopsCleanly()
+    {
+        var workDirectory = CreateWorkDirectory();
+        var entry = CreateEntry();
+        var repository = new InMemoryRepository(entry);
+        var api = CreateApi(onAudio: path => File.WriteAllBytes(path, "audio"u8.ToArray()));
+        var events = new List<YouTubeMediaCacheCompletedEvent>();
+        var service = CreateService(
+            api,
+            repository,
+            CreateStore(workDirectory),
+            CreateBus(events),
+            workDirectory
+        );
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        try
+        {
+            service.Enqueue(
+                new YouTubeCachePrefetchRequest("video-1", "https://youtu.be/video-1", true, false)
+            );
+
+            await service.StartAsync(cancellationToken);
+            await WaitUntilAsync(() => entry.AudioStatus == YouTubeMediaCacheStatus.Ready);
+            await service.StopAsync(cancellationToken);
+        }
+        finally
+        {
+            DeleteDirectory(workDirectory);
+        }
+
+        Assert.Equal(YouTubeMediaCacheStatus.Ready, entry.AudioStatus);
+        var completed = Assert.Single(events);
+        Assert.True(completed.Succeeded);
+        Assert.Equal("audio", completed.Kind);
+    }
+
+    [Fact]
+    public void EnqueueRejectsNullRequest()
+    {
+        var workDirectory = CreateWorkDirectory();
+        var service = CreateService(
+            CreateApi(),
+            new InMemoryRepository(),
+            CreateStore(workDirectory),
+            CreateBus([]),
+            workDirectory
+        );
+
+        try
+        {
+            Assert.Throws<ArgumentNullException>(() => service.Enqueue(null!));
+        }
+        finally
+        {
+            DeleteDirectory(workDirectory);
+        }
+    }
+
     [Fact]
     public async Task PrefersM4aOverHigherBitrateWebm()
     {
@@ -638,6 +703,16 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
             CreatedAtUtc = Now,
             UpdatedAtUtc = Now,
         };
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Фоновый прогрев YouTube не завершился.");
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+    }
 
     private static string CreateWorkDirectory()
     {
