@@ -10,6 +10,9 @@ public class TrackInfo
     public string LastTimePlays { get; set; } = "";
     public string ArtworkUrl { get; set; } = "";
     public string VideoId { get; set; } = "";
+    public string MediaUrl { get; set; } = "";
+    public string MediaKind { get; set; } = "";
+    public string CacheStatus { get; set; } = "none";
     public bool IsDeleted { get; set; }
     public string CreatedAt { get; set; } = "";
     public string UpdatedAt { get; set; } = "";

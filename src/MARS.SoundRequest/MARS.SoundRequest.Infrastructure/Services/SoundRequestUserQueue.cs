@@ -54,6 +54,13 @@ public class SoundRequestUserQueue(
                 existingTrack.Duration = track.Duration;
                 existingTrack.ArtworkUrl = track.ArtworkUrl;
                 existingTrack.VideoId = track.VideoId;
+                existingTrack.MediaUrl = track.MediaUrl ?? existingTrack.MediaUrl;
+                existingTrack.MediaKind = track.MediaKind ?? existingTrack.MediaKind;
+                if (!string.IsNullOrWhiteSpace(track.CacheStatus))
+                {
+                    existingTrack.CacheStatus = track.CacheStatus;
+                }
+
                 existingTrack.UpdatedAt = DateTime.Now;
                 dbContext.Tracks.Update(existingTrack);
             }
@@ -313,6 +320,13 @@ public class SoundRequestUserQueue(
                 existingTrack.Duration = track.Duration;
                 existingTrack.ArtworkUrl = track.ArtworkUrl;
                 existingTrack.VideoId = track.VideoId;
+                existingTrack.MediaUrl = track.MediaUrl ?? existingTrack.MediaUrl;
+                existingTrack.MediaKind = track.MediaKind ?? existingTrack.MediaKind;
+                if (!string.IsNullOrWhiteSpace(track.CacheStatus))
+                {
+                    existingTrack.CacheStatus = track.CacheStatus;
+                }
+
                 existingTrack.UpdatedAt = DateTime.Now;
                 dbContext.Tracks.Update(existingTrack);
             }

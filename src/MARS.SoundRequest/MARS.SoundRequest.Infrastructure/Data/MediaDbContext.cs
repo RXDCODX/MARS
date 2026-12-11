@@ -20,6 +20,9 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
             entity.HasKey(e => e.Id);
             entity.Property(e => e.TrackName).HasMaxLength(300);
             entity.Property(e => e.Url).IsRequired();
+            entity.Property(e => e.MediaUrl).HasMaxLength(512);
+            entity.Property(e => e.MediaKind).HasMaxLength(16);
+            entity.Property(e => e.CacheStatus).HasMaxLength(16).HasDefaultValue("none");
             entity.HasQueryFilter(e => !e.IsDeleted);
         });
 

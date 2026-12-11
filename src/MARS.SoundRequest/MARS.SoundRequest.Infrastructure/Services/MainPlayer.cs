@@ -1,4 +1,6 @@
+using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Ports;
@@ -11,6 +13,7 @@ using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Infrastructure.Services;
 
@@ -25,11 +28,13 @@ public class MainPlayer(
     IMarsSchemaReady<MediaDbContext> schemaReady,
     IOptions<SoundRequestConfiguration> soundRequestOptions,
     IOptions<SpotifySoundRequestConfiguration> spotifyOptions,
-    ILogger<MainPlayer> logger
+    ILogger<MainPlayer> logger,
+    IMarsGrpcClient? grpcClient = null
 ) : IPlayerController, IHostedService, IDisposable
 {
     private const int MaxHistoryEntries = 1000;
     private readonly CancellationToken _cancellationToken = lifetime.ApplicationStopping;
+    private readonly IMarsGrpcClient? _grpcClient = grpcClient;
     private readonly IMarsSchemaReady<MediaDbContext> _schemaReady = schemaReady;
     private readonly SoundRequestConfiguration _soundRequestConfiguration =
         soundRequestOptions.Value;
@@ -112,6 +117,9 @@ public class MainPlayer(
             arg.TrackName,
             arg.Id
         );
+
+        // Кеш догружается в фоне: старт воспроизведения не должен ждать yt-dlp.
+        _ = WarmYouTubeCacheAsync(arg);
 
         await OnTrackStartedAsync(arg);
     }
@@ -558,6 +566,86 @@ public class MainPlayer(
         {
             await PlayNextFromQueueAsync();
         }
+    }
+
+    /// <summary>
+    /// Догружает видео в RAM-кеш при старте трека, чтобы оверлей мог включить
+    /// видеорежим. Ошибки только логируются: воспроизведение уже идёт.
+    /// </summary>
+    private async Task WarmYouTubeCacheAsync(BaseTrackInfo track)
+    {
+        if (_grpcClient is null || !TryGetYouTubeVideoId(track, out var videoId))
+        {
+            return;
+        }
+
+        try
+        {
+            var url = string.Concat(YouTubeVideoId.WatchBaseUrl, videoId);
+            var info = await _grpcClient.MediaStorage.EnsureYouTubeCacheAsync(
+                videoId,
+                url,
+                wantVideo: true,
+                _cancellationToken
+            );
+
+            await using var db = await dbFactory.CreateDbContextAsync(_cancellationToken);
+            var entity = await db.Tracks.FirstOrDefaultAsync(
+                candidate => candidate.Id == track.Id,
+                _cancellationToken
+            );
+
+            if (entity is null)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(info.MediaUrl))
+            {
+                entity.MediaUrl = info.MediaUrl;
+            }
+
+            if (!string.IsNullOrWhiteSpace(info.MediaKind))
+            {
+                entity.MediaKind = info.MediaKind;
+            }
+            else if (info.VideoStatus is not ("none" or ""))
+            {
+                entity.MediaKind = "video";
+            }
+            else if (string.IsNullOrWhiteSpace(entity.MediaKind))
+            {
+                entity.MediaKind = "audio";
+            }
+
+            entity.CacheStatus = string.IsNullOrWhiteSpace(info.Status) ? "failed" : info.Status;
+            entity.UpdatedAt = DateTime.Now;
+
+            await db.SaveChangesAsync(_cancellationToken);
+        }
+        catch (OperationCanceledException) when (_cancellationToken.IsCancellationRequested)
+        {
+            // Штатная остановка хоста.
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось догрузить YouTube-кеш при старте трека {TrackName} (ID: {TrackId})",
+                track.TrackName,
+                track.Id
+            );
+        }
+    }
+
+    private static bool TryGetYouTubeVideoId(BaseTrackInfo track, out string videoId)
+    {
+        videoId = string.Empty;
+
+        return (
+                !string.IsNullOrWhiteSpace(track.VideoId)
+                && YouTubeVideoId.TryExtract(track.VideoId, out videoId)
+            ) || YouTubeVideoId.TryExtract(track.Url?.ToString(), out videoId);
     }
 
     #endregion
