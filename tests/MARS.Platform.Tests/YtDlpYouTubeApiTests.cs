@@ -456,6 +456,38 @@ public class YtDlpYouTubeApiTests
         }
     }
 
+    [Fact]
+    public async Task FailedCopyRemovesPartiallyDownloadedFile()
+    {
+        var (api, _) = Create(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new ThrowingReadStream()),
+        });
+        var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "audio.m4a");
+
+        try
+        {
+            await Assert.ThrowsAsync<IOException>(() =>
+                api.DownloadAsync(
+                    VideoId,
+                    new YouTubeAudioStream("140", "mp4", 128_000, true),
+                    path,
+                    Token
+                )
+            );
+
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
     private static (YtDlpYouTubeApi Api, RecordingHttpMessageHandler Handler) Create(
         Func<HttpRequestMessage, HttpResponseMessage> responder,
         int searchLimit = 10
@@ -469,5 +501,50 @@ public class YtDlpYouTubeApiTests
         );
 
         return (api, handler);
+    }
+
+    /// <summary>
+    /// Отдаёт один байт и обрывается: так проверяется уборка недокачанного
+    /// файла на пути исключения.
+    /// </summary>
+    private sealed class ThrowingReadStream : Stream
+    {
+        private bool _served;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (!_served)
+            {
+                _served = true;
+                buffer[offset] = 1;
+                return 1;
+            }
+
+            throw new IOException("соединение оборвалось");
+        }
+
+        public override void Flush() { }
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
     }
 }
