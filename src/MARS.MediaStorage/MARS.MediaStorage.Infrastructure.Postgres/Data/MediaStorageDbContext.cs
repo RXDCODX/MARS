@@ -16,6 +16,8 @@ public class MediaStorageDbContext : DbContext
 
     public DbSet<MediaDownloadJob> MediaDownloadJobs => Set<MediaDownloadJob>();
 
+    public DbSet<YouTubeMediaCacheEntry> YouTubeMediaCacheEntries => Set<YouTubeMediaCacheEntry>();
+
     public DbSet<MemeTranscodeConversion> MemeTranscodeConversions =>
         Set<MemeTranscodeConversion>();
 
@@ -177,6 +179,23 @@ public class MediaStorageDbContext : DbContext
             entity.Property(e => e.ArtifactKind).HasConversion<int>();
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<YouTubeMediaCacheEntry>(entity =>
+        {
+            entity.ToTable("YouTubeMediaCacheEntries");
+
+            entity.HasKey(e => e.VideoId);
+
+            entity.Property(e => e.VideoId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Url).IsRequired();
+            entity.Property(e => e.Title).IsRequired();
+            entity.Property(e => e.FailureReason).HasMaxLength(1000);
+            entity.Property(e => e.AudioStatus).HasConversion<int>();
+            entity.Property(e => e.VideoStatus).HasConversion<int>();
+
+            // Вытеснение ищет самые старые незакреплённые записи.
+            entity.HasIndex(e => e.LastAccessUtc);
         });
 
         modelBuilder.Entity<MemeTranscodeConversion>(entity =>

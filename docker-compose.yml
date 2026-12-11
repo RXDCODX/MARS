@@ -607,6 +607,9 @@ services:
       # Хранилище: лимит одного файла и срок жизни корзины.
       MediaStorage__MaxUploadSizeMb: "${MEDIA_STORAGE__MAXUPLOAD_SIZEMB:-95}"
       MediaStorage__TrashRetentionDays: "${MEDIA_STORAGE__TRASHRETENTIONDAYS:-30}"
+      # Бюджет предварительного RAM-кеша YouTube. Медиа не пишется ни на диск,
+      # ни в Redis: чанки живут в managed-куче контейнера.
+      YouTubeCache__BudgetBytes: "${YOUTUBE_CACHE_BUDGET_BYTES:-4294967296}"
       # Ключи Data Protection, которыми шифруются antiforgery-токены форм
       # storage-ui. Каталог обязан быть на volume: дефолтный key ring живёт
       # внутри контейнера и исчезает при его пересоздании, после чего старые

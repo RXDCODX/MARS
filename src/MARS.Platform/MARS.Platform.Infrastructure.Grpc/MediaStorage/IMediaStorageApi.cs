@@ -41,4 +41,16 @@ public interface IMediaStorageApi
         ProtoMedia.GetDownloadJobRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<YouTubeCacheInfo> EnsureYouTubeCacheAsync(
+        string videoId,
+        string url,
+        bool wantVideo,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<YouTubeCacheInfo?> GetYouTubeCacheStatusAsync(
+        string videoId,
+        CancellationToken cancellationToken = default
+    );
 }

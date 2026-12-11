@@ -122,6 +122,69 @@ internal sealed class MediaStorageApi(GrpcClientFactory clientFactory) : IMediaS
             .CancelDownloadJobAsync(request, cancellationToken: cancellationToken);
     }
 
+    public async Task<YouTubeCacheInfo> EnsureYouTubeCacheAsync(
+        string videoId,
+        string url,
+        bool wantVideo,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await clientFactory
+            .CreateClient<global::MARS.Shared.Contracts.MediaStorage.MediaStorageService.MediaStorageServiceClient>(
+                "MediaStorage"
+            )
+            .EnsureYouTubeCacheAsync(
+                new ProtoMedia.EnsureYouTubeCacheRequest
+                {
+                    VideoId = videoId,
+                    Url = url,
+                    WantVideo = wantVideo,
+                },
+                cancellationToken: cancellationToken
+            );
+
+        return ToYouTubeCacheInfo(response);
+    }
+
+    public async Task<YouTubeCacheInfo?> GetYouTubeCacheStatusAsync(
+        string videoId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            var response = await clientFactory
+                .CreateClient<global::MARS.Shared.Contracts.MediaStorage.MediaStorageService.MediaStorageServiceClient>(
+                    "MediaStorage"
+                )
+                .GetYouTubeCacheStatusAsync(
+                    new ProtoMedia.YouTubeCacheStatusRequest { VideoId = videoId },
+                    cancellationToken: cancellationToken
+                );
+
+            return ToYouTubeCacheInfo(response);
+        }
+        catch (global::Grpc.Core.RpcException exception)
+            when (exception.StatusCode == global::Grpc.Core.StatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    private static YouTubeCacheInfo ToYouTubeCacheInfo(ProtoMedia.YouTubeCacheResponse response) =>
+        new(
+            response.VideoId,
+            response.Status,
+            response.MediaUrl,
+            response.MediaKind,
+            response.Title,
+            response.DurationSeconds,
+            string.IsNullOrWhiteSpace(response.ArtworkUrl) ? null : response.ArtworkUrl,
+            response.AudioStatus,
+            response.VideoStatus,
+            string.IsNullOrWhiteSpace(response.FailureReason) ? null : response.FailureReason
+        );
+
     private static MediaModel.MediaInfo ToModel(ProtoMedia.MediaInfo proto) =>
         new()
         {

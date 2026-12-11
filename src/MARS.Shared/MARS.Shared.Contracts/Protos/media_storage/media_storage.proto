@@ -14,6 +14,8 @@ service MediaStorageService {
   rpc CreateDownloadJob (CreateDownloadJobRequest) returns (DownloadJobResponse);
   rpc GetDownloadJob (GetDownloadJobRequest) returns (DownloadJobResponse);
   rpc CancelDownloadJob (GetDownloadJobRequest) returns (DownloadJobResponse);
+  rpc EnsureYouTubeCache (EnsureYouTubeCacheRequest) returns (YouTubeCacheResponse);
+  rpc GetYouTubeCacheStatus (YouTubeCacheStatusRequest) returns (YouTubeCacheResponse);
 }
 
 message GetMediaInfoRequest {
@@ -48,6 +50,29 @@ message CreateDownloadJobRequest {
 
 message GetDownloadJobRequest {
   string job_id = 1;
+}
+
+message EnsureYouTubeCacheRequest {
+  string video_id = 1;
+  string url = 2;
+  bool want_video = 3;
+}
+
+message YouTubeCacheStatusRequest {
+  string video_id = 1;
+}
+
+message YouTubeCacheResponse {
+  string video_id = 1;
+  string status = 2;
+  string media_url = 3;
+  string media_kind = 4;
+  string title = 5;
+  double duration_seconds = 6;
+  string artwork_url = 7;
+  string audio_status = 8;
+  string video_status = 9;
+  string failure_reason = 10;
 }
 
 message DownloadJobResponse {
