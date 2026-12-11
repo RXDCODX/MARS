@@ -390,7 +390,7 @@ const entries: GalleryEntry[] = [
   {
     id: "sound-request",
     title: "Sound Request",
-    storyTitle: "Stream Components/SoundRequest/ChoosePath",
+    storyTitle: "Stream Components/SoundRequest/Launcher",
     note: "REST + SignalR",
   },
   {

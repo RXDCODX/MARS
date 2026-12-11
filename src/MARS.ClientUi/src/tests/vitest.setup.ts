@@ -63,7 +63,11 @@ vi.mock("@/shared/api", async importOriginal => {
 
   return {
     ...actual,
-    SoundRequest: new Proxy(() => {}, {
+    // Цель прокси — объявление функции, а не стрелка: `new SoundRequest(...)`
+    // вызывается в `useMemo` пульта, а стрелочную функцию нельзя
+    // сконструировать. Раньше прокси над стрелкой ронял любой тест, который
+    // монтировал пульт, сообщением «SoundRequest is not a constructor».
+    SoundRequest: new Proxy(function SoundRequestStub() {}, {
       get: () => emptyResult,
     }) as unknown as typeof actual.SoundRequest,
   };

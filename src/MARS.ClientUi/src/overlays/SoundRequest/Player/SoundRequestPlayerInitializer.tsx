@@ -18,7 +18,7 @@ function PlayerInitializer() {
 /**
  * Компонент-инициализатор для Sound Request плеера
  * Инициализирует SignalR, регистрирует actions в store и синхронизирует данные
- * Используется как wrapper для всех версий плеера (Desktop/Mobile)
+ * Используется как wrapper для всех версий плеера (Classic/Mobile)
  */
 function SoundRequestPlayerInitializerComponent({ children }: Properties) {
   return (

@@ -1,8 +1,12 @@
 import { create } from "zustand";
 
-import { PlayerState, QueueItem } from "@/shared/api";
+import {
+  PlayerState,
+  PlayerStateVideoStateEnum,
+  QueueItem,
+} from "@/shared/api";
 
-export enum TrackListViewMode {
+export enum StreamerConsoleViewMode {
   Default = "default", // Текущий трек сверху + очередь
   WithHistory = "withHistory", // История -> текущий -> очередь
   Reversed = "reversed", // Очередь сверху -> текущий снизу
@@ -13,7 +17,7 @@ interface PlayerStore {
   playerState: PlayerState | null;
   queue: QueueItem[];
   history: QueueItem[];
-  viewMode: TrackListViewMode;
+  viewMode: StreamerConsoleViewMode;
   volume: number;
   loading: boolean;
 
@@ -39,7 +43,7 @@ interface PlayerStore {
   setLoading: (loading: boolean) => void;
 
   // Методы управления режимом отображения
-  setViewMode: (mode: TrackListViewMode) => void;
+  setViewMode: (mode: StreamerConsoleViewMode) => void;
   cycleViewMode: () => void;
 
   // Регистрация player actions
@@ -57,6 +61,8 @@ export interface PlayerActions {
   handleMute: () => void;
   handleVolumeChange: (volume: number) => void;
   handleToggleVideoState: () => void;
+  /** Установить режим показа напрямую, без циклического переключения. */
+  handleSetVideoState: (next: PlayerStateVideoStateEnum) => void;
 }
 
 export const usePlayerStore = create<PlayerStore>((set, get) => ({
@@ -64,7 +70,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   playerState: null,
   queue: [],
   history: [],
-  viewMode: TrackListViewMode.Default,
+  viewMode: StreamerConsoleViewMode.Default,
   volume: 0,
   loading: false,
   actions: null,
@@ -128,23 +134,23 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   // Переключить режим отображения по кругу
   cycleViewMode: () => {
     const currentMode = get().viewMode;
-    let nextMode: TrackListViewMode;
+    let nextMode: StreamerConsoleViewMode;
 
     switch (currentMode) {
-      case TrackListViewMode.Default: {
-        nextMode = TrackListViewMode.WithHistory;
+      case StreamerConsoleViewMode.Default: {
+        nextMode = StreamerConsoleViewMode.WithHistory;
         break;
       }
-      case TrackListViewMode.WithHistory: {
-        nextMode = TrackListViewMode.Reversed;
+      case StreamerConsoleViewMode.WithHistory: {
+        nextMode = StreamerConsoleViewMode.Reversed;
         break;
       }
-      case TrackListViewMode.Reversed: {
-        nextMode = TrackListViewMode.Default;
+      case StreamerConsoleViewMode.Reversed: {
+        nextMode = StreamerConsoleViewMode.Default;
         break;
       }
       default: {
-        nextMode = TrackListViewMode.Default;
+        nextMode = StreamerConsoleViewMode.Default;
       }
     }
 

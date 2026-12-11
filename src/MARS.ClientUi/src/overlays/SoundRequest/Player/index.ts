@@ -1,3 +1,3 @@
 export { SoundRequestPlayer } from "./SoundRequestPlayer";
-export { SoundRequestPlayerDesktop } from "./Desktop/SoundRequestPlayerDesktop";
+export { SoundRequestPlayerClassic } from "./Classic/SoundRequestPlayerClassic";
 export { SoundRequestPlayerMobile } from "./Mobile/SoundRequestPlayerMobile";

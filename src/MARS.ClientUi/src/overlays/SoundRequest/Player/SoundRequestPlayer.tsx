@@ -1,14 +1,16 @@
 import { useIsMobile } from "@/shared/hooks/useMediaQuery";
 
 import { LiquidChrome } from "./Background";
-import { SoundRequestPlayerDesktop } from "./Desktop/SoundRequestPlayerDesktop";
+import { SoundRequestLayoutHost } from "./layouts";
 import { SoundRequestPlayerMobile } from "./Mobile/SoundRequestPlayerMobile";
 import { SoundRequestPlayerInitializer } from "./SoundRequestPlayerInitializer";
 
 /**
- * Адаптивный плеер для управления SoundRequest
- * Автоматически определяет разрешение экрана и рендерит соответствующий компонент
- * Инициализирует SignalR подключение и регистрирует actions в store
+ * Адаптивный плеер для управления SoundRequest.
+ *
+ * Инициализация SignalR и actions одна на всю страницу: переключение темы меняет
+ * только раскладку, а не соединение. На мобильном остаётся единственная
+ * мобильная раскладка — варианты спроектированы под кадр 16:9.
  */
 export function SoundRequestPlayer() {
   const isMobile = useIsMobile();
@@ -16,11 +18,7 @@ export function SoundRequestPlayer() {
   return (
     <>
       <SoundRequestPlayerInitializer>
-        {isMobile ? (
-          <SoundRequestPlayerMobile />
-        ) : (
-          <SoundRequestPlayerDesktop />
-        )}
+        {isMobile ? <SoundRequestPlayerMobile /> : <SoundRequestLayoutHost />}
       </SoundRequestPlayerInitializer>
       <LiquidChrome key={1} />
     </>

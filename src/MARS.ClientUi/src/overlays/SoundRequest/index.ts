@@ -1,6 +1,6 @@
-export { TrackList } from "./TrackList/TrackList";
-export { VideoScreen } from "./VideoScreen/VideoScreen";
+export { StreamerConsole } from "./Console/StreamerConsole";
+export { StreamOverlay } from "./StreamOverlay/StreamOverlay";
 export * from "./Player";
 
 // Default export для обратной совместимости
-export { default } from "./ChoosePath";
+export { default } from "./Launcher/Launcher";
