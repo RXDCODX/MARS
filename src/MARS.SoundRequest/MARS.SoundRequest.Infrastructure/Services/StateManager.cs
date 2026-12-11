@@ -232,6 +232,28 @@ public class StateManager(
         );
     }
 
+    /// <summary>
+    /// Заменяет текущий элемент свежим снимком из БД, не меняя состояние
+    /// воспроизведения. Нужен для дозагрузки полей кеша в уже играющем треке:
+    /// <see cref="SetCurrentQueueItemAsync"/> перевёл бы плеер в ожидание.
+    /// </summary>
+    public async Task ReplaceCurrentQueueItemAsync(
+        QueueItem? queueItem,
+        bool notify = true,
+        string? excludeSubscriberId = null
+    )
+    {
+        await UpdateStateAsync(
+            state =>
+            {
+                state.CurrentQueueItemId = queueItem?.Id;
+                state.CurrentQueueItem = queueItem;
+            },
+            notify,
+            excludeSubscriberId
+        );
+    }
+
     public async Task SetPlaybackStateAsync(
         PlaybackState playbackState,
         bool notify = true,

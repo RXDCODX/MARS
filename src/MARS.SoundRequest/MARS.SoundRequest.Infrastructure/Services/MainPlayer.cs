@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.SoundRequest.Application.Configuration;
@@ -143,6 +144,11 @@ public class MainPlayer(
     {
         try
         {
+            // После рестарта MediaStorage в БД остаются старые mediaUrl и ready,
+            // а RAM-кеш пуст. Сверяем кеш до публикации состояния: иначе плеер
+            // получит 404 по мёртвой ссылке и молча пропустит трек.
+            await EnsureYouTubeCacheBeforePlaybackAsync(queueItem, _cancellationToken);
+
             logger.LogInformation(
                 "Начинаем воспроизведение трека: {TrackName}, URL: {Url}",
                 queueItem.Track!.TrackName,
@@ -407,6 +413,32 @@ public class MainPlayer(
         return await queue.GetQueueAsync();
     }
 
+    /// <summary>
+    /// Перечитывает текущий элемент очереди из БД и публикует обновлённое
+    /// состояние. Нужен, когда поля кеша трека изменились вне плеера (событие
+    /// готовности MediaStorage): оверлей читает трек из <c>PlayerStateChange</c>,
+    /// а не из <c>QueueChanged</c>, и без повторной публикации ждал бы mediaUrl
+    /// до следующего переключения трека.
+    /// </summary>
+    public async Task RefreshCurrentQueueItemAsync()
+    {
+        var state = await stateManager.GetStateAsync();
+
+        if (state.CurrentQueueItemId is not { } currentQueueItemId)
+        {
+            return;
+        }
+
+        var freshQueueItem = await queue.GetQueueItemByIdAsync(currentQueueItemId);
+
+        if (freshQueueItem is null)
+        {
+            return;
+        }
+
+        await stateManager.ReplaceCurrentQueueItemAsync(freshQueueItem, notify: true);
+    }
+
     public async Task PlayQueueItemAsync(Guid queueItemId)
     {
         var queueItem = await queue.GetQueueItemByIdAsync(queueItemId);
@@ -569,6 +601,55 @@ public class MainPlayer(
     }
 
     /// <summary>
+    /// Сверяет RAM-кеш перед стартом YouTube-трека. Ответ применяется к
+    /// <paramref name="queueItem"/> до публикации состояния и записывается в БД:
+    /// при неготовом кеше старая ссылка снимается, чтобы клиент не начал
+    /// загрузку мёртвого URL после рестарта MediaStorage.
+    /// </summary>
+    private async Task EnsureYouTubeCacheBeforePlaybackAsync(
+        QueueItem queueItem,
+        CancellationToken cancellationToken
+    )
+    {
+        var track = queueItem.Track;
+
+        if (track is null || _grpcClient is null || !TryGetYouTubeVideoId(track, out var videoId))
+        {
+            return;
+        }
+
+        try
+        {
+            var url = string.Concat(YouTubeVideoId.WatchBaseUrl, videoId);
+            var info = await _grpcClient.MediaStorage.EnsureYouTubeCacheAsync(
+                videoId,
+                url,
+                wantVideo: true,
+                cancellationToken
+            );
+
+            ApplyCacheInfo(track, info, preserveReady: false);
+            await PersistTrackMediaFieldsAsync(track, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Сеть до MediaStorage не должна отменять уже принятый трек. Само
+            // состояние кеша остаётся прежним: исходный YouTube-URL клиент не
+            // получит, а повторная попытка прогрева идёт по событию Started.
+            logger.LogWarning(
+                ex,
+                "Не удалось сверить YouTube-кеш перед стартом трека {TrackName} (ID: {TrackId})",
+                track.TrackName,
+                track.Id
+            );
+        }
+    }
+
+    /// <summary>
     /// Догружает видео в RAM-кеш при старте трека, чтобы оверлей мог включить
     /// видеорежим. Ошибки только логируются: воспроизведение уже идёт.
     /// </summary>
@@ -595,30 +676,10 @@ public class MainPlayer(
                 _cancellationToken
             );
 
-            if (entity is null)
+            if (entity is null || !ApplyCacheInfo(entity, info, preserveReady: true))
             {
                 return;
             }
-
-            // Поля кеша перезаписываются целиком: пустой ответ Ensure очищает
-            // старую ссылку, иначе после вытеснения клиент получил бы 404.
-            entity.MediaUrl = string.IsNullOrWhiteSpace(info.MediaUrl) ? null : info.MediaUrl;
-
-            if (!string.IsNullOrWhiteSpace(info.MediaKind))
-            {
-                entity.MediaKind = info.MediaKind;
-            }
-            else if (info.VideoStatus is not ("none" or ""))
-            {
-                entity.MediaKind = "video";
-            }
-            else
-            {
-                entity.MediaKind = "audio";
-            }
-
-            entity.CacheStatus = string.IsNullOrWhiteSpace(info.Status) ? "failed" : info.Status;
-            entity.UpdatedAt = DateTime.Now;
 
             await db.SaveChangesAsync(_cancellationToken);
         }
@@ -635,6 +696,91 @@ public class MainPlayer(
                 track.Id
             );
         }
+    }
+
+    /// <summary>
+    /// Переносит ответ MediaStorage в трек. <paramref name="preserveReady"/>
+    /// защищает прогретый трек от понижения: событие Started приходит после
+    /// старта, и ответ <c>queued</c> не должен затирать готовый <c>ready</c>.
+    /// Возвращает <c>true</c>, если поля изменились.
+    /// </summary>
+    private static bool ApplyCacheInfo(
+        BaseTrackInfo track,
+        YouTubeCacheInfo info,
+        bool preserveReady
+    )
+    {
+        var nextStatus = NormalizeCacheStatus(info.Status);
+        var currentStatus = NormalizeCacheStatus(track.CacheStatus);
+        var currentUrl = string.IsNullOrWhiteSpace(track.MediaUrl) ? null : track.MediaUrl;
+
+        if (
+            preserveReady
+            && currentStatus == "ready"
+            && currentUrl is not null
+            && nextStatus is not ("ready" or "failed")
+        )
+        {
+            return false;
+        }
+
+        var mediaUrl = string.IsNullOrWhiteSpace(info.MediaUrl) ? null : info.MediaUrl;
+        var mediaKind = ResolveMediaKind(info);
+        var cacheStatus = nextStatus.Length == 0 ? "failed" : nextStatus;
+
+        var changed =
+            !string.Equals(track.MediaUrl, mediaUrl, StringComparison.Ordinal)
+            || !string.Equals(track.MediaKind, mediaKind, StringComparison.Ordinal)
+            || !string.Equals(track.CacheStatus, cacheStatus, StringComparison.Ordinal);
+
+        track.MediaUrl = mediaUrl;
+        track.MediaKind = mediaKind;
+        track.CacheStatus = cacheStatus;
+
+        if (changed)
+        {
+            track.UpdatedAt = DateTime.Now;
+        }
+
+        return changed;
+    }
+
+    private static string ResolveMediaKind(YouTubeCacheInfo info)
+    {
+        if (!string.IsNullOrWhiteSpace(info.MediaKind))
+        {
+            return info.MediaKind;
+        }
+
+        return info.VideoStatus is not ("none" or "") ? "video" : "audio";
+    }
+
+    private static string NormalizeCacheStatus(string? status) =>
+        status?.Trim().ToLowerInvariant() ?? string.Empty;
+
+    /// <summary>Сохраняет поля кеша трека, не трогая остальные колонки.</summary>
+    private async Task PersistTrackMediaFieldsAsync(
+        BaseTrackInfo track,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var entity = await db.Tracks.FirstOrDefaultAsync(
+            candidate => candidate.Id == track.Id,
+            cancellationToken
+        );
+
+        if (entity is null)
+        {
+            return;
+        }
+
+        entity.MediaUrl = track.MediaUrl;
+        entity.MediaKind = track.MediaKind;
+        entity.CacheStatus = track.CacheStatus;
+        entity.UpdatedAt = DateTime.Now;
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static bool TryGetYouTubeVideoId(BaseTrackInfo track, out string videoId)

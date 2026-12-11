@@ -1,10 +1,12 @@
 using MARS.Platform.Infrastructure.RabbitMq;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Messaging;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
+using SoundTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Host.Services.Messaging;
 
@@ -73,15 +75,42 @@ public sealed class YouTubeMediaCacheCompletedListener(
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        // Оверлей читает трек из PlayerStateChange, а не из QueueChanged:
+        // без повторной публикации свежие mediaUrl/cacheStatus не доехали бы
+        // до текущего элемента очереди.
+        var currentTrack = mainPlayer.GetState().CurrentQueueItem?.Track;
+
+        if (hasChanges && RefersToVideo(currentTrack, message.VideoId))
+        {
+            await mainPlayer.RefreshCurrentQueueItemAsync();
+        }
+
         var queue = await mainPlayer.GetQueueAsync();
         await notifier.NotifyAllQueueChangedAsync(queue);
+    }
+
+    private static bool RefersToVideo(SoundTrackInfo? track, string videoId)
+    {
+        if (track is null)
+        {
+            return false;
+        }
+
+        return (
+                YouTubeVideoId.TryExtract(track.VideoId, out var byId)
+                && string.Equals(byId, videoId, StringComparison.OrdinalIgnoreCase)
+            )
+            || (
+                YouTubeVideoId.TryExtract(track.Url?.ToString(), out var byUrl)
+                && string.Equals(byUrl, videoId, StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     /// <summary>
     /// Схлопывает состояние одного вида в поля трека. Возвращает <c>true</c>,
     /// если запись изменилась.
     /// </summary>
-    private static bool Apply(BaseTrackInfo track, string kind, string status, string? mediaUrl)
+    private static bool Apply(SoundTrackInfo track, string kind, string status, string? mediaUrl)
     {
         var currentStatus = Normalize(track.CacheStatus);
         var currentKind = Normalize(track.MediaKind);

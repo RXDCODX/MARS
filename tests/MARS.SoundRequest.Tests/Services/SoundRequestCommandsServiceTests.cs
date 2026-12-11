@@ -826,6 +826,76 @@ public class SoundRequestCommandsServiceTests : IDisposable
         Assert.Equal("video", stored.MediaKind);
     }
 
+    /// <summary>
+    /// Переиспользованный трек не должен уехать в старт со старым объектом:
+    /// Ensure возвращает ready, события готовности в этом случае нет, и без
+    /// переноса полей в queueItem.Track плеер увидел бы mediaUrl=null.
+    /// </summary>
+    [Fact]
+    public async Task ExistingTrackGetsFreshReadyMediaOnAutoplay()
+    {
+        await InitializeAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var readyUrl = $"/api/MediaStorage/cache/{videoId}/video.mp4";
+
+        await _stateManager.SetCurrentQueueItemAsync(null, notify: false);
+
+        await using (var database = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            database.Tracks.Add(
+                new BaseTrackInfo
+                {
+                    TrackName = "Старый трек",
+                    Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                    VideoId = videoId,
+                    MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                    MediaKind = "audio",
+                    CacheStatus = "ready",
+                }
+            );
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    videoId,
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new YouTubeCacheInfo(
+                    videoId,
+                    "ready",
+                    readyUrl,
+                    "video",
+                    "Старый трек",
+                    180,
+                    null,
+                    "ready",
+                    "ready",
+                    null
+                )
+            );
+
+        var answer = await _commands.AddTrackAsync(
+            $"https://youtu.be/{videoId}",
+            "viewer",
+            cancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+
+        var currentTrack = _player.GetState().CurrentQueueItem?.Track;
+        Assert.NotNull(currentTrack);
+        Assert.Equal(readyUrl, currentTrack.MediaUrl);
+        Assert.Equal("ready", currentTrack.CacheStatus);
+        Assert.Equal("video", currentTrack.MediaKind);
+    }
+
     [Fact]
     public async Task PlaylistTracksAreQueuedWithAudioOnlyCacheRequests()
     {
@@ -841,6 +911,50 @@ public class SoundRequestCommandsServiceTests : IDisposable
                 )
             )
             .ReturnsAsync([first, second]);
+
+        var insertedIds = new List<string>();
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (
+                    string requestedVideoId,
+                    string url,
+                    bool wantVideo,
+                    CancellationToken token
+                ) =>
+                {
+                    await using var database = await _factory.CreateDbContextAsync(token);
+                    var isInserted = await database.QueueItems.AnyAsync(
+                        item => item.Track!.VideoId == requestedVideoId,
+                        token
+                    );
+
+                    if (isInserted)
+                    {
+                        insertedIds.Add(requestedVideoId);
+                    }
+
+                    return new YouTubeCacheInfo(
+                        requestedVideoId,
+                        "ready",
+                        $"/api/MediaStorage/cache/{requestedVideoId}/audio.m4a",
+                        "audio",
+                        string.Empty,
+                        0,
+                        null,
+                        "ready",
+                        "none",
+                        null
+                    );
+                }
+            );
 
         var answer = await _commands.AddPlaylistAsync(
             "https://youtube.com/playlist?list=PL1",
@@ -869,6 +983,27 @@ public class SoundRequestCommandsServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 ),
             Times.Never
+        );
+        Assert.Equal(new[] { first.Id, second.Id }, insertedIds);
+
+        await using var verify = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var stored = await verify
+            .Tracks.AsNoTracking()
+            .Where(track => track.VideoId == first.Id || track.VideoId == second.Id)
+            .OrderBy(track => track.VideoId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, stored.Count);
+        Assert.All(
+            stored,
+            track =>
+            {
+                Assert.Equal($"/api/MediaStorage/cache/{track.VideoId}/audio.m4a", track.MediaUrl);
+                Assert.Equal("ready", track.CacheStatus);
+                Assert.Equal("audio", track.MediaKind);
+            }
         );
     }
 

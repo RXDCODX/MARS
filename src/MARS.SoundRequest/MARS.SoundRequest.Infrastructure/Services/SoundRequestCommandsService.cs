@@ -173,6 +173,7 @@ public class SoundRequestCommandsService(
             if (queueItem != null)
             {
                 await EnsureYouTubeCacheAsync(info, wantVideo: true, cancellationToken);
+                ApplyTrackMedia(queueItem.Track, info);
 
                 if (isYouTubeTrack)
                 {
@@ -352,11 +353,32 @@ public class SoundRequestCommandsService(
                     continue;
                 }
 
-                await EnsureYouTubeCacheAsync(info, wantVideo: false, cancellationToken);
+                // Как и для одиночного трека: сначала вставка, затем Ensure.
+                // Иначе мгновенное событие готовности теряется — трека в
+                // очереди ещё нет, и listener его не найдёт.
+                var isYouTubeTrack = TryGetYouTubeVideoId(info, out _);
+
+                if (isYouTubeTrack)
+                {
+                    info.MediaUrl = null;
+                    info.CacheStatus = "queued";
+                }
 
                 var queueItem = await queue.AddToQueueAsync(info, requestedByTwitchId, requestedAt);
                 firstQueueItem ??= queueItem;
                 addedTracks++;
+
+                await EnsureYouTubeCacheAsync(info, wantVideo: false, cancellationToken);
+
+                if (queueItem is not null)
+                {
+                    ApplyTrackMedia(queueItem.Track, info);
+
+                    if (isYouTubeTrack)
+                    {
+                        await PersistTrackMediaAsync(queueItem.TrackId, info, cancellationToken);
+                    }
+                }
             }
 
             if (
@@ -1108,6 +1130,24 @@ public class SoundRequestCommandsService(
                 !string.IsNullOrWhiteSpace(track.VideoId)
                 && YouTubeVideoId.TryExtract(track.VideoId, out videoId)
             ) || YouTubeVideoId.TryExtract(track.Url?.ToString(), out videoId);
+    }
+
+    /// <summary>
+    /// Переносит поля кеша в объект трека, который уже лежит в
+    /// <c>QueueItem</c>. Ensure мутирует исходный <c>info</c>; без этого
+    /// переиспользованный из БД трек уехал бы в старт со старыми полями.
+    /// </summary>
+    private static void ApplyTrackMedia(BaseTrackInfo? target, BaseTrackInfo source)
+    {
+        if (target is null)
+        {
+            return;
+        }
+
+        target.MediaUrl = source.MediaUrl;
+        target.MediaKind = source.MediaKind;
+        target.CacheStatus = source.CacheStatus;
+        target.UpdatedAt = DateTime.Now;
     }
 
     /// <summary>

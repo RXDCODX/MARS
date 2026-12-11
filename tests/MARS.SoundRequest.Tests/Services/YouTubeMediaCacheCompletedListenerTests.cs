@@ -13,6 +13,7 @@ using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -22,7 +23,7 @@ namespace MARS.SoundRequest.Tests.Services;
 /// <summary>
 /// Готовность кеша доезжает до трека и до клиентов очереди без polling.
 /// </summary>
-public class YouTubeMediaCacheCompletedListenerTests
+public class YouTubeMediaCacheCompletedListenerTests : IDisposable
 {
     private readonly TestDbContextFactory _factory = new();
     private readonly TestHostApplicationLifetime _lifetime = new();
@@ -32,6 +33,7 @@ public class YouTubeMediaCacheCompletedListenerTests
     private readonly EventBroadcaster<SoundRequestEvent> _broadcaster = new();
     private readonly SoundRequestNotifier _notifier;
     private readonly YouTubeMediaCacheCompletedListener _listener;
+    private bool _started;
 
     public YouTubeMediaCacheCompletedListenerTests()
     {
@@ -264,6 +266,125 @@ public class YouTubeMediaCacheCompletedListenerTests
         Assert.Equal("/api/MediaStorage/cache/dQw4w9WgXcQ/audio.m4a", track.MediaUrl);
     }
 
+    /// <summary>
+    /// Оверлей читает трек из PlayerStateChange. Готовность кеша должна прийти
+    /// именно этим событием, а не только QueueChanged.
+    /// </summary>
+    [Fact]
+    public async Task ReadyCachePublishesPlayerStateWithMediaUrl()
+    {
+        await StartPlayerAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        const string mediaUrl = "/api/MediaStorage/cache/dQw4w9WgXcQ/audio.m4a";
+        var queueItem = await AddTrackAsync(
+            new BaseTrackInfo
+            {
+                TrackName = "Начало",
+                Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                VideoId = videoId,
+                CacheStatus = "queued",
+                MediaKind = "audio",
+            }
+        );
+        await _player.PlayAsync(queueItem, TestContext.Current.CancellationToken);
+
+        using var subscription = _broadcaster.Subscribe("listener-test");
+        await _listener.Handle(
+            Ready(videoId, "audio", mediaUrl),
+            TestContext.Current.CancellationToken
+        );
+
+        var playerState = await ReadPlayerStateEventAsync(subscription);
+        var track = playerState.CurrentQueueItem?.Track;
+
+        Assert.NotNull(track);
+        Assert.Equal(mediaUrl, track.MediaUrl);
+        Assert.Equal("ready", track.CacheStatus);
+        Assert.Equal("audio", track.MediaKind);
+    }
+
+    /// <summary>
+    /// Аудио уже играло, следом пришло видео: PlayerStateChange обязан сменить
+    /// mediaUrl и mediaKind, иначе оверлей остался бы в аудиорежиме.
+    /// </summary>
+    [Fact]
+    public async Task VideoReadyAfterAudioUpdatesPlayerState()
+    {
+        await StartPlayerAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        const string audioUrl = "/api/MediaStorage/cache/dQw4w9WgXcQ/audio.m4a";
+        const string videoUrl = "/api/MediaStorage/cache/dQw4w9WgXcQ/video.mp4";
+        var queueItem = await AddTrackAsync(
+            new BaseTrackInfo
+            {
+                TrackName = "Начало",
+                Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                VideoId = videoId,
+                CacheStatus = "ready",
+                MediaKind = "audio",
+                MediaUrl = audioUrl,
+            }
+        );
+        await _player.PlayAsync(queueItem, TestContext.Current.CancellationToken);
+
+        using var subscription = _broadcaster.Subscribe("listener-test");
+        await _listener.Handle(
+            Ready(videoId, "video", videoUrl),
+            TestContext.Current.CancellationToken
+        );
+
+        var playerState = await ReadPlayerStateEventAsync(subscription);
+        var track = playerState.CurrentQueueItem?.Track;
+
+        Assert.NotNull(track);
+        Assert.Equal(videoUrl, track.MediaUrl);
+        Assert.Equal("ready", track.CacheStatus);
+        Assert.Equal("video", track.MediaKind);
+    }
+
+    public void Dispose()
+    {
+        if (_started)
+        {
+            ((IHostedService)_player).StopAsync(CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        _player.Dispose();
+        _stateManager.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    private async Task StartPlayerAsync()
+    {
+        if (_started)
+        {
+            return;
+        }
+
+        await _stateManager.InitializeAsync();
+        await ((IHostedService)_player).StartAsync(TestContext.Current.CancellationToken);
+        _started = true;
+    }
+
+    private async Task<PlayerStateSnapshot> ReadPlayerStateEventAsync(
+        EventSubscription<SoundRequestEvent> subscription
+    )
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var message = await subscription.Reader.ReadAsync(cancellationToken);
+
+            if (message.EventCase == SoundRequestEvent.EventOneofCase.PlayerStateChange)
+            {
+                return message.PlayerStateChange!;
+            }
+        }
+
+        throw new InvalidOperationException("PlayerStateChange не был опубликован");
+    }
+
     private static YouTubeMediaCacheCompletedEvent Ready(
         string videoId,
         string kind,
@@ -279,9 +400,9 @@ public class YouTubeMediaCacheCompletedListenerTests
             CompletedAtUtc = DateTimeOffset.UtcNow,
         };
 
-    private async Task AddTrackAsync(BaseTrackInfo track)
+    private async Task<QueueItem> AddTrackAsync(BaseTrackInfo track)
     {
-        await _queue.AddToQueueAsync(track, "viewer", DateTime.UtcNow);
+        return await _queue.AddToQueueAsync(track, "viewer", DateTime.UtcNow);
     }
 
     private async Task<BaseTrackInfo> ReadTrackAsync(string videoId)
