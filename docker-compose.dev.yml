@@ -231,6 +231,18 @@ services:
       - "${MARS_PORT_SHIKIMORI}:8080"
       - "${MARS_PORT_SHIKIMORI_GRPC}:8081"
 
+  youtube:
+    <<: *dev-defaults
+    build:
+      context: .
+      dockerfile: src/MARS.YouTube/Dockerfile
+      target: final
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_ROLL_FORWARD: latestMajor
+    ports:
+      - "${MARS_PORT_YOUTUBE}:8080"
+
   postgres:
     ports:
       - "${MARS_PORT_POSTGRES}:5432"

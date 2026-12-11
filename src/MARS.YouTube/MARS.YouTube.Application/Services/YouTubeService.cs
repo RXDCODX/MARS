@@ -1,0 +1,228 @@
+using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.YouTube.Application.Models;
+using MARS.YouTube.Application.Ports;
+
+namespace MARS.YouTube.Application.Services;
+
+/// <summary>
+/// Прикладные сценарии шлюза: валидация запроса, адреса YouTube и маппинг
+/// результатов yt-dlp в REST-контракт.
+/// </summary>
+public sealed class YouTubeService(IYtDlpRunner runner, IYouTubeStatusSource statusSource)
+    : IYouTubeService
+{
+    private const int DefaultSearchLimit = 10;
+    private const int MaxSearchLimit = 50;
+    private const int MaxPlaylistVideosLimit = 500;
+
+    public async Task<IReadOnlyList<YouTubeSearchItemDto>> SearchAsync(
+        string query,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedQuery = RequireQuery(query);
+        var normalizedLimit = Clamp(limit, 1, MaxSearchLimit, DefaultSearchLimit);
+        var items = await runner.SearchAsync(normalizedQuery, normalizedLimit, cancellationToken);
+
+        return items
+            .Select(item => new YouTubeSearchItemDto(
+                item.VideoId,
+                item.Title,
+                item.Author,
+                item.DurationSeconds,
+                item.ThumbnailUrl,
+                YouTubeUrls.Watch(item.VideoId)
+            ))
+            .ToList();
+    }
+
+    public async Task<YouTubeVideoDto> GetVideoAsync(
+        string videoId,
+        CancellationToken cancellationToken
+    )
+    {
+        var video = await runner.FetchVideoAsync(videoId, cancellationToken);
+
+        return new YouTubeVideoDto(
+            video.VideoId,
+            video.Title,
+            video.Author,
+            video.DurationSeconds,
+            video.ThumbnailUrl,
+            YouTubeUrls.Watch(video.VideoId),
+            video.IsLive
+        );
+    }
+
+    public async Task<YouTubeFormatsDto> GetFormatsAsync(
+        string videoId,
+        CancellationToken cancellationToken
+    )
+    {
+        var video = await runner.FetchVideoAsync(videoId, cancellationToken);
+
+        return new YouTubeFormatsDto(
+            video.Formats.Where(format => format.IsAudioOnly).Select(MapFormat).ToList(),
+            video.Formats.Where(format => !format.IsAudioOnly).Select(MapFormat).ToList()
+        );
+    }
+
+    public async Task<YouTubeMediaFile> DownloadAsync(
+        string videoId,
+        YouTubeDownloadKind kind,
+        int maxHeight,
+        string? formatId,
+        CancellationToken cancellationToken
+    )
+    {
+        var request = new YtDlpDownloadRequest(videoId, kind, maxHeight, formatId);
+        var result = await runner.DownloadAsync(request, cancellationToken);
+
+        return new YouTubeMediaFile(
+            result.FilePath,
+            result.DirectoryPath,
+            ResolveContentType(result.FilePath, kind),
+            videoId,
+            result.FormatId,
+            result.Title
+        );
+    }
+
+    public async Task<IReadOnlyList<YouTubePlaylistItemDto>> SearchPlaylistsAsync(
+        string query,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedQuery = RequireQuery(query);
+        var normalizedLimit = Clamp(limit, 1, MaxSearchLimit, DefaultSearchLimit);
+        var items = await runner.SearchPlaylistsAsync(
+            normalizedQuery,
+            normalizedLimit,
+            cancellationToken
+        );
+
+        return items
+            .Select(item => new YouTubePlaylistItemDto(
+                item.PlaylistId,
+                item.Title,
+                item.Author,
+                YouTubeUrls.Playlist(item.PlaylistId)
+            ))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<YouTubeSearchItemDto>> GetPlaylistVideosAsync(
+        string playlistUrl,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedUrl = RequireYouTubeUrl(playlistUrl);
+        var normalizedLimit = Clamp(limit, 1, MaxPlaylistVideosLimit, 200);
+        var items = await runner.GetPlaylistVideosAsync(
+            normalizedUrl,
+            normalizedLimit,
+            cancellationToken
+        );
+
+        return items
+            .Select(item => new YouTubeSearchItemDto(
+                item.VideoId,
+                item.Title,
+                item.Author,
+                item.DurationSeconds,
+                item.ThumbnailUrl,
+                YouTubeUrls.Watch(item.VideoId)
+            ))
+            .ToList();
+    }
+
+    public YouTubeStatusDto GetStatus()
+    {
+        var status = statusSource.GetStatus();
+
+        return new YouTubeStatusDto(
+            string.IsNullOrWhiteSpace(status.YtDlpVersion) ? "unavailable" : status.YtDlpVersion,
+            status.UpdateChannel,
+            status.LastUpdateCheckUtc,
+            status.LastUpdatedUtc,
+            status.ProxyConfigured
+        );
+    }
+
+    private static YouTubeFormatDto MapFormat(YtDlpFormat format) =>
+        new(
+            format.FormatId,
+            format.Container,
+            format.BitsPerSecond,
+            format.Width,
+            format.Height,
+            format.IsAudioOnly
+        );
+
+    private static string RequireQuery(string query)
+    {
+        var normalized = query.Trim();
+
+        if (normalized.Length == 0)
+        {
+            throw new ArgumentException("query must not be empty", nameof(query));
+        }
+
+        return normalized;
+    }
+
+    private static string RequireYouTubeUrl(string url)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+        {
+            throw new ArgumentException("url must be an absolute URL", nameof(url));
+        }
+
+        var isHttp =
+            string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        var host = uri.Host;
+        var isYouTube =
+            host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase);
+
+        if (!isHttp || !isYouTube)
+        {
+            throw new ArgumentException("url must point to YouTube", nameof(url));
+        }
+
+        return uri.AbsoluteUri;
+    }
+
+    private static int Clamp(int value, int min, int max, int fallback)
+    {
+        if (value <= 0)
+        {
+            return fallback;
+        }
+
+        return Math.Clamp(value, min, max);
+    }
+
+    private static string ResolveContentType(string filePath, YouTubeDownloadKind kind)
+    {
+        var extension = Path.GetExtension(filePath).ToLowerInvariant();
+
+        return (kind, extension) switch
+        {
+            (YouTubeDownloadKind.Audio, ".m4a") => "audio/mp4",
+            (YouTubeDownloadKind.Audio, ".mp3") => "audio/mpeg",
+            (YouTubeDownloadKind.Audio, ".opus") => "audio/ogg",
+            (YouTubeDownloadKind.Audio, ".ogg") => "audio/ogg",
+            (YouTubeDownloadKind.Audio, ".webm") => "audio/webm",
+            (YouTubeDownloadKind.Audio, _) => "audio/mp4",
+            (YouTubeDownloadKind.Video, ".webm") => "video/webm",
+            (YouTubeDownloadKind.Video, ".mkv") => "video/x-matroska",
+            _ => "video/mp4",
+        };
+    }
+}

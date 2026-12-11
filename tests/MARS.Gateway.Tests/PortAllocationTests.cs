@@ -62,6 +62,7 @@ public sealed partial class PortAllocationTests
         ("OBS", 8, 8080),
         ("ALERTS", 9, 8080),
         ("SCOREBOARD", 10, 8080),
+        ("YOUTUBE", 11, 8080),
         ("MEDIA_STORAGE", 12, 8080),
         ("ADMIN", 13, 8080),
         ("VIDEOS365", 14, 8080),

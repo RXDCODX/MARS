@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts.YouTube.Rest/MARS.Shared.Contracts.YouTube.Rest.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,51 @@
+using MARS.YouTube.Application.Ports;
+using MARS.YouTube.Application.Services;
+using MARS.YouTube.Infrastructure.YtDlp.Binaries;
+using MARS.YouTube.Infrastructure.YtDlp.Configuration;
+using MARS.YouTube.Infrastructure.YtDlp.Processes;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace MARS.YouTube.Infrastructure.YtDlp.Extensions;
+
+/// <summary>
+/// Регистрация yt-dlp-адаптеров и прикладных сценариев сервиса.
+/// </summary>
+public static class YouTubeServiceCollectionExtensions
+{
+    public static IServiceCollection AddYouTubeYtDlp(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
+    {
+        services
+            .AddOptions<YouTubeOptions>()
+            .Bind(configuration.GetSection(YouTubeOptions.SectionName));
+
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.AddHttpClient(
+            HttpYtDlpBinaryDownloader.HttpClientName,
+            client =>
+            {
+                // Релизный ассет GitHub отдаётся редиректом на objects.githubusercontent.com;
+                // HttpClient следует за ним сам. Таймаут отключён: 30 МБ через прокси
+                // не должны обрываться на 100 секундах по умолчанию.
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("MARS.YouTube/1.0");
+            }
+        );
+
+        services.AddSingleton<IYtDlpBinaryDownloader, HttpYtDlpBinaryDownloader>();
+        services.AddSingleton<IYtDlpProcessExecutor, SystemYtDlpProcessExecutor>();
+        services.AddSingleton<IYtDlpBinaryValidator, ProcessYtDlpBinaryValidator>();
+        services.AddSingleton<IYtDlpBinaryManager, YtDlpBinaryManager>();
+        services.AddSingleton<IYtDlpRunner, YtDlpRunner>();
+        services.AddSingleton<IYouTubeStatusSource, YtDlpStatusSource>();
+        services.AddSingleton<IYouTubeService, YouTubeService>();
+        services.AddHostedService<YtDlpUpdateWorker>();
+
+        return services;
+    }
+}

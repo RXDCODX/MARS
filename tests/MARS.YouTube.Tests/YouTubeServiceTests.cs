@@ -1,0 +1,288 @@
+using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.YouTube.Application.Models;
+using MARS.YouTube.Application.Ports;
+using MARS.YouTube.Application.Services;
+
+namespace MARS.YouTube.Tests;
+
+public class YouTubeServiceTests
+{
+    [Fact]
+    public async Task SearchMapsYtDlpItemsToContract()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            SearchResult =
+            [
+                new YtDlpSearchItem(
+                    "dQw4w9WgXcQ",
+                    "Never Gonna Give You Up",
+                    "Rick Astley",
+                    212,
+                    "https://img/cover.jpg"
+                ),
+            ],
+        };
+        var service = new YouTubeService(runner, new StubStatusSource());
+
+        var items = await service.SearchAsync("rick", 10, cancellationToken);
+
+        var item = Assert.Single(items);
+        Assert.Equal("dQw4w9WgXcQ", item.VideoId);
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", item.Url);
+        Assert.Equal(10, runner.LastLimit);
+    }
+
+    [Fact]
+    public async Task FormatsAreSplitIntoAudioAndVideo()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            VideoResult = new YtDlpVideoInfo(
+                "dQw4w9WgXcQ",
+                "Video",
+                "Author",
+                10,
+                null,
+                false,
+                [
+                    new YtDlpFormat("140", "m4a", 128, 0, 0, true),
+                    new YtDlpFormat("137", "mp4", 4000, 1920, 1080, false),
+                ]
+            ),
+        };
+        var service = new YouTubeService(runner, new StubStatusSource());
+
+        var formats = await service.GetFormatsAsync("dQw4w9WgXcQ", cancellationToken);
+
+        Assert.Single(formats.Audio);
+        Assert.Single(formats.Video);
+        Assert.Equal("137", formats.Video[0].FormatId);
+    }
+
+    [Fact]
+    public async Task PlaylistVideosRejectsNonYouTubeUrl()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = new YouTubeService(new StubRunner(), new StubStatusSource());
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.GetPlaylistVideosAsync("https://example.com/list", 10, cancellationToken)
+        );
+    }
+
+    [Fact]
+    public void StatusFallsBackWhenBinaryIsMissing()
+    {
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource
+            {
+                Snapshot = new YouTubeStatusSnapshot(null, "stable", null, null, true),
+            }
+        );
+
+        var status = service.GetStatus();
+
+        Assert.Equal("unavailable", status.YtDlpVersion);
+        Assert.True(status.ProxyConfigured);
+    }
+
+    [Fact]
+    public void StatusReportsBinaryVersion()
+    {
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource
+            {
+                Snapshot = new YouTubeStatusSnapshot("2026.01.01", "stable", null, null, false),
+            }
+        );
+
+        var status = service.GetStatus();
+
+        Assert.Equal("2026.01.01", status.YtDlpVersion);
+        Assert.False(status.ProxyConfigured);
+    }
+
+    [Fact]
+    public async Task VideoMapsUrlAndLiveFlag()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            VideoResult = new YtDlpVideoInfo(
+                "dQw4w9WgXcQ",
+                "Live",
+                "Author",
+                0,
+                "https://img",
+                true,
+                []
+            ),
+        };
+        var service = new YouTubeService(runner, new StubStatusSource());
+
+        var video = await service.GetVideoAsync("dQw4w9WgXcQ", cancellationToken);
+
+        Assert.True(video.IsLive);
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", video.Url);
+    }
+
+    [Fact]
+    public async Task PlaylistSearchMapsPlaylistUrl()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            PlaylistsResult = [new YtDlpPlaylistItem("PL1", "List", "Owner")],
+        };
+        var service = new YouTubeService(runner, new StubStatusSource());
+
+        var playlists = await service.SearchPlaylistsAsync("lofi", 10, cancellationToken);
+
+        var playlist = Assert.Single(playlists);
+        Assert.Equal("https://www.youtube.com/playlist?list=PL1", playlist.Url);
+        Assert.Equal("Owner", playlist.Author);
+    }
+
+    [Fact]
+    public async Task PlaylistVideosMapWatchUrls()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            PlaylistVideosResult = [new YtDlpSearchItem("dQw4w9WgXcQ", "Song", "Artist", 42, null)],
+        };
+        var service = new YouTubeService(runner, new StubStatusSource());
+
+        var items = await service.GetPlaylistVideosAsync(
+            "https://www.youtube.com/playlist?list=PL1",
+            10,
+            cancellationToken
+        );
+
+        var item = Assert.Single(items);
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", item.Url);
+        Assert.Equal("https://www.youtube.com/playlist?list=PL1", runner.LastPlaylistUrl);
+    }
+
+    [Fact]
+    public async Task EmptySearchQueryIsRejected()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = new YouTubeService(new StubRunner(), new StubStatusSource());
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.SearchAsync("   ", 10, cancellationToken)
+        );
+    }
+
+    [Fact]
+    public void PlaylistSearchUrlMatchesYoutubeFilter()
+    {
+        var url = YouTubeUrls.PlaylistSearch("lofi hip hop");
+
+        Assert.Contains("search_query=lofi%20hip%20hop", url);
+        Assert.Contains("sp=EgIQAw%253D%253D", url);
+    }
+
+    [Theory]
+    [InlineData("/tmp/video.mp4", YouTubeDownloadKind.Video, "video/mp4")]
+    [InlineData("/tmp/audio.m4a", YouTubeDownloadKind.Audio, "audio/mp4")]
+    [InlineData("/tmp/audio.webm", YouTubeDownloadKind.Audio, "audio/webm")]
+    public async Task DownloadResolvesContentType(
+        string path,
+        YouTubeDownloadKind kind,
+        string expected
+    )
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            DownloadResult = new YtDlpDownloadResult(path, "/tmp", "Title", "140"),
+        };
+        var service = new YouTubeService(runner, new StubStatusSource());
+
+        var media = await service.DownloadAsync("dQw4w9WgXcQ", kind, 1080, null, cancellationToken);
+
+        Assert.Equal(expected, media.ContentType);
+        Assert.Equal("Title", media.Title);
+    }
+
+    private sealed class StubRunner : IYtDlpRunner
+    {
+        public IReadOnlyList<YtDlpSearchItem> SearchResult { get; set; } = [];
+
+        public YtDlpVideoInfo VideoResult { get; set; } =
+            new("dQw4w9WgXcQ", "Video", "Author", 0, null, false, []);
+
+        public YtDlpDownloadResult DownloadResult { get; set; } =
+            new("/tmp/video.mp4", "/tmp", "Title", "137");
+
+        public IReadOnlyList<YtDlpPlaylistItem> PlaylistsResult { get; set; } = [];
+
+        public IReadOnlyList<YtDlpSearchItem> PlaylistVideosResult { get; set; } = [];
+
+        public string LastPlaylistSearchUrl { get; private set; } = string.Empty;
+
+        public string LastPlaylistUrl { get; private set; } = string.Empty;
+
+        public int LastLimit { get; private set; }
+
+        public Task<YtDlpVideoInfo> FetchVideoAsync(
+            string videoId,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(VideoResult);
+
+        public Task<IReadOnlyList<YtDlpSearchItem>> SearchAsync(
+            string query,
+            int limit,
+            CancellationToken cancellationToken
+        )
+        {
+            LastLimit = limit;
+
+            return Task.FromResult(SearchResult);
+        }
+
+        public Task<IReadOnlyList<YtDlpPlaylistItem>> SearchPlaylistsAsync(
+            string query,
+            int limit,
+            CancellationToken cancellationToken
+        )
+        {
+            // Сервис передаёт в раннер сам поисковый запрос; URL строит раннер,
+            // поэтому здесь фиксируем то, что видит runner-контракт.
+            LastPlaylistSearchUrl = YouTubeUrls.PlaylistSearch(query);
+
+            return Task.FromResult(PlaylistsResult);
+        }
+
+        public Task<IReadOnlyList<YtDlpSearchItem>> GetPlaylistVideosAsync(
+            string playlistUrl,
+            int limit,
+            CancellationToken cancellationToken
+        )
+        {
+            LastPlaylistUrl = playlistUrl;
+
+            return Task.FromResult(PlaylistVideosResult);
+        }
+
+        public Task<YtDlpDownloadResult> DownloadAsync(
+            YtDlpDownloadRequest request,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(DownloadResult);
+    }
+
+    private sealed class StubStatusSource : IYouTubeStatusSource
+    {
+        public YouTubeStatusSnapshot Snapshot { get; set; } =
+            new("2026.01.01", "stable", null, null, false);
+
+        public YouTubeStatusSnapshot GetStatus() => Snapshot;
+    }
+}
