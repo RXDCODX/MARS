@@ -75,7 +75,12 @@ public sealed class YtDlpUpdateWorker(
         }
     }
 
-    private async Task UpdateSafelyAsync(CancellationToken stoppingToken)
+    /// <summary>
+    /// Один шаг проверки обновления. <c>internal</c> для теста: расписание
+    /// (раз в <see cref="YouTubeOptions.UpdateInterval"/>) в тесте не ускорить,
+    /// поведение шага при этом не меняется.
+    /// </summary>
+    internal async Task UpdateSafelyAsync(CancellationToken stoppingToken)
     {
         try
         {

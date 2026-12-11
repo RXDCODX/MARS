@@ -37,4 +37,47 @@ public class YtDlpUpdateWorkerTests
 
         Assert.Equal(1, manager.GetExecutablePathCalls);
     }
+
+    /// <summary>
+    /// Шаг периодического обновления не роняет сервис: сеть может быть
+    /// недоступна, а текущая версия бинаря остаётся рабочей.
+    /// </summary>
+    [Fact]
+    public async Task UpdateSafelySwallowsManagerFailure()
+    {
+        using var directory = new TemporaryDirectory();
+        var manager = new FakeYtDlpBinaryManager
+        {
+            UpdateException = new InvalidOperationException("сеть недоступна"),
+        };
+        var worker = new YtDlpUpdateWorker(
+            manager,
+            Options.Create(
+                new YouTubeOptions { BinaryDirectory = Path.Combine(directory.Root, "yt-dlp") }
+            ),
+            NullLogger<YtDlpUpdateWorker>.Instance
+        );
+
+        await worker.UpdateSafelyAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, manager.UpdateCalls);
+    }
+
+    [Fact]
+    public async Task UpdateSafelyRunsManagerUpdate()
+    {
+        using var directory = new TemporaryDirectory();
+        var manager = new FakeYtDlpBinaryManager();
+        var worker = new YtDlpUpdateWorker(
+            manager,
+            Options.Create(
+                new YouTubeOptions { BinaryDirectory = Path.Combine(directory.Root, "yt-dlp") }
+            ),
+            NullLogger<YtDlpUpdateWorker>.Instance
+        );
+
+        await worker.UpdateSafelyAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, manager.UpdateCalls);
+    }
 }

@@ -108,6 +108,38 @@ public class YouTubeControllerTests
     }
 
     [Fact]
+    public async Task FileOpenFailureRemovesTemporaryDirectory()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Root, "missing.mp4");
+        var service = new StubService
+        {
+            Media = new YouTubeMediaFile(
+                path,
+                directory.Root,
+                "video/mp4",
+                VideoId,
+                "137",
+                "Title"
+            ),
+        };
+        var controller = Create(service);
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() =>
+            controller.GetFile(
+                VideoId,
+                "video",
+                1080,
+                null,
+                withAudio: false,
+                TestContext.Current.CancellationToken
+            )
+        );
+
+        Assert.False(Directory.Exists(directory.Root));
+    }
+
+    [Fact]
     public async Task FileRejectsInvalidKindAndHeight()
     {
         var controller = Create(new StubService());

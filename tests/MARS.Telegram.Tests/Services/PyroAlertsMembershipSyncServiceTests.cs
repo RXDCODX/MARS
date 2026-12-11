@@ -78,6 +78,37 @@ public sealed class PyroAlertsMembershipSyncServiceTests : IDisposable
         Assert.True(manual?.PyroAlertsAccess);
     }
 
+    /// <summary>
+    /// Без настроенного чата сверка выключена: фоновый цикл завершается сразу,
+    /// не трогая сессию бота.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteIsInertWithoutConfiguredChat()
+    {
+        var service = new PyroAlertsMembershipSyncService(
+            _session.Object,
+            Options.Create(new TelegramConfiguration()),
+            new PyroAlertsAccessService(_factory),
+            TimeProvider.System,
+            NullLogger<PyroAlertsMembershipSyncService>.Instance
+        );
+
+        await service.StartAsync(Token);
+        await service.StopAsync(Token);
+
+        _session.Verify(bot => bot.GetAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StoredNameIsReturnedAndUnknownUserYieldsNull()
+    {
+        await SeedAsync(new TelegramUser { UserId = 5, Name = "зритель" });
+        var access = new PyroAlertsAccessService(_factory);
+
+        Assert.Equal("зритель", await access.GetNameAsync(5, Token));
+        Assert.Null(await access.GetNameAsync(5 + 1, Token));
+    }
+
     public void Dispose()
     {
         _factory.Dispose();

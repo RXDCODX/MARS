@@ -4,6 +4,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MARS.YouTube.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../MARS.YouTube.Application/MARS.YouTube.Application.csproj" />
   </ItemGroup>
 </Project>

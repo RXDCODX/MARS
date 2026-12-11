@@ -9,6 +9,10 @@ internal sealed class FakeYtDlpBinaryManager : IYtDlpBinaryManager
 
     public int GetExecutablePathCalls { get; private set; }
 
+    public int UpdateCalls { get; private set; }
+
+    public Exception? UpdateException { get; set; }
+
     public YtDlpBinaryStatus GetStatus() => new("2026.01.01", "stable", null, null, true);
 
     public Task<string> GetExecutablePathAsync(CancellationToken cancellationToken)
@@ -18,6 +22,15 @@ internal sealed class FakeYtDlpBinaryManager : IYtDlpBinaryManager
         return Task.FromResult(ExecutablePath);
     }
 
-    public Task<YtDlpUpdateOutcome> UpdateAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new YtDlpUpdateOutcome(false, "2026.01.01"));
+    public Task<YtDlpUpdateOutcome> UpdateAsync(CancellationToken cancellationToken)
+    {
+        UpdateCalls++;
+
+        if (UpdateException is not null)
+        {
+            throw UpdateException;
+        }
+
+        return Task.FromResult(new YtDlpUpdateOutcome(false, "2026.01.01"));
+    }
 }
