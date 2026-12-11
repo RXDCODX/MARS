@@ -116,7 +116,13 @@ public class SoundRequestCommandsService(
             // Поисковый запрос. Провайдер выбирает источник по умолчанию: при
             // YouTube-режиме текст не должен уходить в Spotify только потому,
             // что тот тоже включён в списке платформ.
-            if (
+            if (isYouTubeAllowed && YouTubeVideoId.TryExtract(query, out _))
+            {
+                // Голый 11-символьный id — уже точный выбор. Текстовый поиск
+                // здесь лишний и мог вернуть другое видео.
+                info = await ResolveYouTubeVideoAsync(query, cancellationToken);
+            }
+            else if (
                 soundRequestOptions.Value.Provider == SoundRequestProvider.Spotify
                 && isSpotifyAllowed
             )
@@ -144,7 +150,17 @@ public class SoundRequestCommandsService(
                 return result;
             }
 
-            await EnsureYouTubeCacheAsync(info, wantVideo: true, cancellationToken);
+            // Кеш ставится после вставки трека: иначе событие готовности может
+            // прийти раньше, чем трек появится в очереди, и потеряется. Пока
+            // прогрева ещё не было, старая ссылка снята — мёртвый URL после
+            // вытеснения не должен мелькнуть в оверлее.
+            var isYouTubeTrack = TryGetYouTubeVideoId(info, out _);
+
+            if (isYouTubeTrack)
+            {
+                info.MediaUrl = null;
+                info.CacheStatus = "queued";
+            }
 
             var currentState = await stateManager.GetStateAsync();
             var wasPlayerStopped = currentState.State == PlaybackState.Stopped;
@@ -156,6 +172,13 @@ public class SoundRequestCommandsService(
 
             if (queueItem != null)
             {
+                await EnsureYouTubeCacheAsync(info, wantVideo: true, cancellationToken);
+
+                if (isYouTubeTrack)
+                {
+                    await PersistTrackMediaAsync(queueItem.TrackId, info, cancellationToken);
+                }
+
                 if ((wasPlayerStopped || wasPlayerWaiting) && queueCountBefore == 0)
                 {
                     await mainPlayer.PlayAsync(queueItem, cancellationToken);
@@ -1036,10 +1059,9 @@ public class SoundRequestCommandsService(
                 cancellationToken
             );
 
-            if (!string.IsNullOrWhiteSpace(info.MediaUrl))
-            {
-                track.MediaUrl = info.MediaUrl;
-            }
+            // Поля перезаписываются целиком, включая очистку: старый mediaUrl
+            // после вытеснения — мёртвая ссылка, и клиент не должен её увидеть.
+            track.MediaUrl = string.IsNullOrWhiteSpace(info.MediaUrl) ? null : info.MediaUrl;
 
             if (!string.IsNullOrWhiteSpace(info.MediaKind))
             {
@@ -1051,7 +1073,7 @@ public class SoundRequestCommandsService(
                 // иначе событие готовности аудио нельзя отличить от видеорежима.
                 track.MediaKind = "video";
             }
-            else if (string.IsNullOrWhiteSpace(track.MediaKind))
+            else
             {
                 track.MediaKind = "audio";
             }
@@ -1086,6 +1108,41 @@ public class SoundRequestCommandsService(
                 !string.IsNullOrWhiteSpace(track.VideoId)
                 && YouTubeVideoId.TryExtract(track.VideoId, out videoId)
             ) || YouTubeVideoId.TryExtract(track.Url?.ToString(), out videoId);
+    }
+
+    /// <summary>
+    /// Переносит поля кеша в сохранённый трек после <see cref="EnsureYouTubeCacheAsync"/>.
+    /// Готовность могла прийти событием раньше сохранения: тогда более свежий
+    /// <c>ready</c> не затирается ответом <c>queued</c>.
+    /// </summary>
+    private async Task PersistTrackMediaAsync(
+        Guid trackId,
+        BaseTrackInfo source,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var entity = await db.Tracks.FirstOrDefaultAsync(
+            track => track.Id == trackId,
+            cancellationToken
+        );
+
+        if (entity is null || string.Equals(entity.CacheStatus, "ready", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        entity.MediaUrl = source.MediaUrl;
+        entity.MediaKind = source.MediaKind;
+
+        if (!string.IsNullOrWhiteSpace(source.CacheStatus))
+        {
+            entity.CacheStatus = source.CacheStatus;
+        }
+
+        entity.UpdatedAt = DateTime.Now;
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private bool IsPlatformAllowed(string platformName)

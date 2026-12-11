@@ -600,10 +600,9 @@ public class MainPlayer(
                 return;
             }
 
-            if (!string.IsNullOrWhiteSpace(info.MediaUrl))
-            {
-                entity.MediaUrl = info.MediaUrl;
-            }
+            // Поля кеша перезаписываются целиком: пустой ответ Ensure очищает
+            // старую ссылку, иначе после вытеснения клиент получил бы 404.
+            entity.MediaUrl = string.IsNullOrWhiteSpace(info.MediaUrl) ? null : info.MediaUrl;
 
             if (!string.IsNullOrWhiteSpace(info.MediaKind))
             {
@@ -613,7 +612,7 @@ public class MainPlayer(
             {
                 entity.MediaKind = "video";
             }
-            else if (string.IsNullOrWhiteSpace(entity.MediaKind))
+            else
             {
                 entity.MediaKind = "audio";
             }

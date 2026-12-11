@@ -38,8 +38,19 @@ describe("источник плеера SoundRequest", () => {
     expect(getPlayerWaitingLabel(track.cacheStatus)).toBe("Готовится…");
   });
 
-  it("отдаёт url, если кеш помечен ready без mediaUrl", () => {
-    expect(resolvePlayerSource({ url, cacheStatus: "ready" })).toBe(url);
+  it("не отдаёт url, если кеш помечен ready без mediaUrl", () => {
+    expect(resolvePlayerSource({ url, cacheStatus: "ready" })).toBeUndefined();
+    expect(isWaitingForCache({ url, cacheStatus: "ready" })).toBe(true);
+  });
+
+  it("играет url для трека вне YouTube-кеша", () => {
+    const spotify = {
+      url: "https://open.spotify.com/track/abc",
+      cacheStatus: "none" as const,
+    };
+
+    expect(resolvePlayerSource(spotify)).toBe(spotify.url);
+    expect(isWaitingForCache(spotify)).toBe(false);
   });
 
   it("показывает отдельный текст для сбоя кеша", () => {

@@ -19,6 +19,7 @@ using MARS.Shared.Contracts.MediaStorage;
 using MARS.Shared.Contracts.Messaging;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Wolverine;
 
@@ -32,7 +33,7 @@ public sealed class MediaDownloadJobProcessor(
     DirectHttpMediaSourceDownloader directDownloader,
     IWebHostEnvironment environment,
     IConfiguration configuration,
-    IServiceProvider serviceProvider,
+    IServiceScopeFactory scopeFactory,
     ILogger<MediaDownloadJobProcessor> logger
 ) : IMediaDownloadJobProcessor
 {
@@ -520,7 +521,11 @@ public sealed class MediaDownloadJobProcessor(
     {
         try
         {
-            var bus = serviceProvider.GetRequiredService<IMessageBus>();
+            // Wolverine регистрирует IMessageBus как scoped. Процессор —
+            // singleton, поэтому каждый выпуск события идёт через свой scope:
+            // иначе ValidateScopes в Development бросает, а событие теряется.
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
             await bus.PublishAsync(
                 new MediaDownloadJobCompletedEvent
                 {

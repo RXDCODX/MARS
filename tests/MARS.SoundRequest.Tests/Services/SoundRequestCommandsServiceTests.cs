@@ -712,6 +712,121 @@ public class SoundRequestCommandsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task BareVideoIdIsResolvedWithoutTextSearch()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var video = Video("dQw4w9WgXcQ", "Прямой идентификатор");
+        _youTubeApi
+            .Setup(api => api.GetVideoAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(video);
+
+        var answer = await _commands.AddTrackAsync(
+            "dQw4w9WgXcQ",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Прямой идентификатор", answer);
+        _youTubeApi.Verify(
+            api =>
+                api.SearchVideosAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    /// <summary>
+    /// Повторный заказ после вытеснения: ответ <c>queued</c> без URL обязан
+    /// очистить старую ссылку, иначе клиент проигрывает её и получает 404.
+    /// </summary>
+    [Fact]
+    public async Task QueuedCacheClearsStaleMediaUrlAfterInsert()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        const string videoId = "dQw4w9WgXcQ";
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await using (var database = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            database.Tracks.Add(
+                new BaseTrackInfo
+                {
+                    Id = Guid.NewGuid(),
+                    TrackName = "Старый трек",
+                    Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
+                    VideoId = videoId,
+                    MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                    MediaKind = "audio",
+                    CacheStatus = "ready",
+                }
+            );
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        var trackWasInsertedBeforeEnsure = false;
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (
+                    string requestedVideoId,
+                    string url,
+                    bool wantVideo,
+                    CancellationToken token
+                ) =>
+                {
+                    await using var database = await _factory.CreateDbContextAsync(token);
+                    trackWasInsertedBeforeEnsure = await database.QueueItems.AnyAsync(
+                        item => item.Track!.VideoId == videoId,
+                        token
+                    );
+
+                    return new YouTubeCacheInfo(
+                        requestedVideoId,
+                        "queued",
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        0,
+                        null,
+                        "queued",
+                        "none",
+                        null
+                    );
+                }
+            );
+
+        var answer = await _commands.AddTrackAsync(
+            $"https://youtu.be/{videoId}",
+            "viewer",
+            cancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+        Assert.True(trackWasInsertedBeforeEnsure, "кеш запрошен до вставки трека в очередь");
+
+        await using var verify = await _factory.CreateDbContextAsync(cancellationToken);
+        var stored = await verify
+            .Tracks.AsNoTracking()
+            .SingleAsync(track => track.VideoId == videoId, cancellationToken);
+
+        Assert.Null(stored.MediaUrl);
+        Assert.Equal("queued", stored.CacheStatus);
+        Assert.Equal("video", stored.MediaKind);
+    }
+
+    [Fact]
     public async Task PlaylistTracksAreQueuedWithAudioOnlyCacheRequests()
     {
         await InitializeAsync();
