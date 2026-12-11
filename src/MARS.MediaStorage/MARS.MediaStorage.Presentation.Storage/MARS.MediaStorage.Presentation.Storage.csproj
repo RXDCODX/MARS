@@ -1,6 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <!--
+      Razor source generator из SDK 11.0.100 теряет открывающий тег у <iframe> и
+      у тег-хелпера <partial /> внутри блока @if (RZ1021 + битый сгенерированный
+      C#): страница хранилища не собирается с нуля. Старый Razor-компилятор
+      собирает те же файлы без правок разметки. Вернуть генератор, когда баг
+      компилятора будет исправлен и чистая сборка станет зелёной.
+    -->
+    <UseRazorSourceGenerator>false</UseRazorSourceGenerator>
   </PropertyGroup>
 
   <ItemGroup>
