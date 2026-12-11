@@ -46,7 +46,7 @@ Use `coverage-gaps.py --merged <Cobertura.xml> --top 0 --format json` to rank cl
 
 ## Known testing traps
 
-- YoutubeExplode 6.5.3 can hang a test host merely by loading its assembly. Keep the concrete integration isolated behind `IYouTubeApi`; do not reference its concrete client in unit tests. The integration wrapper is intentionally excluded from public-contract reflection tests.
+- `YtDlpYouTubeApi` talks to `MARS.YouTube` over HTTP. Keep `IYouTubeApi` as the seam: resolver tests use a fake API, and client tests use a fake `HttpMessageHandler`. The concrete wrapper is intentionally excluded from public-contract reflection tests.
 - EF tests must use real PostgreSQL via Testcontainers and service migrations. InMemory/SQLite do not reproduce PostgreSQL semantics.
 - Npgsql `timestamptz` requires UTC. `MarsUtcDates` normalizes writes; values read from PostgreSQL have `DateTimeKind.Utc`. Convert to local time only at presentation boundaries.
 - `SaveChangesAsync` reports changed rows, not necessarily the number of input records.

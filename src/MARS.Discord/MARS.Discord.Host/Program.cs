@@ -40,10 +40,7 @@ public class Program
         builder.Services.AddSingleton<IDiscordGatewayService, DiscordGatewayService>();
         builder.Services.AddSingleton<IDiscordGatewayStatus, DiscordGatewayService>();
         builder.Services.AddSingleton<ILavalinkNodeClient, LavalinkNodeClient>();
-        builder.Services.AddSingleton<
-            MARS.Platform.Infrastructure.YouTube.IYouTubeApi,
-            MARS.Platform.Infrastructure.YouTube.YoutubeExplodeApi
-        >();
+        builder.Services.AddYtDlpYouTube();
         builder.Services.AddSingleton<IYouTubeResolver, YouTubeResolver>();
         builder.Services.AddSingleton<DiscordPlayAudioCacheService>();
         builder.Services.AddSingleton<IDiscordTtsVoiceRelayService, DiscordTtsVoiceRelayService>();

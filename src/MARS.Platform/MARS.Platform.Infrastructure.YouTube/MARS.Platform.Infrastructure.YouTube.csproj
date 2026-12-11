@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="YoutubeExplode" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../MARS.Platform.Infrastructure.Web.AspNetCore/MARS.Platform.Infrastructure.Web.AspNetCore.csproj" />
+    <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts.YouTube.Rest/MARS.Shared.Contracts.YouTube.Rest.csproj" />
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj" />
   </ItemGroup>
 </Project>

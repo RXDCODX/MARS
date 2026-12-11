@@ -143,7 +143,7 @@ public class Program
         builder.Services.AddMediaArtifactDownloader();
         builder.Services.AddScoped<IMediaDownloadJobRepository, MediaDownloadJobRepository>();
         builder.Services.AddScoped<IMediaDownloadJobService, MediaDownloadJobService>();
-        builder.Services.AddSingleton<IYouTubeApi, YoutubeExplodeApi>();
+        builder.Services.AddYtDlpYouTube();
         builder.Services.AddSingleton<ISoundCloudApi, SoundCloudApi>();
         builder.Services.AddSingleton<IMediaDownloadJobProcessor, MediaDownloadJobProcessor>();
         builder.Services.AddHttpClient<
