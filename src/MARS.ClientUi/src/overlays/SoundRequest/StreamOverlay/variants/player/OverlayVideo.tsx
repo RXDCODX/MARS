@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 
 import { useReactCustomPlayer } from "../../components/useReactCustomPlayer";
 import { useUnifiedPlayerViewModel } from "../../components/useUnifiedPlayerViewModel";
+import styles from "./OverlayPrimitives.module.scss";
 
 interface OverlayVideoProperties {
   className?: string;
@@ -30,19 +31,20 @@ export function OverlayVideo({
     localVolume,
   } = useUnifiedPlayerViewModel();
 
-  const { playerContainerRef, playerElement } = useReactCustomPlayer({
-    track: currentTrack,
-    queueItemId,
-    playerState,
-    isMainPlayer,
-    hasUserInteracted,
-    localVolume,
-    pauseSuppressionMs: 900,
-    // В OBS никто не нажимает кнопки в кадре, а родная панель YouTube на
-    // карточке 400 px съедает четверть виджета: заголовок ролика, канал,
-    // «Другие видео». Управление остаётся на пульте.
-    playerView: { width: "100%", height: "100%", controls: false },
-  });
+  const { playerContainerRef, playerElement, playbackInfo } =
+    useReactCustomPlayer({
+      track: currentTrack,
+      queueItemId,
+      playerState,
+      isMainPlayer,
+      hasUserInteracted,
+      localVolume,
+      pauseSuppressionMs: 900,
+      // В OBS никто не нажимает кнопки в кадре, а родная панель YouTube на
+      // карточке 400 px съедает четверть виджета: заголовок ролика, канал,
+      // «Другие видео». Управление остаётся на пульте.
+      playerView: { width: "100%", height: "100%", controls: false },
+    });
 
   if (!currentTrack) {
     return null;
@@ -51,10 +53,23 @@ export function OverlayVideo({
   return (
     <div
       ref={playerContainerRef}
-      className={className}
+      className={[className, styles.videoRoot].filter(Boolean).join(" ")}
       data-testid="overlay-video"
     >
       {playerElement}
+
+      {playbackInfo.isWaitingForCache && (
+        <div
+          className={styles.cachePending}
+          role="status"
+          aria-live="polite"
+          data-testid="overlay-video-cache-pending"
+        >
+          <span className={styles.cachePendingText}>
+            {playbackInfo.waitingLabel}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

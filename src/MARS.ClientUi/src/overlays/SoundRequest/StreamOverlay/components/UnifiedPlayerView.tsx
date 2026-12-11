@@ -40,27 +40,31 @@ function UnifiedPlayerViewComponent() {
     videoState,
   } = useUnifiedPlayerViewModel();
 
-  const { playerContainerRef, playerElement } = useReactCustomPlayer({
-    track: currentTrack,
-    queueItemId,
-    playerState,
-    isMainPlayer,
-    hasUserInteracted,
-    localVolume,
-    pauseSuppressionMs: 900,
-    playerView: {
-      width: "100%",
-      height: "100%",
-      controls: true,
-    },
-  });
+  const { playerContainerRef, playerElement, playbackInfo } =
+    useReactCustomPlayer({
+      track: currentTrack,
+      queueItemId,
+      playerState,
+      isMainPlayer,
+      hasUserInteracted,
+      localVolume,
+      pauseSuppressionMs: 900,
+      playerView: {
+        width: "100%",
+        height: "100%",
+        controls: true,
+      },
+    });
 
   const isVideoMode = videoState === PlayerStateVideoStateEnum.Video;
   const isNoVideoMode = videoState === PlayerStateVideoStateEnum.NoVideo;
+  const isAudioOnlyMode = videoState === PlayerStateVideoStateEnum.AudioOnly;
   const isNeedsTransparentBackground = !isVideoMode;
   const isNotPlaying =
     playerState?.state != undefined &&
     playerState.state !== PlayerStateStateEnum.Playing;
+
+  const showCachePending = playbackInfo.isWaitingForCache && !isAudioOnlyMode;
 
   // In video mode, show command carousel in the player area when paused/stopped
   const showCommandsInVideoArea = isVideoMode && isNotPlaying && currentTrack;
@@ -90,6 +94,19 @@ function UnifiedPlayerViewComponent() {
       >
         {playerElement}
       </div>
+
+      {showCachePending && (
+        <div
+          className={styles.cachePending}
+          role="status"
+          aria-live="polite"
+          data-testid="player-cache-pending"
+        >
+          <span className={styles.cachePendingLabel}>
+            {playbackInfo.waitingLabel}
+          </span>
+        </div>
+      )}
 
       {showCommandsInVideoArea && (
         <div className={styles.videoPlayer}>

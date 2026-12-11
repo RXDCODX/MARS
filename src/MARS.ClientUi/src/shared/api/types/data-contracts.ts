@@ -31,6 +31,46 @@ export interface OperationResult<TData = any> {
   result?: TData;
 }
 
+/**
+ * Состояние медиакеша трека.
+ *
+ * `ready` — файл скачан и доступен по `mediaUrl`; остальные значения означают,
+ * что клиенту ещё нечего воспроизводить напрямую.
+ */
+export type CacheStatus =
+  | "none"
+  | "queued"
+  | "downloading"
+  | "ready"
+  | "failed"
+  | "evicted";
+
+/** Вид медиа, который подготовил медиакеш. */
+export type MediaKind = "video" | "audio";
+
+/** Результат поиска видео для добавления трека. */
+export interface YouTubeSearchResult {
+  videoId: string;
+  title: string;
+  author: string;
+  /** @format int32 */
+  durationSeconds: number;
+  /** @format uri */
+  thumbnailUrl?: string;
+  /** @format uri */
+  url: string;
+}
+
+/** Состояние медиакеша конкретного видео. */
+export interface CacheStatusResult {
+  videoId: string;
+  status: CacheStatus;
+  /** @format uri */
+  mediaUrl?: string;
+  mediaKind?: MediaKind;
+  failureReason?: string;
+}
+
 export enum StreamArchiveVideoFormats {
   None = "None",
   Mp4 = "Mp4",
@@ -817,6 +857,10 @@ export interface BaseTrackInfo {
   /** @format date-time */
   updatedAt: string;
   title: string;
+  /** Прямая ссылка на медиафайл в медиакеше. */
+  mediaUrl?: string;
+  mediaKind?: MediaKind;
+  cacheStatus?: CacheStatus;
 }
 
 export interface PlayerState {
@@ -852,6 +896,10 @@ export interface QueueItem {
   requestedByTwitchId: string;
   /** @format date-time */
   requestedAt: string;
+  /** Дублируются на уровне элемента для клиентов, которые не читают track. */
+  mediaUrl?: string;
+  mediaKind?: MediaKind;
+  cacheStatus?: CacheStatus;
 }
 
 export interface QueueReorderRequest {
@@ -1683,6 +1731,10 @@ export interface TrackInfo {
   updatedAt?: string;
   url?: string;
   videoId?: string;
+  /** Прямая ссылка на медиафайл в медиакеше. */
+  mediaUrl?: string;
+  mediaKind?: MediaKind;
+  cacheStatus?: CacheStatus;
 }
 
 export interface TrackInfoHubDto {
@@ -1693,6 +1745,9 @@ export interface TrackInfoHubDto {
   trackName: string;
   url?: string;
   videoId?: string;
+  mediaUrl?: string;
+  mediaKind?: MediaKind;
+  cacheStatus?: CacheStatus;
 }
 
 export interface WaifuInfo {

@@ -12,6 +12,12 @@ import { PlayerStateStateEnum } from "@/shared/api";
 
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { parseDurationToSeconds } from "../utils/parseDuration";
+import {
+  buildPlayerKey,
+  getPlayerWaitingLabel,
+  isWaitingForCache,
+  resolvePlayerSource,
+} from "./playerSource";
 
 export interface UseReactCustomPlayerParams {
   track: NonNullable<QueueItem["track"]>;
@@ -31,9 +37,11 @@ export interface UseReactCustomPlayerParams {
 
 interface UseReactCustomPlayerResult {
   playerContainerRef: RefObject<HTMLDivElement>;
-  playerElement: ReactElement;
+  playerElement: ReactElement | null;
   playbackInfo: {
     isTrackPlaying: boolean;
+    isWaitingForCache: boolean;
+    waitingLabel: string;
     maxTrackTimeSeconds: number;
     currentSecondProgress: number;
   };
@@ -49,7 +57,10 @@ export function useReactCustomPlayer({
   pauseSuppressionMs = 0,
   playerView,
 }: UseReactCustomPlayerParams): UseReactCustomPlayerResult {
-  const playerKey = queueItemId || track.url;
+  const playerKey = buildPlayerKey(queueItemId, track);
+  const sourceUrl = resolvePlayerSource(track);
+  const isCachePending = isWaitingForCache(track);
+  const waitingLabel = getPlayerWaitingLabel(track.cacheStatus);
   const isSignalRIsTrackPlaying =
     playerState.state === PlayerStateStateEnum.Playing;
   const [localPlaybackOverrideState, setLocalPlaybackOverrideState] = useState<{
@@ -66,9 +77,10 @@ export function useReactCustomPlayer({
       : localPlaybackOverride;
 
   const isTrackPlaying =
-    effectiveLocalPlaybackOverride === null
+    !isCachePending &&
+    (effectiveLocalPlaybackOverride === null
       ? isSignalRIsTrackPlaying
-      : effectiveLocalPlaybackOverride;
+      : effectiveLocalPlaybackOverride);
 
   const playerReference = useRef<HTMLVideoElement>(null);
   const playerContainerReference = useRef<HTMLDivElement>(null);
@@ -315,18 +327,19 @@ export function useReactCustomPlayer({
   );
 
   const playerElement = useMemo(
-    () => (
-      <ReactPlayer
-        ref={playerReference}
-        key={playerKey}
-        src={track.url}
-        {...playerProperties}
-        width={playerView.width}
-        height={playerView.height}
-        controls={playerView.controls}
-        style={playerView.style}
-      />
-    ),
+    () =>
+      sourceUrl ? (
+        <ReactPlayer
+          ref={playerReference}
+          key={playerKey}
+          src={sourceUrl}
+          {...playerProperties}
+          width={playerView.width}
+          height={playerView.height}
+          controls={playerView.controls}
+          style={playerView.style}
+        />
+      ) : null,
     [
       playerKey,
       playerProperties,
@@ -334,7 +347,7 @@ export function useReactCustomPlayer({
       playerView.height,
       playerView.style,
       playerView.width,
-      track.url,
+      sourceUrl,
     ]
   );
 
@@ -343,6 +356,8 @@ export function useReactCustomPlayer({
     playerElement,
     playbackInfo: {
       isTrackPlaying,
+      isWaitingForCache: isCachePending,
+      waitingLabel,
       maxTrackTimeSeconds,
       currentSecondProgress,
     },
