@@ -65,6 +65,9 @@ public static class SoundRequestHubMapper
                 Url = track.Url,
                 ArtworkUrl = track.ArtworkUrl,
                 VideoId = track.VideoId,
+                MediaUrl = track.MediaUrl,
+                MediaKind = track.MediaKind,
+                CacheStatus = track.CacheStatus,
             };
 
     /// <summary>Состояние воспроизведения.</summary>

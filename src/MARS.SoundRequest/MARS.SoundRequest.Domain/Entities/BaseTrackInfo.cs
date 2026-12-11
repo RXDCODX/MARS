@@ -25,6 +25,15 @@ public class BaseTrackInfo
 
     public string? VideoId { get; set; }
 
+    [MaxLength(512)]
+    public string? MediaUrl { get; set; }
+
+    [MaxLength(16)]
+    public string? MediaKind { get; set; }
+
+    [MaxLength(16)]
+    public string CacheStatus { get; set; } = "none";
+
     public bool IsDeleted { get; set; } = false;
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;

@@ -16,6 +16,7 @@ public class SoundRequestController(
     MainPlayer player,
     SoundRequestCommandsService service,
     SoundRequestUserQueue queue,
+    YouTubeCatalogService youTubeCatalog,
     ILogger<SoundRequestController> logger
 ) : ControllerBase
 {
@@ -220,6 +221,76 @@ public class SoundRequestController(
         {
             logger.LogError(ex, "Ошибка при добавлении трека в очередь: Query={Query}", query);
             result = Ok(OperationResult<string>.Fail("Ошибка при добавлении трека в очередь"));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Поиск видео YouTube для формы SoundRequest.
+    /// </summary>
+    [HttpGet("search")]
+    public async Task<ActionResult<OperationResult<List<YouTubeSearchResultDto>>>> Search(
+        [FromQuery] string query,
+        [FromQuery] int limit = 10,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ActionResult<OperationResult<List<YouTubeSearchResultDto>>> result;
+
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            result = Ok(
+                OperationResult<List<YouTubeSearchResultDto>>.Fail(
+                    "Необходимо указать поисковый запрос"
+                )
+            );
+        }
+        else
+        {
+            try
+            {
+                var tracks = await youTubeCatalog.SearchAsync(query, limit, cancellationToken);
+                result = Ok(OperationResult<List<YouTubeSearchResultDto>>.Ok([.. tracks]));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Ошибка поиска YouTube: Query={Query}", query);
+                result = Ok(
+                    OperationResult<List<YouTubeSearchResultDto>>.Fail("Ошибка при поиске треков")
+                );
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Состояние RAM-кеша YouTube. Неизвестное видео — статус <c>none</c>, а не 404.
+    /// </summary>
+    [HttpGet("cache/{videoId}")]
+    public async Task<ActionResult<OperationResult<YouTubeCacheStatusDto>>> GetCacheStatus(
+        [FromRoute] string videoId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ActionResult<OperationResult<YouTubeCacheStatusDto>> result;
+
+        try
+        {
+            var status = await youTubeCatalog.GetCacheStatusAsync(videoId, cancellationToken);
+            result = Ok(OperationResult<YouTubeCacheStatusDto>.Ok(status));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Ошибка получения статуса кеша YouTube: VideoId={VideoId}",
+                videoId
+            );
+            result = Ok(
+                OperationResult<YouTubeCacheStatusDto>.Fail("Ошибка при получении статуса кеша")
+            );
         }
 
         return result;

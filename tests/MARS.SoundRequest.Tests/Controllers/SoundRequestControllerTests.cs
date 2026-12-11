@@ -1,6 +1,9 @@
 using System.Net;
 using MARS.Platform.Infrastructure.Events;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
+using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.Shared.Kernel;
@@ -24,6 +27,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Tests.Controllers;
 
@@ -42,6 +46,8 @@ public class SoundRequestControllerTests : IDisposable
     private readonly SoundRequestUserQueue _queue;
     private readonly MainPlayer _player;
     private readonly SoundRequestController _controller;
+    private readonly Mock<IYouTubeApi> _youTubeApi = new();
+    private readonly Mock<IMediaStorageApi> _mediaStorage = new();
     private bool _started;
 
     public SoundRequestControllerTests()
@@ -73,11 +79,44 @@ public class SoundRequestControllerTests : IDisposable
             NullLogger<MainPlayer>.Instance
         );
 
+        var grpcClient = new Mock<IMarsGrpcClient>();
+        grpcClient.SetupGet(client => client.MediaStorage).Returns(_mediaStorage.Object);
+        _mediaStorage
+            .Setup(storage =>
+                storage.GetYouTubeCacheStatusAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync((YouTubeCacheInfo?)null);
+        _mediaStorage
+            .Setup(storage =>
+                storage.EnsureYouTubeCacheAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (string videoId, string url, bool wantVideo, CancellationToken cancellationToken) =>
+                    new YouTubeCacheInfo(
+                        videoId,
+                        "queued",
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        0,
+                        null,
+                        "queued",
+                        "none",
+                        null
+                    )
+            );
+
         var service = new SoundRequestCommandsService(
-            new YouTubeResolver(
-                NullLogger<YouTubeResolver>.Instance,
-                new Mock<IHttpClientFactory>().Object
-            ),
+            _youTubeApi.Object,
+            grpcClient.Object,
             new SpotifyResolver(CreateSpotifyApiClient()),
             new SoundCloudResolver(NullLogger<SoundCloudResolver>.Instance),
             _queue,
@@ -85,13 +124,19 @@ public class SoundRequestControllerTests : IDisposable
             _player,
             _stateManager,
             notifier.Object,
-            Options.Create(new SoundRequestConfiguration())
+            Options.Create(new SoundRequestConfiguration()),
+            NullLogger<SoundRequestCommandsService>.Instance
         );
 
         _controller = new SoundRequestController(
             _player,
             service,
             _queue,
+            new YouTubeCatalogService(
+                _youTubeApi.Object,
+                grpcClient.Object,
+                NullLogger<YouTubeCatalogService>.Instance
+            ),
             NullLogger<SoundRequestController>.Instance
         );
     }
@@ -340,6 +385,123 @@ public class SoundRequestControllerTests : IDisposable
         Assert.Contains("Позиция обновлена", result.Result);
         var queue = await _queue.GetQueueAsync();
         Assert.Equal(1, queue.ToList().FindIndex(item => item.Id == first.Id));
+    }
+
+    [Fact]
+    public async Task SearchReturnsVideosFromYouTubeApi()
+    {
+        await StartAsync();
+        _youTubeApi
+            .Setup(api => api.SearchVideosAsync("miku", 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                new YouTubeVideoInfo(
+                    "dQw4w9WgXcQ",
+                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    "Начало",
+                    "Miku",
+                    TimeSpan.FromMinutes(3),
+                    "https://example.test/art.jpg"
+                ),
+            ]);
+
+        var result = Unwrap(
+            await _controller.Search("miku", 10, TestContext.Current.CancellationToken)
+        );
+
+        Assert.True(result.Success);
+        var track = Assert.Single(result.Result!);
+        Assert.Equal("dQw4w9WgXcQ", track.VideoId);
+        Assert.Equal("Начало", track.Title);
+        Assert.Equal(180, track.DurationSeconds);
+    }
+
+    [Fact]
+    public async Task SearchWithoutQueryIsRejectedWithoutCallingApi()
+    {
+        await StartAsync();
+
+        var result = Unwrap(
+            await _controller.Search("  ", 10, TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Contains("поисковый запрос", result.ErrorMessage);
+        _youTubeApi.Verify(
+            api =>
+                api.SearchVideosAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task SearchFailureIsReturnedAsFailedEnvelope()
+    {
+        await StartAsync();
+        _youTubeApi
+            .Setup(api =>
+                api.SearchVideosAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new InvalidOperationException("youtube down"));
+
+        var result = Unwrap(
+            await _controller.Search("miku", 10, TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Contains("Ошибка при поиске", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task UnknownCacheStatusIsReturnedAsNone()
+    {
+        await StartAsync();
+
+        var result = Unwrap(
+            await _controller.GetCacheStatus("dQw4w9WgXcQ", TestContext.Current.CancellationToken)
+        );
+
+        Assert.True(result.Success);
+        Assert.Equal("none", result.Result!.Status);
+    }
+
+    [Fact]
+    public async Task KnownCacheStatusIsReturned()
+    {
+        await StartAsync();
+        _mediaStorage
+            .Setup(storage =>
+                storage.GetYouTubeCacheStatusAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new YouTubeCacheInfo(
+                    "dQw4w9WgXcQ",
+                    "downloading",
+                    string.Empty,
+                    string.Empty,
+                    "Начало",
+                    180,
+                    null,
+                    "downloading",
+                    "none",
+                    null
+                )
+            );
+
+        var result = Unwrap(
+            await _controller.GetCacheStatus("dQw4w9WgXcQ", TestContext.Current.CancellationToken)
+        );
+
+        Assert.True(result.Success);
+        Assert.Equal("downloading", result.Result!.Status);
+        Assert.Equal("dQw4w9WgXcQ", result.Result.VideoId);
     }
 
     private static SpotifyApiClient CreateSpotifyApiClient()
