@@ -49,4 +49,16 @@
     <NoWarn>$(NoWarn);NU1903</NoWarn>
     <CSharpier_Bypass>true</CSharpier_Bypass>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      SixLabors.ImageSharp 3.1.12 (discord) получил два advisory, но исправленные
+      версии 3.2+ требуют коммерческую лицензию Six Labors, которой у проекта нет.
+      Глушим только эти два advisory, а не весь NU1902: остальные уязвимости
+      по-прежнему валят сборку. Убрать после перехода на лицензированную версию
+      или замены библиотеки.
+    -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-gwg2-r3hj-4w44" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-wmxv-xphr-5c9g" />
+  </ItemGroup>
 </Project>
