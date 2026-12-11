@@ -78,6 +78,10 @@ const writeStoredTheme = <TValue extends string>(
   definition: ThemePreferenceDefinition<TValue>,
   value: TValue
 ): void => {
+  if (typeof window === "undefined") {
+    return;
+  }
+
   try {
     window.localStorage.setItem(definition.storageKey, value);
   } catch {
@@ -149,6 +153,10 @@ export const useThemePreference = <TValue extends string>(
 
   // Переход по ссылке с другим `?layout=`/`?overlay=` внутри той же страницы.
   useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
     const handlePopState = () => setValueState(readInitialTheme(definition));
 
     window.addEventListener("popstate", handlePopState);
