@@ -184,11 +184,18 @@ public sealed class YouTubeMediaCachePrefetchService
             try
             {
                 var downloaded = await DownloadAsync(entry, kind, cancellationToken);
-                _store.Write(entry.VideoId, kind, downloaded.Buffer, downloaded.FormatId);
+                _store.Write(
+                    entry.VideoId,
+                    kind,
+                    downloaded.Buffer,
+                    downloaded.FormatId,
+                    downloaded.Container
+                );
 
                 SetStatus(entry, kind, YouTubeMediaCacheStatus.Ready);
                 SetBytes(entry, kind, downloaded.Buffer.Length);
                 SetFormatId(entry, kind, downloaded.FormatId);
+                SetContainer(entry, kind, downloaded.Container);
 
                 // Общая причина отказа не должна затираться успехом второго
                 // вида: иначе Failed-аудио теряет объяснение.
@@ -251,7 +258,7 @@ public sealed class YouTubeMediaCachePrefetchService
         var workDirectory = ResolveWorkDirectory();
         Directory.CreateDirectory(workDirectory);
 
-        var extension = kind == YouTubeMediaKind.Video ? ".mp4" : ".m4a";
+        var extension = ".download";
         var tempPath = Path.Combine(
             workDirectory,
             $"ytcache-{entry.VideoId}-{YouTubeCachePaths.KindName(kind)}-{Guid.NewGuid():N}{extension}"
@@ -260,11 +267,13 @@ public sealed class YouTubeMediaCachePrefetchService
         try
         {
             string formatId;
+            string? container;
 
             if (kind == YouTubeMediaKind.Video)
             {
                 var stream = await SelectVideoStreamAsync(entry.VideoId, cancellationToken);
                 formatId = stream.FormatId;
+                container = YouTubeCachePaths.NormalizeContainer(stream.Container);
 
                 await _youTubeApi.DownloadVideoAsync(
                     entry.VideoId,
@@ -277,13 +286,14 @@ public sealed class YouTubeMediaCachePrefetchService
             {
                 var stream = await SelectAudioStreamAsync(entry.VideoId, cancellationToken);
                 formatId = stream.FormatId;
+                container = YouTubeCachePaths.NormalizeContainer(stream.Container);
 
                 await _youTubeApi.DownloadAsync(entry.VideoId, stream, tempPath, cancellationToken);
             }
 
             var buffer = await ReadFileAsync(tempPath, cancellationToken);
 
-            return new DownloadedMedia(buffer, formatId);
+            return new DownloadedMedia(buffer, formatId, container);
         }
         finally
         {
@@ -298,10 +308,19 @@ public sealed class YouTubeMediaCachePrefetchService
     {
         var streams = await _youTubeApi.GetAudioStreamsAsync(videoId, cancellationToken);
 
-        var best = streams
-            .OrderByDescending(stream => stream.BitsPerSecond)
-            .ThenByDescending(stream => stream.IsAudioOnly)
-            .FirstOrDefault();
+        // m4a — единственный контейнер, который браузер уверенно играет как
+        // audio/mp4. Сначала ищем лучший m4a, и только если его нет, берём
+        // лучший поток в его реальном контейнере.
+        var best =
+            streams
+                .Where(stream => YouTubeCachePaths.NormalizeContainer(stream.Container) == "m4a")
+                .OrderByDescending(stream => stream.BitsPerSecond)
+                .ThenByDescending(stream => stream.IsAudioOnly)
+                .FirstOrDefault()
+            ?? streams
+                .OrderByDescending(stream => stream.BitsPerSecond)
+                .ThenByDescending(stream => stream.IsAudioOnly)
+                .FirstOrDefault();
 
         return best
             ?? throw new InvalidOperationException("YouTube не вернул аудиопотоки для ролика.");
@@ -436,7 +455,12 @@ public sealed class YouTubeMediaCachePrefetchService
                     Succeeded = succeeded,
                     Status = status,
                     MediaUrl = succeeded
-                        ? YouTubeCachePaths.MediaUrl(_options.PublicPathPrefix, entry.VideoId, kind)
+                        ? YouTubeCachePaths.MediaUrl(
+                            _options.PublicPathPrefix,
+                            entry.VideoId,
+                            kind,
+                            GetContainer(entry, kind)
+                        )
                         : null,
                     FailureReason = failureReason,
                     CompletedAtUtc = _timeProvider.GetUtcNow(),
@@ -549,5 +573,28 @@ public sealed class YouTubeMediaCachePrefetchService
         }
     }
 
-    private sealed record DownloadedMedia(ChunkedBuffer Buffer, string? FormatId);
+    private static void SetContainer(
+        YouTubeMediaCacheEntry entry,
+        YouTubeMediaKind kind,
+        string? container
+    )
+    {
+        if (kind == YouTubeMediaKind.Video)
+        {
+            entry.VideoContainer = container;
+        }
+        else
+        {
+            entry.AudioContainer = container;
+        }
+    }
+
+    private static string? GetContainer(YouTubeMediaCacheEntry entry, YouTubeMediaKind kind) =>
+        kind == YouTubeMediaKind.Video ? entry.VideoContainer : entry.AudioContainer;
+
+    private sealed record DownloadedMedia(
+        ChunkedBuffer Buffer,
+        string? FormatId,
+        string? Container
+    );
 }

@@ -16,7 +16,7 @@ partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211023135_AddYouTubeMediaCache";
+    public override string LastMigrationId => "20261211025813_AddYouTubeCacheContainers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -324,6 +324,9 @@ partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("AudioBytes")
                     .HasColumnType("bigint");
 
+                b.Property<string>("AudioContainer")
+                    .HasColumnType("text");
+
                 b.Property<string>("AudioFormatId")
                     .HasColumnType("text");
 
@@ -359,6 +362,9 @@ partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long>("VideoBytes")
                     .HasColumnType("bigint");
+
+                b.Property<string>("VideoContainer")
+                    .HasColumnType("text");
 
                 b.Property<string>("VideoFormatId")
                     .HasColumnType("text");

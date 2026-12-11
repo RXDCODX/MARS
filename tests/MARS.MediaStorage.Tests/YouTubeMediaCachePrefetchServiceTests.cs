@@ -65,7 +65,106 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         Assert.Equal(2, events.Count);
         Assert.All(events, item => Assert.True(item.Succeeded));
         Assert.Equal(new[] { "audio", "video" }, events.Select(item => item.Kind));
-        Assert.All(events, item => Assert.Contains("/cache/video-1/", item.MediaUrl));
+        Assert.EndsWith("/video-1/audio.m4a", events[0].MediaUrl);
+        Assert.EndsWith("/video-1/video.mp4", events[1].MediaUrl);
+    }
+
+    [Fact]
+    public async Task PrefersM4aOverHigherBitrateWebm()
+    {
+        var workDirectory = CreateWorkDirectory();
+        var entry = CreateEntry();
+        entry.VideoStatus = YouTubeMediaCacheStatus.None;
+        var repository = new InMemoryRepository(entry);
+        var api = CreateApi(
+            onAudio: path => File.WriteAllBytes(path, "audio"u8.ToArray()),
+            audioStreams:
+            [
+                new YouTubeAudioStream("webm-high", "webm", 256_000, true),
+                new YouTubeAudioStream("m4a-best", "m4a", 128_000, true),
+            ]
+        );
+        var events = new List<YouTubeMediaCacheCompletedEvent>();
+        var service = CreateService(
+            api,
+            repository,
+            CreateStore(workDirectory),
+            CreateBus(events),
+            workDirectory
+        );
+
+        try
+        {
+            await service.ProcessAsync(
+                new YouTubeCachePrefetchRequest("video-1", "https://youtu.be/video-1", true, false),
+                TestContext.Current.CancellationToken
+            );
+        }
+        finally
+        {
+            DeleteDirectory(workDirectory);
+        }
+
+        api.Verify(
+            client =>
+                client.DownloadAsync(
+                    It.IsAny<string>(),
+                    It.Is<YouTubeAudioStream>(stream => stream.FormatId == "m4a-best"),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+        Assert.Equal("m4a", entry.AudioContainer);
+        Assert.EndsWith("/video-1/audio.m4a", Assert.Single(events).MediaUrl);
+    }
+
+    [Fact]
+    public async Task FallsBackToWebmWithMatchingContentTypeAndUrl()
+    {
+        var workDirectory = CreateWorkDirectory();
+        var entry = CreateEntry();
+        entry.VideoStatus = YouTubeMediaCacheStatus.None;
+        var repository = new InMemoryRepository(entry);
+        var api = CreateApi(
+            onAudio: path => File.WriteAllBytes(path, "webm-audio"u8.ToArray()),
+            audioStreams: [new YouTubeAudioStream("opus-stream", "webm", 160_000, true)]
+        );
+        var events = new List<YouTubeMediaCacheCompletedEvent>();
+        var store = CreateStore(workDirectory);
+        var service = CreateService(api, repository, store, CreateBus(events), workDirectory);
+
+        try
+        {
+            await service.ProcessAsync(
+                new YouTubeCachePrefetchRequest("video-1", "https://youtu.be/video-1", true, false),
+                TestContext.Current.CancellationToken
+            );
+
+            var cached = store.TryOpen("video-1", YouTubeMediaKind.Audio);
+            Assert.NotNull(cached);
+            Assert.Equal("webm", cached.Container);
+            Assert.Equal(
+                "audio/webm",
+                YouTubeCachePaths.ContentType(YouTubeMediaKind.Audio, cached.Container)
+            );
+            Assert.Equal(
+                "audio.webm",
+                YouTubeCachePaths.FileName(YouTubeMediaKind.Audio, cached.Container)
+            );
+
+            var info = await CreateCacheService(repository, store)
+                .GetStatusAsync("video-1", TestContext.Current.CancellationToken);
+            Assert.NotNull(info);
+            Assert.EndsWith("/video-1/audio.webm", info.MediaUrl);
+        }
+        finally
+        {
+            DeleteDirectory(workDirectory);
+        }
+
+        Assert.Equal("webm", entry.AudioContainer);
+        Assert.EndsWith("/video-1/audio.webm", Assert.Single(events).MediaUrl);
     }
 
     [Fact]
@@ -208,7 +307,9 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
 
     private static Mock<IYouTubeApi> CreateApi(
         Action<string>? onAudio = null,
-        Action<string>? onVideo = null
+        Action<string>? onVideo = null,
+        IReadOnlyList<YouTubeAudioStream>? audioStreams = null,
+        IReadOnlyList<YouTubeVideoStream>? videoStreams = null
     )
     {
         var api = new Mock<IYouTubeApi>();
@@ -228,18 +329,26 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         api.Setup(client =>
                 client.GetAudioStreamsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync([
-                new YouTubeAudioStream("audio-format", "m4a", 128_000, true),
-                new YouTubeAudioStream("audio-low", "m4a", 64_000, true),
-            ]);
+            .ReturnsAsync(
+                audioStreams
+                    ??
+                    [
+                        new YouTubeAudioStream("audio-format", "m4a", 128_000, true),
+                        new YouTubeAudioStream("audio-low", "m4a", 64_000, true),
+                    ]
+            );
 
         api.Setup(client =>
                 client.GetVideoStreamsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync([
-                new YouTubeVideoStream("video-format", "mp4", 1920, 1080, 3_000_000),
-                new YouTubeVideoStream("video-720", "mp4", 1280, 720, 1_500_000),
-            ]);
+            .ReturnsAsync(
+                videoStreams
+                    ??
+                    [
+                        new YouTubeVideoStream("video-format", "mp4", 1920, 1080, 3_000_000),
+                        new YouTubeVideoStream("video-720", "mp4", 1280, 720, 1_500_000),
+                    ]
+            );
 
         api.Setup(client =>
                 client.DownloadAsync(
@@ -340,6 +449,21 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         );
     }
 
+    private static YouTubeMediaCacheService CreateCacheService(
+        InMemoryRepository repository,
+        YouTubeMediaCacheStore store
+    ) =>
+        new(
+            repository,
+            store,
+            new NoopPrefetcher(),
+            Options.Create(
+                new YouTubeCacheOptions { PublicPathPrefix = "/api/MediaStorage/cache" }
+            ),
+            new FakeTimeProvider(Now),
+            NullLogger<YouTubeMediaCacheService>.Instance
+        );
+
     private static YouTubeMediaCacheEntry CreateEntry() =>
         new()
         {
@@ -370,6 +494,11 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
             }
         }
         catch (IOException) { }
+    }
+
+    private sealed class NoopPrefetcher : IYouTubeMediaCachePrefetcher
+    {
+        public void Enqueue(YouTubeCachePrefetchRequest request) { }
     }
 
     private sealed class InMemoryRepository(params YouTubeMediaCacheEntry[] entries)

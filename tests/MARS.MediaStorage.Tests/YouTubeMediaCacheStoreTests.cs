@@ -14,13 +14,14 @@ public sealed class YouTubeMediaCacheStoreTests
         var (store, _) = CreateStore(budgetBytes: 1024);
         var buffer = CreateBuffer("audio-data");
 
-        store.Write("video-1", YouTubeMediaKind.Audio, buffer, "140");
+        store.Write("video-1", YouTubeMediaKind.Audio, buffer, "140", "webm");
 
         var opened = store.TryOpen("video-1", YouTubeMediaKind.Audio);
         Assert.NotNull(opened);
         Assert.Equal(buffer.Length, opened.Length);
         Assert.Equal("audio-data"u8.ToArray(), ReadAll(opened.Stream));
         Assert.Equal("140", opened.FormatId);
+        Assert.Equal("webm", opened.Container);
     }
 
     [Fact]

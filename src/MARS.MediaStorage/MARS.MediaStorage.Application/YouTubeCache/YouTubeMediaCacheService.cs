@@ -122,7 +122,8 @@ public sealed class YouTubeMediaCacheService(
             new YouTubeCachedMedia(
                 cached.Stream,
                 cached.Length,
-                YouTubeCachePaths.ContentType(kind)
+                YouTubeCachePaths.ContentType(kind, cached.Container),
+                YouTubeCachePaths.FileName(kind, cached.Container)
             )
         );
     }
@@ -147,9 +148,16 @@ public sealed class YouTubeMediaCacheService(
         var audioReady = entry.AudioStatus == YouTubeMediaCacheStatus.Ready;
 
         var kind = videoReady ? YouTubeMediaKind.Video : YouTubeMediaKind.Audio;
+        var container =
+            kind == YouTubeMediaKind.Video ? entry.VideoContainer : entry.AudioContainer;
         var mediaUrl =
             videoReady || audioReady
-                ? YouTubeCachePaths.MediaUrl(options.Value.PublicPathPrefix, entry.VideoId, kind)
+                ? YouTubeCachePaths.MediaUrl(
+                    options.Value.PublicPathPrefix,
+                    entry.VideoId,
+                    kind,
+                    container
+                )
                 : string.Empty;
 
         return new YouTubeCacheInfo(

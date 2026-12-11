@@ -41,10 +41,10 @@ public sealed class YouTubeCacheControllerTests : IAsyncLifetime
     [Fact]
     public async Task ReturnsFullMediaWithCacheHeaders()
     {
-        SetMedia("audio/mp4", "0123456789"u8.ToArray());
+        SetMedia("audio.m4a", "audio/mp4", "0123456789"u8.ToArray());
 
         var response = await _client.GetAsync(
-            $"/api/MediaStorage/cache/{VideoId}/audio",
+            $"/api/MediaStorage/cache/{VideoId}/audio.m4a",
             TestContext.Current.CancellationToken
         );
 
@@ -61,11 +61,11 @@ public sealed class YouTubeCacheControllerTests : IAsyncLifetime
     [Fact]
     public async Task ReturnsPartialContentForRangeRequest()
     {
-        SetMedia("video/mp4", "0123456789"u8.ToArray());
+        SetMedia("video.mp4", "video/mp4", "0123456789"u8.ToArray());
 
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            $"/api/MediaStorage/cache/{VideoId}/video"
+            $"/api/MediaStorage/cache/{VideoId}/video.mp4"
         );
         request.Headers.Range = new RangeHeaderValue(2, 5);
 
@@ -77,6 +77,37 @@ public sealed class YouTubeCacheControllerTests : IAsyncLifetime
             await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)
         );
         Assert.Equal("bytes 2-5/10", response.Content.Headers.ContentRange?.ToString());
+    }
+
+    [Fact]
+    public async Task ReturnsWebmAudioWithMatchingMimeType()
+    {
+        SetMedia("audio.webm", "audio/webm", "webm-bytes"u8.ToArray());
+
+        var response = await _client.GetAsync(
+            $"/api/MediaStorage/cache/{VideoId}/audio.webm",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("audio/webm", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            "webm-bytes"u8.ToArray(),
+            await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)
+        );
+    }
+
+    [Fact]
+    public async Task OldM4aPathDoesNotServeWebmContainer()
+    {
+        SetMedia("audio.webm", "audio/webm", "webm-bytes"u8.ToArray());
+
+        var response = await _client.GetAsync(
+            $"/api/MediaStorage/cache/{VideoId}/audio.m4a",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
@@ -93,7 +124,7 @@ public sealed class YouTubeCacheControllerTests : IAsyncLifetime
             .ReturnsAsync((YouTubeCachedMedia?)null);
 
         var response = await _client.GetAsync(
-            $"/api/MediaStorage/cache/{VideoId}/audio",
+            $"/api/MediaStorage/cache/{VideoId}/audio.m4a",
             TestContext.Current.CancellationToken
         );
 
@@ -101,19 +132,21 @@ public sealed class YouTubeCacheControllerTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("bad.id", "audio")]
-    [InlineData("video-1", "picture")]
-    public async Task ReturnsBadRequestForInvalidRouteValues(string videoId, string kind)
+    [InlineData("bad.id", "audio.m4a")]
+    [InlineData("video-1", "audio")]
+    [InlineData("video-1", "picture.mp4")]
+    [InlineData("video-1", "audio.ogg")]
+    public async Task ReturnsBadRequestForInvalidRouteValues(string videoId, string fileName)
     {
         var response = await _client.GetAsync(
-            $"/api/MediaStorage/cache/{videoId}/{kind}",
+            $"/api/MediaStorage/cache/{videoId}/{fileName}",
             TestContext.Current.CancellationToken
         );
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private void SetMedia(string contentType, byte[] content)
+    private void SetMedia(string fileName, string contentType, byte[] content)
     {
         _cache
             .Setup(cache =>
@@ -133,7 +166,8 @@ public sealed class YouTubeCacheControllerTests : IAsyncLifetime
                     new YouTubeCachedMedia(
                         new ChunkedBufferStream(buffer),
                         content.Length,
-                        contentType
+                        contentType,
+                        fileName
                     )
                 );
             });

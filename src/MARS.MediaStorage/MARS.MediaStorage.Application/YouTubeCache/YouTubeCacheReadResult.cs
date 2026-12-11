@@ -4,5 +4,6 @@ namespace MARS.MediaStorage.Application.YouTubeCache;
 public sealed record YouTubeCacheReadResult(
     ChunkedBufferStream Stream,
     long Length,
-    string? FormatId
+    string? FormatId,
+    string? Container
 );

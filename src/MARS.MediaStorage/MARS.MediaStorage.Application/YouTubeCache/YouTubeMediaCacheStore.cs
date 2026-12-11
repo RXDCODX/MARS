@@ -50,7 +50,13 @@ public sealed class YouTubeMediaCacheStore
         }
     }
 
-    public void Write(string videoId, YouTubeMediaKind kind, ChunkedBuffer buffer, string? formatId)
+    public void Write(
+        string videoId,
+        YouTubeMediaKind kind,
+        ChunkedBuffer buffer,
+        string? formatId,
+        string? container = null
+    )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(videoId);
         ArgumentNullException.ThrowIfNull(buffer);
@@ -119,7 +125,7 @@ public sealed class YouTubeMediaCacheStore
             }
 
             var createdAt = _timeProvider.GetUtcNow();
-            _entries[key] = new Entry(buffer, formatId, createdAt);
+            _entries[key] = new Entry(buffer, formatId, container, createdAt);
             _totalBytes += length;
         }
     }
@@ -140,7 +146,8 @@ public sealed class YouTubeMediaCacheStore
             return new YouTubeCacheReadResult(
                 new ChunkedBufferStream(entry.Buffer),
                 entry.Buffer.Length,
-                entry.FormatId
+                entry.FormatId,
+                entry.Container
             );
         }
     }
@@ -190,11 +197,18 @@ public sealed class YouTubeMediaCacheStore
 
     private readonly record struct EntryKey(string VideoId, YouTubeMediaKind Kind);
 
-    private sealed class Entry(ChunkedBuffer buffer, string? formatId, DateTimeOffset createdAt)
+    private sealed class Entry(
+        ChunkedBuffer buffer,
+        string? formatId,
+        string? container,
+        DateTimeOffset createdAt
+    )
     {
         public ChunkedBuffer Buffer { get; } = buffer;
 
         public string? FormatId { get; } = formatId;
+
+        public string? Container { get; } = container;
 
         public DateTimeOffset CreatedAtUtc { get; } = createdAt;
 

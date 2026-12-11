@@ -33,6 +33,7 @@ public sealed class YouTubeMediaCacheRepositoryTests
         loaded.AudioStatus = YouTubeMediaCacheStatus.Ready;
         loaded.AudioBytes = 4096;
         loaded.AudioFormatId = "140";
+        loaded.AudioContainer = "webm";
         loaded.UpdatedAtUtc = Now.AddMinutes(1);
         await repository.UpdateAsync(loaded, cancellationToken);
 
@@ -41,6 +42,7 @@ public sealed class YouTubeMediaCacheRepositoryTests
         Assert.Equal(YouTubeMediaCacheStatus.Ready, updated.AudioStatus);
         Assert.Equal(4096, updated.AudioBytes);
         Assert.Equal("140", updated.AudioFormatId);
+        Assert.Equal("webm", updated.AudioContainer);
         Assert.Equal(Now.AddMinutes(1), updated.UpdatedAtUtc);
     }
 

@@ -42,6 +42,15 @@ public sealed class YouTubeMediaCacheEntry
 
     public string? VideoFormatId { get; set; }
 
+    /// <summary>
+    /// Реальный контейнер скачанного аудио (m4a, webm, opus...). По нему
+    /// строятся расширение URL и MIME; null — старый m4a до перезагрузки кеша.
+    /// </summary>
+    public string? AudioContainer { get; set; }
+
+    /// <summary>Реальный контейнер скачанного видео (mp4, mkv...).</summary>
+    public string? VideoContainer { get; set; }
+
     /// <summary>Причина последнего окончательного отказа, без URL и секретов.</summary>
     public string? FailureReason { get; set; }
 

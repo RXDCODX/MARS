@@ -9,7 +9,9 @@ namespace MARS.MediaStorage.Api.Rest.Controllers;
 /// <remarks>
 /// Авторизации здесь сознательно нет: ссылку получает браузер и проигрывает её
 /// напрямую. Адрес кеша относительный — origin подставляет Gateway. Range
-/// обрабатывает MVC, файл при этом не копируется целиком.
+/// обрабатывает MVC, файл при этом не копируется целиком. Имя файла несёт
+/// реальный контейнер: <c>audio.m4a</c>, <c>audio.webm</c>, <c>video.mp4</c>,
+/// иначе браузер получал бы MIME, не совпадающий с содержимым.
 /// </remarks>
 [ApiController]
 [Route("api/MediaStorage/cache")]
@@ -17,10 +19,12 @@ public sealed class YouTubeCacheController(IYouTubeMediaCache cache) : Controlle
 {
     private const string CacheControlValue = "public,max-age=86400";
 
-    [HttpGet("{videoId}/{kind}")]
+    private static readonly string[] AllowedExtensions = ["m4a", "mp4", "webm", "mkv", "opus"];
+
+    [HttpGet("{videoId}/{fileName}")]
     public async Task<IActionResult> GetMedia(
         string videoId,
-        string kind,
+        string fileName,
         CancellationToken cancellationToken
     )
     {
@@ -29,14 +33,24 @@ public sealed class YouTubeCacheController(IYouTubeMediaCache cache) : Controlle
             return BadRequest(new { error = "Некорректный идентификатор видео." });
         }
 
-        if (!TryParseKind(kind, out var mediaKind))
+        if (!TryParseFileName(fileName, out var mediaKind))
         {
-            return BadRequest(new { error = "Вид медиа должен быть video или audio." });
+            return BadRequest(
+                new { error = "Ожидается audio|video с расширением m4a, mp4, webm, mkv или opus." }
+            );
         }
 
         var media = await cache.OpenMediaAsync(videoId, mediaKind, cancellationToken);
         if (media is null)
         {
+            return NotFound();
+        }
+
+        // Старый audio.m4a не должен отдавать webm: расширение в запросе
+        // обязано совпасть с фактическим контейнером.
+        if (!string.Equals(media.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+        {
+            await media.Stream.DisposeAsync();
             return NotFound();
         }
 
@@ -47,21 +61,36 @@ public sealed class YouTubeCacheController(IYouTubeMediaCache cache) : Controlle
         return File(media.Stream, media.ContentType, enableRangeProcessing: true);
     }
 
-    private static bool TryParseKind(string kind, out YouTubeMediaKind mediaKind)
+    private static bool TryParseFileName(string fileName, out YouTubeMediaKind mediaKind)
     {
-        if (string.Equals(kind, "video", StringComparison.OrdinalIgnoreCase))
+        mediaKind = default;
+
+        var separator = fileName.IndexOf('.');
+        if (separator <= 0 || separator == fileName.Length - 1)
+        {
+            return false;
+        }
+
+        var name = fileName[..separator];
+        var extension = fileName[(separator + 1)..].ToLowerInvariant();
+
+        if (!AllowedExtensions.Contains(extension))
+        {
+            return false;
+        }
+
+        if (string.Equals(name, "video", StringComparison.OrdinalIgnoreCase))
         {
             mediaKind = YouTubeMediaKind.Video;
             return true;
         }
 
-        if (string.Equals(kind, "audio", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(name, "audio", StringComparison.OrdinalIgnoreCase))
         {
             mediaKind = YouTubeMediaKind.Audio;
             return true;
         }
 
-        mediaKind = default;
         return false;
     }
 
