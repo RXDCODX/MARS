@@ -212,6 +212,7 @@ jobs:
           - MARS.Gateway.Tests
           - MARS.MediaStorage.Tests
           - MARS.OBS.Tests
+          - MARS.Platform.Tests
           - MARS.Scoreboard.Tests
           - MARS.Shared.Tests
           - MARS.Shikimori.Tests

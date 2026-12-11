@@ -42,12 +42,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors>$(WarningsAsErrors);xUnit1051</WarningsAsErrors>
     <!--
-      NU1902 (AngleSharp 1.2.0 из YoutubeExplode 6.5.3) и NU1903
-      (SQLitePCLRaw) закрываются только апгрейдом пакета, которого нет.
+      NU1903 (SQLitePCLRaw) закрывается только апгрейдом пакета, которого нет.
       Проект, которому нужен дополнительный код, дописывает его поверх:
       <NoWarn>$(NoWarn);CS9113</NoWarn>.
     -->
-    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
+    <NoWarn>$(NoWarn);NU1903</NoWarn>
     <CSharpier_Bypass>true</CSharpier_Bypass>
   </PropertyGroup>
 </Project>

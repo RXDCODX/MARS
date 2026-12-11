@@ -32,7 +32,6 @@
     <PackageReference Include="SevenTV-lib" />
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Telegram.Bot" />
-    <PackageReference Include="YoutubeExplode" />
   </ItemGroup>
 
   <ItemGroup>

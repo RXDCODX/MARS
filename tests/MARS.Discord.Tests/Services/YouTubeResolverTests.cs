@@ -136,10 +136,10 @@ public class YouTubeResolverTests
     /// пользователей в разном виде.
     /// </summary>
     [Theory]
-    [InlineData("https://youtu.be/abc123", "abc123")]
-    [InlineData("https://www.youtube.com/watch?v=abc123&t=10", "abc123")]
-    [InlineData("https://www.youtube.com/shorts/abc123", "abc123")]
-    [InlineData("https://www.youtube.com/embed/abc123", "abc123")]
+    [InlineData("https://youtu.be/dQw4w9WgXcQ", "dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10", "dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/shorts/dQw4w9WgXcQ", "dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/embed/dQw4w9WgXcQ", "dQw4w9WgXcQ")]
     [InlineData("https://example.com/abc123", null)]
     public void VideoIdIsExtractedFromUrl(string url, string? expected)
     {
@@ -172,13 +172,13 @@ public class YouTubeResolverTests
     [Fact]
     public async Task AudioIsDownloadedIntoGivenDirectory()
     {
-        _api.AudioStreams = [new YouTubeAudioStream("mp4", 128_000, true)];
+        _api.AudioStreams = [new YouTubeAudioStream("140", "mp4", 128_000, true)];
         var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
 
         try
         {
             var path = await _resolver.DownloadBestAudioStreamAsync(
-                Track("id42"),
+                Track("dQw4w9WgXcQ"),
                 directory,
                 Token
             );
@@ -206,9 +206,9 @@ public class YouTubeResolverTests
     {
         var streams = new[]
         {
-            new YouTubeAudioStream("webm", 96_000, true),
-            new YouTubeAudioStream("mp4", 192_000, true),
-            new YouTubeAudioStream("mp4", 64_000, false),
+            new YouTubeAudioStream("251", "webm", 96_000, true),
+            new YouTubeAudioStream("140", "mp4", 192_000, true),
+            new YouTubeAudioStream("18", "mp4", 64_000, false),
         };
 
         var best = Invoke<YouTubeAudioStream?>("SelectBestStream", [streams]);
@@ -222,7 +222,7 @@ public class YouTubeResolverTests
     [Fact]
     public void MuxedStreamIsUsedWhenNoAudioOnlyStreamExists()
     {
-        var streams = new[] { new YouTubeAudioStream("mp4", 64_000, false) };
+        var streams = new[] { new YouTubeAudioStream("18", "mp4", 64_000, false) };
 
         var best = Invoke<YouTubeAudioStream?>("SelectBestStream", [streams]);
 
@@ -237,15 +237,17 @@ public class YouTubeResolverTests
     public async Task DownloadIsSkippedWithoutTrackOrDirectory()
     {
         Assert.Null(await _resolver.DownloadBestAudioStreamAsync(null, "dir", Token));
-        Assert.Null(await _resolver.DownloadBestAudioStreamAsync(Track("id1"), "  ", Token));
+        Assert.Null(
+            await _resolver.DownloadBestAudioStreamAsync(Track("dQw4w9WgXcQ"), "  ", Token)
+        );
     }
 
     /// <summary>
-    /// Скачивание без потоков не выдаёт путь на несуществующий файл: вызывающий
-    /// код проверит наличие файла и сообщит об ошибке.
+    /// Скачивание без потоков не выдаёт путь: файла нет, и вызывающий код
+    /// сообщит об ошибке вместо запуска несуществующего трека.
     /// </summary>
     [Fact]
-    public async Task DownloadWithoutStreamsReturnsNoFakePath()
+    public async Task DownloadWithoutStreamsReturnsNull()
     {
         _api.AudioStreams = [];
         var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
@@ -253,15 +255,12 @@ public class YouTubeResolverTests
         try
         {
             var path = await _resolver.DownloadBestAudioStreamAsync(
-                Track("id77"),
+                Track("dQw4w9WgXcQ"),
                 directory,
                 Token
             );
 
-            if (path is not null)
-            {
-                Assert.True(File.Exists(path), "Возвращён путь на несуществующий файл");
-            }
+            Assert.Null(path);
         }
         finally
         {
@@ -270,22 +269,6 @@ public class YouTubeResolverTests
                 Directory.Delete(directory, true);
             }
         }
-    }
-
-    /// <summary>
-    /// Ссылка на видео передаётся в скачивание: без неё yt-dlp скачал бы не то.
-    /// </summary>
-    [Fact]
-    public void VideoUrlIsBuiltFromTrack()
-    {
-        Assert.Equal(
-            "https://youtu.be/id5",
-            Invoke<string>("BuildVideoUrl", [Track("id5"), "id5"])
-        );
-        Assert.Equal(
-            "https://www.youtube.com/watch?v=id6",
-            Invoke<string>("BuildVideoUrl", [Track(string.Empty), "id6"])
-        );
     }
 
     /// <summary>
@@ -321,60 +304,6 @@ public class YouTubeResolverTests
     }
 
     /// <summary>
-    /// Скачанный файл выбирается самый свежий, а временные расширения
-    /// игнорируются: иначе в очередь попал бы недокачанный файл.
-    /// </summary>
-    [Fact]
-    public void DownloadedFileIsNewestCompleteOne()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        var older = Write(directory, "трек.m4a", 3);
-        var newer = Write(directory, "трек.webm", 1);
-        var partial = Write(directory, "трек.m4a.part", 2);
-
-        try
-        {
-            var found = Invoke<string?>(
-                "FindDownloadedFile",
-                [directory, "трек", new HashSet<string> { older, newer, partial }]
-            );
-
-            Assert.Equal(newer, found);
-        }
-        finally
-        {
-            Directory.Delete(directory, true);
-        }
-    }
-
-    /// <summary>
-    /// Среди готовых файлов выбирается самый свежий — только когда новых нет: иначе
-    /// повторная загрузка того же трека не обновляла бы файл.
-    /// </summary>
-    [Fact]
-    public void ExistingFileIsUsedWhenNothingNewArrived()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        var existing = Write(directory, "трек.m4a", 1);
-
-        try
-        {
-            var found = Invoke<string?>(
-                "FindDownloadedFile",
-                [directory, "трек", new HashSet<string> { existing }]
-            );
-
-            Assert.Equal(existing, found);
-        }
-        finally
-        {
-            Directory.Delete(directory, true);
-        }
-    }
-
-    /// <summary>
     /// Расширение аудио в mp4 становится m4a: расширение должно совпадать с
     /// содержимым, иначе плеер не отдаст файл.
     /// </summary>
@@ -383,11 +312,17 @@ public class YouTubeResolverTests
     {
         Assert.Equal(
             "m4a",
-            Invoke<string>("GetStreamExtension", [new YouTubeAudioStream("mp4", 128_000, true)])
+            Invoke<string>(
+                "GetStreamExtension",
+                [new YouTubeAudioStream("140", "mp4", 128_000, true)]
+            )
         );
         Assert.Equal(
             "webm",
-            Invoke<string>("GetStreamExtension", [new YouTubeAudioStream("webm", 128_000, true)])
+            Invoke<string>(
+                "GetStreamExtension",
+                [new YouTubeAudioStream("251", "webm", 128_000, true)]
+            )
         );
     }
 
@@ -408,14 +343,6 @@ public class YouTubeResolverTests
                 ? null!
                 : new Uri($"https://youtu.be/{videoId}"),
         };
-
-    private static string Write(string directory, string name, int minutesAgo)
-    {
-        var path = Path.Combine(directory, name);
-        File.WriteAllText(path, name);
-        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-minutesAgo));
-        return path;
-    }
 
     private T Invoke<T>(string name, object?[] arguments)
     {
