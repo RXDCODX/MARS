@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{K as t,Y as n}from"./button-Bn4hY8za.js";function r(e){return[`small`,`middle`,`medium`,`large`].includes(e)}function i(e){return e?n(e):!1}function a(){return(a=e((()=>{t()})))()}export{r as n,i as r,a as t};

@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";var t;function n(){return(n=e((()=>{t=`/MARS/assets/Somnus-Cyw93XkI.mp3`})))()}n();export{t as default};

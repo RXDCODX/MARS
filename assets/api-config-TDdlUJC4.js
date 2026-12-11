@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";function t(){if(typeof window<`u`)return`/MARS/`.replace(/\/$/,``);if(typeof process<`u`){let e={}.VITE_API_BASE_URL||{}.VITE_BASE_PATH;if(e)return e.replace(/\/$/,``)}return``}var n;function r(){return(r=e((()=>{n={baseURL:t()}})))()}export{t as n,r,n as t};

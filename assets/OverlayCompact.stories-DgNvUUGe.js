@@ -1,0 +1,21 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{a as t}from"./data-contracts-DkIqpk8c.js";import{t as n}from"./api-CSSySrKf.js";import{t as r}from"./jsx-runtime-CA2T8_y1.js";import{i,n as a,r as o,t as s}from"./StreamOverlayHost-Dhxn3wDM.js";import{n as c,t as l}from"./seedOverlayStore-DhEBYLOc.js";var u,d,f,p,m,h,g,_,v,y,b,x,S,C;function w(){return(w=e((()=>{n(),a(),i(),l(),u=r(),d=(e,n=t.Video)=>(window.localStorage.setItem(o,e),c({videoState:n}),(0,u.jsx)(s,{})),f={title:`Stream Components/SoundRequest/StreamOverlay/Compact`,component:s,parameters:{layout:`fullscreen`,docs:{description:{component:`Те же варианты оверлея в реальном кадре OBS-источника: 400×400 в углу сцены. Смотрите историю в окне 400×400 — именно в таком размере виджет попадает в сцену.`}}},tags:[`autodocs`],render:()=>d(`lower-third`)},p={render:()=>d(`classic`)},m={render:()=>d(`lower-third`)},h={render:()=>d(`corner-card`)},g={render:()=>d(`ticker`)},_={render:()=>d(`header-bar`)},v={render:()=>d(`split-panel`)},y={render:()=>d(`blur-stage`)},b={render:()=>d(`minimal-chip`)},x={render:()=>d(`lower-third`,t.NoVideo)},S={render:()=>d(`lower-third`,t.AudioOnly)},p.parameters={...p.parameters,docs:{...p.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("classic")
+}`,...p.parameters?.docs?.source}}},m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("lower-third")
+}`,...m.parameters?.docs?.source}}},h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("corner-card")
+}`,...h.parameters?.docs?.source}}},g.parameters={...g.parameters,docs:{...g.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("ticker")
+}`,...g.parameters?.docs?.source}}},_.parameters={..._.parameters,docs:{..._.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("header-bar")
+}`,..._.parameters?.docs?.source}}},v.parameters={...v.parameters,docs:{...v.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("split-panel")
+}`,...v.parameters?.docs?.source}}},y.parameters={...y.parameters,docs:{...y.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("blur-stage")
+}`,...y.parameters?.docs?.source}}},b.parameters={...b.parameters,docs:{...b.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("minimal-chip")
+}`,...b.parameters?.docs?.source}}},x.parameters={...x.parameters,docs:{...x.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("lower-third", PlayerStateVideoStateEnum.NoVideo)
+}`,...x.parameters?.docs?.source},description:{story:`Без видео: вместо кадра — затемнённая обложка трека, плашка на месте.`,...x.parameters?.docs?.description}}},S.parameters={...S.parameters,docs:{...S.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("lower-third", PlayerStateVideoStateEnum.AudioOnly)
+}`,...S.parameters?.docs?.source},description:{story:`Только аудио: кадр полностью прозрачный, в нём нет ни одного элемента.`,...S.parameters?.docs?.description}}},C=[`Classic`,`LowerThird`,`CornerCard`,`Ticker`,`HeaderBar`,`SplitPanel`,`BlurStage`,`MinimalChip`,`NoVideo`,`AudioOnly`]})))()}w();export{S as AudioOnly,y as BlurStage,p as Classic,h as CornerCard,_ as HeaderBar,m as LowerThird,b as MinimalChip,x as NoVideo,v as SplitPanel,g as Ticker,C as __namedExportsOrder,f as default};

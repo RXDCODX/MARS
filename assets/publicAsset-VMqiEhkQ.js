@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";function t(e){let t=`/MARS/`,n=e.replace(/^\/+/,``);return t.endsWith(`/`)?`${t}${n}`:`${t}/${n}`}function n(){return(n=e((()=>{})))()}export{n,t};

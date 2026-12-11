@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";var t;function n(){return(n=e((()=>{t=`/MARS/assets/The%20Terminator%20Soundtrack%20-%20Main%20Theme-Bofzl2To.mp3`})))()}n();export{t as default};

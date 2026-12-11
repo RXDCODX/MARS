@@ -1,0 +1,10 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{t}from"./jsx-runtime-CA2T8_y1.js";import{n,t as r}from"./chatMessage-DCOqGmii.js";import{n as i,t as a}from"./ChatVertical-D6TQ0mmo.js";var o,s,c,l,u,d;function f(){return(f=e((()=>{r(),i(),o=t(),{expect:s}=__STORYBOOK_MODULE_TEST__,c=[n({userId:`1001`,userName:`viewer`,displayName:`Viewer`,message:`Привет из вертикального чата`,chatColor:`#FF7F50`,isModerator:!1,isVip:!1,isBroadcaster:!1},`message-1`),n({userId:`1002`,userName:`moderator`,displayName:`Moderator`,message:`Второе сообщение для проверки очереди`,chatColor:`#51cf66`,isModerator:!0,isVip:!1,isBroadcaster:!1},`message-2`)].filter(e=>e!==null),l={title:`Stream Components/ChatVertical`,component:a,parameters:{layout:`fullscreen`,docs:{description:{component:`Вертикальный чат: сообщения появляются снизу и исчезают сверху. Стори передаёт сообщения пропом, как это делает менеджер чата.`}}},tags:[`autodocs`,`overlay`],decorators:[e=>(0,o.jsx)(`div`,{style:{width:`100vw`,height:`100vh`,background:`linear-gradient(135deg, #667eea 0%, #764ba2 100%)`,position:`relative`,overflow:`hidden`},children:(0,o.jsx)(e,{})})]},u={render:()=>(0,o.jsx)(a,{messages:c}),play:async({canvasElement:e})=>{await new Promise(e=>setTimeout(e,100)),s(e).toBeInTheDocument(),s(e.textContent).toContain(`Привет из вертикального чата`)}},u.parameters={...u.parameters,docs:{...u.parameters?.docs,source:{originalSource:`{
+  render: () => <ChatVertical messages={messages} />,
+  play: async ({
+    canvasElement
+  }) => {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(canvasElement).toBeInTheDocument();
+    expect(canvasElement.textContent).toContain("Привет из вертикального чата");
+  }
+}`,...u.parameters?.docs?.source}}},d=[`Default`]})))()}f();export{u as Default,d as __namedExportsOrder,l as default};

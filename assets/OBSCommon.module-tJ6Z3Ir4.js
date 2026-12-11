@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";var t,n,r;function i(){return(i=e((()=>{t=`OBSCommon-module__textStrokeShadow___1pNca`,n=`OBSCommon-module__animated-gradient-text___S8I7B`,r={textStrokeShadow:t,"animated-gradient-text":`OBSCommon-module__animated-gradient-text___S8I7B`,animatedGradientText:n}})))()}export{i as n,r as t};

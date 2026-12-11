@@ -1,0 +1,7 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{t}from"./react-IpA8Qn9U.js";import{t as n}from"./jsx-runtime-CA2T8_y1.js";import{n as r,t as i}from"./FakeHubAdapter-BAeXyHSc.js";import{n as a,t as o}from"./overlayHub-CPaREANG.js";import{n as s,t as c}from"./StreamOverlay-BQyLoCPw.js";function l({children:e}){return(0,u.useEffect)(()=>{let e=new i;return a(e),()=>a(null)},[]),(0,d.jsx)(d.Fragment,{children:e})}var u,d,f,p,m,h,g;function _(){return(_=e((()=>{u=t(),r(),o(),s(),d=n(),{expect:f}=__STORYBOOK_MODULE_TEST__,p={title:`Stream Components/SoundRequest/StreamOverlay`,component:c,parameters:{layout:`fullscreen`,docs:{description:{component:`Компонент для отображения видео экрана в системе звуковых запросов. Подписывается на хаб оверлея и отображает текущий воспроизводимый трек с видео.`}}},tags:[`autodocs`],decorators:[e=>(0,d.jsx)(l,{children:(0,d.jsx)(`div`,{style:{width:`100vw`,height:`100vh`,position:`relative`,overflow:`hidden`},children:(0,d.jsx)(e,{})})})]},m={},h={play:async({canvasElement:e})=>{await f(e).toBeTruthy()}},m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`{}`,...m.parameters?.docs?.source}}},h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
+  play: async ({
+    canvasElement
+  }) => {
+    await expect(canvasElement).toBeTruthy();
+  }
+}`,...h.parameters?.docs?.source}}},g=[`Default`,`WithNoVideo`]})))()}_();export{m as Default,h as WithNoVideo,g as __namedExportsOrder,p as default};

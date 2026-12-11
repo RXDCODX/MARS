@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{n as t,r as n}from"./lib-xJ-J4Q3J.js";function r(){return n(e=>e.invoke)}function i(){return(i=e((()=>{t()})))()}export{r as n,i as t};
