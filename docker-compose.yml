@@ -61,7 +61,7 @@ x-service-defaults: &service-defaults
     # иначе они ушли бы через мост наружу.
     HTTP_PROXY: "http://egress-proxy:7890"
     HTTPS_PROXY: "http://egress-proxy:7890"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,youtube,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -634,6 +634,26 @@ services:
       # admin-API падал с "Failed to connect to 127.0.0.1:5432".
       ConnectionStrings__AdminDb: "Host=postgres;Database=mars_admin;Username=mars_admin;Password=${MARS_ADMIN_PASSWORD:-mars}"
 
+  youtube:
+    <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 25s
+    # Единственная точка работы с YouTube: yt-dlp и его каталог версий живут
+    # в именованном томе, поэтому контейнер можно пересоздавать без повторной
+    # загрузки бинаря.
+    expose: ["8080"]
+    build:
+      context: .
+      dockerfile: src/MARS.YouTube/Dockerfile
+    environment:
+      <<: *service-env
+      YouTube__ProxyUrl: "${YTDLP_PROXY_URL:-http://egress-proxy:7890}"
+      YouTube__CookiesFile: "${YTDLP_COOKIES_FILE:-}"
+      YouTube__PoTokenProviderUrl: "${YTDLP_PO_TOKEN_PROVIDER:-}"
+    volumes:
+      - youtube_tool:/app/yt-dlp
+
   # ─── Observability ──────────────────────────────────────────
   # Трейсы. Заменил jaegertracing/all-in-one: health-check datasource Jaeger
   # в Grafana 10.x отдавал 500 ([plugin.unavailable]), а Tempo — штатный
@@ -869,6 +889,9 @@ volumes:
   # переживает пересоздание контейнера, поэтому cookie и отрисованные формы
   # остаются валидными после деплоя.
   media-storage-dataprotection:
+  # Версии yt-dlp и плагины MARS.YouTube. Том переживает пересоздание
+  # контейнера, поэтому самообновление не скачивает бинарь заново.
+  youtube_tool:
 
 # ─── Configs ────────────────────────────────────────────────
 configs:

@@ -221,6 +221,7 @@ jobs:
           - MARS.Twitch.Tests
           - MARS.Videos365.Tests
           - MARS.WaifuGacha.Tests
+          - MARS.YouTube.Tests
 
     steps:
       - name: Checkout

@@ -1,0 +1,45 @@
+using MARS.YouTube.Application.Ports;
+using MARS.YouTube.Application.Services;
+using MARS.YouTube.Infrastructure.YtDlp.Binaries;
+using MARS.YouTube.Infrastructure.YtDlp.Configuration;
+using MARS.YouTube.Infrastructure.YtDlp.Extensions;
+using MARS.YouTube.Infrastructure.YtDlp.Processes;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace MARS.YouTube.Tests;
+
+public class YouTubeServiceCollectionExtensionsTests
+{
+    [Fact]
+    public void RegistersEveryRuntimeDependencyAndBindsOptions()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["YouTube:ProxyUrl"] = "http://egress-proxy:7890",
+                    ["YouTube:MaxConcurrentDownloads"] = "3",
+                }
+            )
+            .Build();
+        var services = new ServiceCollection().AddLogging();
+        services.AddYouTubeYtDlp(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<YouTubeOptions>>().Value;
+
+        Assert.Equal("http://egress-proxy:7890", options.ProxyUrl);
+        Assert.Equal(3, options.MaxConcurrentDownloads);
+        Assert.NotNull(provider.GetRequiredService<IYtDlpRunner>());
+        Assert.NotNull(provider.GetRequiredService<IYtDlpBinaryManager>());
+        Assert.NotNull(provider.GetRequiredService<IYtDlpBinaryDownloader>());
+        Assert.NotNull(provider.GetRequiredService<IYtDlpBinaryValidator>());
+        Assert.NotNull(provider.GetRequiredService<IYtDlpProcessExecutor>());
+        Assert.NotNull(provider.GetRequiredService<IYouTubeStatusSource>());
+        Assert.NotNull(provider.GetRequiredService<IYouTubeService>());
+        Assert.NotNull(provider.GetRequiredService<IHttpClientFactory>());
+    }
+}

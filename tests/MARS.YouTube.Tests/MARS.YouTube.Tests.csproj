@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- xunit.v3: тест-проект сам является исполняемым файлом. -->
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MARS.YouTube\MARS.YouTube.Host\MARS.YouTube.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.YouTube\MARS.YouTube.Application\MARS.YouTube.Application.csproj" />
+    <ProjectReference Include="..\..\src\MARS.YouTube\MARS.YouTube.Infrastructure.YtDlp\MARS.YouTube.Infrastructure.YtDlp.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Shared\MARS.Shared.Contracts.YouTube.Rest\MARS.Shared.Contracts.YouTube.Rest.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,250 @@
+using MARS.YouTube.Application;
+using MARS.YouTube.Application.Models;
+using MARS.YouTube.Infrastructure.YtDlp;
+using MARS.YouTube.Infrastructure.YtDlp.Configuration;
+using MARS.YouTube.Infrastructure.YtDlp.Processes;
+using MARS.YouTube.Tests.Fakes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace MARS.YouTube.Tests;
+
+public class YtDlpRunnerTests
+{
+    [Fact]
+    public async Task SuccessfulMetadataCallIsParsed()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                0,
+                """
+                { "id": "dQw4w9WgXcQ", "title": "Video", "uploader": "Author", "duration": 10, "formats": [] }
+                """,
+                string.Empty,
+                false
+            ),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var video = await runner.FetchVideoAsync("dQw4w9WgXcQ", cancellationToken);
+
+        Assert.Equal("dQw4w9WgXcQ", video.VideoId);
+        Assert.Equal("Video", video.Title);
+        Assert.Contains("--dump-single-json", executor.LastArguments);
+    }
+
+    [Fact]
+    public async Task NonZeroExitBecomesSanitizedProcessFailure()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var options = new YouTubeOptions
+        {
+            CookiesFile = "/run/secrets/youtube-cookies.txt",
+            ProxyUrl = "http://user:secret@proxy.internal:7890",
+        };
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: failed with --cookies /run/secrets/youtube-cookies.txt via http://user:secret@proxy.internal:7890",
+                false
+            ),
+        };
+        var runner = CreateRunner(executor, options);
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.SearchAsync("cats", 5, cancellationToken)
+        );
+
+        Assert.Equal(YtDlpFailureKind.ProcessFailed, exception.Kind);
+        Assert.Contains("ERROR", exception.Detail);
+        Assert.DoesNotContain("/run/secrets/youtube-cookies.txt", exception.Detail);
+        Assert.DoesNotContain("user:secret", exception.Detail);
+    }
+
+    [Fact]
+    public async Task UnavailableVideoBecomesNotFound()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: [youtube] abc: Video unavailable",
+                false
+            ),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchVideoAsync("abc", cancellationToken)
+        );
+
+        Assert.Equal(YtDlpFailureKind.NotFound, exception.Kind);
+    }
+
+    [Fact]
+    public async Task TimeoutBecomesTimeoutFailure()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(-1, string.Empty, string.Empty, true),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchVideoAsync("abc", cancellationToken)
+        );
+
+        Assert.Equal(YtDlpFailureKind.Timeout, exception.Kind);
+    }
+
+    [Fact]
+    public async Task MalformedJsonBecomesInvalidResponse()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(0, "not json", string.Empty, false),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchVideoAsync("abc", cancellationToken)
+        );
+
+        Assert.Equal(YtDlpFailureKind.InvalidResponse, exception.Kind);
+    }
+
+    [Fact]
+    public async Task PlaylistSearchesUseFlatPlaylist()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string playlistsJson = """
+            { "entries": [ { "id": "PL1", "title": "List", "channel": "Author" } ] }
+            """;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(0, playlistsJson, string.Empty, false),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var playlists = await runner.SearchPlaylistsAsync("lofi", 5, cancellationToken);
+
+        var playlist = Assert.Single(playlists);
+        Assert.Equal("PL1", playlist.PlaylistId);
+        Assert.Contains("--flat-playlist", executor.LastArguments);
+        Assert.Contains(
+            executor.LastArguments,
+            argument => argument.Contains("search_query=lofi", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public async Task PlaylistVideosAreParsed()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string videosJson = """
+            { "entries": [ { "id": "dQw4w9WgXcQ", "title": "Song", "channel": "Artist", "duration": 42 } ] }
+            """;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(0, videosJson, string.Empty, false),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var items = await runner.GetPlaylistVideosAsync(
+            "https://www.youtube.com/playlist?list=PL1",
+            10,
+            cancellationToken
+        );
+
+        var item = Assert.Single(items);
+        Assert.Equal("dQw4w9WgXcQ", item.VideoId);
+        Assert.Equal(42, item.DurationSeconds);
+        Assert.DoesNotContain("--no-playlist", executor.LastArguments);
+    }
+
+    [Fact]
+    public async Task DownloadReturnsFileWithPrintedMetadata()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions { WorkDirectory = Path.Combine(directory.Root, "work") };
+        var executor = new FakeYtDlpProcessExecutor();
+        executor.OnExecute = arguments =>
+        {
+            var list = arguments.ToList();
+            var outputTemplate = list[list.IndexOf("-o") + 1];
+            var downloadDirectory = Path.GetDirectoryName(outputTemplate)!;
+
+            File.WriteAllText(Path.Combine(downloadDirectory, "dQw4w9WgXcQ.mp4"), "media");
+            File.WriteAllText(
+                list[list.IndexOf("after_move:%(title)s") + 1],
+                "Never Gonna Give You Up"
+            );
+            File.WriteAllText(list[list.IndexOf("after_move:%(format_id)s") + 1], "137+140");
+        };
+        var runner = CreateRunner(executor, options);
+
+        var result = await runner.DownloadAsync(
+            new YtDlpDownloadRequest("dQw4w9WgXcQ", YouTubeDownloadKind.Video, 1080, null),
+            cancellationToken
+        );
+
+        Assert.True(File.Exists(result.FilePath));
+        Assert.Equal("Never Gonna Give You Up", result.Title);
+        Assert.Equal("137+140", result.FormatId);
+        Assert.Equal(Path.GetDirectoryName(result.FilePath), result.DirectoryPath);
+    }
+
+    [Fact]
+    public async Task FailedDownloadRemovesTemporaryDirectory()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions { WorkDirectory = Path.Combine(directory.Root, "work") };
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(1, string.Empty, "ERROR: failed", false),
+        };
+        var runner = CreateRunner(executor, options);
+
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.DownloadAsync(
+                new YtDlpDownloadRequest("dQw4w9WgXcQ", YouTubeDownloadKind.Audio, 1080, null),
+                cancellationToken
+            )
+        );
+
+        Assert.False(
+            Directory.Exists(options.WorkDirectory)
+                && Directory.EnumerateDirectories(options.WorkDirectory).Any()
+        );
+    }
+
+    [Fact]
+    public void BinaryUnavailableFactoryKeepsKind()
+    {
+        var exception = YtDlpException.BinaryUnavailable("missing");
+
+        Assert.Equal(YtDlpFailureKind.BinaryUnavailable, exception.Kind);
+        Assert.Equal("missing", exception.Detail);
+    }
+
+    private static YtDlpRunner CreateRunner(
+        FakeYtDlpProcessExecutor executor,
+        YouTubeOptions options
+    ) =>
+        new(
+            new FakeYtDlpBinaryManager(),
+            executor,
+            Options.Create(options),
+            NullLogger<YtDlpRunner>.Instance
+        );
+}

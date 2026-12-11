@@ -329,6 +329,8 @@ jobs:
             project: MARS.Shikimori/MARS.Shikimori.Host
           - service: admin
             project: MARS.Admin/MARS.Admin.Api
+          - service: youtube
+            project: MARS.YouTube
 
     steps:
       # Сабмодули (mars.client, MARS.Server, MARS.AudioController) не нужны:
@@ -467,7 +469,7 @@ jobs:
           # `ReleaseWorkflowImageListTests` в MARS.Gateway.Tests: сводка релиза
           # однажды разошлась с матрицей на два образа (`client-ui`, `shikimori`),
           # и они публиковались, но в итог не попадали.
-          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs videos365 alerts scoreboard media-storage shikimori admin"
+          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs videos365 alerts scoreboard media-storage shikimori admin youtube"
 
           echo "### Опубликованные образы" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
