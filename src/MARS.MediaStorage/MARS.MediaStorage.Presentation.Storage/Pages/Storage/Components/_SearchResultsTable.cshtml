@@ -57,12 +57,12 @@ else
                                     data-file-name="@entry.FileName"
                                     title="Переместить" aria-label="Переместить @entry.FileName">⇄</button>
                             <form method="post" asp-page-handler="SyncGit" class="row-action-form">
-                                <partial name="Components/_FormState" model="Model" />
+                                @await Html.PartialAsync("Components/_FormState", Model)
                                 <input type="hidden" name="SelectedIds" value="@entry.Id" />
                                 <button class="row-action" type="submit" title="Синхронизировать в Git" aria-label="Синхронизировать @entry.FileName в Git">Git</button>
                             </form>
                             <form method="post" asp-page-handler="DeletePath" class="row-action-form">
-                                <partial name="Components/_FormState" model="Model" />
+                                @await Html.PartialAsync("Components/_FormState", Model)
                                 <input type="hidden" name="DeletePath" value="@entry.Path" />
                                 <button class="row-action row-action-danger" type="submit" title="В корзину" aria-label="Переместить @entry.FileName в корзину">×</button>
                             </form>

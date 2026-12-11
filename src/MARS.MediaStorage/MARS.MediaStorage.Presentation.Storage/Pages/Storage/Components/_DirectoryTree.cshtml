@@ -4,7 +4,7 @@
     <div class="panel-heading">
         <h2>Файлы и каталоги</h2>
         <form method="post" asp-page-handler="Refresh" class="inline-form">
-            <partial name="Components/_FormState" model="Model" />
+            @await Html.PartialAsync("Components/_FormState", Model)
             <button class="icon-button" type="submit" title="Обновить дерево" aria-label="Обновить дерево">↻</button>
         </form>
     </div>
@@ -32,7 +32,7 @@
             <div class="tree-children">
                 @foreach (var item in Model.TreeItems)
                 {
-                    <partial name="Components/_DirectoryTreeNode" model="item" />
+                    @await Html.PartialAsync("Components/_DirectoryTreeNode", item)
                 }
                 @foreach (var file in Model.RootFiles)
                 {

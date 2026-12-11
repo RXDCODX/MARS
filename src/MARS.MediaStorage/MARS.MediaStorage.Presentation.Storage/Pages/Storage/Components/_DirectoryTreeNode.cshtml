@@ -23,7 +23,7 @@
         <div class="tree-children">
             @foreach (var child in Model.Children)
             {
-                <partial name="Components/_DirectoryTreeNode" model="child" />
+                @await Html.PartialAsync("Components/_DirectoryTreeNode", child)
             }
             @foreach (var file in Model.Files)
             {

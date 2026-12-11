@@ -2,7 +2,7 @@
 
 <dialog class="storage-dialog" id="upload-dialog" aria-labelledby="upload-dialog-title">
     <form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="dialog-form">
-        <partial name="Components/_FormState" model="Model" />
+        @await Html.PartialAsync("Components/_FormState", Model)
         <div class="dialog-heading">
             <h2 id="upload-dialog-title">Загрузка файлов</h2>
             <button class="icon-button" type="button" data-close-dialog aria-label="Закрыть">×</button>
@@ -25,7 +25,7 @@
 
 <dialog class="storage-dialog" id="replace-dialog" aria-labelledby="replace-dialog-title">
     <form method="post" asp-page-handler="Replace" enctype="multipart/form-data" class="dialog-form" id="replace-form">
-        <partial name="Components/_FormState" model="Model" />
+        @await Html.PartialAsync("Components/_FormState", Model)
         <input type="hidden" name="ReplacementPath" id="replacement-path" />
         <div class="dialog-heading">
             <h2 id="replace-dialog-title">Замена файла</h2>
@@ -46,7 +46,7 @@
 
 <dialog class="storage-dialog" id="move-dialog" aria-labelledby="move-dialog-title">
     <form method="post" asp-page-handler="Move" class="dialog-form" id="move-form">
-        <partial name="Components/_FormState" model="Model" />
+        @await Html.PartialAsync("Components/_FormState", Model)
         <input type="hidden" name="SelectedIds" id="move-entry-id" />
         <div class="dialog-heading">
             <h2 id="move-dialog-title">Перемещение файла</h2>

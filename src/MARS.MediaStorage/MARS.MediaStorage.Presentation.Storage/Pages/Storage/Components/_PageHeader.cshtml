@@ -24,11 +24,11 @@
     <div class="toolbar-actions">
         <button class="button button-primary" type="button" data-open-dialog="upload-dialog">Загрузить</button>
         <form method="post" asp-page-handler="Refresh" class="inline-form">
-            <partial name="Components/_FormState" model="Model" />
+            @await Html.PartialAsync("Components/_FormState", Model)
             <button class="button" type="submit">Обновить</button>
         </form>
         <form method="post" asp-page-handler="Index" class="inline-form">
-            <partial name="Components/_FormState" model="Model" />
+            @await Html.PartialAsync("Components/_FormState", Model)
             <button class="button" type="submit">Индексировать</button>
         </form>
         <a class="button button-quiet" href="@Model.TrashUrl">Корзина</a>

@@ -20,7 +20,8 @@ else if (Model.PreviewKind == "audio")
 }
 else if (Model.PreviewKind == "pdf")
 {
-    <iframe class="preview-pdf" src="@Model.PreviewUrl" title="Предпросмотр"></iframe>
+    @* Razor source generator из SDK 11.0.100 теряет тег <iframe> внутри блока кода (RZ1021). *@
+    @:<iframe class="preview-pdf" src="@Model.PreviewUrl" title="Предпросмотр"></iframe>
 }
 else if (Model.PreviewKind == "text")
 {
