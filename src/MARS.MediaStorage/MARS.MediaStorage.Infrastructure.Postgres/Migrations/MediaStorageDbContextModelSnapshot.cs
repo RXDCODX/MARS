@@ -16,7 +16,7 @@ partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211025813_AddYouTubeCacheContainers";
+    public override string LastMigrationId => "20261211044732_AddYouTubeCacheXminConcurrencyToken";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -371,6 +371,12 @@ partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("VideoStatus")
                     .HasColumnType("integer");
+
+                b.Property<uint>("Xmin")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.HasKey("VideoId");
 

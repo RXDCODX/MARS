@@ -47,6 +47,38 @@ public sealed class YouTubeMediaCacheRepositoryTests
     }
 
     [Fact]
+    public async Task ConcurrentUpdatesMergeInsteadOfOverwritingNewerState()
+    {
+        using var context = new StorageTestContext();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await WarmDatabaseAsync(context, cancellationToken);
+
+        var repository = new YouTubeMediaCacheRepository(context.Factory);
+        await repository.AddAsync(CreateEntry("video-1"), cancellationToken);
+
+        // Два независимых снимка одной строки: оба прочитаны до записи.
+        var accessOnly = await repository.GetAsync("video-1", cancellationToken);
+        var statusUpdate = await repository.GetAsync("video-1", cancellationToken);
+        Assert.NotNull(accessOnly);
+        Assert.NotNull(statusUpdate);
+
+        accessOnly.LastAccessUtc = Now.AddMinutes(5);
+        await repository.UpdateAsync(accessOnly, cancellationToken);
+
+        statusUpdate.AudioStatus = YouTubeMediaCacheStatus.Ready;
+        statusUpdate.AudioBytes = 8192;
+        statusUpdate.AudioFormatId = "140";
+        await repository.UpdateAsync(statusUpdate, cancellationToken);
+
+        var updated = await repository.GetAsync("video-1", cancellationToken);
+        Assert.NotNull(updated);
+        Assert.Equal(YouTubeMediaCacheStatus.Ready, updated.AudioStatus);
+        Assert.Equal(8192, updated.AudioBytes);
+        Assert.Equal("140", updated.AudioFormatId);
+        Assert.Equal(Now.AddMinutes(5), updated.LastAccessUtc);
+    }
+
+    [Fact]
     public async Task GetReturnsNullForUnknownVideo()
     {
         using var context = new StorageTestContext();

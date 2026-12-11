@@ -307,7 +307,7 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
     }
 
     [Fact]
-    public async Task PrefersMuxedStreamOverHigherVideoOnly()
+    public async Task PrefersHighestHeightAndMergesAudioForVideoOnly()
     {
         var workDirectory = CreateWorkDirectory();
         var entry = CreateEntry();
@@ -315,7 +315,7 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         entry.AudioStatus = YouTubeMediaCacheStatus.None;
         var repository = new InMemoryRepository(entry);
         var api = CreateApi(
-            onVideo: path => File.WriteAllBytes(path, "muxed-bytes"u8.ToArray()),
+            onVideo: path => File.WriteAllBytes(path, "video-only-bytes"u8.ToArray()),
             videoStreams:
             [
                 new YouTubeVideoStream("video-only-1080", "mp4", 1920, 1080, 4_000_000),
@@ -333,11 +333,15 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
                 TestContext.Current.CancellationToken
             );
 
+            // 1080p video-only не отбрасывается ради 720p muxed: звук
+            // докачивается через withAudio, качество не теряется.
             api.Verify(
                 client =>
                     client.DownloadVideoAsync(
                         It.IsAny<string>(),
-                        It.Is<YouTubeVideoStream>(stream => stream.FormatId == "muxed-720"),
+                        It.Is<YouTubeVideoStream>(stream =>
+                            stream.FormatId == "video-only-1080" && !stream.HasAudio
+                        ),
                         It.IsAny<string>(),
                         It.IsAny<CancellationToken>()
                     ),
@@ -349,6 +353,59 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
                 YouTubeCachePaths.FileName(YouTubeMediaKind.Video, entry.VideoContainer)
             );
             Assert.EndsWith("/video-1/video.mp4", Assert.Single(events).MediaUrl);
+        }
+        finally
+        {
+            DeleteDirectory(workDirectory);
+        }
+    }
+
+    [Fact]
+    public async Task VideoContainerComesFromDownloadedFileNotHardcodedMp4()
+    {
+        var workDirectory = CreateWorkDirectory();
+        var entry = CreateEntry();
+        entry.VideoStatus = YouTubeMediaCacheStatus.None;
+        entry.AudioStatus = YouTubeMediaCacheStatus.None;
+        var repository = new InMemoryRepository(entry);
+        var api = CreateApi(
+            onVideo: path => File.WriteAllBytes(path, "mkv-bytes"u8.ToArray()),
+            videoStreams: [new YouTubeVideoStream("video-format", "webm", 1920, 1080, 3_000_000)]
+        );
+        api.Setup(client =>
+                client.DownloadVideoAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<YouTubeVideoStream>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback<string, YouTubeVideoStream, string, CancellationToken>(
+                (_, _, path, _) => File.WriteAllBytes(path, "mkv-bytes"u8.ToArray())
+            )
+            .ReturnsAsync("mkv");
+
+        var events = new List<YouTubeMediaCacheCompletedEvent>();
+        var store = CreateStore(workDirectory);
+        var service = CreateService(api, repository, store, CreateBus(events), workDirectory);
+
+        try
+        {
+            await service.ProcessAsync(
+                new YouTubeCachePrefetchRequest("video-1", "https://youtu.be/video-1", false, true),
+                TestContext.Current.CancellationToken
+            );
+
+            var cached = store.TryOpen("video-1", YouTubeMediaKind.Video);
+            Assert.NotNull(cached);
+            Assert.Equal("mkv", cached.Container);
+            Assert.Equal(
+                "video/x-matroska",
+                YouTubeCachePaths.ContentType(YouTubeMediaKind.Video, cached.Container)
+            );
+
+            var completed = Assert.Single(events);
+            Assert.EndsWith("/video-1/video.mkv", completed.MediaUrl);
         }
         finally
         {
@@ -479,7 +536,7 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
             .Callback<string, YouTubeVideoStream, string, CancellationToken>(
                 (_, _, path, _) => onVideo?.Invoke(path)
             )
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync("mp4");
 
         return api;
     }

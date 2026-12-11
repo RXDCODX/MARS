@@ -194,6 +194,9 @@ public class MediaStorageDbContext : DbContext
             entity.Property(e => e.AudioStatus).HasConversion<int>();
             entity.Property(e => e.VideoStatus).HasConversion<int>();
 
+            // xmin — системная колонка PostgreSQL, отдельной миграции не нужна.
+            entity.Property(e => e.Xmin).HasColumnName("xmin").IsRowVersion();
+
             // Вытеснение ищет самые старые незакреплённые записи.
             entity.HasIndex(e => e.LastAccessUtc);
         });

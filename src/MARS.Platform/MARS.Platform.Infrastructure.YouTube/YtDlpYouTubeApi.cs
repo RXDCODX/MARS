@@ -164,7 +164,7 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
             cancellationToken
         );
 
-    public Task DownloadVideoAsync(
+    public Task<string?> DownloadVideoAsync(
         string videoId,
         YouTubeVideoStream stream,
         string filePath,
@@ -200,7 +200,7 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
             ?? throw new InvalidOperationException("MARS.YouTube returned an empty payload.");
     }
 
-    private async Task DownloadToFileAsync(
+    private async Task<string?> DownloadToFileAsync(
         string relativeUrl,
         string filePath,
         CancellationToken cancellationToken
@@ -240,6 +240,8 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
 
             fileStarted = true;
             await source.CopyToAsync(destination, cancellationToken);
+
+            return ResolveContainer(response);
         }
         catch
         {
@@ -252,6 +254,38 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
 
             throw;
         }
+    }
+
+    /// <summary>
+    /// Контейнер фактически скачанного файла: расширение из заголовка ответа,
+    /// затем Content-Type. Жёстко зашитый mp4 разошёлся бы с байтами, если
+    /// сервис отдал mkv/webm.
+    /// </summary>
+    private static string? ResolveContainer(HttpResponseMessage response)
+    {
+        var fileName =
+            response.Content.Headers.ContentDisposition?.FileNameStar
+            ?? response.Content.Headers.ContentDisposition?.FileName;
+
+        if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            var extension = Path.GetExtension(fileName.Trim().Trim('"'))
+                .TrimStart('.')
+                .ToLowerInvariant();
+
+            if (extension.Length > 0)
+            {
+                return extension;
+            }
+        }
+
+        return response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() switch
+        {
+            "video/mp4" => "mp4",
+            "video/webm" => "webm",
+            "video/x-matroska" => "mkv",
+            _ => null,
+        };
     }
 
     private static string BuildFileUrl(

@@ -274,18 +274,20 @@ public sealed class YouTubeMediaCachePrefetchService
                 var stream = await SelectVideoStreamAsync(entry.VideoId, cancellationToken);
                 formatId = stream.FormatId;
 
-                // yt-dlp получает --merge-output-format mp4 и --recode-video mp4,
-                // поэтому итоговый файл всегда mp4, даже если исходный поток был
-                // webm. Записывать контейнер потока нельзя: URL и MIME разошлись
-                // бы с реальными байтами.
-                container = "mp4";
-
-                await _youTubeApi.DownloadVideoAsync(
+                // Контейнер берётся из фактического файла ответа, а не
+                // зашивается в mp4: расширение URL и MIME обязаны совпадать
+                // с байтами. Если сервис не сообщил контейнер, остаётся
+                // контейнер выбранного потока.
+                var downloadedContainer = await _youTubeApi.DownloadVideoAsync(
                     entry.VideoId,
                     stream,
                     tempPath,
                     cancellationToken
                 );
+
+                container =
+                    YouTubeCachePaths.NormalizeContainer(downloadedContainer)
+                    ?? YouTubeCachePaths.NormalizeContainer(stream.Container);
             }
             else
             {
@@ -344,12 +346,13 @@ public sealed class YouTubeMediaCachePrefetchService
                 ? streams.Where(stream => stream.Height > 0 && stream.Height <= maxHeight)
                 : streams.Where(stream => stream.Height > 0);
 
-        // Muxed-формат (1080p+ обычно video-only) несёт звук сам: предпочитаем
-        // его, иначе оверлей получает видео без аудио. Video-only берём только
-        // если muxed нет — тогда DownloadVideoAsync докачает bestaudio.
+        // Сначала максимальная высота в пределах лимита, при равной высоте —
+        // muxed: он несёт звук сам. Video-only допустим: DownloadVideoAsync
+        // докачает bestaudio через withAudio, поэтому качество не теряем ради
+        // muxed-потока ниже лимита.
         var best = candidates
-            .OrderByDescending(stream => stream.HasAudio)
-            .ThenByDescending(stream => stream.Height)
+            .OrderByDescending(stream => stream.Height)
+            .ThenByDescending(stream => stream.HasAudio)
             .ThenByDescending(stream => stream.BitsPerSecond)
             .FirstOrDefault();
 
@@ -358,8 +361,8 @@ public sealed class YouTubeMediaCachePrefetchService
             // Ролик может не иметь потоков ниже лимита: лучше взять лучший
             // доступный, чем отказать в прогреве целиком.
             best = streams
-                .OrderByDescending(stream => stream.HasAudio)
-                .ThenByDescending(stream => stream.Height)
+                .OrderByDescending(stream => stream.Height)
+                .ThenByDescending(stream => stream.HasAudio)
                 .ThenByDescending(stream => stream.BitsPerSecond)
                 .FirstOrDefault();
         }

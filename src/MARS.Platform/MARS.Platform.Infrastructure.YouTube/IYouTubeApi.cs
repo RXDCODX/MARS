@@ -51,7 +51,12 @@ public interface IYouTubeApi
         CancellationToken cancellationToken = default
     );
 
-    Task DownloadVideoAsync(
+    /// <summary>
+    /// Скачивает выбранный видеопоток в <paramref name="filePath"/> и возвращает
+    /// фактический контейнер файла (mp4/mkv/webm), чтобы URL и MIME совпадали с
+    /// байтами. <c>null</c> — сервис не сообщил контейнер.
+    /// </summary>
+    Task<string?> DownloadVideoAsync(
         string videoId,
         YouTubeVideoStream stream,
         string filePath,

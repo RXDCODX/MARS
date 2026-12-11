@@ -287,25 +287,67 @@ public class YtDlpYouTubeApiTests
     [Fact]
     public async Task DownloadVideoOnlyStreamAsksServiceToMergeAudio()
     {
-        var (api, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        var (api, handler) = Create(_ =>
         {
-            Content = new ByteArrayContent([7, 8]),
+            var content = new ByteArrayContent([7, 8]);
+            content.Headers.ContentType = new("video/mp4");
+            content.Headers.ContentDisposition =
+                new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
+                {
+                    FileName = "\"Never Gonna Give You Up.mp4\"",
+                };
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         });
         var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
         var path = Path.Combine(directory, "video.mp4");
 
         try
         {
-            await api.DownloadVideoAsync(
+            var container = await api.DownloadVideoAsync(
                 VideoId,
                 new YouTubeVideoStream("137", "mp4", 1920, 1080, 4_000_000, HasAudio: false),
                 path,
                 Token
             );
 
+            Assert.Equal("mp4", container);
             var request = Assert.Single(handler.Requests);
             Assert.Contains("formatId=137", request, StringComparison.Ordinal);
             Assert.Contains("withAudio=true", request, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DownloadVideoContainerFallsBackToResponseContentType()
+    {
+        var (api, _) = Create(_ =>
+        {
+            var content = new ByteArrayContent([11, 12]);
+            content.Headers.ContentType = new("video/x-matroska");
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        });
+        var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "video.mkv");
+
+        try
+        {
+            var container = await api.DownloadVideoAsync(
+                VideoId,
+                new YouTubeVideoStream("137", "mp4", 1920, 1080, 4_000_000, HasAudio: false),
+                path,
+                Token
+            );
+
+            Assert.Equal("mkv", container);
         }
         finally
         {

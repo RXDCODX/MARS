@@ -427,7 +427,7 @@ public class YouTubeResolverTests
             CancellationToken cancellationToken = default
         ) => Task.FromResult<IReadOnlyList<YouTubeVideoStream>>([]);
 
-        public Task DownloadVideoAsync(
+        public Task<string?> DownloadVideoAsync(
             string videoId,
             YouTubeVideoStream stream,
             string filePath,
@@ -435,7 +435,7 @@ public class YouTubeResolverTests
         )
         {
             File.WriteAllBytes(filePath, [1, 2, 3]);
-            return Task.CompletedTask;
+            return Task.FromResult<string?>("mp4");
         }
     }
 }

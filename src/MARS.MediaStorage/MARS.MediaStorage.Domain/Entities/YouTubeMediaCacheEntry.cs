@@ -58,6 +58,13 @@ public sealed class YouTubeMediaCacheEntry
     public int AttemptCount { get; set; }
 
     /// <summary>
+    /// Версия строки для оптимистической блокировки. Npgsql отдаёт системную
+    /// колонку <c>xmin</c>: параллельные обновления одного ролика не должны
+    /// затирать свежий статус кеша устаревшим снимком.
+    /// </summary>
+    public uint Xmin { get; set; }
+
+    /// <summary>
     /// Последнее обращение (запрос или выдача). По нему и <c>PinWindowMinutes</c>
     /// определяется, можно ли вытеснять запись из памяти.
     /// </summary>
