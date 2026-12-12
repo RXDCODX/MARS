@@ -234,10 +234,6 @@ public sealed class WTelegramBotClient(WTelegramClient client) : IWTelegramBotCl
         );
 
     /// <inheritdoc />
-    public async Task SetBotCommands(BotCommand[] commands) =>
-        await client.Bots_SetBotCommands(null, string.Empty, commands);
-
-    /// <inheritdoc />
     public void Dispose() => client.Dispose();
 
     private static TelegramUserProfile ToProfile(User user)

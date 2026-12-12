@@ -115,9 +115,6 @@ public class TelegramBotMetricsPublisherTests
         public Task<ITelegramBotConnection> GetAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task SynchronizeCommandMenuAsync(CancellationToken cancellationToken) =>
-            Task.CompletedTask;
-
         public Task ReconnectAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public void Raise(TelegramConnectionState state)
