@@ -3,10 +3,8 @@ using MARS.Alerts.Models.Overlay.Ack;
 using MARS.Alerts.Presentation.Overlay.Ack;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Wolverine;
 using Xunit;
 
 namespace MARS.Alerts.Tests.Ack;
@@ -20,6 +18,7 @@ public class AckTrackerTests
     private readonly ConcurrentQueue<OverlayPlaybackReportedEvent> _published = new();
     private readonly ManualTimeProvider _time = new();
     private readonly Mock<IBusinessActivityLogger> _activity = new();
+    private readonly Mock<IAckOutcomePublisher> _publisher = new();
 
     [Fact]
     public async Task RegisterWithoutPrimaryPublishesNoPrimaryFailure()
@@ -187,21 +186,20 @@ public class AckTrackerTests
 
     private AckTracker CreateTracker()
     {
-        var bus = new Mock<IMessageBus>();
-        bus.Setup(publisher =>
+        _publisher
+            .Setup(publisher =>
                 publisher.PublishAsync(
                     It.IsAny<OverlayPlaybackReportedEvent>(),
-                    It.IsAny<DeliveryOptions>()
+                    It.IsAny<CancellationToken>()
                 )
             )
-            .Callback<OverlayPlaybackReportedEvent, DeliveryOptions>(
+            .Callback<OverlayPlaybackReportedEvent, CancellationToken>(
                 (message, _) => _published.Enqueue(message)
-            );
-
-        var provider = new ServiceCollection().AddSingleton(bus.Object).BuildServiceProvider();
+            )
+            .Returns(Task.CompletedTask);
 
         return new AckTracker(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            _publisher.Object,
             _activity.Object,
             _time,
             NullLogger<AckTracker>.Instance

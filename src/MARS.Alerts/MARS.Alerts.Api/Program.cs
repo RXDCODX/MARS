@@ -1,4 +1,5 @@
 using MARS.Alerts.Application;
+using MARS.Alerts.Application.Ack;
 using MARS.Alerts.Application.Alerts;
 using MARS.Alerts.Application.RewardInput;
 using MARS.Alerts.Application.TwitchMessages;
@@ -67,6 +68,7 @@ public class Program
 
         builder.Services.AddMarsSignalR();
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IAckOutcomePublisher, WolverineAckOutcomePublisher>();
         builder.Services.AddSingleton<IAckTracker, AckTracker>();
 
         // MARS.Alerts — владелец оверлея: хаб обслуживает браузер через :8080.
