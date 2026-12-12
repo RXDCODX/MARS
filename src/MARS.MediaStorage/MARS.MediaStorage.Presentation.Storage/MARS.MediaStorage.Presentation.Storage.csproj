@@ -4,6 +4,24 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!--
+      CSS и JavaScript страницы хранилища читаются из ресурсов сборки
+      (см. StorageUiAssets), а не раздаются как static web assets. В контейнере
+      каталог `/app/wwwroot` перекрыт bind-mount'ом медиа-репозитория, поэтому
+      опубликованные `wwwroot/_content/**` до браузера не доходят.
+      Логические имена заданы явно: от RootNamespace они не зависят.
+    -->
+    <EmbeddedResource
+      Include="wwwroot\storage-ui.css"
+      LogicalName="MARS.MediaStorage.Presentation.Storage.wwwroot.storage-ui.css"
+    />
+    <EmbeddedResource
+      Include="wwwroot\storage-ui.js"
+      LogicalName="MARS.MediaStorage.Presentation.Storage.wwwroot.storage-ui.js"
+    />
+  </ItemGroup>
+
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

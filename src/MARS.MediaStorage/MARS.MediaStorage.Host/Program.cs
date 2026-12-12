@@ -19,6 +19,7 @@ using MARS.MediaStorage.Infrastructure.Postgres.RandomMemes;
 using MARS.MediaStorage.Infrastructure.Postgres.Storage;
 using MARS.MediaStorage.Infrastructure.Postgres.YouTubeCache;
 using MARS.MediaStorage.Infrastructure.Telegram;
+using MARS.MediaStorage.Presentation.Storage;
 using MARS.MediaStorage.Presentation.Storage.Pages.Storage;
 using MARS.MediaStorage.Presentation.Storage.Services;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
@@ -314,6 +315,12 @@ public class Program
         // assets manifest и не относятся к пользовательскому WebRootPath выше.
         // UseStaticFiles остаётся для файлов media storage из подключённого тома.
         app.MapStaticAssets();
+
+        // CSS и JavaScript страницы хранилища раздаются из embedded-манифеста
+        // сборки Presentation.Storage: в контейнере /app/wwwroot перекрыт
+        // bind-mount'ом медиа-репозитория, и wwwroot/_content/** до браузера не
+        // доходит (страница открывалась без стилей и скриптов).
+        app.MapStorageUiAssets();
 
         app.MapHub<MediaStorageHub>("/hubs/media-storage");
         app.MapControllers();

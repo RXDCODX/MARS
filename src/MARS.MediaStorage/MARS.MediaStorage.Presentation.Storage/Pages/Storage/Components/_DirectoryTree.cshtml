@@ -1,18 +1,20 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
 
-<aside class="tree-panel" aria-label="Файлы и каталоги">
-    <div class="panel-heading">
-        <h2>Файлы и каталоги</h2>
+<aside class="pane tree-pane" aria-label="Файлы и каталоги">
+    <div class="pane__head">
+        <h2>Каталоги</h2>
         <form method="post" asp-page-handler="Refresh" class="inline-form">
             @await Html.PartialAsync("Components/_FormState", Model)
-            <button class="icon-button" type="submit" title="Обновить дерево" aria-label="Обновить дерево">↻</button>
+            <button class="icon-btn" type="submit" title="Обновить дерево" aria-label="Обновить дерево">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            </button>
         </form>
     </div>
 
-    <nav class="tree-scroll" aria-label="Структура хранилища" data-tree-scroll>
-        <div class="tree-folder tree-root-folder is-open">
-            <div class="tree-folder-row">
-                <button class="tree-toggle"
+    <nav class="tree" aria-label="Структура хранилища" data-tree-scroll>
+        <div class="tree__folder is-open">
+            <div class="tree__row">
+                <button class="tree__toggle"
                         type="button"
                         data-tree-toggle
                         data-label-expand="Развернуть wwwroot"
@@ -20,31 +22,44 @@
                         aria-expanded="true"
                         aria-label="Свернуть wwwroot"
                         title="Свернуть wwwroot">
-                    <span class="tree-disclosure" aria-hidden="true"></span>
+                    <svg class="icon tree__chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
                 </button>
-                <a class="tree-folder-link @(string.IsNullOrEmpty(Model.CurrentDirectory) && !Model.ShowTrash ? "is-active" : "")"
+                <a class="tree__link @(string.IsNullOrEmpty(Model.CurrentDirectory) && !Model.ShowTrash && !Model.IsSearchView ? "is-active" : "")"
                    href="@Model.DirectoryUrl(string.Empty)"
                    title="wwwroot">
-                    <span class="tree-icon" aria-hidden="true">📁</span>
-                    <span class="tree-name">wwwroot</span>
+                    <svg class="icon type--folder" aria-hidden="true"><use href="#i-folder"></use></svg>
+                    <span class="tree__name">wwwroot</span>
                 </a>
             </div>
-            <div class="tree-children">
+
+            <div class="tree__children">
                 @foreach (var item in Model.TreeItems)
                 {
                     @await Html.PartialAsync("Components/_DirectoryTreeNode", item)
                 }
-                @foreach (var file in Model.RootFiles)
+                @{
+                    var rootFiles = Model.RootFiles.Take(IndexModel.TreeFileLimit).ToArray();
+                    var hiddenRootFiles = Model.RootFiles.Count - rootFiles.Length;
+                }
+                @foreach (var file in rootFiles)
                 {
-                    <a class="tree-leaf tree-file" href="@file.Url" title="@file.Name">
-                        <span class="tree-leaf-spacer" aria-hidden="true"></span>
-                        <span class="tree-icon" aria-hidden="true">@IndexModel.GetTreeFileIcon(file.Name)</span>
-                        <span class="tree-name">@IndexModel.GetTreeFileDisplayName(file.Name)</span>
+                    <a class="tree__link tree__leaf" href="@file.Url" title="@file.Name">
+                        <span class="tree__spacer" aria-hidden="true"></span>
+                        <svg class="icon type--@IndexModel.GetFileTone(file.Name)" aria-hidden="true">
+                            <use href="#@IndexModel.GetFileIcon(file.Name)"></use>
+                        </svg>
+                        <span class="tree__name">@IndexModel.GetTreeFileDisplayName(file.Name)</span>
+                    </a>
+                }
+                @if (hiddenRootFiles > 0)
+                {
+                    <a class="tree__more" href="@Model.DirectoryUrl(string.Empty)">
+                        ещё @hiddenRootFiles @IndexModel.Plural(hiddenRootFiles, "файл", "файла", "файлов")
                     </a>
                 }
                 @if (Model.TreeItems.Count == 0 && Model.RootFiles.Count == 0)
                 {
-                    <p class="empty-state">Хранилище пусто.</p>
+                    <p class="tree__empty">Хранилище пусто.</p>
                 }
             </div>
         </div>

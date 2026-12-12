@@ -1,13 +1,33 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
-
+@*
+    Состояние страницы, которое должно пережить POST: каталог, поиск, страница,
+    корзина, предпросмотр, сортировка и раскрытые узлы дерева.
+*@
 <input type="hidden" name="directory" value="@Model.CurrentDirectory" />
-<input type="hidden" name="q" value="@Model.SearchQuery" />
-<input type="hidden" name="page" value="@Model.PageNumber" />
-<input type="hidden" name="trash" value="@Model.ShowTrash" />
-<input type="hidden" name="preview" value="@Model.PreviewPath" />
-<input type="hidden" name="sort" value="@Model.SortColumn" />
-<input type="hidden" name="direction" value="@Model.SortDirection" />
-
+@if (Model.SearchQuery is not null)
+{
+    <input type="hidden" name="q" value="@Model.SearchQuery" />
+}
+@if (Model.PageNumber > 1)
+{
+    <input type="hidden" name="pageNumber" value="@Model.PageNumber" />
+}
+@if (Model.ShowTrash)
+{
+    <input type="hidden" name="trash" value="true" />
+}
+@if (!string.IsNullOrWhiteSpace(Model.PreviewPath))
+{
+    <input type="hidden" name="preview" value="@Model.PreviewPath" />
+}
+@if (Model.SortColumn != "name")
+{
+    <input type="hidden" name="sort" value="@Model.SortColumn" />
+}
+@if (Model.SortDirection != "asc")
+{
+    <input type="hidden" name="direction" value="@Model.SortDirection" />
+}
 @foreach (var path in Model.Expanded)
 {
     <input type="hidden" name="expanded" value="@path" />

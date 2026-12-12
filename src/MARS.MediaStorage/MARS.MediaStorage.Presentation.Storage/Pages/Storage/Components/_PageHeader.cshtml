@@ -1,36 +1,48 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
 
-<header class="toolbar">
-    <div class="brand">
-        <span class="brand-mark" aria-hidden="true">M</span>
-        <div>
+<header class="topbar">
+    <div class="topbar__brand">
+        <span class="topbar__mark" aria-hidden="true">M</span>
+        <div class="topbar__titles">
             <h1>Хранилище медиа</h1>
-            <p class="muted"
-               data-git-status
-               data-git-status-url="/api/MediaStorage/git/status"
-               data-git-status-pending="@(Model.IsGitStatusPending ? "true" : "false")">
-                @if (Model.GitStatus is { IsRepositoryReady: true } gitStatus)
-                {
-                    <span data-git-status-text>Git: @gitStatus.CurrentBranch · ожидают синхронизации: @gitStatus.PendingPaths.Count</span>
-                }
-                else
-                {
-                    <span data-git-status-text>Git: @(Model.GitStatus?.Error ?? "репозиторий не готов")</span>
-                }
-            </p>
+            <p class="topbar__subtitle">MARS · MediaStorage</p>
         </div>
     </div>
 
-    <div class="toolbar-actions">
-        <button class="button button-primary" type="button" data-open-dialog="upload-dialog">Загрузить</button>
+    <form class="search" method="get" action="/storage-ui/index.html" role="search">
+        <label class="sr-only" for="storage-search">Глобальный поиск файлов</label>
+        <svg class="icon search__icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input class="search__input"
+               id="storage-search"
+               type="search"
+               name="q"
+               value="@Model.SearchQuery"
+               placeholder="Поиск по имени или каталогу"
+               autocomplete="off"
+               spellcheck="false" />
+        <button class="btn btn--quiet search__submit" type="submit">Найти</button>
+    </form>
+
+    <div class="topbar__actions">
+        <button class="btn btn--primary" type="button" data-open-dialog="upload-dialog">
+            <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+            <span>Загрузить</span>
+        </button>
+
         <form method="post" asp-page-handler="Refresh" class="inline-form">
             @await Html.PartialAsync("Components/_FormState", Model)
-            <button class="button" type="submit">Обновить</button>
+            <button class="btn" type="submit">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                <span>Обновить</span>
+            </button>
         </form>
+
         <form method="post" asp-page-handler="Index" class="inline-form">
             @await Html.PartialAsync("Components/_FormState", Model)
-            <button class="button" type="submit">Индексировать</button>
+            <button class="btn" type="submit">
+                <svg class="icon" aria-hidden="true"><use href="#i-index"></use></svg>
+                <span>Индексировать</span>
+            </button>
         </form>
-        <a class="button button-quiet" href="@Model.TrashUrl">Корзина</a>
     </div>
 </header>

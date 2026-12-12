@@ -1,55 +1,107 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
 
-<aside class="preview-panel" aria-label="Предпросмотр файла">
-    <div class="panel-heading">
+<aside class="pane preview-pane" aria-label="Предпросмотр файла">
+    <div class="pane__head">
         <h2>Предпросмотр</h2>
-        @if (Model.PreviewFile is not null)
-        {
-            <a class="icon-button" href="@Model.DirectoryUrl(Model.CurrentDirectory)" title="Закрыть предпросмотр" aria-label="Закрыть предпросмотр">×</a>
-        }
+        <div class="pane__tools">
+            @if (Model.PreviewFile is not null)
+            {
+                <a class="icon-btn"
+                   href="@Model.DirectoryUrl(Model.CurrentDirectory)"
+                   title="Закрыть предпросмотр"
+                   aria-label="Закрыть предпросмотр">
+                    <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+                </a>
+            }
+            <button class="icon-btn"
+                    type="button"
+                    data-toggle-preview
+                    aria-controls="preview-body"
+                    aria-expanded="true"
+                    aria-label="Свернуть панель предпросмотра"
+                    title="Свернуть панель">
+                <svg class="icon" aria-hidden="true"><use href="#i-panel"></use></svg>
+            </button>
+        </div>
     </div>
 
-    <div class="preview-content @(Model.PreviewFile is null ? "is-empty" : "")">
+    <div class="preview-body" id="preview-body">
         @if (Model.PreviewFile is not null)
         {
-            <h3 class="preview-file-name">@Model.PreviewFile.Name</h3>
-            @await Html.PartialAsync("Components/_PreviewContent", Model)
+            <div class="preview-body__scroll">
+                <h3 class="preview-name">@Model.PreviewFile.Name</h3>
 
-            <div class="preview-details">
-                <dl>
-                    <dt>Путь</dt>
-                    <dd>@Model.PreviewFile.RelativePath</dd>
-                    <dt>Размер</dt>
-                    <dd>@IndexModel.FormatBytes(Model.PreviewFile.SizeBytes)</dd>
-                    <dt>Изменён</dt>
-                    <dd>@IndexModel.FormatDate(Model.PreviewFile.LastWriteTimeUtc)</dd>
-                    <dt>Статус</dt>
-                    <dd>@(Model.PreviewFile.IsIndexed ? "В индексе" : "Не индексирован")</dd>
-                    <dt>Последняя выдача</dt>
-                    <dd>@IndexModel.FormatDate(Model.PreviewFile.LastDownloadedAt)</dd>
+                @await Html.PartialAsync("Components/_PreviewContent", Model)
+
+                <dl class="meta">
+                    <div class="meta__row">
+                        <dt>Путь</dt>
+                        <dd>@Model.PreviewFile.RelativePath</dd>
+                    </div>
+                    <div class="meta__row">
+                        <dt>Размер</dt>
+                        <dd>@IndexModel.FormatBytes(Model.PreviewFile.SizeBytes)</dd>
+                    </div>
+                    <div class="meta__row">
+                        <dt>Изменён</dt>
+                        <dd>@IndexModel.FormatDate(Model.PreviewFile.LastWriteTimeUtc)</dd>
+                    </div>
+                    <div class="meta__row">
+                        <dt>Статус</dt>
+                        <dd>@(Model.PreviewFile.IsIndexed ? "В индексе" : "Не индексирован")</dd>
+                    </div>
+                    <div class="meta__row">
+                        <dt>Последняя выдача</dt>
+                        <dd>@IndexModel.FormatDate(Model.PreviewFile.LastDownloadedAt)</dd>
+                    </div>
                 </dl>
-            </div>
 
-            <div class="preview-actions">
-                <a class="button button-primary" href="@Model.DownloadUrl">Скачать</a>
-                <form method="post" asp-page-handler="DeletePath" class="inline-form">
-                    @await Html.PartialAsync("Components/_FormState", Model)
-                    <input type="hidden" name="DeletePath" value="@Model.PreviewFile.RelativePath" />
-                    <button class="button button-danger" type="submit">Удалить в корзину</button>
-                </form>
-                <button class="button button-quiet" type="button"
-                        data-open-dialog="replace-dialog"
-                        data-file-path="@Model.PreviewFile.RelativePath"
-                        data-file-name="@Model.PreviewFile.Name">Заменить</button>
+                <div class="preview-actions">
+                    <a class="btn btn--primary" href="@Model.DownloadUrl">
+                        <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                        <span>Скачать</span>
+                    </a>
+                    <button class="btn"
+                            type="button"
+                            data-open-dialog="replace-dialog"
+                            data-file-path="@Model.PreviewFile.RelativePath"
+                            data-file-name="@Model.PreviewFile.Name">
+                        <svg class="icon" aria-hidden="true"><use href="#i-replace"></use></svg>
+                        <span>Заменить</span>
+                    </button>
+                    <form method="post" asp-page-handler="DeletePath" class="inline-form">
+                        @await Html.PartialAsync("Components/_FormState", Model)
+                        <input type="hidden" name="DeletePath" value="@Model.PreviewFile.RelativePath" />
+                        <button class="btn btn--danger" type="submit" aria-label="Переместить @Model.PreviewFile.Name в корзину">
+                            <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                            <span>В корзину</span>
+                        </button>
+                    </form>
+                </div>
             </div>
         }
         else
         {
-            <div class="empty-state">Выберите файл в списке, чтобы открыть предпросмотр.</div>
-            @if (!string.IsNullOrWhiteSpace(Model.PreviewMessage))
-            {
-                <p class="muted">@Model.PreviewMessage</p>
-            }
+            <div class="empty empty--tight">
+                <svg class="empty__icon" aria-hidden="true"><use href="#i-image"></use></svg>
+                <p class="empty__title">Файл не выбран</p>
+                <p class="empty__hint">
+                    @(string.IsNullOrWhiteSpace(Model.PreviewMessage)
+                        ? "Выберите файл в списке, чтобы открыть предпросмотр."
+                        : Model.PreviewMessage)
+                </p>
+            </div>
         }
+    </div>
+
+    <div class="preview-rail">
+        <button class="icon-btn"
+                type="button"
+                data-toggle-preview
+                aria-label="Развернуть панель предпросмотра"
+                title="Развернуть панель">
+            <svg class="icon" aria-hidden="true"><use href="#i-panel"></use></svg>
+        </button>
+        <span class="preview-rail__text">Предпросмотр</span>
     </div>
 </aside>

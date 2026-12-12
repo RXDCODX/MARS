@@ -1,6 +1,21 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
 
-<section class="file-panel" aria-label="Содержимое каталога">
+<section class="pane file-pane" aria-label="Содержимое каталога">
     @await Html.PartialAsync("Components/_Breadcrumbs", Model)
-    @await Html.PartialAsync("Components/_FileSelectionForm", Model)
+    @await Html.PartialAsync("Components/_BulkBar", Model)
+
+    <div class="table-wrap" id="file-list" data-table-wrap tabindex="-1">
+        @if (Model.ShowTrash)
+        {
+            @await Html.PartialAsync("Components/_TrashTable", Model)
+        }
+        else if (Model.IsSearchView)
+        {
+            @await Html.PartialAsync("Components/_SearchResultsTable", Model)
+        }
+        else
+        {
+            @await Html.PartialAsync("Components/_DirectoryTable", Model)
+        }
+    </div>
 </section>

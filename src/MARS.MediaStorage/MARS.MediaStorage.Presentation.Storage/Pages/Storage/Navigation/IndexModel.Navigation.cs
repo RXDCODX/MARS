@@ -15,6 +15,12 @@ namespace MARS.MediaStorage.Presentation.Storage.Pages.Storage;
 
 public sealed partial class IndexModel
 {
+    /// <summary>
+    /// Сколько файлов показывать в узле дерева. В каталогах вроде miku_monday
+    /// лежат сотни файлов: полный список в дереве вытесняет сами каталоги.
+    /// </summary>
+    public const int TreeFileLimit = 40;
+
     public string DirectoryUrl(string? directory) =>
         BuildUrl(directory, null, 1, false, null, Expanded);
 
@@ -45,31 +51,76 @@ public sealed partial class IndexModel
         return name[..^extension.Length];
     }
 
-    public static string GetTreeFileIcon(string fileName)
-    {
-        var extension = Path.GetExtension(fileName);
-        return extension.ToLowerInvariant() switch
+    /// <summary>
+    /// Семантическая группа файла: от неё зависят цвет иконки и подсветка, а не
+    /// конкретное расширение. Неизвестные расширения получают нейтральный тон.
+    /// </summary>
+    public static string GetFileTone(string fileName) =>
+        Path.GetExtension(fileName).ToLowerInvariant() switch
         {
-            ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".avif" => "🖼️",
-            ".mp4" or ".webm" or ".ogv" or ".mov" or ".avi" or ".wmv" => "🎬",
-            ".mp3" or ".wav" or ".ogg" or ".opus" or ".flac" => "🎵",
-            ".pdf" => "📕",
-            ".txt"
-            or ".log"
-            or ".json"
+            ".png"
+            or ".jpg"
+            or ".jpeg"
+            or ".gif"
+            or ".webp"
+            or ".avif"
+            or ".bmp"
+            or ".svg"
+            or ".tiff" => "image",
+            ".mp4" or ".webm" or ".ogv" or ".mov" or ".avi" or ".wmv" or ".mkv" or ".m4v" =>
+                "video",
+            ".mp3" or ".wav" or ".ogg" or ".opus" or ".flac" or ".m4a" or ".aac" => "audio",
+            ".pdf" => "pdf",
+            ".txt" or ".log" or ".md" or ".markdown" => "text",
+            ".json"
             or ".xml"
-            or ".csv"
-            or ".md"
-            or ".markdown"
             or ".yaml"
-            or ".yml" => "📄",
-            _ => "📄",
+            or ".yml"
+            or ".csv"
+            or ".cs"
+            or ".js"
+            or ".mjs"
+            or ".ts"
+            or ".tsx"
+            or ".html"
+            or ".css"
+            or ".cshtml" => "code",
+            _ => "file",
         };
+
+    /// <summary>Идентификатор символа в SVG-спрайте для файла.</summary>
+    public static string GetFileIcon(string fileName) =>
+        GetFileTone(fileName) switch
+        {
+            "image" => "i-image",
+            "video" => "i-video",
+            "audio" => "i-audio",
+            "pdf" => "i-pdf",
+            "text" => "i-text",
+            "code" => "i-code",
+            _ => "i-file",
+        };
+
+    /// <summary>Расширение для бейджа рядом с именем файла.</summary>
+    public static string GetFileExtensionLabel(string fileName)
+    {
+        var name = Path.GetFileName(fileName);
+        var extension = Path.GetExtension(name);
+        // У дотфайлов вроде .gitignore «расширением» оказывается всё имя целиком.
+        if (extension.Length <= 1 || extension.Length == name.Length)
+        {
+            return string.Empty;
+        }
+
+        return extension[1..].ToUpperInvariant();
     }
 
     public string TrashUrl => BuildUrl(null, null, 1, true, null);
 
     public string BrowseUrl => BuildUrl(CurrentDirectory, null, 1, false, null, Expanded);
+
+    /// <summary>Ссылка на раздел поиска (пустой запрос — приглашение ввести его).</summary>
+    public string SearchUrl => BuildUrl(CurrentDirectory, string.Empty, 1, false, null, Expanded);
 
     public string SortUrl(string column)
     {
@@ -86,16 +137,14 @@ public sealed partial class IndexModel
         );
     }
 
+    /// <summary>Значение <c>aria-sort</c> для заголовка сортируемой колонки.</summary>
+    public string AriaSort(string column) =>
+        SortColumn != column ? "none"
+        : SortDirection == "asc" ? "ascending"
+        : "descending";
+
     public string SearchPageUrl(int page) =>
         BuildUrl(CurrentDirectory, SearchQuery, page, false, null, Expanded);
-
-    public string GetFileTypeName(string fileName)
-    {
-        var extension = Path.GetExtension(fileName);
-        return string.IsNullOrEmpty(extension)
-            ? "Файл"
-            : extension.TrimStart('.').ToUpperInvariant();
-    }
 
     public static string FormatBytes(long bytes)
     {
@@ -119,4 +168,24 @@ public sealed partial class IndexModel
 
     public static string FormatDate(DateTimeOffset? value) =>
         value?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—";
+
+    /// <summary>
+    /// Русская форма числительного: 1 папка, 2 папки, 11 папок.
+    /// </summary>
+    public static string Plural(int count, string one, string few, string many)
+    {
+        var absolute = Math.Abs(count);
+        var lastTwo = absolute % 100;
+        if (lastTwo is >= 11 and <= 14)
+        {
+            return many;
+        }
+
+        return (absolute % 10) switch
+        {
+            1 => one,
+            2 or 3 or 4 => few,
+            _ => many,
+        };
+    }
 }

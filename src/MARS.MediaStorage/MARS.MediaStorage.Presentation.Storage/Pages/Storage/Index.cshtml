@@ -2,25 +2,27 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
 @{
     ViewData["Title"] = "Хранилище медиа";
+    Layout = "_Layout";
 }
 
-<main class="storage-app">
+@await Html.PartialAsync("Components/_Icons", Model)
+
+<a class="skip-link" href="#file-list">Перейти к списку файлов</a>
+
+<div class="app"
+     data-app
+     data-preview-open="@(Model.PreviewFile is not null ? "true" : "false")">
     @await Html.PartialAsync("Components/_PageHeader", Model)
-    @await Html.PartialAsync("Components/_SearchToolbar", Model)
+    @await Html.PartialAsync("Components/_Tabs", Model)
+    @await Html.PartialAsync("Components/_StatusBanner", Model)
 
-    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
-    {
-        <div class="status-line status-@Model.StatusTone" role="status">
-            @Model.StatusMessage
-        </div>
-    }
-
-    <section class="browser-layout">
+    <main class="workspace">
         @await Html.PartialAsync("Components/_DirectoryTree", Model)
         @await Html.PartialAsync("Components/_FilePanel", Model)
         @await Html.PartialAsync("Components/_PreviewPane", Model)
-    </section>
+    </main>
 
-    @await Html.PartialAsync("Components/_Footer", Model)
-    @await Html.PartialAsync("Components/_Dialogs", Model)
-</main>
+    @await Html.PartialAsync("Components/_StatusBar", Model)
+</div>
+
+@await Html.PartialAsync("Components/_Dialogs", Model)

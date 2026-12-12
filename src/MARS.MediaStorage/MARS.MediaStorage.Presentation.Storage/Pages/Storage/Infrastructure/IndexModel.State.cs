@@ -18,6 +18,32 @@ public sealed partial class IndexModel
     private static string NormalizeSortColumn(string? value) =>
         value is "size" or "modified" or "uploaded" or "downloaded" ? value : "name";
 
+    /// <summary>
+    /// Открыт раздел поиска. Пустой запрос тоже считается разделом поиска:
+    /// так вкладка «Поиск» ведёт себя предсказуемо, а не подменяется проводником.
+    /// </summary>
+    public bool IsSearchView => !ShowTrash && SearchQuery is not null;
+
+    /// <summary>Тон баннера результата операции для CSS-модификатора.</summary>
+    public string StatusBannerTone =>
+        StatusTone switch
+        {
+            "success" => "success",
+            "warning" => "warning",
+            "danger" or "error" => "danger",
+            _ => "info",
+        };
+
+    /// <summary>Символ SVG-спрайта для тона баннера.</summary>
+    public string StatusBannerIcon =>
+        StatusBannerTone switch
+        {
+            "success" => "i-check",
+            "warning" => "i-alert",
+            "danger" => "i-alert",
+            _ => "i-info",
+        };
+
     private void SetBulkStatus(string title, BulkOperationResult result, bool dryRun)
     {
         var prefix = dryRun ? $"Проверка: {title.ToLowerInvariant()}" : title;
@@ -62,7 +88,13 @@ public sealed partial class IndexModel
     {
         var values = new List<string>();
         Add("directory", directory);
-        Add("q", query);
+        // Пустой q — это раздел поиска без запроса, а отсутствие q — обычный
+        // просмотр каталога. Поэтому пустая строка попадает в адрес, а null нет.
+        if (query is not null)
+        {
+            values.Add($"q={Uri.EscapeDataString(query)}");
+        }
+
         Add("pageNumber", page > 1 ? page.ToString() : null);
         Add("trash", trash ? "true" : null);
         Add("preview", preview);
@@ -91,6 +123,18 @@ public sealed partial class IndexModel
     }
 
     public sealed record DirectoryBreadcrumb(string Name, string RelativePath);
+
+    /// <summary>
+    /// Строка таблицы файлов для partial'а действий: page model нужен ради
+    /// antiforgery/состояния форм, остальное — данные конкретной строки.
+    /// </summary>
+    public sealed record FileRowContext(
+        IndexModel Page,
+        string Path,
+        string Name,
+        Guid? EntryId,
+        int Index
+    );
 
     public sealed record TreeFileItem(string Name, string RelativePath, string Url);
 

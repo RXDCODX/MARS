@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text;
 using MARS.MediaStorage.Application.Git;
 using MARS.MediaStorage.Application.Media;
@@ -60,6 +61,9 @@ public sealed partial class IndexModel(
     public string? CurrentDirectory { get; set; }
 
     [BindProperty(Name = "q", SupportsGet = true)]
+    // Пустой q — это раздел поиска без запроса. По умолчанию привязка модели
+    // превращает пустую строку в null, и вкладка «Поиск» открывала бы проводник.
+    [DisplayFormat(ConvertEmptyStringToNull = false)]
     public string? SearchQuery { get; set; }
 
     [BindProperty(Name = "pageNumber", SupportsGet = true)]
@@ -256,14 +260,19 @@ public sealed partial class IndexModel(
                 var entries = await storage.ListAsync(includeDeleted: true, cancellationToken);
                 TrashEntries = entries.Where(entry => entry.IsDeleted).ToArray();
             }
-            else if (!string.IsNullOrWhiteSpace(SearchQuery))
+            else if (SearchQuery is not null)
             {
-                SearchResult = await storage.SearchAsync(
-                    SearchQuery.Trim(),
-                    PageNumber,
-                    PageSize,
-                    cancellationToken
-                );
+                // Пустой запрос — это раздел поиска без результатов: страница
+                // предлагает ввести запрос, а не показывает содержимое каталога.
+                if (!string.IsNullOrWhiteSpace(SearchQuery))
+                {
+                    SearchResult = await storage.SearchAsync(
+                        SearchQuery.Trim(),
+                        PageNumber,
+                        PageSize,
+                        cancellationToken
+                    );
+                }
             }
             else
             {
