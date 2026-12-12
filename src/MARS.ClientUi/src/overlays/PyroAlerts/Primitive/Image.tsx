@@ -1,12 +1,12 @@
 import { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-
 import { Textfit } from "react-textfit";
 
-import { MediaDto, Obs } from "@/shared/api";
 import { KeyWordText } from "@/components/KeyWordText";
+import { MediaDto, Obs } from "@/shared/api";
 import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
+import { reportAlertFailed } from "../ack/alertAck";
 import peelStyles from "../Animations/StickerPeel/StickerPeel.module.scss";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
@@ -26,7 +26,6 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
   const positionInfo = mediaInfo.positionInfo;
 
   const [isDisappearing, setIsDisappearing] = useState(false);
-
 
   const handleDisappear = useCallback(() => {
     setIsDisappearing(true);
@@ -49,13 +48,13 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
 
   const freeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsFreezeCreate().catch(() => undefined);
+      new Obs().obsFreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
   const unfreeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsUnfreezeCreate().catch(() => undefined);
+      new Obs().obsUnfreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
@@ -148,10 +147,12 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
           }}
           onError={e => {
             console.log(e);
-            }}
+            reportAlertFailed(MediaInfo, "image-error");
+          }}
           onErrorCapture={e => {
             console.log(e);
-            }}
+            reportAlertFailed(MediaInfo, "image-error");
+          }}
         />
       ) : (
         <img
@@ -166,10 +167,10 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
               "%c" + e,
               "color: #7289DA; -webkit-text-stroke: 2px black; font-size: 72px; font-weight: bold;"
             );
-            }}
+          }}
           onErrorCapture={e => {
             console.log(e);
-            }}
+          }}
           onLoad={event => {
             const cords = getCoordinates(
               event.currentTarget,
@@ -216,4 +217,3 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
     </div>
   );
 }
-

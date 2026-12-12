@@ -64,6 +64,11 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
             .WithMany()
             .HasForeignKey(hvu => hvu.TwitchId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Один зритель — одна строка hello-video. Раньше индекс был
+        // неуникальным, и дубль TwitchId нельзя было отличить от намеренной
+        // записи; воркер всё равно ищет по этому ключу одну строку.
+        modelBuilder.Entity<HelloVideosUsers>().HasIndex(e => e.TwitchId).IsUnique();
     }
 
     /// <summary>

@@ -13,12 +13,17 @@ namespace MARS.Twitch.Infrastructure.Data.Migrations;
 [DbContext(typeof(TwitchDbContext))]
 partial class TwitchDbContextModelSnapshot : ModelSnapshot
 {
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261212021953_HelloVideoPlaybackTracking";
+
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("twitch")
-            .HasAnnotation("ProductVersion", "10.0.10")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -136,6 +141,27 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<int>("ConsecutiveFailures")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("CooldownUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("LastAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("LastAttemptCorrelationId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("LastAttemptError")
+                    .HasColumnType("text");
+
+                b.Property<string>("LastAttemptStatus")
+                    .HasColumnType("text");
+
                 b.Property<DateTime>("LastTimeNotif")
                     .HasColumnType("timestamp with time zone");
 
@@ -148,31 +174,10 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("TwitchId");
+                b.HasIndex("TwitchId")
+                    .IsUnique();
 
                 b.ToTable("HelloVideosUsers", "twitch");
-            });
-
-        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchRootState", b =>
-            {
-                b.Property<string>("Name")
-                    .HasColumnType("text");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("TypeDescription")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Name");
-
-                b.ToTable("TwitchRootState", "twitch");
             });
 
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.SevenTvEmote", b =>
@@ -236,7 +241,29 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TwitchLeaderboardUsers", "twitch");
             });
 
-        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchUser", b =>
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchRootState", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("text");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("TypeDescription")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Name");
+
+                b.ToTable("TwitchRootState", "twitch");
+            });
+
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchUserEntity", b =>
             {
                 b.Property<string>("TwitchId")
                     .HasMaxLength(50)
@@ -290,35 +317,35 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.FollowerInfo", b =>
             {
-                b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
+                b.HasOne("MARS.Twitch.Domain.Entities.TwitchUserEntity", "TwitchUser")
                     .WithOne()
                     .HasForeignKey("MARS.Twitch.Domain.Entities.FollowerInfo", "UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.Navigation("TwitchUserEntity");
+                b.Navigation("TwitchUser");
             });
 
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.HelloVideosUsers", b =>
             {
-                b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
+                b.HasOne("MARS.Twitch.Domain.Entities.TwitchUserEntity", "TwitchUser")
                     .WithMany()
                     .HasForeignKey("TwitchId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.Navigation("TwitchUserEntity");
+                b.Navigation("TwitchUser");
             });
 
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchLeaderboardUser", b =>
             {
-                b.HasOne("MARS.Twitch.Domain.Entities.TwitchUser", "TwitchUserEntity")
+                b.HasOne("MARS.Twitch.Domain.Entities.TwitchUserEntity", "TwitchUser")
                     .WithMany()
                     .HasForeignKey("TwitchId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.Navigation("TwitchUserEntity");
+                b.Navigation("TwitchUser");
             });
 #pragma warning restore 612, 618
     }
