@@ -13,7 +13,7 @@ PowerShell 5.1. Запускаются из любого каталога — к
 | `check-dev-volumes.ps1` | проверка dev-volume mounts в docker-compose.dev.yml |
 | `clean.ps1` | очистка артефактов сборки |
 | `common.ps1` | общие функции (подключается, не запускается) |
-| `coverage.ps1` | локальный замер покрытия |
+| `coverage.ps1` | локальный замер покрытия .NET; `-Frontend` — покрытие фронтенда, `-All` — то и другое |
 | `deploy.ps1` | развёртывание стенда из опубликованных образов GHCR (Pull/Up) |
 | `e2e.ps1` | стенд целиком + навигационные тесты клиента |
 | `env-sync.ps1` | сверка и пересборка `.env.development`/`.env.production` по шаблону с сохранением значений |
@@ -51,6 +51,7 @@ PowerShell 5.1. Запускаются из любого каталога — к
 ```powershell
 .\scripts\windows\verify.ps1
 .\scripts\windows\test.ps1 -Project MARS.Gateway.Tests -FilterClass "*HealthCheck*"
+.\scripts\windows\coverage.ps1 -Frontend
 .\scripts\windows\release.ps1 -Action Tag -Version v0.1.0 -Push
 .\scripts\windows\deploy.ps1 -Tag v0.1.0
 ```

@@ -258,6 +258,13 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "E2E": args.e2e_result,
         "Coverage gate": args.coverage_result,
     }
+    # Frontend coverage is informational by design: its thresholds (lines 60,
+    # branches 60, functions 95, statements 95) are a target, and the measured
+    # baseline is far below them. A failed coverage run must stay visible in the
+    # summary but must not turn the overall result red or look like a merge blocker.
+    informational_jobs = {
+        "Frontend coverage": args.frontend_coverage_result,
+    }
     hard_failures = [name for name, result in jobs.items() if result == "failure"]
     all_success = all(result == "success" for result in jobs.values())
     overall = "FAILED" if hard_failures else ("PASSED" if all_success else "PARTIAL / SKIPPED")
@@ -272,6 +279,21 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
     ]
     for name, result in jobs.items():
         lines.append(f"| {name} | **{md(result)}** |")
+    # Исход шага, а не вердикт по порогам: шаг падает и на сломанном тесте, и на OOM,
+    # поэтому подпись "thresholds" приписывала бы порогам чужие падения.
+    coverage_step = md(args.frontend_coverage_thresholds) or "unknown"
+    for name, result in informational_jobs.items():
+        lines.append(
+            f"| {name} | **{md(result)}** (report-only; coverage step: "
+            f"**{coverage_step}**) |"
+        )
+
+    lines.extend([
+        "",
+        "Frontend coverage is measured separately and is **report-only**: its "
+        "60/60/95/95 thresholds are a target far above today's measured baseline, so neither "
+        "the job result nor the coverage step outcome changes the overall result.",
+    ])
 
     lines.extend(["", "## Regular test results", ""])
     if tests:
@@ -371,6 +393,8 @@ def main() -> int:
     parser.add_argument("--tests-result", default="unknown")
     parser.add_argument("--mutation-result", default="unknown")
     parser.add_argument("--frontend-result", default="unknown")
+    parser.add_argument("--frontend-coverage-result", default="unknown")
+    parser.add_argument("--frontend-coverage-thresholds", default="unknown")
     parser.add_argument("--storybook-result", default="unknown")
     parser.add_argument("--e2e-result", default="unknown")
     parser.add_argument("--coverage-result", default="unknown")

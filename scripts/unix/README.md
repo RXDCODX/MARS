@@ -13,7 +13,7 @@ bash 3.2+. Запускаются из любого каталога — кор�
 | `check-dev-volumes.sh` | проверка dev-volume mounts в docker-compose.dev.yml |
 | `clean.sh` | очистка артефактов сборки |
 | `common.sh` | общие функции (подключается, не запускается) |
-| `coverage.sh` | локальный замер покрытия |
+| `coverage.sh` | локальный замер покрытия .NET; `--frontend` — покрытие фронтенда, `--all` — то и другое |
 | `deploy.sh` | развёртывание стенда из опубликованных образов GHCR (pull/up) |
 | `e2e.sh` | стенд целиком и навигационные тесты клиента |
 | `env-sync.sh` | сверка и пересборка `.env.development`/`.env.production` по шаблону с сохранением значений |
@@ -51,6 +51,7 @@ bash 3.2+. Запускаются из любого каталога — кор�
 ```bash
 ./scripts/unix/verify.sh
 ./scripts/unix/test.sh --project MARS.Gateway.Tests --filter-class '*HealthCheck*'
+./scripts/unix/coverage.sh --frontend
 ./scripts/unix/release.sh --action tag --version v0.1.0 --push
 ./scripts/unix/deploy.sh --tag v0.1.0
 ```

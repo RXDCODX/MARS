@@ -13,6 +13,10 @@
 #   3. dotnet reportgenerator сливает отчёты в coverage-local/coverage-report;
 #   4. .github/scripts/coverage-gate.py проверяет порог по слитому отчёту.
 #
+# Покрытие фронтенда (--frontend/--all) считается отдельно от этих шагов: там
+# другой инструмент (vitest + v8) и другой набор кода, поэтому в слияние
+# ReportGenerator оно не попадает.
+#
 # Слияние шага 3 обязательно и локально: MARS.Shared (и почти каждый сервис)
 # инструментируется в нескольких тестовых проектах, и простая сумма посчитала бы
 # общие методы по разу на каждый проект.
@@ -38,6 +42,8 @@
 #   ./scripts/unix/coverage.sh --project MARS.OBS.Tests --no-gate
 #   ./scripts/unix/coverage.sh --skip-tests                   пересобрать слияние
 #   ./scripts/unix/coverage.sh --parallel 4
+#   ./scripts/unix/coverage.sh --frontend                     только покрытие фронтенда
+#   ./scripts/unix/coverage.sh --all                          .NET и следом фронтенд
 #
 # Опции:
 #   --project ИМЯ         ограничить прогон проектами (список через запятую)
@@ -47,6 +53,8 @@
 #   --threshold-methods N порог по методам, в процентах (по умолчанию 95)
 #   --output-dir ПУТЬ     куда складывать отчёты (по умолчанию coverage-local)
 #   --no-gate            не проверять порог
+#   --frontend            измерить только покрытие фронтенд-тестов MARS.ClientUi
+#   --all                 измерить .NET-покрытие и следом покрытие фронтенда
 #   --help                эта справка
 
 set -euo pipefail
@@ -63,6 +71,71 @@ parallel=8
 threshold=95
 output_dir="coverage-local"
 no_gate="no"
+frontend="no"
+all="no"
+
+# run_in_dir ВЫПОЛНЯЕТ команду в каталоге: tsc и vitest ищут конфиг рядом с
+# package.json, а не в корне репозитория.
+run_in_dir() {
+    local directory="$1"
+    shift
+
+    ( cd "$directory" && run "$@" )
+}
+
+# run_frontend_coverage считает покрытие модульных тестов MARS.ClientUi.
+#
+# Отдельно от .NET: здесь другой инструмент (vitest + v8) и другой набор кода,
+# поэтому в слияние ReportGenerator оно не попадает. Типы проверяются первыми:
+# красный tsc — это сломанный код, а не разрыв порога.
+#
+# --testTimeout=60000 обязателен: инструментация покрытия выводит часть
+# существующих тестов за общий таймаут 15 с из vitest.config.ts.
+#
+# SKIP_STORYBOOK_VITEST=1 оставляет прогон модульным: без него vitest поднимает
+# сюжеты Storybook, а тот ставит Playwright и качает Chromium.
+#
+# Пороги в vitest.config.ts сейчас не выполняются, и это цель, а не текущее
+# состояние. Скрипт не смягчает гейт: при падении vitest функция возвращает 1,
+# напечатав настоящий код возврата, — разрыв назван явно, вместе с путём к отчёту.
+run_frontend_coverage() {
+    local client_path="src/MARS.ClientUi"
+    local report_dir="$client_path/coverage"
+    local exit_code=0
+
+    [ -d "$client_path" ] || fail "Не найден фронтенд-проект: $client_path"
+
+    need_cmd npx "Идёт в составе Node 22+; им запускаются tsc и vitest клиента."
+
+    step "Покрытие фронтенда: npx tsc -b --noEmit"
+
+    if ! run_in_dir "$client_path" npx tsc -b --noEmit; then
+        fail "Проверка типов клиента не прошла: покрытие не считается, пока код не собирается."
+    fi
+
+    step "Покрытие фронтенда: npx vitest run --coverage --testTimeout=60000"
+
+    set +e
+    run_in_dir "$client_path" env SKIP_STORYBOOK_VITEST=1 \
+        npx vitest run --coverage --testTimeout=60000
+    exit_code=$?
+    set -e
+
+    info "Отчёты: src/MARS.ClientUi/coverage/index.html, src/MARS.ClientUi/coverage/coverage-summary.json"
+
+    if [ ! -f "$report_dir/coverage-summary.json" ]; then
+        note "coverage-summary.json не появился: vitest не дошёл до отчёта, смотрите его вывод выше."
+    fi
+
+    if [ "$exit_code" -ne 0 ]; then
+        note "Порог покрытия фронтенда не достигнут — это ожидаемо, пока тестов меньше цели из vitest.config.ts."
+        note "Гейт остаётся красным намеренно (код $exit_code): молчаливое послабление скрыло бы разрыв."
+        return 1
+    fi
+
+    ok "Порог покрытия фронтенда пройден."
+    return 0
+}
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -73,12 +146,20 @@ while [ $# -gt 0 ]; do
         --threshold-methods) threshold="$2"; shift 2 ;;
         --output-dir) output_dir="$2"; shift 2 ;;
         --no-gate) no_gate="yes"; shift ;;
+        --frontend) frontend="yes"; shift ;;
+        --all) all="yes"; shift ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+
+# Только фронтенд: .NET-часть не запускается вовсе.
+if [ "$frontend" = "yes" ]; then
+    run_frontend_coverage || exit $?
+    exit 0
+fi
 
 # Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно переданные
 # параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение прежним — ни одного
@@ -302,14 +383,18 @@ run "$python" "$gate_script" \
 
 if [ "$no_gate" = "yes" ]; then
     note "Порог не проверялся (--no-gate)"
-    exit 0
-fi
-
-if [ "$gate_exit" -ne 0 ]; then
+elif [ "$gate_exit" -ne 0 ]; then
     printf '\n'
     note "Порог не пройден. Список самых непокрытых классов:"
     run "$python" .github/scripts/coverage-gaps.py --merged "$report_dir/Cobertura.xml" --top 40 || true
     exit 1
+else
+    ok "Гейт покрытия пройден."
 fi
 
-ok "Гейт покрытия пройден."
+# --- Покрытие фронтенда (--all) --------------------------------------------
+
+if [ "$all" = "yes" ]; then
+    printf '\n'
+    run_frontend_coverage || exit $?
+fi

@@ -25,6 +25,16 @@ export default tseslint.config(
     },
   },
   {
+    // Тесты названы по PascalCase-компонентам и страницам, которые проверяют
+    // (`Alert.test.tsx`, `CommandsPage.test.tsx`), поэтому правило об имени
+    // файла к ним не применимо. Ослабляется только для тестов: исходные файлы
+    // остаются под `unicorn/filename-case`.
+    files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+    rules: {
+      "unicorn/filename-case": "off",
+    },
+  },
+  {
     plugins: {
       prettier: prettier,
     },
