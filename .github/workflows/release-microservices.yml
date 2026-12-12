@@ -7,9 +7,11 @@ name: Release Microservices Images
 # с ключами в docker-compose.yml, поэтому локальный стек и релизный registry
 # используют одну и ту же схему имён.
 #
-# Перед публикацией запускается отдельная release-джоба мутационного тестирования
-# (mutation-testing-release). Она гейтит publish: при провале образы не пушатся.
-# PR/main mutation остаётся в ci.yml (job mutation-testing).
+# Перед публикацией джоба commit-checks проверяет, что у коммита тега нет
+# незавершённых и проваленных проверок GitHub Actions, и что сам ci.yml прошёл
+# на push в main этого коммита. Только тогда публикуются образы.
+# Мутационное тестирование в релизе не запускается: оно остаётся в ci.yml
+# (job mutation-testing) и попадает сюда как одна из проверок коммита.
 #
 # Триггер — появление тега. Ручной запуск (workflow_dispatch) нужен, чтобы
 # перевыпустить образы под тем же тегом без создания нового.
@@ -113,171 +115,150 @@ jobs:
             exit 1
           fi
 
-  mutation-matrix:
-    name: mutation-matrix
+  commit-checks:
+    name: Проверки коммита
     needs: guard
     runs-on: ubuntu-latest
+    # Единственный гейт перед публикацией: образы выходят только с коммита, у
+    # которого все проверки GitHub Actions завершились успехом. Пока гейт был
+    # мутационным прогоном, он проверял одну свою сборку и ничего не говорил о
+    # сборке, тестах, покрытии и фронтенде того же коммита.
     permissions:
       contents: read
-    outputs:
-      services: ${{ steps.matrix.outputs.services }}
+      checks: read
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Матрица считается с того же коммита, с которого работает гейт:
-          # mutation-testing-release исполняет скрипт из checkout по тегу, и
-          # список сервисов, собранный по голове события (main), разъехался бы
-          # с ним. Сервис из main, отсутствующий в теге, уронил бы гейт на
-          # `Unknown mutation target(s)`, а обратный случай молча сузил бы его.
-          ref: ${{ needs.guard.outputs.tag }}
-
-      - name: Сформировать матрицу сервисов
-        id: matrix
-        shell: bash
-        run: |
-          matrix_json="$(python3 .github/scripts/run-mutation-tests.py --list-services)"
-          echo "services=$matrix_json" >> "$GITHUB_OUTPUT"
-
-  mutation-testing-release:
-    name: mutation-testing-release (${{ matrix.label }})
-    needs:
-      - guard
-      - mutation-matrix
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    permissions:
-      contents: read
-    # Each service runs as its own matrix job, so services execute in parallel.
-    # The matrix job as a whole gates image publication: publish waits for every
-    # service. The runner script updates dotnet-stryker to the latest stable
-    # version before executing targets.
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJson(needs['mutation-matrix'].outputs.services) }}
-    env:
-      STRYKER_TARGETS: ${{ matrix.targets }}
-      # One target process per service job; parallelism comes from the matrix.
-      STRYKER_MAX_PARALLEL: '1'
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          # Гейт проверяет тот же коммит, что публикуется: раньше checkout брал
-          # голову события (main), а publish — коммит тега.
+          # Проверяется коммит тега, а не голова события: при ручном
+          # перевыпуске github.sha указывает на голову main.
           ref: ${{ needs.guard.outputs.tag }}
           fetch-depth: 0
-          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: |
-            **/*.csproj
-            Directory.Packages.props
-            .config/dotnet-tools.json
-
-      - name: Восстановить локальные инструменты
-        run: dotnet tool restore
-
-      - name: Определить базу для инкрементального прогона
-        id: diff-base
+      - name: Проверить проверки коммита тега
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          REF_TYPE: ${{ github.ref_type }}
-          DISPATCH_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+          # Свой прогон исключается из подсчёта: гейт живёт внутри него, и его
+          # собственные джобы всегда незавершены.
+          RUN_ID: ${{ github.run_id }}
         run: |
-          current_tag=""
-          if [[ "$REF_TYPE" == "tag" ]]; then
-            current_tag="$REF_NAME"
-          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$DISPATCH_TAG" ]]; then
-            current_tag="$DISPATCH_TAG"
-          fi
+          set -euo pipefail
 
-          if [[ -n "$current_tag" ]]; then
-            previous_tag="$(git describe --tags --abbrev=0 "${current_tag}^" 2>/dev/null || true)"
-            if [[ -n "$previous_tag" ]]; then
-              echo "ref=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "mode=incremental-from-previous-tag" >> "$GITHUB_OUTPUT"
-              echo "base=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: previous tag $previous_tag"
-            else
-              echo "mode=full-no-previous-tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: no previous tag found, running full mutation suite."
+          sha="$(git rev-parse HEAD)"
+          echo "Коммит тега ${RELEASE_TAG}: ${sha}"
+
+          # filter=latest — по одной актуальной проверке на имя: ручной
+          # перезапуск проваленной джобы поднимает статус без переписывания
+          # коммита, поэтому гейт не застревает на старом результате.
+          checks_file="$RUNNER_TEMP/checks.tsv"
+          gh api --paginate "repos/$REPO/commits/$sha/check-runs?filter=latest&per_page=100" \
+            --jq '.check_runs[] | [(.details_url // ""), .name, .status, (.conclusion // "")] | @tsv' \
+            > "$checks_file"
+
+          total=0
+          pending=""
+          failed=""
+
+          while IFS=$'\t' read -r details name status conclusion; do
+            [[ -z "${name:-}" ]] && continue
+
+            # Джобы этого же релизного прогона (guard, commit-checks) не
+            # считаются: гейт стоит внутри него и проверять их результат нечем.
+            if [[ "$details" == *"/runs/${RUN_ID}/"* ]]; then
+              continue
             fi
-          else
-            previous_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-            if [[ -n "$previous_tag" ]]; then
-              echo "ref=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "mode=incremental-from-last-reachable-tag" >> "$GITHUB_OUTPUT"
-              echo "base=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: last reachable tag $previous_tag"
-            else
-              echo "mode=full-no-tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: no reachable tag found, running full mutation suite."
+
+            total=$((total + 1))
+
+            if [[ "$status" != "completed" ]]; then
+              pending="${pending}- ${name} (${status})"$'\n'
+              continue
             fi
-          fi
 
-      - name: Мутационное тестирование сервиса ${{ matrix.label }}
-        env:
-          STRYKER_SINCE: ${{ steps.diff-base.outputs.ref }}
-          STRYKER_OUTPUT: ${{ runner.temp }}/stryker
-        run: bash .github/scripts/run-mutation-tests.sh
+            case "$conclusion" in
+              success | neutral | skipped) ;;
+              *) failed="${failed}- ${name} (${conclusion:-нет заключения})"$'\n' ;;
+            esac
+          done < "$checks_file"
 
-      - name: Сохранить отчёты Stryker
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: stryker-results-${{ matrix.service }}
-          path: ${{ runner.temp }}/stryker
-          retention-days: 14
-          if-no-files-found: warn
+          # Чужие зелёные проверки не доказывают, что коммит проходил сам CI:
+          # сборку, тесты, покрытие и фронтенд. Требуется ещё и успешный прогон
+          # ci.yml именно на push в main этого коммита.
+          ci_file="$RUNNER_TEMP/ci-runs.tsv"
+          gh api --paginate "repos/$REPO/actions/runs?head_sha=$sha&event=push&per_page=100" \
+            --jq '.workflow_runs[] | select(.path == ".github/workflows/ci.yml") | [.id, .status, (.conclusion // "")] | @tsv' \
+            > "$ci_file"
 
-      - name: Сформировать сводку мутационного тестирования
-        if: always()
-        shell: bash
-        env:
-          MUTATION_SERVICE: ${{ matrix.label }}
-          MUTATION_MODE: ${{ steps.diff-base.outputs.mode }}
-          MUTATION_BASE: ${{ steps.diff-base.outputs.base }}
-          STRYKER_OUTPUT: ${{ runner.temp }}/stryker
-        run: |
+          ci_green=false
+
+          while IFS=$'\t' read -r run_id status conclusion; do
+            [[ -z "${run_id:-}" ]] && continue
+
+            if [[ "$status" == "completed" && "$conclusion" == "success" ]]; then
+              ci_green=true
+            fi
+          done < "$ci_file"
+
           {
-            echo "## Mutation testing (release): ${MUTATION_SERVICE}"
+            echo "## Проверки коммита ${RELEASE_TAG}"
             echo ""
-            echo "- Mode: ${MUTATION_MODE:-unknown}"
-            if [[ -n "${MUTATION_BASE:-}" ]]; then
-              echo "- Baseline: ${MUTATION_BASE}"
+            echo "- Коммит: \`${sha}\`"
+            echo "- Проверок у коммита, кроме этого прогона: ${total}"
+            if [[ "$ci_green" == "true" ]]; then
+              echo "- CI (push в main): success"
             else
-              echo "- Baseline: full run (no --since)"
+              echo "- CI (push в main): нет успешного прогона"
             fi
             echo ""
-            if [[ -f "$STRYKER_OUTPUT/status.tsv" ]]; then
-              total=$(awk -F'\t' 'NR>1 {count++} END {print count+0}' "$STRYKER_OUTPUT/status.tsv")
-              ok=$(awk -F'\t' 'NR>1 && $3=="success" {count++} END {print count+0}' "$STRYKER_OUTPUT/status.tsv")
-              failed=$((total - ok))
-              echo "- Targets: ${total}"
-              echo "- Succeeded: ${ok}"
-              echo "- Failed: ${failed}"
+            if [[ -n "$pending" ]]; then
+              echo "### Не завершены"
               echo ""
-              echo "| Target | Test project | Result | Exit code |"
-              echo "| --- | --- | --- | ---: |"
-              awk -F'\t' 'NR>1 {printf("| %s | %s | %s | %s |\n", $1, $2, $3, $4)}' "$STRYKER_OUTPUT/status.tsv"
-            else
-              echo "No mutation status file was found."
+              printf '%s\n' "$pending"
+            fi
+            if [[ -n "$failed" ]]; then
+              echo "### Не прошли"
+              echo ""
+              printf '%s\n' "$failed"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+          status=0
+
+          if [[ "$total" -eq 0 ]]; then
+            echo "::error::У коммита ${sha} нет ни одной проверки GitHub Actions: не доказано, что релиз собирается с проверенного коммита."
+            status=1
+          fi
+
+          if [[ "$ci_green" != "true" ]]; then
+            echo "::error::Для коммита ${sha} нет успешного прогона .github/workflows/ci.yml на push в main."
+            status=1
+          fi
+
+          if [[ -n "$pending" ]]; then
+            echo "Незавершённые проверки:"
+            printf '%s\n' "$pending"
+            echo "::error::Проверки коммита ${sha} ещё не завершены — публикация образов ждёт их результата."
+            status=1
+          fi
+
+          if [[ -n "$failed" ]]; then
+            echo "Проваленные проверки:"
+            printf '%s\n' "$failed"
+            echo "::error::Коммит ${sha} содержит проваленные проверки — публикация образов запрещена."
+            status=1
+          fi
+
+          exit "$status"
 
   publish:
     name: ${{ matrix.service }}
     needs:
       - guard
-      - mutation-testing-release
+      - commit-checks
     runs-on: ubuntu-latest
     permissions:
       contents: read

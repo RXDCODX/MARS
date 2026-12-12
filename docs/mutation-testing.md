@@ -38,9 +38,9 @@ Stryker MTP runner в upstream-документации всё ещё обозн
 
 ## Как запускается в CI
 
-Мутационное тестирование запускается двумя наборами джоб с одинаковым
-runner-скриптом (`.github/scripts/run-mutation-tests.sh` /
-`.github/scripts/run-mutation-tests.py`):
+Мутационное тестирование запускается одним набором джоб в
+`.github/workflows/ci.yml` через runner-скрипт
+(`.github/scripts/run-mutation-tests.sh` / `.github/scripts/run-mutation-tests.py`):
 
 1. **PR / push в `main`** — `.github/workflows/ci.yml`.
    - `mutation-matrix` формирует матрицу сервисов из `--list-services` (один
@@ -55,16 +55,15 @@ runner-скриптом (`.github/scripts/run-mutation-tests.sh` /
      стабильный статус для branch protection и падает, если хотя бы один
      сервис завершился ошибкой.
    Coverage/frontend/e2e не блокируют старт mutation-джоб.
-2. **Релиз по тегу** — `.github/workflows/release-microservices.yml`.
-   - `mutation-matrix` формирует ту же матрицу сервисов после `guard`.
-   - `mutation-testing-release` — matrix-job: отдельная джоба на каждый сервис.
-     База для инкремента:
-     - тег релиза: предыдущий тег (`git describe --tags --abbrev=0 "<tag>^"`);
-     - если предыдущего тега нет — полный прогон без `--since`;
-     - `workflow_dispatch` требует тег: без `inputs.tag` `guard` отказывает
-       на первом шаге, до мутационного прогона.
-   - `publish` зависит от всей matrix-джобы `mutation-testing-release`, поэтому
-     образы не публикуются, если мутационная проверка любого сервиса провалилась.
+
+Релизный workflow (`.github/workflows/release-microservices.yml`) мутационный
+прогон **не запускает**: он повторял бы проверки того же коммита второй раз и
+держал публикацию часами. Вместо него перед публикацией стоит джоба
+`commit-checks`: она требует, чтобы у коммита тега не было незавершённых и
+проваленных проверок GitHub Actions и чтобы `ci.yml` прошёл на push в `main`
+именно этого коммита. Mutation-джобы `ci.yml` попадают в этот набор как обычные
+проверки коммита, поэтому красный `mutation-testing` публикацию всё равно
+останавливает.
 
 В каждой matrix-джобе `STRYKER_MAX_PARALLEL=1`: параллелизм обеспечивается
 количеством сервисных джоб, а не воркерами внутри одной джобы.
@@ -85,9 +84,9 @@ target.
   `status.tsv` в одну таблицу, агрегирует TRX обычных тестов и JSON-отчёты
   Stryker, пишет Markdown в job summary и сохраняет `ci-summary.md`. Для PR из
   того же репозитория bot-комментарий создаётся/обновляется.
-- Для release каждая сервисная джоба пишет свою сводку (сервис, режим, baseline,
-  счётчики по `status.tsv`) в `GITHUB_STEP_SUMMARY`; подробные HTML/JSON отчёты —
-  в артефакте.
+
+Других источников `stryker-results-*` нет: релизный workflow мутационный прогон
+не делает и своих артефактов Stryker не создаёт.
 
 ## Как читать отчёт
 
@@ -149,5 +148,6 @@ dotnet stryker \
 - `break` установлен в `0`, чтобы не валить пайплайн только из-за процента.
 
 Ошибки сборки, первоначального запуска тестов и самого Stryker по-прежнему
-завершают соответствующий mutation job с ошибкой. Для релизного workflow это
-также блокирует публикацию образов.
+завершают соответствующий mutation job с ошибкой. Релизную публикацию это
+блокирует через `commit-checks` в `release-microservices.yml`: проваленный
+`mutation-testing` в проверках коммита тега не даёт выйти образам.
