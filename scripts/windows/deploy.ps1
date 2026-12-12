@@ -149,7 +149,18 @@ try {
         # Волновой старт: сначала инфраструктура, затем приложение порциями.
         # --remove-orphans выполняется только в первой волне. Сборки здесь нет —
         # release-override сбрасывает build у всех приложений.
-        Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout $WaitTimeout -PasswordEnvFile ".env.production"
+        #
+        # Ошибка печатается текстом исключения, а не хостовым представлением:
+        # необработанный `throw` в pwsh 7 при перенаправленном выводе рвёт
+        # многострочное сообщение по ширине консоли и вставляет внутри фразы
+        # гуттер `|`. bash-плечо печатает то же сообщение целиком через `fail`.
+        try {
+            Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout $WaitTimeout -PasswordEnvFile ".env.production"
+        }
+        catch {
+            [Console]::Error.WriteLine($_.Exception.Message)
+            exit 1
+        }
     }
 }
 finally {
