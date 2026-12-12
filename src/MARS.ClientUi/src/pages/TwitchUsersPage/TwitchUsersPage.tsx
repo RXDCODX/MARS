@@ -5,6 +5,7 @@ import {
   Input,
   Select,
   Space,
+  Tabs,
   Tag,
   Typography,
 } from "antd";
@@ -25,6 +26,7 @@ import { DataTable, StateBlock } from "@/components/ui";
 import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
+import HelloVideoTab from "./components/HelloVideoTab/HelloVideoTab";
 import TwitchUserDeleteModal from "./components/TwitchUserDeleteModal";
 import {
   selectProcessedUsers,
@@ -205,88 +207,109 @@ const TwitchUsersPage: React.FC = () => {
       <div className="flex flex-col gap-4">
         <div className={styles.header}>
           <h1>Пользователи Twitch</h1>
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="toolbar"
-            aria-label="Панель управления пользователями"
-          >
-            <Input
-              placeholder="Поиск..."
-              prefix={<Search size={16} aria-hidden="true" />}
-              value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
-              style={{ width: 200 }}
-              allowClear
-              data-testid="input-search"
-              aria-label="Поиск пользователей"
-            />
-            <Select
-              value={sortField}
-              onChange={handleSortFieldChange}
-              size="small"
-              style={{ width: 140 }}
-              data-testid="select-sort"
-              aria-label="Поле сортировки"
-              options={[
-                { value: "displayName", label: "По имени" },
-                { value: "userLogin", label: "По логину" },
-                { value: "role", label: "По роли" },
-              ]}
-            />
-            <Button
-              size="small"
-              icon={
-                <ArrowUpDown
-                  size={14}
-                  className={sortDirection === "desc" ? "rotate-180" : ""}
-                  aria-hidden="true"
-                />
-              }
-              onClick={handleSortDirectionToggle}
-              data-testid="button-sort-direction"
-              aria-label="Переключить направление сортировки"
-            />
-            <Checkbox
-              checked={hideFollowers}
-              onChange={event => setHideFollowers(event.target.checked)}
-              data-testid="checkbox-hide-followers"
-            >
-              Без фоловеров
-            </Checkbox>
-            <Button
-              size="small"
-              icon={<RefreshCw size={14} aria-hidden="true" />}
-              onClick={handleRefresh}
-              loading={loading}
-              data-testid="button-refresh"
-              aria-label="Обновить список"
-            />
-            <Link to="/twitch-users/create">
-              <Button
-                type="primary"
-                size="small"
-                icon={<Plus size={14} aria-hidden="true" />}
-                data-testid="button-create"
-              >
-                Создать
-              </Button>
-            </Link>
-          </div>
         </div>
 
-        <DataTable<TwitchUserViewModel>
-          rowKey="twitchId"
-          columns={columns}
-          dataSource={processedUsers}
-          loading={loading}
-          pagination={{ pageSize: 20, showSizeChanger: true }}
-          emptyText={
-            searchQuery || hideFollowers
-              ? "Попробуйте изменить параметры фильтрации"
-              : "Пользователи Twitch пока не загружены"
-          }
-          data-testid="users-table"
-          aria-label="Список пользователей Twitch"
+        <Tabs
+          defaultActiveKey="users"
+          items={[
+            {
+              key: "users",
+              label: "Пользователи",
+              children: (
+                <>
+                  <div
+                    className="flex flex-wrap items-center gap-2"
+                    role="toolbar"
+                    aria-label="Панель управления пользователями"
+                  >
+                    <Input
+                      placeholder="Поиск..."
+                      prefix={<Search size={16} aria-hidden="true" />}
+                      value={searchQuery}
+                      onChange={event => setSearchQuery(event.target.value)}
+                      style={{ width: 200 }}
+                      allowClear
+                      data-testid="input-search"
+                      aria-label="Поиск пользователей"
+                    />
+                    <Select
+                      value={sortField}
+                      onChange={handleSortFieldChange}
+                      size="small"
+                      style={{ width: 140 }}
+                      data-testid="select-sort"
+                      aria-label="Поле сортировки"
+                      options={[
+                        { value: "displayName", label: "По имени" },
+                        { value: "userLogin", label: "По логину" },
+                        { value: "role", label: "По роли" },
+                      ]}
+                    />
+                    <Button
+                      size="small"
+                      icon={
+                        <ArrowUpDown
+                          size={14}
+                          className={
+                            sortDirection === "desc" ? "rotate-180" : ""
+                          }
+                          aria-hidden="true"
+                        />
+                      }
+                      onClick={handleSortDirectionToggle}
+                      data-testid="button-sort-direction"
+                      aria-label="Переключить направление сортировки"
+                    />
+                    <Checkbox
+                      checked={hideFollowers}
+                      onChange={event => setHideFollowers(event.target.checked)}
+                      data-testid="checkbox-hide-followers"
+                    >
+                      Без фоловеров
+                    </Checkbox>
+                    <Button
+                      size="small"
+                      icon={<RefreshCw size={14} aria-hidden="true" />}
+                      onClick={handleRefresh}
+                      loading={loading}
+                      data-testid="button-refresh"
+                      aria-label="Обновить список"
+                    />
+                    <Link to="/twitch-users/create">
+                      <Button
+                        type="primary"
+                        size="small"
+                        icon={<Plus size={14} aria-hidden="true" />}
+                        data-testid="button-create"
+                      >
+                        Создать
+                      </Button>
+                    </Link>
+                  </div>
+
+                  <DataTable<TwitchUserViewModel>
+                    rowKey="twitchId"
+                    columns={columns}
+                    dataSource={processedUsers}
+                    loading={loading}
+                    pagination={{ pageSize: 20, showSizeChanger: true }}
+                    emptyText={
+                      searchQuery || hideFollowers
+                        ? "Попробуйте изменить параметры фильтрации"
+                        : "Пользователи Twitch пока не загружены"
+                    }
+                    data-testid="users-table"
+                    aria-label="Список пользователей Twitch"
+                  />
+                </>
+              ),
+            },
+            {
+              key: "hello-video",
+              label: "Hello video",
+              children: <HelloVideoTab />,
+            },
+          ]}
         />
       </div>
 

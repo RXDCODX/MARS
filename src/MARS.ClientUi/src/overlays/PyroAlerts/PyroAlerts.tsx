@@ -5,11 +5,18 @@ import { MediaAlertPriority, MediaDto } from "@/shared/api";
 import {
   readMediaBranch,
   readMediaListBranch,
+  readStringField,
 } from "@/shared/api/realtime/overlayPayload";
 import { useOverlayEvent } from "@/shared/api/realtime/useOverlayEvent";
 import { useInjectStyles } from "@/shared/hooks";
 import Announce from "@/shared/utils/Announce/Announce";
 
+import {
+  type AckableMedia,
+  claimIncoming,
+  replayAlertResult,
+  reportAlertFailed,
+} from "./ack/alertAck";
 import Alert from "./Alert";
 import HighPriorityAlert from "./HighPriorityAlert";
 import { resolveLocalMediaUrl } from "./resolveMediaUrl";
@@ -27,37 +34,52 @@ export default function PyroAlerts() {
   // (объявленный после подписок) выставляется уже после их регистрации.
   const [overlaySubscribed, setOverlaySubscribed] = useState(false);
 
-  const handleAlert = useCallback((message: MediaDto) => {
-    message.mediaInfo.id = uuidv4();
-    const parsedMessage: MediaDto = {
-      ...message,
-      mediaInfo: {
-        ...message.mediaInfo,
-        fileInfo: {
-          ...message.mediaInfo.fileInfo,
-          filePath: message.mediaInfo.fileInfo.isLocalFile
-            ? resolveLocalMediaUrl(
-                import.meta.env.BASE_URL,
-                message.mediaInfo.fileInfo.filePath
-              )
-            : message.mediaInfo.fileInfo.filePath,
-        },
-      },
-    };
+  const handleAlert = useCallback(
+    (message: MediaDto, correlationId?: string) => {
+      const claim = claimIncoming(correlationId);
 
-    switch (message.mediaInfo.metaInfo.priority) {
-      case MediaAlertPriority.High: {
-        setHighPriorityQueue(previous => [...previous, parsedMessage]); // Добавляем в очередь высокоприоритетных
-        setMessages([]);
-        break;
+      if (claim.kind === "ignore") {
+        return;
       }
-      case MediaAlertPriority.Low:
-      case MediaAlertPriority.Normal: {
-        setMessages(previous => [...previous, parsedMessage]);
-        break;
+
+      if (claim.kind === "replay") {
+        replayAlertResult(correlationId!, claim.stage, claim.error);
+        return;
       }
-    }
-  }, []);
+
+      message.mediaInfo.id = uuidv4();
+      const parsedMessage: AckableMedia = {
+        ...message,
+        correlationId,
+        mediaInfo: {
+          ...message.mediaInfo,
+          fileInfo: {
+            ...message.mediaInfo.fileInfo,
+            filePath: message.mediaInfo.fileInfo.isLocalFile
+              ? resolveLocalMediaUrl(
+                  import.meta.env.BASE_URL,
+                  message.mediaInfo.fileInfo.filePath
+                )
+              : message.mediaInfo.fileInfo.filePath,
+          },
+        },
+      };
+
+      switch (message.mediaInfo.metaInfo.priority) {
+        case MediaAlertPriority.High: {
+          setHighPriorityQueue(previous => [...previous, parsedMessage]); // Добавляем в очередь высокоприоритетных
+          setMessages([]);
+          break;
+        }
+        case MediaAlertPriority.Low:
+        case MediaAlertPriority.Normal: {
+          setMessages(previous => [...previous, parsedMessage]);
+          break;
+        }
+      }
+    },
+    []
+  );
 
   const remove = useCallback((message: MediaDto) => {
     setMessages(previous =>
@@ -101,10 +123,10 @@ export default function PyroAlerts() {
     const lifetimeMs =
       Math.max(2, currentHighPriority.mediaInfo.metaInfo.duration) * 1000 +
       5000;
-    const timer = setTimeout(
-      () => removeHighPrior(currentHighPriority),
-      lifetimeMs
-    );
+    const timer = setTimeout(() => {
+      reportAlertFailed(currentHighPriority, "safety-timeout");
+      removeHighPrior(currentHighPriority);
+    }, lifetimeMs);
 
     return () => clearTimeout(timer);
   }, [currentHighPriority, removeHighPrior]);
@@ -128,7 +150,10 @@ export default function PyroAlerts() {
     const media = readMediaBranch(payload);
 
     if (media !== null) {
-      handleAlert(media as unknown as MediaDto);
+      handleAlert(
+        media as unknown as MediaDto,
+        readStringField(payload, "correlationId")
+      );
     }
   });
 
