@@ -2,9 +2,7 @@ using System.Collections.Concurrent;
 using MARS.Alerts.Models.Overlay.Ack;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Wolverine;
 
 namespace MARS.Alerts.Presentation.Overlay.Ack;
 
@@ -19,9 +17,9 @@ namespace MARS.Alerts.Presentation.Overlay.Ack;
 /// дедлайну.
 /// </para>
 /// <para>
-/// <see cref="IMessageBus"/> у Wolverine зарегистрирован как scoped, поэтому
-/// публикация итога идёт через собственный scope, а не через захваченную
-/// scoped-зависимость синглтона.
+/// Публикация итога идёт через <see cref="IAckOutcomePublisher"/>: слой
+/// Presentation не ссылается на транспорт, а реализация публикатора живёт в
+/// Application.
 /// </para>
 /// </remarks>
 public sealed class AckTracker : IAckTracker
@@ -33,19 +31,19 @@ public sealed class AckTracker : IAckTracker
         StringComparer.Ordinal
     );
 
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IAckOutcomePublisher _publisher;
     private readonly IBusinessActivityLogger _activity;
     private readonly TimeProvider _time;
     private readonly ILogger<AckTracker> _logger;
 
     public AckTracker(
-        IServiceScopeFactory scopeFactory,
+        IAckOutcomePublisher publisher,
         IBusinessActivityLogger activity,
         TimeProvider time,
         ILogger<AckTracker> logger
     )
     {
-        _scopeFactory = scopeFactory;
+        _publisher = publisher;
         _activity = activity;
         _time = time;
         _logger = logger;
@@ -374,9 +372,7 @@ public sealed class AckTracker : IAckTracker
 
         try
         {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-            await bus.PublishAsync(outcome).ConfigureAwait(false);
+            await _publisher.PublishAsync(outcome).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
