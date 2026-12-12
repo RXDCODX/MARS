@@ -276,41 +276,86 @@ public class ReleaseWorkflowDispatchTests
     }
 
     /// <summary>
-    /// Мутационный гейт проверяет коммит тега, а не голову события.
+    /// Публикация образов ждёт зелёные проверки коммита тега.
     /// </summary>
     /// <remarks>
-    /// Гейт стоит перед <c>publish</c>, который собирает образы из checkout по
-    /// <c>ref</c> тега. Без своего <c>ref</c> он проверял голову <c>main</c> и
-    /// пропускал мутации в другом коммите.
+    /// Мутационный гейт из релиза убран: он проверял одну свою сборку и ничего
+    /// не говорил о сборке, тестах, покрытии и фронтенде того же коммита, а
+    /// стоил часов раннера. Вместо него <c>commit-checks</c> требует, чтобы у
+    /// коммита тега не было незавершённых и проваленных проверок и чтобы сам
+    /// <c>ci.yml</c> прошёл на push в main.
     /// </remarks>
     [Fact]
-    public void MutationГейтПроверяетКоммитТега()
+    public void PublishЖдётПроверкиКоммита()
     {
-        var mutation = JobBlock("mutation-testing-release");
+        var publish = JobBlock("publish");
 
-        Assert.Contains("guard", Needs(mutation));
-        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", mutation, StringComparison.Ordinal);
+        Assert.Contains("guard", Needs(publish));
+        Assert.Contains("commit-checks", Needs(publish));
     }
 
     /// <summary>
-    /// Матрица мутаций считается с коммита тега, а не с головы события.
+    /// Мутационного прогона в релизном workflow больше нет.
     /// </summary>
     /// <remarks>
-    /// <c>mutation-testing-release</c> исполняет
-    /// <c>run-mutation-tests.py</c> из checkout по тегу, а матрицу формировала
-    /// джоба с checkout по голове события (<c>main</c> при ручном запуске).
-    /// Сервис или таргет, появившийся в <c>main</c> после тега, валил гейт на
-    /// <c>Unknown mutation target(s)</c>; обратный случай молча сужал гейт.
+    /// Stryker запускался дважды: в <c>ci.yml</c> на каждый push и ещё раз в
+    /// релизе по тегу. Релизный прогон повторял уже пройденные проверки того же
+    /// коммита и держал публикацию часами. Мутации остаются в <c>ci.yml</c> и
+    /// учитываются в гейте как обычная проверка коммита.
     /// </remarks>
     [Fact]
-    public void MutationМатрицаСчитаетсяСКоммитаТега()
+    public void РелизНеГоняетМутационноеТестирование()
     {
-        var matrix = JobBlock("mutation-matrix");
+        var workflow = ReadWorkflow();
 
-        // Без guard в needs выражение needs.guard.outputs.tag было бы пустым,
-        // и checkout молча вернулся бы к голове события.
-        Assert.Contains("guard", Needs(matrix));
-        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", matrix, StringComparison.Ordinal);
+        Assert.DoesNotContain("mutation-matrix", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("mutation-testing-release", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("run-mutation-tests", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("stryker", workflow, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Гейт читает проверки коммита тега, а не головы события.
+    /// </summary>
+    /// <remarks>
+    /// Проверки запрашиваются у GitHub по SHA коммита тега: при ручном
+    /// перевыпуске <c>GITHUB_SHA</c> — голова <c>main</c>, и по ней гейт
+    /// пропустил бы красный коммит тега. <c>checks: read</c> и
+    /// <c>actions: read</c> нужны, потому что <c>permissions</c> джобы заменяют
+    /// права workflow целиком.
+    /// </remarks>
+    [Fact]
+    public void ПроверкаКоммитаЧитаетПроверкиТега()
+    {
+        var commit = JobBlock("commit-checks");
+
+        Assert.Contains("guard", Needs(commit));
+        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", commit, StringComparison.Ordinal);
+        Assert.Contains("checks: read", commit, StringComparison.Ordinal);
+        Assert.Contains("actions: read", commit, StringComparison.Ordinal);
+        Assert.Contains("commits/$sha/check-runs?filter=latest", commit, StringComparison.Ordinal);
+        Assert.Contains(".github/workflows/ci.yml", commit, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Гейт не считает собственный прогон и падает на незавершённых и красных.
+    /// </summary>
+    /// <remarks>
+    /// <c>guard</c> и <c>commit-checks</c> относятся к тому же коммиту тега.
+    /// Без исключения своих джоб гейт видел бы их незавершёнными (или
+    /// упавшими) и не пропускал ни один релиз. <c>neutral</c> и
+    /// <c>skipped</c> остаются успехом: пропущенная по условию джоба — не
+    /// проваленная проверка.
+    /// </remarks>
+    [Fact]
+    public void ПроверкаКоммитаИсключаетСобственныйПрогон()
+    {
+        var commit = JobBlock("commit-checks");
+
+        Assert.Contains("/runs/${RUN_ID}/", commit, StringComparison.Ordinal);
+        Assert.Contains("if [[ \"$status\" != \"completed\" ]]", commit, StringComparison.Ordinal);
+        Assert.Contains("success | neutral | skipped", commit, StringComparison.Ordinal);
+        Assert.Contains("exit \"$status\"", commit, StringComparison.Ordinal);
     }
 
     /// <summary>
