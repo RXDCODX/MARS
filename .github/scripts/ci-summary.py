@@ -279,18 +279,20 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
     ]
     for name, result in jobs.items():
         lines.append(f"| {name} | **{md(result)}** |")
-    coverage_thresholds = md(args.frontend_coverage_thresholds) or "unknown"
+    # Исход шага, а не вердикт по порогам: шаг падает и на сломанном тесте, и на OOM,
+    # поэтому подпись "thresholds" приписывала бы порогам чужие падения.
+    coverage_step = md(args.frontend_coverage_thresholds) or "unknown"
     for name, result in informational_jobs.items():
         lines.append(
-            f"| {name} | **{md(result)}** (report-only; thresholds: "
-            f"**{coverage_thresholds}**) |"
+            f"| {name} | **{md(result)}** (report-only; coverage step: "
+            f"**{coverage_step}**) |"
         )
 
     lines.extend([
         "",
         "Frontend coverage is measured separately and is **report-only**: its "
-        "60/60/95/95 thresholds are a target and the current baseline is ~26%, so neither "
-        "the job result nor the threshold outcome changes the overall result.",
+        "60/60/95/95 thresholds are a target far above today's measured baseline, so neither "
+        "the job result nor the coverage step outcome changes the overall result.",
     ])
 
     lines.extend(["", "## Regular test results", ""])

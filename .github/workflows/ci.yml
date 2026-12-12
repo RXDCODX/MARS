@@ -728,7 +728,7 @@ jobs:
               echo
               echo "Отчёт \`$summary\` не найден: прогон покрытия не дошёл до записи файла."
               echo
-              echo "Пороги: **${{ steps.coverage-run.outcome || 'unknown' }}** — report-only, задача не блокирует merge."
+              echo "Исход шага покрытия: **${{ steps.coverage-run.outcome || 'unknown' }}** — report-only, задача не блокирует merge."
               echo
               echo 'Гейт не блокирующий: пороги 60/60/95/95 — цель, текущий baseline ≈26%.'
             } >> "$GITHUB_STEP_SUMMARY"
@@ -744,12 +744,12 @@ jobs:
           # расхождение должно быть видно прямо в сводке, а не только в конфиге.
           targets = {"lines": 60, "statements": 95, "functions": 95, "branches": 60}
           total = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["total"]
-          thresholds = sys.argv[2] or "unknown"
+          coverage_step = sys.argv[2] or "unknown"
 
           lines = [
               "## Покрытие фронтенд-тестов (MARS.ClientUI)",
               "",
-              f"Пороги: **{thresholds}** — report-only, задача не блокирует merge.",
+              f"Исход шага покрытия: **{coverage_step}** — report-only, задача не блокирует merge.",
               "",
               "| Метрика | Покрыто | Покрыто / всего | Цель | Разрыв |",
               "|---|---:|---:|---:|---:|",
