@@ -1132,6 +1132,94 @@ public partial class ScriptsParityTests
         );
     }
 
+    /// <summary>
+    /// Покрытие фронтенда запускается с обеих платформ одной и той же командой.
+    /// </summary>
+    /// <remarks>
+    /// <c>--testTimeout=60000</c> обязателен: инструментация покрытия выводит
+    /// часть существующих тестов за общий таймаут 15 с из <c>vitest.config.ts</c>,
+    /// и прогон без него падает на таймауте — то есть выглядит как сломанный
+    /// фронтенд, а не как отложенный порог. <c>SKIP_STORYBOOK_VITEST</c> оставляет
+    /// прогон модульным: без него vitest поднимает сюжеты Storybook и качает
+    /// Chromium. Каталог отчёта берётся из <c>vitest.config.ts</c>, а не зашит в
+    /// тест: разойдясь с конфигом, скрипт сообщал бы путь к несуществующему
+    /// отчёту.
+    /// </remarks>
+    [Fact]
+    public void Покрытие_фронтенда_запускается_одинаково_на_обеих_платформах()
+    {
+        var config = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(
+                "src",
+                "MARS.ClientUi",
+                "vitest.config.ts"
+            )
+        );
+        var reportsDirectory = VitestReportsDirectory().Match(config);
+
+        Assert.True(
+            reportsDirectory.Success,
+            "vitest.config.ts не задаёт reportsDirectory: скрипты не могут знать, где лежит отчёт."
+        );
+
+        var directory = reportsDirectory.Groups["value"].Value;
+
+        foreach (var platform in Platforms)
+        {
+            var text = Read(platform, "coverage");
+            var file = FileNameOf(platform, "coverage");
+            var frontendFlag = platform == "windows" ? "[switch]$Frontend" : "--frontend)";
+            var allFlag = platform == "windows" ? "[switch]$All" : "--all)";
+            var skipStorybook =
+                platform == "windows"
+                    ? "$env:SKIP_STORYBOOK_VITEST = \"1\""
+                    : "SKIP_STORYBOOK_VITEST=1";
+
+            Assert.True(
+                text.Contains(frontendFlag, StringComparison.Ordinal),
+                $"{file} не принимает флаг покрытия фронтенда ({frontendFlag}):"
+                    + " на этой платформе замер остаётся доступным только для .NET."
+            );
+
+            Assert.True(
+                text.Contains(allFlag, StringComparison.Ordinal),
+                $"{file} не принимает флаг «.NET и фронтенд» ({allFlag}):"
+                    + " «вместе» остаётся ручным запуском двух команд."
+            );
+
+            Assert.True(
+                text.Contains(skipStorybook, StringComparison.Ordinal),
+                $"{file} не выставляет {skipStorybook}: vitest поднимет Storybook и будет"
+                    + " качать Chromium вместо модульных тестов."
+            );
+
+            // Команда целиком, а не набор флагов где-нибудь в файле: без `run`
+            // vitest остаётся в режиме наблюдения и скрипт не завершается, а без
+            // `--testTimeout=60000` падает на таймауте инструментированных тестов.
+            var command =
+                platform == "windows"
+                    ? "\"vitest\", \"run\", \"--coverage\", \"--testTimeout=60000\""
+                    : "npx vitest run --coverage --testTimeout=60000";
+
+            Assert.True(
+                text.Contains(command, StringComparison.Ordinal),
+                $"{file} не запускает `{command}`: одноразовый прогон с покрытием и"
+                    + " поднятым таймаутом — единственная форма, которая завершается."
+            );
+
+            Assert.True(
+                text.Contains($"{directory}/index.html", StringComparison.Ordinal)
+                    && text.Contains(
+                        $"{directory}/coverage-summary.json",
+                        StringComparison.Ordinal
+                    ),
+                $"{file} не сообщает пути отчётов в {directory}/: каталог обязан совпадать"
+                    + " с reportsDirectory в vitest.config.ts, иначе человек ищет отчёт"
+                    + " там, где его нет."
+            );
+        }
+    }
+
     [Fact]
     public void Скрипт_релиза_берёт_список_образов_из_workflow()
     {
@@ -2278,6 +2366,10 @@ public partial class ScriptsParityTests
     /// <summary>Значения фильтров coverlet в каноническом скрипте покрытия.</summary>
     [GeneratedRegex(@"coverlet(?:Include|Exclude|ExcludeByFile)\s*=\s*'(?<value>[^']+)'")]
     private static partial Regex CoverletFilter();
+
+    /// <summary>Каталог отчётов покрытия в <c>vitest.config.ts</c>.</summary>
+    [GeneratedRegex(@"reportsDirectory:\s*""(?<value>[^""]+)""")]
+    private static partial Regex VitestReportsDirectory();
 
     /// <summary>Вызов помощника диалога в PowerShell-скрипте.</summary>
     [GeneratedRegex(@"Read-Mars(?:Choice|Text|Confirm)")]

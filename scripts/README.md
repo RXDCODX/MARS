@@ -33,7 +33,7 @@ scripts/
 | `generate-contracts` | офлайн-снимки контрактов MARS.Alerts (OpenAPI REST + SignalR hubs) для MARS.ClientUi | менялся Alerts API/хабы |
 | `check-contracts` | проверка актуальности снимков контрактов Alerts в MARS.ClientUi (офлайн) | гейт, вызывается из verify |
 | `e2e` | стенд целиком (e2e-compose с публикацией RabbitMQ) и навигационные тесты клиента на Playwright | проверка, что стенд живой |
-| `coverage` | локальный замер покрытия тем же путём, что CI | ответ на вопрос «покрыли ли мы сервис X» |
+| `coverage` | локальный замер покрытия тем же путём, что CI; фронтенд (`-Frontend`/`--frontend`, `-All`/`--all`) считается отдельно | ответ на вопрос «покрыли ли мы сервис X» |
 | `release` | образы релиза: список, сборка, публикация, тег версии | подготовка релиза |
 | `stack` | стенд на docker compose: up/down/logs/restart; `up` собирает образы по умолчанию (`--no-build`/`-NoBuild` — отказ) и сверяет ключи файла окружения с шаблоном; в dev client-ui собирается как статический nginx-образ и пересобирается автоматически | повседневная работа со стендом |
 | `deploy` | поднимает стенд из опубликованных образов GHCR; тег обязателен (`--tag`/`-Tag` или `MARS_IMAGE_TAG`), сборки нет | развёртывание релиза |
@@ -193,6 +193,27 @@ git clone --branch master https://github.com/RXDCODX/random-memes.git .\data\loc
 В контейнерном стенде тот же корень подключается через обязательный
 `MEDIA_STORAGE_HOST_PATH`. Кода в Alerts/OBS для этого не нужно.
 
+## Покрытие фронтенда
+
+`coverage -Frontend` / `coverage --frontend` меряет покрытие модульных тестов
+`src/MARS.ClientUi`: сначала `npx tsc -b --noEmit`, затем
+`SKIP_STORYBOOK_VITEST=1 npx vitest run --coverage --testTimeout=60000`.
+`-All`/`--all` делает то же после .NET-замера; красный .NET-гейт останавливает
+прогон, не доходя до фронтенда, а `--frontend` вообще не запускает .NET.
+
+Фронтенд считается отдельно от .NET: другой инструмент (vitest + v8) и другой
+набор кода, поэтому в слияние ReportGenerator он не попадает.
+
+Отчёты лежат в `src/MARS.ClientUi/coverage/index.html` (читаемый) и
+`src/MARS.ClientUi/coverage/coverage-summary.json` (машинный). Каталог задан
+`reportsDirectory` в `vitest.config.ts`, а не текстом скрипта.
+
+Пороги в `vitest.config.ts` — цель, а не текущее состояние: они выше того
+покрытия, которое есть сейчас. Поэтому `coverage -Frontend` завершается кодом 1
+и печатает, что разрыв ожидаем и где смотреть отчёт. Скрипт не смягчает гейт и
+не выдаёт красное за зелёное: тихое послабление скрыло бы, что цель ещё не
+достигнута.
+
 ## Windows
 
 ```powershell
@@ -231,6 +252,12 @@ git clone --branch master https://github.com/RXDCODX/random-memes.git .\data\loc
 
 # покрытие по одному сервису, без проверки порога
 .\scripts\windows\coverage.ps1 -Project MARS.OBS.Tests -NoGate
+
+# покрытие фронтенд-тестов клиента (порог пока красный намеренно, см. раздел «Покрытие фронтенда»)
+.\scripts\windows\coverage.ps1 -Frontend
+
+# .NET-покрытие и следом покрытие фронтенда
+.\scripts\windows\coverage.ps1 -All
 
 # хвосты после переименования
 .\scripts\windows\sweep.ps1 -Term SEQ_ADMIN_PASSWORD
@@ -289,6 +316,12 @@ git clone --branch master https://github.com/RXDCODX/random-memes.git .\data\loc
 # покрытие по одному сервису, без проверки порога
 ./scripts/unix/coverage.sh --project MARS.OBS.Tests --no-gate
 
+# покрытие фронтенд-тестов клиента (порог пока красный намеренно, см. раздел «Покрытие фронтенда»)
+./scripts/unix/coverage.sh --frontend
+
+# .NET-покрытие и следом покрытие фронтенда
+./scripts/unix/coverage.sh --all
+
 # хвосты после переименования
 ./scripts/unix/sweep.sh --term SEQ_ADMIN_PASSWORD
 
@@ -321,7 +354,9 @@ git clone --branch master https://github.com/RXDCODX/random-memes.git .\data\loc
   пути разошлась бы с CI при первом изменении фильтра, и разошлась бы молча —
   обе напечатали бы правдоподобный процент. На unix канонического скрипта нет,
   поэтому `scripts/unix/coverage.sh` повторяет его шаги, а тест сверяет
-  значения фильтров с `.github/scripts/coverage-local.ps1`.
+  значения фильтров с `.github/scripts/coverage-local.ps1`. Покрытие фронтенда
+  (`-Frontend`/`--frontend`) идёт мимо этого пути: у него свой инструмент и свой
+  отчёт, см. раздел выше.
 - **Профиль локального запуска — один генератор на обе платформы.** `local.ps1`
   и `local.sh` ничего не генерируют сами: обе обёртки находят корень репозитория
   и зовут `scripts/local_launch.py` (`local.sh` — через `python_cmd`, `local.ps1` —
@@ -362,7 +397,10 @@ git clone --branch master https://github.com/RXDCODX/random-memes.git .\data\loc
 `tests/MARS.Gateway.Tests/ScriptsParityTests.cs` закрывает то, что иначе
 разъезжается молча: одинаковый набор действий на обеих платформах, поиск корня
 репозитория от каталога скрипта, отсутствие путей конкретной машины, синтаксис
-MTP-фильтров, совпадение фильтров покрытия с каноническими, чтение списка
+MTP-фильтров, совпадение фильтров покрытия с каноническими, запуск покрытия
+фронтенда одной командой на обеих платформах (флаг, `vitest run --coverage`,
+`--testTimeout=60000`, `SKIP_STORYBOOK_VITEST`, каталог отчёта из
+`vitest.config.ts`), чтение списка
 образов из `release-microservices.yml`, отсутствие merge/push без явного
 указания. Там же — запуск сервиса на хосте (`local -Run`) и сверка ключей файла
 окружения на обеих платформах, списки служб автостарта инфраструктуры и
