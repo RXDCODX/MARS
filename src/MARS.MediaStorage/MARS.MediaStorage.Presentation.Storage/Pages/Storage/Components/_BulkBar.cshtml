@@ -1,0 +1,41 @@
+@model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
+@*
+    Одна форма на все массовые действия. Чекбоксы строк и поля диалога
+    перемещения связаны с ней атрибутом form="bulk-form": вложенных форм в
+    таблице нет, и всё работает без JavaScript.
+*@
+<form id="bulk-form" class="bulkbar" method="post" data-bulk-form>
+    @await Html.PartialAsync("Components/_FormState", Model)
+
+    <p class="bulkbar__count" data-bulk-count aria-live="polite">Ничего не выбрано</p>
+
+    <div class="bulkbar__actions">
+        @if (Model.ShowTrash)
+        {
+            <button class="btn btn--primary" type="submit" asp-page-handler="Restore">
+                <svg class="icon" aria-hidden="true"><use href="#i-restore"></use></svg>
+                <span>Восстановить</span>
+            </button>
+        }
+        else
+        {
+            <button class="btn" type="button" data-open-dialog="bulk-move-dialog">
+                <svg class="icon" aria-hidden="true"><use href="#i-move"></use></svg>
+                <span>Переместить</span>
+            </button>
+            <button class="btn" type="submit" asp-page-handler="SyncGit">
+                <svg class="icon" aria-hidden="true"><use href="#i-git"></use></svg>
+                <span>В Git</span>
+            </button>
+            <button class="btn btn--danger" type="submit" asp-page-handler="Delete">
+                <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                <span>В корзину</span>
+            </button>
+        }
+    </div>
+
+    <label class="check bulkbar__dryrun">
+        <input type="checkbox" name="DryRun" value="true" />
+        <span>Только проверка</span>
+    </label>
+</form>

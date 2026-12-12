@@ -28,10 +28,10 @@ else if (Model.PreviewKind == "text")
     <pre class="preview-text">@Model.PreviewText</pre>
     @if (Model.PreviewTextTruncated)
     {
-        <p class="muted">Показано начало файла (до 512 КиБ).</p>
+        <p class="preview-note">Показано начало файла (до 512 КиБ).</p>
     }
 }
 else
 {
-    <div class="empty-state">@(Model.PreviewMessage ?? "Предпросмотр недоступен.")</div>
+    <p class="preview-note">@(Model.PreviewMessage ?? "Предпросмотр недоступен.")</p>
 }

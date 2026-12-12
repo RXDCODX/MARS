@@ -3,10 +3,24 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0e14" />
+    <meta name="robots" content="noindex" />
     <title>@ViewData["Title"]</title>
-    <link rel="stylesheet" href="/_content/MARS.MediaStorage.Presentation.Storage/storage-ui.css" />
-    <script src="/_content/MARS.MediaStorage.Presentation.Storage/storage-ui.js" defer></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151b24'/%3E%3Ctext x='16' y='23' font-family='system-ui' font-size='18' font-weight='700' fill='%235b9dff' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/storage-ui/assets/storage-ui.css" />
+    <script src="/storage-ui/assets/storage-ui.js" defer></script>
+    <script>
+        // Свёрнутая панель предпросмотра применяется до первой отрисовки,
+        // иначе макет успевает мигнуть на ширине с панелью.
+        try {
+            if (localStorage.getItem("mars-media-storage-preview") === "collapsed") {
+                document.documentElement.dataset.preview = "collapsed";
+            }
+        } catch (error) {
+            /* Хранилище браузера может быть недоступно — это не ошибка страницы. */
+        }
+    </script>
 </head>
 <body>
     @RenderBody()

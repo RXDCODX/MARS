@@ -1,40 +1,37 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
 
-<div class="location-bar">
-    <nav class="breadcrumbs" aria-label="Текущий каталог">
+<div class="crumbs">
+    <nav class="crumbs__nav" aria-label="Текущий каталог">
         @if (Model.ShowTrash)
         {
-            <span class="current-location">Корзина</span>
+            <span class="crumb crumb--current">
+                <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                <span>Корзина</span>
+            </span>
         }
-        else if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+        else if (Model.IsSearchView)
         {
-            <a href="@Model.BrowseUrl">wwwroot</a>
-            <span class="breadcrumb-separator" aria-hidden="true">/</span>
-            <span class="current-location">Поиск: @Model.SearchQuery</span>
+            <a class="crumb" href="@Model.BrowseUrl">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+                <span>wwwroot</span>
+            </a>
+            <svg class="icon crumb__sep" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            <span class="crumb crumb--current">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <span>Поиск: @(string.IsNullOrWhiteSpace(Model.SearchQuery) ? "без запроса" : Model.SearchQuery)</span>
+            </span>
         }
         else
         {
-            <a href="@Model.DirectoryUrl(string.Empty)">wwwroot</a>
+            <a class="crumb" href="@Model.DirectoryUrl(string.Empty)">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+                <span>wwwroot</span>
+            </a>
             @foreach (var breadcrumb in Model.Breadcrumbs)
             {
-                <span class="breadcrumb-separator" aria-hidden="true">/</span>
-                <a href="@Model.DirectoryUrl(breadcrumb.RelativePath)">@breadcrumb.Name</a>
+                <svg class="icon crumb__sep" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                <a class="crumb" href="@Model.DirectoryUrl(breadcrumb.RelativePath)">@breadcrumb.Name</a>
             }
         }
     </nav>
-
-    <span class="location-stats">
-        @if (Model.BrowseResult is not null)
-        {
-            <span>@Model.BrowseResult.Directories.Count папок · @Model.BrowseResult.Files.Count файлов</span>
-        }
-        else if (Model.SearchResult is not null)
-        {
-            <span>@Model.SearchResult.Total элементов · страница @Model.SearchResult.Page/@Model.SearchPageCount</span>
-        }
-        else if (Model.ShowTrash)
-        {
-            <span>@Model.TrashEntries.Count элементов</span>
-        }
-    </span>
 </div>

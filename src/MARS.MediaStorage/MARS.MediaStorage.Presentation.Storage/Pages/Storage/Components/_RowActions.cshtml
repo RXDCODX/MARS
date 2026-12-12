@@ -1,0 +1,64 @@
+@model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel.FileRowContext
+@{
+    var pageModel = Model.Page;
+}
+
+<div class="row-actions">
+    <a class="icon-btn"
+       href="@pageModel.FileDownloadUrl(Model.Path)"
+       title="Скачать"
+       aria-label="Скачать @Model.Name">
+        <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+    </a>
+
+    <button class="icon-btn"
+            type="button"
+            data-open-dialog="replace-dialog"
+            data-file-path="@Model.Path"
+            data-file-name="@Model.Name"
+            title="Заменить файл"
+            aria-label="Заменить @Model.Name">
+        <svg class="icon" aria-hidden="true"><use href="#i-replace"></use></svg>
+    </button>
+
+    @if (Model.EntryId is Guid entryId)
+    {
+        <button class="icon-btn"
+                type="button"
+                data-open-dialog="move-dialog"
+                data-entry-id="@entryId"
+                data-file-name="@Model.Name"
+                title="Переместить"
+                aria-label="Переместить @Model.Name">
+            <svg class="icon" aria-hidden="true"><use href="#i-move"></use></svg>
+        </button>
+
+        <button class="icon-btn"
+                type="button"
+                popovertarget="row-menu-@Model.Index"
+                title="Ещё действия"
+                aria-label="Ещё действия: @Model.Name">
+            <svg class="icon" aria-hidden="true"><use href="#i-more"></use></svg>
+        </button>
+
+        @* popover живёт в top layer, поэтому меню не обрезается прокруткой таблицы. *@
+        <div class="menu" popover="auto" id="row-menu-@Model.Index" data-row-menu>
+            <form method="post" asp-page-handler="SyncGit" class="menu__form">
+                @await Html.PartialAsync("Components/_FormState", pageModel)
+                <input type="hidden" name="SelectedIds" value="@entryId" />
+                <button class="menu__item" type="submit">
+                    <svg class="icon" aria-hidden="true"><use href="#i-git"></use></svg>
+                    <span>Синхронизировать в Git</span>
+                </button>
+            </form>
+            <form method="post" asp-page-handler="DeletePath" class="menu__form">
+                @await Html.PartialAsync("Components/_FormState", pageModel)
+                <input type="hidden" name="DeletePath" value="@Model.Path" />
+                <button class="menu__item menu__item--danger" type="submit">
+                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                    <span>В корзину</span>
+                </button>
+            </form>
+        </div>
+    }
+</div>

@@ -6,6 +6,7 @@ using MARS.MediaStorage.Application.Storage;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Infrastructure.Git;
 using MARS.MediaStorage.Models;
+using MARS.MediaStorage.Presentation.Storage;
 using MARS.MediaStorage.Presentation.Storage.Pages.Storage;
 using MARS.MediaStorage.Presentation.Storage.Services;
 using Microsoft.AspNetCore.Builder;
@@ -139,6 +140,7 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
 
         _app = builder.Build();
         _app.UseRouting();
+        _app.MapStorageUiAssets();
         _app.MapRazorPages();
 
         await _app.StartAsync(cancellationToken);
@@ -241,6 +243,22 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         Assert.Contains("Корзина", trashHtml, StringComparison.Ordinal);
         Assert.Contains("deleted.txt", trashHtml, StringComparison.Ordinal);
         Assert.Contains("Восстановить", trashHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetRequest_EmptySearchQuery_ShowsSearchPromptInsteadOfDirectory()
+    {
+        // Вкладка «Поиск» открывается с пустым q. Привязка модели по умолчанию
+        // превращает пустую строку в null, и раздел поиска подменялся проводником.
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await _client.GetAsync("/storage-ui/index.html?q=", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var html = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("Введите запрос", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-preview-url", html, StringComparison.Ordinal);
+        Assert.Contains("tab is-active", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -406,11 +424,22 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
     [Fact]
     public void FileDisplayHelpers_ClassifyMediaAndFormatNames()
     {
-        Assert.Equal("🖼️", IndexModel.GetTreeFileIcon("cover.png"));
-        Assert.Equal("🎬", IndexModel.GetTreeFileIcon("clip.mp4"));
-        Assert.Equal("🎵", IndexModel.GetTreeFileIcon("sound.mp3"));
-        Assert.Equal("📕", IndexModel.GetTreeFileIcon("document.pdf"));
-        Assert.Equal("📄", IndexModel.GetTreeFileIcon("unknown.bin"));
+        Assert.Equal("i-image", IndexModel.GetFileIcon("cover.png"));
+        Assert.Equal("i-video", IndexModel.GetFileIcon("clip.mp4"));
+        Assert.Equal("i-audio", IndexModel.GetFileIcon("sound.mp3"));
+        Assert.Equal("i-pdf", IndexModel.GetFileIcon("document.pdf"));
+        Assert.Equal("i-text", IndexModel.GetFileIcon("notes.txt"));
+        Assert.Equal("i-code", IndexModel.GetFileIcon("manifest.json"));
+        Assert.Equal("i-file", IndexModel.GetFileIcon("unknown.bin"));
+
+        Assert.Equal("image", IndexModel.GetFileTone("cover.PNG"));
+        Assert.Equal("image", IndexModel.GetFileTone("cover.jpg"));
+        Assert.Equal("video", IndexModel.GetFileTone("clip.mp4"));
+        Assert.Equal("file", IndexModel.GetFileTone("README"));
+
+        Assert.Equal("PNG", IndexModel.GetFileExtensionLabel("cover.png"));
+        Assert.Equal("", IndexModel.GetFileExtensionLabel("README"));
+        Assert.Equal("", IndexModel.GetFileExtensionLabel(".gitignore"));
 
         Assert.Equal("cover", IndexModel.GetFileDisplayName("cover.png"));
         Assert.Equal(".gitignore", IndexModel.GetFileDisplayName(".gitignore"));
@@ -418,6 +447,76 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         Assert.Equal("0 Б", IndexModel.FormatBytes(0));
         Assert.Equal("1 КБ", IndexModel.FormatBytes(1024));
         Assert.Equal("—", IndexModel.FormatDate(null));
+
+        Assert.Equal("файл", IndexModel.Plural(1, "файл", "файла", "файлов"));
+        Assert.Equal("файла", IndexModel.Plural(3, "файл", "файла", "файлов"));
+        Assert.Equal("файлов", IndexModel.Plural(11, "файл", "файла", "файлов"));
+        Assert.Equal("файлов", IndexModel.Plural(0, "файл", "файла", "файлов"));
+    }
+
+    [Fact]
+    public async Task StorageUiAssets_ServeStylesAndScriptFromEmbeddedResources()
+    {
+        // Регрессия: в контейнере /app/wwwroot перекрыт bind-mount'ом медиа,
+        // и static web assets RCL до браузера не доходили — страница открывалась
+        // без оформления. Файлы должны отдаваться из сборки.
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var cssResponse = await _client.GetAsync(
+            "/storage-ui/assets/storage-ui.css",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, cssResponse.StatusCode);
+        Assert.Equal("text/css", cssResponse.Content.Headers.ContentType?.MediaType);
+        var css = await cssResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains(".workspace", css, StringComparison.Ordinal);
+        Assert.Contains("--accent", css, StringComparison.Ordinal);
+
+        using var jsResponse = await _client.GetAsync(
+            "/storage-ui/assets/storage-ui.js",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, jsResponse.StatusCode);
+        Assert.Equal("text/javascript", jsResponse.Content.Headers.ContentType?.MediaType);
+        var js = await jsResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("data-bulk-form", js, StringComparison.Ordinal);
+
+        using var missingResponse = await _client.GetAsync(
+            "/storage-ui/assets/missing.css",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.NotFound, missingResponse.StatusCode);
+
+        var etag = cssResponse.Headers.ETag;
+        Assert.NotNull(etag);
+        using var conditional = new HttpRequestMessage(
+            HttpMethod.Get,
+            "/storage-ui/assets/storage-ui.css"
+        );
+        conditional.Headers.IfNoneMatch.Add(etag!);
+        using var notModified = await _client.SendAsync(conditional, cancellationToken);
+        Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("success", "success", "i-check")]
+    [InlineData("warning", "warning", "i-alert")]
+    [InlineData("danger", "danger", "i-alert")]
+    [InlineData("error", "danger", "i-alert")]
+    [InlineData("", "info", "i-info")]
+    [InlineData(null, "info", "i-info")]
+    public void DescribeStatusTone_MapsOperationResultToBannerToneAndIcon(
+        string? statusTone,
+        string expectedTone,
+        string expectedIcon
+    )
+    {
+        // Баннер результата рендерится только после POST с TempData, поэтому
+        // сопоставление тона и иконки проверяется напрямую.
+        var described = IndexModel.DescribeStatusTone(statusTone);
+
+        Assert.Equal(expectedTone, described.Tone);
+        Assert.Equal(expectedIcon, described.Icon);
     }
 
     private void ConfigureStorage()

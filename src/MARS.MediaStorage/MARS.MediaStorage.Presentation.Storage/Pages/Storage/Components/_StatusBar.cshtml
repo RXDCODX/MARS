@@ -1,0 +1,43 @@
+@model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
+
+<footer class="statusbar">
+    <div class="statusbar__group">
+        @if (Model.BrowseResult is not null)
+        {
+            <span>@Model.BrowseResult.Directories.Count @IndexModel.Plural(Model.BrowseResult.Directories.Count, "папка", "папки", "папок")</span>
+            <span class="statusbar__dot" aria-hidden="true">·</span>
+            <span>@Model.BrowseResult.Files.Count @IndexModel.Plural(Model.BrowseResult.Files.Count, "файл", "файла", "файлов")</span>
+        }
+        else if (Model.SearchResult is not null)
+        {
+            <span>@Model.SearchResult.Total @IndexModel.Plural(Model.SearchResult.Total, "элемент", "элемента", "элементов")</span>
+            <span class="statusbar__dot" aria-hidden="true">·</span>
+            <span>страница @Model.SearchResult.Page из @Model.SearchPageCount</span>
+        }
+        else if (Model.ShowTrash)
+        {
+            <span>@Model.TrashEntries.Count @IndexModel.Plural(Model.TrashEntries.Count, "элемент", "элемента", "элементов") в корзине</span>
+        }
+        else if (Model.IsSearchView)
+        {
+            <span>Поиск не запущен</span>
+        }
+    </div>
+
+    <div class="statusbar__group statusbar__git"
+         data-git-status
+         data-git-status-url="/api/MediaStorage/git/status"
+         data-git-status-pending="@(Model.IsGitStatusPending ? "true" : "false")">
+        <svg class="icon" aria-hidden="true"><use href="#i-git"></use></svg>
+        <span data-git-status-text>
+            @if (Model.GitStatus is { IsRepositoryReady: true } gitStatus)
+            {
+                <text>Git: @gitStatus.CurrentBranch · ожидают синхронизации: @gitStatus.PendingPaths.Count</text>
+            }
+            else
+            {
+                <text>Git: @(Model.GitStatus?.Error ?? "репозиторий не готов")</text>
+            }
+        </span>
+    </div>
+</footer>

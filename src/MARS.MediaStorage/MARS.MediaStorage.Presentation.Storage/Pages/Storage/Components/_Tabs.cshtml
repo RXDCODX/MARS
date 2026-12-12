@@ -1,0 +1,40 @@
+@model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
+@{
+    var browsing = !Model.ShowTrash && !Model.IsSearchView;
+    var searching = Model.IsSearchView;
+}
+
+<nav class="tabs" aria-label="Разделы хранилища">
+    <a class="tab @(browsing ? "is-active" : "")"
+       href="@Model.BrowseUrl"
+       aria-current="@(browsing ? "page" : null)">
+        <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
+        <span>Проводник</span>
+        @if (browsing && !string.IsNullOrEmpty(Model.CurrentDirectory))
+        {
+            <span class="tab__meta">/@Model.CurrentDirectory</span>
+        }
+    </a>
+
+    <a class="tab @(searching ? "is-active" : "")"
+       href="@Model.SearchUrl"
+       aria-current="@(searching ? "page" : null)">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <span>Поиск</span>
+        @if (searching && !string.IsNullOrWhiteSpace(Model.SearchQuery))
+        {
+            <span class="tab__meta">@Model.SearchQuery</span>
+        }
+    </a>
+
+    <a class="tab @(Model.ShowTrash ? "is-active" : "")"
+       href="@Model.TrashUrl"
+       aria-current="@(Model.ShowTrash ? "page" : null)">
+        <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+        <span>Корзина</span>
+        @if (Model.ShowTrash && Model.TrashEntries.Count > 0)
+        {
+            <span class="tab__count">@Model.TrashEntries.Count</span>
+        }
+    </a>
+</nav>

@@ -3,9 +3,9 @@
 @if (Model.HasChildren)
 {
     var toggleLabel = $"{(Model.IsExpanded ? "Свернуть" : "Развернуть")} {Model.Name}";
-    <div class="tree-folder @(Model.IsExpanded ? "is-open" : "")">
-        <div class="tree-folder-row">
-            <button class="tree-toggle"
+    <div class="tree__folder @(Model.IsExpanded ? "is-open" : "")">
+        <div class="tree__row">
+            <button class="tree__toggle"
                     type="button"
                     data-tree-toggle
                     data-label-expand="Развернуть @Model.Name"
@@ -13,24 +13,36 @@
                     aria-expanded="@(Model.IsExpanded ? "true" : "false")"
                     aria-label="@toggleLabel"
                     title="@toggleLabel">
-                <span class="tree-disclosure" aria-hidden="true"></span>
+                <svg class="icon tree__chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
             </button>
-            <a class="tree-folder-link @(Model.IsCurrent ? "is-active" : "")" href="@Model.Url" title="@Model.Name">
-                <span class="tree-icon" aria-hidden="true">📁</span>
-                <span class="tree-name">@Model.Name</span>
+            <a class="tree__link @(Model.IsCurrent ? "is-active" : "")" href="@Model.Url" title="@Model.Name">
+                <svg class="icon type--folder" aria-hidden="true"><use href="#i-folder"></use></svg>
+                <span class="tree__name">@Model.Name</span>
             </a>
         </div>
-        <div class="tree-children">
+        <div class="tree__children">
             @foreach (var child in Model.Children)
             {
                 @await Html.PartialAsync("Components/_DirectoryTreeNode", child)
             }
-            @foreach (var file in Model.Files)
+            @{
+                var visibleFiles = Model.Files.Take(IndexModel.TreeFileLimit).ToArray();
+                var hiddenFileCount = Model.Files.Count - visibleFiles.Length;
+            }
+            @foreach (var file in visibleFiles)
             {
-                <a class="tree-leaf tree-file" href="@file.Url" title="@file.Name">
-                    <span class="tree-leaf-spacer" aria-hidden="true"></span>
-                    <span class="tree-icon" aria-hidden="true">@IndexModel.GetTreeFileIcon(file.Name)</span>
-                    <span class="tree-name">@IndexModel.GetTreeFileDisplayName(file.Name)</span>
+                <a class="tree__link tree__leaf" href="@file.Url" title="@file.Name">
+                    <span class="tree__spacer" aria-hidden="true"></span>
+                    <svg class="icon type--@IndexModel.GetFileTone(file.Name)" aria-hidden="true">
+                        <use href="#@IndexModel.GetFileIcon(file.Name)"></use>
+                    </svg>
+                    <span class="tree__name">@IndexModel.GetTreeFileDisplayName(file.Name)</span>
+                </a>
+            }
+            @if (hiddenFileCount > 0)
+            {
+                <a class="tree__more" href="@Model.Url">
+                    ещё @hiddenFileCount @IndexModel.Plural(hiddenFileCount, "файл", "файла", "файлов")
                 </a>
             }
         </div>
@@ -38,9 +50,9 @@
 }
 else
 {
-    <a class="tree-leaf tree-folder-leaf @(Model.IsCurrent ? "is-active" : "")" href="@Model.Url" title="@Model.Name">
-        <span class="tree-leaf-spacer" aria-hidden="true"></span>
-        <span class="tree-icon" aria-hidden="true">📁</span>
-        <span class="tree-name">@Model.Name</span>
+    <a class="tree__link tree__leaf @(Model.IsCurrent ? "is-active" : "")" href="@Model.Url" title="@Model.Name">
+        <span class="tree__spacer" aria-hidden="true"></span>
+        <svg class="icon type--folder" aria-hidden="true"><use href="#i-folder"></use></svg>
+        <span class="tree__name">@Model.Name</span>
     </a>
 }

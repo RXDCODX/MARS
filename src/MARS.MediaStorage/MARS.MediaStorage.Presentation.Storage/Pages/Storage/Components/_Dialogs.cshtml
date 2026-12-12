@@ -1,65 +1,100 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
 
-<dialog class="storage-dialog" id="upload-dialog" aria-labelledby="upload-dialog-title">
-    <form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="dialog-form">
+<dialog class="dialog" id="upload-dialog" aria-labelledby="upload-dialog-title">
+    <form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="dialog__form">
         @await Html.PartialAsync("Components/_FormState", Model)
-        <div class="dialog-heading">
+        <div class="dialog__head">
             <h2 id="upload-dialog-title">Загрузка файлов</h2>
-            <button class="icon-button" type="button" data-close-dialog aria-label="Закрыть">×</button>
+            <button class="icon-btn" type="button" data-close-dialog aria-label="Закрыть">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
         </div>
-        <p class="dialog-description">Файлы будут добавлены в выбранный каталог хранилища.</p>
-        <label class="dialog-field">
-            Файлы
-            <input type="file" name="UploadFiles" multiple required />
+        <p class="dialog__hint">Файлы будут добавлены в выбранный каталог хранилища.</p>
+        <label class="field">
+            <span class="field__label">Файлы</span>
+            <input class="field__input" type="file" name="UploadFiles" multiple required />
         </label>
-        <label class="dialog-field">
-            Каталог назначения
-            <input type="text" name="TargetDirectory" value="@Model.UploadTarget" required />
+        <label class="field">
+            <span class="field__label">Каталог назначения</span>
+            <input class="field__input" type="text" name="TargetDirectory" value="@Model.UploadTarget" required />
         </label>
-        <div class="dialog-actions">
-            <button class="button button-quiet" type="button" data-close-dialog>Отмена</button>
-            <button class="button button-primary" type="submit">Загрузить</button>
+        <div class="dialog__actions">
+            <button class="btn btn--quiet" type="button" data-close-dialog>Отмена</button>
+            <button class="btn btn--primary" type="submit">Загрузить</button>
         </div>
     </form>
 </dialog>
 
-<dialog class="storage-dialog" id="replace-dialog" aria-labelledby="replace-dialog-title">
-    <form method="post" asp-page-handler="Replace" enctype="multipart/form-data" class="dialog-form" id="replace-form">
+<dialog class="dialog" id="replace-dialog" aria-labelledby="replace-dialog-title">
+    <form method="post" asp-page-handler="Replace" enctype="multipart/form-data" class="dialog__form" id="replace-form">
         @await Html.PartialAsync("Components/_FormState", Model)
         <input type="hidden" name="ReplacementPath" id="replacement-path" />
-        <div class="dialog-heading">
+        <div class="dialog__head">
             <h2 id="replace-dialog-title">Замена файла</h2>
-            <button class="icon-button" type="button" data-close-dialog aria-label="Закрыть">×</button>
+            <button class="icon-btn" type="button" data-close-dialog aria-label="Закрыть">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
         </div>
-        <p class="dialog-description" id="replace-dialog-description">Выберите файл того же формата, что и оригинал.</p>
-        <label class="dialog-field">
-            Новая версия файла
-            <input type="file" name="ReplacementFile" id="replacement-file" required />
+        <p class="dialog__hint" id="replace-dialog-description">Выберите файл того же формата, что и оригинал.</p>
+        <label class="field">
+            <span class="field__label">Новая версия файла</span>
+            <input class="field__input" type="file" name="ReplacementFile" id="replacement-file" required />
         </label>
-        <p class="dialog-validation" id="replacement-validation" aria-live="polite"></p>
-        <div class="dialog-actions">
-            <button class="button button-quiet" type="button" data-close-dialog>Отмена</button>
-            <button class="button button-primary" type="submit" id="replacement-submit" disabled>Заменить</button>
+        <p class="dialog__validation" id="replacement-validation" aria-live="polite"></p>
+        <div class="dialog__actions">
+            <button class="btn btn--quiet" type="button" data-close-dialog>Отмена</button>
+            <button class="btn btn--primary" type="submit" id="replacement-submit" disabled>Заменить</button>
         </div>
     </form>
 </dialog>
 
-<dialog class="storage-dialog" id="move-dialog" aria-labelledby="move-dialog-title">
-    <form method="post" asp-page-handler="Move" class="dialog-form" id="move-form">
+<dialog class="dialog" id="move-dialog" aria-labelledby="move-dialog-title">
+    <form method="post" asp-page-handler="Move" class="dialog__form" id="move-form">
         @await Html.PartialAsync("Components/_FormState", Model)
         <input type="hidden" name="SelectedIds" id="move-entry-id" />
-        <div class="dialog-heading">
+        <div class="dialog__head">
             <h2 id="move-dialog-title">Перемещение файла</h2>
-            <button class="icon-button" type="button" data-close-dialog aria-label="Закрыть">×</button>
+            <button class="icon-btn" type="button" data-close-dialog aria-label="Закрыть">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
         </div>
-        <p class="dialog-description" id="move-dialog-description"></p>
-        <label class="dialog-field">
-            Каталог назначения
-            <input type="text" name="TargetDirectory" id="move-target-directory" value="@Model.UploadTarget" required />
+        <p class="dialog__hint" id="move-dialog-description"></p>
+        <label class="field">
+            <span class="field__label">Каталог назначения</span>
+            <input class="field__input" type="text" name="TargetDirectory" id="move-target-directory" value="@Model.UploadTarget" required />
         </label>
-        <div class="dialog-actions">
-            <button class="button button-quiet" type="button" data-close-dialog>Отмена</button>
-            <button class="button button-primary" type="submit">Переместить</button>
+        <div class="dialog__actions">
+            <button class="btn btn--quiet" type="button" data-close-dialog>Отмена</button>
+            <button class="btn btn--primary" type="submit">Переместить</button>
         </div>
     </form>
+</dialog>
+
+@*
+    Массовое перемещение не имеет собственной формы: поле каталога и кнопка
+    submit связаны с общей bulk-form, где уже лежат выбранные идентификаторы.
+*@
+<dialog class="dialog" id="bulk-move-dialog" aria-labelledby="bulk-move-dialog-title">
+    <div class="dialog__form">
+        <div class="dialog__head">
+            <h2 id="bulk-move-dialog-title">Перемещение выбранных файлов</h2>
+            <button class="icon-btn" type="button" data-close-dialog aria-label="Закрыть">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
+        </div>
+        <p class="dialog__hint">Укажите каталог назначения. Файлы переместятся одним действием.</p>
+        <label class="field">
+            <span class="field__label">Каталог назначения</span>
+            <input class="field__input"
+                   type="text"
+                   name="TargetDirectory"
+                   form="bulk-form"
+                   value="@Model.UploadTarget"
+                   required />
+        </label>
+        <div class="dialog__actions">
+            <button class="btn btn--quiet" type="button" data-close-dialog>Отмена</button>
+            <button class="btn btn--primary" type="submit" form="bulk-form" asp-page-handler="Move">Переместить</button>
+        </div>
+    </div>
 </dialog>
