@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 
 import { MediaDto, Obs } from "@/shared/api";
+import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 import { BigTextBlockForAudio } from "@/shared/utils/BigTexts/BigTextBlockForAudio";
+
+import { reportAlertFailed } from "../ack/alertAck";
 
 const blobUrlCache = new Map<string, string>();
 const fetchCache = new Map<string, Promise<Blob>>();
@@ -92,13 +94,13 @@ export function Audio({ mediaInfo, callback, isHighPrior }: Properties) {
 
   const freeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsFreezeCreate().catch(() => undefined);
+      new Obs().obsFreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
   const unfreeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsUnfreezeCreate().catch(() => undefined);
+      new Obs().obsUnfreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
@@ -145,11 +147,12 @@ export function Audio({ mediaInfo, callback, isHighPrior }: Properties) {
   }, [metaInfo.volume]);
 
   const error = useCallback(() => {
+    reportAlertFailed(mediaInfo, "audio-error");
     unmuteAll();
     unfreeze();
     callback();
     throw new Error("Failed to play audio");
-  }, [callback, unfreeze, unmuteAll]);
+  }, [callback, mediaInfo, unfreeze, unmuteAll]);
 
   // Очистка ресурсов при размонтировании
   useEffect(
@@ -202,4 +205,3 @@ export function Audio({ mediaInfo, callback, isHighPrior }: Properties) {
     </div>
   );
 }
-

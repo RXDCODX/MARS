@@ -1,7 +1,8 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import { MediaDto, MediaType } from "@/shared/api";
 
+import { reportAlertPlayed, reportAlertStarted } from "./ack/alertAck";
 import { Audio, Image, Video, Voice } from "./Primitive";
 import TelegramSticker from "./Primitive/TelegramSticker";
 
@@ -18,10 +19,15 @@ export default function Alert(messageProperties: Properties) {
   }
 
   const { fileInfo } = message.mediaInfo;
-  const callback = useCallback(
-    () => messageProperties.remove(message),
-    [message, messageProperties]
-  );
+
+  useEffect(() => {
+    reportAlertStarted(message);
+  }, [message]);
+
+  const callback = useCallback(() => {
+    reportAlertPlayed(message);
+    messageProperties.remove(message);
+  }, [message, messageProperties]);
 
   switch (fileInfo.type) {
     case MediaType.Image:

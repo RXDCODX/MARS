@@ -1,7 +1,8 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import { MediaDto, MediaType } from "@/shared/api";
 
+import { reportAlertPlayed, reportAlertStarted } from "./ack/alertAck";
 import { Audio, Image, Video, Voice } from "./Primitive";
 import TelegramSticker from "./Primitive/TelegramSticker";
 
@@ -13,7 +14,14 @@ export interface AlertDestination {
 
 export default function HighPriorityAlert(alert: AlertDestination) {
   const message = alert.message;
-  const callback = useCallback(() => alert.callback(), [alert]);
+  const callback = useCallback(() => {
+    reportAlertPlayed(message);
+    alert.callback();
+  }, [alert, message]);
+
+  useEffect(() => {
+    reportAlertStarted(message);
+  }, [message]);
 
   switch (alert.type) {
     case MediaType.Image:

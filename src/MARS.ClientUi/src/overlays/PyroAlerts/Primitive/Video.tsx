@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 import { Textfit } from "react-textfit";
 
+import { KeyWordText } from "@/components/KeyWordText";
 import {
   MediaDto,
   MediaFileInfo,
@@ -12,10 +12,11 @@ import {
   MediaTextInfo,
   Obs,
 } from "@/shared/api";
-import { KeyWordText } from "@/components/KeyWordText";
+import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
+import { reportAlertFailed } from "../ack/alertAck";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
 import { useAlertLifecycle } from "./useAlertLifecycle";
@@ -179,13 +180,13 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
 
   const freeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsFreezeCreate().catch(() => undefined);
+      new Obs().obsFreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
   const unfreeze = useCallback(() => {
     if (isFreezeRequired) {
-      new Obs().obsUnfreezeCreate().catch(() => undefined);
+      new Obs().obsUnfreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
@@ -381,6 +382,7 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
             "%c" + e,
             "color: #7289DA; -webkit-text-stroke: 2px black; font-size: 72px; font-weight: bold;"
           );
+          reportAlertFailed(MediaInfo, "video-error");
           unmuteAll();
           unfreeze();
           callback();
@@ -411,4 +413,3 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
     </div>
   );
 }
-

@@ -34,6 +34,15 @@ export type OverlayHubCommands = {
     args: [config: AdhdLayoutConfigDto];
     result: boolean;
   };
+  ReportAlertPlayback: {
+    args: [
+      correlationId: string,
+      eventName: string,
+      stage: "started" | "played" | "failed",
+      error?: string,
+    ];
+    result: void;
+  };
 };
 
 export type OverlayHubCommandName = keyof OverlayHubCommands;
