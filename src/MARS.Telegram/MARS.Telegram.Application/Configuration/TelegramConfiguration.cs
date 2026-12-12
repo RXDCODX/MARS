@@ -17,6 +17,13 @@ public class TelegramConfiguration
     /// <summary>Токен бота. Секрет.</summary>
     public string BotToken { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Адрес Bot API, которым публикуется меню команд. Пустое значение означает
+    /// <c>https://api.telegram.org</c>; подмена нужна тестам и прокси со своим
+    /// адресом.
+    /// </summary>
+    public string BotApiBaseUrl { get; set; } = string.Empty;
+
     public long[] AdminIds { get; set; } = [];
 
     /// <summary>

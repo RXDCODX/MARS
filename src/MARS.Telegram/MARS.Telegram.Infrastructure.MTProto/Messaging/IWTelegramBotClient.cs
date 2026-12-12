@@ -92,7 +92,4 @@ public interface IWTelegramBotClient : IDisposable
 
     /// <summary>Публикует результаты inline-запроса.</summary>
     Task SetInlineResults(long queryId, InputBotInlineResultBase[] results, int cacheTimeSeconds);
-
-    /// <summary>Заменяет меню команд бота.</summary>
-    Task SetBotCommands(BotCommand[] commands);
 }

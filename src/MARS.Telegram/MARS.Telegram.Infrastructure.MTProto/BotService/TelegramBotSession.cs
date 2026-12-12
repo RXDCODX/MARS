@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using MARS.Platform.Infrastructure.Grpc;
-using MARS.Shared.Contracts.Commands.Catalog;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.PyroAlerts;
@@ -184,44 +183,6 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         EnsureConfigured();
 
         return _owner.ReconnectAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async Task SynchronizeCommandMenuAsync(CancellationToken cancellationToken)
-    {
-        EnsureConfigured();
-
-        try
-        {
-            var client = await WaitForConnectionAsync(cancellationToken);
-            var grpcClient = _serviceProvider.GetRequiredService<IMarsGrpcClient>();
-            var catalog = await grpcClient.CommandsCatalog.GetTelegramCommandsAsync(
-                "0",
-                false,
-                Array.Empty<string>(),
-                string.Empty,
-                cancellationToken
-            );
-
-            var commands = catalog
-                .Commands.Where(command => !string.IsNullOrWhiteSpace(command.Name))
-                .Take(100)
-                .Select(command => new TL.BotCommand
-                {
-                    command = command.Name.ToLowerInvariant(),
-                    description =
-                        string.IsNullOrWhiteSpace(command.Description) ? command.Name
-                        : command.Description.Length <= 256 ? command.Description
-                        : command.Description[..256],
-                })
-                .ToArray();
-
-            await client.SetBotCommands(commands);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to synchronize Telegram command menu.");
-        }
     }
 
     /// <summary>
