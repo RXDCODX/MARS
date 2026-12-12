@@ -1859,6 +1859,596 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>
+    /// <c>deploy</c> обрывает вторую волну на цикле перезапуска и не путает её
+    /// с первой.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Инцидент: в образе не было нужной сборки, контейнер с
+    /// <c>restart: unless-stopped</c> перезапускался, <c>up --wait</c> считал его
+    /// неготовым все 900 секунд и падал безымянным «завершился с ошибкой» — без
+    /// сервиса и без причины.
+    /// </para>
+    /// <para>
+    /// Поддельный <c>docker</c> поднимает каждую волну фиксированно (настоящий
+    /// Docker не нужен) и всё время называет <c>sound-request</c> в
+    /// <c>restarting</c> с ID, отличным от снимка до волны. Сервис входит только
+    /// во вторую волну, поэтому прогон доказывает три вещи сразу: обрыв
+    /// срабатывает, относится именно ко второй волне и не валит первую.
+    /// Пауза у обеих волн: первая должна успеть опросить <c>ps</c>, иначе
+    /// «сервис перезапускается, но его нет в этой волне» не отыгрывается.
+    /// Таймаут 60 секунд и предел в 25 секунд показывают, что его не дожидались.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void DeployОбрываетВторуюВолнуНаЦиклеПерезапуска()
+    {
+        var runs = RunFakeDeploy(
+            "postgres rabbitmq gateway sound-request",
+            new FakeDockerBehaviour(
+                "sound-request",
+                "old000000001",
+                "new000000002",
+                "restarting",
+                0,
+                8
+            )
+        );
+
+        foreach (var (platform, result, elapsed) in runs.Results())
+        {
+            AssertAbortOnWave(platform, result, elapsed, "волна 2");
+        }
+
+        Assert.True(
+            runs.CheckedPlatforms > 0,
+            "Не найден ни PowerShell, ни bash: обрыв ожидания на цикле перезапуска не проверен."
+        );
+    }
+
+    /// <summary>
+    /// Старый контейнер, оставшийся в <c>restarting</c> с прошлого деплоя, не
+    /// валит новую волну.
+    /// </summary>
+    /// <remarks>
+    /// Это регрессия на ложное срабатывание: без снимка ID первый же опрос видит
+    /// контейнер, который перезапускался ещё до волны, и снимает <c>up</c> раньше,
+    /// чем compose успел его пересоздать. Подделка отдаёт один и тот же ID и до
+    /// волны, и в опросе, поэтому волна обязана дойти до конца. Пауза нужна
+    /// только волне с сервисом: инфраструктурная ничего не проверяет и не
+    /// должна удлинять тест.
+    /// </remarks>
+    [Fact]
+    public void DeployНеВалитВолнуНаСтаромПерезапущенномКонтейнере()
+    {
+        var runs = RunFakeDeploy(
+            "postgres rabbitmq gateway sound-request",
+            new FakeDockerBehaviour(
+                "sound-request",
+                "same00000001",
+                "same00000001",
+                "restarting",
+                0,
+                8,
+                GateService: "sound-request"
+            )
+        );
+
+        foreach (var (platform, result, _) in runs.Results())
+        {
+            var text = result.Output + result.Error;
+
+            Assert.True(
+                result.ExitCode == 0,
+                $"{platform}: волна упала на старом контейнере.\n{text}"
+            );
+            Assert.DoesNotContain("прерван", text, StringComparison.Ordinal);
+        }
+
+        Assert.True(runs.CheckedPlatforms > 0, "Не найден ни PowerShell, ни bash.");
+    }
+
+    /// <summary>
+    /// Одиночный перезапуск не валит волну: состояние должно наблюдаться два
+    /// опроса подряд, а счётчик — сбрасываться.
+    /// </summary>
+    /// <remarks>
+    /// Подделка чередует <c>restarting</c> и <c>running</c>: опросы дают
+    /// <c>restarting → running → restarting → running</c> (на Windows те же
+    /// четыре опроса укладываются в паузу с запасом; минимум три перехода
+    /// гарантирован и там). Правильная реализация обнуляет счётчик на
+    /// <c>running</c> и дожидается конца волны; реализация, которая рвёт
+    /// ожидание на первом же <c>restarting</c>, падает на первом опросе, а
+    /// которая копит счётчик без сброса — на третьем.
+    /// </remarks>
+    [Fact]
+    public void DeployНеВалитВолнуНаОдиночномПерезапуске()
+    {
+        var runs = RunFakeDeploy(
+            "postgres rabbitmq gateway sound-request",
+            new FakeDockerBehaviour(
+                "sound-request",
+                "old000000001",
+                "new000000002",
+                "restarting",
+                0,
+                12,
+                Flapping: true,
+                GateService: "sound-request"
+            )
+        );
+
+        foreach (var (platform, result, _) in runs.Results())
+        {
+            var text = result.Output + result.Error;
+
+            Assert.True(
+                result.ExitCode == 0,
+                $"{platform}: одиночный перезапуск снял ожидание волны.\n{text}"
+            );
+            Assert.DoesNotContain("прерван", text, StringComparison.Ordinal);
+        }
+
+        Assert.True(runs.CheckedPlatforms > 0, "Не найден ни PowerShell, ни bash.");
+    }
+
+    /// <summary>
+    /// Ненулевой код <c>up</c> называется вместе с сервисами волны и подсказкой
+    /// про логи, а не безымянным «завершился с ошибкой».
+    /// </summary>
+    /// <remarks>
+    /// Ветка не покрывалась: раньше падение волны без цикла перезапуска
+    /// (например, <c>is unhealthy</c> от самого compose) давало сообщение без
+    /// имён сервисов, и причина оставалась неизвестной.
+    /// </remarks>
+    [Fact]
+    public void DeployНазываетСервисыИКодПриОшибкеВолны()
+    {
+        var runs = RunFakeDeploy(
+            "postgres rabbitmq gateway",
+            new FakeDockerBehaviour(
+                "gateway",
+                "old000000001",
+                "new000000002",
+                "exited",
+                3,
+                0,
+                GateService: "gateway"
+            )
+        );
+
+        foreach (var (platform, result, _) in runs.Results())
+        {
+            var text = result.Output + result.Error;
+
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("gateway", text, StringComparison.Ordinal);
+            Assert.Contains("код 3", text, StringComparison.Ordinal);
+
+            // Состояние контейнера — общее у обеих платформ: без него сообщение
+            // снова станет безымянным для того, кто читает лог впервые.
+            Assert.Contains("gateway=exited", text, StringComparison.Ordinal);
+            Assert.Contains("logs", text, StringComparison.Ordinal);
+        }
+
+        Assert.True(runs.CheckedPlatforms > 0, "Не найден ни PowerShell, ни bash.");
+    }
+
+    /// <summary>
+    /// Что поддельный <c>docker</c> отвечает на <c>ps</c> и как долго «поднимает»
+    /// волну.
+    /// </summary>
+    /// <param name="Service">Сервис, который подделка называет всегда.</param>
+    /// <param name="BaselineId">ID в ответе на снимок до волны (<c>{{.ID}}</c>).</param>
+    /// <param name="CurrentId">ID в ответе на опрос (<c>{{.ID}}={{.State}}</c>).</param>
+    /// <param name="State">Состояние в опросе.</param>
+    /// <param name="UpExitCode">Код, с которым завершается <c>up</c>.</param>
+    /// <param name="UpPauseTicks">
+    /// Сколько «тиков» длится <c>up</c>. Тик — не секунда: POSIX-подделка спит
+    /// по тику в секунду (<c>exec sleep</c>), Windows крутит счётный цикл из
+    /// 3 млн итераций на тик. На быстрой машине тик выходит ≈0.7 с, поэтому
+    /// запас до нужного опроса остаётся не меньше двукратного; на медленной
+    /// пауза только длиннее, и тест не торопится.
+    /// </param>
+    /// <param name="Flapping">
+    /// Чередовать <c>restarting</c> и <c>running</c>: на первом опросе
+    /// <c>restarting</c>, на втором <c>running</c> и так далее.
+    /// </param>
+    /// <param name="GateService">
+    /// Если задан, <c>up</c> реагирует (пауза и <paramref name="UpExitCode"/>)
+    /// только в волне с этим сервисом, а прочие волны завершаются сразу
+    /// успешно. Так проверка сброса счётчика и ошибки волны не платит за
+    /// инфраструктурную волну; без гейта (проверка изоляции волн) пауза есть у
+    /// всех волн, иначе первая не успела бы опросить <c>ps</c>.
+    /// </param>
+    private sealed record FakeDockerBehaviour(
+        string Service,
+        string BaselineId,
+        string CurrentId,
+        string State,
+        int UpExitCode,
+        int UpPauseTicks,
+        bool Flapping = false,
+        string? GateService = null
+    );
+
+    /// <summary>
+    /// Прогон волнового старта на подделке: результаты по доступным платформам.
+    /// </summary>
+    private sealed record FakeDeployRun(
+        ProcessResult? PowerShell,
+        TimeSpan PowerShellElapsed,
+        ProcessResult? Bash,
+        TimeSpan BashElapsed
+    )
+    {
+        public int CheckedPlatforms => (PowerShell is null ? 0 : 1) + (Bash is null ? 0 : 1);
+
+        public IEnumerable<(string Platform, ProcessResult Result, TimeSpan Elapsed)> Results()
+        {
+            if (PowerShell is not null)
+            {
+                yield return ("PowerShell", PowerShell, PowerShellElapsed);
+            }
+
+            if (Bash is not null)
+            {
+                yield return ("bash", Bash, BashElapsed);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Готовит подделку во временном каталоге и прогоняет волновой старт.
+    /// </summary>
+    /// <remarks>
+    /// Каталог внутри репозитория, а не в системном temp: bash под Windows может
+    /// оказаться WSL, где путь другого диска не резолвится.
+    /// </remarks>
+    private static FakeDeployRun RunFakeDeploy(string services, FakeDockerBehaviour behaviour)
+    {
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "fake-deploy-" + Guid.NewGuid().ToString("N")
+        );
+        var fakeBin = Path.Combine(directory, "bin");
+        Directory.CreateDirectory(fakeBin);
+
+        try
+        {
+            WriteFakeDocker(fakeBin, behaviour);
+
+            var powershell = RunMeasured(
+                () => RunWavesPowerShell(fakeBin, services),
+                out var powershellElapsed
+            );
+            ProcessResult? bash = null;
+            var bashElapsed = TimeSpan.Zero;
+
+            // bash-ветка только на не-Windows: там же и POSIX-подделка.
+            if (!OperatingSystem.IsWindows())
+            {
+                bash = RunMeasured(() => RunWavesBash(fakeBin, services), out bashElapsed);
+            }
+
+            return new FakeDeployRun(powershell, powershellElapsed, bash, bashElapsed);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Волновой старт Windows-скрипта с поддельным docker в PATH.</summary>
+    /// <remarks>
+    /// Исключение ловится здесь, а не отдаётся хосту: на Linux pwsh рисует
+    /// ошибку «представлением» шириной в консоль, рвёт сообщение на строки с
+    /// префиксом <c>|</c> и вставляет перевод строки внутрь фразы («код» /
+    /// «| 3»). Тогда проверки по подстроке зависят от ширины терминала, а не
+    /// от текста скрипта. Сообщение печатается как есть — ровно так, как его
+    /// печатает bash-плечо.
+    /// </remarks>
+    private static ProcessResult? RunWavesPowerShell(string fakeBin, string services) =>
+        RunPowerShell(
+            "$env:PATH = "
+                + QuotePowerShell(fakeBin + (OperatingSystem.IsWindows() ? ";" : ":"))
+                + " + $env:PATH; "
+                + "Remove-Item Env:MARS_COMPOSE_DRY_RUN -ErrorAction SilentlyContinue; "
+                + $"$env:MARS_COMPOSE_SERVICES = '{services}'; "
+                + "try { . ./scripts/windows/common.ps1; "
+                + "Invoke-MarsComposeUpInWaves -ComposeArgument @('compose') -WaitTimeout 60 } "
+                + "catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
+        );
+
+    /// <summary>Волновой старт unix-скрипта с поддельным docker в PATH.</summary>
+    private static ProcessResult? RunWavesBash(string fakeBin, string services) =>
+        RunBash(
+            "set -u\n"
+                + $"export PATH={QuotePosix(fakeBin)}:\"$PATH\"\n"
+                + "unset MARS_COMPOSE_DRY_RUN\n"
+                + $"export MARS_COMPOSE_SERVICES='{services}'\n"
+                + "set -euo pipefail\n"
+                + ". ./scripts/unix/common.sh\n"
+                + "compose_up_in_waves release 60\n"
+        );
+
+    /// <summary>Пишет подделку под текущую платформу и делает её исполняемой.</summary>
+    private static void WriteFakeDocker(string fakeBin, FakeDockerBehaviour behaviour)
+    {
+        var marker = Path.Combine(fakeBin, "flap.state");
+
+        if (OperatingSystem.IsWindows())
+        {
+            var batch = Path.Combine(fakeBin, "docker.cmd");
+            File.WriteAllText(batch, FakeDockerBatch(behaviour, marker).ReplaceLineEndings("\r\n"));
+            return;
+        }
+
+        var script = Path.Combine(fakeBin, "docker");
+        File.WriteAllText(script, FakeDockerPosix(behaviour, marker).ReplaceLineEndings("\n"));
+        File.SetUnixFileMode(
+            script,
+            UnixFileMode.UserRead
+                | UnixFileMode.UserWrite
+                | UnixFileMode.UserExecute
+                | UnixFileMode.GroupRead
+                | UnixFileMode.GroupExecute
+                | UnixFileMode.OtherRead
+                | UnixFileMode.OtherExecute
+        );
+    }
+
+    /// <summary>
+    /// Поддельный <c>docker</c> для Windows.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Пауза — счётный цикл, а не <c>ping</c>/<c>timeout</c>: дочерний процесс
+    /// унаследовал бы канал вывода и держал бы его открытым после убийства
+    /// подделки, а тест ждал бы EOF, которого нет.
+    /// </para>
+    /// <para>
+    /// Формат <c>ps</c> распознаётся по подстрокам <c>.ID</c>/<c>.State</c> в
+    /// аргументах, поэтому подделка отвечает на то, что скрипт действительно
+    /// спросил, а не на заученную строку. На любой <c>ps</c> без <c>-a</c>
+    /// подделка отвечает пусто, как настоящий compose: без <c>-a</c> он не
+    /// показывает перезапускающийся контейнер.
+    /// </para>
+    /// </remarks>
+    private static string FakeDockerBatch(FakeDockerBehaviour behaviour, string marker)
+    {
+        var poll = behaviour.Flapping
+            ? $"""
+                if exist "{marker}" (
+                  del "{marker}"
+                  echo {behaviour.Service}={behaviour.CurrentId}=running
+                ) else (
+                  >"{marker}" echo x
+                  echo {behaviour.Service}={behaviour.CurrentId}=restarting
+                )
+                """
+            : $"echo {behaviour.Service}={behaviour.CurrentId}={behaviour.State}";
+
+        var pause =
+            behaviour.UpPauseTicks > 0
+                ? $"for /l %%i in (1,1,{behaviour.UpPauseTicks * 3000000}) do rem"
+                : "rem";
+
+        var scan = behaviour.GateService is null
+            ? string.Empty
+            : $"if \"%%~a\"==\"{behaviour.GateService}\" set \"target=1\"";
+
+        var upBody = behaviour.GateService is null
+            ? string.Empty
+            : "if not \"%target%\"==\"1\" exit /b 0";
+
+        return $"""
+            @echo off
+            setlocal
+            set "mode="
+            set "all="
+            set "status="
+            set "restarting="
+            set "target="
+            for %%a in (%*) do (
+              if "%%~a"=="up" set "mode=up"
+              if "%%~a"=="ps" set "mode=ps"
+              if "%%~a"=="logs" set "mode=logs"
+              if "%%~a"=="-a" set "all=1"
+              if "%%~a"=="--status" set "status=1"
+              if "%%~a"=="restarting" set "restarting=1"
+              {scan}
+            )
+            set "raw=%*"
+            set "withoutstate=%raw:.State=%"
+            set "withoutid=%raw:.ID=%"
+            set "hasstate="
+            set "hasid="
+            if not "%withoutstate%"=="%raw%" set "hasstate=1"
+            if not "%withoutid%"=="%raw%" set "hasid=1"
+            if "%mode%"=="ps" (
+              if not "%all%"=="1" exit /b 0
+              if "%all%%status%%restarting%"=="111" echo {behaviour.Service}
+              if not defined status (
+                if defined hasstate if not defined hasid echo {behaviour.Service}={behaviour.State}
+                if defined hasid if defined hasstate call :poll
+                if defined hasid if not defined hasstate call :baseline
+              )
+              exit /b 0
+            )
+            if "%mode%"=="up" goto :upgo
+            if "%mode%"=="logs" (
+              echo CRASHLOG-MARKER: service exited with code 139
+              exit /b 0
+            )
+            exit /b 0
+
+            :baseline
+            echo {behaviour.Service}={behaviour.BaselineId}
+            goto :eof
+
+            :poll
+            {poll}
+            goto :eof
+
+            :upgo
+            {upBody}
+            {pause}
+            exit /b {behaviour.UpExitCode}
+
+            """;
+    }
+
+    /// <summary>
+    /// Поддельный <c>docker</c> для unix: то же поведение, пауза — <c>sleep</c>
+    /// через <c>exec</c>, чтобы <c>kill</c> снимал именно ожидающий процесс.
+    /// </summary>
+    private static string FakeDockerPosix(FakeDockerBehaviour behaviour, string marker)
+    {
+        var poll = behaviour.Flapping
+            ? $"""
+                if [ -f "{marker}" ]; then
+                    rm -f "{marker}"
+                    echo "{behaviour.Service}={behaviour.CurrentId}=running"
+                else
+                    : > "{marker}"
+                    echo "{behaviour.Service}={behaviour.CurrentId}=restarting"
+                fi
+                """
+            : $"echo \"{behaviour.Service}={behaviour.CurrentId}={behaviour.State}\"";
+
+        var scan = behaviour.GateService is null
+            ? ":"
+            : $"""
+                if [ "$arg" = "{behaviour.GateService}" ]; then
+                    target="1"
+                fi
+                """;
+
+        // exec: убийство ожидателя не оставляет сироту, который держал бы
+        // унаследованный stdout (иначе тест ждал бы EOF до грейса TryInvoke).
+        var pause =
+            behaviour.UpPauseTicks == 0 ? ":"
+            : behaviour.UpExitCode == 0 ? $"exec sleep {behaviour.UpPauseTicks}"
+            : $"sleep {behaviour.UpPauseTicks}";
+
+        var upBody = behaviour.GateService is null
+            ? $"""
+                {pause}
+                exit {behaviour.UpExitCode}
+                """
+            : $"""
+                if [ "$target" != "1" ]; then
+                    exit 0
+                fi
+                {pause}
+                exit {behaviour.UpExitCode}
+                """;
+
+        return $"""
+            #!/bin/sh
+            mode=""
+            fmt=""
+            all=""
+            status=""
+            restarting=""
+            target=""
+            previous=""
+            for arg in "$@"; do
+                if [ "$previous" = "--format" ]; then
+                    fmt="$arg"
+                fi
+                case "$arg" in
+                    up) mode="up" ;;
+                    ps) mode="ps" ;;
+                    logs) mode="logs" ;;
+                    -a) all="1" ;;
+                    --status) status="1" ;;
+                    restarting) restarting="1" ;;
+                esac
+                {scan}
+                previous="$arg"
+            done
+            if [ "$mode" = "ps" ]; then
+                if [ "$all" != "1" ]; then
+                    exit 0
+                fi
+                if [ "$all" = "1" ] && [ "$status" = "1" ] && [ "$restarting" = "1" ]; then
+                    echo "{behaviour.Service}"
+                fi
+                case "$fmt" in
+                    *".State"*)
+                        case "$fmt" in
+                            *".ID"*)
+                                {poll}
+                                ;;
+                            *)
+                                echo "{behaviour.Service}={behaviour.State}"
+                                ;;
+                        esac
+                        ;;
+                    *".ID"*)
+                        echo "{behaviour.Service}={behaviour.BaselineId}"
+                        ;;
+                esac
+                exit 0
+            fi
+            if [ "$mode" = "logs" ]; then
+                echo "CRASHLOG-MARKER: container exited with code 139"
+                exit 0
+            fi
+            if [ "$mode" = "up" ]; then
+                {upBody}
+            fi
+            exit 0
+
+            """;
+    }
+
+    /// <summary>
+    /// Проверяет, что волна упала быстро, а сообщение об обрыве относится к
+    /// нужной волне и содержит лог.
+    /// </summary>
+    /// <remarks>
+    /// Ищется именно строка обрыва: имя сервиса встречается и в плане волны
+    /// («Волна 2: gateway, sound-request»), поэтому проверка по всему выводу
+    /// прошла бы и на сообщении о первой волне.
+    /// </remarks>
+    private static void AssertAbortOnWave(
+        string platform,
+        ProcessResult result,
+        TimeSpan elapsed,
+        string wave
+    )
+    {
+        Assert.NotEqual(0, result.ExitCode);
+
+        var text = result.Output + result.Error;
+        var abort = text.Split('\n')
+            .Select(line => line.Trim())
+            .FirstOrDefault(line => line.Contains("прерван", StringComparison.Ordinal));
+
+        Assert.False(string.IsNullOrEmpty(abort), $"{platform}: нет строки обрыва волны.\n{text}");
+        Assert.Contains("прерван", abort, StringComparison.Ordinal);
+        Assert.Contains(wave, abort, StringComparison.Ordinal);
+        Assert.Contains("sound-request", abort, StringComparison.Ordinal);
+        Assert.Contains("цикл перезапуска", abort, StringComparison.Ordinal);
+        Assert.DoesNotContain("инфраструктура", abort, StringComparison.Ordinal);
+
+        // Первая волна отработала: её план напечатан, обрыв — у второй.
+        Assert.Contains("Волна 1", text, StringComparison.Ordinal);
+        Assert.Contains("Волна 2", text, StringComparison.Ordinal);
+        Assert.Contains("CRASHLOG-MARKER", text, StringComparison.Ordinal);
+
+        Assert.True(
+            elapsed < TimeSpan.FromSeconds(25),
+            $"{platform}: ожидание волны не прервано за {elapsed.TotalSeconds:0.0} с"
+                + " при таймауте готовности 60 с."
+        );
+    }
+
+    /// <summary>
     /// Сборка dev-стенда — отдельные строки по одному сервису, а <c>up</c> без
     /// <c>--build</c>.
     /// </summary>
@@ -2025,6 +2615,22 @@ public partial class ScriptsParityTests
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
             ),
         ];
+    }
+
+    /// <summary>
+    /// Запускает проверку скрипта и замеряет, сколько она заняла.
+    /// </summary>
+    /// <remarks>
+    /// Время запуска — часть контракта: зависание на таймауте готовности и есть
+    /// инцидент, ради которого появился опрос цикла перезапуска.
+    /// </remarks>
+    private static ProcessResult? RunMeasured(Func<ProcessResult?> run, out TimeSpan elapsed)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var result = run();
+        elapsed = stopwatch.Elapsed;
+
+        return result;
     }
 
     /// <summary>Результат запуска внешней программы.</summary>

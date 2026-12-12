@@ -338,19 +338,200 @@ compose_args() {
     esac
 }
 
-# compose_up_in_waves поднимает стенд волнами, а не одним `up` сразу.
+# compose_container_ps печатает контейнеры проекта в заданном формате compose.
+# Вызывающие просят «сервис=ID» (снимок до волны), «сервис=ID=состояние» (опрос)
+# или «сервис=состояние» (диагностика ошибки волны). `-a` обязателен: без него
+# ps показывает только работающие контейнеры, а перезапускающийся в это
+# состояние не попадает.
+compose_container_ps() {
+    local mode="$1" format="$2"
+
+    # shellcheck disable=SC2046
+    docker compose $(compose_args "$mode") ps -a --format "$format" 2>/dev/null
+}
+
+# count_of service "a=1 b=2" печатает счётчик сервиса (0, если его нет).
+# Bash 3.2 не умеет ассоциативных массивов, а счётчик наблюдений нужен по сервису.
+count_of() {
+    local name="$1" list="$2" pair
+
+    for pair in $list; do
+        if [ "${pair%%=*}" = "$name" ]; then
+            printf '%s' "${pair#*=}"
+            return 0
+        fi
+    done
+
+    printf '0'
+}
+
+# compose_up_and_wait выполняет одну волну `up --wait` и снимает ожидание, если
+# сервис ушёл в цикл перезапуска.
 #
-# При одновременном старте все сервисы наперегонки резолвят имена (`postgres`,
-# `rabbitmq`, ...) через встроенный DNS Docker (127.0.0.11). На свежесозданной
-# сети он на короткое время отдаёт EAI_AGAIN, а мигратор делает лишь несколько
-# быстрых попыток и падает с `Resource temporarily unavailable`. Волновой старт
-# снижает burst: сначала инфраструктура и фоновые сервисы (--remove-orphans
-# только здесь), затем приложение порциями по $wave_size.
+# `docker compose up -d --wait` считает готовым только здоровый контейнер.
+# Контейнер с `restart: unless-stopped`, падающий при старте (например, образ
+# собран без нужной сборки и процесс выходит с 139), готовым не станет никогда:
+# `up --wait` молча ждёт весь --wait-timeout и падает общим «timed out» — без
+# имени сервиса и без причины, а пользователь всё это время думает, что стенд
+# поднимается.
 #
-# Порядок волн детерминирован порядком `docker compose config --services`; для
-# тестов список можно подменить переменной MARS_COMPOSE_SERVICES (пробелы или
-# запятые), чтобы не требовать Docker. MARS_COMPOSE_DRY_RUN=1 печатает команды
-# вместо выполнения.
+# Поэтому ожидание не отдаётся целиком compose: он уходит в фон, а скрипт раз в
+# пару секунд спрашивает `ps -a --format '{{.Service}}={{.ID}}={{.State}}'`.
+# `-a` обязателен: без него ps показывает только работающие контейнеры, а
+# перезапускающийся в это состояние не попадает (проверено на живом краш-лупе:
+# без -a вывод пуст при коде 0).
+#
+# Два условия отсекают ложные срабатывания:
+#   * сервис считается упавшим, только если его ID отличается от снимка до
+#     волны — старый контейнер в restarting не виноват в падении новой волны;
+#   * состояние должно наблюдаться два опроса подряд — одиночный перезапуск
+#     (например, OOM на первом старте) не должен валить волну.
+#
+# Сравнение идёт только с сервисами текущей волны: контейнер, сломанный на
+# прошлой волне, не должен валить каждую следующую.
+compose_up_and_wait() {
+    local mode="$1" wait_timeout="$2" label="$3" chunk="$4"
+    local remove_orphans="${5:-}"
+    local extra="" logs="" bad="" shown="" baseline="" baseline_ok="" pending=""
+    local snapshot="" next="" fallen="" service="" entry="" state="" current_id="" baseline_id=""
+    local states="" detail=""
+    local count=0 waited=0 status=0 waiter
+
+    if [ -n "$remove_orphans" ]; then
+        extra="--remove-orphans"
+    fi
+
+    # В волне приложения chunk приходит с ведущим пробелом: в сообщении он не
+    # нужен, а запятые читаются лучше пробелов.
+    shown="$(printf '%s' "$chunk" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]][[:space:]]*/, /g')"
+
+    # Снимок до `up`. Неудачный запрос оставляет baseline пустым, и тогда
+    # сравнивается только состояние — как до появления снимка.
+    if baseline="$(compose_container_ps "$mode" '{{.Service}}={{.ID}}')"; then
+        baseline_ok="1"
+    else
+        baseline=""
+    fi
+
+    # shellcheck disable=SC2046
+    docker compose $(compose_args "$mode") up -d --wait --wait-timeout "$wait_timeout" $extra $chunk &
+    waiter=$!
+
+    while kill -0 "$waiter" 2>/dev/null; do
+        sleep 2
+
+        # Процесс мог завершиться за время sleep — тогда опрос уже не нужен.
+        kill -0 "$waiter" 2>/dev/null || break
+
+        snapshot="$(compose_container_ps "$mode" '{{.Service}}={{.ID}}={{.State}}')" || snapshot=""
+        next=""
+        fallen=""
+
+        for service in $chunk; do
+            entry="$(printf '%s\n' "$snapshot" | grep -m1 "^$service=")" || entry=""
+            state=""
+            current_id=""
+
+            if [ -n "$entry" ]; then
+                current_id="$(printf '%s' "$entry" | cut -d= -f2)"
+                state="$(printf '%s' "$entry" | cut -d= -f3)"
+            fi
+
+            state="$(printf '%s' "$state" | tr '[:upper:]' '[:lower:]')"
+
+            if [ "$state" != "restarting" ]; then
+                continue
+            fi
+
+            if [ -n "$baseline_ok" ]; then
+                baseline_id="$(printf '%s\n' "$baseline" | grep -m1 "^$service=")" || baseline_id=""
+
+                if [ -n "$baseline_id" ]; then
+                    baseline_id="${baseline_id#*=}"
+
+                    # Тот же ID, что до волны, — старый контейнер, ещё не
+                    # пересозданный: ждать его в этой волне бессмысленно, но и
+                    # винить волну не в чем.
+                    if [ "$baseline_id" = "$current_id" ]; then
+                        continue
+                    fi
+                fi
+            fi
+
+            # Одиночный перезапуск не авария: рвём ожидание на втором
+            # наблюдении подряд, а не на первом.
+            count="$(count_of "$service" "$pending")"
+            count=$((count + 1))
+            next="$next $service=$count"
+
+            if [ "$count" -ge 2 ]; then
+                fallen="$fallen $service"
+            fi
+        done
+
+        pending="$next"
+
+        [ -n "$fallen" ] || continue
+
+        bad="$(printf '%s' "$fallen" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]][[:space:]]*/ /g')"
+
+        # shellcheck disable=SC2046
+        logs="$(docker compose $(compose_args "$mode") logs --tail 40 --no-color $bad 2>/dev/null)" || logs=""
+
+        # Лог печатается ДО ожидания завершения: зависший compose не должен
+        # прятать диагностику, ради которой всё и делалось.
+        printf '\n%sПоследние строки лога (%s):%s\n' "$C_INFO" "$bad" "$C_RESET" >&2
+
+        if [ -n "$logs" ]; then
+            printf '%s\n' "$logs" >&2
+        else
+            printf '    лог получить не удалось\n' >&2
+        fi
+
+        kill "$waiter" 2>/dev/null || true
+
+        # SIGTERM может не сработать (compose ждёт свой таймаут): не висим
+        # бесконечно, через ~5 с добиваем.
+        waited=0
+
+        while kill -0 "$waiter" 2>/dev/null && [ "$waited" -lt 5 ]; do
+            sleep 1
+            waited=$((waited + 1))
+        done
+
+        if kill -0 "$waiter" 2>/dev/null; then
+            kill -9 "$waiter" 2>/dev/null || true
+        fi
+
+        wait "$waiter" 2>/dev/null || true
+
+        fail "docker compose up ($label; сервисы: $shown) прерван: контейнер ушёл в цикл перезапуска — $bad. Это цикл перезапуска, а не таймаут готовности: такой контейнер не станет готовым никогда. Смотрите: docker compose $(compose_args "$mode") logs --tail 40 $bad; docker ps -a"
+    done
+
+    wait "$waiter" || status=$?
+
+    if [ "$status" -ne 0 ]; then
+        # Состояния — как в PowerShell: имя сервиса без причины («завершился с
+        # ошибкой») ничего не говорит, а `exited`/`restarting` объясняют, куда
+        # смотреть. Неудачный запрос диагностики просто оставляет состояние
+        # пустым и не мешает самому сообщению.
+        states="$(compose_container_ps "$mode" '{{.Service}}={{.State}}')" || states=""
+        detail=""
+
+        for service in $chunk; do
+            entry="$(printf '%s\n' "$states" | grep -m1 "^$service=")" || entry=""
+            [ -n "$entry" ] || continue
+            detail="${detail:+$detail; }$entry"
+        done
+
+        if [ -n "$detail" ]; then
+            fail "docker compose up ($label; сервисы: $shown) завершился с ошибкой (код $status). Состояние контейнеров: $detail. Смотрите логи: docker compose $(compose_args "$mode") logs --tail 40 <service>; docker ps -a"
+        fi
+
+        fail "docker compose up ($label; сервисы: $shown) завершился с ошибкой (код $status). Смотрите логи: docker compose $(compose_args "$mode") logs --tail 40 <service>; docker ps -a"
+    fi
+}
+
 compose_up_wave() {
     local mode="$1" wait_timeout="$2" wave="$3" chunk="$4" dry_run="$5"
 
@@ -359,8 +540,7 @@ compose_up_wave() {
     if [ "$dry_run" = "1" ]; then
         printf 'docker compose %s up -d --wait --wait-timeout %s%s\n' "$(compose_args "$mode")" "$wait_timeout" "$chunk"
     else
-        # shellcheck disable=SC2046
-        docker compose $(compose_args "$mode") up -d --wait --wait-timeout "$wait_timeout" $chunk
+        compose_up_and_wait "$mode" "$wait_timeout" "волна $wave" "$chunk"
     fi
 }
 
@@ -414,6 +594,24 @@ sync_database_passwords() {
     ok "Пароли сервисных ролей Postgres сверены с $env_file."
 }
 
+# compose_up_in_waves поднимает стенд волнами, а не одним `up` сразу.
+#
+# При одновременном старте все сервисы наперегонки резолвят имена (`postgres`,
+# `rabbitmq`, ...) через встроенный DNS Docker (127.0.0.11). На свежесозданной
+# сети он на короткое время отдаёт EAI_AGAIN, а мигратор делает лишь несколько
+# быстрых попыток и падает с `Resource temporarily unavailable`. Волновой старт
+# снижает burst: сначала инфраструктура и фоновые сервисы (--remove-orphans
+# только здесь), затем приложение порциями по $wave_size.
+#
+# Порядок волн детерминирован порядком `docker compose config --services`; для
+# тестов список можно подменить переменной MARS_COMPOSE_SERVICES (пробелы или
+# запятые), чтобы не требовать Docker. MARS_COMPOSE_DRY_RUN=1 печатает команды
+# вместо выполнения.
+#
+# Каждая волна идёт через compose_up_and_wait, а не одним блокирующим
+# `up --wait`: сервис, ушедший в цикл перезапуска, не станет готовым никогда, и
+# без собственного опроса стенд висел бы весь таймаут, а падал бы безымянным
+# «завершился с ошибкой».
 compose_up_in_waves() {
     local mode="${1:-release}"
     local wait_timeout="${2:-900}"
@@ -447,8 +645,7 @@ compose_up_in_waves() {
     if [ "$dry_run" = "1" ]; then
         printf 'docker compose %s up -d --wait --wait-timeout %s --remove-orphans %s\n' "$(compose_args "$mode")" "$wait_timeout" "$infra"
     else
-        # shellcheck disable=SC2046
-        docker compose $(compose_args "$mode") up -d --wait --wait-timeout "$wait_timeout" --remove-orphans $infra
+        compose_up_and_wait "$mode" "$wait_timeout" "инфраструктура" "$infra" "1"
     fi
 
     # Сверка паролей ролей — после Postgres, но до первого сервиса приложения:
