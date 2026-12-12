@@ -303,10 +303,9 @@ jobs:
     # Mutation targets are backend assemblies: run once their build and regular
     # backend tests pass. Each service runs as a separate matrix job so services
     # execute in parallel on their own runners. This job covers PR and push to
-    # main; the release workflow does not re-run mutation, it only requires these
-    # checks to be green for the tagged commit (commit-checks). The runner script
-    # updates dotnet-stryker to the latest stable version before executing
-    # targets.
+    # main; tag/release mutation runs in release-microservices.yml as a separate
+    # gated matrix. The runner script updates dotnet-stryker to the latest stable
+    # version before executing targets.
     if: >-
       needs.build.result == 'success' &&
       needs.tests.result == 'success'
