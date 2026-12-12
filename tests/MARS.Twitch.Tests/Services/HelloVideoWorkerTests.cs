@@ -38,7 +38,7 @@ public class HelloVideoWorkerTests : IDisposable
     {
         _notifier
             .Setup(instance => instance.SendAlertAsync(It.IsAny<HelloVideoAlertDto>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(true);
 
         var services = new ServiceCollection();
         services.AddScoped<IHelloVideoNotifier>(_ => _notifier.Object);
@@ -207,6 +207,104 @@ public class HelloVideoWorkerTests : IDisposable
         await _worker.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// Показ не засчитывается до подтверждения: строка уходит в pending, а
+    /// LastTimeNotif остаётся прежним. Раньше отметка писалась до отправки, и
+    /// сорвавшийся показ сжигал дневную квоту зрителя.
+    /// </summary>
+    [Fact]
+    public async Task AlertMarksAttemptPendingWithoutMovingLastTimeNotif()
+    {
+        await SeedAsync(monthsAgo: 2);
+
+        await _worker.OnMessageReceived(null, Message(id: 6));
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var user = await db.HelloVideosUsers.SingleAsync(
+            e => e.TwitchId == "123456789",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HelloVideoAttemptStatus.Pending, user.LastAttemptStatus);
+        Assert.NotNull(user.LastAttemptCorrelationId);
+        Assert.NotNull(user.LastAttemptAt);
+        Assert.True(user.LastTimeNotif < DateTime.UtcNow.AddDays(-1));
+    }
+
+    [Fact]
+    public async Task DisabledViewerGetsNothing()
+    {
+        await SeedAsync(monthsAgo: 2, isEnabled: false);
+
+        await _worker.OnMessageReceived(null, Message(id: 7));
+
+        _notifier.Verify(
+            instance => instance.SendAlertAsync(It.IsAny<HelloVideoAlertDto>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task CooldownBlocksAlert()
+    {
+        await SeedAsync(monthsAgo: 2, cooldownUntil: DateTime.UtcNow.AddMinutes(5));
+
+        await _worker.OnMessageReceived(null, Message(id: 8));
+
+        _notifier.Verify(
+            instance => instance.SendAlertAsync(It.IsAny<HelloVideoAlertDto>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task PendingAttemptBlocksAlert()
+    {
+        await SeedAsync(
+            monthsAgo: 2,
+            lastAttemptAt: DateTime.UtcNow,
+            lastAttemptStatus: HelloVideoAttemptStatus.Pending
+        );
+
+        await _worker.OnMessageReceived(null, Message(id: 9));
+
+        _notifier.Verify(
+            instance => instance.SendAlertAsync(It.IsAny<HelloVideoAlertDto>()),
+            Times.Never
+        );
+    }
+
+    /// <summary>
+    /// Медиа не найдено: показ не состоится, и это провал с кулдауном, а не
+    /// «показано». Иначе зритель до конца дня остался бы без приветствия.
+    /// </summary>
+    [Fact]
+    public async Task MissingMediaMarksFailureAndStartsCooldown()
+    {
+        await SeedAsync(monthsAgo: 2);
+        _notifier
+            .Setup(instance => instance.SendAlertAsync(It.IsAny<HelloVideoAlertDto>()))
+            .ReturnsAsync(false);
+
+        await _worker.OnMessageReceived(null, Message(id: 10));
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var user = await db.HelloVideosUsers.SingleAsync(
+            e => e.TwitchId == "123456789",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HelloVideoAttemptStatus.Failed, user.LastAttemptStatus);
+        Assert.Equal("media-missing", user.LastAttemptError);
+        Assert.Equal(1, user.ConsecutiveFailures);
+        Assert.NotNull(user.CooldownUntil);
+        Assert.True(user.LastTimeNotif < DateTime.UtcNow.AddDays(-1));
+    }
+
     private static Mock<IMarsGrpcClient> CreateGrpcMock(bool hasFumo = false)
     {
         var waifuGacha = new Mock<IWaifuGachaApi>();
@@ -234,7 +332,13 @@ public class HelloVideoWorkerTests : IDisposable
         );
     }
 
-    private async Task SeedAsync(int monthsAgo)
+    private async Task SeedAsync(
+        int monthsAgo,
+        bool isEnabled = true,
+        DateTime? cooldownUntil = null,
+        DateTime? lastAttemptAt = null,
+        string? lastAttemptStatus = null
+    )
     {
         await using var db = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
@@ -245,6 +349,10 @@ public class HelloVideoWorkerTests : IDisposable
                 TwitchId = "123456789",
                 MediaInfoId = Guid.NewGuid(),
                 LastTimeNotif = DateTime.Now.AddMonths(-monthsAgo),
+                IsEnabled = isEnabled,
+                CooldownUntil = cooldownUntil,
+                LastAttemptAt = lastAttemptAt,
+                LastAttemptStatus = lastAttemptStatus,
                 TwitchUser = new TwitchUserEntity
                 {
                     TwitchId = "123456789",

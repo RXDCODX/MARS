@@ -2,39 +2,42 @@ using Grpc.Core;
 using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Contracts.Models;
-using MARS.Twitch.Domain.Entities;
-using MARS.Twitch.Infrastructure.Extensions;
+using MARS.Twitch.Models;
 using Microsoft.Extensions.Logging;
 using Wolverine;
 
 namespace MARS.Twitch.Infrastructure.Services.HelloVideos;
 
 /// <summary>
-/// Реализация <see cref="IHelloVideoNotifier"/> через общий поток reward-событий.
-/// У MARS.Alerts нет отдельного контракта для hello-video: он разбирает
-/// <c>twitch.reward.redeemed</c> в <c>TwitchMediaAlerts</c> и отправляет
-/// <c>Alert(MediaDto)</c>. Поэтому нотификатор публикует
-/// <see cref="RewardRedeemedEvent"/> с уже подставленными
-/// <see cref="RewardRedeemedEvent.User"/> и <see cref="RewardRedeemedEvent.Media"/>,
-/// а <c>MediaInfo</c> получает у MARS.MediaStorage — владельца медиа.
+/// Публикует запрос показа приветственного видео в MARS.Alerts.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Это отдельное событие, а не общий <see cref="RewardRedeemedEvent"/>:
+/// hello-video — единственный медиа-сценарий, которому нужен ack, а общий
+/// reward-поток обслуживает десятки обработчиков и не должен ждать оверлей.
+/// </para>
+/// <para>
+/// Медиа читается у владельца — MARS.MediaStorage — до публикации, чтобы
+/// потребитель не ходил в чужой сервис повторно.
+/// </para>
+/// </remarks>
 public class HelloVideoNotifier(
     IMessageBus bus,
     IMarsGrpcClient grpcClient,
     ILogger<HelloVideoNotifier> logger
 ) : IHelloVideoNotifier
 {
-    public async Task SendAlertAsync(HelloVideoAlertDto alert)
+    public async Task<bool> SendAlertAsync(HelloVideoAlertDto alert)
     {
-        if (alert is null || alert.MediaInfoId == Guid.Empty)
+        if (alert is null || alert.MediaInfoId == Guid.Empty || alert.AttemptId == Guid.Empty)
         {
             logger.LogWarning(
-                "Hello-video alert without media id skipped for {DisplayName}",
+                "Hello-video alert without media or attempt id skipped for {DisplayName}",
                 alert?.DisplayName
             );
 
-            return;
+            return false;
         }
 
         MediaInfo? media;
@@ -55,28 +58,30 @@ public class HelloVideoNotifier(
                 alert.DisplayName
             );
 
-            return;
+            return false;
         }
 
-        var rewardEvent = new RewardRedeemedEvent
+        var user = new TwitchUserDto
         {
-            RewardId = Guid.Empty.ToString(),
-            RewardTitle = "hello-video",
-            Cost = 0,
-            UserName = alert.DisplayName,
-            UserId = alert.TwitchId,
-            BroadcasterUserId = string.Empty,
-            UserInput = alert.Message,
-            User = new MARS.Twitch.Models.TwitchUserDto
-            {
-                TwitchId = alert.TwitchId,
-                UserLogin = alert.DisplayName,
-                DisplayName = alert.DisplayName,
-                ChatColor = alert.ChatColor,
-            },
-            Media = media,
+            TwitchId = alert.TwitchId,
+            UserLogin = alert.DisplayName,
+            DisplayName = alert.DisplayName,
+            ChatColor = alert.ChatColor,
         };
 
-        await bus.PublishAsync(rewardEvent);
+        var request = new HelloVideoAlertRequestedEvent
+        {
+            AttemptId = alert.AttemptId,
+            TwitchId = alert.TwitchId,
+            DisplayName = alert.DisplayName,
+            ChatColor = alert.ChatColor,
+            Message = alert.Message,
+            MediaInfoId = alert.MediaInfoId,
+            Media = media,
+            User = user,
+        };
+
+        await bus.PublishAsync(request);
+        return true;
     }
 }

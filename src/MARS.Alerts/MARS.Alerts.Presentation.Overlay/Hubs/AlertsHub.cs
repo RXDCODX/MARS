@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using Grpc.Core;
 using MARS.Alerts.Infrastructure.Overlay;
 using MARS.Alerts.Models.Overlay;
+using MARS.Alerts.Models.Overlay.Ack;
 using MARS.Modules.Alerts.Application.Adhd;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Messaging;
@@ -44,6 +45,7 @@ public class AlertsHub(
     IAdhdLayoutService adhdLayout,
     IHubContext<AlertsHub, IAlertsHub> overlayClients,
     IMarsGrpcClient grpcClient,
+    IAckTracker ackTracker,
     ILogger<AlertsHub> logger
 ) : Hub<IAlertsHub>
 {
@@ -162,6 +164,61 @@ public class AlertsHub(
     }
 
     /// <summary>
+    /// Отчёт оверлея о проигрывании события, отправленного через
+    /// <c>WithAck</c>. Принимается только от designated-подключения:
+    /// остальные окна получают то же событие, но их результат не считается
+    /// показом в эфире.
+    /// </summary>
+    /// <param name="correlationId">Идентификатор из конверта события.</param>
+    /// <param name="eventName">Имя метода хаба.</param>
+    /// <param name="stage">
+    /// <c>started</c> — показ начался, <c>played</c> — дошёл до конца,
+    /// <c>failed</c> — ошибка или снятие без результата.
+    /// </param>
+    /// <param name="error">Причина провала для журнала и бизнес-логики.</param>
+    public Task ReportAlertPlayback(
+        Guid correlationId,
+        string eventName,
+        string stage,
+        string? error = null
+    )
+    {
+        if (!ackTracker.IsPrimaryConnection(Context.ConnectionId))
+        {
+            logger.LogDebug(
+                "Отчёт {Stage} для {CorrelationId} от не-designated подключения {ConnectionId} проигнорирован",
+                stage,
+                correlationId,
+                Context.ConnectionId
+            );
+
+            return Task.CompletedTask;
+        }
+
+        switch (stage)
+        {
+            case AlertPlaybackStage.Started:
+                ackTracker.Started(correlationId, Context.ConnectionId);
+                break;
+            case AlertPlaybackStage.Played:
+                ackTracker.Completed(correlationId, Context.ConnectionId, true, null);
+                break;
+            case AlertPlaybackStage.Failed:
+                ackTracker.Completed(correlationId, Context.ConnectionId, false, error);
+                break;
+            default:
+                logger.LogWarning(
+                    "Неизвестная стадия отчёта {Stage} для {CorrelationId}",
+                    stage,
+                    correlationId
+                );
+                break;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// Отдаёт подключившемуся оверлею текущую раскладку.
     /// </summary>
     /// <remarks>
@@ -173,6 +230,11 @@ public class AlertsHub(
     [SignalRHidden]
     public override async Task OnConnectedAsync()
     {
+        if (IsPrimaryOverlay())
+        {
+            ackTracker.RegisterPrimaryConnection(Context.ConnectionId);
+        }
+
         var stored = await adhdLayout.GetAsync(Context.ConnectionAborted);
 
         if (stored is { Success: true, Result: not null })
@@ -186,10 +248,32 @@ public class AlertsHub(
             logger.LogWarning(
                 "Раскладка ADHD не прочитана для подключения {ConnectionId}: {Error}",
                 Context.ConnectionId,
-                stored.ErrorMessage ?? "неизвестная ошибка"
+                stored?.ErrorMessage ?? "неизвестная ошибка"
             );
         }
 
         await base.OnConnectedAsync();
+    }
+
+    [SignalRHidden]
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        ackTracker.UnregisterPrimaryConnection(Context.ConnectionId);
+        ackTracker.AbortConnection(Context.ConnectionId, "primary-disconnected");
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    private bool IsPrimaryOverlay()
+    {
+        // В юнит-тестах Features может отсутствовать: это не designated.
+        if (Context.Features is null)
+        {
+            return false;
+        }
+
+        var role = Context.GetHttpContext()?.Request.Query["overlayRole"].ToString();
+
+        return string.Equals(role, "primary", StringComparison.OrdinalIgnoreCase);
     }
 }

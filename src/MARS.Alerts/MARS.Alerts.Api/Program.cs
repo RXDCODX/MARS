@@ -15,6 +15,8 @@ using MARS.Alerts.Infrastructure.Alerts;
 using MARS.Alerts.Infrastructure.Audio;
 using MARS.Alerts.Infrastructure.Overlay;
 using MARS.Alerts.Models.Overlay;
+using MARS.Alerts.Models.Overlay.Ack;
+using MARS.Alerts.Presentation.Overlay.Ack;
 using MARS.Alerts.Presentation.Overlay.Hubs;
 using MARS.Modules.Alerts.Application.Adhd;
 using MARS.Modules.Alerts.Infrastructure.Postgres.Data;
@@ -64,6 +66,8 @@ public class Program
         );
 
         builder.Services.AddMarsSignalR();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IAckTracker, AckTracker>();
 
         // MARS.Alerts — владелец оверлея: хаб обслуживает браузер через :8080.
         // Широковещателя в памяти у сервиса нет — события приходят из RabbitMQ

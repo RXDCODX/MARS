@@ -6,5 +6,12 @@ namespace MARS.Twitch.Infrastructure.Services.HelloVideos;
 /// </summary>
 public interface IHelloVideoNotifier
 {
-    Task SendAlertAsync(HelloVideoAlertDto alert);
+    /// <summary>
+    /// Публикует запрос показа.
+    /// </summary>
+    /// <returns>
+    /// <see langword="false"/>, если запрос не ушёл: нет идентификатора медиа
+    /// или само медиа не найдено в MARS.MediaStorage.
+    /// </returns>
+    Task<bool> SendAlertAsync(HelloVideoAlertDto alert);
 }
