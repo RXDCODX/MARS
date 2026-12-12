@@ -35,6 +35,18 @@ The script compares `tests/*.Tests` with the `tests` matrix in `.github/workflow
 - An empty report set is an error, not zero percent.
 - Do not hardcode current coverage percentages or project counts in guidance; they change as code and CI evolve.
 
+## Frontend coverage
+
+Frontend coverage is measured separately from the .NET pipeline: another tool (vitest + v8), another set of files, and no method-based gate. Do not merge it with the backend number.
+
+- Config: `test.coverage` in `src/MARS.ClientUi/vitest.config.ts` (provider `v8`, `include: ["src/**/*.{ts,tsx}"]`, test/story/`.d.ts` files and the generated `src/api/**` excluded, `reportsDirectory: "coverage"`).
+- Command: `cd src/MARS.ClientUi && npx vitest run --coverage --testTimeout=60000`, or the wrapper `.\scripts\windows\coverage.ps1 -Frontend` / `./scripts/unix/coverage.sh --frontend`.
+- `--testTimeout=60000` is required: coverage instrumentation pushes several existing test files past the 15 s `testTimeout` in the config. Do not raise the shared timeout instead — it still has to catch a hung test.
+- `SKIP_STORYBOOK_VITEST=1` keeps the Storybook browser project out of the run; otherwise vitest installs Playwright and Chromium for nothing.
+- Reports: `src/MARS.ClientUi/coverage/` — `coverage-summary.json`, `lcov.info`, `index.html`.
+- Thresholds in the config are lines 60 / branches 60 / functions 95 / statements 95. They are a **target**, not the current state (baseline when the target was set: ~26% lines and statements, ~25% functions and branches). Raise them as tests arrive; never lower them.
+- CI job `tests / MARS.ClientUI coverage` in `.github/workflows/ci.yml` runs this measurement. It is **non-blocking**: the coverage step is marked `continue-on-error`, the report is uploaded as `frontend-coverage-report`, a target-vs-current table goes to the step summary, and `ci-summary` lists the job as report-only, so a failed run never turns the workflow red or blocks a merge.
+
 ## Prioritizing gaps
 
 Use `coverage-gaps.py --merged <Cobertura.xml> --top 0 --format json` to rank classes by uncovered methods, then group by package.

@@ -392,6 +392,7 @@ jobs:
       - tests
       - mutation
       - frontend
+      - frontend-coverage
       - storybook
       - e2e
       - coverage
@@ -440,6 +441,7 @@ jobs:
           TESTS_RESULT: ${{ needs.tests.result }}
           MUTATION_RESULT: ${{ needs.mutation.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage.result }}
           STORYBOOK_RESULT: ${{ needs.storybook.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
           COVERAGE_RESULT: ${{ needs.coverage.result }}
@@ -455,6 +457,7 @@ jobs:
             --tests-result "$TESTS_RESULT" \
             --mutation-result "$MUTATION_RESULT" \
             --frontend-result "$FRONTEND_RESULT" \
+            --frontend-coverage-result "$FRONTEND_COVERAGE_RESULT" \
             --storybook-result "$STORYBOOK_RESULT" \
             --e2e-result "$E2E_RESULT" \
             --coverage-result "$COVERAGE_RESULT" \
@@ -638,6 +641,128 @@ jobs:
           path: src/MARS.ClientUi/dist
           if-no-files-found: error
           retention-days: 1
+
+  # Покрытие фронтенд-тестов меряется отдельной задачей, а не внутри `frontend`.
+  #
+  # Причина первая: инструментация v8 замедляет прогон, и шесть существующих
+  # файлов выходят за общий лимит теста в 15 секунд из `vitest.config.ts`.
+  # Здесь поэтому нужен `--testTimeout=60000`, а в обычной проверке он ни к
+  # чему: таймаут должен ловить зависший тест, а не ждать инструментацию.
+  #
+  # Причина вторая: пороги 60/60/95/95 в `vitest.config.ts` — цель, а не
+  # текущее состояние. Замер на `origin/main` дал lines ≈26.8%, statements
+  # ≈26.3%, functions ≈24.7%, branches ≈25.1%. Отдельная задача позволяет
+  # публиковать отчёт артефактом и печатать разрыв в step summary, не делая
+  # ветку красной с первого дня: сам шаг покрытия помечен `continue-on-error`.
+  frontend-coverage:
+    name: tests / MARS.ClientUI coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # corepack и ручной кэш — по тем же причинам, что в задаче `frontend`:
+      # `cache: yarn` у setup-node зовёт `yarn cache dir`, а Yarn 4 такой
+      # команды не знает, и до установки зависимостей дело не доходит.
+      - name: Включить corepack
+        run: corepack enable
+
+      # Yarn 4 с глобальным кэшем кладёт пакеты в `~/.yarn/berry/cache`, а не
+      # в `.yarn/cache` рядом с проектом, поэтому кэшируется именно он.
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      # --immutable: покрытие мерится на том же дереве зависимостей, что уходит
+      # в образ, иначе расхождение lock-файла всплыло бы только в сборке.
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      - name: Проверка типов
+        working-directory: src/MARS.ClientUi
+        run: npx tsc -b --noEmit
+
+      # Шаг неблокирующий намеренно. Пороги 60/60/95/95 — цель, а baseline
+      # ≈26%, поэтому задача информационная, пока цель не достигнута:
+      # `continue-on-error` не смягчает порог (vitest всё равно печатает цифры
+      # и разрыв), а лишь не красит workflow и не блокирует merge.
+      - name: Покрытие
+        working-directory: src/MARS.ClientUi
+        continue-on-error: true
+        env:
+          SKIP_STORYBOOK_VITEST: '1'
+        run: npx vitest run --coverage --testTimeout=60000
+
+      # always(): сводка нужна и при упавших тестах. Отчёт может отсутствовать,
+      # если vitest не дошёл до его записи, — это не должно ронять шаг, иначе
+      # информационная задача станет красной по технической причине.
+      - name: Сводка покрытия
+        if: always()
+        shell: bash
+        run: |
+          summary="src/MARS.ClientUi/coverage/coverage-summary.json"
+          if [ ! -f "$summary" ]; then
+            {
+              echo '## Покрытие фронтенд-тестов (MARS.ClientUI)'
+              echo
+              echo "Отчёт \`$summary\` не найден: прогон покрытия не дошёл до записи файла."
+              echo
+              echo 'Гейт не блокирующий: пороги 60/60/95/95 — цель, текущий baseline ≈26%.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - "$summary" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          # Пороги дублируют vitest.config.ts: машинной копии у них нет, поэтому
+          # расхождение должно быть видно прямо в сводке, а не только в конфиге.
+          targets = {"lines": 60, "statements": 95, "functions": 95, "branches": 60}
+          total = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["total"]
+
+          lines = [
+              "## Покрытие фронтенд-тестов (MARS.ClientUI)",
+              "",
+              "| Метрика | Покрыто | Покрыто / всего | Цель | Разрыв |",
+              "|---|---:|---:|---:|---:|",
+          ]
+          for metric in ("lines", "statements", "functions", "branches"):
+              data = total[metric]
+              pct = data["pct"]
+              lines.append(
+                  f"| {metric} | {pct:.2f}% | {data['covered']} / {data['total']} | "
+                  f"{targets[metric]}% | {pct - targets[metric]:+.2f} п.п. |"
+              )
+          lines += [
+              "",
+              "Гейт **не блокирующий**: шаг покрытия помечен `continue-on-error`, "
+              "потому что пороги — цель, а текущий baseline ≈26%.",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Сохранить отчёт покрытия
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage-report
+          path: src/MARS.ClientUi/coverage
+          retention-days: 7
+          if-no-files-found: warn
 
   storybook:
     name: tests / Storybook
