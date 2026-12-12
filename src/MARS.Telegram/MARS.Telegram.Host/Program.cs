@@ -11,6 +11,7 @@ using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Host.Services;
+using MARS.Telegram.Host.Services.BotApi;
 using MARS.Telegram.Infrastructure.GooglePhotos.Api;
 using MARS.Telegram.Infrastructure.GooglePhotos.Auth;
 using MARS.Telegram.Infrastructure.MTProto.BotService;
@@ -61,8 +62,21 @@ public class Program
 
         // Бот заходит по MTProto: прямой доступ к api.telegram.org с машины
         // владельца закрыт, поэтому клиент идёт через локальный прокси, а токен
-        // бота авторизует его внутри протокола. Клиент Bot API здесь больше не
-        // нужен: он ходил по HTTPS и с этой машины не отвечал вовсе.
+        // бота авторизует его внутри протокола. Bot API нужен только для меню
+        // команд: setMyCommands — единственный способ опубликовать его, а запрос
+        // уходит через тот же HTTP-прокси (Telegram__ProxyMode=Http).
+        builder.Services.AddSingleton<TelegramBotApiClient>();
+        builder.Services.AddSingleton<
+            ITelegramCommandMenuPublisher,
+            TelegramCommandMenuPublisher
+        >();
+        builder
+            .Services.AddHttpClient(TelegramBotApiClient.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(sp =>
+                TelegramBotApiHttpHandler.Create(
+                    sp.GetRequiredService<IOptions<TelegramConfiguration>>().Value
+                )
+            );
 
         // Services
         builder.Services.AddScoped<ITelegramusService, TelegramGooglePhotosService>();

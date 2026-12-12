@@ -20,8 +20,6 @@ public interface ITelegramBotSession
     /// </summary>
     Task<ITelegramBotConnection> GetAsync(CancellationToken cancellationToken);
 
-    Task SynchronizeCommandMenuAsync(CancellationToken cancellationToken);
-
     /// <summary>
     /// Пассивный снимок состояния: подключён ли бот, кто он и чем закончилась
     /// последняя попытка подключения. Не инициирует вход.

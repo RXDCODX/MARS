@@ -350,8 +350,6 @@ public class WTelegramBotConnectionTests
             int cacheTimeSeconds
         ) => Counted();
 
-        public Task SetBotCommands(BotCommand[] commands) => Counted();
-
         public void Dispose() => Disposed = true;
 
         private Task Counted()
