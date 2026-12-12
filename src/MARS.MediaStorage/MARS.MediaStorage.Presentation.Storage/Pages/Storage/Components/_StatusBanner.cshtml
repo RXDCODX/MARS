@@ -1,11 +1,14 @@
 @model MARS.MediaStorage.Presentation.Storage.Pages.Storage.IndexModel
+@{
+    var banner = IndexModel.DescribeStatusTone(Model.StatusTone);
+}
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
-    <div class="banner banner--@Model.StatusBannerTone"
-         role="@(Model.StatusBannerTone == "danger" ? "alert" : "status")"
+    <div class="banner banner--@banner.Tone"
+         role="@(banner.Tone == "danger" ? "alert" : "status")"
          data-banner>
-        <svg class="icon banner__icon" aria-hidden="true"><use href="#@Model.StatusBannerIcon"></use></svg>
+        <svg class="icon banner__icon" aria-hidden="true"><use href="#@banner.Icon"></use></svg>
         <p class="banner__text">@Model.StatusMessage</p>
         <button class="icon-btn banner__close" type="button" data-dismiss-banner aria-label="Скрыть сообщение">
             <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>

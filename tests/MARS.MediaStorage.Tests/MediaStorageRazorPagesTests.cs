@@ -498,6 +498,27 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
     }
 
+    [Theory]
+    [InlineData("success", "success", "i-check")]
+    [InlineData("warning", "warning", "i-alert")]
+    [InlineData("danger", "danger", "i-alert")]
+    [InlineData("error", "danger", "i-alert")]
+    [InlineData("", "info", "i-info")]
+    [InlineData(null, "info", "i-info")]
+    public void DescribeStatusTone_MapsOperationResultToBannerToneAndIcon(
+        string? statusTone,
+        string expectedTone,
+        string expectedIcon
+    )
+    {
+        // Баннер результата рендерится только после POST с TempData, поэтому
+        // сопоставление тона и иконки проверяется напрямую.
+        var described = IndexModel.DescribeStatusTone(statusTone);
+
+        Assert.Equal(expectedTone, described.Tone);
+        Assert.Equal(expectedIcon, described.Icon);
+    }
+
     private void ConfigureStorage()
     {
         _storage

@@ -24,24 +24,17 @@ public sealed partial class IndexModel
     /// </summary>
     public bool IsSearchView => !ShowTrash && SearchQuery is not null;
 
-    /// <summary>Тон баннера результата операции для CSS-модификатора.</summary>
-    public string StatusBannerTone =>
-        StatusTone switch
+    /// <summary>
+    /// Тон и иконка баннера по строке статуса операции: CSS-модификатор и
+    /// идентификатор символа SVG-спрайта. Неизвестный тон считается нейтральным.
+    /// </summary>
+    public static (string Tone, string Icon) DescribeStatusTone(string? statusTone) =>
+        statusTone switch
         {
-            "success" => "success",
-            "warning" => "warning",
-            "danger" or "error" => "danger",
-            _ => "info",
-        };
-
-    /// <summary>Символ SVG-спрайта для тона баннера.</summary>
-    public string StatusBannerIcon =>
-        StatusBannerTone switch
-        {
-            "success" => "i-check",
-            "warning" => "i-alert",
-            "danger" => "i-alert",
-            _ => "i-info",
+            "success" => ("success", "i-check"),
+            "warning" => ("warning", "i-alert"),
+            "danger" or "error" => ("danger", "i-alert"),
+            _ => ("info", "i-info"),
         };
 
     private void SetBulkStatus(string title, BulkOperationResult result, bool dryRun)
