@@ -2141,6 +2141,14 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>Волновой старт Windows-скрипта с поддельным docker в PATH.</summary>
+    /// <remarks>
+    /// Исключение ловится здесь, а не отдаётся хосту: на Linux pwsh рисует
+    /// ошибку «представлением» шириной в консоль, рвёт сообщение на строки с
+    /// префиксом <c>|</c> и вставляет перевод строки внутрь фразы («код» /
+    /// «| 3»). Тогда проверки по подстроке зависят от ширины терминала, а не
+    /// от текста скрипта. Сообщение печатается как есть — ровно так, как его
+    /// печатает bash-плечо.
+    /// </remarks>
     private static ProcessResult? RunWavesPowerShell(string fakeBin, string services) =>
         RunPowerShell(
             "$env:PATH = "
@@ -2148,8 +2156,9 @@ public partial class ScriptsParityTests
                 + " + $env:PATH; "
                 + "Remove-Item Env:MARS_COMPOSE_DRY_RUN -ErrorAction SilentlyContinue; "
                 + $"$env:MARS_COMPOSE_SERVICES = '{services}'; "
-                + ". ./scripts/windows/common.ps1; "
-                + "Invoke-MarsComposeUpInWaves -ComposeArgument @('compose') -WaitTimeout 60"
+                + "try { . ./scripts/windows/common.ps1; "
+                + "Invoke-MarsComposeUpInWaves -ComposeArgument @('compose') -WaitTimeout 60 } "
+                + "catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
         );
 
     /// <summary>Волновой старт unix-скрипта с поддельным docker в PATH.</summary>
