@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.Alerts.Infrastructure.Audio;
 using MARS.Alerts.Models.Overlay;
+using MARS.Alerts.Models.Overlay.Ack;
 using MARS.Alerts.Presentation.Overlay.Hubs;
 using MARS.Modules.Alerts.Application.Adhd;
 using MARS.Platform.Infrastructure.Grpc;
@@ -19,6 +20,9 @@ using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.Twitch.Rest;
 using MARS.Shared.Kernel;
 using MARS.WaifuGacha.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections.Features;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -47,6 +51,7 @@ public class OverlayHubTests
     private readonly Mock<IAdhdLayoutService> _adhdLayout = new();
     private readonly Mock<IAlertsHub> _clients = new();
     private readonly Mock<IHubClients<IAlertsHub>> _hubClients = new();
+    private readonly Mock<IAckTracker> _ackTracker = new();
 
     public OverlayHubTests()
     {
@@ -250,13 +255,94 @@ public class OverlayHubTests
         _clients.Verify(client => client.AdhdConfig(It.IsAny<AdhdConfigEvent>()), Times.Never);
     }
 
-    private AlertsHub CreateHub()
+    /// <summary>
+    /// Оверлей из OBS открывается с <c>?overlayRole=primary</c>: только его
+    /// подтверждение считается показом в эфире.
+    /// </summary>
+    [Fact]
+    public async Task OnConnectedAsync_RegistersPrimaryOverlayFromQuery()
+    {
+        await CreateHub("?overlayRole=primary").OnConnectedAsync();
+
+        _ackTracker.Verify(
+            tracker => tracker.RegisterPrimaryConnection("connection-1"),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task OnConnectedAsync_DoesNotRegisterOverlayWithoutRole()
+    {
+        await CreateHub().OnConnectedAsync();
+
+        _ackTracker.Verify(
+            tracker => tracker.RegisterPrimaryConnection(It.IsAny<string>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task ReportAlertPlayback_RelaysAllStagesFromPrimary()
+    {
+        var correlationId = Guid.NewGuid();
+        _ackTracker.Setup(tracker => tracker.IsPrimaryConnection("connection-1")).Returns(true);
+        var hub = CreateHub();
+
+        await hub.ReportAlertPlayback(correlationId, "Alert", AlertPlaybackStage.Started);
+        await hub.ReportAlertPlayback(correlationId, "Alert", AlertPlaybackStage.Played);
+        await hub.ReportAlertPlayback(correlationId, "Alert", AlertPlaybackStage.Failed, "boom");
+
+        _ackTracker.Verify(tracker => tracker.Started(correlationId, "connection-1"), Times.Once);
+        _ackTracker.Verify(
+            tracker => tracker.Completed(correlationId, "connection-1", true, null),
+            Times.Once
+        );
+        _ackTracker.Verify(
+            tracker => tracker.Completed(correlationId, "connection-1", false, "boom"),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task ReportAlertPlayback_IgnoresNonPrimaryConnection()
+    {
+        _ackTracker
+            .Setup(tracker => tracker.IsPrimaryConnection(It.IsAny<string>()))
+            .Returns(false);
+
+        await CreateHub().ReportAlertPlayback(Guid.NewGuid(), "Alert", AlertPlaybackStage.Played);
+
+        _ackTracker.Verify(
+            tracker =>
+                tracker.Completed(
+                    It.IsAny<Guid>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<string?>()
+                ),
+            Times.Never
+        );
+    }
+
+    private AlertsHub CreateHub(string? queryString = null)
     {
         var context = new Mock<HubCallerContext>();
         context.SetupGet(caller => caller.ConnectionId).Returns("connection-1");
         context
             .SetupGet(caller => caller.ConnectionAborted)
             .Returns(TestContext.Current.CancellationToken);
+
+        if (queryString is not null)
+        {
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.QueryString = new QueryString(queryString);
+
+            var features = new FeatureCollection();
+            features.Set<IHttpContextFeature>(
+                new TestHttpContextFeature { HttpContext = httpContext }
+            );
+            context.SetupGet(caller => caller.Features).Returns(features);
+        }
 
         var hubContext = new Mock<IHubContext<AlertsHub, IAlertsHub>>();
         hubContext.SetupGet(context => context.Clients).Returns(_hubClients.Object);
@@ -266,11 +352,17 @@ public class OverlayHubTests
             _adhdLayout.Object,
             hubContext.Object,
             _grpc.Object,
+            _ackTracker.Object,
             NullLogger<AlertsHub>.Instance
         )
         {
             Context = context.Object,
         };
+    }
+
+    private sealed class TestHttpContextFeature : IHttpContextFeature
+    {
+        public HttpContext? HttpContext { get; set; }
     }
 
     private SoundMuteCoordinator CreateCoordinator() =>

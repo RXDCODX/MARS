@@ -62,4 +62,61 @@ public class HelloVideoEligibilityTests
 
         Assert.True(result);
     }
+
+    [Fact]
+    public void IsPending_WhenAttemptIsRecentAndUnfinished_ReturnsTrue()
+    {
+        var now = new DateTime(2026, 3, 14, 12, 0, 0);
+
+        var result = HelloVideoEligibility.IsPending(
+            HelloVideoAttemptStatus.Pending,
+            now.AddMinutes(-2),
+            now,
+            TimeSpan.FromMinutes(15)
+        );
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void IsPending_WhenAttemptIsTerminal_ReturnsFalse()
+    {
+        var now = new DateTime(2026, 3, 14, 12, 0, 0);
+
+        var result = HelloVideoEligibility.IsPending(
+            HelloVideoAttemptStatus.Played,
+            now.AddMinutes(-2),
+            now,
+            TimeSpan.FromMinutes(15)
+        );
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void IsInCooldown_WhenCooldownIsInFuture_ReturnsTrue()
+    {
+        var now = new DateTime(2026, 3, 14, 12, 0, 0);
+
+        Assert.True(HelloVideoEligibility.IsInCooldown(now.AddMinutes(5), now));
+    }
+
+    [Fact]
+    public void IsInCooldown_WhenCooldownHasPassed_ReturnsFalse()
+    {
+        var now = new DateTime(2026, 3, 14, 12, 0, 0);
+
+        Assert.False(HelloVideoEligibility.IsInCooldown(now.AddMinutes(-5), now));
+    }
+
+    [Fact]
+    public void NextCooldown_DoublesAndIsCappedAtSixHours()
+    {
+        var now = new DateTime(2026, 3, 14, 12, 0, 0);
+
+        Assert.Equal(now.AddMinutes(10), HelloVideoEligibility.NextCooldown(now, 1));
+        Assert.Equal(now.AddMinutes(20), HelloVideoEligibility.NextCooldown(now, 2));
+        Assert.Equal(now.AddMinutes(40), HelloVideoEligibility.NextCooldown(now, 3));
+        Assert.Equal(now.AddHours(6), HelloVideoEligibility.NextCooldown(now, 50));
+    }
 }

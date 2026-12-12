@@ -234,7 +234,13 @@ public class Program
         // также Scoped. HelloVideoWorker получает его через IServiceScopeFactory
         // отдельно для каждой отправки алерта.
         builder.Services.AddScoped<IHelloVideoNotifier, HelloVideoNotifier>();
-        builder.Services.AddHostedService<HelloVideoWorker>();
+        // Воркер нужен в двух ролях: как фоновая служба и как объект для
+        // gRPC-метода TestHelloVideo. AddHostedService<T> регистрирует только
+        // IHostedService, поэтому без отдельного singleton-а параметр
+        // TwitchControlGrpcService всегда был null и команда hellovideo
+        // отвечала «Не удалось сгенерировать видео».
+        builder.Services.AddSingleton<HelloVideoWorker>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<HelloVideoWorker>());
 
         // Викторина: локальный файл вопросов
         builder.Services.AddSingleton<ITwitchTrivia, TwitchTriviaService>();
