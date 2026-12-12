@@ -235,6 +235,26 @@ public partial class ClientUiImageWorkflowTests
         Assert.DoesNotContain("VITE_HMR_CLIENT_PORT", dockerfile, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Сбой экспорта кэша не должен валить публикацию образа.
+    /// </summary>
+    /// <remarks>
+    /// Релиз v0.3.0 упал на <c>waifu-gacha</c> с
+    /// <c>error writing layer blob: not_found</c>. buildx пишет кэш в GitHub
+    /// Actions Cache уже после <c>docker push</c>, поэтому красная задача
+    /// осталась без digest'а и итога, хотя образ в registry был. Кэш — ускорение
+    /// следующей сборки, а не результат релиза, поэтому <c>ignore-error=true</c>.
+    /// </remarks>
+    [Fact]
+    public void Build_cache_export_failure_does_not_fail_the_image()
+    {
+        Assert.Contains(
+            "cache-to: type=gha,mode=max,scope=${{ matrix.service }},ignore-error=true",
+            ReadWorkflow(),
+            StringComparison.Ordinal
+        );
+    }
+
     [GeneratedRegex(
         @"- service: client-ui\s*\r?\n\s*project: (?<project>[A-Za-z0-9._-]+)\s*\r?\n\s*dockerfile: (?<dockerfile>[A-Za-z0-9._-]+)"
     )]

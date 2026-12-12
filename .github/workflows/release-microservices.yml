@@ -400,7 +400,12 @@ jobs:
           # Кэш на сервис: общий на все 16 задач неэффективен — у каждого свои
           # слои restore/build.
           cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          # ignore-error: сборка релиза v0.3.0 упала на экспорте кэша
+          # (`error writing layer blob: not_found`) уже после успешного пуша
+          # образа. buildx экспортирует кэш после docker push, поэтому сбой
+          # записи кэша не должен помечать образ неопубликованным: кэш — это
+          # ускорение следующей сборки, а не результат релиза.
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }},ignore-error=true
           provenance: true
           build-args: |
             VERSION=${{ steps.meta.outputs.tag_nov }}
