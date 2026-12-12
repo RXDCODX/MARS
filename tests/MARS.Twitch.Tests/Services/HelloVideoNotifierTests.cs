@@ -3,7 +3,6 @@ using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Twitch.Infrastructure.Services.HelloVideos;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,7 +14,7 @@ namespace MARS.Twitch.Tests.Services;
 /// <summary>
 /// Нотификатор приветственного видео.
 ///
-/// Видео уходит в общий поток наград с уже подставленными пользователем и медиа.
+/// Видео уходит отдельным событием с уже подставленными пользователем и медиа.
 /// Проверяется, что без медиа событие не публикуется: иначе OBS получил бы
 /// оповещение без файла и показал бы пустую плашку.
 /// </summary>
@@ -34,17 +33,21 @@ public class HelloVideoNotifierTests
             .ReturnsAsync(media);
         var grpc = new Mock<IMarsGrpcClient>();
         grpc.SetupGet(client => client.MediaStorage).Returns(mediaStorage.Object);
+        var attemptId = Guid.NewGuid();
 
-        await new HelloVideoNotifier(
+        var sent = await new HelloVideoNotifier(
             bus.Object,
             grpc.Object,
             NullLogger<HelloVideoNotifier>.Instance
-        ).SendAlertAsync(Alert(media.Id));
+        ).SendAlertAsync(Alert(media.Id, attemptId: attemptId));
 
+        Assert.True(sent);
         bus.Verify(
             publisher =>
                 publisher.PublishAsync(
-                    It.Is<RewardRedeemedEvent>(rewardEvent => rewardEvent.Media == media),
+                    It.Is<HelloVideoAlertRequestedEvent>(request =>
+                        request.Media == media && request.AttemptId == attemptId
+                    ),
                     It.IsAny<DeliveryOptions>()
                 ),
             Times.Once
@@ -79,11 +82,11 @@ public class HelloVideoNotifierTests
         bus.Verify(
             publisher =>
                 publisher.PublishAsync(
-                    It.Is<RewardRedeemedEvent>(rewardEvent =>
-                        rewardEvent.UserName == "Pyro"
-                        && rewardEvent.User != null
-                        && rewardEvent.User.DisplayName == "Pyro"
-                        && rewardEvent.User.ChatColor == "#FF0000"
+                    It.Is<HelloVideoAlertRequestedEvent>(request =>
+                        request.DisplayName == "Pyro"
+                        && request.User != null
+                        && request.User.DisplayName == "Pyro"
+                        && request.User.ChatColor == "#FF0000"
                     ),
                     It.IsAny<DeliveryOptions>()
                 ),
@@ -99,12 +102,41 @@ public class HelloVideoNotifierTests
     {
         var bus = new Mock<IMessageBus>();
 
-        await new HelloVideoNotifier(
+        var sent = await new HelloVideoNotifier(
             bus.Object,
             new Mock<IMarsGrpcClient>().Object,
             NullLogger<HelloVideoNotifier>.Instance
         ).SendAlertAsync(Alert(Guid.Empty));
 
+        Assert.False(sent);
+        Assert.Empty(bus.Invocations);
+    }
+
+    /// <summary>
+    /// Без идентификатора попытки нельзя сопоставить подтверждение со строкой
+    /// зрителя, поэтому событие не публикуется.
+    /// </summary>
+    [Fact]
+    public async Task AlertWithoutAttemptIdIsSkipped()
+    {
+        var media = Media();
+        var bus = new Mock<IMessageBus>();
+        var mediaStorage = new Mock<IMediaStorageApi>();
+        mediaStorage
+            .Setup(client =>
+                client.GetMediaInfoAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(media);
+        var grpc = new Mock<IMarsGrpcClient>();
+        grpc.SetupGet(client => client.MediaStorage).Returns(mediaStorage.Object);
+
+        var sent = await new HelloVideoNotifier(
+            bus.Object,
+            grpc.Object,
+            NullLogger<HelloVideoNotifier>.Instance
+        ).SendAlertAsync(Alert(media.Id, attemptId: Guid.Empty));
+
+        Assert.False(sent);
         Assert.Empty(bus.Invocations);
     }
 
@@ -126,22 +158,25 @@ public class HelloVideoNotifierTests
         var missingGrpc = new Mock<IMarsGrpcClient>();
         missingGrpc.SetupGet(client => client.MediaStorage).Returns(missingMediaStorage.Object);
 
-        await new HelloVideoNotifier(
+        var sent = await new HelloVideoNotifier(
             bus.Object,
             missingGrpc.Object,
             NullLogger<HelloVideoNotifier>.Instance
         ).SendAlertAsync(Alert(Guid.CreateVersion7()));
 
+        Assert.False(sent);
         Assert.Empty(bus.Invocations);
     }
 
     private static HelloVideoAlertDto Alert(
         Guid mediaInfoId,
         string displayName = "Pyro",
-        string? chatColor = null
+        string? chatColor = null,
+        Guid? attemptId = null
     ) =>
         new()
         {
+            AttemptId = attemptId ?? Guid.NewGuid(),
             TwitchId = "pyro-id",
             MediaInfoId = mediaInfoId,
             DisplayName = displayName,
