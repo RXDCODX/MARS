@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/filename-case -- имя файла повторяет PascalCase-компонент */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -23,7 +22,10 @@ describe("AutoMessageBillboard", () => {
   it("не показывает плашку без сообщений", () => {
     render(<AutoMessageBillboard messages={[]} />);
 
-    expect(screen.getByTestId("obs-auto-message")).toBeTruthy();
+    const billboard = screen.getByTestId("obs-auto-message");
+
+    expect(billboard).toBeEmptyDOMElement();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryByText("Первое сообщение")).not.toBeInTheDocument();
   });
 });

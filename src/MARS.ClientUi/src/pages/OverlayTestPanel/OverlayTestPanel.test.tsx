@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/filename-case, unicorn/no-null -- имя файла повторяет компонент; payload без тела передаётся как null */
+/* eslint-disable unicorn/no-null -- payload без тела передаётся как null */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,10 +1,11 @@
-/* eslint-disable unicorn/filename-case -- тест лежит рядом с ThemeContext.test.tsx и назван по модулю */
-import { act, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useTheme } from "@/contexts/Theme";
+import { Providers } from "@/tests/renderWithProviders";
 import {
+  installMatchMediaMock,
   readThemeDom,
   renderWithTheme,
   resetThemeEnvironment,
@@ -43,7 +44,7 @@ afterEach(() => {
 });
 
 describe("тема доезжает до документа", () => {
-  it("ставит светлую тему по умолчанию", () => {
+  it("применяет сохранённую светлую тему к документу", () => {
     renderReport({ mode: "light" });
 
     expect(readThemeDom()).toEqual({
@@ -52,6 +53,21 @@ describe("тема доезжает до документа", () => {
       storedPreference: "light",
     });
     expect(screen.getByTestId("resolved").textContent).toBe("light");
+  });
+
+  it("без сохранённого предпочтения выбирает светлую тему по умолчанию", () => {
+    localStorage.removeItem("theme");
+    installMatchMediaMock(false);
+
+    render(<ThemeReport />, { wrapper: Providers });
+
+    expect(screen.getByTestId("preference").textContent).toBe("light");
+    expect(screen.getByTestId("resolved").textContent).toBe("light");
+    expect(readThemeDom()).toEqual({
+      documentTheme: "light",
+      bodyTheme: "light",
+      storedPreference: "light",
+    });
   });
 
   it("ставит тёмную тему и в html, и в body", () => {

@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/filename-case, unicorn/no-null -- имя файла повторяет компонент; setOverlayAdapter принимает null */
+/* eslint-disable unicorn/no-null -- setOverlayAdapter принимает null */
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

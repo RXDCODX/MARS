@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/filename-case -- helper назван по хуку useSiteColors */
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PageLoader } from "@/components/LazyLoader";

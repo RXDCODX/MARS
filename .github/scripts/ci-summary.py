@@ -279,14 +279,18 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
     ]
     for name, result in jobs.items():
         lines.append(f"| {name} | **{md(result)}** |")
+    coverage_thresholds = md(args.frontend_coverage_thresholds) or "unknown"
     for name, result in informational_jobs.items():
-        lines.append(f"| {name} | **{md(result)}** (report-only, не блокирует) |")
+        lines.append(
+            f"| {name} | **{md(result)}** (report-only; thresholds: "
+            f"**{coverage_thresholds}**) |"
+        )
 
     lines.extend([
         "",
         "Frontend coverage is measured separately and is **report-only**: its "
-        "60/60/95/95 thresholds are a target and the current baseline is ~26%, so its "
-        "status never changes the overall result.",
+        "60/60/95/95 thresholds are a target and the current baseline is ~26%, so neither "
+        "the job result nor the threshold outcome changes the overall result.",
     ])
 
     lines.extend(["", "## Regular test results", ""])
@@ -388,6 +392,7 @@ def main() -> int:
     parser.add_argument("--mutation-result", default="unknown")
     parser.add_argument("--frontend-result", default="unknown")
     parser.add_argument("--frontend-coverage-result", default="unknown")
+    parser.add_argument("--frontend-coverage-thresholds", default="unknown")
     parser.add_argument("--storybook-result", default="unknown")
     parser.add_argument("--e2e-result", default="unknown")
     parser.add_argument("--coverage-result", default="unknown")

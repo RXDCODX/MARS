@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/filename-case, unicorn/no-null -- имя файла повторяет компонент; отсутствующий мем приходит как null */
+/* eslint-disable unicorn/no-null -- отсутствующий мем приходит как null */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";

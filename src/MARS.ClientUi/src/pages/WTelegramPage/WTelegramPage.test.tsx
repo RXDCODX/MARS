@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/filename-case, unicorn/no-null -- имя файла повторяет компонент; errorMessage в контракте — null */
+/* eslint-disable unicorn/no-null -- errorMessage в контракте — null */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

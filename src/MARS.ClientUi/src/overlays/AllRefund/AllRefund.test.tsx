@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/filename-case -- имя файла повторяет PascalCase-компонент */
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

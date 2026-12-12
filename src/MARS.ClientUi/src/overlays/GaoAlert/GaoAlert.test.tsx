@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/filename-case, unicorn/no-null -- имя файла повторяет компонент; twitchUser в DTO типизирован null */
+/* eslint-disable unicorn/no-null -- twitchUser в DTO типизирован null */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

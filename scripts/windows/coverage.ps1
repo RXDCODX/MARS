@@ -55,8 +55,9 @@
     ReportGenerator: это другой инструмент (vitest + v8) и другой набор кода.
 
     Пороги в `vitest.config.ts` сейчас не выполняются — это цель, а не текущее
-    состояние. Скрипт не смягчает гейт: он завершается кодом vitest, но
-    печатает, что разрыв ожидаем и где смотреть отчёт.
+    состояние. Скрипт не смягчает гейт: при падении vitest функция возвращает 1,
+    напечатав настоящий код возврата, — разрыв назван явно, вместе с путём к
+    отчёту.
 
     На unix тот же замер делает `scripts/unix/coverage.sh`: там канонического
     PowerShell-скрипта нет, и поведение повторяет его шаги.
@@ -96,12 +97,6 @@ if ($Help) {
     exit 0
 }
 
-$canonical = Join-Path $script:MarsRoot ".github\scripts\coverage-local.ps1"
-
-if (-not (Test-Path -LiteralPath $canonical)) {
-    throw "Не найден канонический скрипт замера покрытия: $canonical"
-}
-
 function Invoke-MarsFrontendCoverage {
     <#
     .SYNOPSIS
@@ -118,8 +113,9 @@ function Invoke-MarsFrontendCoverage {
 
         Пороги в `vitest.config.ts` сейчас не выполняются, и это цель, а не
         текущее состояние (см. комментарий там же). Скрипт не смягчает гейт и не
-        выдаёт красное за зелёное: он возвращает код vitest, но печатает, что
-        разрыв ожидаем и где смотреть отчёт.
+        выдаёт красное за зелёное: при падении vitest функция возвращает 1,
+        напечатав настоящий код возврата, — разрыв назван явно, вместе с путём
+        к отчёту.
     #>
     $clientPath = Join-Path $script:MarsRoot "src\MARS.ClientUi"
 
@@ -186,6 +182,15 @@ try {
     $runFrontend = [bool]$Frontend -or [bool]$All
 
     if ($runDotnet) {
+        # Проверка канонического скрипта относится только к .NET-замеру:
+        # `-Frontend` не должен падать из-за отсутствия файла, который он не
+        # запускает.
+        $canonical = Join-Path $script:MarsRoot ".github\scripts\coverage-local.ps1"
+
+        if (-not (Test-Path -LiteralPath $canonical)) {
+            throw "Не найден канонический скрипт замера покрытия: $canonical"
+        }
+
         # Интерактивный выбор: спрашиваем только то, чего нет в вызове. Явно
         # переданные параметры, не-TTY и MARS_NONINTERACTIVE оставляют поведение
         # прежним — ни одного вопроса.

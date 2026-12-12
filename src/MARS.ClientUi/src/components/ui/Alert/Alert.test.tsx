@@ -1,5 +1,4 @@
-/* eslint-disable unicorn/filename-case -- директории компонентов названы в PascalCase */
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -71,6 +70,6 @@ describe("Alert", () => {
 
     await user.click(screen.getByRole("button"));
 
-    expect(screen.queryByRole("alert")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 });

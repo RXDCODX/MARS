@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/filename-case -- директории компонентов названы в PascalCase */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -34,7 +33,7 @@ describe("Layout", () => {
 
     expect(row.className).toContain("ant-flex");
     expect(row).toHaveStyle({ gap: "24px" });
-    expect(row).toHaveStyle({ flexWrap: "wrap" });
+    expect(row.className).toContain("ant-flex-wrap-wrap");
     expect(screen.getByText("Слева")).toBeTruthy();
   });
 

@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/filename-case, unicorn/no-null, unicorn/prefer-scoped-selector -- имя файла повторяет компонент; поля каталога и состояния типизированы null; у плашки нет доступного узла для миниатюры */
+/* eslint-disable unicorn/no-null, unicorn/prefer-scoped-selector -- поля каталога и состояния типизированы null; у плашки нет доступного узла для миниатюры */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

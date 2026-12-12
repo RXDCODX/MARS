@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/filename-case -- директории компонентов названы в PascalCase */
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";

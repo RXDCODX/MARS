@@ -1217,6 +1217,51 @@ public partial class ScriptsParityTests
                     + " с reportsDirectory в vitest.config.ts, иначе человек ищет отчёт"
                     + " там, где его нет."
             );
+
+            // «Только фронтенд» не должен доходить до .NET-части: иначе режим
+            // падает из-за канонического скрипта покрытия, который не зовёт.
+            if (platform == "windows")
+            {
+                Assert.Contains(
+                    "$runDotnet = -not [bool]$Frontend",
+                    text,
+                    StringComparison.Ordinal
+                );
+            }
+            else
+            {
+                var frontendBranch = text.IndexOf(
+                    "if [ \"$frontend\" = \"yes\" ]; then",
+                    StringComparison.Ordinal
+                );
+                var dotnetLeg = text.IndexOf("need_cmd dotnet", StringComparison.Ordinal);
+
+                Assert.True(
+                    frontendBranch >= 0 && dotnetLeg > frontendBranch,
+                    $"{file} запускает .NET-часть до выхода по --frontend:"
+                        + " «только фронтенд» на деле трогает dotnet."
+                );
+            }
+
+            // Красный порог обязан дойти до вызывающего: `|| true` или
+            // проглоченный код вернули бы успех при непройденном гейте.
+            Assert.DoesNotContain("run_frontend_coverage || true", text, StringComparison.Ordinal);
+
+            var propagation =
+                platform == "windows"
+                    ? "if ($frontendExit -ne 0) {"
+                    : "run_frontend_coverage || exit $?";
+
+            Assert.True(
+                text.Contains(propagation, StringComparison.Ordinal),
+                $"{file} не передаёт ненулевой код фронтенд-покрытия вызывающему:"
+                    + " красный порог выглядел бы как успешный прогон."
+            );
+
+            if (platform == "windows")
+            {
+                Assert.Contains("exit $frontendExit", text, StringComparison.Ordinal);
+            }
         }
     }
 

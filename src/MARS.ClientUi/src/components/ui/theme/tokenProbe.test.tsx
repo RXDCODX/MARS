@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/filename-case -- имя файла описывает компонент-пробник */
 import { waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 

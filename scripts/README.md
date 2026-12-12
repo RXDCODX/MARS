@@ -201,6 +201,12 @@ git clone --branch master https://github.com/RXDCODX/random-memes.git .\data\loc
 `-All`/`--all` делает то же после .NET-замера; красный .NET-гейт останавливает
 прогон, не доходя до фронтенда, а `--frontend` вообще не запускает .NET.
 
+Это не то же самое, что `yarn test:coverage` в `src/MARS.ClientUi`: та команда
+запускает оба проекта vitest, включая браузерный Storybook, и потому требует
+Playwright с Chromium. Скрипты выставляют `SKIP_STORYBOOK_VITEST=1` и меряют
+только unit-проект. Для числа, сравнимого с CI-задачей покрытия, используйте
+`-Frontend`/`--frontend`, а не `yarn test:coverage`; прогоны не эквивалентны.
+
 Фронтенд считается отдельно от .NET: другой инструмент (vitest + v8) и другой
 набор кода, поэтому в слияние ReportGenerator он не попадает.
 

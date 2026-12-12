@@ -44,7 +44,7 @@ Frontend coverage is measured separately from the .NET pipeline: another tool (v
 - `--testTimeout=60000` is required: coverage instrumentation pushes several existing test files past the 15 s `testTimeout` in the config. Do not raise the shared timeout instead — it still has to catch a hung test.
 - `SKIP_STORYBOOK_VITEST=1` keeps the Storybook browser project out of the run; otherwise vitest installs Playwright and Chromium for nothing.
 - Reports: `src/MARS.ClientUi/coverage/` — `coverage-summary.json`, `lcov.info`, `index.html`.
-- Thresholds in the config are lines 60 / branches 60 / functions 95 / statements 95. They are a **target**, not the current state (baseline when the target was set: ~26% lines and statements, ~25% functions and branches). Raise them as tests arrive; never lower them.
+- Thresholds in the config are lines 60 / branches 60 / functions 95 / statements 95. They are a **target**, not the current state; the measured baseline is recorded in the `test.coverage` comment in `src/MARS.ClientUi/vitest.config.ts`, which is the single source of truth for both the target and the baseline. Raise them as tests arrive; never lower them.
 - CI job `tests / MARS.ClientUI coverage` in `.github/workflows/ci.yml` runs this measurement. It is **non-blocking**: the coverage step is marked `continue-on-error`, the report is uploaded as `frontend-coverage-report`, a target-vs-current table goes to the step summary, and `ci-summary` lists the job as report-only, so a failed run never turns the workflow red or blocks a merge.
 
 ## Prioritizing gaps

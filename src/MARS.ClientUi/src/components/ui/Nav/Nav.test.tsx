@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/filename-case -- директории компонентов названы в PascalCase */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
