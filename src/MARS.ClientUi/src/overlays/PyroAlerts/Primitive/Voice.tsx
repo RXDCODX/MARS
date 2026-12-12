@@ -6,6 +6,7 @@ import muteImage from "@/assets/alerts/mute.png";
 import { MediaDto, Obs } from "@/shared/api";
 import { useOverlayHubInvoke } from "@/shared/api/realtime/useOverlayHubInvoke";
 
+import { reportAlertFailed } from "../ack/alertAck";
 import { resolveLocalMediaUrl } from "../resolveMediaUrl";
 import styles from "./Media.module.scss";
 
@@ -51,10 +52,11 @@ export function Voice({ mediaInfo, callback, isHighPrior }: Properties) {
   }, [isHighPrior]);
 
   const error = useCallback(() => {
+    reportAlertFailed(mediaInfo, "voice-error");
     unmuteAll();
     callback();
     throw new Error("Failed to play audio");
-  }, [callback, unmuteAll]);
+  }, [callback, mediaInfo, unmuteAll]);
 
   const muteAll = useCallback(() => {
     if (isHighPrior) {
