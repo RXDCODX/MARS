@@ -1,0 +1,275 @@
+import type { AxiosInstance, InternalAxiosRequestConfig } from "axios";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  SERVICE_API_KEY_HEADER,
+  SERVICE_API_KEY_STORAGE_KEY,
+  clearServiceApiKey,
+  getServiceApiKey,
+  installServiceApiKeyInterceptor,
+  isServiceApiKeyPromptSnoozed,
+  isServiceApiKeyRejection,
+  normalizeServiceApiKey,
+  onServiceApiKeyRejected,
+  setServiceApiKey,
+  shouldAttachServiceApiKey,
+  snoozeServiceApiKeyPrompt,
+  subscribeServiceApiKey,
+} from "./serviceApiKey";
+
+describe("serviceApiKey", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("stores a trimmed key and reads it back", () => {
+    setServiceApiKey("  secret-key  ");
+
+    expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBe("secret-key");
+    expect(getServiceApiKey()).toBe("secret-key");
+  });
+
+  it("returns null for a missing or blank key", () => {
+    expect(getServiceApiKey()).toBeNull();
+
+    setServiceApiKey("   ");
+
+    expect(getServiceApiKey()).toBeNull();
+    expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBeNull();
+  });
+
+  it("removes the key on clear", () => {
+    setServiceApiKey("secret");
+    clearServiceApiKey();
+
+    expect(getServiceApiKey()).toBeNull();
+  });
+
+  it("notifies local subscribers on change", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeServiceApiKey(listener);
+
+    setServiceApiKey("secret");
+    clearServiceApiKey();
+    unsubscribe();
+    setServiceApiKey("ignored");
+
+    expect(listener.mock.calls).toEqual([["secret"], [null]]);
+  });
+
+  it("remembers a snoozed prompt for the session only", () => {
+    expect(isServiceApiKeyPromptSnoozed()).toBe(false);
+
+    snoozeServiceApiKeyPrompt();
+
+    expect(isServiceApiKeyPromptSnoozed()).toBe(true);
+    expect(
+      localStorage.getItem("mars:service-api-key-prompt-snoozed")
+    ).toBeNull();
+  });
+
+  it("normalizes null and whitespace to an empty string", () => {
+    expect(normalizeServiceApiKey(null)).toBe("");
+    expect(normalizeServiceApiKey(undefined)).toBe("");
+    expect(normalizeServiceApiKey("  a  ")).toBe("a");
+  });
+
+  describe("shouldAttachServiceApiKey", () => {
+    it("attaches to regular service routes", () => {
+      expect(shouldAttachServiceApiKey("/api/WaifuRoll/waifus")).toBe(true);
+      expect(shouldAttachServiceApiKey("/api/Shikimori/anime")).toBe(true);
+    });
+
+    it("skips routes where Gateway injects the key itself", () => {
+      expect(shouldAttachServiceApiKey("/api/RootState/root")).toBe(false);
+      expect(shouldAttachServiceApiKey("/api/Dashboard/overview")).toBe(false);
+      expect(shouldAttachServiceApiKey("/api/EnvironmentVariable/all")).toBe(
+        false
+      );
+      expect(shouldAttachServiceApiKey("/api/StreamArchive/items")).toBe(false);
+      expect(shouldAttachServiceApiKey("/api/ShikimoriRateLimiter/status")).toBe(
+        false
+      );
+    });
+
+    it("skips non-API traffic such as hubs and static files", () => {
+      expect(shouldAttachServiceApiKey("/hubs/overlay")).toBe(false);
+      expect(shouldAttachServiceApiKey("/assets/logo.svg")).toBe(false);
+    });
+
+    it("resolves absolute URLs to their path", () => {
+      expect(
+        shouldAttachServiceApiKey("https://example.test/api/Shikimori/anime")
+      ).toBe(true);
+      expect(
+        shouldAttachServiceApiKey("https://example.test/api/RootState/root")
+      ).toBe(false);
+    });
+  });
+
+  describe("isServiceApiKeyRejection", () => {
+    it("recognizes the authentication scheme header", () => {
+      expect(
+        isServiceApiKeyRejection({
+          status: 401,
+          url: "/api/WaifuRoll/waifus",
+          wwwAuthenticate: "ServiceApiKey",
+        })
+      ).toBe(true);
+    });
+
+    it("recognizes a rejected client-key route without the header", () => {
+      expect(
+        isServiceApiKeyRejection({
+          status: 403,
+          url: "/api/Shikimori/anime",
+        })
+      ).toBe(true);
+    });
+
+    it("ignores unrelated failures", () => {
+      expect(
+        isServiceApiKeyRejection({
+          status: 401,
+          url: "/api/Twitch/auth",
+        })
+      ).toBe(false);
+      expect(
+        isServiceApiKeyRejection({
+          status: 500,
+          url: "/api/Shikimori/anime",
+        })
+      ).toBe(false);
+    });
+  });
+
+  describe("axios interceptor", () => {
+    /**
+     * Минимальный двойник axios-инстанса: хранит обработчики, которые
+     * регистрирует `installServiceApiKeyInterceptor`, и прогоняет через них
+     * конфиг запроса. Сеть и настоящий axios тесту не нужны.
+     */
+    const createInstance = () => {
+      const handlers: {
+        request?: (
+          config: InternalAxiosRequestConfig
+        ) => InternalAxiosRequestConfig | Promise<InternalAxiosRequestConfig>;
+        responseError?: (error: unknown) => Promise<never>;
+      } = {};
+
+      const instance = {
+        interceptors: {
+          request: {
+            use: (
+              handler: (
+                config: InternalAxiosRequestConfig
+              ) =>
+                | InternalAxiosRequestConfig
+                | Promise<InternalAxiosRequestConfig>
+            ) => {
+              handlers.request = handler;
+            },
+          },
+          response: {
+            use: (
+              _onFulfilled: unknown,
+              onRejected: (error: unknown) => Promise<never>
+            ) => {
+              handlers.responseError = onRejected;
+            },
+          },
+        },
+      } as unknown as AxiosInstance;
+
+      installServiceApiKeyInterceptor(instance);
+
+      const run = async (url: string) => {
+        const headers = new Map<string, string>();
+
+        const config = {
+          url,
+          headers: {
+            set: (name: string, value: string) => headers.set(name, value),
+            get: (name: string) => headers.get(name),
+          },
+        } as unknown as InternalAxiosRequestConfig;
+
+        await handlers.request?.(config);
+
+        return headers;
+      };
+
+      const reject = async (error: unknown) => {
+        await handlers.responseError?.(error);
+      };
+
+      return { run, reject };
+    };
+
+    it("adds the header to protected requests", async () => {
+      setServiceApiKey("secret");
+
+      const headers = await createInstance().run("/api/Shikimori/anime");
+
+      expect(headers.get(SERVICE_API_KEY_HEADER)).toBe("secret");
+    });
+
+    it("does not add the header to gateway-managed routes", async () => {
+      setServiceApiKey("secret");
+
+      const headers = await createInstance().run("/api/RootState/root");
+
+      expect(headers.has(SERVICE_API_KEY_HEADER)).toBe(false);
+    });
+
+    it("does nothing when no key is stored", async () => {
+      const headers = await createInstance().run("/api/WaifuRoll/waifus");
+
+      expect(headers.has(SERVICE_API_KEY_HEADER)).toBe(false);
+    });
+
+    it("reports a ServiceApiKey rejection to subscribers", async () => {
+      const listener = vi.fn();
+      const unsubscribe = onServiceApiKeyRejected(listener);
+      const { reject } = createInstance();
+
+      await reject({
+        config: { url: "/api/Shikimori/anime" },
+        response: {
+          status: 401,
+          headers: { "www-authenticate": "ServiceApiKey" },
+        },
+      }).catch(() => {});
+
+      unsubscribe();
+
+      expect(listener).toHaveBeenCalledWith({
+        status: 401,
+        path: "/api/Shikimori/anime",
+      });
+    });
+
+    it("ignores rejections on gateway-managed routes", async () => {
+      const listener = vi.fn();
+      const unsubscribe = onServiceApiKeyRejected(listener);
+      const { reject } = createInstance();
+
+      await reject({
+        config: { url: "/api/RootState/root" },
+        response: {
+          status: 401,
+          headers: { "www-authenticate": "ServiceApiKey" },
+        },
+      }).catch(() => {});
+
+      unsubscribe();
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+});

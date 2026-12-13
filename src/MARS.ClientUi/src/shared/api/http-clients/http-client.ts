@@ -20,6 +20,7 @@ import type {
 import axios from "axios";
 
 import { getApiBaseUrl } from "../api-config";
+import { installServiceApiKeyInterceptor } from "../serviceApiKey";
 
 export type QueryParamsType = Record<string | number, any>;
 
@@ -205,6 +206,10 @@ export class HttpClient<SecurityDataType = unknown> {
     this.secure = secure;
     this.format = format;
     this.securityWorker = securityWorker;
+    // Ключ доступа ставится перехватчиком, а не при создании инстанса:
+    // значение может измениться после загрузки модулей. Правило «каким
+    // маршрутам нужен ключ» живёт в `shared/api/serviceApiKey`.
+    installServiceApiKeyInterceptor(this.instance);
   }
 
   public setSecurityData = (data: SecurityDataType | null) => {
