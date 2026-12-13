@@ -28,7 +28,7 @@ public sealed class TelegramLinkRulesControllerTests : IDisposable
     public void Переменные_Возвращаются_Без_Фигурных_Скобок()
     {
         var result = Controller().GetVariables();
-        var payload = Payload<IReadOnlyList<LinkRuleVariableDto>>(result.Result);
+        var payload = Payload<IReadOnlyList<TelegramLinkRuleVariableDto>>(result.Result);
 
         Assert.True(payload.Success);
         Assert.NotEmpty(payload.Result!);
@@ -49,7 +49,7 @@ public sealed class TelegramLinkRulesControllerTests : IDisposable
         await SeedPeerAsync(42, TelegramPeerKind.User, null);
 
         var result = await Controller().GetChats(Token);
-        var payload = Payload<IReadOnlyList<LinkRuleChatOptionDto>>(result.Result);
+        var payload = Payload<IReadOnlyList<TelegramLinkRuleChatOptionDto>>(result.Result);
 
         Assert.True(payload.Success);
         Assert.Equal(new[] { "Группа", "Канал" }, payload.Result!.Select(chat => chat.Title));
@@ -63,7 +63,7 @@ public sealed class TelegramLinkRulesControllerTests : IDisposable
     public async Task Чаты_Без_Записей_Возвращают_Пустой_Список()
     {
         var result = await Controller().GetChats(Token);
-        var payload = Payload<IReadOnlyList<LinkRuleChatOptionDto>>(result.Result);
+        var payload = Payload<IReadOnlyList<TelegramLinkRuleChatOptionDto>>(result.Result);
 
         Assert.True(payload.Success);
         Assert.Empty(payload.Result!);
@@ -74,13 +74,13 @@ public sealed class TelegramLinkRulesControllerTests : IDisposable
     {
         var result = Controller()
             .Preview(
-                new LinkRulePreviewRequest(
+                new TelegramLinkRulePreviewRequest(
                     @"https?://(?:www\.)?x\.com(/[^\s]*)?",
                     "https://fixupx.com$1",
                     "смотри https://x.com/user/status/1"
                 )
             );
-        var payload = Payload<LinkRulePreviewDto>(result.Result);
+        var payload = Payload<TelegramLinkRulePreviewDto>(result.Result);
 
         Assert.True(payload.Success);
         Assert.True(payload.Result!.Changed);
@@ -92,13 +92,13 @@ public sealed class TelegramLinkRulesControllerTests : IDisposable
     {
         var result = Controller()
             .Preview(
-                new LinkRulePreviewRequest(
+                new TelegramLinkRulePreviewRequest(
                     @"https?://(?:www\.)?x\.com(/[^\s]*)?",
                     "https://fixupx.com$1",
                     "смотри https://example.org/page"
                 )
             );
-        var payload = Payload<LinkRulePreviewDto>(result.Result);
+        var payload = Payload<TelegramLinkRulePreviewDto>(result.Result);
 
         Assert.True(payload.Success);
         Assert.False(payload.Result!.Changed);
@@ -109,8 +109,10 @@ public sealed class TelegramLinkRulesControllerTests : IDisposable
     public void Предпросмотр_С_Битым_Regex_Возвращает_Ошибку()
     {
         var result = Controller()
-            .Preview(new LinkRulePreviewRequest("(", "https://fixupx.com", "https://x.com/a"));
-        var payload = Payload<LinkRulePreviewDto>(result.Result);
+            .Preview(
+                new TelegramLinkRulePreviewRequest("(", "https://fixupx.com", "https://x.com/a")
+            );
+        var payload = Payload<TelegramLinkRulePreviewDto>(result.Result);
 
         Assert.False(payload.Success);
         Assert.Contains("регулярное", payload.ErrorMessage, StringComparison.OrdinalIgnoreCase);

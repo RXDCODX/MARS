@@ -65,7 +65,7 @@ public class DiscordLinkRulesControllerTests
         var controller = Create(new Mock<IDiscordGatewayStatus>().Object);
 
         var result = controller.Preview(
-            new LinkRulePreviewRequest(
+            new DiscordLinkRulePreviewRequest(
                 @"https?://twitter\.com/(\S+)",
                 "https://fixupx.com/$1",
                 "смотри https://twitter.com/x/status/1"
@@ -84,7 +84,7 @@ public class DiscordLinkRulesControllerTests
         var controller = Create(new Mock<IDiscordGatewayStatus>().Object);
 
         var result = controller.Preview(
-            new LinkRulePreviewRequest(
+            new DiscordLinkRulePreviewRequest(
                 @"https?://twitter\.com/(\S+)",
                 "https://fixupx.com/$1",
                 "текст без ссылки"
@@ -103,7 +103,7 @@ public class DiscordLinkRulesControllerTests
         var controller = Create(new Mock<IDiscordGatewayStatus>().Object);
 
         var result = controller.Preview(
-            new LinkRulePreviewRequest("(", "https://fixupx.com/$1", "текст")
+            new DiscordLinkRulePreviewRequest("(", "https://fixupx.com/$1", "текст")
         );
 
         var payload = Payload(result);
