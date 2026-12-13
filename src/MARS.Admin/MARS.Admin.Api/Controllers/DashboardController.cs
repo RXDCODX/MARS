@@ -170,6 +170,28 @@ public class DashboardController(
                 AdminOperationResult<List<DashboardActivityDto>>.Ok("Активности получены", dto)
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Клиент закрыл запрос (перезапрос дашборда, уход со страницы) — это
+            // не ошибка: не засоряем журнал Error и сохраняем контракт деградации.
+            logger.LogDebug("Запрос активностей отменён клиентом.");
+            return Ok(
+                AdminOperationResult<List<DashboardActivityDto>>.Bad(
+                    "Не удалось загрузить активности",
+                    []
+                )
+            );
+        }
+        catch (LokiQueryTimeoutException ex)
+        {
+            logger.LogWarning(ex, "Таймаут запроса активностей к Loki.");
+            return Ok(
+                AdminOperationResult<List<DashboardActivityDto>>.Bad(
+                    "Не удалось загрузить активности",
+                    []
+                )
+            );
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load dashboard activities");
@@ -259,6 +281,14 @@ public class DashboardController(
                 .OrderByDescending(item => item.Count)
                 .Take(8)
                 .ToList();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.LogDebug("Запрос статистики активностей отменён клиентом.");
+        }
+        catch (LokiQueryTimeoutException ex)
+        {
+            logger.LogWarning(ex, "Таймаут запроса статистики активностей к Loki.");
         }
         catch (Exception ex)
         {
