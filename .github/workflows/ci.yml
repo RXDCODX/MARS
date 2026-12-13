@@ -392,10 +392,10 @@ jobs:
       - tests
       - mutation
       - frontend
-      - frontend-coverage
+      - coverage-frontend
       - storybook
       - e2e
-      - coverage
+      - coverage-backend
     if: always()
 
     steps:
@@ -441,11 +441,11 @@ jobs:
           TESTS_RESULT: ${{ needs.tests.result }}
           MUTATION_RESULT: ${{ needs.mutation.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
-          FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage.result }}
-          FRONTEND_COVERAGE_THRESHOLDS: ${{ needs.frontend-coverage.outputs.thresholds }}
+          FRONTEND_COVERAGE_RESULT: ${{ needs.coverage-frontend.result }}
+          FRONTEND_COVERAGE_THRESHOLDS: ${{ needs.coverage-frontend.outputs.thresholds }}
           STORYBOOK_RESULT: ${{ needs.storybook.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
-          COVERAGE_RESULT: ${{ needs.coverage.result }}
+          COVERAGE_RESULT: ${{ needs.coverage-backend.result }}
         run: |
           python3 .github/scripts/ci-summary.py \
             --test-artifacts artifacts/tests \
@@ -656,8 +656,13 @@ jobs:
   # ≈26.3%, functions 24.93%, branches ≈25.1%. Отдельная задача позволяет
   # публиковать отчёт артефактом и печатать разрыв в step summary, не делая
   # ветку красной с первого дня: сам шаг покрытия помечен `continue-on-error`.
-  frontend-coverage:
-    name: tests / MARS.ClientUI coverage
+  #
+  # Отдельно и от `coverage-backend`: там другой тулчейн (setup-dotnet,
+  # ReportGenerator, Cobertura), гейт блокирующий по 98% методов, а сама задача
+  # пропускается при любом падении backend-тестов. Сложенное туда покрытие
+  # фронтенда исчезало бы ровно тогда, когда отчёт нужен для разбора красного PR.
+  coverage-frontend:
+    name: tests / frontend coverage
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -953,8 +958,10 @@ jobs:
         if: always()
         run: docker compose --env-file .env.production down -v --remove-orphans
 
-  coverage:
-    name: tests-coverage
+  # Имя задачи — `tests / backend coverage`, чтобы рядом с парной
+  # `tests / frontend coverage` было видно, какую сторону оно меряет.
+  coverage-backend:
+    name: tests / backend coverage
     runs-on: ubuntu-latest
     needs:
       - build
