@@ -6,10 +6,12 @@ import { StateBlock } from "@/components/ui";
 
 import { useWaifuRollStore } from "../store/useWaifuRollStore";
 import styles from "../WaifuRollPage.module.scss";
+import CardImage from "./CardImage";
 
 const HusbandList: React.FC = () => {
   const husbands = useWaifuRollStore(s => s.husbands);
   const waifus = useWaifuRollStore(s => s.waifus);
+  const twitchUsers = useWaifuRollStore(s => s.twitchUsers);
   const isLoading = useWaifuRollStore(s => s.isLoading);
   const searchQuery = useWaifuRollStore(s => s.searchQuery);
   const sortDirection = useWaifuRollStore(s => s.sortDirection);
@@ -31,10 +33,15 @@ const HusbandList: React.FC = () => {
       return sorted;
     }
 
-    return sorted.filter(h =>
-      h.twitchId.toLowerCase().includes(normalizedQuery)
-    );
-  }, [husbands, searchQuery, sortDirection]);
+    return sorted.filter(h => {
+      const displayName = twitchUsers?.[h.twitchId]?.displayName;
+
+      return (
+        h.twitchId.toLowerCase().includes(normalizedQuery) ||
+        (displayName?.toLowerCase().includes(normalizedQuery) ?? false)
+      );
+    });
+  }, [husbands, searchQuery, sortDirection, twitchUsers]);
 
   const findWaifuForHusband = (waifuBrideId?: string | null) => {
     if (!waifuBrideId) {
@@ -80,6 +87,8 @@ const HusbandList: React.FC = () => {
         <div className={styles.cardGrid}>
           {filteredHusbands.map(husband => {
             const waifu = findWaifuForHusband(husband.waifuBrideId);
+            const twitchUser = twitchUsers?.[husband.twitchId];
+            const displayName = twitchUser?.displayName || husband.twitchId;
 
             return (
               <div
@@ -87,13 +96,14 @@ const HusbandList: React.FC = () => {
                 className={styles.card}
                 data-testid={`card-husband-${husband.twitchId}`}
               >
-                <div className={styles.cardImage}>
-                  <div className={styles.avatarPlaceholder}>
-                    <User size={48} />
-                  </div>
-                </div>
+                <CardImage
+                  src={twitchUser?.profileImageUrl}
+                  alt={displayName}
+                  fallback={<User size={48} aria-hidden="true" />}
+                  testId={`card-husband-image-${husband.twitchId}`}
+                />
                 <div className={styles.cardBody}>
-                  <div className={styles.cardName}>{husband.twitchId}</div>
+                  <div className={styles.cardName}>{displayName}</div>
                   <div className={styles.cardStats}>
                     <span>Роулов: {husband.orderCount}</span>
                   </div>

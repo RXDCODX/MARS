@@ -6,6 +6,7 @@ import { StateBlock } from "@/components/ui";
 
 import { useWaifuRollStore } from "../store/useWaifuRollStore";
 import styles from "../WaifuRollPage.module.scss";
+import CardImage from "./CardImage";
 
 const WaifuList: React.FC = () => {
   const waifus = useWaifuRollStore(s => s.waifus);
@@ -90,16 +91,11 @@ const WaifuList: React.FC = () => {
                 className={styles.card}
                 data-testid={`card-waifu-${waifu.shikiId}`}
               >
-                <div className={styles.cardImage}>
-                  <img
-                    src={waifu.imageUrl}
-                    alt={waifu.name}
-                    loading="lazy"
-                    onError={e => {
-                      (e.target as HTMLImageElement).style.display = "none";
-                    }}
-                  />
-                </div>
+                <CardImage
+                  src={waifu.imageUrl}
+                  alt={waifu.name}
+                  testId={`card-waifu-image-${waifu.shikiId}`}
+                />
                 <div className={styles.cardBody}>
                   <div className={styles.cardName}>{waifu.name}</div>
                   {waifu.anime && (

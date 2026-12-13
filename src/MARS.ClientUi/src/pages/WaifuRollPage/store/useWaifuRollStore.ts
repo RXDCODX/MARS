@@ -1,9 +1,11 @@
 import { create } from "zustand";
 
 import { defaultApiConfig } from "@/shared/api/api-config";
+import { TwitchUsers } from "@/shared/api/http-clients/TwitchUsers";
 import { WaifuRoll } from "@/shared/api/http-clients/WaifuRoll";
 import type {
   HusbandDto,
+  TwitchUserDto,
   WaifuDto,
   WaifuRollAudioDto,
 } from "@/shared/api/types/data-contracts";
@@ -32,12 +34,15 @@ interface WaifuRollStoreState {
   mode: WaifuRollMode;
   waifus: WaifuDto[];
   husbands: HusbandDto[];
+  twitchUsers: Record<string, TwitchUserDto>;
   audios: WaifuRollAudioDto[];
   searchQuery: string;
   sortDirection: "asc" | "desc";
   isLoading: boolean;
   isSubmitting: boolean;
   isDeleting: boolean;
+  isTwitchUsersLoading: boolean;
+  twitchUsersLoaded: boolean;
   error: string;
   showForm: boolean;
   formMode: "create" | "edit";
@@ -70,6 +75,7 @@ interface WaifuRollStoreState {
   loadHusbands: (
     options?: LoadListOptions
   ) => Promise<OperationResult | undefined>;
+  loadTwitchUsers: () => Promise<void>;
   loadAudios: (
     options?: LoadListOptions
   ) => Promise<OperationResult | undefined>;
@@ -83,17 +89,21 @@ interface WaifuRollStoreState {
 }
 
 const api = new WaifuRoll(defaultApiConfig);
+const twitchUsersApi = new TwitchUsers(defaultApiConfig);
 
 export const useWaifuRollStore = create<WaifuRollStoreState>((set, get) => ({
   mode: "waifu",
   waifus: [],
   husbands: [],
+  twitchUsers: {},
   audios: [],
   searchQuery: "",
   sortDirection: "desc",
   isLoading: false,
   isSubmitting: false,
   isDeleting: false,
+  isTwitchUsersLoading: false,
+  twitchUsersLoaded: false,
   error: "",
   showForm: false,
   formMode: "create",
@@ -203,6 +213,35 @@ export const useWaifuRollStore = create<WaifuRollStoreState>((set, get) => ({
 
       set({ isLoading: false, error: text });
       return showToast ? createErrorResult(text) : undefined;
+    }
+  },
+
+  // Один запрос на страницу: карточки мужей берут аватар и имя из этого
+  // справочника по twitchId, поэтому N+1 запросов нет. Ошибка не критична —
+  // карточка покажет заглушку и останется рабочей.
+  loadTwitchUsers: async () => {
+    const { isTwitchUsersLoading, twitchUsersLoaded } = get();
+    if (isTwitchUsersLoading || twitchUsersLoaded) {
+      return;
+    }
+
+    set({ isTwitchUsersLoading: true });
+    try {
+      const response = await twitchUsersApi.twitchUsersList();
+      const result = response.data;
+      if (result.success && result.data) {
+        set({
+          twitchUsers: Object.fromEntries(
+            result.data.map(user => [user.twitchId, user])
+          ),
+          twitchUsersLoaded: true,
+        });
+      }
+    } catch {
+      // Профили не загрузились — это не ошибка страницы: ниже сработает
+      // заглушка, а данные мужей останутся доступны.
+    } finally {
+      set({ isTwitchUsersLoading: false });
     }
   },
 
