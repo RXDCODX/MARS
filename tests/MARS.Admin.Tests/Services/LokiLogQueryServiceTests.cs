@@ -29,9 +29,28 @@ public class LokiLogQueryServiceTests
         );
 
         var log = Assert.Single(logs);
-        Assert.Equal("[system] Бот подключён к Telegram и принимает обновления", log.Message);
+        Assert.Equal("Бот подключён к Telegram и принимает обновления", log.Message);
         Assert.Equal("system", log.ActorDisplayName);
         Assert.Equal(rawLine, log.RawMessage);
+    }
+
+    /// <summary>
+    /// JSON-ветка обязана вести себя так же, как plain: префикс [actor] не
+    /// остаётся в тексте, а становится ActorDisplayName.
+    /// </summary>
+    [Fact]
+    public async Task JsonActorPrefixIsMovedOutOfMessage()
+    {
+        var service = CreateService(BuildLokiResponse("""{"body":"[vasya] привет"}"""));
+
+        var logs = await service.QueryAsync(
+            new ServiceLogQuery(),
+            TestContext.Current.CancellationToken
+        );
+
+        var log = Assert.Single(logs);
+        Assert.Equal("привет", log.Message);
+        Assert.Equal("vasya", log.ActorDisplayName);
     }
 
     [Fact]
@@ -130,13 +149,77 @@ public class LokiLogQueryServiceTests
         Assert.Equal("лейбл", Assert.Single(logs).ActorDisplayName);
     }
 
-    private static LokiLogQueryService CreateService(string responseBody)
+    /// <summary>
+    /// Истечение Timeout у HttpClient — это недоступность Loki: сервис обязан
+    /// перевести её в LokiQueryTimeoutException, иначе дашборд покажет общую
+    /// ошибку сети вместо понятного «Loki не ответил».
+    /// </summary>
+    [Fact]
+    public async Task HttpClientTimeoutIsReportedAsLokiTimeout()
     {
-        var handler = new StubHandler(responseBody);
+        var service = CreateService(
+            new SlowHandler(TimeSpan.FromSeconds(5)),
+            timeout: TimeSpan.FromMilliseconds(50)
+        );
+
+        await Assert.ThrowsAsync<LokiQueryTimeoutException>(() =>
+            service.QueryAsync(new ServiceLogQuery(), TestContext.Current.CancellationToken)
+        );
+    }
+
+    /// <summary>
+    /// Отмена клиентом (AbortSignal дашборда) — штатное завершение, а не
+    /// таймаут Loki: исключение пробрасывается как есть.
+    /// </summary>
+    [Fact]
+    public async Task CallerCancellationIsNotReportedAsLokiTimeout()
+    {
+        var service = CreateService(BuildLokiResponse("[system] текст"));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.QueryAsync(new ServiceLogQuery(), cancellation.Token)
+        );
+
+        Assert.IsNotType<LokiQueryTimeoutException>(exception);
+    }
+
+    /// <summary>
+    /// Не всякая OperationCanceledException — таймаут: отмена изнутри клиента
+    /// (не по токену вызывающего) не должна маскироваться под
+    /// LokiQueryTimeoutException. Именно это обеспечивает фильтр по
+    /// TimeoutException.
+    /// </summary>
+    [Fact]
+    public async Task UnrelatedCancellationIsNotReportedAsLokiTimeout()
+    {
+        var service = CreateService(new SelfCancelledHandler());
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.QueryAsync(new ServiceLogQuery(), TestContext.Current.CancellationToken)
+        );
+
+        Assert.IsNotType<LokiQueryTimeoutException>(exception);
+    }
+
+    private static LokiLogQueryService CreateService(string responseBody) =>
+        CreateService(new StubHandler(responseBody));
+
+    private static LokiLogQueryService CreateService(
+        HttpMessageHandler handler,
+        TimeSpan? timeout = null
+    )
+    {
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory
             .Setup(instance => instance.CreateClient(It.IsAny<string>()))
-            .Returns(() => new HttpClient(handler, disposeHandler: false));
+            .Returns(() =>
+                new HttpClient(handler, disposeHandler: false)
+                {
+                    Timeout = timeout ?? TimeSpan.FromSeconds(30),
+                }
+            );
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -188,6 +271,41 @@ public class LokiLogQueryServiceTests
                 {
                     Content = new StringContent(body, Encoding.UTF8, "application/json"),
                 }
+            );
+    }
+
+    /// <summary>
+    /// Отвечает дольше таймаута клиента: так воспроизводится зависший Loki,
+    /// не открывая реального соединения.
+    /// </summary>
+    private sealed class SlowHandler(TimeSpan delay) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            await Task.Delay(delay, cancellationToken);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    /// <summary>
+    /// Отменяет запрос сам, не дожидаясь токена вызывающего: HttpClient не
+    /// вкладывает сюда TimeoutException, поэтому это не таймаут Loki.
+    /// </summary>
+    private sealed class SelfCancelledHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromException<HttpResponseMessage>(
+                new OperationCanceledException("внутренняя отмена")
             );
     }
 }

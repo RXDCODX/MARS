@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using System.Reflection;
 using System.Text;
 using MARS.Gateway.Swagger;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
@@ -273,6 +275,89 @@ public class SwaggerAggregatorServiceTests
         Assert.Equal(4, handler.RequestCount);
     }
 
+    /// <summary>
+    /// Постоянно упавший сервис не должен вечно держать агрегатор в быстром
+    /// режиме: после исчерпания лимита попыток запросы идут только на обычном
+    /// интервале обновления. На каждый документ каждого сконфигурированного
+    /// сервиса приходится ровно пять запросов, дальше окно коротких повторов
+    /// молчит.
+    /// </summary>
+    [Fact]
+    public async Task PermanentlyFailingServiceIsNotRetriedInFastModeForever()
+    {
+        const int attemptsBeforeBackoff = 5;
+        var handler = new CountingStatusHandler(HttpStatusCode.ServiceUnavailable, string.Empty);
+        var aggregator = new SwaggerAggregatorService(
+            ClientFactory(handler),
+            Options.Create(new ServiceEndpoints { OBS = "http://obs:8080" }),
+            NullLogger<SwaggerAggregatorService>.Instance,
+            refreshInterval: TimeSpan.FromSeconds(30),
+            retryInterval: TimeSpan.FromMilliseconds(20)
+        );
+        var expectedRequests = aggregator.ServiceEndpoints.Count * 2 * attemptsBeforeBackoff;
+
+        await aggregator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await WaitUntilAsync(() => handler.RequestCount >= expectedRequests);
+
+            // В разы больше retryInterval: без выхода из быстрого режима
+            // счётчик успел бы заметно вырасти.
+            await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
+
+            Assert.Equal(expectedRequests, handler.RequestCount);
+        }
+        finally
+        {
+            await aggregator.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// 404 на документ хабов — это норма на старте, но сервис может подключить
+    /// хаб-сваггер позже. Тогда документ обязан закэшироваться на обычном
+    /// обходе, а пометка «хабов нет» — сброситься, иначе hubs скрыты до
+    /// перезапуска агрегатора.
+    /// </summary>
+    [Fact]
+    public async Task HubsDocumentAppearingLaterIsCachedAndClearsUnavailableMark()
+    {
+        var handler = new HubsAppearHandler(notFoundTimes: 2);
+        var aggregator = new SwaggerAggregatorService(
+            ClientFactory(handler),
+            Options.Create(new ServiceEndpoints { OBS = "http://obs:8080" }),
+            NullLogger<SwaggerAggregatorService>.Instance,
+            refreshInterval: TimeSpan.FromMilliseconds(50),
+            retryInterval: TimeSpan.FromMilliseconds(20)
+        );
+
+        await aggregator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await WaitUntilAsync(() => aggregator.CachedHubsDocs.ContainsKey("OBS"));
+        }
+        finally
+        {
+            await aggregator.StopAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Contains("OBS", aggregator.CachedHubsDocs.Keys);
+        Assert.False(IsHubsMarkedUnavailable(aggregator, "OBS"));
+    }
+
+    private static bool IsHubsMarkedUnavailable(SwaggerAggregatorService aggregator, string service)
+    {
+        var field = typeof(SwaggerAggregatorService).GetField(
+            "_hubsUnavailable",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        );
+        var unavailable = Assert.IsType<ConcurrentDictionary<string, byte>>(
+            field!.GetValue(aggregator)
+        );
+
+        return unavailable.ContainsKey(service);
+    }
+
     private static ServiceEndpoints ObsAndTts() =>
         new()
         {
@@ -349,6 +434,52 @@ public class SwaggerAggregatorServiceTests
         {
             Interlocked.Increment(ref _requests);
             return Task.FromResult(Response(HttpStatusCode.OK, body));
+        }
+    }
+
+    private sealed class CountingStatusHandler(HttpStatusCode status, string body)
+        : HttpMessageHandler
+    {
+        private int _requests;
+
+        public int RequestCount => Volatile.Read(ref _requests);
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            Interlocked.Increment(ref _requests);
+            return Task.FromResult(Response(status, body));
+        }
+    }
+
+    /// <summary>
+    /// Отдаёт 404 на документ хабов первые <paramref name="notFoundTimes"/>
+    /// запросов, затем — рабочий документ: так сервис ведёт себя, когда
+    /// хаб-сваггер подключили уже после старта агрегатора.
+    /// </summary>
+    private sealed class HubsAppearHandler(int notFoundTimes) : HttpMessageHandler
+    {
+        private int _hubsRequests;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            if (request.RequestUri?.AbsolutePath.Contains("/swagger/hubs/") != true)
+            {
+                return Task.FromResult(Response(HttpStatusCode.OK, Spec));
+            }
+
+            var attempt = Interlocked.Increment(ref _hubsRequests);
+
+            return Task.FromResult(
+                attempt <= notFoundTimes
+                    ? Response(HttpStatusCode.NotFound, string.Empty)
+                    : Response(HttpStatusCode.OK, Spec)
+            );
         }
     }
 

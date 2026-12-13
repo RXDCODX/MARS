@@ -28,9 +28,20 @@ public class WaifuImageUrlTests
     }
 
     [Fact]
-    public void ExternalUrlGetsPrefixToo()
+    public void ProtocolRelativeUrlIsKept()
     {
-        Assert.Equal($"{Site}https://other.test/1.png", Fix("https://other.test/1.png", Site));
+        Assert.Equal("//other.test/1.png", Fix("//other.test/1.png", Site));
+    }
+
+    /// <summary>
+    /// Чужой абсолютный адрес не префиксуется: MARS.Shikimori отдаёт картинки
+    /// домена shikimori.one, а сайт шлюза — shikimori.io, и склейка ломала бы
+    /// рабочие ссылки.
+    /// </summary>
+    [Fact]
+    public void ExternalAbsoluteUrlIsKept()
+    {
+        Assert.Equal("https://other.test/1.png", Fix("https://other.test/1.png", Site));
     }
 
     /// <summary>
