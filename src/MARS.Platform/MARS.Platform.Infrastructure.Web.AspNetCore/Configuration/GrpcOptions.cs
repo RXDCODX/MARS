@@ -24,6 +24,7 @@ public class GrpcOptions
             ["Discord"] = "http://discord:8081",
             ["MediaStorage"] = "http://media-storage:8081",
             ["Shikimori"] = "http://shikimori:8081",
+            ["Settings"] = "http://settings:8081",
             ["SoundRequest"] = "http://sound-request:8081",
             ["Telegram"] = "http://telegram:8081",
             ["Tts"] = "http://tts:8081",

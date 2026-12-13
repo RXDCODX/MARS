@@ -1,11 +1,13 @@
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
+using MARS.Platform.Infrastructure.Grpc.Settings;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.Alerts.Control;
 using MARS.Shared.Contracts.Commands.Control;
 using MARS.Shared.Contracts.Discord.Control;
 using MARS.Shared.Contracts.MediaStorage;
+using MARS.Shared.Contracts.Settings.Control;
 using MARS.Shared.Contracts.Shikimori;
 using MARS.Shared.Contracts.SoundRequest.Control;
 using MARS.Shared.Contracts.TelegramAdmin;
@@ -69,6 +71,32 @@ public class MarsGrpcClientTests
     }
 
     [Theory]
+    [InlineData("MARS.Settings")]
+    [InlineData("Settings")]
+    public void SettingsAliasesCannotCallSettingsFacade(string serviceName)
+    {
+        var identity = new ServiceIdentity(serviceName);
+        var client = new MarsGrpcClient(null!, identity);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => _ = client.Settings);
+
+        Assert.Contains("self-call", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DifferentService_CanAccessSettingsFacade()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IServiceIdentity>(new ServiceIdentity("MARS.Telegram"));
+        services.AddMarsGrpcClient();
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IMarsGrpcClient>();
+
+        Assert.IsAssignableFrom<ILinkRulesApi>(client.Settings);
+    }
+
+    [Theory]
     [InlineData(typeof(AlertsControlService.AlertsControlServiceClient))]
     [InlineData(typeof(CommandsControlService.CommandsControlServiceClient))]
     [InlineData(typeof(WaifuGachaService.WaifuGachaServiceClient))]
@@ -81,6 +109,7 @@ public class MarsGrpcClientTests
     [InlineData(typeof(TelegramMessageService.TelegramMessageServiceClient))]
     [InlineData(typeof(SoundRequestControlService.SoundRequestControlServiceClient))]
     [InlineData(typeof(TtsControlService.TtsControlServiceClient))]
+    [InlineData(typeof(LinkRulesService.LinkRulesServiceClient))]
     public void EveryGrpcFacadeHasRegisteredGeneratedClient(Type clientType)
     {
         var services = new ServiceCollection();

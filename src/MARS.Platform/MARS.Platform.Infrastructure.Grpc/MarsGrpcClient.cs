@@ -5,6 +5,7 @@ using MARS.Platform.Infrastructure.Grpc.Commands;
 using MARS.Platform.Infrastructure.Grpc.CommandsCatalog;
 using MARS.Platform.Infrastructure.Grpc.Discord;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
+using MARS.Platform.Infrastructure.Grpc.Settings;
 using MARS.Platform.Infrastructure.Grpc.Shikimori;
 using MARS.Platform.Infrastructure.Grpc.SoundRequest;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
@@ -38,6 +39,7 @@ public sealed class MarsGrpcClient(
         new SoundRequestApi(clientFactory)
     );
     private readonly Lazy<ITtsApi> _tts = new(() => new TtsApi(clientFactory));
+    private readonly Lazy<ILinkRulesApi> _settings = new(() => new LinkRulesApi(clientFactory));
 
     public IWaifuGachaApi WaifuGacha
     {
@@ -131,6 +133,15 @@ public sealed class MarsGrpcClient(
         {
             ThrowIfSelf("Tts");
             return _tts.Value;
+        }
+    }
+
+    public ILinkRulesApi Settings
+    {
+        get
+        {
+            ThrowIfSelf("Settings");
+            return _settings.Value;
         }
     }
 

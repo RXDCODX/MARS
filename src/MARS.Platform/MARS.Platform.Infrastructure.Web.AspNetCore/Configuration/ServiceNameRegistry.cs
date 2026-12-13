@@ -18,6 +18,8 @@ public static class ServiceNameRegistry
         ["Discord"] = "Discord",
         ["MARS.MediaStorage"] = "MediaStorage",
         ["MediaStorage"] = "MediaStorage",
+        ["MARS.Settings"] = "Settings",
+        ["Settings"] = "Settings",
         ["MARS.Shikimori"] = "Shikimori",
         ["Shikimori"] = "Shikimori",
         ["MARS.SoundRequest"] = "SoundRequest",

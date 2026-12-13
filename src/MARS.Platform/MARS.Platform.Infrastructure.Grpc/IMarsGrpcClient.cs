@@ -4,6 +4,7 @@ using MARS.Platform.Infrastructure.Grpc.Commands;
 using MARS.Platform.Infrastructure.Grpc.CommandsCatalog;
 using MARS.Platform.Infrastructure.Grpc.Discord;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
+using MARS.Platform.Infrastructure.Grpc.Settings;
 using MARS.Platform.Infrastructure.Grpc.Shikimori;
 using MARS.Platform.Infrastructure.Grpc.SoundRequest;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
@@ -36,4 +37,6 @@ public interface IMarsGrpcClient
     ISoundRequestApi SoundRequest { get; }
 
     ITtsApi Tts { get; }
+
+    ILinkRulesApi Settings { get; }
 }
