@@ -8,9 +8,22 @@ namespace MARS.Gateway.Swagger;
 public class SwaggerAggregatorService(
     IHttpClientFactory httpClientFactory,
     IOptions<ServiceEndpoints> serviceEndpoints,
-    ILogger<SwaggerAggregatorService> logger
+    ILogger<SwaggerAggregatorService> logger,
+    TimeSpan? refreshInterval = null,
+    TimeSpan? retryInterval = null
 ) : BackgroundService
 {
+    private static readonly TimeSpan DefaultRefreshInterval = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Сразу после релиза сервисы ещё поднимаются: ждать полный интервал
+    /// обновления нельзя, иначе документы появляются в агрегаторе до пяти минут.
+    /// </summary>
+    private static readonly TimeSpan DefaultRetryInterval = TimeSpan.FromSeconds(15);
+
+    private readonly TimeSpan _refreshInterval = refreshInterval ?? DefaultRefreshInterval;
+    private readonly TimeSpan _retryInterval = retryInterval ?? DefaultRetryInterval;
+
     /// <summary>
     /// Аудит: карта endpoint'ов была захардкожена и расходилась с секцией
     /// ServiceEndpoints (не содержала Alerts/Discord/TTS/Scoreboard). Теперь она
@@ -29,6 +42,12 @@ public class SwaggerAggregatorService(
     private readonly ConcurrentDictionary<string, OpenApiDocument> _cachedDocs = new();
     private readonly ConcurrentDictionary<string, OpenApiDocument> _cachedHubsDocs = new();
 
+    /// <summary>
+    /// Сервисы, ответившие 404 на документ хабов: у них хаб-сваггера нет вовсе,
+    /// поэтому такой документ не должен держать агрегатор в режиме частых повторов.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, byte> _hubsUnavailable = new();
+
     public IReadOnlyDictionary<string, OpenApiDocument> CachedDocs => _cachedDocs;
 
     public IReadOnlyDictionary<string, OpenApiDocument> CachedHubsDocs => _cachedHubsDocs;
@@ -38,8 +57,27 @@ public class SwaggerAggregatorService(
         while (!stoppingToken.IsCancellationRequested)
         {
             await FetchAllSpecs(stoppingToken);
-            await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
+
+            var delay = HasPendingDocuments() ? _retryInterval : _refreshInterval;
+            await Task.Delay(delay, stoppingToken);
         }
+    }
+
+    /// <summary>
+    /// Есть ли сервис, чей документ ещё не в кэше. Отсутствие хабов у сервиса
+    /// (404) не считается незавершённостью — иначе агрегатор опрашивал бы всё
+    /// подряд без остановки.
+    /// </summary>
+    private bool HasPendingDocuments()
+    {
+        if (ServiceEndpoints.Keys.Any(name => !_cachedDocs.ContainsKey(name)))
+        {
+            return true;
+        }
+
+        return HubsEndpoints.Keys.Any(name =>
+            !_cachedHubsDocs.ContainsKey(name) && !_hubsUnavailable.ContainsKey(name)
+        );
     }
 
     private async Task FetchAllSpecs(CancellationToken cancellationToken)
@@ -77,6 +115,7 @@ public class SwaggerAggregatorService(
                     // норма, а не повод для предупреждения в логе.
                     if (isHubs && response.StatusCode == System.Net.HttpStatusCode.NotFound)
                     {
+                        _hubsUnavailable[name] = 0;
                         continue;
                     }
 

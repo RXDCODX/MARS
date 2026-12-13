@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using MARS.Gateway.Swagger;
@@ -201,13 +202,158 @@ public class SwaggerAggregatorServiceTests
         );
     }
 
-    private static IHttpClientFactory ClientFactory(HttpStatusCode status, string body)
+    /// <summary>
+    /// Сразу после релиза сервисы поднимаются не мгновенно: пока документ не
+    /// получен, агрегатор обязан опрашивать их часто, не дожидаясь полного
+    /// интервала обновления.
+    /// </summary>
+    [Fact]
+    public async Task MissingSpecsAreRetriedBeforeRefreshInterval()
+    {
+        var aggregator = new SwaggerAggregatorService(
+            ClientFactory(new FlakyHandler(failuresBeforeSuccess: 4, Spec)),
+            Options.Create(ObsAndTts()),
+            NullLogger<SwaggerAggregatorService>.Instance,
+            refreshInterval: TimeSpan.FromMinutes(5),
+            retryInterval: TimeSpan.FromMilliseconds(20)
+        );
+
+        await aggregator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await WaitUntilAsync(() =>
+                aggregator.CachedDocs.Count == aggregator.ServiceEndpoints.Count
+            );
+        }
+        finally
+        {
+            await aggregator.StopAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(2, aggregator.CachedDocs.Count);
+    }
+
+    /// <summary>
+    /// Когда все документы получены, частые повторы прекращаются: иначе
+    /// агрегатор постоянно дёргал бы сервисы вместо ожидания интервала обновления.
+    /// </summary>
+    [Fact]
+    public async Task NoRequestBurstWhenAllSpecsAreCached()
+    {
+        var handler = new CountingHandler(Spec);
+        var aggregator = new SwaggerAggregatorService(
+            ClientFactory(handler),
+            Options.Create(ObsAndTts()),
+            NullLogger<SwaggerAggregatorService>.Instance,
+            refreshInterval: TimeSpan.FromSeconds(30),
+            retryInterval: TimeSpan.FromMilliseconds(20)
+        );
+
+        await aggregator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await WaitUntilAsync(() =>
+                aggregator.CachedDocs.Count == aggregator.ServiceEndpoints.Count
+                && aggregator.CachedHubsDocs.Count == aggregator.HubsEndpoints.Count
+            );
+
+            var requestsAfterSuccess = handler.RequestCount;
+
+            // В разы больше retryInterval: при ошибочном «незавершённом» состоянии
+            // счётчик заметно вырос бы.
+            await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
+
+            Assert.Equal(requestsAfterSuccess, handler.RequestCount);
+        }
+        finally
+        {
+            await aggregator.StopAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(4, handler.RequestCount);
+    }
+
+    private static ServiceEndpoints ObsAndTts() =>
+        new()
+        {
+            TwitchCore = string.Empty,
+            WaifuGacha = string.Empty,
+            Shikimori = string.Empty,
+            Telegram = string.Empty,
+            Discord = string.Empty,
+            Commands = string.Empty,
+            SoundRequest = string.Empty,
+            Alerts = string.Empty,
+            Scoreboard = string.Empty,
+            MediaStorage = string.Empty,
+            Admin = string.Empty,
+            OBS = "http://obs:8080",
+            TTS = "http://tts:8080",
+        };
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var elapsed = Stopwatch.StartNew();
+
+        while (!condition() && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(condition(), "Документы Swagger не появились в кэше за отведённое время");
+    }
+
+    private static IHttpClientFactory ClientFactory(HttpMessageHandler handler)
     {
         var factory = new Mock<IHttpClientFactory>();
-        var client = new HttpClient(new StubHandler(status, body)) { BaseAddress = null };
+        var client = new HttpClient(handler) { BaseAddress = null };
         factory.Setup(instance => instance.CreateClient(It.IsAny<string>())).Returns(client);
         return factory.Object;
     }
+
+    private static IHttpClientFactory ClientFactory(HttpStatusCode status, string body) =>
+        ClientFactory(new StubHandler(status, body));
+
+    /// <summary>
+    /// Отдаёт 404 первые <paramref name="failuresBeforeSuccess"/> запросов,
+    /// имитируя сервис, который ещё не поднялся.
+    /// </summary>
+    private sealed class FlakyHandler(int failuresBeforeSuccess, string body) : HttpMessageHandler
+    {
+        private int _requests;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            var status =
+                Interlocked.Increment(ref _requests) <= failuresBeforeSuccess
+                    ? HttpStatusCode.NotFound
+                    : HttpStatusCode.OK;
+
+            return Task.FromResult(Response(status, body));
+        }
+    }
+
+    private sealed class CountingHandler(string body) : HttpMessageHandler
+    {
+        private int _requests;
+
+        public int RequestCount => Volatile.Read(ref _requests);
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            Interlocked.Increment(ref _requests);
+            return Task.FromResult(Response(HttpStatusCode.OK, body));
+        }
+    }
+
+    private static HttpResponseMessage Response(HttpStatusCode status, string body) =>
+        new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static async Task StartAndStopAsync(
         SwaggerAggregatorService aggregator,
@@ -247,14 +393,6 @@ public class SwaggerAggregatorServiceTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken
-        )
-        {
-            var response = new HttpResponseMessage(status)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json"),
-            };
-
-            return Task.FromResult(response);
-        }
+        ) => Task.FromResult(Response(status, body));
     }
 }
