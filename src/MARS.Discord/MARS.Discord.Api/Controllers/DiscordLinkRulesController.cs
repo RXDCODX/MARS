@@ -21,12 +21,14 @@ public class DiscordLinkRulesController(
 ) : ControllerBase
 {
     [HttpGet("variables")]
-    public ActionResult<DiscordOperationResult<IReadOnlyList<LinkRuleVariableDto>>> GetVariables()
+    public ActionResult<
+        DiscordOperationResult<IReadOnlyList<DiscordLinkRuleVariableDto>>
+    > GetVariables()
     {
         try
         {
             var variables = DiscordLinkRuleVariables
-                .Catalog.Select(variable => new LinkRuleVariableDto(
+                .Catalog.Select(variable => new DiscordLinkRuleVariableDto(
                     variable.Name,
                     variable.Description,
                     variable.Example
@@ -34,7 +36,7 @@ public class DiscordLinkRulesController(
                 .ToList();
 
             return Ok(
-                DiscordOperationResult<IReadOnlyList<LinkRuleVariableDto>>.Ok(
+                DiscordOperationResult<IReadOnlyList<DiscordLinkRuleVariableDto>>.Ok(
                     "Variables retrieved",
                     variables
                 )
@@ -47,7 +49,7 @@ public class DiscordLinkRulesController(
                 "Не удалось получить переменные правил замены ссылок Discord"
             );
             return Ok(
-                DiscordOperationResult<IReadOnlyList<LinkRuleVariableDto>>.Bad(
+                DiscordOperationResult<IReadOnlyList<DiscordLinkRuleVariableDto>>.Bad(
                     "Не удалось получить переменные правил"
                 )
             );
@@ -56,18 +58,18 @@ public class DiscordLinkRulesController(
 
     [HttpGet("channels")]
     public async Task<
-        ActionResult<DiscordOperationResult<IReadOnlyList<LinkRuleChatOptionDto>>>
+        ActionResult<DiscordOperationResult<IReadOnlyList<DiscordLinkRuleChatOptionDto>>>
     > GetChannels(CancellationToken cancellationToken = default)
     {
         try
         {
             var channels = await gatewayService.ListGuildTextChannelsAsync(cancellationToken) ?? [];
             var options = channels
-                .Select(channel => new LinkRuleChatOptionDto(channel.Id, channel.Title))
+                .Select(channel => new DiscordLinkRuleChatOptionDto(channel.Id, channel.Title))
                 .ToList();
 
             return Ok(
-                DiscordOperationResult<IReadOnlyList<LinkRuleChatOptionDto>>.Ok(
+                DiscordOperationResult<IReadOnlyList<DiscordLinkRuleChatOptionDto>>.Ok(
                     "Channels retrieved",
                     options
                 )
@@ -77,7 +79,7 @@ public class DiscordLinkRulesController(
         {
             logger.LogError(exception, "Не удалось получить каналы гильдий Discord");
             return Ok(
-                DiscordOperationResult<IReadOnlyList<LinkRuleChatOptionDto>>.Bad(
+                DiscordOperationResult<IReadOnlyList<DiscordLinkRuleChatOptionDto>>.Bad(
                     "Не удалось получить каналы гильдий"
                 )
             );
@@ -85,8 +87,8 @@ public class DiscordLinkRulesController(
     }
 
     [HttpPost("preview")]
-    public ActionResult<DiscordOperationResult<LinkRulePreviewDto>> Preview(
-        [FromBody] LinkRulePreviewRequest request
+    public ActionResult<DiscordOperationResult<DiscordLinkRulePreviewDto>> Preview(
+        [FromBody] DiscordLinkRulePreviewRequest request
     )
     {
         try
@@ -94,7 +96,7 @@ public class DiscordLinkRulesController(
             var validation = LinkRuleEngine.ValidatePattern(request.Pattern);
             if (validation is not null)
             {
-                return Ok(DiscordOperationResult<LinkRulePreviewDto>.Bad(validation));
+                return Ok(DiscordOperationResult<DiscordLinkRulePreviewDto>.Bad(validation));
             }
 
             var rule = new LinkRuleDefinition(
@@ -130,9 +132,9 @@ public class DiscordLinkRulesController(
             }
 
             return Ok(
-                DiscordOperationResult<LinkRulePreviewDto>.Ok(
+                DiscordOperationResult<DiscordLinkRulePreviewDto>.Ok(
                     "Preview built",
-                    new LinkRulePreviewDto(links, links.Count > 0)
+                    new DiscordLinkRulePreviewDto(links, links.Count > 0)
                 )
             );
         }
@@ -140,7 +142,9 @@ public class DiscordLinkRulesController(
         {
             logger.LogError(exception, "Не удалось построить предпросмотр правил замены ссылок");
             return Ok(
-                DiscordOperationResult<LinkRulePreviewDto>.Bad("Не удалось построить предпросмотр")
+                DiscordOperationResult<DiscordLinkRulePreviewDto>.Bad(
+                    "Не удалось построить предпросмотр"
+                )
             );
         }
     }

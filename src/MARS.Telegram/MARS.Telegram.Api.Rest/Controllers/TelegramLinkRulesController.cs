@@ -27,24 +27,24 @@ public class TelegramLinkRulesController(
 {
     /// <summary>Переменные, которые правило может подставить в замену.</summary>
     [HttpGet("variables")]
-    public ActionResult<OperationResult<IReadOnlyList<LinkRuleVariableDto>>> GetVariables()
+    public ActionResult<OperationResult<IReadOnlyList<TelegramLinkRuleVariableDto>>> GetVariables()
     {
         var variables = LinkRuleVariables
-            .All.Select(variable => new LinkRuleVariableDto(
+            .All.Select(variable => new TelegramLinkRuleVariableDto(
                 variable.Name,
                 variable.Description,
                 variable.Example
             ))
             .ToList();
 
-        return Ok(OperationResult<IReadOnlyList<LinkRuleVariableDto>>.Ok(variables));
+        return Ok(OperationResult<IReadOnlyList<TelegramLinkRuleVariableDto>>.Ok(variables));
     }
 
     /// <summary>Зарегистрированные каналы и чаты бота для привязки правила.</summary>
     [HttpGet("chats")]
-    public async Task<ActionResult<OperationResult<IReadOnlyList<LinkRuleChatOptionDto>>>> GetChats(
-        CancellationToken cancellationToken = default
-    )
+    public async Task<
+        ActionResult<OperationResult<IReadOnlyList<TelegramLinkRuleChatOptionDto>>>
+    > GetChats(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -60,21 +60,21 @@ public class TelegramLinkRulesController(
                 .Select(peer =>
                 {
                     var id = peer.Id.ToString(CultureInfo.InvariantCulture);
-                    return new LinkRuleChatOptionDto(
+                    return new TelegramLinkRuleChatOptionDto(
                         id,
                         string.IsNullOrWhiteSpace(peer.Title) ? id : peer.Title
                     );
                 })
                 .ToList();
 
-            return Ok(OperationResult<IReadOnlyList<LinkRuleChatOptionDto>>.Ok(chats));
+            return Ok(OperationResult<IReadOnlyList<TelegramLinkRuleChatOptionDto>>.Ok(chats));
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Не удалось прочитать чаты для правил замены ссылок");
             return StatusCode(
                 500,
-                OperationResult<IReadOnlyList<LinkRuleChatOptionDto>>.Fail(
+                OperationResult<IReadOnlyList<TelegramLinkRuleChatOptionDto>>.Fail(
                     "Не удалось прочитать список чатов"
                 )
             );
@@ -86,19 +86,19 @@ public class TelegramLinkRulesController(
     /// чтобы автор увидел итоговые ссылки до сохранения.
     /// </summary>
     [HttpPost("preview")]
-    public ActionResult<OperationResult<LinkRulePreviewDto>> Preview(
-        [FromBody] LinkRulePreviewRequest? request
+    public ActionResult<OperationResult<TelegramLinkRulePreviewDto>> Preview(
+        [FromBody] TelegramLinkRulePreviewRequest? request
     )
     {
         if (request is null)
         {
-            return Ok(OperationResult<LinkRulePreviewDto>.Fail("Тело запроса не передано"));
+            return Ok(OperationResult<TelegramLinkRulePreviewDto>.Fail("Тело запроса не передано"));
         }
 
         var patternError = LinkRuleEngine.ValidatePattern(request.Pattern);
         if (patternError is not null)
         {
-            return Ok(OperationResult<LinkRulePreviewDto>.Fail(patternError));
+            return Ok(OperationResult<TelegramLinkRulePreviewDto>.Fail(patternError));
         }
 
         var variables = LinkRuleVariables.All.ToDictionary(
@@ -129,7 +129,9 @@ public class TelegramLinkRulesController(
             .ToList();
 
         return Ok(
-            OperationResult<LinkRulePreviewDto>.Ok(new LinkRulePreviewDto(links, links.Count > 0))
+            OperationResult<TelegramLinkRulePreviewDto>.Ok(
+                new TelegramLinkRulePreviewDto(links, links.Count > 0)
+            )
         );
     }
 }
