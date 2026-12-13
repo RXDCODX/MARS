@@ -206,6 +206,11 @@
       "name": "Telegram ↔ Discord Bridge"
     },
     {
+      "path": "/link-rules",
+      "type": "control panel",
+      "name": "Правила ссылок"
+    },
+    {
       "path": "/twitch-users",
       "type": "control panel",
       "name": "Пользователи Twitch"

@@ -74,6 +74,7 @@ export const CONTROL_ROOM_PAGES: readonly NavigationItem[] = [
     path: "/telegram-discord-bridge",
     icon: "🔗",
   },
+  { label: "Правила ссылок", path: "/link-rules", icon: "🧩" },
 ];
 
 /** Swagger UI агрегатора Gateway. */
