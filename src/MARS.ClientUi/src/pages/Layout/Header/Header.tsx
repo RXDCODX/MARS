@@ -21,7 +21,10 @@ import {
   SITE_PAGES,
 } from "./headerNavigation";
 import MobileNavigation from "./MobileNavigation";
-import { ServiceApiKeyButton, ServiceApiKeyMenuItem } from "./ServiceApiKeyEntry";
+import {
+  ServiceApiKeyButton,
+  ServiceApiKeyMenuItem,
+} from "./ServiceApiKeyEntry";
 import SwaggerMenu from "./SwaggerMenu";
 
 const HeaderBrand = () => (

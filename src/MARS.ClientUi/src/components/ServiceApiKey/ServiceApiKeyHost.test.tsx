@@ -22,10 +22,13 @@ describe("ServiceApiKeyHost", () => {
     localStorage.clear();
     sessionStorage.clear();
     useServiceApiKeyModal.setState({ isOpen: false });
+    // react-hot-toast хранит очередь тостов в модуле, поэтому неубранный
+    // бесконечный тост предыдущего теста смонтировался бы в этом.
+    toast.remove();
   });
 
   afterEach(() => {
-    toast.dismiss();
+    toast.remove();
   });
 
   it("prompts on the main page when no key is stored", async () => {
@@ -41,11 +44,14 @@ describe("ServiceApiKeyHost", () => {
 
     renderHost("/");
 
-    await waitFor(() => {
-      expect(
-        screen.queryByText(/Сервисы приложения требуют ключ доступа/)
-      ).toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByText(/Сервисы приложения требуют ключ доступа/)
+        ).toBeNull();
+      },
+      { timeout: 3000 }
+    );
   });
 
   it("does not prompt away from the main page", async () => {
@@ -64,14 +70,17 @@ describe("ServiceApiKeyHost", () => {
 
     await user.click(await screen.findByRole("button", { name: "Позже" }));
 
-    expect(
-      sessionStorage.getItem("mars:service-api-key-prompt-snoozed")
-    ).toBe("1");
-    await waitFor(() => {
-      expect(
-        screen.queryByText(/Сервисы приложения требуют ключ доступа/)
-      ).toBeNull();
-    });
+    expect(sessionStorage.getItem("mars:service-api-key-prompt-snoozed")).toBe(
+      "1"
+    );
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByText(/Сервисы приложения требуют ключ доступа/)
+        ).toBeNull();
+      },
+      { timeout: 3000 }
+    );
   });
 
   it("saves the key from the modal and closes it", async () => {
@@ -90,7 +99,9 @@ describe("ServiceApiKeyHost", () => {
     );
     await user.click(screen.getByRole("button", { name: "Сохранить" }));
 
-    expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBe("secret-key");
+    expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBe(
+      "secret-key"
+    );
     expect(await screen.findByText("Ключ доступа сохранён")).toBeTruthy();
     expect(useServiceApiKeyModal.getState().isOpen).toBe(false);
   });

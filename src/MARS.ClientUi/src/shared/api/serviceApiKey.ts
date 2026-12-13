@@ -56,7 +56,7 @@ export interface ServiceApiKeyRejection {
   path: string;
 }
 
-const isBrowser = (): boolean => typeof window !== "undefined";
+const isBrowser = (): boolean => globalThis.localStorage !== undefined;
 
 /**
  * Путь запроса без origin.
@@ -73,7 +73,7 @@ function pathOf(url: string): string {
   }
 }
 
-function matchesPrefix(path: string, prefix: string): boolean {
+function isPathUnderPrefix(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`);
 }
 
@@ -82,7 +82,7 @@ export function isGatewayManagedPath(path: string): boolean {
   const value = pathOf(path);
 
   return GATEWAY_MANAGED_PATH_PREFIXES.some(prefix =>
-    matchesPrefix(value, prefix)
+    isPathUnderPrefix(value, prefix)
   );
 }
 
@@ -91,7 +91,7 @@ export function isClientKeyPath(path: string): boolean {
   const value = pathOf(path);
 
   return CLIENT_KEY_PATH_PREFIXES.some(prefix =>
-    matchesPrefix(value, prefix)
+    isPathUnderPrefix(value, prefix)
   );
 }
 
@@ -126,7 +126,7 @@ export function getServiceApiKey(): string | null {
 
   try {
     const value = normalizeServiceApiKey(
-      window.localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)
+      localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)
     );
 
     return value || null;
@@ -147,9 +147,9 @@ export function setServiceApiKey(value: string): void {
 
   try {
     if (normalized) {
-      window.localStorage.setItem(SERVICE_API_KEY_STORAGE_KEY, normalized);
+      localStorage.setItem(SERVICE_API_KEY_STORAGE_KEY, normalized);
     } else {
-      window.localStorage.removeItem(SERVICE_API_KEY_STORAGE_KEY);
+      localStorage.removeItem(SERVICE_API_KEY_STORAGE_KEY);
     }
   } catch {
     // Хранилище недоступно — сообщать об этом нечем, а форма уже закрывается.
@@ -172,7 +172,7 @@ export function snoozeServiceApiKeyPrompt(): void {
   }
 
   try {
-    window.sessionStorage.setItem(SERVICE_API_KEY_PROMPT_SNOOZE_KEY, "1");
+    sessionStorage.setItem(SERVICE_API_KEY_PROMPT_SNOOZE_KEY, "1");
   } catch {
     // Сессионное хранилище может быть закрыто; тогда напоминание просто
     // вернётся при следующем открытии главной.
@@ -186,9 +186,7 @@ export function isServiceApiKeyPromptSnoozed(): boolean {
   }
 
   try {
-    return (
-      window.sessionStorage.getItem(SERVICE_API_KEY_PROMPT_SNOOZE_KEY) === "1"
-    );
+    return sessionStorage.getItem(SERVICE_API_KEY_PROMPT_SNOOZE_KEY) === "1";
   } catch {
     return false;
   }
@@ -199,7 +197,7 @@ function emitChanged(key: string | null): void {
     return;
   }
 
-  window.dispatchEvent(
+  dispatchEvent(
     new CustomEvent<string | null>(SERVICE_API_KEY_CHANGED_EVENT, {
       detail: key,
     })
@@ -229,15 +227,15 @@ export function subscribeServiceApiKey(
     listener(normalizeServiceApiKey(event.newValue) || null);
   };
 
-  window.addEventListener(SERVICE_API_KEY_CHANGED_EVENT, handleLocalChange);
-  window.addEventListener("storage", handleStorageChange);
+  addEventListener(SERVICE_API_KEY_CHANGED_EVENT, handleLocalChange);
+  addEventListener("storage", handleStorageChange);
 
   return () => {
-    window.removeEventListener(
+    removeEventListener(
       SERVICE_API_KEY_CHANGED_EVENT,
       handleLocalChange
     );
-    window.removeEventListener("storage", handleStorageChange);
+    removeEventListener("storage", handleStorageChange);
   };
 }
 
@@ -272,7 +270,7 @@ export function notifyServiceApiKeyRejected(
     return;
   }
 
-  window.dispatchEvent(
+  dispatchEvent(
     new CustomEvent<ServiceApiKeyRejection>(SERVICE_API_KEY_REJECTED_EVENT, {
       detail: rejection,
     })
@@ -291,10 +289,10 @@ export function onServiceApiKeyRejected(
     listener((event as CustomEvent<ServiceApiKeyRejection>).detail);
   };
 
-  window.addEventListener(SERVICE_API_KEY_REJECTED_EVENT, handle);
+  addEventListener(SERVICE_API_KEY_REJECTED_EVENT, handle);
 
   return () => {
-    window.removeEventListener(SERVICE_API_KEY_REJECTED_EVENT, handle);
+    removeEventListener(SERVICE_API_KEY_REJECTED_EVENT, handle);
   };
 }
 
@@ -331,11 +329,6 @@ export function withServiceApiKeyHeader(
 
   if (typeof config.headers?.set === "function") {
     config.headers.set(SERVICE_API_KEY_HEADER, key);
-  } else {
-    config.headers = {
-      ...(config.headers ?? {}),
-      [SERVICE_API_KEY_HEADER]: key,
-    } as InternalAxiosRequestConfig["headers"];
   }
 
   return config;

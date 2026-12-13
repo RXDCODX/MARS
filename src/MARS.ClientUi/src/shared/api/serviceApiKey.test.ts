@@ -2,8 +2,6 @@ import type { AxiosInstance, InternalAxiosRequestConfig } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  SERVICE_API_KEY_HEADER,
-  SERVICE_API_KEY_STORAGE_KEY,
   clearServiceApiKey,
   getServiceApiKey,
   installServiceApiKeyInterceptor,
@@ -11,6 +9,8 @@ import {
   isServiceApiKeyRejection,
   normalizeServiceApiKey,
   onServiceApiKeyRejected,
+  SERVICE_API_KEY_HEADER,
+  SERVICE_API_KEY_STORAGE_KEY,
   setServiceApiKey,
   shouldAttachServiceApiKey,
   snoozeServiceApiKeyPrompt,
@@ -30,14 +30,16 @@ describe("serviceApiKey", () => {
   it("stores a trimmed key and reads it back", () => {
     setServiceApiKey("  secret-key  ");
 
-    expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBe("secret-key");
+    expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBe(
+      "secret-key"
+    );
     expect(getServiceApiKey()).toBe("secret-key");
   });
 
   it("returns null for a missing or blank key", () => {
     expect(getServiceApiKey()).toBeNull();
 
-    setServiceApiKey("   ");
+    setServiceApiKey(" ".repeat(3));
 
     expect(getServiceApiKey()).toBeNull();
     expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBeNull();
@@ -92,9 +94,9 @@ describe("serviceApiKey", () => {
         false
       );
       expect(shouldAttachServiceApiKey("/api/StreamArchive/items")).toBe(false);
-      expect(shouldAttachServiceApiKey("/api/ShikimoriRateLimiter/status")).toBe(
-        false
-      );
+      expect(
+        shouldAttachServiceApiKey("/api/ShikimoriRateLimiter/status")
+      ).toBe(false);
     });
 
     it("skips non-API traffic such as hubs and static files", () => {
@@ -238,13 +240,19 @@ describe("serviceApiKey", () => {
       const unsubscribe = onServiceApiKeyRejected(listener);
       const { reject } = createInstance();
 
-      await reject({
-        config: { url: "/api/Shikimori/anime" },
-        response: {
-          status: 401,
-          headers: { "www-authenticate": "ServiceApiKey" },
-        },
-      }).catch(() => {});
+      await (async () => {
+        try {
+          await reject({
+            config: { url: "/api/Shikimori/anime" },
+            response: {
+              status: 401,
+              headers: { "www-authenticate": "ServiceApiKey" },
+            },
+          });
+        } catch {
+          // Перехватчик пробрасывает ошибку дальше — здесь она не нужна.
+        }
+      })();
 
       unsubscribe();
 
@@ -259,13 +267,19 @@ describe("serviceApiKey", () => {
       const unsubscribe = onServiceApiKeyRejected(listener);
       const { reject } = createInstance();
 
-      await reject({
-        config: { url: "/api/RootState/root" },
-        response: {
-          status: 401,
-          headers: { "www-authenticate": "ServiceApiKey" },
-        },
-      }).catch(() => {});
+      await (async () => {
+        try {
+          await reject({
+            config: { url: "/api/RootState/root" },
+            response: {
+              status: 401,
+              headers: { "www-authenticate": "ServiceApiKey" },
+            },
+          });
+        } catch {
+          // См. предыдущий тест: отказ по-прежнему пробрасывается.
+        }
+      })();
 
       unsubscribe();
 

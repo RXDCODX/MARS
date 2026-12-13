@@ -10,11 +10,11 @@ import {
 import { useServiceApiKey } from "@/shared/hooks";
 
 import ServiceApiKeyModal from "./ServiceApiKeyModal";
+import { useServiceApiKeyModal } from "./serviceApiKeyModalStore";
 import {
   ServiceApiKeyPromptToast,
   ServiceApiKeyRejectedToast,
 } from "./ServiceApiKeyToasts";
-import { useServiceApiKeyModal } from "./serviceApiKeyModalStore";
 
 /**
  * Сколько ждать между двумя напоминаниями об отказе ключа.
@@ -22,7 +22,34 @@ import { useServiceApiKeyModal } from "./serviceApiKeyModalStore";
  * Пачка запросов на странице иначе даст столько же тостов: каждый ответ 401
  * независим, а пользователю нужно одно сообщение.
  */
-const REJECTION_TOAST_COOLDOWN_MS = 15000;
+const REJECTION_TOAST_COOLDOWN_MS = 15_000;
+
+/**
+ * Постоянные идентификаторы тостов.
+ *
+ * `StrictMode` в разработке монтирует эффект дважды. Без идентификатора второй
+ * вызов создаёт второй тост, а первый исчезает только после анимации — на экране
+ * на мгновение оказываются два одинаковых напоминания. С одним и тем же `id`
+ * второй вызов заменяет первый.
+ */
+const PROMPT_TOAST_ID = "service-api-key-prompt";
+const REJECTION_TOAST_ID = "service-api-key-rejected";
+
+/**
+ * Где показывать тост.
+ *
+ * На телефоне тост шириной почти во весь экран в верхнем углу закрывает шапку
+ * и кнопку меню: `Toaster` лежит выше `header` по z-index, и клик уходит в тост.
+ * Поэтому напоминание показывается снизу — по центру на узких экранах и в
+ * правом нижнем углу на десктопе, — а шапка остаётся доступной.
+ */
+function serviceApiKeyToastPosition(): "bottom-right" | "bottom-center" {
+  const isNarrow =
+    typeof globalThis.matchMedia === "function" &&
+    globalThis.matchMedia("(max-width: 768px)").matches;
+
+  return isNarrow ? "bottom-center" : "bottom-right";
+}
 
 /**
  * Хост ключа доступа: модалка, напоминание на главной и реакция на отказ.
@@ -31,7 +58,7 @@ const REJECTION_TOAST_COOLDOWN_MS = 15000;
  * шапки. Собственного состояния ключа нет: его владелец — модуль
  * `shared/api/serviceApiKey`, а `useServiceApiKey` даёт подписку.
  */
-const ServiceApiKeyHost = () => {
+export default function ServiceApiKeyHost() {
   const location = useLocation();
   const key = useServiceApiKey();
   const isModalOpen = useServiceApiKeyModal(state => state.isOpen);
@@ -51,17 +78,21 @@ const ServiceApiKeyHost = () => {
       instance => (
         <ServiceApiKeyPromptToast
           onOpen={() => {
-            toast.dismiss(instance.id);
+            toast.remove(instance.id);
             openModal();
           }}
           onSnooze={() => {
             snoozeServiceApiKeyPrompt();
-            toast.dismiss(instance.id);
+            toast.remove(instance.id);
           }}
         />
       ),
       // Напоминание требует решения: сам по себе оно не исчезает.
-      { duration: Number.POSITIVE_INFINITY, position: "top-right" }
+      {
+        id: PROMPT_TOAST_ID,
+        duration: Infinity,
+        position: serviceApiKeyToastPosition(),
+      }
     );
 
     return () => toast.dismiss(toastId);
@@ -86,19 +117,21 @@ const ServiceApiKeyHost = () => {
           instance => (
             <ServiceApiKeyRejectedToast
               onOpen={() => {
-                toast.dismiss(instance.id);
+                toast.remove(instance.id);
                 openModal();
               }}
-              onDismiss={() => toast.dismiss(instance.id)}
+              onDismiss={() => toast.remove(instance.id)}
             />
           ),
-          { duration: 8000, position: "top-right" }
+          {
+            duration: 8000,
+            id: REJECTION_TOAST_ID,
+            position: serviceApiKeyToastPosition(),
+          }
         );
       }),
     [openModal]
   );
 
   return <ServiceApiKeyModal />;
-};
-
-export default ServiceApiKeyHost;
+}
