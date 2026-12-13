@@ -615,9 +615,14 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    frontend, RabbitMQ на `5672`), ждёт health checks, затем запускает
    Playwright-навигацию по Gateway и гарантированно останавливает стенд после
    проверки.
-6. **`tests-coverage`** — после успешных backend-тестов объединяет Cobertura-отчёты
-   через ReportGenerator, прикладывает HTML-отчёт и проверяет порог **95% методов**.
-7. **`ci-summary`** — собирает результаты задач в сводку GitHub Actions и
+6. **`tests / backend coverage`** — после успешных backend-тестов объединяет
+   Cobertura-отчёты через ReportGenerator, прикладывает HTML-отчёт и проверяет
+   порог **98% методов**.
+7. **`tests / frontend coverage`** — меряет покрытие Vitest в `MARS.ClientUi`
+   (v8, `--coverage`). Задача report-only: шаг покрытия помечен
+   `continue-on-error`, потому что пороги в `vitest.config.ts` — цель, а не
+   текущее состояние. Отчёт кладётся артефактом `frontend-coverage-report`.
+8. **`ci-summary`** — собирает результаты задач в сводку GitHub Actions и
    комментарий к PR.
 
 Новый backend test project нужно добавить в матрицу `tests`; браузерный проект

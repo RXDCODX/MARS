@@ -256,7 +256,7 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "Frontend tests": args.frontend_result,
         "Storybook": args.storybook_result,
         "E2E": args.e2e_result,
-        "Coverage gate": args.coverage_result,
+        "Backend coverage": args.coverage_result,
     }
     # Frontend coverage is informational by design: its thresholds (lines 60,
     # branches 60, functions 95, statements 95) are a target, and the measured
