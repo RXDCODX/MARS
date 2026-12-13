@@ -291,6 +291,20 @@ public class WTelegramBotConnectionTests
             CancellationToken cancellationToken = default
         ) => Counted(Storage_FileType.jpeg);
 
+        public Task SendReplyTextAsync(
+            InputPeer peer,
+            string text,
+            int replyToMessageId,
+            MessageEntity[]? entities = null,
+            CancellationToken cancellationToken = default
+        ) => Counted();
+
+        public Task DeleteMessagesAsync(
+            InputPeer peer,
+            IReadOnlyList<int> messageIds,
+            CancellationToken cancellationToken = default
+        ) => Counted();
+
         public Task ForwardAsync(
             InputPeer from,
             int messageId,

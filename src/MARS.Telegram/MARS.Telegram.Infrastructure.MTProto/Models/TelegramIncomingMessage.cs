@@ -43,4 +43,7 @@ public sealed record TelegramIncomingMessage(
     /// канала: у них <c>from_id</c> указывает на чат, а не на человека.
     /// </summary>
     public long? SenderUserId { get; init; }
+
+    /// <summary>Сообщение, на которое отвечает автор. <c>null</c>, если это не ответ.</summary>
+    public int? ReplyToMessageId { get; init; }
 }

@@ -39,6 +39,20 @@ public interface IWTelegramBotClient : IDisposable
         CancellationToken cancellationToken = default
     );
 
+    Task SendReplyTextAsync(
+        InputPeer peer,
+        string text,
+        int replyToMessageId,
+        MessageEntity[]? entities = null,
+        CancellationToken cancellationToken = default
+    );
+
+    Task DeleteMessagesAsync(
+        InputPeer peer,
+        IReadOnlyList<int> messageIds,
+        CancellationToken cancellationToken = default
+    );
+
     Task ForwardAsync(
         InputPeer from,
         int messageId,

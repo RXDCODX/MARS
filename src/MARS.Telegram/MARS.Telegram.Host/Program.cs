@@ -15,6 +15,7 @@ using MARS.Telegram.Infrastructure.GooglePhotos.Api;
 using MARS.Telegram.Infrastructure.GooglePhotos.Auth;
 using MARS.Telegram.Infrastructure.MTProto.BotService;
 using MARS.Telegram.Infrastructure.MTProto.GooglePhotos;
+using MARS.Telegram.Infrastructure.MTProto.LinkRules;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
@@ -179,6 +180,16 @@ public class Program
         // Клиент matoi удалён вместе с наградой RANDOM ART; автопостинг в этом
         // сервисе не реализован (таблицы есть, публикаторов нет).
         builder.Services.AddSingleton<IDeduplicationService, DeduplicationService>();
+
+        // Правила замены ссылок: снимок из MARS.Settings по gRPC с TTL-кэшем и
+        // обработчик, который публикует исправленные ссылки в чат. Регистрация
+        // последней: удаление исходного сообщения не должно опережать остальные
+        // обработчики, которым нужен сам текст.
+        builder.Services.AddSingleton<ILinkRuleProvider, GrpcLinkRuleProvider>();
+        builder.Services.AddSingleton<TelegramLinkRuleReplacer>();
+        builder.Services.AddSingleton<ITelegramIncomingHandler>(sp =>
+            sp.GetRequiredService<TelegramLinkRuleReplacer>()
+        );
 
         // gRPC-адаптеры владеют межсервисной доставкой; Application-порты
         // остаются единственной реализацией отправки и лимитирования. Регистрации
