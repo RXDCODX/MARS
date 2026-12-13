@@ -15,3 +15,5 @@ export type {
   UseCachedResourceOptions,
   UseCachedResourceResult,
 } from "./useCachedResource";
+
+export { useServiceApiKey } from "./useServiceApiKey";

@@ -1,3 +1,5 @@
+import { ServiceApiKeyHost } from "@/components/ServiceApiKey";
+
 import Footer from "./Footer/Footer";
 import Header from "./Header/Header";
 import styles from "./Layout.module.scss";
@@ -24,6 +26,7 @@ const Layout: React.FC<LayoutProperties> = ({ children }) => (
       {children}
     </main>
     <Footer />
+    <ServiceApiKeyHost />
   </div>
 );
 

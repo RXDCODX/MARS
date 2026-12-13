@@ -40,9 +40,20 @@ const detailResponse = (value: string): FakeResponse => ({
 
 export const installRootStateTransport = (): RootStateTransport => {
   const request = vi.fn<(config: FakeRequestConfig) => Promise<FakeResponse>>();
-  const createSpy = vi
-    .spyOn(axios, "create")
-    .mockReturnValue({ request, defaults: { headers: {} } } as never);
+  // `HttpClient` подключает перехватчики сразу после `axios.create`, поэтому
+  // двойник обязан их предоставить — иначе конструктор клиента падает ещё до
+  // первого запроса, и подмена транспорта ломает тест вместо того, чтобы его
+  // изолировать. Сами перехватчики в этом двойнике не выполняются: `request`
+  // по-прежнему единственная точка выхода.
+  const interceptorRegistry = { use: vi.fn() };
+  const createSpy = vi.spyOn(axios, "create").mockReturnValue({
+    request,
+    defaults: { headers: {} },
+    interceptors: {
+      request: interceptorRegistry,
+      response: interceptorRegistry,
+    },
+  } as never);
 
   const reset = () => {
     request.mockReset();

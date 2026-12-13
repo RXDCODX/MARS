@@ -21,6 +21,10 @@ import {
   SITE_PAGES,
 } from "./headerNavigation";
 import MobileNavigation from "./MobileNavigation";
+import {
+  ServiceApiKeyButton,
+  ServiceApiKeyMenuItem,
+} from "./ServiceApiKeyEntry";
 import SwaggerMenu from "./SwaggerMenu";
 
 const HeaderBrand = () => (
@@ -156,6 +160,7 @@ const Header: React.FC = () => {
             <ThemeToggle />
           </Suspense>
           <SwaggerMenu />
+          <ServiceApiKeyButton />
           <Button
             type="text"
             size="small"
@@ -180,10 +185,13 @@ const Header: React.FC = () => {
           className={`${styles.mobilePanel} border-t border-[var(--site-border-primary)] bg-[var(--site-bg-secondary)] px-4 py-3`}
         >
           <MobileNavigation isActive={isActive} onLinkClick={closeMobile} />
-          <div className="mt-3 flex justify-center gap-2 border-t border-[var(--site-border-primary)] pt-3">
-            <Suspense fallback={undefined}>
-              <ThemeToggle />
-            </Suspense>
+          <div className="mt-3 flex flex-col gap-1 border-t border-[var(--site-border-primary)] pt-3">
+            <ServiceApiKeyMenuItem onBeforeOpen={closeMobile} />
+            <div className="mt-2 flex justify-center gap-2">
+              <Suspense fallback={undefined}>
+                <ThemeToggle />
+              </Suspense>
+            </div>
           </div>
         </div>
       )}
