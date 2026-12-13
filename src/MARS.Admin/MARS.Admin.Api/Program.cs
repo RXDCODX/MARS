@@ -67,6 +67,7 @@ public class Program
         // в depends_on gateway — не поднимался бы весь стенд.
         builder.Services.AddControllers();
         builder.Services.AddHttpClient();
+        builder.Services.AddLokiLogQueryClient(builder.Configuration);
         builder.Services.AddSingleton<ILogQueryService, LokiLogQueryService>();
         builder.Services.AddSingleton<IDashboardOverviewService, DashboardOverviewService>();
         builder.Services.AddHostedService<DashboardOverviewWarmupService>();
