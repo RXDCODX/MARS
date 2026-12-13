@@ -72,6 +72,12 @@ public class WaifuRollController(
                 })
                 .ToListAsync(cancellationToken);
 
+            // В базе картинка лежит относительным путём, а клиент открывает её
+            // напрямую: отдаём абсолютный адрес, не приклеивая сайт дважды.
+            waifus = waifus
+                .Select(w => w with { ImageUrl = FixImageUrl(w.ImageUrl, _shikimoriSite) })
+                .ToList();
+
             return Ok(OperationResult<List<WaifuDto>>.Ok(waifus));
         }
         catch (Exception ex)
@@ -110,6 +116,11 @@ public class WaifuRollController(
                     AudioName = w.Audio != null ? w.Audio.Name : null,
                 })
                 .FirstOrDefaultAsync(cancellationToken);
+
+            if (waifu != null)
+            {
+                waifu = waifu with { ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite) };
+            }
 
             return waifu != null
                 ? Ok(OperationResult<WaifuDto?>.Ok(waifu))
@@ -174,7 +185,7 @@ public class WaifuRollController(
                 LastOrder = waifu.LastOrder,
                 OrderCount = waifu.OrderCount,
                 IsPrivated = waifu.IsPrivated,
-                ImageUrl = waifu.ImageUrl,
+                ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite),
                 AudioId = waifu.AudioId,
             };
 
@@ -240,7 +251,7 @@ public class WaifuRollController(
                 LastOrder = waifu.LastOrder,
                 OrderCount = waifu.OrderCount,
                 IsPrivated = waifu.IsPrivated,
-                ImageUrl = waifu.ImageUrl,
+                ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite),
                 AudioId = waifu.AudioId,
             };
 
