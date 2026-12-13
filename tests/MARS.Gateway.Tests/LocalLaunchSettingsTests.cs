@@ -48,6 +48,7 @@ public sealed partial class LocalLaunchSettingsTests
             "MARS.MediaStorage" => Path.Combine("MARS.MediaStorage", "MARS.MediaStorage.Host"),
             "MARS.WaifuGacha" => Path.Combine("MARS.WaifuGacha", "MARS.WaifuGacha.Host"),
             "MARS.Shikimori" => Path.Combine("MARS.Shikimori", "MARS.Shikimori.Host"),
+            "MARS.Settings" => Path.Combine("MARS.Settings", "MARS.Settings.Host"),
             "MARS.AudioController" => Path.Combine(
                 "MARS.AudioController",
                 "MARS.AudioController.Host"

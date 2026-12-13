@@ -87,6 +87,14 @@
     <Project Path="src/MARS.Scoreboard/MARS.Scoreboard.Host/MARS.Scoreboard.Host.csproj" />
     <Project Path="src/MARS.Scoreboard/MARS.Scoreboard.Infrastructure.Postgres/MARS.Scoreboard.Infrastructure.Postgres.csproj" />
   </Folder>
+  <Folder Name="/src/MARS.Settings/">
+    <Project Path="src/MARS.Settings/MARS.Settings.Api/MARS.Settings.Api.csproj" />
+    <Project Path="src/MARS.Settings/MARS.Settings.Application/MARS.Settings.Application.csproj" />
+    <Project Path="src/MARS.Settings/MARS.Settings.Domain/MARS.Settings.Domain.csproj" />
+    <Project Path="src/MARS.Settings/MARS.Settings.Host/MARS.Settings.Host.csproj" />
+    <Project Path="src/MARS.Settings/MARS.Settings.Infrastructure.Postgres/MARS.Settings.Infrastructure.Postgres.csproj" />
+    <Project Path="src/MARS.Settings/MARS.Settings.Models/MARS.Settings.Models.csproj" />
+  </Folder>
   <Folder Name="/src/MARS.Shared/">
     <Project Path="src/MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
 
@@ -199,6 +207,9 @@
   </Folder>
   <Folder Name="/tests/MARS.Scoreboard.Tests/">
     <Project Path="tests/MARS.Scoreboard.Tests/MARS.Scoreboard.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Settings.Tests/">
+    <Project Path="tests/MARS.Settings.Tests/MARS.Settings.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/MARS.Shared.Tests/">
     <Project Path="tests/MARS.Shared.Tests/MARS.Shared.Tests.csproj" />

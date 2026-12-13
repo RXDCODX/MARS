@@ -52,6 +52,7 @@ x-service-defaults: &service-defaults
     Grpc__Endpoints__Alerts: http://alerts:8081
     Grpc__Endpoints__MediaStorage: http://media-storage:8081
     Grpc__Endpoints__Shikimori: http://shikimori:8081
+    Grpc__Endpoints__Settings: http://settings:8081
     # Egress идёт через локальный egress-proxy (мост fail-open), который всегда
     # поднимается вместе со стеком. Мост слушает 7890 в mars-network и проксирует
     # во внешний mihomo, а если тот остановлен или недоступен — уходит напрямую.
@@ -61,7 +62,7 @@ x-service-defaults: &service-defaults
     # иначе они ушли бы через мост наружу.
     HTTP_PROXY: "http://egress-proxy:7890"
     HTTPS_PROXY: "http://egress-proxy:7890"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,alerts,scoreboard,media-storage,admin,youtube,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,settings,alerts,scoreboard,media-storage,admin,youtube,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -127,6 +128,7 @@ services:
       # не попала: compose подставлял пустую, и на пустом томе инициализация
       # падала на проверке, не создавая ни одной базы сервиса.
       MARS_SHIKIMORI_PASSWORD: ${MARS_SHIKIMORI_PASSWORD:-mars}
+      MARS_SETTINGS_PASSWORD: ${MARS_SETTINGS_PASSWORD:-mars}
     volumes:
       - postgres_data:/var/lib/postgresql
       # Скрипты выполняются официальным entrypoint'ом только на пустом томе.
@@ -528,6 +530,21 @@ services:
       Shikimori__ClientId: "${SHIKIMORI_CLIENT_ID:-}"
       Shikimori__ClientSecret: "${SHIKIMORI_CLIENT_SECRET:-}"
       Shikimori__ShikimoriSite: "${SHIKIMORI_SITE:-https://shikimori.one}"
+
+  settings:
+    <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 21s
+    depends_on:
+      postgres: { condition: service_healthy }
+    expose: ["8080", "8081"]
+    build:
+      context: .
+      dockerfile: src/MARS.Settings/MARS.Settings.Host/Dockerfile
+    environment:
+      <<: *service-env
+      ConnectionStrings__SettingsDb: "Host=postgres;Database=mars_settings;Username=mars_settings;Password=${MARS_SETTINGS_PASSWORD:-mars}"
 
   alerts:
     <<: *service-defaults

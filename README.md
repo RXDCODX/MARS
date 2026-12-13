@@ -309,6 +309,7 @@ Seq из стека убран: это был второй интерфейс л
 | `mars_alerts` | `alerts` | MARS.Alerts |
 | `mars_videos365` | `videos365` | MARS.Videos365 |
 | `mars_shikimori` | `shikimori` | MARS.Shikimori |
+| `mars_settings` | `settings` | MARS.Settings |
 
 Схемы создаёт EF Core при применении миграций — скрипт их не трогает, чтобы не
 расходиться с `HasDefaultSchema()` в коде.

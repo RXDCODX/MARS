@@ -547,7 +547,7 @@ compose_up_wave() {
 # Связка «роль Postgres : ключ пароля в файле окружения». `01-databases.sh`
 # создаёт роли только на пустом томе, поэтому смена `MARS_<SERVICE>_PASSWORD`
 # оставляет у роли старый пароль и валит сервис на 28P01. Сверка ниже это чинит.
-MARS_DB_ROLE_PASSWORDS="mars_twitch:MARS_TWITCH_PASSWORD mars_waifu:MARS_WAIFU_PASSWORD mars_chat:MARS_CHAT_PASSWORD mars_media:MARS_MEDIA_PASSWORD mars_scoreboard:MARS_SCOREBOARD_PASSWORD mars_mediastorage:MARS_MEDIASTORAGE_PASSWORD mars_shikimori:MARS_SHIKIMORI_PASSWORD mars_commands:MARS_COMMANDS_PASSWORD mars_admin:MARS_ADMIN_PASSWORD mars_alerts:MARS_ALERTS_PASSWORD mars_videos365:MARS_VIDEOS365_PASSWORD"
+MARS_DB_ROLE_PASSWORDS="mars_twitch:MARS_TWITCH_PASSWORD mars_waifu:MARS_WAIFU_PASSWORD mars_chat:MARS_CHAT_PASSWORD mars_media:MARS_MEDIA_PASSWORD mars_scoreboard:MARS_SCOREBOARD_PASSWORD mars_mediastorage:MARS_MEDIASTORAGE_PASSWORD mars_shikimori:MARS_SHIKIMORI_PASSWORD mars_settings:MARS_SETTINGS_PASSWORD mars_commands:MARS_COMMANDS_PASSWORD mars_admin:MARS_ADMIN_PASSWORD mars_alerts:MARS_ALERTS_PASSWORD mars_videos365:MARS_VIDEOS365_PASSWORD"
 
 # sync_database_passwords приводит пароли сервисных ролей к файлу окружения.
 #
