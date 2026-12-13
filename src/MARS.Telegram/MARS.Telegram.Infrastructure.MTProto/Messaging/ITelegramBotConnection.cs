@@ -51,6 +51,25 @@ public interface ITelegramBotConnection : IDisposable
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// Отправляет текст ответом на сообщение. Разметка передаётся готовыми
+    /// сущностями: замена может вставить тег <c>&lt;a&gt;</c> вокруг упоминания.
+    /// </summary>
+    Task SendReplyTextAsync(
+        InputPeer peer,
+        string text,
+        int replyToMessageId,
+        MessageEntity[]? entities = null,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Удаляет сообщения у всех участников чата.</summary>
+    Task DeleteMessagesAsync(
+        InputPeer peer,
+        IReadOnlyList<int> messageIds,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Пересылает сообщение в другой чат от имени бота.</summary>
     Task ForwardAsync(
         InputPeer from,

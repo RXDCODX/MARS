@@ -626,6 +626,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
             )
             {
                 SenderUserId = SenderOf(message),
+                ReplyToMessageId = ReplyOf(message),
             };
         }
 
@@ -644,6 +645,16 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
             PeerChat => null,
             _ => message.peer_id is PeerUser privatePeer ? privatePeer.ID : null,
         };
+
+    /// <summary>
+    /// Идентификатор сообщения, на которое отвечает автор. Заголовок ответа
+    /// бывает и у постов-обсуждений (<c>MessageReplyHeader</c>), и у историй —
+    /// второй не относится к сообщению чата.
+    /// </summary>
+    private static int? ReplyOf(TL.Message message) =>
+        message.reply_to is TL.MessageReplyHeader { reply_to_msg_id: > 0 } header
+            ? header.reply_to_msg_id
+            : null;
 
     /// <summary>
     /// Адресат в виде, в котором его ждёт протокол.

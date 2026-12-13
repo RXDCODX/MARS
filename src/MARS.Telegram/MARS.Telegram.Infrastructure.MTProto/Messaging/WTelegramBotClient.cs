@@ -50,6 +50,33 @@ public sealed class WTelegramBotClient(WTelegramClient client) : IWTelegramBotCl
         );
 
     /// <inheritdoc />
+    public async Task SendReplyTextAsync(
+        InputPeer peer,
+        string text,
+        int replyToMessageId,
+        MessageEntity[]? entities = null,
+        CancellationToken cancellationToken = default
+    ) =>
+        await client.SendMessageAsync(
+            peer,
+            text,
+            media: null,
+            reply_to_msg_id: replyToMessageId,
+            entities,
+            schedule_date: default,
+            preview: global::WTelegram.Client.LinkPreview.Disabled
+        );
+
+    /// <inheritdoc />
+    public async Task DeleteMessagesAsync(
+        InputPeer peer,
+        IReadOnlyList<int> messageIds,
+        CancellationToken cancellationToken = default
+    ) =>
+        // Хелпер WTelegram удаляет сообщения у всех участников, отдельного revoke нет.
+        await client.DeleteMessages(peer, messageIds.ToArray());
+
+    /// <inheritdoc />
     public async Task<InputFileBase> UploadFileAsync(Stream stream, string fileName) =>
         await client.UploadFileAsync(stream, fileName);
 
@@ -251,7 +278,9 @@ public sealed class WTelegramBotClient(WTelegramClient client) : IWTelegramBotCl
             user.id,
             userName,
             user.username,
-            user.flags.HasFlag(User.Flags.bot)
+            user.flags.HasFlag(User.Flags.bot),
+            user.first_name,
+            user.last_name
         );
     }
 }

@@ -78,6 +78,31 @@ public sealed class WTelegramBotConnection(
         );
 
     /// <inheritdoc />
+    public Task SendReplyTextAsync(
+        InputPeer peer,
+        string text,
+        int replyToMessageId,
+        MessageEntity[]? entities = null,
+        CancellationToken cancellationToken = default
+    ) =>
+        SendWithRetryAsync(
+            (client, token) =>
+                client.SendReplyTextAsync(peer, text, replyToMessageId, entities, token),
+            cancellationToken
+        );
+
+    /// <inheritdoc />
+    public Task DeleteMessagesAsync(
+        InputPeer peer,
+        IReadOnlyList<int> messageIds,
+        CancellationToken cancellationToken = default
+    ) =>
+        SendWithRetryAsync(
+            (client, token) => client.DeleteMessagesAsync(peer, messageIds, token),
+            cancellationToken
+        );
+
+    /// <inheritdoc />
     public Task ForwardAsync(
         InputPeer from,
         int messageId,
