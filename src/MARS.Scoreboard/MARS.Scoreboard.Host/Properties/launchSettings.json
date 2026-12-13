@@ -21,6 +21,7 @@
         "ServiceEndpoints__TwitchCore": "http://localhost:6002",
         "ServiceEndpoints__WaifuGacha": "http://localhost:6003",
         "ServiceEndpoints__Shikimori": "http://localhost:6016",
+        "ServiceEndpoints__Settings": "http://localhost:6041",
         "ServiceEndpoints__Telegram": "http://localhost:6004",
         "ServiceEndpoints__Discord": "http://localhost:6005",
         "ServiceEndpoints__Commands": "http://localhost:6006",
@@ -42,6 +43,7 @@
         "Grpc__Endpoints__Alerts": "http://localhost:6037",
         "Grpc__Endpoints__MediaStorage": "http://localhost:6038",
         "Grpc__Endpoints__Shikimori": "http://localhost:6039",
+        "Grpc__Endpoints__Settings": "http://localhost:6042",
         "AudioController__BaseUrl": "http://localhost:30695",
         "ConnectionStrings__ScoreboardDb": "Host=localhost;Port=6017;Database=mars_scoreboard;Username=mars_scoreboard;Password=mars",
         "Dev__MetricsPort": "6011"

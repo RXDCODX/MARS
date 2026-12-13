@@ -43,6 +43,7 @@ public class ComposeDependencyTests
             ["obs"] = ["media-storage"],
             ["videos365"] = ["postgres"],
             ["shikimori"] = ["postgres"],
+            ["settings"] = ["postgres"],
             ["alerts"] = ["media-storage", "postgres", "rabbitmq"],
             ["scoreboard"] = ["postgres"],
             ["media-storage"] = ["postgres"],

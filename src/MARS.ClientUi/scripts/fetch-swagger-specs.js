@@ -26,6 +26,7 @@ const SERVICES = [
   "TwitchCore",
   "WaifuGacha",
   "Shikimori",
+  "Settings",
   "Telegram",
   "Discord",
   "Commands",

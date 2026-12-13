@@ -50,6 +50,9 @@ services:
   shikimori:
     image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-shikimori:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
     build: !reset null
+  settings:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-settings:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
   alerts:
     image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-alerts:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
     build: !reset null

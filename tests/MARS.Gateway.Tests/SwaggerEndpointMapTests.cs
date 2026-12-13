@@ -33,6 +33,7 @@ public class SwaggerEndpointMapTests
             "Scoreboard",
             "MediaStorage",
             "Admin",
+            "Settings",
         };
 
         foreach (var name in expected)
