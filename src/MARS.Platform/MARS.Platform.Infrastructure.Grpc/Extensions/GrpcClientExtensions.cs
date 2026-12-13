@@ -15,6 +15,7 @@ using MARS.Shared.Contracts.Commands.Catalog;
 using MARS.Shared.Contracts.Commands.Control;
 using MARS.Shared.Contracts.Discord.Control;
 using MARS.Shared.Contracts.MediaStorage;
+using MARS.Shared.Contracts.Settings.Control;
 using MARS.Shared.Contracts.Shikimori;
 using MARS.Shared.Contracts.SoundRequest.Control;
 using MARS.Shared.Contracts.TelegramAdmin;
@@ -200,6 +201,19 @@ public static class GrpcClientExtensions
                         .GetRequiredService<IOptions<GrpcOptions>>()
                         .Value;
                     options.Address = new Uri(ResolveEndpoint(endpoints, "Telegram"));
+                }
+            )
+            .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
+
+        services
+            .AddGrpcClient<LinkRulesService.LinkRulesServiceClient>(
+                "Settings",
+                (serviceProvider, options) =>
+                {
+                    var endpoints = serviceProvider
+                        .GetRequiredService<IOptions<GrpcOptions>>()
+                        .Value;
+                    options.Address = new Uri(ResolveEndpoint(endpoints, "Settings"));
                 }
             )
             .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
