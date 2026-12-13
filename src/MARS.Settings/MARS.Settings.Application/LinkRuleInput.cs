@@ -15,10 +15,3 @@ public sealed record LinkRuleInput(
     bool IgnoreBots,
     IReadOnlyList<LinkRuleChatInput> Chats
 );
-
-/// <summary>Чат в данных правила.</summary>
-public sealed record LinkRuleChatInput(
-    LinkRulePlatform Platform,
-    string? ExternalId,
-    string? Title
-);
