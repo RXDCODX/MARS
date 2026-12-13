@@ -31,10 +31,12 @@ public class WaifuRollController(
         // абсолютным адресом давала бы https://shikimori.iohttps://shikimori.one/...
         // и ломала бы все картинки, поэтому абсолютные и protocol-relative
         // адреса возвращаются как есть.
-        if (
-            Uri.TryCreate(imageUrl, UriKind.Absolute, out _)
-            || imageUrl.StartsWith("//", StringComparison.Ordinal)
-        )
+        //
+        // Проверять только UriKind.Absolute нельзя: на Unix путь, начинающийся
+        // со слэша, разбирается как абсолютный file-URI, и тогда относительные
+        // пути из базы перестали бы получать префикс (тесты на Linux падали).
+        // Поэтому «абсолютный» здесь — это именно web-адрес со схемой http(s).
+        if (IsWebAbsoluteUrl(imageUrl))
         {
             return imageUrl;
         }
@@ -46,6 +48,18 @@ public class WaifuRollController(
 
         return shikimoriSite.TrimEnd('/') + "/" + imageUrl.TrimStart('/');
     }
+
+    /// <summary>
+    /// Адрес уже указывает на внешний ресурс: protocol-relative (<c>//host/path</c>)
+    /// или абсолютный web-URL со схемой http(s). Прочие абсолютные URI (file, ftp
+    /// и т.п.) сюда не относятся — в базе картинок таких адресов нет.
+    /// </summary>
+    private static bool IsWebAbsoluteUrl(string imageUrl) =>
+        imageUrl.StartsWith("//", StringComparison.Ordinal)
+        || (
+            Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        );
 
     private static string NormalizeImageUrl(string? imageUrl, string shikimoriSite)
     {

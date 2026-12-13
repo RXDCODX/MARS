@@ -21,6 +21,21 @@ public class WaifuImageUrlTests
         Assert.Equal($"{Site}/images/1.png", Fix("/images/1.png", Site));
     }
 
+    /// <summary>
+    /// Путь со слэшем — относительный адрес на сайте, а не абсолютный URI.
+    /// На Unix <c>Uri.TryCreate(..., UriKind.Absolute)</c> разбирает его как
+    /// file-URI, поэтому проверять нужно именно web-схему; без этого картинки
+    /// из базы оставались бы без префикса (падение CI на Linux).
+    /// </summary>
+    [Fact]
+    public void RootedPathIsTreatedAsRelativeOnAnyPlatform()
+    {
+        Assert.Equal(
+            $"{Site}/system/characters/original/1.jpg",
+            Fix("/system/characters/original/1.jpg", Site)
+        );
+    }
+
     [Fact]
     public void AbsoluteUrlIsKept()
     {
