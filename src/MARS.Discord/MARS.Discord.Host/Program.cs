@@ -4,6 +4,7 @@ using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.CommandForwarder;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.Lavalink;
+using MARS.Discord.Infrastructure.Services.LinkRules;
 using MARS.Discord.Infrastructure.Services.Media;
 using MARS.Discord.Infrastructure.Services.PlayRequest;
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
@@ -39,6 +40,9 @@ public class Program
 
         builder.Services.AddSingleton<IDiscordGatewayService, DiscordGatewayService>();
         builder.Services.AddSingleton<IDiscordGatewayStatus, DiscordGatewayService>();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<ILinkRuleProvider, GrpcLinkRuleProvider>();
+        builder.Services.AddHostedService<DiscordLinkRuleReplacer>();
         builder.Services.AddSingleton<ILavalinkNodeClient, LavalinkNodeClient>();
         builder.Services.AddYtDlpYouTube();
         builder.Services.AddSingleton<IYouTubeResolver, YouTubeResolver>();

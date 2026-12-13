@@ -110,6 +110,32 @@ public interface IDiscordGatewayService
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Отправляет сообщение ответом на указанное сообщение канала.</summary>
+    Task<DiscordOperationResult> SendReplyAsync(
+        ulong channelId,
+        string message,
+        ulong replyToMessageId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Удаляет сообщение канала. Отсутствие прав или уже удалённое сообщение —
+    /// штатный неуспех <see cref="DiscordOperationResult"/>, а не исключение.
+    /// </summary>
+    Task<DiscordOperationResult> DeleteMessageAsync(
+        ulong channelId,
+        ulong messageId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Текстовые каналы всех гильдий бота. Пустой список, если клиент ещё
+    /// не подключён.
+    /// </summary>
+    Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
+        CancellationToken cancellationToken = default
+    );
+
     Task<DiscordOperationResult> SendFileAsync(
         ulong channelId,
         Stream stream,

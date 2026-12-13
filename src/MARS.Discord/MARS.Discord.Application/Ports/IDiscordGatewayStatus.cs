@@ -14,4 +14,12 @@ public interface IDiscordGatewayStatus
         string message,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Текстовые каналы всех гильдий бота. Пустой список, если клиент ещё
+    /// не подключён.
+    /// </summary>
+    Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
+        CancellationToken cancellationToken = default
+    );
 }
