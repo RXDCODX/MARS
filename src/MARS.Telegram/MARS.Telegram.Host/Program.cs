@@ -8,7 +8,6 @@ using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Telegram.Api.Rest.Extensions;
 using MARS.Telegram.Application.Booru;
 using MARS.Telegram.Application.Configuration;
-using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Host.Services;
 using MARS.Telegram.Host.Services.BotApi;
@@ -25,7 +24,6 @@ using MARS.Telegram.Infrastructure.Postgres.Data;
 using MARS.Telegram.Infrastructure.Postgres.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Telegram.Host;
@@ -157,8 +155,9 @@ public class Program
 
         // Случайные мемы из каналов: юзер-клиент (MTProto) + доставка
         // медиа в MARS.MediaStorage и событие оверлея через Wolverine.
+        // Загрузчик остаётся здесь: это мост к gRPC MARS.MediaStorage, а не
+        // часть messaging-адаптеров, которые регистрирует extension ниже.
         builder.Services.AddSingleton<IMemoryMediaUploader, MediaStorageMemoryUploader>();
-        builder.Services.AddHostedService<TelegramRandomMemService>();
 
         // PyroAlerts: медиа из секретного донатного чата и лички его участников.
         builder.Services.AddSingleton<PyroAlertsRateLimiter>();
@@ -182,31 +181,11 @@ public class Program
         builder.Services.AddSingleton<IDeduplicationService, DeduplicationService>();
 
         // gRPC-адаптеры владеют межсервисной доставкой; Application-порты
-        // остаются единственной реализацией отправки и лимитирования.
-
-        // Приёмник журнала сервисов: единственный владелец бота отправляет записи
-        // в чат. Лимит частоты живёт здесь же — в отправителях видны только свои
-        // записи, и суммарный поток не виден никому.
-        builder.Services.AddSingleton<TelegramLogRateLimiter>(sp => new TelegramLogRateLimiter(
-            sp.GetRequiredService<IOptions<TelegramConfiguration>>().Value.LogRateLimitPerMinute
-        ));
-
-        builder.Services.AddTransient<MARS.Telegram.Api.Rest.Grpc.TelegramAdminGrpcService>();
-        builder.Services.AddTransient<MARS.Telegram.Api.Rest.Grpc.TelegramLogGrpcService>();
-        builder.Services.AddTransient<MARS.Telegram.Api.Rest.Grpc.TelegramMessageGrpcService>(
-            sp => new MARS.Telegram.Api.Rest.Grpc.TelegramMessageGrpcService(
-                sp.GetRequiredService<ITelegramMessageSender>(),
-                sp.GetRequiredService<ITelegramMediaSender>(),
-                sp.GetRequiredService<IGooglePhotosAuthService>(),
-                sp.GetRequiredService<IRandomMemService>(),
-                sp.GetRequiredService<IWTelegramClientService>(),
-                sp.GetRequiredService<ITelegramWhitelistService>(),
-                sp.GetRequiredService<IOptions<TelegramConfiguration>>(),
-                sp.GetRequiredService<
-                    ILogger<MARS.Telegram.Api.Rest.Grpc.TelegramMessageGrpcService>
-                >()
-            )
-        );
+        // остаются единственной реализацией отправки и лимитирования. Регистрации
+        // живут в extension: их собирает и прод-хост, и тест контейнера.
+        // Один экземпляр TelegramRandomMemService — и фоновая служба, и
+        // IRandomMemService для gRPC (см. комментарий в extension).
+        builder.Services.AddTelegramMessagingServices();
 
         // REST-адаптер публикует HTTP-контроллеры и страницу авторизации WTelegram.
         builder.Services.AddTelegramRestApi();
