@@ -327,9 +327,13 @@ public sealed class LokiLogQueryService(
             }
 
             var match = ActorPrefixPattern.Match(text);
+
+            // Ветки plain и JSON должны отдавать одинаковый Message: актор
+            // уходит в ActorDisplayName, а текст — без префикса [actor].
+            var message = match.Success ? match.Groups["message"].Value : text;
             var actor = match.Success ? match.Groups["actor"].Value : null;
 
-            return new ParsedLogLine(text, actor, actorAttribute);
+            return new ParsedLogLine(message, actor, actorAttribute);
         }
         catch (JsonException)
         {

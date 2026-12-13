@@ -25,9 +25,26 @@ public class WaifuRollController(
         {
             return imageUrl ?? "";
         }
-        return imageUrl.StartsWith(shikimoriSite, StringComparison.OrdinalIgnoreCase)
-            ? imageUrl
-            : shikimoriSite + imageUrl;
+
+        // MARS.Shikimori отдаёт картинки абсолютными адресами своего домена
+        // (shikimori.one), а сайт шлюза — shikimori.io. Склейка префикса с
+        // абсолютным адресом давала бы https://shikimori.iohttps://shikimori.one/...
+        // и ломала бы все картинки, поэтому абсолютные и protocol-relative
+        // адреса возвращаются как есть.
+        if (
+            Uri.TryCreate(imageUrl, UriKind.Absolute, out _)
+            || imageUrl.StartsWith("//", StringComparison.Ordinal)
+        )
+        {
+            return imageUrl;
+        }
+
+        if (string.IsNullOrEmpty(shikimoriSite))
+        {
+            return imageUrl;
+        }
+
+        return shikimoriSite.TrimEnd('/') + "/" + imageUrl.TrimStart('/');
     }
 
     private static string NormalizeImageUrl(string? imageUrl, string shikimoriSite)

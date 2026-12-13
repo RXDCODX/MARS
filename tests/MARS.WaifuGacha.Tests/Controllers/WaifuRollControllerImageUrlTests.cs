@@ -70,6 +70,66 @@ public class WaifuRollControllerImageUrlTests : IDisposable
         Assert.Equal(Site + RelativeImage, waifu.ImageUrl);
     }
 
+    /// <summary>
+    /// MARS.Shikimori хранит картинки абсолютными адресами своего домена
+    /// (shikimori.one), а сайт шлюза — shikimori.io. Чужой абсолютный адрес
+    /// обязан оставаться нетронутым: склейка с префиксом ломала картинку.
+    /// </summary>
+    [Fact]
+    public async Task GetAllWaifusKeepsForeignAbsoluteImageUrl()
+    {
+        const string foreignImage = "https://shikimori.one/system/characters/original/t-img.jpg";
+        await SeedAsync("t-img-url", foreignImage);
+
+        var waifus = await GetAllWaifus();
+
+        var waifu = Assert.Single(waifus, w => w.ShikiId == "t-img-url");
+        Assert.Equal(foreignImage, waifu.ImageUrl);
+    }
+
+    /// <summary>
+    /// Protocol-relative адрес тоже абсолютен по смыслу: браузер сам подставит
+    /// схему, а префикс сайта превратил бы его в мусор.
+    /// </summary>
+    [Fact]
+    public async Task GetAllWaifusKeepsProtocolRelativeImageUrl()
+    {
+        const string protocolRelativeImage = "//shikimori.one/system/characters/original/t-img.jpg";
+        await SeedAsync("t-img-url", protocolRelativeImage);
+
+        var waifus = await GetAllWaifus();
+
+        var waifu = Assert.Single(waifus, w => w.ShikiId == "t-img-url");
+        Assert.Equal(protocolRelativeImage, waifu.ImageUrl);
+    }
+
+    /// <summary>
+    /// Относительный путь префиксуется ровно один раз: лишний или потерянный
+    /// слэш на стыке дал бы битый адрес.
+    /// </summary>
+    [Fact]
+    public async Task GetWaifuPrefixesRelativeImageUrlExactlyOnce()
+    {
+        await SeedAsync("t-img-url", RelativeImage);
+
+        var waifu = await GetWaifu("t-img-url");
+
+        Assert.NotNull(waifu);
+        Assert.Equal(Site + RelativeImage, waifu.ImageUrl);
+        Assert.DoesNotContain("//system", waifu.ImageUrl);
+    }
+
+    [Fact]
+    public async Task EmptyImageUrlStaysEmpty()
+    {
+        await SeedAsync("t-img-url", string.Empty);
+
+        var waifu = await GetWaifu("t-img-url");
+
+        Assert.NotNull(waifu);
+        Assert.Equal(string.Empty, waifu.ImageUrl);
+    }
+
     public void Dispose()
     {
         _factory.Dispose();

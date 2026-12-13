@@ -6,9 +6,18 @@ import { defineConfig } from "vite";
 import viteCompression from "vite-plugin-compression";
 
 const hmrClientPort = Number(process.env.VITE_HMR_CLIENT_PORT);
-const hmr = Number.isSafeInteger(hmrClientPort) && hmrClientPort > 0
-  ? { clientPort: hmrClientPort }
-  : undefined;
+const hmr =
+  Number.isSafeInteger(hmrClientPort) && hmrClientPort > 0
+    ? { clientPort: hmrClientPort }
+    : undefined;
+
+/**
+ * Адрес Gateway в dev-стенде. `docker-compose.dev.yml` публикует его на
+ * `MARS_PORT_GATEWAY` (`.env.development.example`: 6001), а `yarn dev` поднимает
+ * Vite на хосте. Меню Swagger строит относительные ссылки `/swagger`, поэтому
+ * без прокси они уходили бы в dev-сервер и отдавали 404.
+ */
+const gatewayPort = Number(process.env.MARS_PORT_GATEWAY) || 6001;
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -109,6 +118,14 @@ export default defineConfig({
     port: 44478,
     allowedHosts: true,
     hmr,
+    // Swagger UI агрегатора живёт в Gateway, а не в Vite: без прокси
+    // относительные ссылки меню (/swagger/...) не открывались бы в dev.
+    proxy: {
+      "/swagger": {
+        target: `http://localhost:${gatewayPort}`,
+        changeOrigin: true,
+      },
+    },
   },
   optimizeDeps: {
     include: [
