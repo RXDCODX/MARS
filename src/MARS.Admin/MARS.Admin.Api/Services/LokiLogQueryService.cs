@@ -22,13 +22,28 @@ public sealed class LokiLogQueryService(
         RegexOptions.Compiled | RegexOptions.CultureInvariant
     );
 
+    // Loki ограничивает размер строки, поэтому более крупный объект заведомо не
+    // является записью приложения. Разбор такого JSON лишь раздувает память.
+    private const int MaxJsonLineLength = 1024 * 1024;
+
+    private const int DefaultQueryLimit = 100;
+
+    // Верхняя граница выборки совпадает с max_entries_limit_per_query Loki по
+    // умолчанию (5000). Клам в 500 обрезал статистику дашборда, которая просит
+    // 5000 записей и считала итоги только по первым 500.
+    private const int MaxQueryLimit = 5000;
+
     public async Task<IReadOnlyList<ServiceLog>> QueryAsync(
         ServiceLogQuery query,
         CancellationToken cancellationToken = default
     )
     {
         var hours = Math.Clamp(query.Hours <= 0 ? 1 : query.Hours, 1, 168);
-        var limit = Math.Clamp(query.Limit <= 0 ? 100 : query.Limit, 1, 500);
+        var limit = Math.Clamp(
+            query.Limit <= 0 ? DefaultQueryLimit : query.Limit,
+            1,
+            MaxQueryLimit
+        );
         var end = DateTimeOffset.UtcNow;
         var start = end.AddHours(-hours);
 
@@ -50,8 +65,7 @@ public sealed class LokiLogQueryService(
 
         try
         {
-            using var client = httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(10);
+            using var client = httpClientFactory.CreateClient(LokiOptions.HttpClientName);
 
             using var response = await client.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -73,6 +87,20 @@ public sealed class LokiLogQueryService(
             );
 
             return Parse(document.RootElement);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Дашборд опрашивается каждые 30 с и передаёт AbortSignal: отмена
+            // клиентом — штатное завершение, а не дефект Loki. Пробрасываем без
+            // записи ошибки, решение о уровне лога принимает граница контроллера.
+            throw;
+        }
+        catch (OperationCanceledException ex) when (ex.InnerException is TimeoutException)
+        {
+            // HttpClient по истечении Timeout отменяет запрос и вкладывает
+            // TimeoutException: это недоступность Loki, но не ошибка клиента.
+            logger.LogWarning(ex, "Превышен таймаут запроса к Loki.");
+            throw new LokiQueryTimeoutException("Превышено время ожидания ответа Loki.", ex);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -215,10 +243,7 @@ public sealed class LokiLogQueryService(
                 var line = value[1].GetString() ?? string.Empty;
 
                 var timestamp = ParseTimestamp(timestampText);
-                var parsed = ActorPrefixPattern.Match(line);
-
-                var message = parsed.Success ? parsed.Groups["message"].Value : line;
-                var parsedActor = parsed.Success ? parsed.Groups["actor"].Value : null;
+                var parsedLine = ParseLine(line);
 
                 result.Add(
                     new ServiceLog
@@ -226,14 +251,14 @@ public sealed class LokiLogQueryService(
                         Timestamp = timestamp,
                         Level = string.IsNullOrWhiteSpace(level) ? "Information" : level,
                         Service = string.IsNullOrWhiteSpace(serviceName) ? container : serviceName,
-                        Message = message,
+                        Message = parsedLine.Message,
                         RawMessage = line,
                         ActivityType = string.IsNullOrWhiteSpace(activityType)
                             ? null
                             : activityType,
                         Category = string.IsNullOrWhiteSpace(category) ? null : category,
                         Outcome = string.IsNullOrWhiteSpace(outcome) ? null : outcome,
-                        ActorDisplayName = actor ?? parsedActor,
+                        ActorDisplayName = ResolveActor(parsedLine, actor),
                         Platform = platform,
                     }
                 );
@@ -242,6 +267,112 @@ public sealed class LokiLogQueryService(
 
         return result.OrderByDescending(item => item.Timestamp).ToList();
     }
+
+    /// <summary>
+    /// Приводит строку Loki к отображаемому тексту. Alloy по умолчанию пересылает
+    /// OTLP-запись JSON-объектом, поэтому тело записи извлекается из поля body,
+    /// а для обычных строк сохраняется прежний разбор префикса актора.
+    /// </summary>
+    private static ParsedLogLine ParseLine(string line)
+    {
+        var trimmed = line.TrimStart();
+        if (trimmed.StartsWith('{'))
+        {
+            return ParseJsonLine(line);
+        }
+
+        var match = ActorPrefixPattern.Match(line);
+
+        return match.Success
+            ? new ParsedLogLine(match.Groups["message"].Value, match.Groups["actor"].Value, null)
+            : new ParsedLogLine(line, null, null);
+    }
+
+    /// <summary>
+    /// Разбирает JSON-запись без исключений: битый или слишком крупный объект,
+    /// отсутствие body и нестроковое body дают исходную строку.
+    /// </summary>
+    private static ParsedLogLine ParseJsonLine(string line)
+    {
+        if (line.Length > MaxJsonLineLength)
+        {
+            return new ParsedLogLine(line, null, null);
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return new ParsedLogLine(line, null, null);
+            }
+
+            var root = document.RootElement;
+            var text = GetStringProperty(root, "body");
+
+            string? summary = null;
+            string? actorAttribute = null;
+            if (
+                root.TryGetProperty("attributes", out var attributes)
+                && attributes.ValueKind == JsonValueKind.Object
+            )
+            {
+                summary = GetStringProperty(attributes, "activity_summary");
+                actorAttribute = GetStringProperty(attributes, "activity_actor_display_name");
+            }
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                text = string.IsNullOrWhiteSpace(summary) ? line : summary;
+            }
+
+            var match = ActorPrefixPattern.Match(text);
+
+            // Ветки plain и JSON должны отдавать одинаковый Message: актор
+            // уходит в ActorDisplayName, а текст — без префикса [actor].
+            var message = match.Success ? match.Groups["message"].Value : text;
+            var actor = match.Success ? match.Groups["actor"].Value : null;
+
+            return new ParsedLogLine(message, actor, actorAttribute);
+        }
+        catch (JsonException)
+        {
+            return new ParsedLogLine(line, null, null);
+        }
+    }
+
+    /// <summary>
+    /// Актор берётся из префикса текста, затем из атрибута записи, затем из лейблов
+    /// потока Loki.
+    /// </summary>
+    private static string ResolveActor(ParsedLogLine parsedLine, string streamActor)
+    {
+        if (!string.IsNullOrWhiteSpace(parsedLine.Actor))
+        {
+            return parsedLine.Actor;
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsedLine.ActorAttribute))
+        {
+            return parsedLine.ActorAttribute;
+        }
+
+        return streamActor;
+    }
+
+    private static string? GetStringProperty(JsonElement element, string name)
+    {
+        return
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+    }
+
+    private readonly record struct ParsedLogLine(
+        string Message,
+        string? Actor,
+        string? ActorAttribute
+    );
 
     private static DateTime ParseTimestamp(string? value)
     {

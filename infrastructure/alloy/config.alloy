@@ -48,6 +48,15 @@ otelcol.processor.attributes "mars_logs" {
     action = "insert"
   }
 
+  // Без подсказки транслятор OTLP→Loki отдаёт запись JSON-объектом, и админка
+  // показывала сырой JSON вместо текста сообщения. loki.format = "raw" пишет
+  // body записи plain text — так её видят и Grafana, и панель активностей.
+  action {
+    key    = "loki.format"
+    value  = "raw"
+    action = "insert"
+  }
+
   action {
     key    = "mars.logs"
     action = "delete"

@@ -25,10 +25,41 @@ public class WaifuRollController(
         {
             return imageUrl ?? "";
         }
-        return imageUrl.StartsWith(shikimoriSite, StringComparison.OrdinalIgnoreCase)
-            ? imageUrl
-            : shikimoriSite + imageUrl;
+
+        // MARS.Shikimori отдаёт картинки абсолютными адресами своего домена
+        // (shikimori.one), а сайт шлюза — shikimori.io. Склейка префикса с
+        // абсолютным адресом давала бы https://shikimori.iohttps://shikimori.one/...
+        // и ломала бы все картинки, поэтому абсолютные и protocol-relative
+        // адреса возвращаются как есть.
+        //
+        // Проверять только UriKind.Absolute нельзя: на Unix путь, начинающийся
+        // со слэша, разбирается как абсолютный file-URI, и тогда относительные
+        // пути из базы перестали бы получать префикс (тесты на Linux падали).
+        // Поэтому «абсолютный» здесь — это именно web-адрес со схемой http(s).
+        if (IsWebAbsoluteUrl(imageUrl))
+        {
+            return imageUrl;
+        }
+
+        if (string.IsNullOrEmpty(shikimoriSite))
+        {
+            return imageUrl;
+        }
+
+        return shikimoriSite.TrimEnd('/') + "/" + imageUrl.TrimStart('/');
     }
+
+    /// <summary>
+    /// Адрес уже указывает на внешний ресурс: protocol-relative (<c>//host/path</c>)
+    /// или абсолютный web-URL со схемой http(s). Прочие абсолютные URI (file, ftp
+    /// и т.п.) сюда не относятся — в базе картинок таких адресов нет.
+    /// </summary>
+    private static bool IsWebAbsoluteUrl(string imageUrl) =>
+        imageUrl.StartsWith("//", StringComparison.Ordinal)
+        || (
+            Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        );
 
     private static string NormalizeImageUrl(string? imageUrl, string shikimoriSite)
     {
@@ -72,6 +103,12 @@ public class WaifuRollController(
                 })
                 .ToListAsync(cancellationToken);
 
+            // В базе картинка лежит относительным путём, а клиент открывает её
+            // напрямую: отдаём абсолютный адрес, не приклеивая сайт дважды.
+            waifus = waifus
+                .Select(w => w with { ImageUrl = FixImageUrl(w.ImageUrl, _shikimoriSite) })
+                .ToList();
+
             return Ok(OperationResult<List<WaifuDto>>.Ok(waifus));
         }
         catch (Exception ex)
@@ -110,6 +147,11 @@ public class WaifuRollController(
                     AudioName = w.Audio != null ? w.Audio.Name : null,
                 })
                 .FirstOrDefaultAsync(cancellationToken);
+
+            if (waifu != null)
+            {
+                waifu = waifu with { ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite) };
+            }
 
             return waifu != null
                 ? Ok(OperationResult<WaifuDto?>.Ok(waifu))
@@ -174,7 +216,7 @@ public class WaifuRollController(
                 LastOrder = waifu.LastOrder,
                 OrderCount = waifu.OrderCount,
                 IsPrivated = waifu.IsPrivated,
-                ImageUrl = waifu.ImageUrl,
+                ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite),
                 AudioId = waifu.AudioId,
             };
 
@@ -240,7 +282,7 @@ public class WaifuRollController(
                 LastOrder = waifu.LastOrder,
                 OrderCount = waifu.OrderCount,
                 IsPrivated = waifu.IsPrivated,
-                ImageUrl = waifu.ImageUrl,
+                ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite),
                 AudioId = waifu.AudioId,
             };
 
