@@ -5,9 +5,9 @@
 ## Архитектура
 
 ```
-Frontend (mars.client) → Gateway (YARP) → 14 микросервисов
+Frontend (mars.client) → Gateway (YARP) → 16 микросервисов
                                          ↓
-                                    PostgreSQL (8 schemas)
+                                    PostgreSQL (12 schemas)
                                     RabbitMQ (event bus)
 ```
 
@@ -32,6 +32,7 @@ Frontend (mars.client) → Gateway (YARP) → 14 микросервисов
 | Videos365 | 6015 | Конвейер публикации видео в Telegram |
 | Shikimori | 6016 | Клиент Shikimori, рейт-лимитер, персонажи |
 | Settings | 6041 | Правила замены ссылок: REST-панель и gRPC-чтение |
+| YouTube | 6012 | Работа с YouTube: yt-dlp и кеш медиа |
 
 Порты — из схемы `MARS_PORT_BASE + номер` для **стенда разработки** (база 6001);
 внутри контейнера каждый сервис слушает `8080`. Боевой стенд наружу публикует
