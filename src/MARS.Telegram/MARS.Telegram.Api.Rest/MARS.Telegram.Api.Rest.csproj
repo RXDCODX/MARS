@@ -9,7 +9,6 @@
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="../../MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/MARS.Platform.Infrastructure.Web.AspNetCore.csproj" />
     <ProjectReference Include="../MARS.Telegram.Application/MARS.Telegram.Application.csproj" />
-    <ProjectReference Include="../MARS.Telegram.Infrastructure.Postgres/MARS.Telegram.Infrastructure.Postgres.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj" />

@@ -1,3 +1,6 @@
+using MARS.Telegram.Application.PyroAlerts;
+using MARS.Telegram.Domain.Entities;
+
 namespace MARS.Telegram.Infrastructure.MTProto.Models;
 
 /// <summary>
@@ -35,8 +38,34 @@ public sealed record TelegramIncomingMessage(
     TL.Document? Document
 )
 {
+    /// <summary>
+    /// Чат в форме Bot API: <c>-100…</c> для канала, <c>-id</c> для группы,
+    /// положительный id для пользователя.
+    /// </summary>
+    /// <remarks>
+    /// Именно эту форму отдаёт <c>/api/TelegramLinkRules/chats</c> и ждёт
+    /// правило в замене. MTProto присылает native id, поэтому сравнивать
+    /// <see cref="ChatId"/> с привязкой правила напрямую нельзя.
+    /// </remarks>
+    public long BotApiChatId =>
+        PyroAlertsChatId.ToBotApi(
+            ChatId,
+            Peer switch
+            {
+                TL.InputPeerChannel => TelegramPeerKind.Channel,
+                TL.InputPeerChat => TelegramPeerKind.Chat,
+                _ => TelegramPeerKind.User,
+            }
+        );
+
     /// <summary>Есть ли в сообщении фото или документ.</summary>
     public bool HasMedia => Photo is not null || Document is not null;
+
+    /// <summary>
+    /// Сообщение отправлено самим аккаунтом бота. Правило замены не должно
+    /// обрабатывать его: иначе ответ на собственную замену даёт цепочку.
+    /// </summary>
+    public bool IsOutgoing { get; init; }
 
     /// <summary>
     /// Автор сообщения. <c>null</c> у анонимных администраторов и постов от имени

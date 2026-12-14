@@ -1,8 +1,10 @@
 using MARS.Shared.Kernel.Text;
 using MARS.Telegram.Application.Services;
+using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using MARS.Telegram.Infrastructure.MTProto.Models;
 using MARS.Telegram.Infrastructure.MTProto.Services;
+using MARS.Telegram.Infrastructure.Postgres.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TL;
@@ -19,7 +21,12 @@ namespace MARS.Telegram.Tests.Services;
 /// </remarks>
 public sealed class TelegramLinkRuleReplacerTests : IDisposable
 {
+    /// <summary>Native id канала: в таком виде чат приходит из MTProto.</summary>
+    private const long NativeChannelId = 1234567890;
+
+    /// <summary>Форма Bot API: её отдаёт панели <c>/api/TelegramLinkRules/chats</c>.</summary>
     private const long ChatId = -1001234567890;
+
     private const int MessageId = 10;
     private const string Pattern = @"https?://(?:www\.)?x\.com(/[^\s]*)?";
     private const string Replacement = "https://fixupx.com$1";
@@ -250,9 +257,9 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ChatId, true)]
-    [InlineData(-1009999999999, false)]
-    public async Task Whitelist_Ограничивает_Чаты(long chatId, bool expected)
+    [InlineData(NativeChannelId, true)]
+    [InlineData(9999999999L, false)]
+    public async Task Whitelist_Ограничивает_Чаты(long nativeChatId, bool expected)
     {
         SetupRules(
             Rule(
@@ -264,7 +271,11 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
         );
         var handler = CreateHandler();
 
-        await handler.HandleAsync(_client.Object, Message(OriginalText, chatId: chatId), Token);
+        await handler.HandleAsync(
+            _client.Object,
+            Message(OriginalText, nativeChatId: nativeChatId),
+            Token
+        );
 
         _client.Verify(
             client =>
@@ -280,9 +291,9 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ChatId, false)]
-    [InlineData(-1009999999999, true)]
-    public async Task Blacklist_Исключает_Чаты(long chatId, bool expected)
+    [InlineData(NativeChannelId, false)]
+    [InlineData(9999999999L, true)]
+    public async Task Blacklist_Исключает_Чаты(long nativeChatId, bool expected)
     {
         SetupRules(
             Rule(
@@ -294,7 +305,11 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
         );
         var handler = CreateHandler();
 
-        await handler.HandleAsync(_client.Object, Message(OriginalText, chatId: chatId), Token);
+        await handler.HandleAsync(
+            _client.Object,
+            Message(OriginalText, nativeChatId: nativeChatId),
+            Token
+        );
 
         _client.Verify(
             client =>
@@ -306,6 +321,146 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 ),
             expected ? Times.Once() : Times.Never()
+        );
+    }
+
+    /// <summary>
+    /// Путь целиком: значение из <c>/api/TelegramLinkRules/chats</c> попадает в
+    /// правило, а сообщение приходит с native id канала. Обе формы обязаны
+    /// сойтись, иначе Whitelist молчит в канале, а Blacklist его не исключает.
+    /// </summary>
+    [Fact]
+    public async Task ChatFromCatalogMatchesMessageWithNativePeer()
+    {
+        await SeedPeerAsync(ChatId, "MARS");
+        var listed = Assert.Single(await new TelegramChatCatalog(_factory).GetChatsAsync(Token));
+
+        SetupRules(
+            Rule(
+                Replacement,
+                LinkRuleAction.Reply,
+                scope: LinkRuleChatScope.Whitelist,
+                chats: [new LinkRuleChatRef(LinkRulePlatform.Telegram, listed.Id, listed.Title)]
+            )
+        );
+        var handler = CreateHandler();
+
+        await handler.HandleAsync(_client.Object, Message(OriginalText), Token);
+
+        _client.Verify(
+            client =>
+                client.SendReplyTextAsync(
+                    It.IsAny<InputPeer>(),
+                    "https://fixupx.com/user/status/1",
+                    MessageId,
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task Переменные_Чата_Заполняются_В_Форме_Bot_Api()
+    {
+        await SeedPeerAsync(ChatId, "MARS");
+        SetupRules(
+            Rule("https://fixupx.com$1?chat={chatId}&title={chatTitle}", LinkRuleAction.Reply)
+        );
+        var handler = CreateHandler();
+
+        await handler.HandleAsync(_client.Object, Message(OriginalText), Token);
+
+        _client.Verify(
+            client =>
+                client.SendReplyTextAsync(
+                    It.IsAny<InputPeer>(),
+                    "https://fixupx.com/user/status/1?chat=-1001234567890&title=MARS",
+                    MessageId,
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task Собственное_Сообщение_Бота_Не_Обрабатывается()
+    {
+        SetupRules(Rule(Replacement, LinkRuleAction.Reply));
+        var handler = CreateHandler();
+        var message = Message(OriginalText) with { IsOutgoing = true };
+
+        await handler.HandleAsync(_client.Object, message, Token);
+
+        VerifyNoSend();
+        _provider.Verify(provider => provider.GetAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteAndPost_При_Отказе_Удаления_Ничего_Не_Публикует()
+    {
+        SetupRules(Rule(Replacement, LinkRuleAction.DeleteAndPost));
+        _client
+            .Setup(client =>
+                client.DeleteMessagesAsync(
+                    It.IsAny<InputPeer>(),
+                    It.IsAny<IReadOnlyList<int>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new RpcException(400, "MESSAGE_DELETE_FORBIDDEN"));
+        var handler = CreateHandler();
+
+        await handler.HandleAsync(_client.Object, Message(OriginalText), Token);
+
+        // Удаление пытались — не вышло; публикации быть не должно.
+        _client.Verify(
+            client =>
+                client.SendTextAsync(
+                    It.IsAny<InputPeer>(),
+                    It.IsAny<string>(),
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+        _client.Verify(
+            client =>
+                client.SendReplyTextAsync(
+                    It.IsAny<InputPeer>(),
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task Выключенная_Фича_Не_Съедает_Дедуп()
+    {
+        _provider
+            .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LinkRulesView(false, []));
+        var handler = CreateHandler();
+        var message = Message(OriginalText);
+
+        await handler.HandleAsync(_client.Object, message, Token);
+        SetupRules(Rule(Replacement, LinkRuleAction.Reply));
+        await handler.HandleAsync(_client.Object, message, Token);
+
+        _client.Verify(
+            client =>
+                client.SendReplyTextAsync(
+                    It.IsAny<InputPeer>(),
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
         );
     }
 
@@ -400,14 +555,30 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
             chats ?? []
         );
 
+    private async Task SeedPeerAsync(long botApiChatId, string title)
+    {
+        await using var db = await _factory.CreateDbContextAsync(Token);
+        db.TelegramPeers.Add(
+            new TelegramPeer
+            {
+                Id = botApiChatId,
+                PeerKind = (int)TelegramPeerKind.Channel,
+                AccessHash = 1,
+                Title = title,
+                UpdatedAt = DateTimeOffset.UnixEpoch,
+            }
+        );
+        await db.SaveChangesAsync(Token);
+    }
+
     private static TelegramIncomingMessage Message(
         string text,
         Photo? photo = null,
-        long chatId = ChatId
+        long nativeChatId = NativeChannelId
     ) =>
         new(
-            chatId,
-            new InputPeerChannel(123, 456),
+            nativeChatId,
+            new InputPeerChannel(nativeChatId, 456),
             MessageId,
             text,
             IsChannelPost: true,

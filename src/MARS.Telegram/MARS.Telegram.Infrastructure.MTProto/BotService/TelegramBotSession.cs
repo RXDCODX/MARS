@@ -627,6 +627,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
             {
                 SenderUserId = SenderOf(message),
                 ReplyToMessageId = ReplyOf(message),
+                IsOutgoing = message.flags.HasFlag(TL.Message.Flags.out_),
             };
         }
 

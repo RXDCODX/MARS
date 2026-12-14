@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text;
 using MARS.Shared.Kernel.Text;
 using MARS.Telegram.Application.LinkRules;
 using MARS.Telegram.Application.Services;
@@ -23,6 +24,12 @@ namespace MARS.Telegram.Infrastructure.MTProto.Services;
 /// <see cref="LinkRuleEngine"/> — тот же, что у Discord.
 /// </para>
 /// <para>
+/// Действия с удалением различаются строго: <see cref="LinkRuleAction.DeleteAndPost"/>
+/// публикует замену только после успешного удаления (иначе в чате остались бы две
+/// копии ссылок), а <see cref="LinkRuleAction.DeleteElseReply"/> при отказе
+/// удаления отвечает на исходное сообщение.
+/// </para>
+/// <para>
 /// Обработчик стоит в цепочке других и не должен её ронять: сетевые и Telegram-
 /// ошибки логируются, а сообщение просто остаётся без замены.
 /// </para>
@@ -35,7 +42,12 @@ public sealed class TelegramLinkRuleReplacer(
 ) : ITelegramIncomingHandler
 {
     private const int MaxMessageLength = 4096;
+
+    /// <summary>Порог, после которого словарь отметок чистится от просроченных.</summary>
+    private const int CleanupThreshold = 256;
+
     private static readonly TimeSpan DedupTtl = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan DedupCleanupInterval = TimeSpan.FromMinutes(1);
 
     private static readonly string[] ProfileVariables =
     [
@@ -49,6 +61,8 @@ public sealed class TelegramLinkRuleReplacer(
 
     private readonly ConcurrentDictionary<(long ChatId, int MessageId), DateTimeOffset> _processed =
         new();
+
+    private DateTimeOffset _lastCleanup;
 
     public async Task HandleAsync(
         ITelegramBotConnection client,
@@ -77,12 +91,7 @@ public sealed class TelegramLinkRuleReplacer(
         CancellationToken cancellationToken
     )
     {
-        if (string.IsNullOrWhiteSpace(message.Text))
-        {
-            return;
-        }
-
-        if (!TryBegin(message.ChatId, message.MessageId))
+        if (string.IsNullOrWhiteSpace(message.Text) || message.IsOutgoing)
         {
             return;
         }
@@ -104,12 +113,20 @@ public sealed class TelegramLinkRuleReplacer(
             return;
         }
 
+        // Дедуп ставится только после того, как выяснилось, что правило вообще
+        // есть: иначе выключенная фича или лежащий Settings помечали бы сообщение
+        // обработанным на десять минут, и после восстановления его бы пропустили.
+        if (!TryBegin(message.ChatId, message.MessageId))
+        {
+            return;
+        }
+
         var profile = await LoadProfileAsync(client, message, telegramRules, cancellationToken);
         var chatTitle = await LoadChatTitleAsync(message, telegramRules, cancellationToken);
         var variables = BuildVariables(message, profile, chatTitle);
 
         var context = new LinkRuleContext(
-            message.ChatId.ToString(CultureInfo.InvariantCulture),
+            message.BotApiChatId.ToString(CultureInfo.InvariantCulture),
             profile?.IsBot ?? false,
             variables
         );
@@ -126,27 +143,10 @@ public sealed class TelegramLinkRuleReplacer(
             return;
         }
 
-        var links = new List<string>();
-        foreach (var match in matches)
-        {
-            foreach (var link in match.Links)
-            {
-                if (!links.Contains(link, StringComparer.Ordinal))
-                {
-                    links.Add(link);
-                }
-            }
-        }
-
-        if (links.Count == 0)
+        var text = BuildReplyText(matches);
+        if (text.Length == 0)
         {
             return;
-        }
-
-        var text = string.Join('\n', links);
-        if (text.Length > MaxMessageLength)
-        {
-            text = text[..MaxMessageLength];
         }
 
         var action = matches.OrderBy(match => match.Order).First().Action;
@@ -173,8 +173,18 @@ public sealed class TelegramLinkRuleReplacer(
                 break;
 
             case LinkRuleAction.DeleteAndPost:
-                await TryDeleteAsync(client, message, cancellationToken);
-                await client.SendTextAsync(message.Peer, plainText, entities, cancellationToken);
+                // Строго: не удалили — не публикуем, иначе в чате останутся две
+                // копии ссылок. Откат на ответ делает только DeleteElseReply.
+                if (await TryDeleteAsync(client, message, cancellationToken))
+                {
+                    await client.SendTextAsync(
+                        message.Peer,
+                        plainText,
+                        entities,
+                        cancellationToken
+                    );
+                }
+
                 break;
 
             case LinkRuleAction.DeleteElseReply:
@@ -193,6 +203,43 @@ public sealed class TelegramLinkRuleReplacer(
                 await client.SendTextAsync(message.Peer, plainText, entities, cancellationToken);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Объединяет ссылки всех сработавших правил без повторов, по одной в строке,
+    /// и обрезает по целым строкам до лимита сообщения: посимвольная обрезка
+    /// ломала бы последний URL.
+    /// </summary>
+    internal static string BuildReplyText(IReadOnlyList<LinkRuleMatch> matches)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var builder = new StringBuilder();
+
+        foreach (var match in matches)
+        {
+            foreach (var link in match.Links)
+            {
+                if (string.IsNullOrEmpty(link) || !seen.Add(link))
+                {
+                    continue;
+                }
+
+                var extra = builder.Length == 0 ? link.Length : link.Length + 1;
+                if (builder.Length + extra > MaxMessageLength)
+                {
+                    return builder.ToString();
+                }
+
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                }
+
+                builder.Append(link);
+            }
+        }
+
+        return builder.ToString();
     }
 
     private async Task<TelegramUserProfile?> LoadProfileAsync(
@@ -221,7 +268,7 @@ public sealed class TelegramLinkRuleReplacer(
         CancellationToken cancellationToken
     )
     {
-        var fallback = message.ChatId.ToString(CultureInfo.InvariantCulture);
+        var fallback = message.BotApiChatId.ToString(CultureInfo.InvariantCulture);
         var needed = rules.Any(rule => References(rule.Replacement, LinkRuleVariables.ChatTitle));
 
         if (!needed)
@@ -232,7 +279,7 @@ public sealed class TelegramLinkRuleReplacer(
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var title = await db
             .TelegramPeers.AsNoTracking()
-            .Where(peer => peer.Id == message.ChatId)
+            .Where(peer => peer.Id == message.BotApiChatId)
             .Select(peer => peer.Title)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -246,10 +293,10 @@ public sealed class TelegramLinkRuleReplacer(
     )
     {
         var now = timeProvider.GetLocalNow();
-        var chatId = message.ChatId.ToString(CultureInfo.InvariantCulture);
+        var chatId = message.BotApiChatId.ToString(CultureInfo.InvariantCulture);
         var messageId = message.MessageId.ToString(CultureInfo.InvariantCulture);
         var userId = message.SenderUserId?.ToString(CultureInfo.InvariantCulture);
-        var messageLink = BuildMessageLink(message.ChatId, message.MessageId);
+        var messageLink = BuildMessageLink(message.BotApiChatId, message.MessageId);
 
         return new Dictionary<string, string?>(StringComparer.Ordinal)
         {
@@ -278,9 +325,8 @@ public sealed class TelegramLinkRuleReplacer(
     }
 
     /// <summary>
-    /// Удаляет исходное сообщение. Отказ не прерывает замену: сообщение может
-    /// быть уже удалено модератором или у бота нет прав, и тогда текст всё равно
-    /// лучше опубликовать.
+    /// Удаляет исходное сообщение. Отказ логируется и не бросается: решение, что
+    /// делать дальше, принимает действие правила, а не удаление.
     /// </summary>
     private async Task<bool> TryDeleteAsync(
         ITelegramBotConnection client,
@@ -334,6 +380,24 @@ public sealed class TelegramLinkRuleReplacer(
     {
         var now = timeProvider.GetUtcNow();
 
+        Cleanup(now);
+
+        return _processed.TryAdd((chatId, messageId), now + DedupTtl);
+    }
+
+    /// <summary>
+    /// Чистит просроченные отметки не на каждом сообщении: обход всего словаря
+    /// был бы O(n) на каждое входящее. Порог и интервал — как в Discord.
+    /// </summary>
+    private void Cleanup(DateTimeOffset now)
+    {
+        if (_processed.Count < CleanupThreshold || now - _lastCleanup < DedupCleanupInterval)
+        {
+            return;
+        }
+
+        _lastCleanup = now;
+
         foreach (var entry in _processed)
         {
             if (entry.Value <= now)
@@ -341,8 +405,6 @@ public sealed class TelegramLinkRuleReplacer(
                 _processed.TryRemove(entry.Key, out _);
             }
         }
-
-        return _processed.TryAdd((chatId, messageId), now + DedupTtl);
     }
 
     private static string BuildMessageLink(long chatId, int messageId)

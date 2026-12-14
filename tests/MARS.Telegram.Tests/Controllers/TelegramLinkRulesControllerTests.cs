@@ -2,6 +2,7 @@ using MARS.Shared.Kernel;
 using MARS.Telegram.Api.Rest.Controllers;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Domain.Entities;
+using MARS.Telegram.Infrastructure.Postgres.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -12,7 +13,9 @@ namespace MARS.Telegram.Tests.Controllers;
 /// </summary>
 /// <remarks>
 /// Чаты читаются из настоящего PostgreSQL: запрос фильтрует пользователей и
-/// сортирует по названию, и на заглушке это не проверить.
+/// сортирует по названию, и на заглушке это не проверить. Контроллер видит
+/// только порт <see cref="MARS.Telegram.Application.Services.ITelegramChatCatalog"/>,
+/// поэтому инфраструктура в него не проникает.
 /// </remarks>
 public sealed class TelegramLinkRulesControllerTests : IDisposable
 {
@@ -119,7 +122,7 @@ public sealed class TelegramLinkRulesControllerTests : IDisposable
     }
 
     private TelegramLinkRulesController Controller() =>
-        new(_factory, NullLogger<TelegramLinkRulesController>.Instance);
+        new(new TelegramChatCatalog(_factory), NullLogger<TelegramLinkRulesController>.Instance);
 
     private async Task SeedPeerAsync(long id, TelegramPeerKind kind, string? title)
     {
