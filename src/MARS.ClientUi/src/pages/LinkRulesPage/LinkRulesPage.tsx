@@ -85,6 +85,13 @@ const LinkRulesPage: React.FC = () => {
     setSavedMasterEnabled(data.masterEnabled);
   }, [data]);
 
+  // Подпись описывает сохранённое значение: несохранённое изменение видно по
+  // активной кнопке «Сохранить», а до загрузки состояние неизвестно.
+  let masterStatusText = "Проверяем состояние...";
+  if (data) {
+    masterStatusText = savedMasterEnabled ? "Фича включена" : "Фича выключена";
+  }
+
   const setBusy = useCallback((id: string, isBusy: boolean) => {
     setBusyIds(previous => {
       const next = new Set(previous);
@@ -405,7 +412,7 @@ const LinkRulesPage: React.FC = () => {
                   aria-label="Фича замены ссылок"
                   onChange={setMasterEnabled}
                 />
-                <span className="text-sm">Фича включена</span>
+                <span className="text-sm">{masterStatusText}</span>
                 <Button
                   type="primary"
                   loading={savingMaster}
