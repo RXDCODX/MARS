@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
@@ -20,6 +21,57 @@ public sealed class DiscordMessageGrpcService(
 ) : DiscordMessageService.DiscordMessageServiceBase
 {
     private const long MaxArtifactBytes = 19L * 1024 * 1024;
+
+    /// <summary>
+    /// Находится ли пользователь в голосовом канале указанной гильдии.
+    /// </summary>
+    /// <remarks>
+    /// Голосовое состояние ищется по всем гильдиям бота, поэтому найденный
+    /// канал дополнительно сверяется с гильдией запроса: иначе участник чужой
+    /// гильдии подтвердил бы вход. Новых подключений и запросов в Discord нет —
+    /// ответ строится на уже полученном кэше gateway.
+    /// </remarks>
+    public override Task<ProtoDiscord.DiscordUserVoiceResponse> IsUserInVoice(
+        ProtoDiscord.DiscordUserVoiceRequest request,
+        ServerCallContext context
+    )
+    {
+        if (
+            request is null
+            || !ulong.TryParse(request.GuildId, out var guildId)
+            || !ulong.TryParse(request.UserId, out var userId)
+            || guildId == 0
+            || userId == 0
+        )
+        {
+            throw new RpcException(
+                new Status(
+                    StatusCode.InvalidArgument,
+                    "Некорректные идентификаторы гильдии или пользователя"
+                )
+            );
+        }
+
+        if (!gatewayService.IsConnected)
+        {
+            throw new RpcException(
+                new Status(StatusCode.Unavailable, "Discord клиент не подключён")
+            );
+        }
+
+        var channelId = gatewayService.GetUserVoiceChannelId(userId);
+        var inGuild = channelId is { } id && gatewayService.GetGuildIdWithChannel(id) == guildId;
+
+        return Task.FromResult(
+            new ProtoDiscord.DiscordUserVoiceResponse
+            {
+                InVoice = inGuild,
+                ChannelId = inGuild
+                    ? channelId!.Value.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty,
+            }
+        );
+    }
 
     public override async Task<Google.Protobuf.WellKnownTypes.Empty> SendMessage(
         ProtoDiscord.DiscordMessageSendRequest request,
