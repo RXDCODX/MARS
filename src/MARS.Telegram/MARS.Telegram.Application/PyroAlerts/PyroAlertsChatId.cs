@@ -1,3 +1,5 @@
+using MARS.Telegram.Domain.Entities;
+
 namespace MARS.Telegram.Application.PyroAlerts;
 
 /// <summary>
@@ -17,6 +19,18 @@ public static class PyroAlertsChatId
         id <= -ChannelIdOffset ? -id - ChannelIdOffset
         : id < 0 ? -id
         : id;
+
+    /// <summary>
+    /// Приводит native id MTProto к форме Bot API: у канала <c>-100…</c>, у
+    /// группы <c>-id</c>, у пользователя идентификатор положительный.
+    /// </summary>
+    public static long ToBotApi(long nativeId, TelegramPeerKind kind) =>
+        kind switch
+        {
+            TelegramPeerKind.Channel => -ChannelIdOffset - nativeId,
+            TelegramPeerKind.Chat => -nativeId,
+            _ => nativeId,
+        };
 
     /// <summary>Совпадает ли native id сообщения с настроенным идентификатором чата.</summary>
     public static bool Matches(long? configuredId, long nativeChatId) =>

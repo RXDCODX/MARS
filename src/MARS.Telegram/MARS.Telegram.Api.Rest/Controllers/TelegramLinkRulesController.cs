@@ -1,12 +1,9 @@
-using System.Globalization;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Text;
 using MARS.Telegram.Application.LinkRules;
 using MARS.Telegram.Application.Models;
-using MARS.Telegram.Domain.Entities;
-using MARS.Telegram.Infrastructure.Postgres.Data;
+using MARS.Telegram.Application.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace MARS.Telegram.Api.Rest.Controllers;
 
@@ -21,7 +18,7 @@ namespace MARS.Telegram.Api.Rest.Controllers;
 [ApiController]
 [Route("api/TelegramLinkRules")]
 public class TelegramLinkRulesController(
-    IDbContextFactory<ChatDbContext> dbContextFactory,
+    ITelegramChatCatalog chatCatalog,
     ILogger<TelegramLinkRulesController> logger
 ) : ControllerBase
 {
@@ -48,24 +45,7 @@ public class TelegramLinkRulesController(
     {
         try
         {
-            await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-            var peers = await db
-                .TelegramPeers.AsNoTracking()
-                .Where(peer => peer.PeerKind != (int)TelegramPeerKind.User)
-                .OrderBy(peer => peer.Title)
-                .Select(peer => new { peer.Id, peer.Title })
-                .ToListAsync(cancellationToken);
-
-            var chats = peers
-                .Select(peer =>
-                {
-                    var id = peer.Id.ToString(CultureInfo.InvariantCulture);
-                    return new TelegramLinkRuleChatOptionDto(
-                        id,
-                        string.IsNullOrWhiteSpace(peer.Title) ? id : peer.Title
-                    );
-                })
-                .ToList();
+            var chats = await chatCatalog.GetChatsAsync(cancellationToken);
 
             return Ok(OperationResult<IReadOnlyList<TelegramLinkRuleChatOptionDto>>.Ok(chats));
         }

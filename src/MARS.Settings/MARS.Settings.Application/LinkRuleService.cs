@@ -9,8 +9,9 @@ namespace MARS.Settings.Application;
 /// Сценарии панели: CRUD правил и общий выключатель.
 /// </summary>
 /// <remarks>
-/// Имена переменных замены приходят аргументом: какие переменные умеет
-/// подставлять потребитель, знает его платформа, а не сервис настроек.
+/// Правило проверяется по синтаксису (регулярное выражение и фигурные скобки), а
+/// не по каталогу переменных: набор <c>{переменных}</c> знает платформа-потребитель,
+/// и хранилище правил не должно его ограничивать.
 /// </remarks>
 public sealed class LinkRuleService(
     ILinkRuleRepository repository,
@@ -28,11 +29,10 @@ public sealed class LinkRuleService(
 
     public async Task<OperationResult<LinkRule>> CreateAsync(
         LinkRuleInput input,
-        IReadOnlyCollection<string> knownVariables,
         CancellationToken cancellationToken
     )
     {
-        var errors = ValidateInput(input, knownVariables);
+        var errors = ValidateInput(input);
 
         if (errors.Count > 0)
         {
@@ -63,11 +63,10 @@ public sealed class LinkRuleService(
     public async Task<OperationResult<LinkRule>> UpdateAsync(
         Guid id,
         LinkRuleInput input,
-        IReadOnlyCollection<string> knownVariables,
         CancellationToken cancellationToken
     )
     {
-        var errors = ValidateInput(input, knownVariables);
+        var errors = ValidateInput(input);
 
         if (errors.Count > 0)
         {
@@ -143,22 +142,15 @@ public sealed class LinkRuleService(
         return OperationResult.Ok();
     }
 
-    public LinkRuleValidation Validate(
-        string? pattern,
-        string? replacement,
-        IReadOnlyCollection<string> knownVariables
-    )
+    public LinkRuleValidation Validate(string? pattern, string? replacement)
     {
         var errors = new List<string>();
-        ValidateExpression(pattern, replacement, knownVariables, errors);
+        ValidateExpression(pattern, replacement, errors);
 
         return new LinkRuleValidation(errors.Count == 0, errors);
     }
 
-    private static List<string> ValidateInput(
-        LinkRuleInput input,
-        IReadOnlyCollection<string> knownVariables
-    )
+    private static List<string> ValidateInput(LinkRuleInput input)
     {
         var errors = new List<string>();
 
@@ -171,7 +163,7 @@ public sealed class LinkRuleService(
             errors.Add("Имя правила длиннее 200 символов.");
         }
 
-        ValidateExpression(input.Pattern, input.Replacement, knownVariables, errors);
+        ValidateExpression(input.Pattern, input.Replacement, errors);
 
         if (input.Platforms == 0)
         {
@@ -211,7 +203,6 @@ public sealed class LinkRuleService(
     private static void ValidateExpression(
         string? pattern,
         string? replacement,
-        IReadOnlyCollection<string> knownVariables,
         List<string> errors
     )
     {
@@ -227,22 +218,15 @@ public sealed class LinkRuleService(
             errors.Add("Шаблон длиннее 2000 символов.");
         }
 
-        if (string.IsNullOrWhiteSpace(replacement))
-        {
-            errors.Add("Текст замены не может быть пустым.");
-            return;
-        }
+        var replacementError = LinkRuleEngine.ValidateReplacement(replacement);
 
-        if (replacement.Length > 2000)
+        if (replacementError is not null)
+        {
+            errors.Add(replacementError);
+        }
+        else if (replacement!.Length > 2000)
         {
             errors.Add("Текст замены длиннее 2000 символов.");
-        }
-
-        foreach (
-            var variable in LinkRuleEngine.FindUnknownVariables(replacement, knownVariables ?? [])
-        )
-        {
-            errors.Add($"Неизвестная переменная {{{variable}}}.");
         }
     }
 

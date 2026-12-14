@@ -127,7 +127,7 @@ public class LinkRuleEngineTests
     }
 
     [Fact]
-    public void GroupReferencesAreExpandedBeforeVariables()
+    public void VariablesAreSubstitutedAndGroupReferencesAreExpanded()
     {
         var rule = Rule(
             "https://twitter\\.com/(\\w+)",
@@ -144,6 +144,33 @@ public class LinkRuleEngineTests
         );
 
         Assert.Equal("https://x.com/vasya?source=чат", Assert.Single(result[0].Links));
+    }
+
+    /// <summary>
+    /// Текст, захваченный группой, вставляется как есть: иначе автор сообщения
+    /// мог бы «вписать» в опубликованную ссылку <c>{chatId}</c> и подставить
+    /// значение, которого в замене не было.
+    /// </summary>
+    [Fact]
+    public void CapturedGroupIsInsertedWithoutVariableSubstitution()
+    {
+        var rule = Rule("https://x\\.com/(.+)$", "https://fixupx.com/$1");
+        var context = Context(variables: new Dictionary<string, string?> { ["userId"] = "42" });
+
+        var result = Evaluate("https://x.com/{userId}", [rule], context: context);
+
+        Assert.Equal("https://fixupx.com/{userId}", Assert.Single(result[0].Links));
+    }
+
+    [Fact]
+    public void VariableValueContainingGroupReferenceStaysLiteral()
+    {
+        var rule = Rule("twitter\\.com", "https://x.com/{chatTitle}");
+        var context = Context(variables: new Dictionary<string, string?> { ["chatTitle"] = "$1" });
+
+        var result = Evaluate("twitter.com", [rule], context: context);
+
+        Assert.Equal("https://x.com/$1", Assert.Single(result[0].Links));
     }
 
     [Fact]
@@ -310,6 +337,25 @@ public class LinkRuleEngineTests
     public void ValidatePatternRejectsInvalidExpression(string? pattern)
     {
         var error = LinkRuleEngine.ValidatePattern(pattern);
+
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
+    [Fact]
+    public void ValidateReplacementAcceptsPlatformVariablesAndEscapedBraces()
+    {
+        Assert.Null(LinkRuleEngine.ValidateReplacement("https://x.com/{chatId}/{{literal}}/$1"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("https://x.com/{chatId")]
+    [InlineData("https://x.com/{}")]
+    public void ValidateReplacementRejectsEmptyUnpairedOrNamelessBraces(string? replacement)
+    {
+        var error = LinkRuleEngine.ValidateReplacement(replacement);
 
         Assert.False(string.IsNullOrWhiteSpace(error));
     }

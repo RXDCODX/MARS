@@ -27,6 +27,7 @@ public class TelegramBotSessionTests
 
         Assert.NotNull(normalized);
         Assert.Equal(402763435L, normalized.ChatId);
+        Assert.Equal(402763435L, normalized.BotApiChatId);
         Assert.Equal(7, normalized.MessageId);
         Assert.Equal("привет", normalized.Text);
         Assert.Equal(402763435L, Assert.IsType<InputPeerUser>(normalized.Peer).user_id);
@@ -41,13 +42,15 @@ public class TelegramBotSessionTests
     public void Пост_В_Канале_Несёт_Адресата_Канала()
     {
         var normalized = TelegramBotSession.Normalize(
-            Message(new PeerChannel { channel_id = -1001234567890 }, id: 3, text: "новость"),
+            Message(new PeerChannel { channel_id = 1234567890 }, id: 3, text: "новость"),
             isChannelPost: true
         );
 
         Assert.NotNull(normalized);
         Assert.True(normalized.IsChannelPost);
-        Assert.Equal(-1001234567890L, Assert.IsType<InputPeerChannel>(normalized.Peer).channel_id);
+        Assert.Equal(1234567890L, Assert.IsType<InputPeerChannel>(normalized.Peer).channel_id);
+        // Панель и замены работают в форме Bot API: native id канала туда не годится.
+        Assert.Equal(-1001234567890L, normalized.BotApiChatId);
     }
 
     /// <summary>
@@ -63,6 +66,23 @@ public class TelegramBotSessionTests
 
         Assert.NotNull(normalized);
         Assert.Equal(100500L, Assert.IsType<InputPeerChat>(normalized.Peer).chat_id);
+        Assert.Equal(-100500L, normalized.BotApiChatId);
+    }
+
+    /// <summary>
+    /// Сообщение, отправленное самим ботом, помечается исходящим: правило замены
+    /// не должно отвечать на собственную замену и зацикливаться.
+    /// </summary>
+    [Fact]
+    public void Исходящее_Сообщение_Помечается()
+    {
+        var message = Message(new PeerChannel { channel_id = 1234567890 }, id: 1, text: "x");
+        message.flags = TL.Message.Flags.out_;
+
+        var normalized = TelegramBotSession.Normalize(message, isChannelPost: false);
+
+        Assert.NotNull(normalized);
+        Assert.True(normalized.IsOutgoing);
     }
 
     /// <summary>

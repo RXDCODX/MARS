@@ -112,6 +112,7 @@ public class Program
         builder.Services.AddSingleton<ITelegramWhitelistService, TelegramWhitelistService>();
         builder.Services.AddSingleton<TelegramPeerResolver>();
         builder.Services.AddSingleton<TelegramPeerRegistry>();
+        builder.Services.AddScoped<ITelegramChatCatalog, TelegramChatCatalog>();
         builder.Services.AddSingleton<ITelegramChatReadStateStore, TelegramChatReadStateStore>();
         builder.Services.AddSingleton<ITelegramMessageSender, MTProtoMessageSender>();
         builder.Services.AddSingleton<ITelegramMediaSender, MTProtoMediaSender>();

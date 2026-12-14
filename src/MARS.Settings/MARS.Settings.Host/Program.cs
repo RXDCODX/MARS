@@ -3,11 +3,9 @@ using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Settings.Api.Grpc;
-using MARS.Settings.Application;
 using MARS.Settings.Infrastructure.Postgres.Data;
-using MARS.Settings.Infrastructure.Postgres.Repositories;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MARS.Settings.Host;
 
@@ -28,10 +26,7 @@ public class Program
             "SettingsDb"
         );
 
-        // Время приходит из TimeProvider: тесты двигают его сами.
-        builder.Services.TryAddSingleton(TimeProvider.System);
-        builder.Services.AddScoped<ILinkRuleRepository, LinkRuleRepository>();
-        builder.Services.AddScoped<LinkRuleService>();
+        builder.Services.AddLinkRuleServices();
 
         builder.Services.AddControllers();
 
