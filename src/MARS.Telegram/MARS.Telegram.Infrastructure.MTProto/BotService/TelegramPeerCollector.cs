@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MARS.Telegram.Application.PyroAlerts;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using MARS.Telegram.Infrastructure.Postgres.Services;
@@ -67,7 +68,17 @@ public sealed class TelegramPeerCollector(TelegramPeerRegistry registry, ILogger
 
             _chats[nativeId] = chat;
 
-            if (chat is Channel ch && !ch.flags.HasFlag(Channel.Flags.min) && ch.access_hash != 0)
+            // Legacy-группа тоже попадает в реестр: иначе её нельзя выбрать в
+            // панели, а {chatTitle} деградирует до числа. access_hash у неё нет,
+            // поэтому фильтр по хешу нужен только каналам.
+            if (
+                chat is Chat
+                || (
+                    chat is Channel ch
+                    && !ch.flags.HasFlag(Channel.Flags.min)
+                    && ch.access_hash != 0
+                )
+            )
             {
                 _dirtyChats.TryAdd(nativeId, 0);
             }
@@ -116,32 +127,41 @@ public sealed class TelegramPeerCollector(TelegramPeerRegistry registry, ILogger
 
         foreach (var nativeId in chatIds)
         {
-            if (!_chats.TryGetValue(nativeId, out var chat) || chat is not Channel channel)
+            if (!_chats.TryGetValue(nativeId, out var chat))
             {
                 continue;
             }
 
-            var botApiId = -1_000_000_000_000L - nativeId;
-            var title = channel.title;
-
             try
             {
-                await registry.UpsertAsync(
-                    botApiId: botApiId,
-                    peerKind: (int)TelegramPeerKind.Channel,
-                    accessHash: channel.access_hash,
-                    username: channel.username,
-                    title: title,
-                    cancellationToken
-                );
+                switch (chat)
+                {
+                    case Channel channel:
+                        await registry.UpsertAsync(
+                            botApiId: PyroAlertsChatId.ToBotApi(nativeId, TelegramPeerKind.Channel),
+                            peerKind: (int)TelegramPeerKind.Channel,
+                            accessHash: channel.access_hash,
+                            username: channel.username,
+                            title: channel.title,
+                            cancellationToken
+                        );
+                        break;
+
+                    case Chat group:
+                        await registry.UpsertAsync(
+                            botApiId: PyroAlertsChatId.ToBotApi(nativeId, TelegramPeerKind.Chat),
+                            peerKind: (int)TelegramPeerKind.Chat,
+                            accessHash: 0,
+                            username: null,
+                            title: group.title,
+                            cancellationToken
+                        );
+                        break;
+                }
             }
             catch (Exception ex)
             {
-                logger.LogWarning(
-                    ex,
-                    "Не удалось выгрузить пир-канал {ChannelId} в реестр",
-                    nativeId
-                );
+                logger.LogWarning(ex, "Не удалось выгрузить пир-чат {ChatId} в реестр", nativeId);
             }
         }
 

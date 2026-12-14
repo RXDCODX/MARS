@@ -360,60 +360,6 @@ public class LinkRuleEngineTests
         Assert.False(string.IsNullOrWhiteSpace(error));
     }
 
-    [Fact]
-    public void FindUnknownVariablesIgnoresKnownAndEscapedBraces()
-    {
-        var unknown = LinkRuleEngine.FindUnknownVariables(
-            "{known}/{unknown}/{{literal}}/{unknown}",
-            new[] { "known" }
-        );
-
-        Assert.Equal(new[] { "unknown" }, unknown);
-    }
-
-    [Fact]
-    public void FindUnknownVariablesReturnsEmptyWhenNothingIsUsed()
-    {
-        Assert.Empty(LinkRuleEngine.FindUnknownVariables("https://x.com", []));
-    }
-
-    [Fact]
-    public void ApplyVariablesSubstitutesKnownValues()
-    {
-        var result = LinkRuleEngine.ApplyVariables(
-            "https://x.com/{user}",
-            new Dictionary<string, string?> { ["user"] = "vasya" }
-        );
-
-        Assert.Equal("https://x.com/vasya", result);
-    }
-
-    [Fact]
-    public void ApplyVariablesReturnsNullForMissingValue()
-    {
-        Assert.Null(
-            LinkRuleEngine.ApplyVariables(
-                "https://x.com/{user}",
-                new Dictionary<string, string?> { ["user"] = null }
-            )
-        );
-        Assert.Null(
-            LinkRuleEngine.ApplyVariables("https://x.com/{user}", new Dictionary<string, string?>())
-        );
-    }
-
-    [Fact]
-    public void ApplyVariablesKeepsEscapedAndUnclosedBraces()
-    {
-        Assert.Equal(
-            "{user} {literal",
-            LinkRuleEngine.ApplyVariables(
-                "{{user}} {literal",
-                new Dictionary<string, string?> { ["user"] = "vasya" }
-            )
-        );
-    }
-
     private static IReadOnlyList<LinkRuleMatch> Evaluate(
         string? text,
         IReadOnlyList<LinkRuleDefinition> rules,

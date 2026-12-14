@@ -1,4 +1,5 @@
 using MARS.Shared.Kernel.Text;
+using MARS.Telegram.Application.LinkRules;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
@@ -492,6 +493,91 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
         _provider.Verify(provider => provider.GetAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>
+    /// В личке и legacy-группе адреса <c>t.me/c</c> не существует: правило с
+    /// {messageLink} пропускается целиком, как в Discord без гильдии.
+    /// </summary>
+    [Fact]
+    public async Task Правило_С_MessageLink_Вне_Канала_Пропускается()
+    {
+        SetupRules(Rule("https://fixupx.com$1?m={messageLink}", LinkRuleAction.Reply));
+        var handler = CreateHandler();
+
+        await handler.HandleAsync(
+            _client.Object,
+            Message(
+                OriginalText,
+                nativeChatId: 42,
+                isChannelPost: false,
+                peer: new InputPeerUser(42, 1)
+            ),
+            Token
+        );
+
+        VerifyNoSend();
+    }
+
+    [Fact]
+    public void VariablesMatchCatalog()
+    {
+        var variables = TelegramLinkRuleReplacer.BuildVariables(
+            Message(OriginalText),
+            new TelegramUserProfile(42, "Иван Петров", "mars_user", false),
+            "MARS",
+            _time
+        );
+
+        Assert.True(
+            LinkRuleVariables
+                .All.Select(variable => variable.Name)
+                .ToHashSet(StringComparer.Ordinal)
+                .SetEquals(variables.Keys)
+        );
+        Assert.Equal("https://t.me/c/1234567890/10", variables[LinkRuleVariables.MessageLink]);
+        Assert.Equal("channel", variables[LinkRuleVariables.ChatType]);
+    }
+
+    [Fact]
+    public void ReplyTextPutsLinksOnSeparateLinesWithoutDuplicates()
+    {
+        var text = TelegramLinkRuleReplacer.BuildReplyText([
+            new LinkRuleMatch(
+                Guid.Empty,
+                0,
+                LinkRuleAction.Reply,
+                ["https://fixupx.com/a", "https://fixupx.com/a"]
+            ),
+            new LinkRuleMatch(
+                Guid.NewGuid(),
+                1,
+                LinkRuleAction.Reply,
+                ["https://fixupx.com/a", "https://fixupx.com/b"]
+            ),
+        ]);
+
+        Assert.Equal("https://fixupx.com/a\nhttps://fixupx.com/b", text);
+    }
+
+    [Fact]
+    public void ReplyTextIsTrimmedByWholeLines()
+    {
+        var links = Enumerable
+            .Range(0, 300)
+            .Select(index => $"https://fixupx.com/user/status/{index}")
+            .ToArray();
+
+        var text = TelegramLinkRuleReplacer.BuildReplyText([
+            new LinkRuleMatch(Guid.Empty, 0, LinkRuleAction.Reply, links),
+        ]);
+
+        Assert.True(text.Length <= 4096, $"Длина {text.Length} больше лимита Telegram");
+        var lines = text.Split('\n');
+        Assert.NotEmpty(lines);
+        // Обрезка идёт по строкам: каждая строка — целый URL из входа.
+        Assert.All(lines, line => Assert.Contains(line, links));
+        Assert.DoesNotContain(links[^1], lines);
+    }
+
     private TelegramLinkRuleReplacer CreateHandler() =>
         new(_provider.Object, _factory, _time, NullLogger<TelegramLinkRuleReplacer>.Instance);
 
@@ -574,14 +660,16 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
     private static TelegramIncomingMessage Message(
         string text,
         Photo? photo = null,
-        long nativeChatId = NativeChannelId
+        long nativeChatId = NativeChannelId,
+        bool isChannelPost = true,
+        InputPeer? peer = null
     ) =>
         new(
             nativeChatId,
-            new InputPeerChannel(nativeChatId, 456),
+            peer ?? new InputPeerChannel(nativeChatId, 456),
             MessageId,
             text,
-            IsChannelPost: true,
+            IsChannelPost: isChannelPost,
             MediaGroupId: null,
             Photo: photo,
             Document: null

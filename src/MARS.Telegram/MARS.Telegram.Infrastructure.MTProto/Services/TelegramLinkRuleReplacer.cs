@@ -123,7 +123,7 @@ public sealed class TelegramLinkRuleReplacer(
 
         var profile = await LoadProfileAsync(client, message, telegramRules, cancellationToken);
         var chatTitle = await LoadChatTitleAsync(message, telegramRules, cancellationToken);
-        var variables = BuildVariables(message, profile, chatTitle);
+        var variables = BuildVariables(message, profile, chatTitle, timeProvider);
 
         var context = new LinkRuleContext(
             message.BotApiChatId.ToString(CultureInfo.InvariantCulture),
@@ -286,17 +286,18 @@ public sealed class TelegramLinkRuleReplacer(
         return string.IsNullOrWhiteSpace(title) ? fallback : title;
     }
 
-    private Dictionary<string, string?> BuildVariables(
+    internal static Dictionary<string, string?> BuildVariables(
         TelegramIncomingMessage message,
         TelegramUserProfile? profile,
-        string chatTitle
+        string chatTitle,
+        TimeProvider timeProvider
     )
     {
         var now = timeProvider.GetLocalNow();
         var chatId = message.BotApiChatId.ToString(CultureInfo.InvariantCulture);
         var messageId = message.MessageId.ToString(CultureInfo.InvariantCulture);
         var userId = message.SenderUserId?.ToString(CultureInfo.InvariantCulture);
-        var messageLink = BuildMessageLink(message.BotApiChatId, message.MessageId);
+        var messageLink = BuildMessageLink(message);
 
         return new Dictionary<string, string?>(StringComparer.Ordinal)
         {
@@ -310,7 +311,7 @@ public sealed class TelegramLinkRuleReplacer(
             [LinkRuleVariables.LastName] = profile?.LastName,
             [LinkRuleVariables.DisplayName] = profile?.DisplayName,
             [LinkRuleVariables.UserMention] = userId is null ? null : $"tg://user?id={userId}",
-            [LinkRuleVariables.ChatMention] = message.IsChannelPost ? messageLink : null,
+            [LinkRuleVariables.ChatMention] = messageLink,
             [LinkRuleVariables.MessageLink] = messageLink,
             [LinkRuleVariables.ReplyToId] = message.ReplyToMessageId?.ToString(
                 CultureInfo.InvariantCulture
@@ -407,19 +408,23 @@ public sealed class TelegramLinkRuleReplacer(
         }
     }
 
-    private static string BuildMessageLink(long chatId, int messageId)
+    private static string? BuildMessageLink(TelegramIncomingMessage message)
     {
-        var chat = chatId.ToString(CultureInfo.InvariantCulture);
+        // Адрес t.me/c существует только у поста канала или супергруппы: в личке
+        // и legacy-группе он вёл бы в никуда, поэтому правило с этой переменной
+        // лучше пропустить.
+        if (!message.IsChannelPost || message.Peer is not TL.InputPeerChannel)
+        {
+            return null;
+        }
+
+        var chat = message.BotApiChatId.ToString(CultureInfo.InvariantCulture);
         if (chat.StartsWith("-100", StringComparison.Ordinal))
         {
             chat = chat[4..];
         }
-        else if (chat.StartsWith('-'))
-        {
-            chat = chat[1..];
-        }
 
-        return $"https://t.me/c/{chat}/{messageId.ToString(CultureInfo.InvariantCulture)}";
+        return $"https://t.me/c/{chat}/{message.MessageId.ToString(CultureInfo.InvariantCulture)}";
     }
 
     private static bool References(string? replacement, string variable) =>

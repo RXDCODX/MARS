@@ -14,7 +14,6 @@ namespace MARS.Telegram.Infrastructure.MTProto.Models;
 /// медиа и группой — ровно тот набор, который они действительно используют.
 /// </para>
 /// <para>
-/// <para>
 /// Сами объекты <c>TL.Photo</c> и <c>TL.Document</c> сохраняются как есть: файл
 /// качается клиентом по этим объектам, и копия означала бы второе место, где надо
 /// вспомнить про <c>access_hash</c> и <c>file_reference</c>.
@@ -24,7 +23,6 @@ namespace MARS.Telegram.Infrastructure.MTProto.Models;
 /// не восстановить — пользователь, группа и канал выглядят одинаково, а протокол
 /// требует разный <c>InputPeer</c> для каждого. Строится один раз при разборе
 /// обновления, и обработчики не вспоминают об этом каждый раз.
-/// </para>
 /// </para>
 /// </remarks>
 public sealed record TelegramIncomingMessage(
