@@ -9,6 +9,7 @@ export { default as ActivityPage } from "./ActivityPage";
 export { default as EnvironmentVariablesPage } from "./EnvironmentVariablesPage";
 export { default as RootStatePage } from "./RootStatePage";
 export { default as TelegramDiscordBridgePage } from "./TelegramDiscordBridgePage";
+export { default as LinkRulesPage } from "./LinkRulesPage";
 
 export { default as TwitchUsersPage } from "./TwitchUsersPage/TwitchUsersPage";
 export { default as TwitchUserCreatePage } from "./TwitchUsersPage/TwitchUserCreatePage";

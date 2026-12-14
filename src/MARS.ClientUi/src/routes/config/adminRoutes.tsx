@@ -17,6 +17,9 @@ const telegramDiscordBridgePageLoader = () =>
   import("@/pages/TelegramDiscordBridgePage");
 const TelegramDiscordBridgePage = lazy(telegramDiscordBridgePageLoader);
 
+const linkRulesPageLoader = () => import("@/pages/LinkRulesPage");
+const LinkRulesPage = lazy(linkRulesPageLoader);
+
 const rootStatePageLoader = () =>
   import("@/pages").then(m => ({
     default: m.RootStatePage,
@@ -87,6 +90,7 @@ registerPrefetchComponents([
   twitchRewardsPageLoader,
   autoMessagesPageLoader,
   telegramDiscordBridgePageLoader,
+  linkRulesPageLoader,
   environmentVariablesPageLoader,
   rootStatePageLoader,
   commandsPageLoader,
@@ -146,6 +150,18 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <TelegramDiscordBridgePage />
+        </Suspense>
+      </Layout>
+    ),
+  },
+  {
+    path: "/link-rules",
+    name: "Правила ссылок",
+    type: "control panel",
+    element: (
+      <Layout>
+        <Suspense fallback={<PageLoader />}>
+          <LinkRulesPage />
         </Suspense>
       </Layout>
     ),

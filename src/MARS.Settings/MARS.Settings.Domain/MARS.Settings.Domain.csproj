@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Платформы, действие и область чатов — те же типы, что у общего движка:
+         копия enum'ов разошлась бы с контрактом потребителей. -->
+    <ProjectReference Include="../../MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj" />
+  </ItemGroup>
+</Project>

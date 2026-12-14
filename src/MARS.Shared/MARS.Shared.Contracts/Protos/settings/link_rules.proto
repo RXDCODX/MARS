@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package mars.settings;
+
+option csharp_namespace = "MARS.Shared.Contracts.Settings.Control";
+
+// Чтение правил замены ссылок потребителями (Telegram, Discord).
+service LinkRulesService {
+  // Полный набор правил вместе с общим выключателем.
+  rpc GetLinkRules (GetLinkRulesRequest) returns (GetLinkRulesResponse);
+}
+
+// Запрос без параметров: потребитель забирает все правила целиком.
+message GetLinkRulesRequest {
+}
+
+message GetLinkRulesResponse {
+  // Общий выключатель: false — потребитель не применяет ни одного правила.
+  bool master_enabled = 1;
+  // Правила в порядке применения.
+  repeated LinkRuleMessage rules = 2;
+}
+
+message LinkRuleMessage {
+  // Идентификатор правила, GUID строкой.
+  string id = 1;
+  // Порядок применения: меньшее значение — раньше.
+  int32 order = 2;
+  // Выключенное правило потребитель пропускает.
+  bool is_enabled = 3;
+  // Регулярное выражение, которым ищется ссылка.
+  string pattern = 4;
+  // Текст замены.
+  string replacement = 5;
+  // 0 — Reply, 1 — DeleteAndPost, 2 — DeleteElseReply.
+  int32 action = 6;
+  // Битовая маска платформ: 1 — Telegram, 2 — Discord.
+  int32 platforms = 7;
+  // 0 — All, 1 — Whitelist, 2 — Blacklist.
+  int32 chat_scope = 8;
+  // Не применять правило к сообщениям ботов.
+  bool ignore_bots = 9;
+  // Чаты правила; пусто — весь набор чатов выбранной области.
+  repeated LinkRuleChatRef chats = 10;
+}
+
+message LinkRuleChatRef {
+  // 1 — Telegram, 2 — Discord.
+  int32 platform = 1;
+  // Идентификатор чата во внешней системе.
+  string external_id = 2;
+  // Название чата для панели управления.
+  string title = 3;
+}

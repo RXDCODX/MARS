@@ -1,7 +1,12 @@
 using System.Reflection;
 using DSharpPlus;
 using DSharpPlus.EventArgs;
+using MARS.Discord.Application.Models;
+using MARS.Discord.Application.Ports;
+using MARS.Discord.Host;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using DiscordConfig = MARS.Discord.Application.Configuration.DiscordConfiguration;
@@ -68,6 +73,44 @@ public class DiscordGatewayServiceTests
         );
 
         Assert.False(result.Success);
+    }
+
+    /// <summary>
+    /// Статус, API и фоновое подключение должны обслуживать один экземпляр:
+    /// две регистрации создавали второй, никогда не подключённый клиент, и
+    /// эндпоинт каналов отвечал пустым списком при работающем боте.
+    /// </summary>
+    [Fact]
+    public void GatewayInterfacesResolveToSingleInstance()
+    {
+        var services = new ServiceCollection();
+        services.AddOptions();
+        services.AddLogging();
+        services.AddDiscordGateway();
+
+        using var provider = services.BuildServiceProvider();
+        var gateway = provider.GetRequiredService<DiscordGatewayService>();
+
+        Assert.Same(gateway, provider.GetRequiredService<IDiscordGatewayService>());
+        Assert.Same(gateway, provider.GetRequiredService<IDiscordGatewayStatus>());
+        Assert.Same(
+            gateway,
+            provider
+                .GetServices<IHostedService>()
+                .Single(service => service is DiscordGatewayService)
+        );
+    }
+
+    /// <summary>
+    /// Без подключения список каналов пуст, а не падает: эндпоинт вызывается
+    /// и до старта бота.
+    /// </summary>
+    [Fact]
+    public async Task GuildChannelsAreEmptyWithoutClient()
+    {
+        Assert.Empty(
+            await _service.ListGuildTextChannelsAsync(TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -193,6 +236,54 @@ public class DiscordGatewayServiceTests
 
         Assert.Equal(["первый"], _calls);
     }
+
+    /// <summary>
+    /// «Бот уже ответил» определяется ссылкой на сообщение от самого бота:
+    /// именно так ответ приходит из истории Discord.
+    /// </summary>
+    [Fact]
+    public void OwnReplyIsDetectedByReference()
+    {
+        Assert.True(DiscordGatewayService.IsOwnReply([History(2, reference: 1)], 1));
+    }
+
+    /// <summary>
+    /// Одинаковый текст без ссылки на исходное сообщение ответом не считается:
+    /// ту же ссылку в канале публикуют и заново, не отвечая на старое.
+    /// </summary>
+    [Fact]
+    public void SameTextWithoutReferenceIsNotOwnReply()
+    {
+        Assert.False(DiscordGatewayService.IsOwnReply([History(2, reference: null)], 1));
+    }
+
+    /// <summary>
+    /// Ответ того же бота на другое сообщение и ответ другого участника
+    /// (пусть и бота) не закрывают догон исходного сообщения.
+    /// </summary>
+    [Fact]
+    public void ReplyToAnotherMessageOrFromAnotherAuthorIsNotOwnReply()
+    {
+        Assert.False(DiscordGatewayService.IsOwnReply([History(2, reference: 3)], 1));
+        Assert.False(DiscordGatewayService.IsOwnReply([History(2, reference: 1, own: false)], 1));
+    }
+
+    private static DiscordHistoryMessage History(ulong id, ulong? reference, bool own = true) =>
+        new(
+            id,
+            1,
+            10,
+            "general",
+            1000,
+            "testoviibot",
+            "Testovii",
+            true,
+            reference,
+            "https://fixupx.com/i/status/1",
+            new DateTimeOffset(2026, 12, 14, 3, 10, 0, TimeSpan.Zero),
+            false,
+            own
+        );
 
     /// <summary>
     /// Обработчики событий приватные и вызываются Discord: в тесте они

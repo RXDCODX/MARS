@@ -322,6 +322,308 @@ public class DiscordGatewayService(
         return result;
     }
 
+    public async Task<DiscordOperationResult> SendReplyAsync(
+        ulong channelId,
+        string message,
+        ulong replyToMessageId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = DiscordOperationResult.Bad("Discord клиент недоступен");
+
+        if (channelId != 0 && replyToMessageId != 0 && !string.IsNullOrWhiteSpace(message))
+        {
+            try
+            {
+                var client = await EnsureConnectedAsync(cancellationToken);
+                if (client is not null)
+                {
+                    var channel = await client.GetChannelAsync(channelId);
+                    if (channel is not null)
+                    {
+                        var builder = new DiscordMessageBuilder()
+                            .WithContent(message)
+                            .WithReply(replyToMessageId);
+                        await channel.SendMessageAsync(builder);
+                        result = DiscordOperationResult.Ok("Ответ отправлен в Discord");
+                    }
+                    else
+                    {
+                        result = DiscordOperationResult.Bad("Discord канал не найден");
+                    }
+                }
+                else
+                {
+                    result = DiscordOperationResult.Bad(
+                        "Не удалось инициализировать Discord клиент"
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Ошибка отправки ответа в Discord канал {ChannelId} на сообщение {MessageId}",
+                    channelId,
+                    replyToMessageId
+                );
+                result = DiscordOperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
+            }
+        }
+        else
+        {
+            result = DiscordOperationResult.Bad("Неверные параметры для отправки в Discord");
+        }
+
+        return result;
+    }
+
+    public async Task<DiscordOperationResult> DeleteMessageAsync(
+        ulong channelId,
+        ulong messageId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = DiscordOperationResult.Bad("Discord клиент недоступен");
+
+        if (channelId != 0 && messageId != 0)
+        {
+            try
+            {
+                var client = await EnsureConnectedAsync(cancellationToken);
+                if (client is not null)
+                {
+                    var channel = await client.GetChannelAsync(channelId);
+                    if (channel is not null)
+                    {
+                        // В DSharpPlus v5 удаление принимает DiscordMessage, а не
+                        // только id, поэтому сообщение сначала запрашивается.
+                        var target = await channel.GetMessageAsync(messageId);
+                        await channel.DeleteMessageAsync(target);
+                        result = DiscordOperationResult.Ok("Сообщение удалено из Discord");
+                    }
+                    else
+                    {
+                        result = DiscordOperationResult.Bad("Discord канал не найден");
+                    }
+                }
+                else
+                {
+                    result = DiscordOperationResult.Bad(
+                        "Не удалось инициализировать Discord клиент"
+                    );
+                }
+            }
+            catch (DSharpPlus.Exceptions.UnauthorizedException ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Нет прав на удаление сообщения {MessageId} в Discord канале {ChannelId}",
+                    messageId,
+                    channelId
+                );
+                result = DiscordOperationResult.Bad("Нет прав на удаление сообщения в Discord");
+            }
+            catch (DSharpPlus.Exceptions.NotFoundException ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Сообщение {MessageId} в Discord канале {ChannelId} уже отсутствует",
+                    messageId,
+                    channelId
+                );
+                result = DiscordOperationResult.Bad("Сообщение уже удалено");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Ошибка удаления сообщения {MessageId} в Discord канале {ChannelId}",
+                    messageId,
+                    channelId
+                );
+                result = DiscordOperationResult.Bad($"Ошибка Discord удаления: {ex.Message}");
+            }
+        }
+        else
+        {
+            result = DiscordOperationResult.Bad("Неверные параметры для удаления в Discord");
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<DiscordHistoryMessage>> GetChannelMessagesAsync(
+        ulong channelId,
+        ulong afterMessageId,
+        int limit,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = new List<DiscordHistoryMessage>();
+
+        if (channelId == 0 || limit <= 0)
+        {
+            return result;
+        }
+
+        try
+        {
+            var client = await EnsureConnectedAsync(cancellationToken);
+            if (client is null)
+            {
+                return result;
+            }
+
+            var channel = await client.GetChannelAsync(channelId);
+            if (channel is null)
+            {
+                return result;
+            }
+
+            var selfId = client.CurrentUser?.Id;
+
+            // GetMessagesAfterAsync этой версии DSharpPlus падает с NRE, поэтому
+            // «после» отбирается из последних сообщений канала.
+            await foreach (var message in channel.GetMessagesAsync(limit, cancellationToken))
+            {
+                if (message.Author is not { } author)
+                {
+                    continue;
+                }
+
+                if (afterMessageId != 0 && message.Id <= afterMessageId)
+                {
+                    continue;
+                }
+
+                string? displayName = null;
+                if (
+                    channel.Guild is { } guild
+                    && guild.Members is { } members
+                    && members.TryGetValue(author.Id, out var member)
+                )
+                {
+                    displayName = member.DisplayName;
+                }
+
+                result.Add(
+                    new DiscordHistoryMessage(
+                        message.Id,
+                        channel.GuildId ?? 0,
+                        channelId,
+                        channel.Name,
+                        author.Id,
+                        author.Username,
+                        displayName ?? author.GlobalName ?? author.Username,
+                        author.IsBot,
+                        message.Reference?.Message?.Id,
+                        message.Content ?? string.Empty,
+                        message.Timestamp,
+                        message.Attachments is { Count: > 0 },
+                        selfId is { } id && author.Id == id
+                    )
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            // Не глотаем: догон не должен отвечать вслепую, если историю прочитать нельзя.
+            logger.LogWarning(
+                ex,
+                "Не удалось прочитать историю Discord канала {ChannelId}",
+                channelId
+            );
+            throw;
+        }
+
+        return result;
+    }
+
+    public async Task<bool> HasOwnReplyAsync(
+        ulong channelId,
+        ulong messageId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (channelId == 0 || messageId == 0)
+        {
+            return false;
+        }
+
+        // GetMessagesAfterAsync в DSharpPlus 5.0.0-nightly падает с NRE, поэтому
+        // читаем последние сообщения: ответ новее исходного и попадает в ту же
+        // выборку, а признак ответа — Reference, а не текст (ссылка может повториться).
+        var messages = await GetChannelMessagesAsync(
+            channelId,
+            0,
+            OwnReplyLookupLimit,
+            cancellationToken
+        );
+
+        return IsOwnReply(messages, messageId);
+    }
+
+    /// <summary>Сколько последних сообщений канала просматривает проверка ответа.</summary>
+    internal const int OwnReplyLookupLimit = 50;
+
+    /// <summary>
+    /// Есть ли среди сообщений ответ бота на <paramref name="messageId"/>.
+    /// Совпадение только по <c>Reference</c>: одинаковый текст бывает у разных сообщений.
+    /// </summary>
+    internal static bool IsOwnReply(
+        IReadOnlyList<DiscordHistoryMessage> messages,
+        ulong messageId
+    ) => messages.Any(message => message.IsOwnMessage && message.ReferenceMessageId == messageId);
+
+    public async Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = new List<DiscordChannelOption>();
+        var client = Client;
+
+        if (client is null)
+        {
+            return result;
+        }
+
+        foreach (
+            var guild in client.Guilds.Values.OrderBy(guild => guild.Name, StringComparer.Ordinal)
+        )
+        {
+            IReadOnlyList<DiscordChannel> channels;
+            try
+            {
+                // Кэш guild.Channels в v5 при подключении не заполняется, поэтому
+                // список запрашивается у Discord явно.
+                channels = await guild.GetChannelsAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Не удалось получить каналы гильдии {GuildId}", guild.Id);
+                continue;
+            }
+
+            foreach (
+                var channel in channels
+                    .Where(channel => channel.Type == DiscordChannelType.Text)
+                    .OrderBy(channel => channel.Position)
+                    .ThenBy(channel => channel.Name, StringComparer.Ordinal)
+            )
+            {
+                result.Add(
+                    new DiscordChannelOption(
+                        channel.Id.ToString(),
+                        $"{guild.Name} / #{channel.Name}"
+                    )
+                );
+            }
+        }
+
+        return result;
+    }
+
     public async Task<DiscordOperationResult> SendFileAsync(
         ulong channelId,
         Stream stream,

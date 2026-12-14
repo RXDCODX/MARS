@@ -364,6 +364,7 @@ public class SwaggerAggregatorServiceTests
             TwitchCore = string.Empty,
             WaifuGacha = string.Empty,
             Shikimori = string.Empty,
+            Settings = string.Empty,
             Telegram = string.Empty,
             Discord = string.Empty,
             Commands = string.Empty,

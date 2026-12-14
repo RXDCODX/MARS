@@ -80,6 +80,45 @@
         "responses": { }
       }
     },
+    "/hubs/overlay/ReportAlertPlayback": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "correlationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventName",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": { }
+      }
+    },
     "/hubs/overlay/TwitchMsg": {
       "post": {
         "tags": [
@@ -575,6 +614,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {
@@ -603,6 +652,16 @@
       "AdhdConfigEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "config": {
             "allOf": [
               {
@@ -620,6 +679,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "seconds": {
             "type": "integer",
             "format": "int32"
@@ -703,6 +772,16 @@
       "AlertEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "media": {
             "allOf": [
               {
@@ -720,6 +799,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "media": {
             "type": "array",
             "items": {
@@ -732,6 +821,16 @@
       "AllRefundEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "user": {
             "allOf": [
               {
@@ -880,6 +979,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           }
@@ -953,6 +1062,16 @@
       "FrogRollEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "frog": {
             "allOf": [
               {
@@ -1033,6 +1152,16 @@
       "FumoFridayEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "user": {
             "allOf": [
               {
@@ -1051,6 +1180,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "fumo": {
             "allOf": [
               {
@@ -1085,6 +1224,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1114,6 +1263,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -1525,6 +1684,16 @@
       "MergeWaifuEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {
@@ -1550,6 +1719,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "users": {
             "type": "array",
             "items": {
@@ -1618,6 +1797,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1658,6 +1847,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "module": {
             "allOf": [
               {
@@ -1725,6 +1924,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -1763,6 +1972,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "message": {
             "type": "string"
           }
@@ -1775,6 +1994,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "particles": {
             "type": "string"
           }
@@ -1784,6 +2013,16 @@
       "ShowCurrentWifeEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {
@@ -1810,6 +2049,16 @@
         ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "guid": {
             "type": "string"
           },
@@ -2017,6 +2266,16 @@
       "WaifuRollEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {

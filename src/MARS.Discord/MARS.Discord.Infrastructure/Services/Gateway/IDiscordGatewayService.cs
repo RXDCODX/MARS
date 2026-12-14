@@ -110,6 +110,54 @@ public interface IDiscordGatewayService
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Отправляет сообщение ответом на указанное сообщение канала.</summary>
+    Task<DiscordOperationResult> SendReplyAsync(
+        ulong channelId,
+        string message,
+        ulong replyToMessageId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Удаляет сообщение канала. Отсутствие прав или уже удалённое сообщение —
+    /// штатный неуспех <see cref="DiscordOperationResult"/>, а не исключение.
+    /// </summary>
+    Task<DiscordOperationResult> DeleteMessageAsync(
+        ulong channelId,
+        ulong messageId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Сообщения канала: последние <paramref name="limit"/> или, если
+    /// <paramref name="afterMessageId"/> задан, следующие за ним. Новые первыми,
+    /// как их отдаёт Discord. Пустой список, если клиент ещё не подключён.
+    /// </summary>
+    Task<IReadOnlyList<DiscordHistoryMessage>> GetChannelMessagesAsync(
+        ulong channelId,
+        ulong afterMessageId,
+        int limit,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Есть ли в канале ответ бота на сообщение. Нужен догону после рестарта:
+    /// дедуп в памяти умирает вместе с процессом, а отправленный ответ остаётся.
+    /// </summary>
+    Task<bool> HasOwnReplyAsync(
+        ulong channelId,
+        ulong messageId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Текстовые каналы всех гильдий бота. Пустой список, если клиент ещё
+    /// не подключён.
+    /// </summary>
+    Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
+        CancellationToken cancellationToken = default
+    );
+
     Task<DiscordOperationResult> SendFileAsync(
         ulong channelId,
         Stream stream,

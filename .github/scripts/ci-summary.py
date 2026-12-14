@@ -139,6 +139,7 @@ def load_test_projects(root: Path) -> tuple[list[dict[str, Any]], list[tuple[str
         "MARS.Commands.Tests", "MARS.Discord.Tests",
         "MARS.Gateway.Tests", "MARS.MediaStorage.Tests", "MARS.OBS.Tests",
         "MARS.Scoreboard.Tests", "MARS.Shared.Tests", "MARS.Shikimori.Tests",
+        "MARS.Settings.Tests",
         "MARS.SoundRequest.Tests", "MARS.Telegram.Tests", "MARS.TTS.Tests",
         "MARS.TwitchCore.Tests", "MARS.Videos365.Tests", "MARS.WaifuGacha.Tests",
     ]

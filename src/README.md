@@ -5,9 +5,9 @@
 ## Архитектура
 
 ```
-Frontend (mars.client) → Gateway (YARP) → 14 микросервисов
+Frontend (mars.client) → Gateway (YARP) → 16 микросервисов
                                          ↓
-                                    PostgreSQL (8 schemas)
+                                    PostgreSQL (12 schemas)
                                     RabbitMQ (event bus)
 ```
 
@@ -31,6 +31,8 @@ Frontend (mars.client) → Gateway (YARP) → 14 микросервисов
 | AudioController | 30695 | Управление громкостью микрофона и микшером (Windows-хост, вне Docker) |
 | Videos365 | 6015 | Конвейер публикации видео в Telegram |
 | Shikimori | 6016 | Клиент Shikimori, рейт-лимитер, персонажи |
+| Settings | 6041 | Правила замены ссылок: REST-панель и gRPC-чтение |
+| YouTube | 6012 | Работа с YouTube: yt-dlp и кеш медиа |
 
 Порты — из схемы `MARS_PORT_BASE + номер` для **стенда разработки** (база 6001);
 внутри контейнера каждый сервис слушает `8080`. Боевой стенд наружу публикует
@@ -38,7 +40,7 @@ Frontend (mars.client) → Gateway (YARP) → 14 микросервисов
 `README.md` и `AGENTS.md`.
 
 Сверх этого dev-стенд публикует вторые порты сервисов с gRPC
-(`6028…6033` и `6036…6039`, все на `:8081`; AudioController — `30695`, REST), `matoi`
+(`6028…6033`, `6036…6039` и `6042`, все на `:8081`; AudioController — `30695`, REST), `matoi`
 (`6027`) и mixed-порт `egress-proxy` (`6040`) для host-run Telegram; в бою эти
 порты наружу не публикуются.
 Чтобы отлаживать сервис на хосте, а не в контейнере, есть профиль `MARS.Local`:

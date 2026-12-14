@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- xunit.v3: тест-проект сам является исполняемым файлом. -->
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Moq" />
+    <!-- Покрытие кода в CI: единственный сборщик, совместимый с MTP v2. -->
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MARS.Settings\MARS.Settings.Api\MARS.Settings.Api.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Settings\MARS.Settings.Application\MARS.Settings.Application.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Settings\MARS.Settings.Domain\MARS.Settings.Domain.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Settings\MARS.Settings.Host\MARS.Settings.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Settings\MARS.Settings.Infrastructure.Postgres\MARS.Settings.Infrastructure.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Settings\MARS.Settings.Models\MARS.Settings.Models.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Общие проверки контракта публичной поверхности сборки. -->
+    <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
+  </ItemGroup>
+</Project>

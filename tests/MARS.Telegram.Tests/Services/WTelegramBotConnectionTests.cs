@@ -180,6 +180,71 @@ public class WTelegramBotConnectionTests
         }
     }
 
+    [Fact]
+    public async Task Ответ_И_Удаление_Передаются_В_Клиент()
+    {
+        var client = new StubBotClient();
+        var owner = await ConnectOwnerAsync(client);
+        var connection = CreateConnection(owner);
+        var peer = new InputPeerUser(7, 0);
+
+        try
+        {
+            await connection.SendReplyTextAsync(
+                peer,
+                "ответ",
+                42,
+                null,
+                TestContext.Current.CancellationToken
+            );
+            await connection.DeleteMessagesAsync(
+                peer,
+                [41, 42],
+                TestContext.Current.CancellationToken
+            );
+        }
+        finally
+        {
+            await owner.StopAsync();
+        }
+
+        Assert.Equal(peer, client.LastReply?.Peer);
+        Assert.Equal("ответ", client.LastReply?.Text);
+        Assert.Equal(42, client.LastReply?.ReplyTo);
+        Assert.Equal(peer, client.LastDelete?.Peer);
+        Assert.Equal(new[] { 41, 42 }, client.LastDelete?.Ids);
+    }
+
+    [Fact]
+    public async Task Транспортный_Сбой_Ответа_Повторяется_На_Новом_Клиенте()
+    {
+        var failed = new StubBotClient { FailFirstReply = true };
+        var replacement = new StubBotClient();
+        var logins = 0;
+        var owner = await ConnectOwnerAsync(() =>
+            Interlocked.Increment(ref logins) == 1 ? failed : replacement
+        );
+        var connection = CreateConnection(owner);
+
+        try
+        {
+            await connection.SendReplyTextAsync(
+                new InputPeerUser(1, 0),
+                "ответ",
+                42,
+                null,
+                TestContext.Current.CancellationToken
+            );
+        }
+        finally
+        {
+            await owner.StopAsync();
+        }
+
+        Assert.Equal(1, failed.ReplyAttempts);
+        Assert.Equal(1, replacement.ReplyAttempts);
+    }
+
     private static TelegramConnectionOptions FastOptions() =>
         new()
         {
@@ -232,10 +297,14 @@ public class WTelegramBotConnectionTests
     private sealed class StubBotClient : IWTelegramBotClient
     {
         private int _sendAttempts;
+        private int _replyAttempts;
         private int _calls;
         private bool _failed;
+        private bool _replyFailed;
 
         public bool FailFirstSend { get; set; }
+
+        public bool FailFirstReply { get; set; }
 
         public Exception? SendFailure { get; set; }
 
@@ -244,6 +313,12 @@ public class WTelegramBotConnectionTests
         public bool Disposed { get; private set; }
 
         public int SendAttempts => Volatile.Read(ref _sendAttempts);
+
+        public int ReplyAttempts => Volatile.Read(ref _replyAttempts);
+
+        public (InputPeer Peer, string Text, int ReplyTo)? LastReply { get; private set; }
+
+        public (InputPeer Peer, IReadOnlyList<int> Ids)? LastDelete { get; private set; }
 
         public int Calls => Volatile.Read(ref _calls);
 
@@ -290,6 +365,38 @@ public class WTelegramBotConnectionTests
             PhotoSize size,
             CancellationToken cancellationToken = default
         ) => Counted(Storage_FileType.jpeg);
+
+        public Task SendReplyTextAsync(
+            InputPeer peer,
+            string text,
+            int replyToMessageId,
+            MessageEntity[]? entities = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Interlocked.Increment(ref _replyAttempts);
+            LastReply = (peer, text, replyToMessageId);
+
+            if (!_replyFailed && FailFirstReply)
+            {
+                _replyFailed = true;
+
+                throw new IOException("Unable to read data from the transport connection");
+            }
+
+            return Counted();
+        }
+
+        public Task DeleteMessagesAsync(
+            InputPeer peer,
+            IReadOnlyList<int> messageIds,
+            CancellationToken cancellationToken = default
+        )
+        {
+            LastDelete = (peer, messageIds);
+
+            return Counted();
+        }
 
         public Task ForwardAsync(
             InputPeer from,

@@ -392,3 +392,5 @@ export enum TelegramusMakeScreenParticlesCreateParamsParticlesEnum {
   Confetty = "Confetty",
   Fireworks = "Fireworks",
 }
+
+export * from "./linkRules";

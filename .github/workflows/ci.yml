@@ -216,6 +216,7 @@ jobs:
           - MARS.Scoreboard.Tests
           - MARS.Shared.Tests
           - MARS.Shikimori.Tests
+          - MARS.Settings.Tests
           - MARS.SoundRequest.Tests
           - MARS.Telegram.Tests
           - MARS.TTS.Tests
@@ -865,6 +866,7 @@ jobs:
       MARS_SCOREBOARD_PASSWORD: mars
       MARS_MEDIASTORAGE_PASSWORD: mars
       MARS_SHIKIMORI_PASSWORD: mars
+      MARS_SETTINGS_PASSWORD: mars
       MARS_ADMIN_PASSWORD: mars
       MARS_ALERTS_PASSWORD: mars
       MARS_COMMANDS_PASSWORD: mars
