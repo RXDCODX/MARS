@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using MARS.Shared.Kernel.Observability;
 using MARS.Steam.Application.Models;
@@ -28,6 +29,12 @@ public sealed class SteamPresenceProcessor(
     ILogger<SteamPresenceProcessor> logger
 ) : ISteamPresenceProcessor
 {
+    /// <summary>Пропущенные незаходимые лобби: ключ — цель, значение — lobby_id.</summary>
+    private readonly ConcurrentDictionary<long, string> _skippedLobbies = new();
+
+    /// <summary>Цели, у которых проверка голосового канала сейчас недоступна.</summary>
+    private readonly ConcurrentDictionary<long, byte> _voiceUnavailable = new();
+
     public async Task ProcessAsync(
         IReadOnlyList<SteamTarget> targetsToProcess,
         IReadOnlyList<SteamPresence> presences,
@@ -104,11 +111,27 @@ public sealed class SteamPresenceProcessor(
 
         var now = timeProvider.GetUtcNow();
         var lobbyId = presence.LobbyId!;
+
+        // Пропущенное незаходимое лобби второй раз у Steam не спрашиваем:
+        // опрос каждые 5 секунд дал бы около 720 запросов в час на цель.
+        // Смена lobby_id — новое лобби, и для него вопрос задаётся заново.
+        if (_skippedLobbies.TryGetValue(target.Id, out var skipped))
+        {
+            if (string.Equals(skipped, lobbyId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _skippedLobbies.TryRemove(target.Id, out _);
+        }
+
         var details = await lobbies.GetAsync(presence.AppId, lobbyId, cancellationToken);
 
         if (!target.SendNonJoinableLobbies && details?.Joinable == false)
         {
-            logger.LogDebug(
+            _skippedLobbies[target.Id] = lobbyId;
+
+            logger.LogInformation(
                 "Лобби {LobbyId} игры {AppId} незаходимо, цель {TargetId} его пропускает",
                 lobbyId,
                 presence.AppId,
@@ -126,31 +149,43 @@ public sealed class SteamPresenceProcessor(
             )
             : null;
 
+        if (inVoice is not null && _voiceUnavailable.TryRemove(target.Id, out _))
+        {
+            logger.LogInformation(
+                "Проверка голосового канала Discord снова доступна для цели {TargetId}",
+                target.Id
+            );
+        }
+
         var route = SteamRoutePolicy.Resolve(target.Streamer, target, inVoice);
 
         switch (route.Outcome)
         {
             case SteamRouteOutcome.VoiceCheckFailed:
                 // Согласованное поведение: без ответа Discord не угадываем
-                // канал, а сообщаем об этом в журнал.
-                logger.LogError(
-                    "Проверка голосового канала недоступна для цели {TargetId}; сообщение не отправлено",
-                    target.Id
-                );
+                // канал. Журнал пишется на переходе, а не каждый тик: иначе
+                // недоступность Discord заливала бы лог каждые 5 секунд.
+                if (_voiceUnavailable.TryAdd(target.Id, 0))
+                {
+                    logger.LogError(
+                        "Проверка голосового канала недоступна для цели {TargetId}; сообщение не отправлено",
+                        target.Id
+                    );
 
-                activity.Log(
-                    new BusinessActivity
-                    {
-                        Category = "steam-presence",
-                        Action = "voice-check-failed",
-                        Summary =
-                            "Проверка голосового канала Discord недоступна, сообщение пропущено",
-                        Outcome = BusinessActivityOutcome.Failed,
-                        Level = BusinessActivityLevel.Error,
-                        SubjectType = "steam-target",
-                        SubjectId = target.Id.ToString(CultureInfo.InvariantCulture),
-                    }
-                );
+                    activity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "steam-presence",
+                            Action = "voice-check-failed",
+                            Summary =
+                                "Проверка голосового канала Discord недоступна, сообщение пропущено",
+                            Outcome = BusinessActivityOutcome.Failed,
+                            Level = BusinessActivityLevel.Error,
+                            SubjectType = "steam-target",
+                            SubjectId = target.Id.ToString(CultureInfo.InvariantCulture),
+                        }
+                    );
+                }
 
                 return;
 
@@ -228,6 +263,8 @@ public sealed class SteamPresenceProcessor(
         var now = timeProvider.GetUtcNow();
         var route = SteamRoutePolicy.ParseDestination(target.LastDestination);
 
+        _skippedLobbies.TryRemove(target.Id, out _);
+
         if (route is null || !route.CanSend)
         {
             // Предыдущее сообщение никуда не ушло (или канал неизвестен):
@@ -256,9 +293,10 @@ public sealed class SteamPresenceProcessor(
             "закрыто"
         );
 
-        var template = string.IsNullOrWhiteSpace(target.MessageTemplate)
-            ? SteamMessageFormatter.DefaultLobbyClosedTemplate
-            : target.MessageTemplate;
+        // Закрытие всегда рендерится своим текстом, без ссылки и без
+        // пользовательского шаблона открытия: иначе «{game}: лобби открыто —
+        // {link}» превращалось бы в «CS2: лобби открыто — ».
+        var template = SteamMessageFormatter.DefaultLobbyClosedTemplate;
 
         await SendAsync(route, SteamMessageFormatter.Format(template, context), cancellationToken);
 

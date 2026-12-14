@@ -15,11 +15,14 @@ internal sealed class FakeSteamSession : ISteamSession
 
     public string? SteamId64 { get; set; } = "76561197960287930";
 
+    public string? AccountName { get; set; } = "mars";
+
     public void AddFriend(string steamId64) => _friends.Add(steamId64);
 
     public bool IsFriend(string steamId64) => _friends.Contains(steamId64);
 
     public Task<SteamLogonResult> LogOnAsync(
+        string? accountName,
         string refreshToken,
         CancellationToken cancellationToken = default
     ) => Task.FromResult(SteamLogonResult.Ok());

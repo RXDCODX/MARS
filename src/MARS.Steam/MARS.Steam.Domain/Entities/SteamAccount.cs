@@ -13,7 +13,11 @@ public class SteamAccount
 {
     public int Id { get; set; }
 
-    public string SteamId64 { get; set; } = string.Empty;
+    /// <summary>
+    /// SteamID64 аккаунта. <c>null</c> до первого успешного входа: QR-вход
+    /// отдаёт только имя и токен, а идентификатор Steam сообщает при логоне.
+    /// </summary>
+    public string? SteamId64 { get; set; }
 
     public string? AccountName { get; set; }
 

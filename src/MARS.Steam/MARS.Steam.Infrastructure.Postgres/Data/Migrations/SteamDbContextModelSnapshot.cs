@@ -16,7 +16,7 @@ partial class SteamDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214090240_InitialSteam";
+    public override string LastMigrationId => "20261214101007_AllowMissingSteamId64";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -60,7 +60,6 @@ partial class SteamDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("refresh_token");
 
                 b.Property<string>("SteamId64")
-                    .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("steam_id64");

@@ -55,14 +55,28 @@ public sealed class SteamSession : ISteamSession
 
     public string? SteamId64 { get; private set; }
 
+    public string? AccountName { get; private set; }
+
     public bool IsFriend(string steamId64) =>
         ulong.TryParse(steamId64, out var steamId) && _friends.ContainsKey(steamId);
 
     public async Task<SteamLogonResult> LogOnAsync(
+        string? accountName,
         string refreshToken,
         CancellationToken cancellationToken = default
     )
     {
+        // SteamKit2 требует имя и токен вместе: без имени LogOn бросает
+        // ArgumentException, и цикл ретраев не закончится никогда.
+        var details = SteamLogOnDetailsFactory.Create(accountName, refreshToken);
+
+        if (details is null)
+        {
+            return SteamLogonResult.ReLoginRequired(
+                "Войдите в Steam заново в панели: в сохранённой записи нет имени аккаунта."
+            );
+        }
+
         await DisconnectAsync();
 
         var client = new SteamClient(_configuration);
@@ -108,14 +122,7 @@ public sealed class SteamSession : ISteamSession
             client.Connect(server);
 
             var user = client.GetHandler<SteamUser>();
-            user?.LogOn(
-                new SteamUser.LogOnDetails
-                {
-                    Username = string.Empty,
-                    AccessToken = refreshToken,
-                    ShouldRememberPassword = true,
-                }
-            );
+            user?.LogOn(details);
 
             var callback = await loggedOn.Task.WaitAsync(LogonTimeout, cancellationToken);
             var result = MapResult(callback);
@@ -129,6 +136,7 @@ public sealed class SteamSession : ISteamSession
                 SteamId64 = callback
                     .ClientSteamID?.ConvertToUInt64()
                     .ToString(CultureInfo.InvariantCulture);
+                AccountName = details.Username;
 
                 // Список друзей уже мог прийти событием, но полагаться на
                 // порядок колбэков при входе нельзя.
@@ -363,7 +371,9 @@ public sealed class SteamSession : ISteamSession
                 or EResult.AccountDisabled
                 or EResult.AccountNotFound;
 
-        return revoked ? SteamLogonResult.Revoked(message) : SteamLogonResult.Failed(message);
+        return revoked
+            ? SteamLogonResult.ReLoginRequired(message)
+            : SteamLogonResult.Failed(message);
     }
 
     private async Task PumpAsync(CallbackManager callbacks, CancellationToken cancellationToken)

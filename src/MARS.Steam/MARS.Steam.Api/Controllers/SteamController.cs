@@ -64,6 +64,16 @@ public class SteamController(
         return Ok(OperationResult<SteamLoginStatusDto>.Ok(result));
     }
 
+    /// <summary>
+    /// Вход в Steam по логину и паролю.
+    /// </summary>
+    /// <remarks>
+    /// Предупреждение: эндпоинт принимает пароль Steam и доступен через Gateway
+    /// по сервисному ключу, поэтому вызывать его можно только из доверенной
+    /// сети (панель внутри контура). Пользовательской аутентификации в системе
+    /// нет. Тело запроса не логируется ни здесь, ни в сервисе входа, а ответы
+    /// об отказе не содержат ни логина, ни пароля.
+    /// </remarks>
     [HttpPost("account/credentials")]
     public async Task<ActionResult<OperationResult<SteamLoginStatusDto>>> LogIn(
         [FromBody] SteamCredentialsRequest request,

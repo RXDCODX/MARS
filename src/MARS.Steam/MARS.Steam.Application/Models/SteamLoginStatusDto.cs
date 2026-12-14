@@ -15,7 +15,7 @@ public sealed record SteamLoginStatusDto(
 
     public static SteamLoginStatusDto Failed(string message) => new("failed", null, null, message);
 
-    public static SteamLoginStatusDto Succeeded(string steamId64, string? accountName) =>
+    public static SteamLoginStatusDto Succeeded(string? steamId64, string? accountName) =>
         new("succeeded", steamId64, accountName, null);
 
     public static SteamLoginStatusDto GuardRequired(string codeType, string? emailDomain) =>
