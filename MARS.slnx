@@ -120,6 +120,14 @@
     <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Host/MARS.SoundRequest.Host.csproj" />
     <Project Path="src/MARS.SoundRequest/MARS.SoundRequest.Infrastructure/MARS.SoundRequest.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/MARS.Steam/">
+    <Project Path="src/MARS.Steam/MARS.Steam.Api/MARS.Steam.Api.csproj" />
+    <Project Path="src/MARS.Steam/MARS.Steam.Application/MARS.Steam.Application.csproj" />
+    <Project Path="src/MARS.Steam/MARS.Steam.Domain/MARS.Steam.Domain.csproj" />
+    <Project Path="src/MARS.Steam/MARS.Steam.Host/MARS.Steam.Host.csproj" />
+    <Project Path="src/MARS.Steam/MARS.Steam.Infrastructure/MARS.Steam.Infrastructure.csproj" />
+    <Project Path="src/MARS.Steam/MARS.Steam.Infrastructure.Postgres/MARS.Steam.Infrastructure.Postgres.csproj" />
+  </Folder>
   <Folder Name="/src/MARS.Telegram/">
     <Project Path="src/MARS.Telegram/MARS.Telegram.Api.Rest/MARS.Telegram.Api.Rest.csproj" />
     <Project Path="src/MARS.Telegram/MARS.Telegram.Models/MARS.Telegram.Models.csproj" />
@@ -210,6 +218,9 @@
   </Folder>
   <Folder Name="/tests/MARS.Settings.Tests/">
     <Project Path="tests/MARS.Settings.Tests/MARS.Settings.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Steam.Tests/">
+    <Project Path="tests/MARS.Steam.Tests/MARS.Steam.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/MARS.Shared.Tests/">
     <Project Path="tests/MARS.Shared.Tests/MARS.Shared.Tests.csproj" />
