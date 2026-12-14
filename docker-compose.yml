@@ -129,6 +129,10 @@ services:
       # падала на проверке, не создавая ни одной базы сервиса.
       MARS_SHIKIMORI_PASSWORD: ${MARS_SHIKIMORI_PASSWORD:-mars}
       MARS_SETTINGS_PASSWORD: ${MARS_SETTINGS_PASSWORD:-mars}
+      # Steam добавлен в 01-databases.sh и в шаблоны окружений, но сюда переменная
+      # не попала: compose подставлял пустую, и на пустом томе инициализация
+      # падала на проверке, не создавая ни одной базы сервиса.
+      MARS_STEAM_PASSWORD: ${MARS_STEAM_PASSWORD:-mars}
     volumes:
       - postgres_data:/var/lib/postgresql
       # Скрипты выполняются официальным entrypoint'ом только на пустом томе.
