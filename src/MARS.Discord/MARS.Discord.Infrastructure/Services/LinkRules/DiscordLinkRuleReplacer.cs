@@ -567,6 +567,3 @@ public sealed class DiscordLinkRuleReplacer(
 
     private sealed record PendingReplacement(string Text, LinkRuleAction Action);
 }
-
-/// <summary>Итог одного прохода догона: каналы, подошедшие сообщения, ответы.</summary>
-internal sealed record DiscordLinkRuleBackfillReport(int Channels, int Matched, int Answered);
