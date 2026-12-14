@@ -37,14 +37,16 @@ export function describeAccount(account: SteamAccountDto | null): AccountState {
 export interface TargetStatus {
   text: string;
   color: string;
+  tooltip?: string;
 }
 
 /**
  * Подпись живого состояния цели.
  *
- * Сервис отдаёт только «в лобби» и «не в лобби»; остальные значения
- * показываются как есть, чтобы новая формулировка сервера не превратилась в
- * пустую ячейку.
+ * Сервис отдаёт четыре стабильные строки; «не в друзьях» — ошибка настройки, её
+ * подсвечиваем предупреждением, «steam офлайн» — нейтральное состояние.
+ * Незнакомое значение показывается как есть, чтобы новая формулировка сервера
+ * не превратилась в пустую ячейку.
  */
 export function describeTargetStatus(status: string | undefined): TargetStatus {
   if (!status) {
@@ -61,7 +63,63 @@ export function describeTargetStatus(status: string | undefined): TargetStatus {
     return { text: "Не в лобби", color: "default" };
   }
 
+  if (normalized === "не в друзьях") {
+    return {
+      text: "Не в друзьях",
+      color: "warning",
+      tooltip: "Цель должна добавить бота в друзья Steam",
+    };
+  }
+
+  if (normalized === "steam офлайн") {
+    return { text: "Steam офлайн", color: "default" };
+  }
+
   return { text: status, color: "default" };
+}
+
+export interface TargetRoute {
+  label: "Discord" | "Twitch";
+  tooltip: string;
+}
+
+/**
+ * Куда уйдёт сообщение цели.
+ *
+ * Повторяет серверный `SteamRoutePolicy.NeedsVoiceCheck`: Discord-маршрут
+ * возможен только когда заданы и Discord user id цели, и гильдия с каналом
+ * стримера. Без любой из трёх частей сообщение уходит в Twitch — и подсказка
+ * перечисляет, чего не хватает.
+ */
+export function describeTargetRoute(
+  target: SteamTargetDto,
+  streamer: SteamStreamerDto
+): TargetRoute {
+  const missing: string[] = [];
+
+  if (!target.discordUserId?.trim()) {
+    missing.push("Discord user ID цели");
+  }
+
+  if (!streamer.discordGuildId?.trim()) {
+    missing.push("Discord-сервер стримера");
+  }
+
+  if (!streamer.discordChannelId?.trim()) {
+    missing.push("Discord-канал стримера");
+  }
+
+  if (missing.length > 0) {
+    return {
+      label: "Twitch",
+      tooltip: `Не задано: ${missing.join(", ")}. Сообщение уйдёт в Twitch.`,
+    };
+  }
+
+  return {
+    label: "Discord",
+    tooltip: `Discord: канал ${streamer.discordChannelId}. Вне голосового канала сообщение уйдёт в Twitch.`,
+  };
 }
 
 /**

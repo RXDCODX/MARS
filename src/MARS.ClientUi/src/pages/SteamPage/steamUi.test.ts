@@ -10,6 +10,7 @@ import type {
 import {
   collectTargets,
   describeAccount,
+  describeTargetRoute,
   describeTargetStatus,
   formatAppIds,
   guardHint,
@@ -120,12 +121,57 @@ describe("describeTargetStatus", () => {
     expect(describeTargetStatus("не в лобби").text).toBe("Не в лобби");
   });
 
+  it("«не в друзьях» подсвечивает ошибку конфигурации", () => {
+    const status = describeTargetStatus("не в друзьях");
+
+    expect(status.text).toBe("Не в друзьях");
+    expect(status.color).toBe("warning");
+    expect(status.tooltip).toContain("добавить бота в друзья Steam");
+  });
+
+  it("«steam офлайн» — нейтральное состояние", () => {
+    const status = describeTargetStatus("steam офлайн");
+
+    expect(status.text).toBe("Steam офлайн");
+    expect(status.color).toBe("default");
+  });
+
   it("показывает незнакомое состояние как есть", () => {
     expect(describeTargetStatus("в игре").text).toBe("в игре");
   });
 
   it("без состояния — нет данных", () => {
     expect(describeTargetStatus(undefined).text).toBe("Нет данных");
+  });
+});
+
+describe("describeTargetRoute", () => {
+  it("Discord, когда заданы id цели и гильдия с каналом стримера", () => {
+    const route = describeTargetRoute(
+      target({ discordUserId: "123456789012345678" }),
+      streamer({
+        discordGuildId: "223456789012345678",
+        discordChannelId: "323456789012345678",
+      })
+    );
+
+    expect(route.label).toBe("Discord");
+    expect(route.tooltip).toContain("323456789012345678");
+  });
+
+  it("Twitch и перечисляет недостающие привязки", () => {
+    const route = describeTargetRoute(
+      target({ discordUserId: null }),
+      streamer({
+        discordGuildId: "223456789012345678",
+        discordChannelId: null,
+      })
+    );
+
+    expect(route.label).toBe("Twitch");
+    expect(route.tooltip).toContain("Discord user ID цели");
+    expect(route.tooltip).toContain("Discord-канал стримера");
+    expect(route.tooltip).not.toContain("Discord-сервер стримера");
   });
 });
 
