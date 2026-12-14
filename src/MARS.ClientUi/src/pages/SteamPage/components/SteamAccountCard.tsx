@@ -179,7 +179,11 @@ const SteamAccountCard: React.FC = () => {
         <dl className={styles.accountMeta}>
           <div>
             <dt>SteamID64</dt>
-            <dd>{account.steamId64}</dd>
+            <dd>
+              {account.steamId64 ?? (
+                <span className={styles.secondary}>уточняется после входа</span>
+              )}
+            </dd>
           </div>
           <div>
             <dt>Имя</dt>

@@ -150,6 +150,28 @@ describe("SteamPage", () => {
     expect(screen.getByText(longTemplate)).toBeInTheDocument();
   });
 
+  it("показывает SteamID64, а без него — что он уточняется", async () => {
+    mocks.getAccount.mockResolvedValue({ ...account, steamId64: null });
+
+    const first = renderPage();
+
+    expect(
+      await screen.findByText("уточняется после входа")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("null")).not.toBeInTheDocument();
+
+    first.unmount();
+    resetStore();
+
+    mocks.getAccount.mockResolvedValue(account);
+    renderPage();
+
+    expect(await screen.findByText("76561198000000000")).toBeInTheDocument();
+    expect(
+      screen.queryByText("уточняется после входа")
+    ).not.toBeInTheDocument();
+  });
+
   it("показывает ошибку аккаунта из LastError", async () => {
     mocks.getAccount.mockResolvedValue({
       ...account,
