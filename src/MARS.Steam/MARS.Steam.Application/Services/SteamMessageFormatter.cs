@@ -2,22 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace MARS.Steam.Application.Services;
 
-/// <summary>Значения плейсхолдеров сообщения о лобби.</summary>
-/// <remarks>
-/// Все поля — строки: отсутствующее значение подставляется пустой строкой, и
-/// шаблон не должен падать из-за того, что поле не удалось узнать.
-/// </remarks>
-public sealed record SteamMessageContext(
-    string Game,
-    string AppId,
-    string LobbyId,
-    string Link,
-    string Role,
-    string Members,
-    string Max,
-    string Status
-);
-
 /// <summary>
 /// Текст сообщения из шаблона. Плейсхолдеры: <c>{game}</c>, <c>{appid}</c>,
 /// <c>{lobbyId}</c>, <c>{link}</c>, <c>{role}</c>, <c>{members}</c>, <c>{max}</c>,
