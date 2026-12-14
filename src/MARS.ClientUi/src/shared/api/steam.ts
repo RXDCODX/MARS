@@ -23,7 +23,8 @@ import type { OperationResult } from "./types/data-contracts";
 /** Учётная запись Steam. Refresh token сервис наружу не отдаёт. */
 export interface SteamAccountDto {
   id: number;
-  steamId64: string;
+  /** Известен после первого успешного логона бота: QR-вход приносит только имя и токен. */
+  steamId64: string | null;
   accountName: string | null;
   createdAtUtc: string;
   lastLogonAtUtc: string | null;
