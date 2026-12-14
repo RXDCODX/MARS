@@ -62,7 +62,7 @@ x-service-defaults: &service-defaults
     # иначе они ушли бы через мост наружу.
     HTTP_PROXY: "http://egress-proxy:7890"
     HTTPS_PROXY: "http://egress-proxy:7890"
-    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,settings,alerts,scoreboard,media-storage,admin,youtube,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    NO_PROXY: "localhost,127.0.0.1,::1,postgres,rabbitmq,redis,gateway,client-ui,twitch-core,waifu-gacha,telegram,discord,commands,sound-request,tts,obs,videos365,shikimori,settings,steam,alerts,scoreboard,media-storage,admin,youtube,lavalink,tempo,prometheus,grafana,loki,alloy,alertmanager,egress-proxy,mihomo,host.docker.internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # Логи приложений доставляет Alloy: сервисы шлют их сами по OTLP на
   # Serilog__OtlpEndpoint, а Alloy раскладывает записи в Loki. Метка mars.logs
   # говорит Alloy не читать те же строки ещё и из stdout — иначе каждая запись
@@ -129,6 +129,10 @@ services:
       # падала на проверке, не создавая ни одной базы сервиса.
       MARS_SHIKIMORI_PASSWORD: ${MARS_SHIKIMORI_PASSWORD:-mars}
       MARS_SETTINGS_PASSWORD: ${MARS_SETTINGS_PASSWORD:-mars}
+      # Steam добавлен в 01-databases.sh и в шаблоны окружений, но сюда переменная
+      # не попала: compose подставлял пустую, и на пустом томе инициализация
+      # падала на проверке, не создавая ни одной базы сервиса.
+      MARS_STEAM_PASSWORD: ${MARS_STEAM_PASSWORD:-mars}
     volumes:
       - postgres_data:/var/lib/postgresql
       # Скрипты выполняются официальным entrypoint'ом только на пустом томе.
@@ -545,6 +549,21 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__SettingsDb: "Host=postgres;Database=mars_settings;Username=mars_settings;Password=${MARS_SETTINGS_PASSWORD:-mars}"
+
+  steam:
+    <<: *service-defaults
+    healthcheck:
+      <<: *service-healthcheck
+      interval: 26s
+    depends_on:
+      postgres: { condition: service_healthy }
+    expose: ["8080"]
+    build:
+      context: .
+      dockerfile: src/MARS.Steam/MARS.Steam.Host/Dockerfile
+    environment:
+      <<: *service-env
+      ConnectionStrings__SteamDb: "Host=postgres;Database=mars_steam;Username=mars_steam;Password=${MARS_STEAM_PASSWORD:-mars}"
 
   alerts:
     <<: *service-defaults

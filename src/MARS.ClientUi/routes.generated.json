@@ -211,6 +211,11 @@
       "name": "Правила ссылок"
     },
     {
+      "path": "/steam",
+      "type": "control panel",
+      "name": "Steam"
+    },
+    {
       "path": "/twitch-users",
       "type": "control panel",
       "name": "Пользователи Twitch"

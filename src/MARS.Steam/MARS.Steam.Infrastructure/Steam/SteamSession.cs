@@ -1,0 +1,438 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using MARS.Steam.Application.Models;
+using MARS.Steam.Application.Ports;
+using Microsoft.Extensions.Logging;
+using SteamKit2;
+using SteamKit2.Internal;
+
+namespace MARS.Steam.Infrastructure.Steam;
+
+/// <summary>
+/// Соединение со Steam: вход по refresh token, presence и данные лобби.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Presence запрашивается с флагом <see cref="EClientPersonaStateFlag.RichPresence"/>
+/// и обновляется колбэками: Steam присылает <c>ClientPersonaState</c> сам,
+/// когда игра или лобби меняются.
+/// </para>
+/// <para>
+/// Данные лобби сервис только спрашивает: <c>CMsgClientMMSGetLobbyData</c> не
+/// вступает в лобби и не меняет его состояние. Молчание в ответ — норма, а не
+/// ошибка: сообщение уходит с пустыми полями.
+/// </para>
+/// </remarks>
+public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
+{
+    private static readonly TimeSpan LogonTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan LobbyTimeout = TimeSpan.FromSeconds(3);
+
+    private readonly SteamConfiguration _configuration = SteamConfiguration.Create(configurator =>
+        configurator.WithProtocolTypes(ProtocolTypes.Tcp).WithConnectionTimeout(LogonTimeout)
+    );
+
+    private readonly ConcurrentDictionary<ulong, SteamPresence> _presence = new();
+    private readonly ILogger<SteamSession> _logger;
+
+    /// <summary>Ожидающие ответа на запрос данных лобби: ключ — lobby_id.</summary>
+    internal readonly ConcurrentDictionary<
+        ulong,
+        TaskCompletionSource<CMsgClientMMSLobbyData>
+    > LobbyWaiters = new();
+
+    /// <summary>Текущее соединение; внутреннее — чтобы тесты подставляли клиент без сети.</summary>
+    internal SteamClient? Client;
+
+    private CancellationTokenSource? _pumpCancellation;
+    private Task? _pump;
+    private IDisposable? _friendsListSubscription;
+    private IDisposable? _friendAddedSubscription;
+
+    public SteamSession(ILogger<SteamSession> logger)
+    {
+        _logger = logger;
+    }
+
+    public bool IsConnected => Client?.IsConnected == true;
+
+    public string? SteamId64 { get; private set; }
+
+    public string? AccountName { get; private set; }
+
+    /// <summary>Список друзей, наполняемый по событиям SteamKit2.</summary>
+    public SteamFriendRegistry Friends { get; } = new();
+
+    public bool IsFriend(string steamId64) =>
+        ulong.TryParse(steamId64, out var steamId) && Friends.IsFriend(steamId);
+
+    Task<SteamLobbyDetails?> ISteamLobbyDetailsProvider.GetAsync(
+        int appId,
+        string lobbyId,
+        CancellationToken cancellationToken
+    ) => GetLobbyDetailsAsync(appId, lobbyId, cancellationToken);
+
+    public async Task<SteamLogonResult> LogOnAsync(
+        string? accountName,
+        string refreshToken,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // SteamKit2 требует имя и токен вместе: без имени LogOn бросает
+        // ArgumentException, и цикл ретраев не закончится никогда.
+        var details = SteamLogOnDetailsFactory.Create(accountName, refreshToken);
+
+        if (details is null)
+        {
+            return SteamLogonResult.ReLoginRequired(
+                "Войдите в Steam заново в панели: в сохранённой записи нет имени аккаунта."
+            );
+        }
+
+        await DisconnectAsync();
+
+        var client = new SteamClient(_configuration);
+        var callbacks = new CallbackManager(client);
+        var probe = new SteamCallbackProbe();
+        probe.PersonaStateReceived += OnPersonaState;
+        probe.LobbyDataReceived += OnLobbyData;
+        client.AddHandler(probe);
+
+        var loggedOn = new TaskCompletionSource<SteamUser.LoggedOnCallback>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        using var logonSubscription = callbacks.Subscribe<SteamUser.LoggedOnCallback>(callback =>
+            loggedOn.TrySetResult(callback)
+        );
+        using var disconnectSubscription = callbacks.Subscribe<SteamClient.DisconnectedCallback>(
+            _ => loggedOn.TrySetException(new InvalidOperationException("Steam закрыл соединение."))
+        );
+
+        Client = client;
+        _pumpCancellation = new CancellationTokenSource();
+        _pump = Task.Run(
+            () => PumpAsync(callbacks, _pumpCancellation.Token),
+            CancellationToken.None
+        );
+
+        // Список друзей — не снимок на момент входа: Steam присылает полный
+        // список при изменении и отдельное событие на добавление друга.
+        // Подписки живут дольше LogOnAsync, поэтому хранятся в полях.
+        _friendsListSubscription = callbacks.Subscribe<SteamFriends.FriendsListCallback>(_ =>
+            RefreshFriends()
+        );
+        _friendAddedSubscription = callbacks.Subscribe<SteamFriends.FriendAddedCallback>(_ =>
+            RefreshFriends()
+        );
+
+        try
+        {
+            var server = await _configuration.ServerList.GetNextServerCandidateAsync(
+                ProtocolTypes.Tcp
+            );
+            client.Connect(server);
+
+            var user = client.GetHandler<SteamUser>();
+            user?.LogOn(details);
+
+            var callback = await loggedOn.Task.WaitAsync(LogonTimeout, cancellationToken);
+            var result = MapLogonResult(callback.Result, callback.ExtendedResult);
+
+            if (!result.Success)
+            {
+                await DisconnectAsync();
+            }
+            else
+            {
+                SteamId64 = callback
+                    .ClientSteamID?.ConvertToUInt64()
+                    .ToString(CultureInfo.InvariantCulture);
+                AccountName = details.Username;
+
+                // Список друзей уже мог прийти событием, но полагаться на
+                // порядок колбэков при входе нельзя.
+                RefreshFriends();
+            }
+
+            return result;
+        }
+        catch (TimeoutException)
+        {
+            await DisconnectAsync();
+
+            return SteamLogonResult.Failed("Steam не ответил на вход за 20 секунд.");
+        }
+        catch (OperationCanceledException)
+        {
+            await DisconnectAsync();
+
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Сеть до Steam, вход и разбор ответа — всё это отказ входа,
+            // а не падение процесса: фоновый цикл решает, что делать дальше.
+            await DisconnectAsync();
+
+            return SteamLogonResult.Failed(ex.Message);
+        }
+    }
+
+    public async Task<IReadOnlyList<SteamPresence>> RequestPresenceAsync(
+        IReadOnlyCollection<string> steamIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var friends = Client?.GetHandler<SteamFriends>();
+
+        if (friends is not null)
+        {
+            foreach (var steamId in steamIds)
+            {
+                if (ulong.TryParse(steamId, out var raw))
+                {
+                    friends.RequestFriendInfo(
+                        new SteamID(raw),
+                        EClientPersonaStateFlag.Presence
+                            | EClientPersonaStateFlag.PlayerName
+                            | EClientPersonaStateFlag.GameExtraInfo
+                            | EClientPersonaStateFlag.RichPresence
+                    );
+                }
+            }
+        }
+
+        // Небольшая пауза: ответ Steam на запрос приходит тем же потоком
+        // колбэков, и без неё снимок всегда был бы на один тик позади.
+        await Task.Delay(TimeSpan.FromMilliseconds(300), cancellationToken);
+
+        var result = new List<SteamPresence>();
+
+        foreach (var steamId in steamIds)
+        {
+            if (
+                ulong.TryParse(steamId, out var raw) && _presence.TryGetValue(raw, out var presence)
+            )
+            {
+                result.Add(presence);
+            }
+        }
+
+        return result;
+    }
+
+    public async Task<SteamLobbyDetails?> GetLobbyDetailsAsync(
+        int appId,
+        string lobbyId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var client = Client;
+
+        if (client is null || !ulong.TryParse(lobbyId, out var lobby))
+        {
+            return null;
+        }
+
+        var waiter = new TaskCompletionSource<CMsgClientMMSLobbyData>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        LobbyWaiters[lobby] = waiter;
+
+        try
+        {
+            client.Send(
+                new ClientMsgProtobuf<CMsgClientMMSGetLobbyData>(EMsg.ClientMMSGetLobbyData)
+                {
+                    Body = new CMsgClientMMSGetLobbyData
+                    {
+                        app_id = (uint)appId,
+                        steam_id_lobby = lobby,
+                    },
+                }
+            );
+
+            var message = await waiter.Task.WaitAsync(LobbyTimeout, cancellationToken);
+
+            return new SteamLobbyDetails(
+                message.num_members > 0 ? message.num_members : message.members.Count,
+                message.max_members,
+                message.steam_id_owner == 0
+                    ? null
+                    : message.steam_id_owner.ToString(CultureInfo.InvariantCulture),
+                // lobby_type 0 — публичное лобби. Остальные типы предполагают
+                // приглашение, и «незаходимо» здесь значит именно это.
+                message.lobby_type == 0
+            );
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogDebug(
+                "Steam не ответил с данными лобби {LobbyId} за {Seconds} с",
+                lobbyId,
+                LobbyTimeout.TotalSeconds
+            );
+
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            LobbyWaiters.TryRemove(lobby, out _);
+        }
+    }
+
+    public async Task DisconnectAsync()
+    {
+        _pumpCancellation?.Cancel();
+        _pumpCancellation?.Dispose();
+        _pumpCancellation = null;
+
+        try
+        {
+            Client?.Disconnect();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Ошибка при отключении от Steam");
+        }
+
+        if (_pump is not null)
+        {
+            try
+            {
+                await _pump.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+            {
+                _logger.LogDebug("Поток колбэков Steam не завершился за 5 секунд");
+            }
+        }
+
+        _pump = null;
+        Client = null;
+        _presence.Clear();
+        Friends.Clear();
+
+        _friendsListSubscription?.Dispose();
+        _friendsListSubscription = null;
+        _friendAddedSubscription?.Dispose();
+        _friendAddedSubscription = null;
+
+        foreach (var waiter in LobbyWaiters.Values)
+        {
+            waiter.TrySetCanceled();
+        }
+
+        LobbyWaiters.Clear();
+    }
+
+    /// <summary>
+    /// Перечитывает список друзей из SteamKit2.
+    /// </summary>
+    /// <remarks>
+    /// Вызывается по событиям <c>FriendsList</c> и <c>FriendAdded</c>, а не
+    /// только при входе: дружба меняется на лету, и закешированный список
+    /// оставил бы цель навсегда «не в друзьях» (или наоборот).
+    /// </remarks>
+    internal void RefreshFriends()
+    {
+        var friends = Client?.GetHandler<SteamFriends>();
+
+        if (friends is null)
+        {
+            return;
+        }
+
+        var friendIds = new List<ulong>();
+
+        for (var index = 0; index < friends.GetFriendCount(); index++)
+        {
+            var friendId = friends.GetFriendByIndex(index);
+
+            if (friends.GetFriendRelationship(friendId) == EFriendRelationship.Friend)
+            {
+                friendIds.Add(friendId.ConvertToUInt64());
+            }
+        }
+
+        Friends.Replace(friendIds);
+    }
+
+    internal static SteamLogonResult MapLogonResult(EResult result, EResult extendedResult)
+    {
+        if (result == EResult.OK)
+        {
+            return SteamLogonResult.Ok();
+        }
+
+        var message = $"{result} ({extendedResult})";
+
+        // Отказ именно в токене: повторять вход бессмысленно до новой выдачи
+        // токена, иначе сервис крутит логин в цикле и ловит ограничение Steam.
+        var revoked =
+            result
+            is EResult.InvalidPassword
+                or EResult.Revoked
+                or EResult.Expired
+                or EResult.LoggedInElsewhere
+                or EResult.LogonSessionReplaced
+                or EResult.AccountDisabled
+                or EResult.AccountNotFound;
+
+        return revoked
+            ? SteamLogonResult.ReLoginRequired(message)
+            : SteamLogonResult.Failed(message);
+    }
+
+    internal async Task PumpAsync(CallbackManager callbacks, CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await callbacks.RunWaitCallbackAsync(cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Штатная остановка.
+        }
+        catch (Exception ex)
+        {
+            // Без потока колбэков presence замирает: следующий тик цикла
+            // увидит IsConnected == false и переподключится с backoff.
+            _logger.LogWarning(ex, "Поток колбэков Steam остановился");
+        }
+    }
+
+    internal void OnPersonaState(CMsgClientPersonaState state)
+    {
+        foreach (var friend in state.friends)
+        {
+            var lobby =
+                friend.game_lobby_id == 0
+                    ? null
+                    : friend.game_lobby_id.ToString(CultureInfo.InvariantCulture);
+
+            _presence[friend.friendid] = new SteamPresence(
+                friend.friendid.ToString(CultureInfo.InvariantCulture),
+                (int)friend.game_played_app_id,
+                lobby
+            );
+        }
+    }
+
+    internal void OnLobbyData(CMsgClientMMSLobbyData message)
+    {
+        if (LobbyWaiters.TryGetValue(message.steam_id_lobby, out var waiter))
+        {
+            waiter.TrySetResult(message);
+        }
+    }
+}

@@ -69,6 +69,12 @@ dsn = "postgres://mars:mars@localhost:6017/mars_shikimori"
 lazy = true
 
 [[sources]]
+id = "mars_steam"
+description = "Steam module database"
+dsn = "postgres://mars:mars@localhost:6017/mars_steam"
+lazy = true
+
+[[sources]]
 id = "mars_prod"
 description = "Legacy monolith prod database (native Postgres on host port 5432)"
 dsn = "postgres://postgres:postgres@localhost:5432/prod"
@@ -173,6 +179,15 @@ max_rows = 1000
 [[tools]]
 name = "search_objects"
 source = "mars_shikimori"
+
+[[tools]]
+name = "execute_sql"
+source = "mars_steam"
+max_rows = 1000
+
+[[tools]]
+name = "search_objects"
+source = "mars_steam"
 
 [[tools]]
 name = "execute_sql"

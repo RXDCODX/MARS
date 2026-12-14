@@ -1,0 +1,189 @@
+using MARS.Steam.Application.Ports;
+using MARS.Steam.Domain.Entities;
+using MARS.Steam.Infrastructure.Steam;
+using MARS.Steam.Infrastructure.Workers;
+using MARS.Steam.Tests.Fakes;
+
+namespace MARS.Steam.Tests;
+
+/// <summary>
+/// Фоновый цикл: вход, отказ без повторов, обновление аккаунта и опрос presence.
+/// </summary>
+public sealed class SteamPresenceWorkerTests
+{
+    private readonly FakeSteamSession _session = new();
+    private readonly InMemoryAccountRepository _accounts = new();
+    private readonly InMemoryTargetRepository _targets = new();
+    private readonly RecordingPresenceProcessor _processor = new();
+    private readonly RecordingStateNotifier _notifier = new();
+    private readonly SteamConnectionState _connectionState = new();
+    private readonly FixedTimeProvider _time = new(
+        new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)
+    );
+    private readonly RecordingActivityLogger _activity = new();
+    private readonly RecordingLogger<SteamPresenceWorker> _logger = new();
+
+    [Fact]
+    public async Task RunWithoutAccountReportsFailure()
+    {
+        var started = await Worker().RunOnceAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(started);
+        Assert.Contains(
+            "не подключена",
+            _connectionState.LastError ?? string.Empty,
+            StringComparison.Ordinal
+        );
+        Assert.Equal(0, _session.LogOnCalls);
+    }
+
+    [Fact]
+    public async Task RunWithoutTokenReportsFailure()
+    {
+        _accounts.Account = new SteamAccount { Id = 1, AccountName = "mars" };
+
+        var started = await Worker().RunOnceAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(started);
+        Assert.Equal(0, _session.LogOnCalls);
+    }
+
+    [Fact]
+    public async Task ReLoginRequiredIsNotRetriedUntilTokenChanges()
+    {
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            AccountName = "mars",
+            RefreshToken = "old-token",
+        };
+        _session.LogOnResult = SteamLogonResult.ReLoginRequired("Войдите заново");
+
+        var worker = Worker();
+
+        Assert.False(await worker.RunOnceAsync(TestContext.Current.CancellationToken));
+        Assert.False(await worker.RunOnceAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, _session.LogOnCalls);
+        Assert.Equal("Войдите заново", _accounts.Account.LastError);
+        Assert.Single(_notifier.Accounts);
+        Assert.Contains(
+            _activity.Entries,
+            entry =>
+                entry.Action == "logon-failed"
+                && entry.Outcome == MARS.Shared.Kernel.Observability.BusinessActivityOutcome.Failed
+        );
+
+        // Смена токена из UI снимает запрет: следующая попытка входа выполняется.
+        _accounts.Account.RefreshToken = "new-token";
+        _session.LogOnResult = SteamLogonResult.Ok();
+        _session.IsConnected = true;
+
+        var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            worker.RunOnceAsync(cancellation.Token)
+        );
+    }
+
+    [Fact]
+    public async Task TransientFailureIsRetried()
+    {
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            AccountName = "mars",
+            RefreshToken = "token",
+        };
+        _session.LogOnResult = SteamLogonResult.Failed("Нет связи");
+
+        Assert.False(await Worker().RunOnceAsync(TestContext.Current.CancellationToken));
+        Assert.False(await Worker().RunOnceAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(2, _session.LogOnCalls);
+    }
+
+    [Fact]
+    public async Task SuccessfulRunUpdatesAccountAndPollsPresence()
+    {
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            AccountName = "mars",
+            RefreshToken = "token",
+        };
+        _targets.Items.Add(
+            new SteamTarget
+            {
+                Id = 1,
+                StreamerId = 1,
+                SteamId64 = "76561197960287930",
+                AppIds = [730],
+            }
+        );
+        _session.Presences =
+        [
+            new MARS.Steam.Application.Models.SteamPresence("76561197960287930", 730, "55"),
+        ];
+
+        using var cancellation = new CancellationTokenSource();
+        _processor.OnProcess = cancellation.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Worker().RunOnceAsync(cancellation.Token)
+        );
+
+        var account = _accounts.Account!;
+
+        Assert.Equal("76561197960287930", account.SteamId64);
+        Assert.Equal("mars", account.AccountName);
+        Assert.NotNull(account.LastLogonAtUtc);
+        Assert.Null(account.LastError);
+        Assert.Equal(1, _processor.Calls);
+        Assert.Single(_notifier.Accounts);
+        Assert.Contains(
+            _activity.Entries,
+            entry =>
+                entry.Action == "logon"
+                && entry.Outcome
+                    == MARS.Shared.Kernel.Observability.BusinessActivityOutcome.Succeeded
+        );
+        Assert.False(_session.IsConnected);
+    }
+
+    [Fact]
+    public async Task ExecuteLoopRunsUntilStopped()
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _accounts.OnGet = () => reached.TrySetResult();
+
+        var worker = Worker();
+        using var stopping = new CancellationTokenSource();
+
+        await worker.StartAsync(stopping.Token);
+        await reached.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await stopping.CancelAsync();
+        await worker.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(
+            "не подключена",
+            _connectionState.LastError ?? string.Empty,
+            StringComparison.Ordinal
+        );
+        Assert.False(_connectionState.Connected);
+    }
+
+    private SteamPresenceWorker Worker() =>
+        new(
+            _session,
+            _accounts,
+            _targets,
+            _processor,
+            _notifier,
+            _connectionState,
+            _time,
+            _activity,
+            _logger
+        );
+}
