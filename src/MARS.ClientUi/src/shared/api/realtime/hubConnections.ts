@@ -2,6 +2,7 @@ import { createHubConnection } from "./hubConnection";
 import {
   createScoreboardHubAdapter,
   createSoundRequestHubAdapter,
+  createSteamHubAdapter,
 } from "./SignalRHubAdapter";
 
 /**
@@ -28,3 +29,11 @@ export const soundRequestConnection = createHubConnection(
   createSoundRequestHubAdapter
 );
 
+/**
+ * Хаб состояния Steam.
+ *
+ * `/hubs/steam` в Gateway открыт без сервисного ключа — так же, как
+ * `/hubs/dashboard`: браузер не может положить кастомный заголовок в
+ * SignalR-рукопожатие.
+ */
+export const steamConnection = createHubConnection(createSteamHubAdapter);

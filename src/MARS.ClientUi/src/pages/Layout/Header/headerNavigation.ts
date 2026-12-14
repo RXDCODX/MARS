@@ -75,6 +75,7 @@ export const CONTROL_ROOM_PAGES: readonly NavigationItem[] = [
     icon: "🔗",
   },
   { label: "Правила ссылок", path: "/link-rules", icon: "🧩" },
+  { label: "Steam", path: "/steam", icon: "🎮" },
 ];
 
 /** Swagger UI агрегатора Gateway. */

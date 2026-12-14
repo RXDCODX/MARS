@@ -51,6 +51,10 @@ export function createSoundRequestHubAdapter(): HubAdapter {
   return createSignalRHubAdapter(resolveHubUrl("hubs/soundrequest"));
 }
 
+export function createSteamHubAdapter(): HubAdapter {
+  return createSignalRHubAdapter(resolveHubUrl("hubs/steam"));
+}
+
 class SignalRHubAdapter implements HubAdapter<OverlayHandlers> {
   private readonly hubUrl: string;
   private readonly connection: HubConnection;

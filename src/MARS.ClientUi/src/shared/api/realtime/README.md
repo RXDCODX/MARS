@@ -8,7 +8,7 @@
 
 - `hubAdapter.ts` — типы `HubAdapter`, `HubHandlers`, `HubStatus`.
 - `hubConnection.ts` — `HubConnection`: идемпотентный `start`, `acquire`, текущий адаптер.
-- `hubConnections.ts` — готовые подключения `scoreboardConnection`, `soundRequestConnection`.
+- `hubConnections.ts` — готовые подключения `scoreboardConnection`, `soundRequestConnection`, `steamConnection`.
 - `hubRegistry.ts` — `createHubRegistry()` (наблюдатели, `useSyncExternalStore`).
 - `overlayHub.ts` — реестр адаптера оверлейного хаба.
 - `hubUrl.ts` — `resolveHubUrl()` (абсолютный URL хаба из базового пути).
