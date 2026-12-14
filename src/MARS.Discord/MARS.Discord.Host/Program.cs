@@ -38,8 +38,7 @@ public class Program
             builder.Configuration.GetSection(LavalinkOptions.SectionName)
         );
 
-        builder.Services.AddSingleton<IDiscordGatewayService, DiscordGatewayService>();
-        builder.Services.AddSingleton<IDiscordGatewayStatus, DiscordGatewayService>();
+        builder.Services.AddDiscordGateway();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ILinkRuleProvider, GrpcLinkRuleProvider>();
         builder.Services.AddHostedService<DiscordLinkRuleReplacer>();
@@ -58,9 +57,6 @@ public class Program
 
         builder.Services.AddMediaArtifactDownloader();
 
-        builder.Services.AddHostedService(sp =>
-            (DiscordGatewayService)sp.GetRequiredService<IDiscordGatewayService>()
-        );
         builder.Services.AddHostedService(sp =>
             (DiscordTtsVoiceRelayService)sp.GetRequiredService<IDiscordTtsVoiceRelayService>()
         );

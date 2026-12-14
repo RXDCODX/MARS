@@ -453,40 +453,52 @@ public class DiscordGatewayService(
         return result;
     }
 
-    public Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
+    public async Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
         CancellationToken cancellationToken = default
     )
     {
         var result = new List<DiscordChannelOption>();
         var client = Client;
 
-        if (client is not null)
+        if (client is null)
         {
+            return result;
+        }
+
+        foreach (
+            var guild in client.Guilds.Values.OrderBy(guild => guild.Name, StringComparer.Ordinal)
+        )
+        {
+            IReadOnlyList<DiscordChannel> channels;
+            try
+            {
+                // Кэш guild.Channels в v5 при подключении не заполняется, поэтому
+                // список запрашивается у Discord явно.
+                channels = await guild.GetChannelsAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Не удалось получить каналы гильдии {GuildId}", guild.Id);
+                continue;
+            }
+
             foreach (
-                var guild in client.Guilds.Values.OrderBy(
-                    guild => guild.Name,
-                    StringComparer.Ordinal
-                )
+                var channel in channels
+                    .Where(channel => channel.Type == DiscordChannelType.Text)
+                    .OrderBy(channel => channel.Position)
+                    .ThenBy(channel => channel.Name, StringComparer.Ordinal)
             )
             {
-                foreach (
-                    var channel in guild
-                        .Channels.Values.Where(channel => channel.Type == DiscordChannelType.Text)
-                        .OrderBy(channel => channel.Position)
-                        .ThenBy(channel => channel.Name, StringComparer.Ordinal)
-                )
-                {
-                    result.Add(
-                        new DiscordChannelOption(
-                            channel.Id.ToString(),
-                            $"{guild.Name} / #{channel.Name}"
-                        )
-                    );
-                }
+                result.Add(
+                    new DiscordChannelOption(
+                        channel.Id.ToString(),
+                        $"{guild.Name} / #{channel.Name}"
+                    )
+                );
             }
         }
 
-        return Task.FromResult<IReadOnlyList<DiscordChannelOption>>(result);
+        return result;
     }
 
     public async Task<DiscordOperationResult> SendFileAsync(
