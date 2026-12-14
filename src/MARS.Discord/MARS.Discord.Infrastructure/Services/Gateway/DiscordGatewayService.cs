@@ -482,14 +482,17 @@ public class DiscordGatewayService(
             }
 
             var selfId = client.CurrentUser?.Id;
-            var messages =
-                afterMessageId == 0
-                    ? channel.GetMessagesAsync(limit, cancellationToken)
-                    : channel.GetMessagesAfterAsync(afterMessageId, limit, cancellationToken);
 
-            await foreach (var message in messages)
+            // GetMessagesAfterAsync этой версии DSharpPlus падает с NRE, поэтому
+            // «после» отбирается из последних сообщений канала.
+            await foreach (var message in channel.GetMessagesAsync(limit, cancellationToken))
             {
                 if (message.Author is not { } author)
+                {
+                    continue;
+                }
+
+                if (afterMessageId != 0 && message.Id <= afterMessageId)
                 {
                     continue;
                 }
@@ -525,11 +528,13 @@ public class DiscordGatewayService(
         }
         catch (Exception ex)
         {
+            // Не глотаем: догон не должен отвечать вслепую, если историю прочитать нельзя.
             logger.LogWarning(
                 ex,
                 "Не удалось прочитать историю Discord канала {ChannelId}",
                 channelId
             );
+            throw;
         }
 
         return result;
@@ -546,47 +551,30 @@ public class DiscordGatewayService(
             return false;
         }
 
-        try
-        {
-            var client = await EnsureConnectedAsync(cancellationToken);
-            if (client?.CurrentUser is not { } self)
-            {
-                return false;
-            }
+        // GetMessagesAfterAsync в DSharpPlus 5.0.0-nightly падает с NRE, поэтому
+        // читаем последние сообщения: ответ новее исходного и попадает в ту же
+        // выборку, а признак ответа — Reference, а не текст (ссылка может повториться).
+        var messages = await GetChannelMessagesAsync(
+            channelId,
+            0,
+            OwnReplyLookupLimit,
+            cancellationToken
+        );
 
-            var channel = await client.GetChannelAsync(channelId);
-            if (channel is null)
-            {
-                return false;
-            }
-
-            await foreach (
-                var message in channel.GetMessagesAfterAsync(messageId, 50, cancellationToken)
-            )
-            {
-                if (
-                    message.Author is { } author
-                    && author.Id == self.Id
-                    && message.Reference?.Message?.Id == messageId
-                )
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(
-                ex,
-                "Не удалось проверить ответ бота на сообщение {MessageId} в Discord канале {ChannelId}",
-                messageId,
-                channelId
-            );
-            return false;
-        }
+        return IsOwnReply(messages, messageId);
     }
+
+    /// <summary>Сколько последних сообщений канала просматривает проверка ответа.</summary>
+    internal const int OwnReplyLookupLimit = 50;
+
+    /// <summary>
+    /// Есть ли среди сообщений ответ бота на <paramref name="messageId"/>.
+    /// Совпадение только по <c>Reference</c>: одинаковый текст бывает у разных сообщений.
+    /// </summary>
+    internal static bool IsOwnReply(
+        IReadOnlyList<DiscordHistoryMessage> messages,
+        ulong messageId
+    ) => messages.Any(message => message.IsOwnMessage && message.ReferenceMessageId == messageId);
 
     public async Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
         CancellationToken cancellationToken = default

@@ -146,6 +146,23 @@ public class DiscordLinkRuleBackfillTests
         context.VerifyNothing();
     }
 
+    /// <summary>
+    /// Если проверить наличие ответа не удалось, канал пропускается: слепой ответ
+    /// после рестарта публикует вторую копию ссылки.
+    /// </summary>
+    [Fact]
+    public async Task SkipsChannelWhenOwnReplyCheckFails()
+    {
+        var context = new Harness(View(Rule()));
+        context.MessagesByChannel[ChannelId] = [History(MessageId)];
+        context.HasOwnReplyFailure = true;
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 0), report);
+        context.VerifyNothing();
+    }
+
     [Fact]
     public async Task SkipsOwnAndIgnoredBotMessages()
     {
@@ -271,7 +288,9 @@ public class DiscordLinkRuleBackfillTests
                         It.IsAny<CancellationToken>()
                     )
                 )
-                .ReturnsAsync(() => HasOwnReply);
+                .ReturnsAsync(() =>
+                    HasOwnReplyFailure ? throw new HttpRequestException("boom") : HasOwnReply
+                );
             Gateway
                 .Setup(gateway =>
                     gateway.SendReplyAsync(
@@ -319,6 +338,8 @@ public class DiscordLinkRuleBackfillTests
         [];
 
         public bool HasOwnReply { get; set; }
+
+        public bool HasOwnReplyFailure { get; set; }
 
         public ulong? ChannelFailure { get; set; }
 
