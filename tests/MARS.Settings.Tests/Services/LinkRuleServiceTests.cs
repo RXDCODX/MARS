@@ -56,6 +56,35 @@ public sealed class LinkRuleServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SnapshotReturnsChatsInStableOrderIndependentlyOfInsertion()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var created = await _service.CreateAsync(
+            RuleInputs.Valid() with
+            {
+                ChatScope = LinkRuleChatScope.Whitelist,
+                Chats =
+                [
+                    new LinkRuleChatInput(LinkRulePlatform.Telegram, "-300", "charlie"),
+                    new LinkRuleChatInput(LinkRulePlatform.Discord, "-100", "alpha"),
+                    new LinkRuleChatInput(LinkRulePlatform.Telegram, "-200", "bravo"),
+                    new LinkRuleChatInput(LinkRulePlatform.Discord, "-400", "alpha"),
+                ],
+            },
+            ct
+        );
+
+        Assert.True(created.Success);
+
+        var first = (await _service.GetSnapshotAsync(ct)).Rules.Single().Chats;
+        var second = (await _service.GetSnapshotAsync(ct)).Rules.Single().Chats;
+
+        Assert.Equal(["-100", "-400", "-200", "-300"], first.Select(chat => chat.ExternalId));
+        Assert.Equal(first.Select(chat => chat.ExternalId), second.Select(chat => chat.ExternalId));
+    }
+
+    [Fact]
     public async Task UpdateReplacesChatsAndKeepsCreationTime()
     {
         var ct = TestContext.Current.CancellationToken;
