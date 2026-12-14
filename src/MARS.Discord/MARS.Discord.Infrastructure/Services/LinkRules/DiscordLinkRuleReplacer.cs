@@ -78,7 +78,7 @@ public sealed class DiscordLinkRuleReplacer(
         return Task.CompletedTask;
     }
 
-    private async Task RunBackfillWhenConnectedAsync(CancellationToken cancellationToken)
+    internal async Task RunBackfillWhenConnectedAsync(CancellationToken cancellationToken)
     {
         try
         {
