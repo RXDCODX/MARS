@@ -33,6 +33,7 @@ public sealed class SteamSession : ISteamSession
     );
 
     private readonly ConcurrentDictionary<ulong, SteamPresence> _presence = new();
+    private readonly ConcurrentDictionary<ulong, byte> _friends = new();
     private readonly ConcurrentDictionary<
         ulong,
         TaskCompletionSource<CMsgClientMMSLobbyData>
@@ -42,6 +43,8 @@ public sealed class SteamSession : ISteamSession
     private SteamClient? _client;
     private CancellationTokenSource? _pumpCancellation;
     private Task? _pump;
+    private IDisposable? _friendsListSubscription;
+    private IDisposable? _friendAddedSubscription;
 
     public SteamSession(ILogger<SteamSession> logger)
     {
@@ -51,6 +54,9 @@ public sealed class SteamSession : ISteamSession
     public bool IsConnected => _client?.IsConnected == true;
 
     public string? SteamId64 { get; private set; }
+
+    public bool IsFriend(string steamId64) =>
+        ulong.TryParse(steamId64, out var steamId) && _friends.ContainsKey(steamId);
 
     public async Task<SteamLogonResult> LogOnAsync(
         string refreshToken,
@@ -84,6 +90,16 @@ public sealed class SteamSession : ISteamSession
             CancellationToken.None
         );
 
+        // Список друзей — не снимок на момент входа: Steam присылает полный
+        // список при изменении и отдельное событие на добавление друга.
+        // Подписки живут дольше LogOnAsync, поэтому хранятся в полях.
+        _friendsListSubscription = callbacks.Subscribe<SteamFriends.FriendsListCallback>(_ =>
+            RefreshFriends()
+        );
+        _friendAddedSubscription = callbacks.Subscribe<SteamFriends.FriendAddedCallback>(_ =>
+            RefreshFriends()
+        );
+
         try
         {
             var server = await _configuration.ServerList.GetNextServerCandidateAsync(
@@ -113,6 +129,10 @@ public sealed class SteamSession : ISteamSession
                 SteamId64 = callback
                     .ClientSteamID?.ConvertToUInt64()
                     .ToString(CultureInfo.InvariantCulture);
+
+                // Список друзей уже мог прийти событием, но полагаться на
+                // порядок колбэков при входе нельзя.
+                RefreshFriends();
             }
 
             return result;
@@ -277,6 +297,12 @@ public sealed class SteamSession : ISteamSession
         _pump = null;
         _client = null;
         _presence.Clear();
+        _friends.Clear();
+
+        _friendsListSubscription?.Dispose();
+        _friendsListSubscription = null;
+        _friendAddedSubscription?.Dispose();
+        _friendAddedSubscription = null;
 
         foreach (var waiter in _lobbyWaiters.Values)
         {
@@ -284,6 +310,36 @@ public sealed class SteamSession : ISteamSession
         }
 
         _lobbyWaiters.Clear();
+    }
+
+    /// <summary>
+    /// Перечитывает список друзей из SteamKit2.
+    /// </summary>
+    /// <remarks>
+    /// Вызывается по событиям <c>FriendsList</c> и <c>FriendAdded</c>, а не
+    /// только при входе: дружба меняется на лету, и закешированный список
+    /// оставил бы цель навсегда «не в друзьях» (или наоборот).
+    /// </remarks>
+    private void RefreshFriends()
+    {
+        var friends = _client?.GetHandler<SteamFriends>();
+
+        if (friends is null)
+        {
+            return;
+        }
+
+        _friends.Clear();
+
+        for (var index = 0; index < friends.GetFriendCount(); index++)
+        {
+            var friendId = friends.GetFriendByIndex(index);
+
+            if (friends.GetFriendRelationship(friendId) == EFriendRelationship.Friend)
+            {
+                _friends[friendId.ConvertToUInt64()] = 0;
+            }
+        }
     }
 
     private static SteamLogonResult MapResult(SteamUser.LoggedOnCallback callback)

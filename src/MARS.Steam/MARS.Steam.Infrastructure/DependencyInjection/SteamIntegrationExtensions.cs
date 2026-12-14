@@ -56,6 +56,7 @@ public static class SteamIntegrationExtensions
         services.AddSingleton<ITokenProtector, DataProtectionTokenProtector>();
         services.AddSingleton<ISteamPresenceProcessor, SteamPresenceProcessor>();
         services.AddSingleton<ISteamStatusService, SteamStatusService>();
+        services.AddSingleton<ISteamTargetStateFactory, SteamTargetStateFactory>();
 
         return services;
     }

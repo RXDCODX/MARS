@@ -51,16 +51,4 @@ public static class SteamDtoMapper
             target.LastDestination,
             target.UpdatedAtUtc
         );
-
-    /// <summary>Состояние цели для хаба и <c>GET state</c>.</summary>
-    public static SteamTargetStateDto ToStateDto(SteamTarget target) =>
-        new(
-            target.Id,
-            target.SteamId64,
-            target.Streamer?.TwitchLogin ?? string.Empty,
-            target.LastAppId,
-            target.LastLobbyId,
-            string.IsNullOrEmpty(target.LastLobbyId) ? "не в лобби" : "в лобби",
-            target.UpdatedAtUtc
-        );
 }

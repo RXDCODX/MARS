@@ -3,6 +3,7 @@ using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
+using MARS.Steam.Tests.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MARS.Steam.Tests;
@@ -206,10 +207,22 @@ public sealed class SteamPresenceProcessorTests
                 Lobby,
                 new InMemoryOutboundRateLimiter(),
                 Notifier,
+                new SteamTargetStateFactory(Session),
                 Activity,
                 Time,
                 NullLogger<SteamPresenceProcessor>.Instance
             );
+        }
+
+        public FakeSteamSession Session { get; } = CreateSession();
+
+        private static FakeSteamSession CreateSession()
+        {
+            var session = new FakeSteamSession();
+            session.AddFriend(SteamId);
+            session.AddFriend("76561197960287931");
+
+            return session;
         }
 
         public SteamTarget Target { get; }
