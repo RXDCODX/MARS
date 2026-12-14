@@ -21,6 +21,7 @@
         "ServiceEndpoints__TwitchCore": "http://localhost:6002",
         "ServiceEndpoints__WaifuGacha": "http://localhost:6003",
         "ServiceEndpoints__Shikimori": "http://localhost:6016",
+        "ServiceEndpoints__Settings": "http://localhost:6041",
         "ServiceEndpoints__Telegram": "http://localhost:6004",
         "ServiceEndpoints__Discord": "http://localhost:6005",
         "ServiceEndpoints__Commands": "http://localhost:6006",
