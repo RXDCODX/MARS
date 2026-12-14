@@ -119,10 +119,59 @@ export const RuleFormModal = ({
     [platforms, variableCatalog]
   );
 
-  const knownVariables = useMemo(
-    () => new Set(variableEntries.map(variable => variable.name)),
-    [variableEntries]
-  );
+  const knownVariables = useMemo(() => {
+    // Пересечение каталогов: обработчик молча пропустит правило на платформе,
+    // которой переменная не известна, поэтому «зелёной» она быть не должна.
+    const [first, ...rest] = platforms.map(
+      platform =>
+        new Set(
+          (variableCatalog?.[platform] ?? []).map(variable => variable.name)
+        )
+    );
+
+    if (!first) {
+      return new Set<string>();
+    }
+
+    return new Set(
+      [...first].filter(name => rest.every(names => names.has(name)))
+    );
+  }, [platforms, variableCatalog]);
+
+  const foreignVariableWarnings = useMemo(() => {
+    const warnings = new Map<string, string>();
+    if (!variableCatalog) {
+      return warnings;
+    }
+
+    const owners = new Map<string, LinkRulePlatform[]>();
+    for (const variable of variableEntries) {
+      owners.set(variable.name, [
+        ...(owners.get(variable.name) ?? []),
+        variable.platform,
+      ]);
+    }
+
+    for (const [variableName, available] of owners) {
+      const missing = platforms.filter(
+        platform => !available.includes(platform)
+      );
+      if (missing.length === 0) {
+        continue;
+      }
+
+      const knownPlatform = PLATFORM_LABELS[available[0]];
+      const missingPlatforms = missing
+        .map(platform => PLATFORM_LABELS[platform])
+        .join(", ");
+      warnings.set(
+        variableName,
+        `{${variableName}} есть только у ${knownPlatform} — на ${missingPlatforms} правило будет пропущено`
+      );
+    }
+
+    return warnings;
+  }, [platforms, variableCatalog, variableEntries]);
 
   const handlePlatformsChange = useCallback((next: LinkRulePlatform[]) => {
     setPlatforms(next);
@@ -334,6 +383,7 @@ export const RuleFormModal = ({
             id="link-rule-replacement"
             value={replacement}
             knownVariables={knownVariables}
+            foreignWarnings={foreignVariableWarnings}
             placeholder="Текст с {переменными}, например {url}"
             describedBy="link-rule-variables-hint"
             onChange={setReplacement}
@@ -358,6 +408,9 @@ export const RuleFormModal = ({
                     <code className="rounded bg-[var(--site-hover-bg)] px-1 font-mono">
                       {`{${variable.name}}`}
                     </code>
+                    <span className="text-[var(--site-text-tertiary)]">
+                      {PLATFORM_LABELS[variable.platform]}
+                    </span>
                     <span>{variable.description}</span>
                     <span className="text-[var(--site-text-tertiary)]">
                       пример: {variable.example}

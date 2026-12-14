@@ -7,31 +7,47 @@ interface ReplacementFieldProperties {
   value: string;
   onChange: (value: string) => void;
   knownVariables: ReadonlySet<string>;
+  /** Имя переменной → пояснение, почему она сработает не на всех платформах. */
+  foreignWarnings?: ReadonlyMap<string, string>;
   placeholder?: string;
   describedBy?: string;
 }
+
+const SEGMENT_CLASSES = {
+  text: "text-[var(--site-text-primary)]",
+  known: "rounded bg-emerald-500/15 text-emerald-600",
+  unknown: "rounded bg-red-500/15 text-red-600",
+  foreign: "rounded bg-amber-500/15 text-amber-600",
+} as const;
 
 /**
  * Поле замены с подсветкой `{переменных}`.
  *
  * Подсветка живёт в слое под прозрачным текстом textarea: так курсор и
- * выделение остаются нативными, а цвет получают только известные (зелёные) и
- * неизвестные (красные) переменные. Неизвестные дополнительно перечислены
- * текстом, чтобы цвет не был единственным носителем смысла.
+ * выделение остаются нативными, а цвет получают только известные (зелёные),
+ * чужие для части платформ (жёлтые) и неизвестные (красные) переменные.
+ * Неизвестные и чужие дополнительно перечислены текстом, чтобы цвет не был
+ * единственным носителем смысла.
  */
 export const ReplacementField = ({
   id,
   value,
   onChange,
   knownVariables,
+  foreignWarnings,
   placeholder,
   describedBy,
 }: ReplacementFieldProperties) => {
   const overlayReference = useRef<HTMLDivElement>(null);
 
+  const foreignVariables = useMemo(
+    () => new Set(foreignWarnings?.keys()),
+    [foreignWarnings]
+  );
+
   const segments = useMemo(
-    () => tokenizeReplacement(value, knownVariables),
-    [knownVariables, value]
+    () => tokenizeReplacement(value, knownVariables, foreignVariables),
+    [foreignVariables, knownVariables, value]
   );
 
   const unknownVariables = useMemo(
@@ -41,6 +57,21 @@ export const ReplacementField = ({
         .map(segment => segment.text),
     [segments]
   );
+
+  const foreignMessages = useMemo(() => {
+    const messages = new Set<string>();
+    for (const segment of segments) {
+      if (segment.kind !== "foreign") {
+        continue;
+      }
+
+      const message = foreignWarnings?.get(segment.text.slice(1, -1));
+      if (message) {
+        messages.add(message);
+      }
+    }
+    return [...messages];
+  }, [foreignWarnings, segments]);
 
   return (
     <div>
@@ -60,13 +91,7 @@ export const ReplacementField = ({
               <span
                 key={segment.key}
                 data-kind={segment.kind}
-                className={
-                  segment.kind === "known"
-                    ? "rounded bg-emerald-500/15 text-emerald-600"
-                    : segment.kind === "unknown"
-                      ? "rounded bg-red-500/15 text-red-600"
-                      : "text-[var(--site-text-primary)]"
-                }
+                className={SEGMENT_CLASSES[segment.kind]}
               >
                 {segment.text}
               </span>
@@ -95,6 +120,11 @@ export const ReplacementField = ({
           Неизвестные переменные: {unknownVariables.join(", ")}
         </p>
       )}
+      {foreignMessages.map(message => (
+        <p key={message} role="status" className="mt-1 text-xs text-amber-600">
+          {message}
+        </p>
+      ))}
     </div>
   );
 };
