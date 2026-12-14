@@ -1,7 +1,11 @@
 using System.Reflection;
 using DSharpPlus;
 using DSharpPlus.EventArgs;
+using MARS.Discord.Application.Ports;
+using MARS.Discord.Host;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using DiscordConfig = MARS.Discord.Application.Configuration.DiscordConfiguration;
@@ -68,6 +72,44 @@ public class DiscordGatewayServiceTests
         );
 
         Assert.False(result.Success);
+    }
+
+    /// <summary>
+    /// Статус, API и фоновое подключение должны обслуживать один экземпляр:
+    /// две регистрации создавали второй, никогда не подключённый клиент, и
+    /// эндпоинт каналов отвечал пустым списком при работающем боте.
+    /// </summary>
+    [Fact]
+    public void GatewayInterfacesResolveToSingleInstance()
+    {
+        var services = new ServiceCollection();
+        services.AddOptions();
+        services.AddLogging();
+        services.AddDiscordGateway();
+
+        using var provider = services.BuildServiceProvider();
+        var gateway = provider.GetRequiredService<DiscordGatewayService>();
+
+        Assert.Same(gateway, provider.GetRequiredService<IDiscordGatewayService>());
+        Assert.Same(gateway, provider.GetRequiredService<IDiscordGatewayStatus>());
+        Assert.Same(
+            gateway,
+            provider
+                .GetServices<IHostedService>()
+                .Single(service => service is DiscordGatewayService)
+        );
+    }
+
+    /// <summary>
+    /// Без подключения список каналов пуст, а не падает: эндпоинт вызывается
+    /// и до старта бота.
+    /// </summary>
+    [Fact]
+    public async Task GuildChannelsAreEmptyWithoutClient()
+    {
+        Assert.Empty(
+            await _service.ListGuildTextChannelsAsync(TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
