@@ -174,6 +174,61 @@ public sealed class SteamPresenceProcessorTests
         Assert.Empty(fixture.Sender.Messages);
     }
 
+    [Fact]
+    public async Task DoesNotAskSteamAgainForTheSameSkippedLobby()
+    {
+        var fixture = new Fixture(appIds: [730], requireVoice: false);
+        fixture.Target.SendNonJoinableLobbies = false;
+        fixture.Lobby.Details = new SteamLobbyDetails(2, 8, null, false);
+
+        await fixture.ProcessAsync(new SteamPresence(SteamId, 730, "55"));
+        await fixture.ProcessAsync(new SteamPresence(SteamId, 730, "55"));
+
+        Assert.Equal(1, fixture.Lobby.Calls);
+
+        // Смена lobby_id — новое лобби, о нём Steam спрашивается заново.
+        await fixture.ProcessAsync(new SteamPresence(SteamId, 730, "56"));
+
+        Assert.Equal(2, fixture.Lobby.Calls);
+    }
+
+    [Fact]
+    public async Task ClosedLobbyIgnoresCustomOpenTemplate()
+    {
+        var fixture = new Fixture(appIds: [730], requireVoice: false);
+        fixture.Target.MessageTemplate = "{game}: лобби открыто — {link}";
+        fixture.Target.LastAppId = 730;
+        fixture.Target.LastLobbyId = "55";
+        fixture.Target.LastDestination = "twitch:streamer";
+
+        await fixture.ProcessAsync(new SteamPresence(SteamId, 0, null));
+
+        var message = Assert.Single(fixture.Sender.Messages);
+
+        Assert.Contains("закрыто", message.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("лобби открыто", message.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("steam://", message.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task VoiceCheckFailureIsLoggedOncePerOutage()
+    {
+        var fixture = new Fixture(appIds: [730]);
+        fixture.Sender.InVoice = null;
+
+        await fixture.ProcessAsync(new SteamPresence(SteamId, 730, "55"));
+        await fixture.ProcessAsync(new SteamPresence(SteamId, 730, "55"));
+
+        Assert.Equal(
+            1,
+            fixture.Activity.Entries.Count(entry => entry.Action == "voice-check-failed")
+        );
+        Assert.Single(
+            fixture.Logger.Messages,
+            message => message.Contains("недоступна", StringComparison.Ordinal)
+        );
+    }
+
     private sealed class Fixture
     {
         public Fixture(int[] appIds, bool requireVoice = true)
@@ -210,9 +265,11 @@ public sealed class SteamPresenceProcessorTests
                 new SteamTargetStateFactory(Session),
                 Activity,
                 Time,
-                NullLogger<SteamPresenceProcessor>.Instance
+                Logger
             );
         }
+
+        public RecordingLogger<SteamPresenceProcessor> Logger { get; } = new();
 
         public FakeSteamSession Session { get; } = CreateSession();
 
@@ -340,11 +397,19 @@ public sealed class SteamPresenceProcessorTests
     {
         public SteamLobbyDetails? Details { get; set; } = new(3, 10, null, true);
 
+        /// <summary>Сколько раз сервис спрашивал Steam о лобби.</summary>
+        public int Calls { get; private set; }
+
         public Task<SteamLobbyDetails?> GetAsync(
             int appId,
             string lobbyId,
             CancellationToken cancellationToken = default
-        ) => Task.FromResult(Details);
+        )
+        {
+            Calls++;
+
+            return Task.FromResult(Details);
+        }
     }
 
     private sealed class FakeNotifier : ISteamStateNotifier
