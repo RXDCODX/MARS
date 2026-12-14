@@ -13,10 +13,20 @@ internal sealed class FakeSteamLoginSession : ISteamLoginSession
 
     public Exception? Failure { get; set; }
 
+    /// <summary>Начало QR-входа можно сломать так же, как это делает Steam.</summary>
+    public Exception? StartQrFailure { get; set; }
+
     public SteamCredentialsRequest? LastRequest { get; private set; }
 
-    public Task<SteamQrStartDto> StartQrAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(new SteamQrStartDto("https://example.invalid/qr"));
+    public Task<SteamQrStartDto> StartQrAsync(CancellationToken cancellationToken = default)
+    {
+        if (StartQrFailure is not null)
+        {
+            throw StartQrFailure;
+        }
+
+        return Task.FromResult(new SteamQrStartDto("https://example.invalid/qr"));
+    }
 
     public Task<SteamLoginStatusDto> PollQrAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result);

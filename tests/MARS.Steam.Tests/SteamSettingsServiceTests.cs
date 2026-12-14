@@ -1,0 +1,394 @@
+using MARS.Steam.Application.Models;
+using MARS.Steam.Application.Services;
+using MARS.Steam.Domain.Entities;
+using MARS.Steam.Tests.Fakes;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MARS.Steam.Tests;
+
+/// <summary>
+/// Настройка сервиса из UI: аккаунт, стримеры, цели и разрешение ссылок.
+/// </summary>
+public sealed class SteamSettingsServiceTests
+{
+    private readonly InMemoryAccountRepository _accounts = new();
+    private readonly InMemoryStreamerRepository _streamers = new();
+    private readonly InMemoryTargetRepository _targets = new();
+    private readonly StubProfileResolver _profiles = new();
+
+    [Fact]
+    public async Task AccountIsReturnedOrNull()
+    {
+        Assert.Null(await Service().GetAccountAsync(TestContext.Current.CancellationToken));
+
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            SteamId64 = "76561197960287930",
+            AccountName = "mars",
+            RefreshToken = "token",
+        };
+
+        var account = await Service().GetAccountAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(account);
+        Assert.Equal("mars", account.AccountName);
+        Assert.True(account.HasRefreshToken);
+    }
+
+    [Fact]
+    public async Task DeleteAccountRemovesSingleRow()
+    {
+        _accounts.Account = new SteamAccount { Id = 1, SteamId64 = "76561197960287930" };
+
+        var result = await Service().DeleteAccountAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, _accounts.DeleteCalls);
+    }
+
+    [Fact]
+    public async Task ResolveReturnsResolvedIdOrFails()
+    {
+        _profiles.Result = "76561197960287930";
+
+        var ok = await Service()
+            .ResolveAsync(
+                "https://steamcommunity.com/id/mars",
+                TestContext.Current.CancellationToken
+            );
+
+        Assert.True(ok.Success);
+        Assert.Equal("76561197960287930", ok.Result);
+
+        _profiles.Result = null;
+
+        var failed = await Service().ResolveAsync("unknown", TestContext.Current.CancellationToken);
+
+        Assert.False(failed.Success);
+        Assert.Contains("SteamID64", failed.ErrorMessage ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CreateStreamerRejectsEmptyLoginAndDuplicate()
+    {
+        var service = Service();
+
+        var empty = await service.CreateStreamerAsync(
+            new SteamStreamerRequest(" "),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(empty.Success);
+
+        await service.CreateStreamerAsync(
+            new SteamStreamerRequest("streamer"),
+            TestContext.Current.CancellationToken
+        );
+
+        var duplicate = await service.CreateStreamerAsync(
+            new SteamStreamerRequest("STREAMER"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(duplicate.Success);
+        Assert.Contains(
+            "уже добавлен",
+            duplicate.ErrorMessage ?? string.Empty,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task CreateAndListStreamerReturnsTargets()
+    {
+        var service = Service();
+
+        var created = await service.CreateStreamerAsync(
+            new SteamStreamerRequest("streamer", "twitch-id", "guild", "channel"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(created.Success);
+        Assert.NotNull(created.Result);
+
+        var list = await service.GetStreamersAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(list);
+        Assert.Equal("streamer", list[0].TwitchLogin);
+        Assert.Equal("channel", list[0].DiscordChannelId);
+    }
+
+    [Fact]
+    public async Task UpdateStreamerHandlesMissingAndExisting()
+    {
+        var service = Service();
+
+        var missing = await service.UpdateStreamerAsync(
+            99,
+            new SteamStreamerRequest("streamer"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(missing.Success);
+
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "old" },
+            TestContext.Current.CancellationToken
+        );
+
+        var updated = await service.UpdateStreamerAsync(
+            streamer.Id,
+            new SteamStreamerRequest("new", "id", "guild", "channel", IsEnabled: false),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(updated.Success);
+        Assert.Equal("new", updated.Result?.TwitchLogin);
+        Assert.False(updated.Result?.IsEnabled);
+
+        // Строка исчезла между чтением и записью — контроллер должен получить отказ, а не 500.
+        var racing = Service(new RacingStreamerRepository());
+        var lost = await racing.UpdateStreamerAsync(
+            streamer.Id + 10,
+            new SteamStreamerRequest("new"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(lost.Success);
+    }
+
+    [Fact]
+    public async Task DeleteStreamerReportsMissing()
+    {
+        var service = Service();
+
+        var missing = await service.DeleteStreamerAsync(5, TestContext.Current.CancellationToken);
+
+        Assert.False(missing.Success);
+
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(
+            (
+                await service.DeleteStreamerAsync(
+                    streamer.Id,
+                    TestContext.Current.CancellationToken
+                )
+            ).Success
+        );
+    }
+
+    [Fact]
+    public async Task CreateTargetValidatesStreamerAndSteamId()
+    {
+        var service = Service();
+
+        var noStreamer = await service.CreateTargetAsync(
+            1,
+            new SteamTargetRequest("76561197960287930"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(noStreamer.Success);
+
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            TestContext.Current.CancellationToken
+        );
+
+        var badId = await service.CreateTargetAsync(
+            streamer.Id,
+            new SteamTargetRequest("12345"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(badId.Success);
+        Assert.Contains("17 цифр", badId.ErrorMessage ?? string.Empty, StringComparison.Ordinal);
+
+        var created = await service.CreateTargetAsync(
+            streamer.Id,
+            new SteamTargetRequest(
+                "76561197960287930",
+                DiscordUserId: "user",
+                AppIds: [730],
+                MessageTemplate: "{game}",
+                SendNonJoinableLobbies: false
+            ),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(created.Success);
+        Assert.Equal([730], created.Result?.AppIds);
+        Assert.False(created.Result?.SendNonJoinableLobbies);
+    }
+
+    [Fact]
+    public async Task UpdateTargetHandlesMissingAndInvalidId()
+    {
+        var service = Service();
+
+        var missing = await service.UpdateTargetAsync(
+            42,
+            new SteamTargetRequest("76561197960287930"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(missing.Success);
+
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            TestContext.Current.CancellationToken
+        );
+        var target = await _targets.AddAsync(
+            new SteamTarget
+            {
+                StreamerId = streamer.Id,
+                SteamId64 = "76561197960287930",
+                AppIds = [730],
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        var invalid = await service.UpdateTargetAsync(
+            target.Id,
+            new SteamTargetRequest("bad"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(invalid.Success);
+
+        var updated = await service.UpdateTargetAsync(
+            target.Id,
+            new SteamTargetRequest(
+                "76561197960287931",
+                DiscordUserId: "user",
+                AppIds: [570],
+                MessageTemplate: "template",
+                SendNonJoinableLobbies: false
+            ),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(updated.Success);
+        Assert.Equal("76561197960287931", updated.Result?.SteamId64);
+        Assert.Equal([570], updated.Result?.AppIds);
+    }
+
+    [Fact]
+    public async Task UpdateTargetFailsWhenRowDisappeared()
+    {
+        var service = Service(targets: new RacingTargetRepository());
+
+        _streamers.Items.Add(new SteamStreamer { Id = 1, TwitchLogin = "streamer" });
+        _targets.Items.Add(
+            new SteamTarget
+            {
+                Id = 1,
+                StreamerId = 1,
+                SteamId64 = "76561197960287930",
+            }
+        );
+
+        var result = await service.UpdateTargetAsync(
+            1,
+            new SteamTargetRequest("76561197960287930"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result.Success);
+    }
+
+    [Fact]
+    public async Task DeleteTargetReportsMissing()
+    {
+        var service = Service();
+
+        Assert.False(
+            (await service.DeleteTargetAsync(7, TestContext.Current.CancellationToken)).Success
+        );
+
+        _targets.Items.Add(
+            new SteamTarget
+            {
+                Id = 7,
+                StreamerId = 1,
+                SteamId64 = "76561197960287930",
+            }
+        );
+
+        Assert.True(
+            (await service.DeleteTargetAsync(7, TestContext.Current.CancellationToken)).Success
+        );
+    }
+
+    private SteamSettingsService Service(
+        MARS.Steam.Application.Ports.ISteamStreamerRepository? streamers = null,
+        MARS.Steam.Application.Ports.ISteamTargetRepository? targets = null
+    ) =>
+        new(
+            _accounts,
+            streamers ?? _streamers,
+            targets ?? _targets,
+            _profiles,
+            new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)),
+            NullLogger<SteamSettingsService>.Instance
+        );
+
+    /// <summary>Репозиторий, у которого чтение находит строку, а запись — уже нет.</summary>
+    private sealed class RacingStreamerRepository
+        : MARS.Steam.Application.Ports.ISteamStreamerRepository
+    {
+        public Task<IReadOnlyList<SteamStreamer>> ListAsync(
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<IReadOnlyList<SteamStreamer>>([]);
+
+        public Task<SteamStreamer?> GetAsync(
+            long id,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<SteamStreamer?>(new SteamStreamer { Id = id });
+
+        public Task<SteamStreamer> AddAsync(
+            SteamStreamer streamer,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(streamer);
+
+        public Task<bool> UpdateAsync(
+            SteamStreamer streamer,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(false);
+
+        public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+    }
+
+    /// <summary>Цель, которая исчезает между чтением и записью.</summary>
+    private sealed class RacingTargetRepository
+        : MARS.Steam.Application.Ports.ISteamTargetRepository
+    {
+        public Task<IReadOnlyList<SteamTarget>> ListEnabledAsync(
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<IReadOnlyList<SteamTarget>>([]);
+
+        public Task<SteamTarget?> GetAsync(
+            long id,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<SteamTarget?>(new SteamTarget { Id = id, StreamerId = 1 });
+
+        public Task<SteamTarget> AddAsync(
+            SteamTarget target,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(target);
+
+        public Task<bool> UpdateAsync(
+            SteamTarget target,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(false);
+
+        public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+    }
+}

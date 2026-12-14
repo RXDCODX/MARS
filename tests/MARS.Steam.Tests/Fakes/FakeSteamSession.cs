@@ -4,8 +4,8 @@ using MARS.Steam.Application.Ports;
 namespace MARS.Steam.Tests.Fakes;
 
 /// <summary>
-/// Сессия Steam для тестов состояний: дружба и подключение — управляемые, сеть
-/// не нужна.
+/// Сессия Steam для тестов: дружба, подключение и исход входа управляются
+/// тестом, сеть не нужна.
 /// </summary>
 internal sealed class FakeSteamSession : ISteamSession
 {
@@ -17,6 +17,13 @@ internal sealed class FakeSteamSession : ISteamSession
 
     public string? AccountName { get; set; } = "mars";
 
+    public SteamLogonResult LogOnResult { get; set; } = SteamLogonResult.Ok();
+
+    public IReadOnlyList<SteamPresence> Presences { get; set; } = [];
+
+    /// <summary>Сколько раз воркер пытался войти.</summary>
+    public int LogOnCalls { get; private set; }
+
     public void AddFriend(string steamId64) => _friends.Add(steamId64);
 
     public bool IsFriend(string steamId64) => _friends.Contains(steamId64);
@@ -25,12 +32,17 @@ internal sealed class FakeSteamSession : ISteamSession
         string? accountName,
         string refreshToken,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult(SteamLogonResult.Ok());
+    )
+    {
+        LogOnCalls++;
+
+        return Task.FromResult(LogOnResult);
+    }
 
     public Task<IReadOnlyList<SteamPresence>> RequestPresenceAsync(
         IReadOnlyCollection<string> steamIds,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult<IReadOnlyList<SteamPresence>>([]);
+    ) => Task.FromResult(Presences);
 
     public Task<SteamLobbyDetails?> GetLobbyDetailsAsync(
         int appId,

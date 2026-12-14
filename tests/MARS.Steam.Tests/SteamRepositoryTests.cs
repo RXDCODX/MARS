@@ -169,6 +169,97 @@ public sealed class SteamRepositoryTests : IDisposable
         Assert.Equal("secret-token", read?.RefreshToken);
     }
 
+    [Fact]
+    public async Task StreamerCrudRoundTrip()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var repository = new SteamStreamerRepository(_factory, TimeProvider.System);
+
+        var added = await repository.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer", DiscordGuildId = "guild" },
+            cancellationToken
+        );
+
+        Assert.True(added.Id > 0);
+        Assert.Equal(added.CreatedAtUtc, added.UpdatedAtUtc);
+
+        var listed = await repository.ListAsync(cancellationToken);
+
+        Assert.Single(listed);
+        Assert.Equal("streamer", listed[0].TwitchLogin);
+
+        var loaded = await repository.GetAsync(added.Id, cancellationToken);
+
+        Assert.NotNull(loaded);
+        Assert.Equal("guild", loaded.DiscordGuildId);
+
+        loaded.TwitchLogin = "renamed";
+        loaded.DiscordChannelId = "channel";
+
+        Assert.True(await repository.UpdateAsync(loaded, cancellationToken));
+        Assert.Equal(
+            "renamed",
+            (await repository.GetAsync(added.Id, cancellationToken))?.TwitchLogin
+        );
+
+        Assert.False(
+            await repository.UpdateAsync(
+                new SteamStreamer { Id = added.Id + 100, TwitchLogin = "ghost" },
+                cancellationToken
+            )
+        );
+
+        Assert.True(await repository.DeleteAsync(added.Id, cancellationToken));
+        Assert.False(await repository.DeleteAsync(added.Id, cancellationToken));
+        Assert.Empty(await repository.ListAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task DeletingTargetRemovesOnlyThatRow()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var streamerId = await SeedStreamerAsync(cancellationToken);
+        var repository = new SteamTargetRepository(_factory, TimeProvider.System);
+
+        var target = await repository.AddAsync(
+            new SteamTarget
+            {
+                StreamerId = streamerId,
+                SteamId64 = "76561197960287930",
+                AppIds = [730],
+            },
+            cancellationToken
+        );
+
+        Assert.True(await repository.DeleteAsync(target.Id, cancellationToken));
+        Assert.False(await repository.DeleteAsync(target.Id, cancellationToken));
+        Assert.Empty(await repository.ListEnabledAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task DeletingAccountClearsSingleRow()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var repository = new SteamAccountRepository(
+            _factory,
+            new PrefixTokenProtector(),
+            TimeProvider.System,
+            NullLogger<SteamAccountRepository>.Instance
+        );
+
+        await repository.SaveAsync(
+            new SteamAccount { SteamId64 = "76561197960287930", RefreshToken = "token" },
+            cancellationToken
+        );
+
+        await repository.DeleteAsync(cancellationToken);
+
+        Assert.Null(await repository.GetAsync(cancellationToken));
+
+        // Повторное удаление пустой таблицы не падает.
+        await repository.DeleteAsync(cancellationToken);
+    }
+
     private async Task<long> SeedStreamerAsync(
         CancellationToken cancellationToken,
         bool enabled = true
