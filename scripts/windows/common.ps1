@@ -644,6 +644,7 @@ function Sync-MarsDatabasePasswords {
         "mars_mediastorage" = "MARS_MEDIASTORAGE_PASSWORD"
         "mars_shikimori"    = "MARS_SHIKIMORI_PASSWORD"
         "mars_settings"     = "MARS_SETTINGS_PASSWORD"
+        "mars_steam"        = "MARS_STEAM_PASSWORD"
         "mars_commands"     = "MARS_COMMANDS_PASSWORD"
         "mars_admin"        = "MARS_ADMIN_PASSWORD"
         "mars_alerts"       = "MARS_ALERTS_PASSWORD"

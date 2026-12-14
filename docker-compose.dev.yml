@@ -236,6 +236,18 @@ services:
       - "${MARS_PORT_SETTINGS}:8080"
       - "${MARS_PORT_SETTINGS_GRPC}:8081"
 
+  steam:
+    <<: *dev-defaults
+    build:
+      context: .
+      dockerfile: src/MARS.Steam/MARS.Steam.Host/Dockerfile
+      target: final
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_ROLL_FORWARD: latestMajor
+    ports:
+      - "${MARS_PORT_STEAM}:8080"
+
   youtube:
     <<: *dev-defaults
     build:

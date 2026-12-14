@@ -77,6 +77,9 @@ public sealed partial class PortAllocationTests
         ("GRAFANA", 23, 3000),
         ("LOKI", 24, 3100),
         ("ALLOY", 25, 12345),
+        // Номер 26 был зарезервирован между Alloy и gRPC-портами: его занимает
+        // MARS.Steam, поэтому опубликованные адреса остальных служб не сдвинулись.
+        ("STEAM", 26, 8080),
         ("TWITCH_CORE_GRPC", 27, 8081),
         ("WAIFU_GACHA_GRPC", 28, 8081),
         ("TELEGRAM_GRPC", 29, 8081),
