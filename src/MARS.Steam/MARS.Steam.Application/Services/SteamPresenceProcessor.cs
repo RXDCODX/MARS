@@ -22,6 +22,7 @@ public sealed class SteamPresenceProcessor(
     ISteamLobbyDetailsProvider lobbies,
     IOutboundRateLimiter rateLimiter,
     ISteamStateNotifier notifier,
+    ISteamTargetStateFactory states,
     IBusinessActivityLogger activity,
     TimeProvider timeProvider,
     ILogger<SteamPresenceProcessor> logger
@@ -364,9 +365,6 @@ public sealed class SteamPresenceProcessor(
         target.UpdatedAtUtc = now.UtcDateTime;
 
         await targets.UpdateAsync(target, cancellationToken);
-        await notifier.TargetStateChangedAsync(
-            SteamDtoMapper.ToStateDto(target),
-            cancellationToken
-        );
+        await notifier.TargetStateChangedAsync(states.Create(target), cancellationToken);
     }
 }

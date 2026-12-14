@@ -9,7 +9,8 @@ namespace MARS.Steam.Application.Services;
 /// </summary>
 public sealed class SteamStatusService(
     ISteamAccountRepository accounts,
-    ISteamTargetRepository targets
+    ISteamTargetRepository targets,
+    ISteamTargetStateFactory states
 ) : ISteamStatusService
 {
     public async Task<SteamSnapshotDto> GetSnapshotAsync(
@@ -17,9 +18,12 @@ public sealed class SteamStatusService(
     )
     {
         var account = await accounts.GetAsync(cancellationToken);
-        var states = await GetTargetStatesAsync(cancellationToken);
+        var targetStates = await GetTargetStatesAsync(cancellationToken);
 
-        return new SteamSnapshotDto(account is null ? null : SteamDtoMapper.ToDto(account), states);
+        return new SteamSnapshotDto(
+            account is null ? null : SteamDtoMapper.ToDto(account),
+            targetStates
+        );
     }
 
     public async Task<IReadOnlyList<SteamTargetStateDto>> GetTargetStatesAsync(
@@ -28,6 +32,6 @@ public sealed class SteamStatusService(
     {
         var enabled = await targets.ListEnabledAsync(cancellationToken);
 
-        return enabled.Select(SteamDtoMapper.ToStateDto).OrderBy(state => state.TargetId).ToList();
+        return enabled.Select(states.Create).OrderBy(state => state.TargetId).ToList();
     }
 }

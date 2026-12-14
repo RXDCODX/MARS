@@ -1,0 +1,44 @@
+using MARS.Steam.Application.Models;
+using MARS.Steam.Application.Ports;
+
+namespace MARS.Steam.Tests.Fakes;
+
+/// <summary>
+/// Сессия Steam для тестов состояний: дружба и подключение — управляемые, сеть
+/// не нужна.
+/// </summary>
+internal sealed class FakeSteamSession : ISteamSession
+{
+    private readonly HashSet<string> _friends = new(StringComparer.Ordinal);
+
+    public bool IsConnected { get; set; } = true;
+
+    public string? SteamId64 { get; set; } = "76561197960287930";
+
+    public void AddFriend(string steamId64) => _friends.Add(steamId64);
+
+    public bool IsFriend(string steamId64) => _friends.Contains(steamId64);
+
+    public Task<SteamLogonResult> LogOnAsync(
+        string refreshToken,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(SteamLogonResult.Ok());
+
+    public Task<IReadOnlyList<SteamPresence>> RequestPresenceAsync(
+        IReadOnlyCollection<string> steamIds,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult<IReadOnlyList<SteamPresence>>([]);
+
+    public Task<SteamLobbyDetails?> GetLobbyDetailsAsync(
+        int appId,
+        string lobbyId,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult<SteamLobbyDetails?>(null);
+
+    public Task DisconnectAsync()
+    {
+        IsConnected = false;
+
+        return Task.CompletedTask;
+    }
+}
