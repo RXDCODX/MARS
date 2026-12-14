@@ -22,6 +22,7 @@ import { useSteamHub } from "./store/useSteamHub";
 import { useSteamStore } from "./store/useSteamStore";
 import {
   collectTargets,
+  describeTargetRoute,
   describeTargetStatus,
   type TargetRow,
 } from "./steamUi";
@@ -230,16 +231,17 @@ const SteamPage: React.FC = () => {
         title: "Маршрут",
         key: "discordUserId",
         width: 130,
-        render: (_, row) =>
-          row.target.discordUserId ? (
-            <Tooltip title={`Discord user ID ${row.target.discordUserId}`}>
-              <Tag color="blue">Discord</Tag>
+        render: (_, row) => {
+          const route = describeTargetRoute(row.target, row.streamer);
+
+          return (
+            <Tooltip title={route.tooltip}>
+              <Tag color={route.label === "Discord" ? "blue" : undefined}>
+                {route.label}
+              </Tag>
             </Tooltip>
-          ) : (
-            <Tooltip title="Discord user ID не задан — сообщение уйдёт в Twitch">
-              <Tag>Twitch</Tag>
-            </Tooltip>
-          ),
+          );
+        },
       },
       {
         title: "Состояние",
@@ -249,8 +251,13 @@ const SteamPage: React.FC = () => {
           const status = describeTargetStatus(
             targetStates[row.target.id]?.status
           );
+          const tag = <Tag color={status.color}>{status.text}</Tag>;
 
-          return <Tag color={status.color}>{status.text}</Tag>;
+          return status.tooltip ? (
+            <Tooltip title={status.tooltip}>{tag}</Tooltip>
+          ) : (
+            tag
+          );
         },
       },
       {
