@@ -15,7 +15,13 @@ public sealed class LinkRuleRepository(IDbContextFactory<SettingsDbContext> cont
 
         return await context
             .LinkRules.AsNoTracking()
-            .Include(rule => rule.Chats)
+            // Порядок чатов задаётся здесь: без него Postgres отдаёт строки в
+            // произвольном порядке, и панель показывает их «прыгающими».
+            .Include(rule =>
+                rule.Chats.OrderBy(chat => chat.Title)
+                    .ThenBy(chat => chat.ExternalId)
+                    .ThenBy(chat => chat.Id)
+            )
             .OrderBy(rule => rule.Order)
             .ThenBy(rule => rule.Id)
             .ToListAsync(cancellationToken);
