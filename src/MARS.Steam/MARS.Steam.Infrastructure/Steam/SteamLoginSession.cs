@@ -2,7 +2,6 @@ using System.Globalization;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Domain.Entities;
-using MARS.Steam.Infrastructure.Steam;
 using Microsoft.Extensions.Logging;
 using SteamKit2;
 using SteamKit2.Authentication;
@@ -24,22 +23,35 @@ namespace MARS.Steam.Infrastructure.Steam;
 /// дольше десяти секунд и возвращает <c>guard-required</c>, а следующий запрос
 /// с кодом продолжает ту же попытку, а не начинает новую.
 /// </para>
+/// <para>
+/// Обращения к SteamKit2 спрятаны за делегатами (<c>beginQr</c>,
+/// <c>beginCredentials</c>): сеть в тестах не нужна, а поведение класса
+/// проверяется подстановкой управляемых сессий.
+/// </para>
 /// </remarks>
 public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
 {
     private static readonly TimeSpan AwaitOutcome = TimeSpan.FromSeconds(10);
 
-    private readonly SteamClient _client;
     private readonly ISteamAccountRepository _accounts;
     private readonly SteamConnectionState _connectionState;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SteamLoginSession> _logger;
+    private readonly TimeSpan _awaitOutcome;
+    private readonly Func<CancellationToken, Task<SteamQrLogin>> _beginQr;
+    private readonly Func<
+        string,
+        string,
+        SteamGuardAuthenticator,
+        CancellationToken,
+        Task<SteamCredentialsLogin>
+    > _beginCredentials;
 
-    private QrAuthSession? _qrSession;
-    private DeferredAuthenticator? _authenticator;
-    private Task<AuthPollResult>? _credentialsPoll;
+    private SteamQrLogin? _qrSession;
+    private SteamGuardAuthenticator? _authenticator;
+    private Task<SteamAuthTokens>? _credentialsPoll;
     private CancellationTokenSource? _credentialsCancellation;
-    private SteamID? _credentialsSteamId;
+    private string? _credentialsSteamId;
 
     public SteamLoginSession(
         ISteamAccountRepository accounts,
@@ -47,27 +59,108 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         TimeProvider timeProvider,
         ILogger<SteamLoginSession> logger
     )
+        : this(accounts, connectionState, timeProvider, logger, null, null, null) { }
+
+    internal SteamLoginSession(
+        ISteamAccountRepository accounts,
+        SteamConnectionState connectionState,
+        TimeProvider timeProvider,
+        ILogger<SteamLoginSession> logger,
+        Func<CancellationToken, Task<SteamQrLogin>>? beginQr,
+        Func<
+            string,
+            string,
+            SteamGuardAuthenticator,
+            CancellationToken,
+            Task<SteamCredentialsLogin>
+        >? beginCredentials,
+        TimeSpan? awaitOutcome
+    )
     {
         _accounts = accounts;
         _connectionState = connectionState;
         _timeProvider = timeProvider;
         _logger = logger;
-        _client = new SteamClient(
+        _awaitOutcome = awaitOutcome ?? AwaitOutcome;
+
+        var client = new SteamClient(
             SteamConfiguration.Create(configurator =>
                 configurator.WithProtocolTypes(ProtocolTypes.Tcp)
             )
         );
+
+        _beginQr =
+            beginQr
+            ?? (
+                async cancellationToken =>
+                {
+                    var qr =
+                        await client.Authentication.BeginAuthSessionViaQRAsync(
+                            new AuthSessionDetails
+                            {
+                                DeviceFriendlyName = "MARS.Steam",
+                                IsPersistentSession = true,
+                                PlatformType =
+                                    EAuthTokenPlatformType.k_EAuthTokenPlatformType_SteamClient,
+                            }
+                        ) as QrAuthSession
+                        ?? throw new InvalidOperationException("Steam не вернул QR-сессию.");
+
+                    return new SteamQrLogin(
+                        qr.ChallengeURL,
+                        async () =>
+                        {
+                            var poll = await qr.PollAuthSessionStatusAsync();
+
+                            return string.IsNullOrEmpty(poll?.RefreshToken)
+                                ? null
+                                : new SteamAuthTokens(poll.AccountName, poll.RefreshToken);
+                        }
+                    );
+                }
+            );
+
+        _beginCredentials =
+            beginCredentials
+            ?? (
+                async (login, password, authenticator, _) =>
+                {
+                    var details = new AuthSessionDetails
+                    {
+                        DeviceFriendlyName = "MARS.Steam",
+                        IsPersistentSession = true,
+                        PlatformType = EAuthTokenPlatformType.k_EAuthTokenPlatformType_SteamClient,
+                        Username = login,
+                        Password = password,
+                        Authenticator = authenticator,
+                    };
+
+                    var session = await client.Authentication.BeginAuthSessionViaCredentialsAsync(
+                        details
+                    );
+
+                    return new SteamCredentialsLogin(
+                        (session as CredentialsAuthSession)
+                            ?.SteamID?.ConvertToUInt64()
+                            .ToString(CultureInfo.InvariantCulture),
+                        async cancellationToken =>
+                        {
+                            var result = await session.PollingWaitForResultAsync(cancellationToken);
+
+                            return new SteamAuthTokens(result.AccountName, result.RefreshToken);
+                        }
+                    );
+                }
+            );
     }
 
     public async Task<SteamQrStartDto> StartQrAsync(CancellationToken cancellationToken = default)
     {
         ResetCredentials();
 
-        _qrSession =
-            await _client.Authentication.BeginAuthSessionViaQRAsync(Details()) as QrAuthSession
-            ?? throw new InvalidOperationException("Steam не вернул QR-сессию.");
+        _qrSession = await _beginQr(cancellationToken);
 
-        return new SteamQrStartDto(_qrSession.ChallengeURL);
+        return new SteamQrStartDto(_qrSession.ChallengeUrl);
     }
 
     public async Task<SteamLoginStatusDto> PollQrAsync(
@@ -83,9 +176,9 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
 
         try
         {
-            var result = await session.PollAuthSessionStatusAsync();
+            var result = await session.PollAsync();
 
-            if (string.IsNullOrEmpty(result?.RefreshToken))
+            if (result is null)
             {
                 return SteamLoginStatusDto.Pending;
             }
@@ -118,22 +211,22 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         }
 
         _qrSession = null;
-        _authenticator = new DeferredAuthenticator();
+        _authenticator = new SteamGuardAuthenticator();
 
-        var details = Details();
-        details.Username = request.Login;
-        details.Password = request.Password;
-        details.Authenticator = _authenticator;
+        var session = await _beginCredentials(
+            request.Login,
+            request.Password,
+            _authenticator,
+            cancellationToken
+        );
 
-        var session = await _client.Authentication.BeginAuthSessionViaCredentialsAsync(details);
-
-        _credentialsSteamId = (session as CredentialsAuthSession)?.SteamID;
+        _credentialsSteamId = session.SteamId64;
         _credentialsCancellation = new CancellationTokenSource();
 
         // Фоновая задача, а не await: запрос с кодом Steam Guard придёт
         // отдельным HTTP-вызовом, и ожидание не должно держать первый.
         _credentialsPoll = Task.Run(
-            () => session.PollingWaitForResultAsync(_credentialsCancellation.Token),
+            () => session.WaitForResultAsync(_credentialsCancellation.Token),
             CancellationToken.None
         );
 
@@ -157,7 +250,7 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
             return SteamLoginStatusDto.Failed("Вход по логину и паролю не начат.");
         }
 
-        var completed = await Task.WhenAny(poll, Task.Delay(AwaitOutcome, cancellationToken));
+        var completed = await Task.WhenAny(poll, Task.Delay(_awaitOutcome, cancellationToken));
 
         if (completed != poll)
         {
@@ -195,8 +288,8 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
     }
 
     private async Task<SteamLoginStatusDto> StoreAsync(
-        AuthPollResult result,
-        SteamID? steamId,
+        SteamAuthTokens result,
+        string? steamId,
         CancellationToken cancellationToken
     )
     {
@@ -207,7 +300,7 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
 
         if (steamId is not null)
         {
-            account.SteamId64 = steamId.ConvertToUInt64().ToString(CultureInfo.InvariantCulture);
+            account.SteamId64 = steamId;
         }
 
         account.AccountName = result.AccountName ?? account.AccountName;
@@ -221,14 +314,6 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         return SteamLoginStatusDto.Succeeded(account.SteamId64, account.AccountName);
     }
 
-    private static AuthSessionDetails Details() =>
-        new()
-        {
-            DeviceFriendlyName = "MARS.Steam",
-            IsPersistentSession = true,
-            PlatformType = EAuthTokenPlatformType.k_EAuthTokenPlatformType_SteamClient,
-        };
-
     private void ResetCredentials()
     {
         _credentialsCancellation?.Cancel();
@@ -240,56 +325,4 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
     }
 
     private void ResetQr() => _qrSession = null;
-
-    /// <summary>
-    /// Ждёт код Steam Guard от HTTP-вызова.
-    /// </summary>
-    /// <remarks>
-    /// SteamKit2 запрашивает код через <see cref="IAuthenticator"/>; положить
-    /// его в запрос заранее нельзя, потому что тип кода (почта или устройство)
-    /// известен только Steam.
-    /// </remarks>
-    private sealed class DeferredAuthenticator : IAuthenticator
-    {
-        private TaskCompletionSource<string> _code = NewSource();
-
-        public string? CodeKind { get; private set; }
-
-        public string? EmailDomain { get; private set; }
-
-        public bool NeedsCode => CodeKind is not null && !_code.Task.IsCompleted;
-
-        public Task<string> GetDeviceCodeAsync(bool previousCodeWasIncorrect) =>
-            Request("device", null);
-
-        public Task<string> GetEmailCodeAsync(string email, bool previousCodeWasIncorrect) =>
-            Request("email", email);
-
-        public Task<bool> AcceptDeviceConfirmationAsync() => Task.FromResult(false);
-
-        public void Submit(string code)
-        {
-            if (!_code.Task.IsCompleted)
-            {
-                _code.TrySetResult(code);
-            }
-        }
-
-        private Task<string> Request(string kind, string? email)
-        {
-            // Повторный запрос после неверного кода — новый источник ожидания.
-            if (_code.Task.IsCompleted)
-            {
-                _code = NewSource();
-            }
-
-            CodeKind = kind;
-            EmailDomain = email;
-
-            return _code.Task;
-        }
-
-        private static TaskCompletionSource<string> NewSource() =>
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
 }

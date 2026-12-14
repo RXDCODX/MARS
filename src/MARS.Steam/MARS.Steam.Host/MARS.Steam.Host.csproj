@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <!-- Тест запускает Main и останавливает собранный хост через точку перехвата. -->
+    <InternalsVisibleTo Include="MARS.Steam.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../MARS.Steam.Api/MARS.Steam.Api.csproj" />
     <ProjectReference Include="../MARS.Steam.Application/MARS.Steam.Application.csproj" />
     <ProjectReference Include="../MARS.Steam.Domain/MARS.Steam.Domain.csproj" />

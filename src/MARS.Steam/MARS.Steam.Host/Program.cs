@@ -15,7 +15,13 @@ namespace MARS.Steam.Host;
 
 public class Program
 {
-    private static async Task Main(string[] args)
+    /// <summary>
+    /// Точка перехвата собранного приложения: тест забирает хост, чтобы
+    /// остановить его без ожидания сигнала завершения.
+    /// </summary>
+    internal static Action<WebApplication>? ApplicationBuilt;
+
+    internal static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
 
@@ -52,6 +58,7 @@ public class Program
         app.MapControllers();
         app.MapHub<SteamHub>("/hubs/steam");
         app.MapGet("/", () => "MARS.Steam is running");
+        ApplicationBuilt?.Invoke(app);
 
         // Миграции применяются ДО старта хоста: фоновый цикл иначе успевает
         // обратиться к ещё не созданным таблицам.

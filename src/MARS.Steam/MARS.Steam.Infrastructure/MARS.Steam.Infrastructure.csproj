@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Тесты подставляют клиент Steam и вызывают внутренние шаги (события
+         presence, перечитывание друзей, проход воркера) без сети. -->
+    <InternalsVisibleTo Include="MARS.Steam.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
