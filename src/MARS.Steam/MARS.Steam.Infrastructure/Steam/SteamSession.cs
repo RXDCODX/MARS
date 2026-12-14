@@ -23,7 +23,7 @@ namespace MARS.Steam.Infrastructure.Steam;
 /// ошибка: сообщение уходит с пустыми полями.
 /// </para>
 /// </remarks>
-public sealed class SteamSession : ISteamSession
+public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
 {
     private static readonly TimeSpan LogonTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan LobbyTimeout = TimeSpan.FromSeconds(3);
@@ -33,14 +33,17 @@ public sealed class SteamSession : ISteamSession
     );
 
     private readonly ConcurrentDictionary<ulong, SteamPresence> _presence = new();
-    private readonly ConcurrentDictionary<ulong, byte> _friends = new();
-    private readonly ConcurrentDictionary<
-        ulong,
-        TaskCompletionSource<CMsgClientMMSLobbyData>
-    > _lobbyWaiters = new();
     private readonly ILogger<SteamSession> _logger;
 
-    private SteamClient? _client;
+    /// <summary>Ожидающие ответа на запрос данных лобби: ключ — lobby_id.</summary>
+    internal readonly ConcurrentDictionary<
+        ulong,
+        TaskCompletionSource<CMsgClientMMSLobbyData>
+    > LobbyWaiters = new();
+
+    /// <summary>Текущее соединение; внутреннее — чтобы тесты подставляли клиент без сети.</summary>
+    internal SteamClient? Client;
+
     private CancellationTokenSource? _pumpCancellation;
     private Task? _pump;
     private IDisposable? _friendsListSubscription;
@@ -51,14 +54,23 @@ public sealed class SteamSession : ISteamSession
         _logger = logger;
     }
 
-    public bool IsConnected => _client?.IsConnected == true;
+    public bool IsConnected => Client?.IsConnected == true;
 
     public string? SteamId64 { get; private set; }
 
     public string? AccountName { get; private set; }
 
+    /// <summary>Список друзей, наполняемый по событиям SteamKit2.</summary>
+    public SteamFriendRegistry Friends { get; } = new();
+
     public bool IsFriend(string steamId64) =>
-        ulong.TryParse(steamId64, out var steamId) && _friends.ContainsKey(steamId);
+        ulong.TryParse(steamId64, out var steamId) && Friends.IsFriend(steamId);
+
+    Task<SteamLobbyDetails?> ISteamLobbyDetailsProvider.GetAsync(
+        int appId,
+        string lobbyId,
+        CancellationToken cancellationToken
+    ) => GetLobbyDetailsAsync(appId, lobbyId, cancellationToken);
 
     public async Task<SteamLogonResult> LogOnAsync(
         string? accountName,
@@ -97,7 +109,7 @@ public sealed class SteamSession : ISteamSession
             _ => loggedOn.TrySetException(new InvalidOperationException("Steam закрыл соединение."))
         );
 
-        _client = client;
+        Client = client;
         _pumpCancellation = new CancellationTokenSource();
         _pump = Task.Run(
             () => PumpAsync(callbacks, _pumpCancellation.Token),
@@ -125,7 +137,7 @@ public sealed class SteamSession : ISteamSession
             user?.LogOn(details);
 
             var callback = await loggedOn.Task.WaitAsync(LogonTimeout, cancellationToken);
-            var result = MapResult(callback);
+            var result = MapLogonResult(callback.Result, callback.ExtendedResult);
 
             if (!result.Success)
             {
@@ -172,7 +184,7 @@ public sealed class SteamSession : ISteamSession
         CancellationToken cancellationToken = default
     )
     {
-        var friends = _client?.GetHandler<SteamFriends>();
+        var friends = Client?.GetHandler<SteamFriends>();
 
         if (friends is not null)
         {
@@ -216,7 +228,7 @@ public sealed class SteamSession : ISteamSession
         CancellationToken cancellationToken = default
     )
     {
-        var client = _client;
+        var client = Client;
 
         if (client is null || !ulong.TryParse(lobbyId, out var lobby))
         {
@@ -227,7 +239,7 @@ public sealed class SteamSession : ISteamSession
             TaskCreationOptions.RunContinuationsAsynchronously
         );
 
-        _lobbyWaiters[lobby] = waiter;
+        LobbyWaiters[lobby] = waiter;
 
         try
         {
@@ -271,7 +283,7 @@ public sealed class SteamSession : ISteamSession
         }
         finally
         {
-            _lobbyWaiters.TryRemove(lobby, out _);
+            LobbyWaiters.TryRemove(lobby, out _);
         }
     }
 
@@ -283,7 +295,7 @@ public sealed class SteamSession : ISteamSession
 
         try
         {
-            _client?.Disconnect();
+            Client?.Disconnect();
         }
         catch (Exception ex)
         {
@@ -303,21 +315,21 @@ public sealed class SteamSession : ISteamSession
         }
 
         _pump = null;
-        _client = null;
+        Client = null;
         _presence.Clear();
-        _friends.Clear();
+        Friends.Clear();
 
         _friendsListSubscription?.Dispose();
         _friendsListSubscription = null;
         _friendAddedSubscription?.Dispose();
         _friendAddedSubscription = null;
 
-        foreach (var waiter in _lobbyWaiters.Values)
+        foreach (var waiter in LobbyWaiters.Values)
         {
             waiter.TrySetCanceled();
         }
 
-        _lobbyWaiters.Clear();
+        LobbyWaiters.Clear();
     }
 
     /// <summary>
@@ -328,16 +340,16 @@ public sealed class SteamSession : ISteamSession
     /// только при входе: дружба меняется на лету, и закешированный список
     /// оставил бы цель навсегда «не в друзьях» (или наоборот).
     /// </remarks>
-    private void RefreshFriends()
+    internal void RefreshFriends()
     {
-        var friends = _client?.GetHandler<SteamFriends>();
+        var friends = Client?.GetHandler<SteamFriends>();
 
         if (friends is null)
         {
             return;
         }
 
-        _friends.Clear();
+        var friendIds = new List<ulong>();
 
         for (var index = 0; index < friends.GetFriendCount(); index++)
         {
@@ -345,24 +357,26 @@ public sealed class SteamSession : ISteamSession
 
             if (friends.GetFriendRelationship(friendId) == EFriendRelationship.Friend)
             {
-                _friends[friendId.ConvertToUInt64()] = 0;
+                friendIds.Add(friendId.ConvertToUInt64());
             }
         }
+
+        Friends.Replace(friendIds);
     }
 
-    private static SteamLogonResult MapResult(SteamUser.LoggedOnCallback callback)
+    internal static SteamLogonResult MapLogonResult(EResult result, EResult extendedResult)
     {
-        if (callback.Result == EResult.OK)
+        if (result == EResult.OK)
         {
             return SteamLogonResult.Ok();
         }
 
-        var message = $"{callback.Result} ({callback.ExtendedResult})";
+        var message = $"{result} ({extendedResult})";
 
         // Отказ именно в токене: повторять вход бессмысленно до новой выдачи
         // токена, иначе сервис крутит логин в цикле и ловит ограничение Steam.
         var revoked =
-            callback.Result
+            result
             is EResult.InvalidPassword
                 or EResult.Revoked
                 or EResult.Expired
@@ -376,7 +390,7 @@ public sealed class SteamSession : ISteamSession
             : SteamLogonResult.Failed(message);
     }
 
-    private async Task PumpAsync(CallbackManager callbacks, CancellationToken cancellationToken)
+    internal async Task PumpAsync(CallbackManager callbacks, CancellationToken cancellationToken)
     {
         try
         {
@@ -397,7 +411,7 @@ public sealed class SteamSession : ISteamSession
         }
     }
 
-    private void OnPersonaState(CMsgClientPersonaState state)
+    internal void OnPersonaState(CMsgClientPersonaState state)
     {
         foreach (var friend in state.friends)
         {
@@ -414,9 +428,9 @@ public sealed class SteamSession : ISteamSession
         }
     }
 
-    private void OnLobbyData(CMsgClientMMSLobbyData message)
+    internal void OnLobbyData(CMsgClientMMSLobbyData message)
     {
-        if (_lobbyWaiters.TryGetValue(message.steam_id_lobby, out var waiter))
+        if (LobbyWaiters.TryGetValue(message.steam_id_lobby, out var waiter))
         {
             waiter.TrySetResult(message);
         }

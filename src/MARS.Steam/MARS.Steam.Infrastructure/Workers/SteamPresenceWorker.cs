@@ -66,7 +66,7 @@ public sealed class SteamPresenceWorker(
 
     /// <summary>Один проход: вход и опрос до обрыва либо остановки сервиса.</summary>
     /// <returns><c>false</c>, если попытка входа не удалась и нужна пауза.</returns>
-    private async Task<bool> RunOnceAsync(CancellationToken stoppingToken)
+    internal async Task<bool> RunOnceAsync(CancellationToken stoppingToken)
     {
         var account = await accounts.GetAsync(stoppingToken);
 
