@@ -4,13 +4,10 @@ using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
 using MARS.Steam.Infrastructure.Postgres.Data;
 using MARS.Steam.Infrastructure.Postgres.Repositories;
-using MARS.TestKit.Postgres;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MARS.Steam.Tests;
-
-internal sealed class SteamTestDbContextFactory : PostgresTestDbContextFactory<SteamDbContext>;
 
 /// <summary>
 /// Проверка на живой PostgreSQL из Testcontainers: настоящие миграции сервиса,

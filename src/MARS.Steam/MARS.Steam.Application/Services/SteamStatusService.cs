@@ -3,16 +3,6 @@ using MARS.Steam.Application.Ports;
 
 namespace MARS.Steam.Application.Services;
 
-/// <summary>Снимок состояния для хаба и <c>GET state</c>.</summary>
-public interface ISteamStatusService
-{
-    Task<SteamSnapshotDto> GetSnapshotAsync(CancellationToken cancellationToken = default);
-
-    Task<IReadOnlyList<SteamTargetStateDto>> GetTargetStatesAsync(
-        CancellationToken cancellationToken = default
-    );
-}
-
 /// <summary>
 /// Снимок собирается из базы: сервис не держит presence в памяти между тиками,
 /// поэтому снимок одинаков для только что подключённого браузера и для REST.
