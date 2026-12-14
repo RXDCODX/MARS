@@ -1,4 +1,3 @@
-using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Kernel;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
@@ -17,7 +16,7 @@ namespace MARS.Steam.Api.Controllers;
 /// fail-closed: ни один эндпоинт не откроется.
 /// </remarks>
 [ApiController]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = SteamApiPolicies.ServiceApiKey)]
 [Route("api/[controller]")]
 public class SteamController(
     SteamSettingsService settings,

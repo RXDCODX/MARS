@@ -121,6 +121,13 @@ public sealed class SteamPresenceWorker(
 
         do
         {
+            if (!session.IsConnected)
+            {
+                // Обрыв соединения не виден в presence: без этой проверки цикл
+                // опрашивал бы кэш и молчал, пока сервис не остановят.
+                throw new InvalidOperationException("Соединение со Steam потеряно.");
+            }
+
             var enabled = await targets.ListEnabledAsync(stoppingToken);
 
             if (enabled.Count > 0)

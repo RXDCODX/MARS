@@ -223,6 +223,7 @@ public sealed class SteamPresenceProcessor(
             return;
         }
 
+        var lobbyId = target.LastLobbyId;
         var now = timeProvider.GetUtcNow();
         var route = SteamRoutePolicy.ParseDestination(target.LastDestination);
 
@@ -246,7 +247,7 @@ public sealed class SteamPresenceProcessor(
         var context = new SteamMessageContext(
             game,
             appId == 0 ? string.Empty : appId.ToString(CultureInfo.InvariantCulture),
-            target.LastLobbyId,
+            lobbyId,
             string.Empty,
             string.Empty,
             string.Empty,
@@ -267,7 +268,7 @@ public sealed class SteamPresenceProcessor(
             {
                 Category = "steam-presence",
                 Action = "lobby-closed",
-                Summary = $"Лобби {target.LastLobbyId} игры {appId} закрыто",
+                Summary = $"Лобби {lobbyId} игры {appId} закрыто",
                 Outcome = BusinessActivityOutcome.Succeeded,
                 SubjectType = "steam-target",
                 SubjectId = target.Id.ToString(CultureInfo.InvariantCulture),
