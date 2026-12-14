@@ -1,0 +1,229 @@
+using MARS.Shared.Kernel;
+using MARS.Steam.Application.Models;
+using MARS.Steam.Application.Ports;
+using MARS.Steam.Domain.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace MARS.Steam.Application.Services;
+
+/// <summary>
+/// Настройка сервиса из UI: аккаунт, стримеры, цели и разрешение ссылок.
+/// </summary>
+/// <remarks>
+/// Контроллер остаётся тонким, а правила (существование стримера, формат
+/// SteamID64, уникальность логина) собраны здесь и проверяются без HTTP.
+/// </remarks>
+public sealed class SteamSettingsService(
+    ISteamAccountRepository accounts,
+    ISteamStreamerRepository streamers,
+    ISteamTargetRepository targets,
+    ISteamProfileResolver profiles,
+    TimeProvider timeProvider,
+    ILogger<SteamSettingsService> logger
+)
+{
+    public async Task<SteamAccountDto?> GetAccountAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var account = await accounts.GetAsync(cancellationToken);
+
+        return account is null ? null : SteamDtoMapper.ToDto(account);
+    }
+
+    public async Task<OperationResult> DeleteAccountAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await accounts.DeleteAsync(cancellationToken);
+
+        return OperationResult.Ok();
+    }
+
+    /// <summary>SteamID64 или ссылка на профиль — без Steam Web API key.</summary>
+    public async Task<OperationResult<string>> ResolveAsync(
+        string input,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var steamId = await profiles.ResolveAsync(input, cancellationToken);
+
+        return steamId is null
+            ? OperationResult<string>.Fail(
+                "Не удалось определить SteamID64 по введённому значению."
+            )
+            : OperationResult<string>.Ok(steamId);
+    }
+
+    public async Task<IReadOnlyList<SteamStreamerDto>> GetStreamersAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var list = await streamers.ListAsync(cancellationToken);
+
+        return list.Select(SteamDtoMapper.ToDto).ToList();
+    }
+
+    public async Task<OperationResult<SteamStreamerDto>> CreateStreamerAsync(
+        SteamStreamerRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(request.TwitchLogin))
+        {
+            return OperationResult<SteamStreamerDto>.Fail("Логин Twitch обязателен.");
+        }
+
+        var existing = await streamers.ListAsync(cancellationToken);
+
+        if (
+            existing.Any(item =>
+                string.Equals(
+                    item.TwitchLogin,
+                    request.TwitchLogin,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+        )
+        {
+            return OperationResult<SteamStreamerDto>.Fail(
+                $"Стример {request.TwitchLogin} уже добавлен."
+            );
+        }
+
+        var streamer = new SteamStreamer
+        {
+            TwitchLogin = request.TwitchLogin.Trim(),
+            TwitchId = request.TwitchId,
+            DiscordGuildId = request.DiscordGuildId,
+            DiscordChannelId = request.DiscordChannelId,
+            IsEnabled = request.IsEnabled,
+        };
+
+        var saved = await streamers.AddAsync(streamer, cancellationToken);
+
+        return OperationResult<SteamStreamerDto>.Ok(SteamDtoMapper.ToDto(saved));
+    }
+
+    public async Task<OperationResult<SteamStreamerDto>> UpdateStreamerAsync(
+        long id,
+        SteamStreamerRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var streamer = await streamers.GetAsync(id, cancellationToken);
+
+        if (streamer is null)
+        {
+            return OperationResult<SteamStreamerDto>.Fail("Стример не найден.");
+        }
+
+        streamer.TwitchLogin = request.TwitchLogin.Trim();
+        streamer.TwitchId = request.TwitchId;
+        streamer.DiscordGuildId = request.DiscordGuildId;
+        streamer.DiscordChannelId = request.DiscordChannelId;
+        streamer.IsEnabled = request.IsEnabled;
+
+        if (!await streamers.UpdateAsync(streamer, cancellationToken))
+        {
+            return OperationResult<SteamStreamerDto>.Fail("Стример не найден.");
+        }
+
+        return OperationResult<SteamStreamerDto>.Ok(SteamDtoMapper.ToDto(streamer));
+    }
+
+    public async Task<OperationResult> DeleteStreamerAsync(
+        long id,
+        CancellationToken cancellationToken = default
+    ) =>
+        await streamers.DeleteAsync(id, cancellationToken)
+            ? OperationResult.Ok()
+            : OperationResult.Fail("Стример не найден.");
+
+    public async Task<OperationResult<SteamTargetDto>> CreateTargetAsync(
+        long streamerId,
+        SteamTargetRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (await streamers.GetAsync(streamerId, cancellationToken) is null)
+        {
+            return OperationResult<SteamTargetDto>.Fail("Стример не найден.");
+        }
+
+        if (!IsSteamId64(request.SteamId64))
+        {
+            return OperationResult<SteamTargetDto>.Fail(
+                "SteamID64 цели должен состоять из 17 цифр: разрешите ссылку через resolve."
+            );
+        }
+
+        var target = new SteamTarget
+        {
+            StreamerId = streamerId,
+            SteamId64 = request.SteamId64,
+            DiscordUserId = request.DiscordUserId,
+            AppIds = request.AppIds ?? [],
+            IsEnabled = request.IsEnabled,
+            MessageTemplate = request.MessageTemplate,
+            SendNonJoinableLobbies = request.SendNonJoinableLobbies,
+        };
+
+        var saved = await targets.AddAsync(target, cancellationToken);
+
+        logger.LogInformation(
+            "Цель Steam {SteamId64} добавлена стримеру {StreamerId}",
+            saved.SteamId64,
+            streamerId
+        );
+
+        return OperationResult<SteamTargetDto>.Ok(SteamDtoMapper.ToDto(saved));
+    }
+
+    public async Task<OperationResult<SteamTargetDto>> UpdateTargetAsync(
+        long id,
+        SteamTargetRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var target = await targets.GetAsync(id, cancellationToken);
+
+        if (target is null)
+        {
+            return OperationResult<SteamTargetDto>.Fail("Цель не найдена.");
+        }
+
+        if (!IsSteamId64(request.SteamId64))
+        {
+            return OperationResult<SteamTargetDto>.Fail(
+                "SteamID64 цели должен состоять из 17 цифр: разрешите ссылку через resolve."
+            );
+        }
+
+        target.SteamId64 = request.SteamId64;
+        target.DiscordUserId = request.DiscordUserId;
+        target.AppIds = request.AppIds ?? target.AppIds;
+        target.IsEnabled = request.IsEnabled;
+        target.MessageTemplate = request.MessageTemplate;
+        target.SendNonJoinableLobbies = request.SendNonJoinableLobbies;
+        target.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!await targets.UpdateAsync(target, cancellationToken))
+        {
+            return OperationResult<SteamTargetDto>.Fail("Цель не найдена.");
+        }
+
+        return OperationResult<SteamTargetDto>.Ok(SteamDtoMapper.ToDto(target));
+    }
+
+    public async Task<OperationResult> DeleteTargetAsync(
+        long id,
+        CancellationToken cancellationToken = default
+    ) =>
+        await targets.DeleteAsync(id, cancellationToken)
+            ? OperationResult.Ok()
+            : OperationResult.Fail("Цель не найдена.");
+
+    private static bool IsSteamId64(string? value) =>
+        value is { Length: 17 } && value.All(char.IsAsciiDigit);
+}
