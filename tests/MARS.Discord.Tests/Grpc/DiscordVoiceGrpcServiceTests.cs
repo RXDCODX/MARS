@@ -114,9 +114,7 @@ public class DiscordVoiceGrpcServiceTests
     {
         var gateway = new Mock<IDiscordGatewayService>();
         gateway.Setup(g => g.GetUserVoiceChannelId(UserId)).Returns(userChannelId);
-        gateway
-            .Setup(g => g.GetGuildIdWithChannel(ChannelId))
-            .Returns(channelGuildId);
+        gateway.Setup(g => g.GetGuildIdWithChannel(ChannelId)).Returns(channelGuildId);
 
         return gateway;
     }
