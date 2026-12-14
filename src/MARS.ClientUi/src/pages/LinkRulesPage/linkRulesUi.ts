@@ -65,7 +65,7 @@ export const toSaveRequest = (
 export interface ReplacementSegment {
   key: number;
   text: string;
-  kind: "text" | "known" | "unknown";
+  kind: "text" | "known" | "unknown" | "foreign";
 }
 
 const VARIABLE_TOKEN = /\{([^{}]*)\}/g;
@@ -73,12 +73,15 @@ const VARIABLE_TOKEN = /\{([^{}]*)\}/g;
 /**
  * Разбивает строку замены на обычный текст и `{переменные}`.
  *
- * `knownVariables` — имена переменных без фигурных скобок, доступные выбранным
- * платформам. Всё, чего в наборе нет, считается опечаткой и подсвечивается.
+ * `knownVariables` — имена переменных без фигурных скобок, доступные всем
+ * выбранным платформам (пересечение каталогов). `foreignVariables` — имена,
+ * которые есть лишь у части платформ: их обработчик пропустит на остальных.
+ * Всё, чего нет ни в одном наборе, считается опечаткой.
  */
 export const tokenizeReplacement = (
   value: string,
-  knownVariables: ReadonlySet<string>
+  knownVariables: ReadonlySet<string>,
+  foreignVariables?: ReadonlySet<string>
 ): ReplacementSegment[] => {
   const segments: ReplacementSegment[] = [];
   let lastIndex = 0;
@@ -93,11 +96,14 @@ export const tokenizeReplacement = (
       });
     }
 
-    segments.push({
-      key: key++,
-      text: match[0],
-      kind: knownVariables.has(match[1]) ? "known" : "unknown",
-    });
+    let kind: ReplacementSegment["kind"] = "unknown";
+    if (knownVariables.has(match[1])) {
+      kind = "known";
+    } else if (foreignVariables?.has(match[1])) {
+      kind = "foreign";
+    }
+
+    segments.push({ key: key++, text: match[0], kind });
     lastIndex = match.index + match[0].length;
   }
 

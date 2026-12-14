@@ -131,6 +131,54 @@ describe("LinkRulesPage", () => {
     expect(screen.getByText(/Неизвестные переменные/)).toBeTruthy();
   });
 
+  it("warns when a variable is missing on one of the selected platforms", async () => {
+    const urlVariable = {
+      name: "url",
+      description: "Адрес ссылки",
+      example: "https://example.com/watch",
+    };
+    mocks.telegramLinkRulesVariablesList.mockResolvedValue({
+      data: {
+        success: true,
+        data: [
+          urlVariable,
+          {
+            name: "firstName",
+            description: "Имя отправителя",
+            example: "Иван",
+          },
+        ],
+      },
+    });
+    mocks.discordLinkRulesVariablesList.mockResolvedValue({
+      data: { success: true, data: [urlVariable] },
+    });
+
+    renderPage();
+    await screen.findByText("Правил пока нет");
+    await openCreateModal();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Discord" }));
+    await screen.findAllByText(/Адрес ссылки/);
+
+    const replacement = screen.getByLabelText<HTMLTextAreaElement>("Замена");
+    fireEvent.change(replacement, { target: { value: "{firstName} {url}" } });
+
+    const highlight = screen.getByTestId("replacement-highlight");
+    expect(highlight.querySelector('[data-kind="foreign"]')?.textContent).toBe(
+      "{firstName}"
+    );
+    expect(highlight.querySelector('[data-kind="known"]')?.textContent).toBe(
+      "{url}"
+    );
+    expect(
+      await screen.findByText(
+        /^\{firstName\} есть только у Telegram — на Discord правило будет пропущено$/
+      )
+    ).toBeTruthy();
+    expect(screen.queryByText(/Неизвестные переменные/)).toBeNull();
+  });
+
   it("creates a rule when the form is submitted", async () => {
     renderPage();
     await screen.findByText("Правил пока нет");
