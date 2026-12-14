@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using DSharpPlus;
 using DSharpPlus.EventArgs;
+using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Shared.Kernel.Text;
@@ -30,6 +31,15 @@ public sealed class DiscordLinkRuleReplacer(
     /// <summary>Предел длины сообщения Discord.</summary>
     internal const int MaxReplyLength = 2000;
 
+    /// <summary>Догон читает только сообщения за последние 72 часа.</summary>
+    internal static readonly TimeSpan BackfillWindow = TimeSpan.FromHours(72);
+
+    /// <summary>Последние 50 сообщений канала — потолок одного прохода догона.</summary>
+    internal const int BackfillMessageLimit = 50;
+
+    private static readonly TimeSpan BackfillChannelDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan ConnectionPollInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SeenLifetime = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan SeenCleanupInterval = TimeSpan.FromMinutes(1);
 
@@ -40,6 +50,8 @@ public sealed class DiscordLinkRuleReplacer(
 
     private DateTimeOffset _lastSeenCleanup;
     private bool _registered;
+    private int _backfillStarted;
+    private CancellationTokenSource? _backfillCts;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -49,10 +61,210 @@ public sealed class DiscordLinkRuleReplacer(
             _registered = true;
         }
 
+        // Догон не должен задерживать старт хоста: он ждёт подключения клиента
+        // в фоне и выполняется один раз за процесс.
+        if (Interlocked.Exchange(ref _backfillStarted, 1) == 0)
+        {
+            _backfillCts = new CancellationTokenSource();
+            _ = RunBackfillWhenConnectedAsync(_backfillCts.Token);
+        }
+
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        _backfillCts?.Cancel();
+        return Task.CompletedTask;
+    }
+
+    private async Task RunBackfillWhenConnectedAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var deadline = timeProvider.GetUtcNow() + ConnectionTimeout;
+
+            while (!gatewayService.IsConnected)
+            {
+                if (timeProvider.GetUtcNow() >= deadline)
+                {
+                    logger.LogWarning(
+                        "Догон сообщений замены ссылок не запущен: Discord не подключился за {Timeout}",
+                        ConnectionTimeout
+                    );
+                    return;
+                }
+
+                await Task.Delay(ConnectionPollInterval, timeProvider, cancellationToken);
+            }
+
+            await BackfillAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Остановка хоста — штатное прерывание догона.
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Ошибка догона сообщений замены ссылок Discord");
+        }
+    }
+
+    /// <summary>
+    /// Разово применяет правила к сообщениям, пришедшим пока бот был офлайн:
+    /// только в каналах белого списка, за последние <see cref="BackfillWindow"/>.
+    /// </summary>
+    internal async Task<DiscordLinkRuleBackfillReport> BackfillAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var view = await ruleProvider.GetAsync(cancellationToken);
+        var channels = CollectBackfillChannels(view);
+
+        var scanned = 0;
+        var matched = 0;
+        var answered = 0;
+
+        foreach (var channelId in channels)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (scanned > 0)
+            {
+                await Task.Delay(BackfillChannelDelay, timeProvider, cancellationToken);
+            }
+
+            scanned++;
+
+            try
+            {
+                var messages = await gatewayService.GetChannelMessagesAsync(
+                    channelId,
+                    0,
+                    BackfillMessageLimit,
+                    cancellationToken
+                );
+
+                foreach (var history in messages.OrderBy(message => message.Id))
+                {
+                    if (timeProvider.GetUtcNow() - history.Timestamp > BackfillWindow)
+                    {
+                        continue;
+                    }
+
+                    var message = ToMessage(history);
+                    var replacement = await EvaluateAsync(message, cancellationToken);
+                    if (replacement is null)
+                    {
+                        continue;
+                    }
+
+                    matched++;
+
+                    // Ответ бота переживает рестарт, дедуп в памяти — нет.
+                    if (
+                        await gatewayService.HasOwnReplyAsync(
+                            channelId,
+                            message.MessageId,
+                            cancellationToken
+                        )
+                    )
+                    {
+                        continue;
+                    }
+
+                    await ApplyAsync(
+                        message,
+                        replacement.Text,
+                        replacement.Action,
+                        cancellationToken
+                    );
+                    answered++;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "Догон сообщений замены ссылок в канале {ChannelId} не выполнен",
+                    channelId
+                );
+            }
+        }
+
+        var report = new DiscordLinkRuleBackfillReport(scanned, matched, answered);
+
+        logger.LogInformation(
+            "Догон сообщений замены ссылок завершён: каналов {Channels}, сообщений {Matched}, ответов {Answered}",
+            report.Channels,
+            report.Matched,
+            report.Answered
+        );
+
+        return report;
+    }
+
+    /// <summary>
+    /// Каналы догона: только включённые правила Discord с белым списком чатов.
+    /// Правило со scope <c>All</c>/<c>Blacklist</c> покрыло бы весь сервер.
+    /// </summary>
+    internal static IReadOnlyList<ulong> CollectBackfillChannels(LinkRulesView view)
+    {
+        if (!view.MasterEnabled || view.Rules.Count == 0)
+        {
+            return [];
+        }
+
+        var channels = new SortedSet<ulong>();
+
+        foreach (var rule in view.Rules)
+        {
+            if (!rule.IsEnabled || (rule.Platforms & LinkRulePlatform.Discord) == 0)
+            {
+                continue;
+            }
+
+            if (rule.ChatScope != LinkRuleChatScope.Whitelist)
+            {
+                continue;
+            }
+
+            foreach (var chat in rule.Chats)
+            {
+                if (chat.Platform != LinkRulePlatform.Discord)
+                {
+                    continue;
+                }
+
+                if (ulong.TryParse(chat.ExternalId, out var channelId) && channelId != 0)
+                {
+                    channels.Add(channelId);
+                }
+            }
+        }
+
+        return [.. channels];
+    }
+
+    private static DiscordLinkRuleMessage ToMessage(DiscordHistoryMessage message) =>
+        new(
+            message.GuildId,
+            message.ChannelId,
+            message.ChannelName,
+            message.Id,
+            message.AuthorId,
+            message.Username,
+            message.DisplayName,
+            message.IsBot,
+            message.ReferenceMessageId,
+            message.Content,
+            message.HasAttachments,
+            message.IsOwnMessage
+        );
 
     private async Task HandleMessageCreatedAsync(DiscordClient client, MessageCreatedEventArgs args)
     {
@@ -112,15 +324,33 @@ public sealed class DiscordLinkRuleReplacer(
         CancellationToken cancellationToken
     )
     {
-        if (string.IsNullOrWhiteSpace(message.Text) || message.IsOwnMessage)
+        var replacement = await EvaluateAsync(message, cancellationToken);
+        if (replacement is null)
         {
             return;
+        }
+
+        await ApplyAsync(message, replacement.Text, replacement.Action, cancellationToken);
+    }
+
+    /// <summary>
+    /// Общий путь живого сообщения и догона: фильтры, правила и выбор действия.
+    /// <c>null</c> — сообщение не требует ответа.
+    /// </summary>
+    private async Task<PendingReplacement?> EvaluateAsync(
+        DiscordLinkRuleMessage message,
+        CancellationToken cancellationToken
+    )
+    {
+        if (string.IsNullOrWhiteSpace(message.Text) || message.IsOwnMessage)
+        {
+            return null;
         }
 
         var view = await ruleProvider.GetAsync(cancellationToken);
         if (!view.MasterEnabled || view.Rules.Count == 0)
         {
-            return;
+            return null;
         }
 
         var variables = BuildVariables(message, timeProvider);
@@ -137,20 +367,20 @@ public sealed class DiscordLinkRuleReplacer(
 
         if (matches.Count == 0)
         {
-            return;
+            return null;
         }
 
         var text = BuildReplyText(matches);
         if (text.Length == 0)
         {
-            return;
+            return null;
         }
 
         var key = (message.ChannelId, message.MessageId);
         var now = timeProvider.GetUtcNow();
         if (!_seen.TryAdd(key, now))
         {
-            return;
+            return null;
         }
 
         CleanupSeen(now);
@@ -164,7 +394,7 @@ public sealed class DiscordLinkRuleReplacer(
             action = LinkRuleAction.Reply;
         }
 
-        await ApplyAsync(message, text, action, cancellationToken);
+        return new PendingReplacement(text, action);
     }
 
     internal static IReadOnlyDictionary<string, string?> BuildVariables(
@@ -334,4 +564,9 @@ public sealed class DiscordLinkRuleReplacer(
             }
         }
     }
+
+    private sealed record PendingReplacement(string Text, LinkRuleAction Action);
 }
+
+/// <summary>Итог одного прохода догона: каналы, подошедшие сообщения, ответы.</summary>
+internal sealed record DiscordLinkRuleBackfillReport(int Channels, int Matched, int Answered);

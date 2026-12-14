@@ -453,6 +453,141 @@ public class DiscordGatewayService(
         return result;
     }
 
+    public async Task<IReadOnlyList<DiscordHistoryMessage>> GetChannelMessagesAsync(
+        ulong channelId,
+        ulong afterMessageId,
+        int limit,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = new List<DiscordHistoryMessage>();
+
+        if (channelId == 0 || limit <= 0)
+        {
+            return result;
+        }
+
+        try
+        {
+            var client = await EnsureConnectedAsync(cancellationToken);
+            if (client is null)
+            {
+                return result;
+            }
+
+            var channel = await client.GetChannelAsync(channelId);
+            if (channel is null)
+            {
+                return result;
+            }
+
+            var selfId = client.CurrentUser?.Id;
+            var messages =
+                afterMessageId == 0
+                    ? channel.GetMessagesAsync(limit, cancellationToken)
+                    : channel.GetMessagesAfterAsync(afterMessageId, limit, cancellationToken);
+
+            await foreach (var message in messages)
+            {
+                if (message.Author is not { } author)
+                {
+                    continue;
+                }
+
+                string? displayName = null;
+                if (
+                    channel.Guild is { } guild
+                    && guild.Members is { } members
+                    && members.TryGetValue(author.Id, out var member)
+                )
+                {
+                    displayName = member.DisplayName;
+                }
+
+                result.Add(
+                    new DiscordHistoryMessage(
+                        message.Id,
+                        channel.GuildId ?? 0,
+                        channelId,
+                        channel.Name,
+                        author.Id,
+                        author.Username,
+                        displayName ?? author.GlobalName ?? author.Username,
+                        author.IsBot,
+                        message.Reference?.Message?.Id,
+                        message.Content ?? string.Empty,
+                        message.Timestamp,
+                        message.Attachments is { Count: > 0 },
+                        selfId is { } id && author.Id == id
+                    )
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось прочитать историю Discord канала {ChannelId}",
+                channelId
+            );
+        }
+
+        return result;
+    }
+
+    public async Task<bool> HasOwnReplyAsync(
+        ulong channelId,
+        ulong messageId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (channelId == 0 || messageId == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            var client = await EnsureConnectedAsync(cancellationToken);
+            if (client?.CurrentUser is not { } self)
+            {
+                return false;
+            }
+
+            var channel = await client.GetChannelAsync(channelId);
+            if (channel is null)
+            {
+                return false;
+            }
+
+            await foreach (
+                var message in channel.GetMessagesAfterAsync(messageId, 50, cancellationToken)
+            )
+            {
+                if (
+                    message.Author is { } author
+                    && author.Id == self.Id
+                    && message.Reference?.Message?.Id == messageId
+                )
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось проверить ответ бота на сообщение {MessageId} в Discord канале {ChannelId}",
+                messageId,
+                channelId
+            );
+            return false;
+        }
+    }
+
     public Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
         CancellationToken cancellationToken = default
     )
