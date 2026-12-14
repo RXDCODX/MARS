@@ -13,6 +13,7 @@ import {
   describeTargetStatus,
   formatAppIds,
   guardHint,
+  isDiscordUserId,
   isSteamId64,
   parseAppIds,
   parseGuardMessage,
@@ -176,6 +177,26 @@ describe("parseGuardMessage", () => {
     expect(guardHint({ codeType: "device", emailDomain: null })).toContain(
       "приложения Steam"
     );
+  });
+});
+
+describe("isDiscordUserId", () => {
+  it("принимает снежинку из 17–20 цифр", () => {
+    expect(isDiscordUserId("12345678901234567")).toBe(true);
+    expect(isDiscordUserId("123456789012345678")).toBe(true);
+    expect(isDiscordUserId("12345678901234567890")).toBe(true);
+    expect(isDiscordUserId(" 123456789012345678 ")).toBe(true);
+  });
+
+  it("отвергает пустое значение, короткие и длинные id", () => {
+    expect(isDiscordUserId("")).toBe(false);
+    expect(isDiscordUserId("1234567890123456")).toBe(false);
+    expect(isDiscordUserId("123456789012345678901")).toBe(false);
+  });
+
+  it("отвергает буквы и разделители", () => {
+    expect(isDiscordUserId("user-123456789012345")).toBe(false);
+    expect(isDiscordUserId("1234 5678 9012 3456")).toBe(false);
   });
 });
 

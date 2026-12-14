@@ -8,12 +8,18 @@ import type {
 } from "@/shared/api/steam";
 import { messageOf } from "@/shared/types/OperationResult";
 
-import { formatAppIds, isSteamId64, parseAppIds } from "../steamUi";
+import {
+  formatAppIds,
+  isDiscordUserId,
+  isSteamId64,
+  parseAppIds,
+} from "../steamUi";
 
 interface TargetFormValues {
   streamerId: number;
   steamInput: string;
   appIds: string;
+  discordUserId?: string;
   isEnabled: boolean;
   sendNonJoinableLobbies: boolean;
   messageTemplate?: string;
@@ -58,7 +64,7 @@ const TargetFormModal: React.FC<TargetFormModalProps> = ({
 
       await onSubmit(values.streamerId, {
         steamId64,
-        discordUserId: target?.discordUserId ?? null,
+        discordUserId: values.discordUserId?.trim() || null,
         appIds,
         isEnabled: values.isEnabled,
         messageTemplate: values.messageTemplate?.trim() || null,
@@ -102,6 +108,7 @@ const TargetFormModal: React.FC<TargetFormModalProps> = ({
           streamerId: target?.streamerId ?? initialStreamerId,
           steamInput: target?.steamId64 ?? "",
           appIds: formatAppIds(target?.appIds ?? []),
+          discordUserId: target?.discordUserId ?? "",
           isEnabled: target?.isEnabled ?? true,
           sendNonJoinableLobbies: target?.sendNonJoinableLobbies ?? true,
           messageTemplate: target?.messageTemplate ?? "",
@@ -161,6 +168,34 @@ const TargetFormModal: React.FC<TargetFormModalProps> = ({
           ]}
         >
           <Input placeholder="Например: 730, 440" autoComplete="off" />
+        </Form.Item>
+
+        <Form.Item
+          name="discordUserId"
+          label="Discord user ID (снежинка)"
+          tooltip="ID пользователя Discord, 17–20 цифр. По нему проверяется голосовой канал и выбирается получатель."
+          extra="Пусто — сообщение уходит в Twitch: маршрут через Discord выключен."
+          rules={[
+            {
+              validator: (_, value?: string) => {
+                const trimmed = value?.trim() ?? "";
+
+                if (!trimmed || isDiscordUserId(trimmed)) {
+                  return Promise.resolve();
+                }
+
+                return Promise.reject(
+                  new Error("Discord user ID — 17–20 цифр (снежинка)")
+                );
+              },
+            },
+          ]}
+        >
+          <Input
+            placeholder="Например: 123456789012345678"
+            inputMode="numeric"
+            autoComplete="off"
+          />
         </Form.Item>
 
         <Form.Item

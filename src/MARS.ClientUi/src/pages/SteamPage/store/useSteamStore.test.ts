@@ -271,13 +271,11 @@ describe("useSteamStore", () => {
 
     const created = { ...target, id: 11 };
     api.createTarget.mockResolvedValue(created);
-    await useSteamStore
-      .getState()
-      .createTarget(1, {
-        steamId64: target.steamId64,
-        isEnabled: true,
-        sendNonJoinableLobbies: true,
-      });
+    await useSteamStore.getState().createTarget(1, {
+      steamId64: target.steamId64,
+      isEnabled: true,
+      sendNonJoinableLobbies: true,
+    });
 
     expect(
       useSteamStore.getState().streamers[0].targets.map(t => t.id)
@@ -302,6 +300,24 @@ describe("useSteamStore", () => {
       useSteamStore.getState().streamers[0].targets.map(t => t.id)
     ).toEqual([11]);
     expect(useSteamStore.getState().targetStates).toEqual({});
+  });
+
+  it("передаёт Discord user id цели как есть", async () => {
+    const discordUserId = "123456789012345678";
+    api.createTarget.mockResolvedValue(target);
+
+    await useSteamStore.getState().createTarget(1, {
+      steamId64: target.steamId64,
+      discordUserId,
+      appIds: [730],
+      isEnabled: true,
+      sendNonJoinableLobbies: true,
+    });
+
+    expect(api.createTarget).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ discordUserId })
+    );
   });
 
   it("проксирует resolve", async () => {

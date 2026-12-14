@@ -139,6 +139,16 @@ export function isSteamId64(value: string): boolean {
   return /^\d{17}$/.test(value.trim());
 }
 
+/**
+ * Discord user ID — снежинка из 17–20 цифр.
+ *
+ * Поле цели необязательное: пустая строка означает «маршрут через Discord
+ * выключен», и это проверяется до вызова помощника, а не внутри него.
+ */
+export function isDiscordUserId(value: string): boolean {
+  return /^\d{17,20}$/.test(value.trim());
+}
+
 export interface TargetRow {
   target: SteamTargetDto;
   streamer: SteamStreamerDto;

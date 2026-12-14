@@ -227,6 +227,21 @@ const SteamPage: React.FC = () => {
           ),
       },
       {
+        title: "Маршрут",
+        key: "discordUserId",
+        width: 130,
+        render: (_, row) =>
+          row.target.discordUserId ? (
+            <Tooltip title={`Discord user ID ${row.target.discordUserId}`}>
+              <Tag color="blue">Discord</Tag>
+            </Tooltip>
+          ) : (
+            <Tooltip title="Discord user ID не задан — сообщение уйдёт в Twitch">
+              <Tag>Twitch</Tag>
+            </Tooltip>
+          ),
+      },
+      {
         title: "Состояние",
         key: "status",
         width: 140,
@@ -436,7 +451,7 @@ const SteamPage: React.FC = () => {
                   columns={targetColumns}
                   dataSource={targetRows}
                   pagination={false}
-                  scroll={{ x: 1180 }}
+                  scroll={{ x: 1310 }}
                 />
               </div>
             )}
