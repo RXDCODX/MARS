@@ -16,6 +16,9 @@ public interface ISteamSession
     /// <summary>SteamID64 вошедшего аккаунта; <c>null</c> до первого успешного входа.</summary>
     string? SteamId64 { get; }
 
+    /// <summary>Имя аккаунта, под которым выполнен вход; <c>null</c> до него.</summary>
+    string? AccountName { get; }
+
     /// <summary>
     /// Друг ли цель бот-аккаунту. Presence и данные лобби Steam отдаёт только
     /// друзьям, поэтому «не друг» — отдельное наблюдаемое состояние.
@@ -23,6 +26,7 @@ public interface ISteamSession
     bool IsFriend(string steamId64);
 
     Task<SteamLogonResult> LogOnAsync(
+        string? accountName,
         string refreshToken,
         CancellationToken cancellationToken = default
     );

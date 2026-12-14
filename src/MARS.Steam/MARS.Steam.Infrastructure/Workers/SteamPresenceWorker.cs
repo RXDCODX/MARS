@@ -83,11 +83,15 @@ public sealed class SteamPresenceWorker(
             return false;
         }
 
-        var logon = await session.LogOnAsync(account.RefreshToken, stoppingToken);
+        var logon = await session.LogOnAsync(
+            account.AccountName,
+            account.RefreshToken,
+            stoppingToken
+        );
 
         if (!logon.Success)
         {
-            _rejectedToken = logon.TokenRevoked ? account.RefreshToken : null;
+            _rejectedToken = logon.RequiresReLogin ? account.RefreshToken : null;
 
             await ReportFailureAsync(
                 account,
@@ -150,6 +154,7 @@ public sealed class SteamPresenceWorker(
     )
     {
         account.SteamId64 = session.SteamId64 ?? account.SteamId64;
+        account.AccountName = session.AccountName ?? account.AccountName;
         account.LastLogonAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         account.LastError = null;
 
