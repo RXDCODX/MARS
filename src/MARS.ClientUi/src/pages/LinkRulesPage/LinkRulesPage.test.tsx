@@ -166,4 +166,35 @@ describe("LinkRulesPage", () => {
       });
     });
   });
+
+  it("shows a save error once, inside the form", async () => {
+    const saveError = "Правило с таким названием уже существует";
+    mocks.linkRulesCreate.mockRejectedValueOnce(new Error(saveError));
+
+    renderPage();
+    await screen.findByText("Правил пока нет");
+    await openCreateModal();
+
+    fireEvent.change(screen.getByLabelText("Название"), {
+      target: { value: "YouTube" },
+    });
+    fireEvent.change(screen.getByLabelText("Regex-шаблон ссылки"), {
+      target: { value: String.raw`https?://\S+` },
+    });
+    fireEvent.change(screen.getByLabelText("Замена"), {
+      target: { value: "{url}" },
+    });
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Сохранить",
+      })
+    );
+
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText(saveError)).toBeTruthy();
+
+    await waitFor(() => {
+      expect(screen.getAllByText(saveError)).toHaveLength(1);
+    });
+  });
 });

@@ -225,31 +225,26 @@ const LinkRulesPage: React.FC = () => {
     [clients, retry, setBusy, showToast]
   );
 
+  // Ошибку сохранения показывает RuleFormModal у формы и режет её из тоста,
+  // иначе на одно действие приходится два сообщения. Действия страницы
+  // (удаление, переключатели, порядок) показывают отказ только тостом.
   const handleSaveRule = async (request: LinkRuleSaveRequest) => {
-    try {
-      if (editingRule) {
-        await clients.rules.linkRulesUpdate(editingRule.id, request);
-        showToast({
-          success: true,
-          message: `Правило «${request.name}» обновлено`,
-        });
-      } else {
-        await clients.rules.linkRulesCreate(request);
-        showToast({
-          success: true,
-          message: `Правило «${request.name}» создано`,
-        });
-      }
-
-      closeForm();
-      retry();
-    } catch (error_) {
+    if (editingRule) {
+      await clients.rules.linkRulesUpdate(editingRule.id, request);
       showToast({
-        success: false,
-        message: messageOf(error_, "Не удалось сохранить правило"),
+        success: true,
+        message: `Правило «${request.name}» обновлено`,
       });
-      throw error_;
+    } else {
+      await clients.rules.linkRulesCreate(request);
+      showToast({
+        success: true,
+        message: `Правило «${request.name}» создано`,
+      });
     }
+
+    closeForm();
+    retry();
   };
 
   const columns = useMemo<ColumnsType<LinkRuleDto>>(

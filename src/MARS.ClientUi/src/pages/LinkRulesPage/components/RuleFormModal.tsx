@@ -41,6 +41,10 @@ interface RuleFormModalProperties {
   defaultOrder: number;
   clients: LinkRulesClients;
   onClose: () => void;
+  /**
+   * Отказ сохранения приходит исключением: страница не показывает его тостом,
+   * а модалка рендерит текст у формы — одно сообщение на одно действие.
+   */
   onSubmit: (request: LinkRuleSaveRequest) => Promise<void>;
 }
 
