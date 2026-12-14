@@ -99,6 +99,35 @@ describe("LinkRulesPage", () => {
     ).toBeTruthy();
   });
 
+  it("says the feature is off when the saved switch is off", async () => {
+    mocks.linkRulesList.mockResolvedValue({
+      data: { success: true, data: { masterEnabled: false, rules: [] } },
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Фича выключена")).toBeTruthy();
+    expect(screen.queryByText("Фича включена")).toBeNull();
+  });
+
+  it("does not claim the feature is enabled before the state is known", async () => {
+    mocks.linkRulesList.mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+
+    expect(screen.getByText("Проверяем состояние...")).toBeTruthy();
+    expect(screen.queryByText("Фича включена")).toBeNull();
+  });
+
+  it("does not claim the feature is enabled when loading fails", async () => {
+    mocks.linkRulesList.mockRejectedValueOnce(new Error("network"));
+
+    renderPage();
+
+    await screen.findByText("Не удалось загрузить правила");
+    expect(screen.queryByText("Фича включена")).toBeNull();
+  });
+
   it("opens the rule form modal", async () => {
     renderPage();
     await screen.findByText("Правил пока нет");
