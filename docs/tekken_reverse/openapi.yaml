@@ -1,0 +1,729 @@
+openapi: 3.1.0
+info:
+  title: TEKKEN 8 (Cosmos / Polaris) API
+  version: 1.0.0
+  description: |
+    Неофициальное описание внутреннего API Tekken 8 (Cosmos/Polaris) и справочных JSON-датасетов
+    tekken-tkdata.com.
+
+    Особенности, которые не выражаются стандартной OpenAPI:
+    - Тела запросов и ответов — `application/x-msgpack` (MessagePack), а не JSON. Внутри ответа
+      лежит JSON-строка; схемы `PlayerSummary100`, `PlayerProfile601`, `BattleHistory2600`,
+      `Leaderboard2700`, `LeaderboardOwn2701` описывают именно эту JSON-строку (поле `data` в
+      `ApiResponse` / второй элемент `AuthPayload`).
+    - Аутентификация — не через заголовок, а через поле `session` в заголовке MessagePack-тела.
+      Сессия rolling: каждый ответ возвращает новый `session`, который обязателен в следующем запросе.
+      Старый токен даёт `result=1` (payload null/пустой).
+    - На `POST /025448/api/apimanager/run` все операции идут через один путь и различаются полем
+      `[opcode, payloadJson]`; допустимые опкоды и схемы их JSON-payload/ответа перечислены в
+      `components/x-opcodes` и в описании `ApiRequest`.
+    - Сервер держит одну rolling-цепочку на аккаунт: запросы с токеном запущенной игры ломают её
+      (игра получает `result=1` и переавторизуется). Автоматизацию запускать при закрытой игре.
+
+    Статусы фактов: подтверждено трафиком, если не помечено иначе. Дополнительно см. markdown-файлы
+    рядом (`01-protocol.md` … `10-evidence-log.md`).
+  contact:
+    name: Reverse-engineering notes
+  license:
+    name: Internal research documentation
+    identifier: LicenseRef-Internal-Research
+security: []
+servers:
+  - url: https://polaris.cosmos.channel.or.jp
+    description: Игровой API (apimanager/run)
+  - url: https://cosmos.channel.or.jp
+    description: Bootstrap и аутентификация (/000000/api/...)
+  - url: https://tekken-tkdata.com
+    description: Мастер-данные игры (JSON)
+tags:
+  - name: auth
+    description: Вход по Steam-тикету и выдача rolling-сессии
+  - name: game
+    description: Действия apimanager/run по opcode (MessagePack/HTTP2)
+  - name: master-data
+    description: Справочники tekken-tkdata.com (JSON, без авторизации)
+paths:
+  /000000/api/user/auth:
+    post:
+      tags: [auth]
+      summary: Вход по Steam auth ticket
+      description: |
+        Возвращает rolling-сессию (`session`) и внутренний `backendUserId`.
+        `ticketHex` — Steam auth ticket в HEX (верхний регистр); получается через Steamworks
+        (`ISteamUser::GetAuthSessionTicket`) для App ID 1778820. Офлайн не генерируется.
+      operationId: authenticate
+      requestBody:
+        required: true
+        content:
+          application/x-msgpack:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+            examples:
+              auth:
+                summary: Запрос auth
+                value:
+                  - { titleCd: "025448", userId: "", session: "", platform: 3 }
+                  - ["76561198000000000", "14000000AABBCC...UPPERCASE_HEX", 1]
+      responses:
+        '200':
+          description: Ответ с сессией и backendUserId (внутри MessagePack — массив)
+          content:
+            application/x-msgpack:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              examples:
+                ok:
+                  summary: Успешный вход
+                  value:
+                    - { result: 0, date: "2026/12/14 18:35:30", session: "<token0>" }
+                    - [0, ["649374210805100624", 0]]
+                failed:
+                  summary: Ошибка входа
+                  value:
+                    - { result: 1, date: "2026/12/14 18:35:30", session: "" }
+                    - null
+        '4XX':
+          description: Ошибка HTTP/клиента
+          content:
+            application/x-msgpack:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /025448/api/apimanager/run:
+    post:
+      tags: [game]
+      summary: Вызов действия по opcode
+      description: |
+        Универсальная точка входа. Тело — MessagePack-массив `[header, [opcode, payloadJson]]`,
+        где `payloadJson` — строка с JSON. Ответ — `[meta, 0, jsonString, ""]`.
+
+        Опкоды (см. `x-opcodes` в components):
+        - 100 — своя сводка (только владелец сессии; `pUserId` игнорируется)
+        - 601 — профиль игрока по `userId` или `polarisId`
+        - 604 — свой профиль по своему `userId`
+        - 2600 — история боёв по `polarisId` (пустой = своя)
+        - 2700 — список лидеров
+        - 2701 — своя позиция в таблице лидеров
+        - прочие служебные (101, 105, 204, 256, 1200…, 2900…, 3001) — см. протокол.
+
+        `result=1` означает протухшую/использованную сессию; после него нужен повторный auth
+        (см. 02-authentication.md).
+      operationId: apiManagerRun
+      requestBody:
+        required: true
+        content:
+          application/x-msgpack:
+            schema:
+              $ref: '#/components/schemas/ApiRequest'
+            examples:
+              profile601:
+                summary: Профиль игрока по Tekken ID
+                value:
+                  - { titleCd: "025448", userId: "649374210805100624", session: "<session>", platform: 3 }
+                  - [601, "{\"polarisId\":\"2MB5qq2YQ7N8\"}"]
+              self100:
+                summary: Своя сводка
+                value:
+                  - { titleCd: "025448", userId: "649374210805100624", session: "<session>", platform: 3 }
+                  - [100, "{\"areaId\":\"6\",\"language\":\"ru\",\"place\":\"5\",\"version\":30302,\"pUserId\":\"76561198065669924\"}"]
+              battleHistory2600:
+                summary: История боёв по Tekken ID
+                value:
+                  - { titleCd: "025448", userId: "649374210805100624", session: "<session>", platform: 3 }
+                  - [2600, "{\"playerType\":0,\"battleType\":2,\"charaId\":\"chr_0018\",\"enemyCharaId\":\"\",\"tagType\":0,\"highlightFlag\":false,\"battleVersion\":30301,\"polarisId\":\"2Dj9b9itteLn\"}"]
+              leaderboard2700:
+                summary: Список лидеров (топ, очки ранга, страница 23)
+                value:
+                  - { titleCd: "025448", userId: "649374210805100624", session: "<session>", platform: 3 }
+                  - [2700, "{\"leaderboardType\":2,\"seasonId\":\"3\",\"upperRanking\":23,\"platformFlag\":true,\"charaId\":\"\",\"seasonFlag\":true,\"friendFlag\":false}"]
+      responses:
+        '200':
+          description: Конверт с JSON-строкой (схема JSON зависит от opcode)
+          content:
+            application/x-msgpack:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '4XX':
+          description: Ошибка HTTP/клиента
+          content:
+            application/x-msgpack:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-opcode-details:
+        description: Расшифровка `data` (JSON-строки) по опкоду; см. components/x-opcodes
+  /data/GameVersions.json:
+    get:
+      tags: [master-data]
+      summary: Версии мастер-данных tekken-tkdata.com
+      operationId: getGameVersions
+      responses:
+        '200':
+          description: Список версий и latest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameVersions'
+        '4XX':
+          $ref: '#/components/responses/MasterDataError'
+  /data/{version}/fbsdata/character_list.json:
+    get:
+      tags: [master-data]
+      summary: Справочник персонажей
+      operationId: getCharacterList
+      parameters:
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: character_code → full_name_key и флаги
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterListResponse'
+        '4XX':
+          $ref: '#/components/responses/MasterDataError'
+  /data/{version}/fbsdata/rank_list.json:
+    get:
+      tags: [master-data]
+      summary: Справочник рангов
+      operationId: getRankList
+      parameters:
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Группы рангов (group_id 1/200/300)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankListResponse'
+        '4XX':
+          $ref: '#/components/responses/MasterDataError'
+  /data/{version}/fbsdata/stage_list.json:
+    get:
+      tags: [master-data]
+      summary: Справочник стадий
+      operationId: getStageList
+      parameters:
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: stage_code → stage_name_key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageListResponse'
+        '4XX':
+          $ref: '#/components/responses/MasterDataError'
+  /data/{version}/localize/loc_en.json:
+    get:
+      tags: [master-data]
+      summary: Английская локализация
+      operationId: getLocEn
+      parameters:
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: 'Плоский словарь текст-ключ → строка (включая TEXT_000_UI_CHARACTER_FULL_*, TEXT_000_UI_PLAYSTYLE_*)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Localization'
+        '4XX':
+          $ref: '#/components/responses/MasterDataError'
+components:
+  responses:
+    MasterDataError:
+      description: Ошибка запроса/неизвестная версия или датасет
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  parameters:
+    Version:
+      name: version
+      in: path
+      required: true
+      description: Версия мастер-данных (например, 3.03.01)
+      schema:
+        type: string
+        example: "3.03.01"
+  x-opcodes:
+    "100":
+      summary: Своя сводка (только владелец сессии)
+      payloadSchema: PlayerSummaryRequest100
+      responseSchema: PlayerSummary100
+      note: pUserId игнорируется; для чужого игрока используйте 601/2600.
+    "601":
+      summary: Профиль игрока
+      payloadSchema: ProfileRequest601
+      responseSchema: PlayerProfile601
+    "604":
+      summary: Свой профиль
+      payloadSchema: ProfileRequest601
+      responseSchema: PlayerProfile601
+    "2600":
+      summary: История боёв
+      payloadSchema: BattleHistoryRequest2600
+      responseSchema: BattleHistory2600
+    "2700":
+      summary: Список лидеров
+      payloadSchema: LeaderboardRequest2700
+      responseSchema: Leaderboard2700
+    "2701":
+      summary: Своя позиция в таблице лидеров
+      payloadSchema: LeaderboardRequest2701
+      responseSchema: LeaderboardOwn2701
+  schemas:
+    MsgPackHeader:
+      type: object
+      required: [titleCd, userId, session, platform]
+      properties:
+        titleCd:
+          type: string
+          const: "025448"
+        userId:
+          type: string
+          description: backendUserId из auth (в auth-запросе пустая строка)
+        session:
+          type: string
+          description: rolling session из предыдущего ответа (в auth-запросе пустая строка)
+        platform:
+          type: integer
+          default: 3
+          description: 3 = Steam/PC; в данных других игроков встречаются 8 и 9
+    AuthHeader:
+      allOf:
+        - $ref: '#/components/schemas/MsgPackHeader'
+        - type: object
+          properties:
+            userId: { type: string, const: "" }
+            session: { type: string, const: "" }
+    AuthActionTuple:
+      type: array
+      prefixItems:
+        - type: string
+          description: Steam ID (64-bit decimal)
+        - type: string
+          description: Steam auth ticket в HEX (верхний регистр)
+        - type: integer
+          const: 1
+      items: false
+      minItems: 3
+      maxItems: 3
+    AuthRequest:
+      type: array
+      prefixItems:
+        - $ref: '#/components/schemas/AuthHeader'
+        - $ref: '#/components/schemas/AuthActionTuple'
+      items: false
+      minItems: 2
+      maxItems: 2
+    ResponseMeta:
+      type: object
+      required: [result, date, session]
+      properties:
+        result:
+          type: integer
+          description: 0 = успех, 1 = недействительная/использованная сессия
+        date:
+          type: string
+          example: "2026/12/14 18:35:30"
+        session:
+          type: string
+          description: новый rolling session (при result=1 обычно эхо прежнего)
+    ErrorResponse:
+      description: Ошибка (форма произвольная; у Cosmos обычно MessagePack с result/date/session, у tkdata — HTTP-статус)
+      oneOf:
+        - type: object
+          properties:
+            message: { type: string }
+            status: { type: integer }
+        - type: array
+          items: {}
+    AuthResponse:
+      type: array
+      prefixItems:
+        - $ref: '#/components/schemas/ResponseMeta'
+        - oneOf:
+            - type: array
+              description: '[0, [backendUserId, 0]] при успехе'
+              prefixItems:
+                - type: integer
+                - type: array
+                  prefixItems:
+                    - type: string
+                    - type: integer
+                  items: false
+                  minItems: 2
+                  maxItems: 2
+              items: false
+              minItems: 2
+              maxItems: 2
+            - type: 'null'
+              description: при ошибке auth
+      items: false
+      minItems: 2
+      maxItems: 2
+    ApiAction:
+      type: array
+      prefixItems:
+        - type: integer
+          description: opcode (см. components/x-opcodes)
+          enum: [100, 101, 105, 204, 256, 601, 604, 1200, 1202, 1204, 1205, 1401, 1500, 1600, 1601, 1604, 1608, 1701, 1800, 2300, 2500, 2503, 2600, 2700, 2701, 2900, 2901, 2902, 3001]
+        - type: string
+          description: JSON-строка payload для выбранного opcode
+      items: false
+      minItems: 2
+      maxItems: 2
+    ApiRequest:
+      type: array
+      prefixItems:
+        - $ref: '#/components/schemas/MsgPackHeader'
+        - $ref: '#/components/schemas/ApiAction'
+      items: false
+      minItems: 2
+      maxItems: 2
+    ApiResponse:
+      type: array
+      description: |
+        MessagePack-конверт: [meta, 0, dataJsonString, ""].
+        `dataJsonString` — JSON-строка, схема которой определяется opcode из запроса
+        (см. components/x-opcodes). При result!=0 вместо JSON обычно null/пустая строка.
+      prefixItems:
+        - $ref: '#/components/schemas/ResponseMeta'
+        - type: integer
+          const: 0
+        - oneOf:
+            - type: string
+              description: JSON-строка ответа
+            - type: 'null'
+        - type: string
+      items: false
+      minItems: 4
+      maxItems: 4
+    PlayStyleData:
+      type: object
+      description: 20 значений 0..25; 5 групп (A..E) × 4 сабстата (a..d). Сумма 4 значений группы = ось радара (0..100).
+      additionalProperties:
+        type: integer
+        minimum: 0
+        maximum: 25
+      properties:
+        Aa: { type: integer, minimum: 0, maximum: 25, description: Attack — Attack Frequency }
+        Ab: { type: integer, minimum: 0, maximum: 25, description: Attack — Heavy Damage }
+        Ac: { type: integer, minimum: 0, maximum: 25, description: Attack — Aggressiveness }
+        Ad: { type: integer, minimum: 0, maximum: 25, description: Attack — Dominance }
+        Ba: { type: integer, minimum: 0, maximum: 25, description: Defense — Block }
+        Bb: { type: integer, minimum: 0, maximum: 25, description: Defense — Evasion }
+        Bc: { type: integer, minimum: 0, maximum: 25, description: Defense — Throw Escape }
+        Bd: { type: integer, minimum: 0, maximum: 25, description: Defense — Composure }
+        Ca: { type: integer, minimum: 0, maximum: 25, description: Technique — Accuracy }
+        Cb: { type: integer, minimum: 0, maximum: 25, description: Technique — Judgment }
+        Cc: { type: integer, minimum: 0, maximum: 25, description: Technique — Retaliation }
+        Cd: { type: integer, minimum: 0, maximum: 25, description: Technique — Stage Use }
+        Da: { type: integer, minimum: 0, maximum: 25, description: Spirit — Close Battles }
+        Db: { type: integer, minimum: 0, maximum: 25, description: Spirit — Comeback }
+        Dc: { type: integer, minimum: 0, maximum: 25, description: Spirit — Fighting Spirit }
+        Dd: { type: integer, minimum: 0, maximum: 25, description: Spirit — Concentration }
+        Ea: { type: integer, minimum: 0, maximum: 25, description: Appeal — Respect }
+        Eb: { type: integer, minimum: 0, maximum: 25, description: Appeal — Ambition }
+        Ec: { type: integer, minimum: 0, maximum: 25, description: Appeal — Fairness }
+        Ed: { type: integer, minimum: 0, maximum: 25, description: Appeal — Versatility }
+    PlayerSummaryRequest100:
+      type: object
+      properties:
+        areaId: { type: string, example: "6" }
+        language: { type: string, example: "ru" }
+        place: { type: string, example: "5" }
+        version: { type: integer, example: 30302 }
+        pUserId: { type: string, description: Steam ID владельца сессии; чужой игнорируется }
+    CharacterBattleEntry:
+      type: object
+      properties:
+        charaId: { type: string, example: "chr_0029" }
+        rank: { type: integer, example: 30 }
+        rankPoint: { type: integer, example: 309330 }
+    PlayerSummary100:
+      type: object
+      description: JSON из ответа opcode 100 (только данные владельца сессии)
+      properties:
+        polarisId: { type: string }
+        firstFlag: { type: boolean }
+        banType: { type: integer }
+        crossplayOffFlag: { type: boolean }
+        playerName: { type: string }
+        tekkenPower: { type: integer }
+        charaBattleList:
+          type: array
+          items: { $ref: '#/components/schemas/CharacterBattleEntry' }
+        playStyleData: { $ref: '#/components/schemas/PlayStyleData' }
+        playerTag: { type: integer }
+        seasonId: { type: integer }
+        seasonResetFlag: { type: boolean }
+        pastRankmatchBattleCount: { type: integer }
+        pastQuickmatchBattleCount: { type: integer }
+        pastLobbymatchBattleCount: { type: integer }
+        pastPlayermatchBattleCount: { type: integer }
+    ProfileRequest601:
+      type: object
+      description: Либо userId (backendUserId), либо polarisId (Tekken ID без дефисов)
+      properties:
+        userId: { type: string }
+        polarisId: { type: string, example: "2MB5qq2YQ7N8" }
+    PlayerProfile601:
+      type: object
+      properties:
+        pUserId: { type: string }
+        playerName: { type: string }
+        polarisId: { type: string }
+        onlineId: { type: string }
+        ngWordFlag: { type: integer }
+        platform: { type: integer }
+        areaId: { type: string }
+        language: { type: string }
+        mainCharaId: { type: string, example: "chr_0014" }
+        mainCharaRank: { type: integer, example: 30 }
+        mainCharaRankPoint: { type: integer, example: 308847 }
+        tekkenPower: { type: integer, example: 396995 }
+        titleTextId1: { type: string }
+        titlePlateId1: { type: string }
+        titleTextId2: { type: string }
+        titlePlateId2: { type: string }
+        titleTextId3: { type: string }
+        titlePlateId3: { type: string }
+        myComment: { type: string }
+        bgImageId: { type: string }
+        bgType: { type: integer }
+        bgCharaId: { type: string }
+        customizeItemDataSets:
+          description: Кастомизация (большой объект; в профиле может быть null)
+          type: [object, 'null']
+        avatarData:
+          type: [object, 'null']
+        bgPoseId: { type: string }
+        playStyleData: { $ref: '#/components/schemas/PlayStyleData' }
+        friendStatus: { type: integer }
+        followStatus: { type: integer }
+        rivalStatus: { type: integer }
+        blockStatus: { type: integer }
+        banType: { type: integer }
+        playerTag: { type: integer }
+    BattleHistoryRequest2600:
+      type: object
+      properties:
+        playerType:
+          type: integer
+          enum: [0, 1, 2, 3]
+          description: 0=все, 1=друзья, 2=подписки (follower), 3=соперники (rival)
+        battleType:
+          type: integer
+          enum: [0, 1, 2, 3, 4]
+          description: 0=все, 1=Quick, 2=Ranked, 3=Group, 4=Player/Lobby
+        charaId:
+          type: string
+          description: chr_XXXX или "" (все)
+        enemyCharaId:
+          type: string
+          description: chr_XXXX или "" (все)
+        tagType: { type: integer, description: "смысл не установлен (0)" }
+        highlightFlag: { type: boolean }
+        battleVersion: { type: integer, example: 30301 }
+        polarisId:
+          type: string
+          description: Tekken ID без дефисов; "" = собственная история
+    ReplayDetail:
+      type: object
+      properties:
+        battleId: { type: string }
+        battleType: { type: integer, example: 2 }
+        gameVersion: { type: integer, example: 30302 }
+        winResult: { type: integer, description: "1 = победа 1p, 2 = победа 2p", enum: [1, 2] }
+        totalRoundNum: { type: integer, example: 4 }
+        battleAt: { type: integer, description: unix seconds }
+        viewNum: { type: integer }
+        stageId: { type: string, example: "stg_1100" }
+        highlightFlag: { type: boolean }
+        "1pUserId": { type: string }
+        "1pPlayerName": { type: string }
+        "1pPolarisId": { type: string }
+        "1pOnlineId": { type: string }
+        "1pNgWordFlag": { type: integer }
+        "1pPlatform": { type: integer }
+        "1pRank": { type: integer }
+        "1pTekkenPower": { type: integer }
+        "1pCharaId": { type: string }
+        "1pWinRoundNum": { type: integer }
+        "1pTagType01": { type: integer }
+        "1pTagType02": { type: integer }
+        "1pTagType03": { type: integer }
+        "1pPlayerTag": { type: integer }
+        "2pUserId": { type: string }
+        "2pPlayerName": { type: string }
+        "2pPolarisId": { type: string }
+        "2pOnlineId": { type: string }
+        "2pNgWordFlag": { type: integer }
+        "2pPlatform": { type: integer }
+        "2pRank": { type: integer }
+        "2pTekkenPower": { type: integer }
+        "2pCharaId": { type: string }
+        "2pWinRoundNum": { type: integer }
+        "2pTagType01": { type: integer }
+        "2pTagType02": { type: integer }
+        "2pTagType03": { type: integer }
+        "2pPlayerTag": { type: integer }
+    BattleHistory2600:
+      type: object
+      properties:
+        replayDetailList:
+          type: array
+          description: до 999 записей (потолок экрана повторов); ответ ~780 КБ JSON
+          items: { $ref: '#/components/schemas/ReplayDetail' }
+    LeaderboardRequest2701:
+      type: object
+      required: [leaderboardType, seasonId, platformFlag, charaId, seasonFlag, friendFlag]
+      properties:
+        leaderboardType:
+          type: integer
+          enum: [1, 2, 3]
+          description: 1=Мастерство TEKKEN (Tekken Power), 2=Очки ранга, 3=Победы в ранговых боях
+        seasonId: { type: string, enum: ["1", "2", "3"] }
+        platformFlag: { type: boolean, description: "false=All, true=Steam" }
+        charaId: { type: string, description: "chr_XXXX или \"\"" }
+        seasonFlag: { type: boolean, default: true }
+        friendFlag: { type: boolean, description: "true=Друзья, false=Топ" }
+    LeaderboardRequest2700:
+      allOf:
+        - $ref: '#/components/schemas/LeaderboardRequest2701'
+        - type: object
+          required: [upperRanking]
+          properties:
+            upperRanking:
+              type: integer
+              minimum: 1
+              description: стартовая позиция страницы (1-based), ответ содержит 25 записей N..N+24
+    LeaderboardOwn2701:
+      type: object
+      properties:
+        ownRanking: { type: integer, description: 0 = не ранжирован }
+        ownScore: { type: integer }
+        ownRank: { type: integer }
+        ownCharaId: { type: string }
+        ownTitleTextId1: { type: string }
+        ownTitlePlateId1: { type: string }
+        totalRankingNum: { type: integer, description: "10000 для топа; число друзей для friendFlag=true" }
+    RankingEntry:
+      type: object
+      properties:
+        index: { type: integer }
+        ranking: { type: integer }
+        userId: { type: string }
+        pUserId: { type: string }
+        playerName: { type: string }
+        polarisId: { type: string }
+        onlineId: { type: string }
+        ngWordFlag: { type: integer }
+        platform: { type: integer }
+        score: { type: integer }
+        rank: { type: integer }
+        charaId: { type: string }
+        titleTextId1: { type: string }
+        titlePlateId1: { type: string }
+        playerTag: { type: integer }
+    Leaderboard2700:
+      type: object
+      properties:
+        rankingList:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/RankingEntry' }
+    GameVersions:
+      type: object
+      properties:
+        latest: { type: string, example: "3.03.01" }
+        versions:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              label: { type: string }
+    CharacterListEntry:
+      type: object
+      properties:
+        character_code: { type: string, example: "chr_0018" }
+        name_hash: { type: integer }
+        is_enabled: { type: boolean }
+        is_selectable: { type: boolean }
+        is_playable: { type: boolean }
+        sort_order: { type: integer }
+        full_name_key: { type: string, example: "TEXT_000_UI_CHARACTER_FULL_020" }
+        short_name_jp_key: { type: string }
+        short_name_key: { type: string }
+        origin_key: { type: string }
+        fighting_style_key: { type: string }
+        height_key: { type: string }
+        weight_key: { type: string }
+    CharacterListResponse:
+      type: object
+      properties:
+        version: { type: string }
+        data:
+          type: object
+          properties:
+            entries:
+              type: array
+              items: { $ref: '#/components/schemas/CharacterListEntry' }
+    RankEntry:
+      type: object
+      properties:
+        text_key: { type: string, example: "TEXT_000_UI_DAN_RANK_025" }
+        name: { type: string, example: "tekkenou" }
+        rank: { type: integer, example: 25 }
+    RankListGroup:
+      type: object
+      properties:
+        group_id: { type: integer }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/RankEntry' }
+    RankListResponse:
+      type: object
+      properties:
+        version: { type: string }
+        data:
+          type: object
+          properties:
+            entries:
+              type: array
+              items: { $ref: '#/components/schemas/RankListGroup' }
+    StageEntry:
+      type: object
+      properties:
+        stage_code: { type: string, example: "stg_0100" }
+        stage_name_key: { type: string }
+        level_name: { type: string }
+        is_selectable: { type: boolean }
+        is_active: { type: boolean }
+        is_online_enabled: { type: boolean }
+        is_ranked_enabled: { type: boolean }
+        group_id: { type: string }
+    StageListResponse:
+      type: object
+      properties:
+        version: { type: string }
+        data:
+          type: object
+          properties:
+            entries:
+              type: array
+              items: { $ref: '#/components/schemas/StageEntry' }
+    Localization:
+      type: object
+      additionalProperties:
+        type: string
+      example:
+        TEXT_000_UI_PROFILE_010: Attack
+        TEXT_000_UI_PROFILE_011: Defense
+        TEXT_000_UI_PROFILE_013: Technique
+        TEXT_000_UI_PROFILE_012: Spirit
+        TEXT_000_UI_PROFILE_014: Appeal
+        TEXT_000_UI_PLAYSTYLE_001: Attack Frequency
+        TEXT_000_UI_CHARACTER_FULL_020: Alisa Bosconovitch

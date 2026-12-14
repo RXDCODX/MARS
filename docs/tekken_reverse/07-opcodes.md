@@ -1,0 +1,57 @@
+# 07. Карта опкодов `apimanager/run`
+
+Опкод — номер действия внутри `POST /025448/api/apimanager/run`.
+Значения могут меняться с патчами игры. Таблица собрана по декодированным TCP-потокам
+(не по порядку экспортированных файлов — тот порядок даёт ошибки).
+
+## Проверенные ✅
+
+| Opcode | Payload запроса | Ответ (JSON-ключи) |
+|---:|---|---|
+| 100 | `{"areaId","language","place","version","pUserId"}` | **своя сводка**: `polarisId, firstFlag, banType, crossplayOffFlag, playerName, tekkenPower, charaBattleList, playStyleData, playerTag, seasonId, seasonResetFlag, past*BattleCount` |
+| 101 | `{}` | `notifyList, informationList, systemConfigVersion` |
+| 105 | `{"country","language"}` | `distributeList, disconnectNotice` |
+| 204 | `{"language","place"}` | `lobbyList` |
+| 256 | заголовок без user/session | окружение: `[0, cosmosUrl, polarisUrl]` (совпадает с `get_env_v3`) |
+| 601 | `{"userId"}` или `{"polarisId"}` | **профиль**: `pUserId, playerName, polarisId, onlineId, platform, areaId, language, mainCharaId, mainCharaRank, mainCharaRankPoint, tekkenPower, customization, playStyleData, соцстатусы` |
+| 604 | `{"userId": "<свой backendUserId>"}` | свой профиль; та же схема, что 601 |
+| 1200 | `{"language","country","transitionSourceType",...}` | витрина: `storeId, itemList, showcasePickupList, showcaseList, remainingTime` |
+| 1202 | `{}` | `notifyFlag` |
+| 1204 | `{"language","country"}` | `detailList` |
+| 1205 | `{}` | `storeId, sellDataList` |
+| 1401 | `{}` | `dataList` |
+| 1500 | `{}` | `followList` |
+| 1600 | `{}` | `friendList` |
+| 1601 | `{}` | `applyingFriendList` |
+| 1604 | `{}` | `awaitingFriendList` |
+| 1608 | `{"token":"<steamId>"}` | `pFriendList` |
+| 1701 | `{}` | `blockList` |
+| 1800 | `{}` | `rivalUserId, userListData` |
+| 2300 | `{"place":"5"}` | `infoList` (новости) |
+| 2500 | `{}` | `itemList` (инвентарь/контент) |
+| 2503 | `{"token":"<steamId>","dlcAppId":[...]}` | `cheatCheck` |
+| 2600 | `{"playerType","battleType","charaId","enemyCharaId","tagType","highlightFlag","battleVersion","polarisId"}` | **история боёв**: `replayDetailList[]` |
+| 2700 | `{"leaderboardType","seasonId","upperRanking","platformFlag","charaId","seasonFlag","friendFlag"}` | **список лидеров**: `rankingList[]` |
+| 2701 | то же без `upperRanking` | своя позиция: `ownRanking, ownScore, ownRank, ownCharaId, ownTitleTextId1, ownTitlePlateId1, totalRankingNum` |
+| 2900 | `{"transitionSourceType","transitionSourceId"}` | Fight Pass (большой ответ) |
+| 2901 | `{}` | Fight Pass детали (`roundNum, fightpassName, fightpassLvNow, ...`) |
+| 2902 | `{}` | Fight Pass награды (`rewardList, vcTotalAmount, ...`) |
+| 3001 | `{}` | пустой массив (служебная проверка) |
+
+Также в трафике встречались `result=0`, `result=1` и служебные вызовы без опкода (kpi, agree_kpi,
+get_env_v3, get_tracking_num, auth) — они идут на REST-пути `/000000/api/...` и `/025448/api/...`,
+а не через `apimanager/run`.
+
+## Важное
+
+- **601** — профиль любого игрока (по `userId` или `polarisId`).
+- **2600** — история боёв любого игрока по `polarisId`; пустой `polarisId` = своя.
+- **2700/2701** — лидерборды.
+- **100** — только свои данные: `pUserId` игнорируется (проверено 14.12.2026).
+- Ошибка в `opcode_scan.csv` старого репозитория: для payload `{"areaId":"6",...}` указан опкод `88`,
+  тогда как декодированный MessagePack даёт `100`. Верить только сырым объектам/потокам.
+
+## Семантика `result`
+
+- `0` — успех;
+- `1` — как правило, протухшая/чужая/уже использованная rolling-сессия (payload `null` или пустой).
