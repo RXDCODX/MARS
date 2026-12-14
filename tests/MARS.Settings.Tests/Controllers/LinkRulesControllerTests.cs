@@ -130,6 +130,39 @@ public sealed class LinkRulesControllerTests : IDisposable
         Assert.NotEmpty(result.Result.Errors);
     }
 
+    /// <summary>
+    /// Каталог переменных знает платформа, а не хранилище: правило с реальными
+    /// именами Telegram должно и сохраняться, и проходить проверку.
+    /// </summary>
+    [Fact]
+    public async Task PlatformVariablesInReplacementAreAccepted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string replacement = "https://y.com/{chatId}/{messageLink}";
+
+        var response = await _controller.Create(
+            new LinkRuleSaveRequest(
+                "Telegram",
+                0,
+                true,
+                "^https?://x\\.com/\\w+$",
+                replacement,
+                "Reply",
+                ["Telegram"],
+                "All",
+                false,
+                []
+            ),
+            ct
+        );
+        var validation = _controller.Validate(new ValidateRuleRequest("x", replacement));
+
+        var saved = Envelope(response);
+        Assert.True(saved.Success);
+        Assert.Equal(replacement, saved.Result!.Replacement);
+        Assert.True(Envelope(validation).Result!.IsValid);
+    }
+
     private static OperationResult<T> Envelope<T>(ActionResult<OperationResult<T>> response) =>
         Assert.IsType<OkObjectResult>(response.Result).Value is OperationResult<T> envelope
             ? envelope

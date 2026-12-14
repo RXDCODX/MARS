@@ -32,14 +32,13 @@ public sealed class LinkRuleServiceTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
 
-        var second = await _service.CreateAsync(RuleInputs.Valid("Second", order: 2), [], ct);
+        var second = await _service.CreateAsync(RuleInputs.Valid("Second", order: 2), ct);
         var first = await _service.CreateAsync(
             RuleInputs.Valid("First", order: 1) with
             {
                 ChatScope = LinkRuleChatScope.Whitelist,
                 Chats = [new LinkRuleChatInput(LinkRulePlatform.Telegram, "-100", "Чат")],
             },
-            [],
             ct
         );
 
@@ -71,7 +70,6 @@ public sealed class LinkRuleServiceTests : IDisposable
                     new LinkRuleChatInput(LinkRulePlatform.Discord, "-200", "Второй"),
                 ],
             },
-            [],
             ct
         );
         var id = created.Result!.Id;
@@ -85,7 +83,6 @@ public sealed class LinkRuleServiceTests : IDisposable
                 ChatScope = LinkRuleChatScope.Blacklist,
                 Chats = [new LinkRuleChatInput(LinkRulePlatform.Discord, "-300", "Третий")],
             },
-            [],
             ct
         );
 
@@ -110,7 +107,6 @@ public sealed class LinkRuleServiceTests : IDisposable
                 ChatScope = LinkRuleChatScope.Whitelist,
                 Chats = [new LinkRuleChatInput(LinkRulePlatform.Telegram, "-100", "Чат")],
             },
-            [],
             ct
         );
 
@@ -128,7 +124,7 @@ public sealed class LinkRuleServiceTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
 
-        var updated = await _service.UpdateAsync(Guid.CreateVersion7(), RuleInputs.Valid(), [], ct);
+        var updated = await _service.UpdateAsync(Guid.CreateVersion7(), RuleInputs.Valid(), ct);
         var deleted = await _service.DeleteAsync(Guid.CreateVersion7(), ct);
 
         Assert.False(updated.Success);
@@ -166,7 +162,6 @@ public sealed class LinkRuleServiceTests : IDisposable
             {
                 ChatScope = LinkRuleChatScope.Whitelist,
             },
-            [],
             ct
         );
 
@@ -178,7 +173,7 @@ public sealed class LinkRuleServiceTests : IDisposable
     }
 
     [Fact]
-    public void ValidateRejectsBrokenPatternAndUnknownVariable()
+    public void ValidateRejectsBrokenPatternAndUnpairedBraces()
     {
         var service = new LinkRuleService(
             Mock.Of<ILinkRuleRepository>(),
@@ -186,23 +181,26 @@ public sealed class LinkRuleServiceTests : IDisposable
             TimeProvider.System
         );
 
-        var broken = service.Validate("(", "https://x.com/$1", []);
-        var unknown = service.Validate("x", "https://x.com/{nope}", []);
-        var overlong = service.Validate("x", new string('a', 2001), []);
+        var broken = service.Validate("(", "https://x.com/$1");
+        var unpaired = service.Validate("x", "https://x.com/{chatId");
+        var empty = service.Validate("x", "https://x.com/{}");
+        var overlong = service.Validate("x", new string('a', 2001));
 
         Assert.False(broken.IsValid);
         Assert.Contains(
             broken.Errors,
             error => error.Contains("Некорректное", StringComparison.Ordinal)
         );
-        Assert.False(unknown.IsValid);
-        Assert.Contains("{nope}", unknown.Errors.Single(), StringComparison.Ordinal);
+        Assert.False(unpaired.IsValid);
+        Assert.Contains("{", unpaired.Errors.Single(), StringComparison.Ordinal);
+        Assert.False(empty.IsValid);
+        Assert.Contains("пустое", empty.Errors.Single(), StringComparison.Ordinal);
         Assert.False(overlong.IsValid);
         Assert.Contains("длиннее 2000", overlong.Errors.Single(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ValidateAcceptsEmptyByDesignPlaceholdersAndKnownVariables()
+    public void ValidateAcceptsPlatformVariablesAndEscapedBraces()
     {
         var service = new LinkRuleService(
             Mock.Of<ILinkRuleRepository>(),
@@ -210,10 +208,30 @@ public sealed class LinkRuleServiceTests : IDisposable
             TimeProvider.System
         );
 
-        var valid = service.Validate("^https?://x\\.com/\\w+$", "https://y.com/{user}", ["user"]);
+        var valid = service.Validate(
+            "^https?://x\\.com/\\w+$",
+            "https://y.com/{chatId}/{{literal}}/{messageLink}"
+        );
 
         Assert.True(valid.IsValid);
         Assert.Empty(valid.Errors);
+    }
+
+    [Fact]
+    public async Task CreateAcceptsPlatformVariablesThatAreNotInAnyLocalCatalog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var created = await _service.CreateAsync(
+            RuleInputs.Valid() with
+            {
+                Replacement = "https://y.com/{chatId}/{messageLink}",
+            },
+            ct
+        );
+
+        Assert.True(created.Success);
+        Assert.Equal("https://y.com/{chatId}/{messageLink}", created.Result!.Replacement);
     }
 
     [Fact]

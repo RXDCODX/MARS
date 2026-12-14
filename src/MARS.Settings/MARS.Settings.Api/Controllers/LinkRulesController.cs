@@ -16,13 +16,6 @@ namespace MARS.Settings.Api.Controllers;
 [Tags("LinkRules")]
 public sealed class LinkRulesController(LinkRuleService service) : ControllerBase
 {
-    /// <summary>
-    /// Переменные, которые потребители умеют подставлять в замену. Список живёт
-    /// здесь, а не в Application: какие переменные есть у платформы — знание
-    /// платформы, а не хранилища правил.
-    /// </summary>
-    private static readonly string[] KnownVariables = ["user"];
-
     [HttpGet]
     public async Task<ActionResult<OperationResult<LinkRulesSnapshotDto>>> Get(
         CancellationToken cancellationToken = default
@@ -61,7 +54,7 @@ public sealed class LinkRulesController(LinkRuleService service) : ControllerBas
         }
         else
         {
-            result = await SaveAsync(service.CreateAsync(input, KnownVariables, cancellationToken));
+            result = await SaveAsync(service.CreateAsync(input, cancellationToken));
         }
 
         return result;
@@ -86,9 +79,7 @@ public sealed class LinkRulesController(LinkRuleService service) : ControllerBas
         }
         else
         {
-            result = await SaveAsync(
-                service.UpdateAsync(id, input, KnownVariables, cancellationToken)
-            );
+            result = await SaveAsync(service.UpdateAsync(id, input, cancellationToken));
         }
 
         return result;
@@ -140,7 +131,7 @@ public sealed class LinkRulesController(LinkRuleService service) : ControllerBas
         }
         else
         {
-            var validation = service.Validate(request.Pattern, request.Replacement, KnownVariables);
+            var validation = service.Validate(request.Pattern, request.Replacement);
             result = Ok(
                 OperationResult<ValidateRuleResult>.Ok(
                     new ValidateRuleResult(validation.IsValid, validation.Errors)

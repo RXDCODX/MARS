@@ -122,6 +122,53 @@ public static class LinkRuleEngine
     }
 
     /// <summary>
+    /// Проверка синтаксиса шаблона замены: незакрытая <c>{</c> и пустое <c>{}</c>.
+    /// <c>null</c> — шаблон валиден.
+    /// </summary>
+    /// <remarks>
+    /// Принадлежность имени переменной каталогу платформы здесь не проверяется:
+    /// у Telegram и Discord разные наборы, и место правил (MARS.Settings) о них
+    /// знать не может.
+    /// </remarks>
+    public static string? ValidateReplacement(string? replacement)
+    {
+        if (string.IsNullOrWhiteSpace(replacement))
+        {
+            return "Текст замены не может быть пустым.";
+        }
+
+        for (var index = 0; index < replacement.Length; index++)
+        {
+            if (replacement[index] != '{')
+            {
+                continue;
+            }
+
+            if (index + 1 < replacement.Length && replacement[index + 1] == '{')
+            {
+                index++;
+                continue;
+            }
+
+            var end = replacement.IndexOf('}', index + 1);
+
+            if (end < 0)
+            {
+                return "В тексте замены есть { без парной }.";
+            }
+
+            if (end == index + 1)
+            {
+                return "В тексте замены пустое имя переменной: {}.";
+            }
+
+            index = end;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Переменные шаблона замены, которых нет среди известных. Нужна панели,
     /// чтобы не сохранить правило, которое молча никогда не сработает.
     /// </summary>
@@ -297,7 +344,7 @@ public static class LinkRuleEngine
                 text,
                 match =>
                 {
-                    var replaced = ApplyVariables(match.Result(replacement), variables);
+                    var replaced = BuildReplacement(match, replacement, variables);
                     if (replaced is null)
                     {
                         missing = true;
@@ -368,7 +415,7 @@ public static class LinkRuleEngine
                 value,
                 match =>
                 {
-                    var replaced = ApplyVariables(match.Result(replacement), variables);
+                    var replaced = BuildReplacement(match, replacement, variables);
                     if (replaced is null)
                     {
                         missing = true;
@@ -389,6 +436,51 @@ public static class LinkRuleEngine
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Собирает замену для одного совпадения: <c>{name}</c> берётся из контекста,
+    /// <c>$1</c> разворачивается по совпадению.
+    /// </summary>
+    /// <remarks>
+    /// Группы разворачиваются внутри литеральных частей шаблона, а значения
+    /// переменных вставляются как есть. Иначе текст, захваченный группой (или
+    /// чужое имя пользователя), разбирался бы повторно и мог внедрить
+    /// <c>{chatId}</c> или <c>$1</c> в опубликованную ссылку.
+    /// </remarks>
+    private static string? BuildReplacement(
+        Match match,
+        string template,
+        IReadOnlyDictionary<string, string?> variables
+    )
+    {
+        var builder = new StringBuilder(template.Length);
+
+        foreach (var (literal, variable) in ParseTemplate(template))
+        {
+            if (variable is null)
+            {
+                if (literal.Length > 0)
+                {
+                    builder.Append(match.Result(literal));
+                }
+
+                continue;
+            }
+
+            if (
+                variables is null
+                || !variables.TryGetValue(variable, out var value)
+                || string.IsNullOrEmpty(value)
+            )
+            {
+                return null;
+            }
+
+            builder.Append(value);
+        }
+
+        return builder.ToString();
     }
 
     /// <summary>

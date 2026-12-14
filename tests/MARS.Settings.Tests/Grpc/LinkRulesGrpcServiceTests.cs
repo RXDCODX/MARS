@@ -43,7 +43,6 @@ public sealed class LinkRulesGrpcServiceTests : IDisposable
                 IgnoreBots = true,
                 Chats = [new LinkRuleChatInput(LinkRulePlatform.Discord, "42", "Канал")],
             },
-            [],
             ct
         );
         await _service.SetMasterEnabledAsync(false, ct);
