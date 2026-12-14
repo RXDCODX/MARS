@@ -1,0 +1,202 @@
+using System.Globalization;
+using MARS.Shared.Kernel.Observability;
+using MARS.Steam.Application.Ports;
+using MARS.Steam.Application.Services;
+using MARS.Steam.Domain.Entities;
+using MARS.Steam.Infrastructure.Steam;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace MARS.Steam.Infrastructure.Workers;
+
+/// <summary>
+/// Держит вход в Steam и прогоняет presence целей через обработчик.
+/// </summary>
+/// <remarks>
+/// Цикл стойкий: сетевая ошибка или отказ Steam не роняют хост, а дают паузу и
+/// новую попытку. Отозванный токен не повторяется до его смены — иначе сервис
+/// крутил бы логин бесконечно и ловил ограничение Steam.
+/// </remarks>
+public sealed class SteamPresenceWorker(
+    ISteamSession session,
+    ISteamAccountRepository accounts,
+    ISteamTargetRepository targets,
+    ISteamPresenceProcessor processor,
+    ISteamStateNotifier notifier,
+    SteamConnectionState connectionState,
+    TimeProvider timeProvider,
+    IBusinessActivityLogger activity,
+    ILogger<SteamPresenceWorker> logger
+) : BackgroundService
+{
+    /// <summary>Как часто сервис перечитывает presence целей.</summary>
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>Пауза перед повторной попыткой, чтобы не долбить Steam и базу.</summary>
+    public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
+
+    private string? _rejectedToken;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (!await RunOnceAsync(stoppingToken))
+                {
+                    await Task.Delay(RetryDelay, stoppingToken);
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Ошибка фонового цикла MARS.Steam");
+                connectionState.ReportFailure(ex.Message);
+                await Task.Delay(RetryDelay, stoppingToken);
+            }
+        }
+
+        await session.DisconnectAsync();
+        connectionState.ReportDisconnected();
+    }
+
+    /// <summary>Один проход: вход и опрос до обрыва либо остановки сервиса.</summary>
+    /// <returns><c>false</c>, если попытка входа не удалась и нужна пауза.</returns>
+    private async Task<bool> RunOnceAsync(CancellationToken stoppingToken)
+    {
+        var account = await accounts.GetAsync(stoppingToken);
+
+        if (account is null || string.IsNullOrEmpty(account.RefreshToken))
+        {
+            connectionState.ReportFailure("Учётная запись Steam не подключена.");
+
+            return false;
+        }
+
+        if (string.Equals(_rejectedToken, account.RefreshToken, StringComparison.Ordinal))
+        {
+            // Steam уже отказал в этом токене: ждём, пока его заменят из UI.
+            return false;
+        }
+
+        var logon = await session.LogOnAsync(account.RefreshToken, stoppingToken);
+
+        if (!logon.Success)
+        {
+            _rejectedToken = logon.TokenRevoked ? account.RefreshToken : null;
+
+            await ReportFailureAsync(
+                account,
+                logon.Error ?? "Не удалось войти в Steam.",
+                stoppingToken
+            );
+
+            return false;
+        }
+
+        _rejectedToken = null;
+        connectionState.ReportLoggedOn();
+        await ReportLoggedOnAsync(account, stoppingToken);
+
+        try
+        {
+            await PollAsync(stoppingToken);
+        }
+        finally
+        {
+            await session.DisconnectAsync();
+            connectionState.ReportDisconnected();
+        }
+
+        return true;
+    }
+
+    private async Task PollAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+
+        do
+        {
+            if (!session.IsConnected)
+            {
+                // Обрыв соединения не виден в presence: без этой проверки цикл
+                // опрашивал бы кэш и молчал, пока сервис не остановят.
+                throw new InvalidOperationException("Соединение со Steam потеряно.");
+            }
+
+            var enabled = await targets.ListEnabledAsync(stoppingToken);
+
+            if (enabled.Count > 0)
+            {
+                var steamIds = enabled
+                    .Select(target => target.SteamId64)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
+
+                var presences = await session.RequestPresenceAsync(steamIds, stoppingToken);
+
+                await processor.ProcessAsync(enabled, presences, stoppingToken);
+            }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    private async Task ReportLoggedOnAsync(
+        SteamAccount account,
+        CancellationToken cancellationToken
+    )
+    {
+        account.SteamId64 = session.SteamId64 ?? account.SteamId64;
+        account.LastLogonAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        account.LastError = null;
+
+        await accounts.SaveAsync(account, cancellationToken);
+        await notifier.AccountStatusChangedAsync(SteamDtoMapper.ToDto(account), cancellationToken);
+
+        activity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-account",
+                Action = "logon",
+                Summary = "Вход в Steam выполнен",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                SubjectType = "steam-account",
+                SubjectId = account.SteamId64,
+            }
+        );
+    }
+
+    private async Task ReportFailureAsync(
+        SteamAccount account,
+        string error,
+        CancellationToken cancellationToken
+    )
+    {
+        connectionState.ReportFailure(error);
+
+        if (string.Equals(account.LastError, error, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        account.LastError = error;
+        await accounts.SaveAsync(account, cancellationToken);
+        await notifier.AccountStatusChangedAsync(SteamDtoMapper.ToDto(account), cancellationToken);
+
+        activity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-account",
+                Action = "logon-failed",
+                Summary = $"Вход в Steam не выполнен: {error}",
+                Outcome = BusinessActivityOutcome.Failed,
+                Level = BusinessActivityLevel.Error,
+                SubjectType = "steam-account",
+                SubjectId = account.Id.ToString(CultureInfo.InvariantCulture),
+            }
+        );
+    }
+}
