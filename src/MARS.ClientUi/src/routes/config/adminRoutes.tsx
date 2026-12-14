@@ -20,6 +20,9 @@ const TelegramDiscordBridgePage = lazy(telegramDiscordBridgePageLoader);
 const linkRulesPageLoader = () => import("@/pages/LinkRulesPage");
 const LinkRulesPage = lazy(linkRulesPageLoader);
 
+const steamPageLoader = () => import("@/pages/SteamPage");
+const SteamPage = lazy(steamPageLoader);
+
 const rootStatePageLoader = () =>
   import("@/pages").then(m => ({
     default: m.RootStatePage,
@@ -91,6 +94,7 @@ registerPrefetchComponents([
   autoMessagesPageLoader,
   telegramDiscordBridgePageLoader,
   linkRulesPageLoader,
+  steamPageLoader,
   environmentVariablesPageLoader,
   rootStatePageLoader,
   commandsPageLoader,
@@ -162,6 +166,18 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <LinkRulesPage />
+        </Suspense>
+      </Layout>
+    ),
+  },
+  {
+    path: "/steam",
+    name: "Steam",
+    type: "control panel",
+    element: (
+      <Layout>
+        <Suspense fallback={<PageLoader />}>
+          <SteamPage />
         </Suspense>
       </Layout>
     ),

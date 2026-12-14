@@ -40,6 +40,7 @@ const GATEWAY_MANAGED_PATH_PREFIXES = [
   "/api/EnvironmentVariable",
   "/api/StreamArchive",
   "/api/ShikimoriRateLimiter",
+  "/api/Steam",
 ] as const;
 
 /**

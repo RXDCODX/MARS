@@ -1,0 +1,187 @@
+.pageWrapper {
+  max-width: 1400px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+
+  h1 {
+    margin: 0;
+    color: var(--site-text-primary);
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    max-width: 72ch;
+    margin: 0.25rem 0 0;
+    color: var(--site-text-secondary);
+    font-size: 0.875rem;
+  }
+}
+
+.accountCard,
+.sectionCard {
+  border-radius: 12px;
+  box-shadow: none;
+
+  &:not(:last-child) {
+    margin-bottom: 1rem;
+  }
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--site-text-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.cardHint {
+  max-width: 72ch;
+  margin: 0.25rem 0 0;
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.count {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--site-bg-tertiary);
+  color: var(--site-text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.accountMeta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0 0 1rem;
+
+  dt {
+    color: var(--site-text-secondary);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  dd {
+    margin: 0.15rem 0 0;
+    color: var(--site-text-primary);
+    font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.accountAlert {
+  margin-bottom: 1rem;
+}
+
+.loginTabs {
+  margin-top: 0.5rem;
+}
+
+.qrPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.qrCode {
+  padding: 0.75rem;
+  border: 1px solid var(--site-border-primary);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.qrHint {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.credentialsForm {
+  max-width: 460px;
+}
+
+.formActions {
+  margin-bottom: 0;
+}
+
+.connectedNote {
+  margin: 0;
+  color: var(--site-text-secondary);
+  font-size: 0.875rem;
+}
+
+.tableWrapper {
+  overflow-x: auto;
+}
+
+.strong {
+  color: var(--site-text-primary);
+  font-weight: 600;
+}
+
+.secondary {
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.mono {
+  color: var(--site-text-primary);
+  font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.templatePreview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+@media (width <= 768px) {
+  .pageWrapper {
+    padding: 1rem;
+  }
+
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .accountMeta {
+    grid-template-columns: 1fr;
+  }
+}
