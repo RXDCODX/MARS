@@ -1,6 +1,8 @@
 using Grpc.Core;
+using Grpc.Net.ClientFactory;
 using MARS.Platform.Infrastructure.Grpc.Settings;
 using MARS.Shared.Kernel.Text;
+using Moq;
 using ProtoLinkRules = MARS.Shared.Contracts.Settings.Control;
 
 namespace MARS.Shared.Tests.Grpc;
@@ -177,6 +179,31 @@ public class LinkRulesApiTests
         );
     }
 
+    [Fact]
+    public async Task GetLinkRulesAsync_CallsSettingsServiceAndMapsResponse()
+    {
+        var response = new ProtoLinkRules.GetLinkRulesResponse
+        {
+            MasterEnabled = true,
+            Rules = { MakeRule(_ => { }) },
+        };
+        var invoker = new StubCallInvoker(response);
+        var factory = new Mock<GrpcClientFactory>();
+        factory
+            .Setup(f =>
+                f.CreateClient<ProtoLinkRules.LinkRulesService.LinkRulesServiceClient>("Settings")
+            )
+            .Returns(new ProtoLinkRules.LinkRulesService.LinkRulesServiceClient(invoker));
+
+        var snapshot = await new LinkRulesApi(factory.Object).GetLinkRulesAsync(
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("/mars.settings.LinkRulesService/GetLinkRules", invoker.MethodFullName);
+        Assert.True(snapshot.MasterEnabled);
+        Assert.Equal(RuleId, Assert.Single(snapshot.Rules).Id);
+    }
+
     private static ProtoLinkRules.LinkRuleMessage MakeRule(
         Action<ProtoLinkRules.LinkRuleMessage> configure
     )
@@ -194,5 +221,61 @@ public class LinkRulesApiTests
 
         configure(rule);
         return rule;
+    }
+
+    /// <summary>
+    /// Подставной транспорт: отвечает заготовленным ответом и запоминает
+    /// вызванный метод сервиса, не поднимая настоящий канал.
+    /// </summary>
+    private sealed class StubCallInvoker(ProtoLinkRules.GetLinkRulesResponse response) : CallInvoker
+    {
+        public string? MethodFullName { get; private set; }
+
+        public override AsyncUnaryCall<TResponse> AsyncUnaryCall<TRequest, TResponse>(
+            Method<TRequest, TResponse> method,
+            string? host,
+            CallOptions options,
+            TRequest request
+        )
+        {
+            MethodFullName = method.FullName;
+
+            return new AsyncUnaryCall<TResponse>(
+                Task.FromResult((TResponse)(object)response),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }
+            );
+        }
+
+        public override TResponse BlockingUnaryCall<TRequest, TResponse>(
+            Method<TRequest, TResponse> method,
+            string? host,
+            CallOptions options,
+            TRequest request
+        ) => throw new NotSupportedException();
+
+        public override AsyncServerStreamingCall<TResponse> AsyncServerStreamingCall<
+            TRequest,
+            TResponse
+        >(
+            Method<TRequest, TResponse> method,
+            string? host,
+            CallOptions options,
+            TRequest request
+        ) => throw new NotSupportedException();
+
+        public override AsyncClientStreamingCall<TRequest, TResponse> AsyncClientStreamingCall<
+            TRequest,
+            TResponse
+        >(Method<TRequest, TResponse> method, string? host, CallOptions options) =>
+            throw new NotSupportedException();
+
+        public override AsyncDuplexStreamingCall<TRequest, TResponse> AsyncDuplexStreamingCall<
+            TRequest,
+            TResponse
+        >(Method<TRequest, TResponse> method, string? host, CallOptions options) =>
+            throw new NotSupportedException();
     }
 }
