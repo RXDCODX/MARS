@@ -53,6 +53,11 @@ services:
   settings:
     image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-settings:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
     build: !reset null
+  # Ключ совпадает с именем службы базового compose: иначе вместо подмены
+  # сборки на готовый образ появился бы второй контейнер рядом с первым.
+  steam:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-steam:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
   alerts:
     image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-alerts:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
     build: !reset null
