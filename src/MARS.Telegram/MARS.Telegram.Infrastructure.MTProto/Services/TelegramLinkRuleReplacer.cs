@@ -410,10 +410,9 @@ public sealed class TelegramLinkRuleReplacer(
 
     private static string? BuildMessageLink(TelegramIncomingMessage message)
     {
-        // Адрес t.me/c существует только у поста канала или супергруппы: в личке
-        // и legacy-группе он вёл бы в никуда, поэтому правило с этой переменной
-        // лучше пропустить.
-        if (!message.IsChannelPost || message.Peer is not TL.InputPeerChannel)
+        // Адрес t.me/c существует у канала и супергруппы: оба приходят как
+        // InputPeerChannel. В личке и обычной группе он вёл бы в никуда.
+        if (message.Peer is not TL.InputPeerChannel)
         {
             return null;
         }
