@@ -33,6 +33,7 @@ scrape_configs:
           - 'admin:8080'
           - 'shikimori:8080'
           - 'settings:8080'
+          - 'steam:8080'
     relabel_configs:
       - source_labels: [__address__]
         regex: '(.+):(\d+)'

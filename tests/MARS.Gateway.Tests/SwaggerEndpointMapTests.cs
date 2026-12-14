@@ -34,6 +34,7 @@ public class SwaggerEndpointMapTests
             "MediaStorage",
             "Admin",
             "Settings",
+            "Steam",
         };
 
         foreach (var name in expected)
