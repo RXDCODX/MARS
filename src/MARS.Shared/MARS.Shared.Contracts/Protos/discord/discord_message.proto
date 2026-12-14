@@ -9,6 +9,7 @@ import "google/protobuf/empty.proto";
 service DiscordMessageService {
   rpc SendMessage (DiscordMessageSendRequest) returns (google.protobuf.Empty);
   rpc SendFile (DiscordFileSendRequest) returns (google.protobuf.Empty);
+  rpc IsUserInVoice (DiscordUserVoiceRequest) returns (DiscordUserVoiceResponse);
 }
 
 message DiscordMessageSendRequest {
@@ -24,4 +25,14 @@ message DiscordFileSendRequest {
   string caption = 5;
   int64 reply_to_message_id = 6;
   int32 media_kind = 7;
+}
+
+message DiscordUserVoiceRequest {
+  string guild_id = 1;
+  string user_id = 2;
+}
+
+message DiscordUserVoiceResponse {
+  bool in_voice = 1;
+  string channel_id = 2;
 }
