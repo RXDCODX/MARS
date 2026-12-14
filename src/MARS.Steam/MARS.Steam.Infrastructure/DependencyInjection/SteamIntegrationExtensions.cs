@@ -47,6 +47,15 @@ public static class SteamIntegrationExtensions
         // Одна сессия Steam на процесс: параллельные входы под одним токеном
         // Steam воспринимает как вторую сессию и выбивает первую.
         services.AddSingleton<ISteamSession, SteamSession>();
+
+        // Данные лобби спрашивает та же сессия: отдельного подключения к Steam
+        // для этого не нужно.
+        services.AddSingleton<ISteamLobbyDetailsProvider>(provider =>
+            provider.GetRequiredService<ISteamSession>() as ISteamLobbyDetailsProvider
+            ?? throw new InvalidOperationException(
+                "ISteamSession должен реализовывать ISteamLobbyDetailsProvider."
+            )
+        );
         services.AddSingleton<ISteamLoginSession, SteamLoginSession>();
 
         services.AddSingleton<ISteamMessageSender, GrpcSteamMessageSender>();
