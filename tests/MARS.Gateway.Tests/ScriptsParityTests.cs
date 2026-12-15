@@ -1913,82 +1913,59 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>
-    /// <c>deploy</c> сверяет пароли сервисных ролей Postgres с файлом окружения
-    /// до запуска приложений.
+    /// Роли, базы и пароли сервисов приводит к окружению сервис <c>db-init</c>,
+    /// а не отдельная сверка в скриптах деплоя.
     /// </summary>
     /// <remarks>
-    /// <c>01-databases.sh</c> создаёт роли только на пустом томе, поэтому смена
-    /// <c>MARS_*_PASSWORD</c> оставляет у роли старый пароль и валит сервис на
-    /// <c>28P01</c>. Сверка идёт между инфраструктурной и прикладными волнами;
-    /// в dry-run печатается только факт, без значений — секрет не должен утечь
-    /// в лог.
+    /// <c>01-databases.sh</c> раньше выполнялся только на пустом томе: новый
+    /// сервис оставался без роли и базы, а смена <c>MARS_*_PASSWORD</c> не
+    /// доходила до роли. Теперь скрипт идемпотентно создаёт недостающее и
+    /// обновляет пароли, а compose запускает его через <c>db-init</c> до
+    /// сервисов с БД. Дублирующая сверка в скриптах удалена: она падала на
+    /// отсутствующей роли до того, как <c>db-init</c> успевал её создать.
     /// </remarks>
     [Fact]
-    public void DeployСверяетПаролиРолейДоЗапускаПриложения()
+    public void РолиИБазыПриводитСервисDbInit()
     {
-        var directory = Path.Combine(
-            RepositoryRoot,
-            "TestResults",
-            "dbpass-" + Guid.NewGuid().ToString("N")
+        var compose = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.yml")
         );
-        Directory.CreateDirectory(directory);
-        var envFile = Path.Combine(directory, "setup.env");
-        File.WriteAllText(
-            envFile,
-            "POSTGRES_USER=mars\nPOSTGRES_PASSWORD=super-secret-pw\nMARS_TWITCH_PASSWORD=totally-secret-pw\n"
+
+        Assert.Contains(
+            "db-init: { condition: service_completed_successfully }",
+            compose,
+            StringComparison.Ordinal
         );
-        var relative = Path.GetRelativePath(RepositoryRoot, envFile).Replace('\\', '/');
-        const string services = "postgres rabbitmq gateway";
-        var checkedPlatforms = 0;
 
-        try
+        var script = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(
+                "infrastructure",
+                "db-init",
+                "01-databases.sh"
+            )
+        );
+
+        foreach (var fragment in new[] { "ALTER ROLE", "CREATE ROLE", "CREATE DATABASE" })
         {
-            var windows = RunPowerShell(
-                "$env:MARS_COMPOSE_DRY_RUN='1'; "
-                    + $"$env:MARS_COMPOSE_SERVICES='{services}'; "
-                    + ". ./scripts/windows/common.ps1; "
-                    + "$compose = @('compose') + (Get-MarsComposeArgument -Mode Release); "
-                    + "Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout 5 "
-                    + $"-PasswordEnvFile '{relative}'"
-            );
-
-            if (windows is not null)
-            {
-                checkedPlatforms++;
-                Assert.Equal(0, windows.ExitCode);
-                Assert.Contains("Сверка паролей", windows.Output, StringComparison.Ordinal);
-                Assert.DoesNotContain(
-                    "totally-secret-pw",
-                    windows.Output,
-                    StringComparison.Ordinal
-                );
-                Assert.DoesNotContain("super-secret-pw", windows.Output, StringComparison.Ordinal);
-            }
-
-            var unix = RunBash(
-                "export MARS_COMPOSE_DRY_RUN=1; "
-                    + $"export MARS_COMPOSE_SERVICES='{services}'; "
-                    + $". ./scripts/unix/common.sh; compose_up_in_waves release 5 4 '{relative}'"
-            );
-
-            if (unix is not null)
-            {
-                checkedPlatforms++;
-                Assert.Equal(0, unix.ExitCode);
-                Assert.Contains("Сверка паролей", unix.Output, StringComparison.Ordinal);
-                Assert.DoesNotContain("totally-secret-pw", unix.Output, StringComparison.Ordinal);
-                Assert.DoesNotContain("super-secret-pw", unix.Output, StringComparison.Ordinal);
-            }
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
+            Assert.Contains(fragment, script, StringComparison.Ordinal);
         }
 
-        Assert.True(
-            checkedPlatforms > 0,
-            "Не найден ни PowerShell, ни bash: сверка паролей ролей не проверена."
-        );
+        foreach (
+            var file in new[]
+            {
+                new[] { "scripts", "windows", "deploy.ps1" },
+                new[] { "scripts", "windows", "common.ps1" },
+                new[] { "scripts", "unix", "deploy.sh" },
+                new[] { "scripts", "unix", "common.sh" },
+            }
+        )
+        {
+            var text = File.ReadAllText(ClientUiImageWorkflowTests.FindRepositoryFile(file));
+
+            Assert.DoesNotContain("Sync-MarsDatabasePasswords", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("sync_database_passwords", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("PasswordEnvFile", text, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
