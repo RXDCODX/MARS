@@ -20,7 +20,9 @@ vi.mock("@/shared/api/http-clients/EnvironmentVariable", () => ({
   }),
 }));
 
-const makeVar = (overrides: Partial<EnvironmentVariableDto> = {}): EnvironmentVariableDto => ({
+const makeVar = (
+  overrides: Partial<EnvironmentVariableDto> = {}
+): EnvironmentVariableDto => ({
   key: "KEY",
   value: "val",
   description: "desc",
@@ -55,7 +57,9 @@ describe("useEnvironmentVariablesStore", () => {
       data: { success: true, data: [makeVar()] },
     });
 
-    const result = await useEnvironmentVariablesStore.getState().loadVariables();
+    const result = await useEnvironmentVariablesStore
+      .getState()
+      .loadVariables();
 
     expect(result).toBeNull();
     expect(useEnvironmentVariablesStore.getState().variables).toHaveLength(1);
@@ -68,7 +72,9 @@ describe("useEnvironmentVariablesStore", () => {
       data: { success: false, message: "ошибка" },
     });
 
-    const result = await useEnvironmentVariablesStore.getState().loadVariables();
+    const result = await useEnvironmentVariablesStore
+      .getState()
+      .loadVariables();
 
     expect(result?.success).toBe(false);
     expect(useEnvironmentVariablesStore.getState().variables).toEqual([]);
@@ -79,7 +85,9 @@ describe("useEnvironmentVariablesStore", () => {
   it("сохраняет ошибку при исключении", async () => {
     listMock.mockRejectedValue(new Error("сеть"));
 
-    const result = await useEnvironmentVariablesStore.getState().loadVariables();
+    const result = await useEnvironmentVariablesStore
+      .getState()
+      .loadVariables();
 
     expect(result?.success).toBe(false);
     expect(useEnvironmentVariablesStore.getState().error).toContain("сеть");
@@ -89,8 +97,18 @@ describe("useEnvironmentVariablesStore", () => {
   it("фильтрует и сортирует", () => {
     useEnvironmentVariablesStore.setState({
       variables: [
-        { key: "B", value: "2", description: "d2", updatedAt: "2020-01-01T00:00:00Z" } as any,
-        { key: "A", value: "1", description: "d1", updatedAt: "2020-01-01T00:00:00Z" } as any,
+        {
+          key: "B",
+          value: "2",
+          description: "d2",
+          updatedAt: "2020-01-01T00:00:00Z",
+        } as any,
+        {
+          key: "A",
+          value: "1",
+          description: "d1",
+          updatedAt: "2020-01-01T00:00:00Z",
+        } as any,
       ],
       searchQuery: "",
       sortDirection: "asc",
@@ -131,7 +149,12 @@ describe("useEnvironmentVariablesStore", () => {
   it("выбирает переменную", () => {
     useEnvironmentVariablesStore.setState({
       variables: [
-        { key: "K", value: "V", description: "D", updatedAt: "2020-01-01T00:00:00Z" } as any,
+        {
+          key: "K",
+          value: "V",
+          description: "D",
+          updatedAt: "2020-01-01T00:00:00Z",
+        } as any,
       ],
     });
     useEnvironmentVariablesStore.getState().selectVariable("K");
@@ -183,7 +206,9 @@ describe("useEnvironmentVariablesStore", () => {
     deleteMock.mockResolvedValue({ data: { success: true } });
     listMock.mockResolvedValue({ data: { success: true, data: [] } });
 
-    const result = await useEnvironmentVariablesStore.getState().deleteVariable();
+    const result = await useEnvironmentVariablesStore
+      .getState()
+      .deleteVariable();
 
     expect(deleteMock).toHaveBeenCalledWith("K");
     expect(result?.success).toBe(true);
@@ -195,7 +220,9 @@ describe("useEnvironmentVariablesStore", () => {
     reloadMock.mockResolvedValue({ data: { success: true } });
     listMock.mockResolvedValue({ data: { success: true, data: [] } });
 
-    const result = await useEnvironmentVariablesStore.getState().reloadVariables();
+    const result = await useEnvironmentVariablesStore
+      .getState()
+      .reloadVariables();
 
     expect(result?.success).toBe(true);
     expect(useEnvironmentVariablesStore.getState().isReloading).toBe(false);

@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TwitchUserDto } from "@/shared/api/types/data-contracts";
 
-import { useTwitchUsersStore, selectProcessedUsers } from "./useTwitchUsersStore";
+import {
+  useTwitchUsersStore,
+  selectProcessedUsers,
+} from "./useTwitchUsersStore";
 
 const listMock = vi.fn();
 const deleteMock = vi.fn();
@@ -113,7 +116,10 @@ describe("useTwitchUsersStore", () => {
   });
 
   it("удаляет пользователя и перезагружает список", async () => {
-    useTwitchUsersStore.setState({ confirmDeleteId: "id-1", confirmDeleteName: "Name" });
+    useTwitchUsersStore.setState({
+      confirmDeleteId: "id-1",
+      confirmDeleteName: "Name",
+    });
     deleteMock.mockResolvedValue({ data: { success: true } });
     listMock.mockResolvedValue({ data: { success: true, data: [] } });
 
