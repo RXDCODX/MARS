@@ -161,4 +161,73 @@ describe("TwitchUserEditPage", () => {
     ).toBeTruthy();
     expect(api.detail).not.toHaveBeenCalled();
   });
+
+  it("меняет поля логина, цвета и алиаса и чекбоксы ролей в payload", async () => {
+    renderPage();
+    await screen.findByTestId("input-user-login");
+
+    fireEvent.change(screen.getByTestId("input-user-login"), {
+      target: { value: " pyro2 " },
+    });
+    fireEvent.change(screen.getByTestId("input-chat-color"), {
+      target: { value: "#FF0000" },
+    });
+    fireEvent.change(screen.getByTestId("input-alias-nickname"), {
+      target: { value: "   " },
+    });
+    fireEvent.click(screen.getByTestId("checkbox-is-moderator"));
+    fireEvent.click(screen.getByTestId("checkbox-is-blocked"));
+
+    fireEvent.click(screen.getByTestId("button-save"));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith(
+        "42",
+        expect.objectContaining({
+          userLogin: "pyro2",
+          chatColor: "#FF0000",
+          aliasNickname: undefined,
+          isModerator: false,
+          isInBlockList: true,
+        })
+      );
+    });
+  });
+
+  it("кнопка назад уходит к списку", async () => {
+    renderPage();
+    await screen.findByTestId("input-user-login");
+    fireEvent.click(screen.getByTestId("button-back"));
+    expect(await screen.findByText("Список пользователей")).toBeTruthy();
+  });
+
+  it("кнопка возврата на экране ошибки уходит к списку", async () => {
+    api.detail.mockResolvedValue({
+      data: { success: false, message: "Пользователь не найден" },
+    });
+    renderPage();
+    await screen.findByTestId("error-message");
+    fireEvent.click(screen.getByRole("button", { name: "Вернуться к списку" }));
+    expect(await screen.findByText("Список пользователей")).toBeTruthy();
+  });
+
+  it("исключение сохранения показывает ошибку", async () => {
+    api.update.mockRejectedValue(new Error("network down"));
+    renderPage();
+    await screen.findByTestId("input-user-login");
+    fireEvent.click(screen.getByTestId("button-save"));
+    expect((await screen.findAllByText("network down")).length).toBeGreaterThan(
+      0
+    );
+  });
+
+  it("исключение удаления показывает ошибку", async () => {
+    api.remove.mockRejectedValue(new Error("delete failed"));
+    renderPage();
+    await screen.findByTestId("input-user-login");
+    fireEvent.click(screen.getByTestId("button-delete"));
+    expect(
+      (await screen.findAllByText("delete failed")).length
+    ).toBeGreaterThan(0);
+  });
 });

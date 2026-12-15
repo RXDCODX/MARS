@@ -405,4 +405,27 @@ describe("useSoundRequestPlayer", () => {
     );
     expect(usePlayerStore.getState().loading).toBe(false);
   });
+
+  it("логирует ошибку подключения хаба и отпускает владение при размонтировании", async () => {
+    mocks.start.mockRejectedValue(new Error("hub down"));
+    const { unmount } = renderHook(() => useSoundRequestPlayer());
+    await flush();
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("Ошибка подключения к хабу"),
+      expect.anything()
+    );
+    unmount();
+    expect(mocks.release).toHaveBeenCalled();
+  });
+
+  it("логирует ошибку загрузки очереди при обновлении состояния", async () => {
+    mocks.queueList.mockRejectedValue(new Error("queue down"));
+    renderHook(() => useSoundRequestPlayer());
+    await flush();
+    await waitFor(() =>
+      expect(usePlayerStore.getState().playerState).toBeTruthy()
+    );
+    await flush();
+    expect(console.error).toHaveBeenCalled();
+  });
 });

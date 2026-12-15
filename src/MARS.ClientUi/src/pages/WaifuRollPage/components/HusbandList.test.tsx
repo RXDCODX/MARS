@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -102,5 +102,49 @@ describe("HusbandList", () => {
       screen.getByTestId("card-husband-image-123456789-placeholder")
     ).toBeInTheDocument();
     expect(screen.getByText("Pyro")).toBeInTheDocument();
+  });
+
+  it("поиск, сортировка и кнопки действий зовут стор", () => {
+    const husband = makeHusband({ isPrivated: true });
+    store.husbands = [husband];
+    render(<HusbandList />);
+
+    fireEvent.change(
+      screen.getByTestId("input-search").querySelector("input")!,
+      {
+        target: { value: "py" },
+      }
+    );
+    expect(store.setSearchQuery).toHaveBeenCalledWith("py");
+
+    fireEvent.click(screen.getByTestId("button-sort"));
+    expect(store.toggleSortDirection).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("button-edit-123456789"));
+    expect(store.startEditHusband).toHaveBeenCalledWith(husband);
+
+    fireEvent.click(screen.getByTestId("button-unmerge-123456789"));
+    expect(store.confirmUnmerge).toHaveBeenCalledWith("123456789");
+
+    fireEvent.click(screen.getByTestId("button-delete-123456789"));
+    expect(store.confirmDelete).toHaveBeenCalledWith("123456789");
+  });
+
+  it("без мужа в браке кнопки развода нет", () => {
+    store.husbands = [makeHusband()];
+    render(<HusbandList />);
+    expect(screen.queryByTestId("button-unmerge-123456789")).toBeNull();
+  });
+
+  it("пустой список показывает empty-state", () => {
+    store.husbands = [];
+    render(<HusbandList />);
+    expect(screen.getByTestId("empty-state")).toBeTruthy();
+  });
+
+  it("loading показывает спиннер", () => {
+    store.isLoading = true;
+    render(<HusbandList />);
+    expect(screen.getByTestId("loading-spinner")).toBeTruthy();
   });
 });

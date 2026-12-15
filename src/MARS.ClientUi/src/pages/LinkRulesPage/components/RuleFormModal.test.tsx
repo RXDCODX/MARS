@@ -265,3 +265,163 @@ describe("RuleFormModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe("RuleFormModal (порядок, платформы, чаты, превью-ошибки)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("порядок и флаг ignoreBots уходят в payload", async () => {
+    const { onSubmit } = setup();
+    await screen.findByText("Адрес ссылки");
+
+    fireEvent.change(screen.getByLabelText("Порядок"), {
+      target: { value: "9" },
+    });
+    fireEvent.click(screen.getByRole("switch", { name: "Игнорировать ботов" }));
+    fillValid();
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ order: 9, ignoreBots: true })
+      );
+    });
+  });
+
+  it("снятие всех платформ показывает ошибку сохранения", async () => {
+    const { onSubmit } = setup();
+    await screen.findByText("Адрес ссылки");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Telegram" }));
+    fillValid();
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    expect(
+      await screen.findByText("Выберите хотя бы одну платформу")
+    ).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("область «Белый список» показывает пустой список чатов и уходит в payload", async () => {
+    const { onSubmit } = setup();
+    await screen.findByText("Адрес ссылки");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Белый список" }));
+    expect(await screen.findByText(/Чаты не выбраны/)).toBeTruthy();
+
+    fillValid();
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ chatScope: "Whitelist" })
+      );
+    });
+  });
+
+  it("у существующего правила чаты можно убрать по одному", async () => {
+    const rule = {
+      id: "r1",
+      name: "С чатом",
+      order: 2,
+      isEnabled: true,
+      pattern: "p",
+      replacement: "r",
+      action: "Reply",
+      platforms: ["Telegram"],
+      chatScope: "Whitelist",
+      ignoreBots: false,
+      chats: [{ platform: "Telegram", externalId: "42", title: "Мой чат" }],
+    } as never;
+    setup({ rule });
+    await screen.findByText("Адрес ссылки");
+
+    expect(screen.getByText("Мой чат")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Убрать чат Мой чат" }));
+
+    expect(await screen.findByText(/Чаты не выбраны/)).toBeTruthy();
+    expect(screen.queryByText("Мой чат")).toBeNull();
+  });
+
+  it("снятие платформы отбрасывает её чаты", async () => {
+    const rule = {
+      id: "r1",
+      name: "С чатами",
+      order: 2,
+      isEnabled: true,
+      pattern: "p",
+      replacement: "r",
+      action: "Reply",
+      platforms: ["Telegram", "Discord"],
+      chatScope: "Whitelist",
+      ignoreBots: false,
+      chats: [
+        { platform: "Telegram", externalId: "1", title: "Телеграм-чат" },
+        { platform: "Discord", externalId: "2", title: "Дискорд-чат" },
+      ],
+    } as never;
+    setup({ rule });
+    await screen.findAllByText("Адрес ссылки");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Discord" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText("Дискорд-чат")).toBeNull();
+    });
+    expect(screen.getByText("Телеграм-чат")).toBeTruthy();
+  });
+
+  it("предпросмотр без шаблона и с упавшим сервисом показывает ошибки", async () => {
+    const made = makeClients();
+    made.telegramPreview.mockRejectedValue(new Error("Превью недоступно"));
+    setup({ clients: made.clients });
+    await screen.findByText("Адрес ссылки");
+
+    fireEvent.change(screen.getByLabelText("Пример сообщения"), {
+      target: { value: "текст" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Проверить" }));
+    expect(
+      await screen.findByText("Сначала укажите regex-шаблон")
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Regex-шаблон ссылки"), {
+      target: { value: "p" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Проверить" }));
+    expect(await screen.findByText("Превью недоступно")).toBeTruthy();
+  });
+
+  it("пустой ответ валидации трактуется как «шаблон не прошёл»", async () => {
+    const made = makeClients();
+    made.validate.mockResolvedValue({
+      data: { data: null },
+    } as never);
+    const { onSubmit } = setup({ clients: made.clients });
+    await screen.findByText("Адрес ссылки");
+
+    fillValid();
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    expect(await screen.findByText("Шаблон не прошёл проверку")).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("вставка переменной в непустую замену добавляет через пробел", async () => {
+    setup();
+    await screen.findByText("Адрес ссылки");
+
+    fireEvent.change(screen.getByLabelText("Замена"), {
+      target: { value: "x" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Вставить переменную url" })
+    );
+
+    const replacement = screen.getByLabelText<HTMLTextAreaElement>("Замена");
+    await waitFor(() => {
+      expect(replacement.value).toBe("x {url}");
+    });
+  });
+});

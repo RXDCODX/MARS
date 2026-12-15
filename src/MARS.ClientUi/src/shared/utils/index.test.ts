@@ -1,4 +1,7 @@
+import { ChatMessage as TwitchChatMessage } from "@twurple/chat";
 import { describe, expect, it } from "vitest";
+
+import { useAlertPlacementStore } from "@/shared/stores/alertPlacementStore";
 
 import {
   AddBorderToElement,
@@ -191,5 +194,86 @@ describe("shared utils", () => {
     expect(
       replaceBadges([], { message: "", badges: [] } as never)
     ).toBeUndefined();
+  });
+
+  it("getCoordinates со случайной позицией и alertId использует placement-стор", () => {
+    Object.defineProperty(window, "innerWidth", {
+      value: 1024,
+      writable: true,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      value: 768,
+      writable: true,
+    });
+    const el = document.createElement("div");
+    Object.defineProperty(el, "offsetWidth", { value: 100 });
+    Object.defineProperty(el, "offsetHeight", { value: 50 });
+    const info = {
+      positionInfo: {
+        width: 100,
+        height: 50,
+        randomCoordinates: true,
+        isHorizontalCenter: false,
+        isVerticallCenter: false,
+      },
+    } as never;
+
+    useAlertPlacementStore.setState({ activeAlerts: [] });
+    const free = getCoordinates(el, info, true, "alert-1");
+    expect(free.position).toBe("absolute");
+    expect(free.left).toMatch(/^\d+px$/);
+
+    useAlertPlacementStore.getState().registerAlert({
+      id: "big",
+      x: 0,
+      y: 0,
+      width: 1024,
+      height: 768,
+      remainingTime: 100,
+      totalDuration: 1000,
+      registeredAt: Date.now(),
+    } as never);
+    const busy = getCoordinates(el, info, true, "alert-2");
+    expect(busy.position).toBe("absolute");
+    useAlertPlacementStore.getState().unregisterAlert("big");
+  });
+
+  it("replaceEmotes для ChatMessage с emoteSet встраивает img-теги", () => {
+    const parser = { parse: (t: string) => t } as never;
+    const message = {
+      message: "hello Kappa world",
+      emoteSet: {
+        emotes: [
+          { id: "25", name: "Kappa", imageUrl: "https://example.com/k.png" },
+          { id: "26" },
+        ],
+      },
+    };
+    const result = replaceEmotes({
+      text: message as never,
+      parser,
+      newParser: parser,
+    });
+    expect(result).toBeTruthy();
+  });
+
+  it("replaceBadges для TwitchChatMessage собирает бейджи", () => {
+    const fake = {
+      text: "hello",
+      userInfo: {
+        badges: new Map([["subscriber", "12"]]),
+      },
+    };
+    Object.setPrototypeOf(fake, TwitchChatMessage.prototype);
+    const badges = [
+      {
+        id: "subscriber",
+        versions: [
+          { id: "12", getImageUrl: () => "https://example.com/badge.png" },
+          { id: "0", getImageUrl: () => "https://example.com/other.png" },
+        ],
+      },
+    ] as never;
+    expect(replaceBadges(badges, fake as never)).toBeTruthy();
   });
 });

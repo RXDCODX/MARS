@@ -92,4 +92,50 @@ describe("HighliteMessage", () => {
       screen.queryByTestId("highlite-message-content")
     ).not.toBeInTheDocument();
   });
+
+  it("ставит второе сообщение в очередь и показывает после истечения первого", () => {
+    vi.useFakeTimers();
+    try {
+      render(<HighliteMessage />);
+
+      act(() =>
+        adapter.emit("Highlite", {
+          id: "first",
+          message: "первое",
+          color: "#ffffff",
+        })
+      );
+      act(() =>
+        adapter.emit("Highlite", {
+          id: "second",
+          message: "второе",
+          color: "#00ff00",
+        })
+      );
+      expect(screen.getByText("первое")).toBeTruthy();
+      expect(screen.queryByText("второе")).toBeNull();
+
+      // DEV-жизнь плашки — 12000мс, затем 1000мс затухания
+      act(() => {
+        vi.advanceTimersByTime(12_000);
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByText("второе")).toBeTruthy();
+      expect(screen.queryByText("первое")).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(13_000);
+      });
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
+      expect(
+        screen.queryByTestId("highlite-message-content")
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

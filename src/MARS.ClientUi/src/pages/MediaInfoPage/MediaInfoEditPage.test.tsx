@@ -1,5 +1,5 @@
 /* eslint-disable unicorn/no-null -- data из API приходит как null */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -153,5 +153,197 @@ describe("MediaInfoEditPage", () => {
       await screen.findByRole("heading", { name: "Алерт не найден", level: 2 })
     ).toBeTruthy();
     expect(api.detail).toHaveBeenCalled();
+  });
+});
+
+describe("MediaInfoEditPage (навигация, файл, reward, ошибки)", () => {
+  const renderWithListRoute = () =>
+    render(
+      <Providers>
+        <MemoryRouter initialEntries={["/media-info/edit/media-1"]}>
+          <Routes>
+            <Route
+              path="/media-info/edit/:id"
+              element={<MediaInfoEditPage />}
+            />
+            <Route path="/media-info" element={<div>Список медиа</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Providers>
+    );
+
+  beforeEach(() => {
+    api.detail.mockReset();
+    api.detail.mockResolvedValue({
+      data: { success: true, data: stored },
+    });
+    api.update.mockReset();
+    api.update.mockResolvedValue({
+      data: { success: true, result: { ...stored, metaInfo: stored.metaInfo } },
+    });
+    api.remove.mockReset();
+    api.remove.mockResolvedValue({ data: { success: true } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("кнопки «Назад» и «К списку» ведут на страницу списка", async () => {
+    const user = userEvent.setup();
+    const first = renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-back"));
+    expect(await screen.findByText("Список медиа")).toBeTruthy();
+    first.unmount();
+
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+    await user.click(screen.getByTestId("button-cancel-edit"));
+    expect(await screen.findByText("Список медиа")).toBeTruthy();
+  });
+
+  it("генерация reward id заполняет поле UUID-ом, очистка сбрасывает стоимость", async () => {
+    const user = userEvent.setup();
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-new-reward"));
+    const rewardInput = screen.getByTestId(
+      "input-reward-id"
+    ) as HTMLInputElement;
+    expect(rewardInput.value).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    );
+
+    await user.type(screen.getByTestId("input-points-cost"), "5");
+    await user.click(screen.getByRole("button", { name: "Очистить привязку" }));
+
+    await waitFor(() => {
+      expect(
+        (screen.getByTestId("input-reward-id") as HTMLInputElement).value
+      ).toBe("");
+    });
+    expect(screen.getByTestId("input-points-cost")).toHaveValue("0");
+    expect(screen.getByText("Награда не привязана")).toBeTruthy();
+  });
+
+  it("выбранный файл без пути блокирует сохранение, с путём — уходит в update", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn(() => "blob:chosen-file"),
+      revokeObjectURL: vi.fn(),
+    });
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    const file = new File(["data"], "sound.mp3", { type: "audio/mpeg" });
+    fireEvent.change(screen.getByTestId("input-file-upload"), {
+      target: { files: [file] },
+    });
+
+    await user.clear(screen.getByTestId("input-file-path"));
+    await user.click(screen.getByTestId("button-save"));
+
+    expect(
+      await screen.findByText("Ошибка: Укажи путь к файлу перед сохранением")
+    ).toBeTruthy();
+    expect(api.update).not.toHaveBeenCalled();
+
+    await user.type(
+      screen.getByTestId("input-file-path"),
+      "/Alerts/uploaded_mems/sound.mp3"
+    );
+    await user.click(screen.getByTestId("button-save-footer"));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(1);
+    });
+    const payload = api.update.mock.calls[0]![1] as { File: File };
+    expect(payload.File).toBe(file);
+  });
+
+  it("падение update показывает текст ошибки, закрытие alert её убирает", async () => {
+    api.update.mockRejectedValue(new Error("Сервис лежит"));
+    const user = userEvent.setup();
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-save"));
+    const alert = await screen.findByTestId("error-alert");
+    expect(alert).toHaveTextContent("Ошибка: Сервис лежит");
+
+    await user.click(alert.querySelector("button") as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByTestId("error-alert")).toBeNull();
+    });
+  });
+
+  it("success-alert можно закрыть", async () => {
+    const user = userEvent.setup();
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-save"));
+    const alert = await screen.findByTestId("success-alert");
+    expect(alert).toHaveTextContent("Изменения сохранены");
+
+    await user.click(alert.querySelector("button") as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByTestId("success-alert")).toBeNull();
+    });
+  });
+
+  it("отказ удаления и падение удаления показывают ошибку", async () => {
+    const user = userEvent.setup();
+    const confirmMock = vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    api.remove.mockResolvedValueOnce({
+      data: { success: false, message: "Нельзя удалить" },
+    });
+    await user.click(screen.getByTestId("button-delete"));
+    expect(await screen.findByText("Ошибка: Нельзя удалить")).toBeTruthy();
+
+    api.remove.mockRejectedValueOnce(new Error("Удаление упало"));
+    await user.click(screen.getByTestId("button-delete"));
+    expect(await screen.findByText("Ошибка: Удаление упало")).toBeTruthy();
+    confirmMock.mockRestore();
+  });
+
+  it("detail с success=false показывает «не найдено»", async () => {
+    api.detail.mockResolvedValue({
+      data: { success: false, message: "Нет такой записи" },
+    });
+
+    renderWithListRoute();
+
+    expect(
+      await screen.findByRole("heading", { name: "Алерт не найден", level: 2 })
+    ).toBeTruthy();
+  });
+
+  it("правки триггера и текста уходят в payload сохранения", async () => {
+    const user = userEvent.setup();
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    await user.type(screen.getByTestId("input-trigger-word"), "!");
+    await user.type(screen.getByTestId("input-alert-text"), "Привет");
+    await user.click(screen.getByTestId("button-save"));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(1);
+    });
+    const payload = api.update.mock.calls[0]![1] as { AlertJson: string };
+    const parsed = JSON.parse(payload.AlertJson) as {
+      textInfo: { triggerWord: string; text: string };
+    };
+    expect(parsed.textInfo.triggerWord).toContain("!");
+    expect(parsed.textInfo.text).toContain("Привет");
   });
 });

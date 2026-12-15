@@ -283,3 +283,297 @@ describe("TwitchRewardsPage", () => {
     ).toBeTruthy();
   });
 });
+
+describe("TwitchRewardsPage (фильтры, bulk, панель, синхронизация)", () => {
+  beforeEach(() => {
+    rewardsData.rewards = [];
+    api.list.mockReset();
+    api.update.mockReset();
+    api.sync.mockReset();
+
+    api.list.mockImplementation(async () => ({
+      data: { success: true, result: rewardsData.rewards },
+    }));
+    api.update.mockResolvedValue({ data: { success: true } });
+    api.sync.mockResolvedValue({ data: { success: true } });
+  });
+
+  it("сегмент статуса фильтрует список, сводка показывает счётчики", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [
+      reward(),
+      reward({ id: "reward-2", title: "Выключенная", isEnabled: false }),
+    ];
+
+    renderPage();
+    await screen.findByRole("button", { name: /Тестовая награда/ });
+
+    expect(screen.getByTestId("rewards-summary")).toHaveTextContent(
+      "2 наград · 1 включено · 1 выключено"
+    );
+
+    await user.click(screen.getByText("Выключенные"));
+
+    expect(
+      screen.queryByRole("button", { name: /Тестовая награда/ })
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: /Выключенная/ })).toBeTruthy();
+    expect(screen.getByText("Показано 1 из 2")).toBeTruthy();
+
+    await user.click(screen.getByText("Включённые"));
+    expect(
+      screen.getByRole("button", { name: /Тестовая награда/ })
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Выключенная/ })).toBeNull();
+  });
+
+  it("кнопка «Сбросить фильтры» в пустом результате возвращает список", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    const search = await screen.findByRole("textbox", { name: "Поиск наград" });
+    await user.type(search, "нет такой");
+
+    await user.click(screen.getByRole("button", { name: "Сбросить фильтры" }));
+
+    expect(
+      screen.getByRole("button", { name: /Тестовая награда/ })
+    ).toBeTruthy();
+  });
+
+  it("кнопка «Показать» снимает фильтр, скрывающий выбранную награду", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [
+      reward(),
+      reward({ id: "reward-2", title: "Вторая награда" }),
+    ];
+
+    renderPage();
+    const search = await screen.findByRole("textbox", { name: "Поиск наград" });
+    await user.type(search, "Вторая");
+
+    await user.click(screen.getByRole("button", { name: "Показать" }));
+
+    expect(
+      screen.getByRole("button", { name: /Тестовая награда/ })
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Вторая награда/ })).toBeTruthy();
+  });
+
+  it("кнопка обновления перезапрашивает список, падение показывает тост", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    await screen.findByRole("button", { name: /Тестовая награда/ });
+
+    const before = api.list.mock.calls.length;
+    await user.click(
+      screen.getByRole("button", { name: "Обновить список наград" })
+    );
+    await waitFor(() => {
+      expect(api.list.mock.calls.length).toBeGreaterThan(before);
+    });
+
+    api.list.mockRejectedValueOnce(new Error("Обновление упало"));
+    await user.click(
+      screen.getByRole("button", { name: "Обновить список наград" })
+    );
+    await waitFor(() => {
+      expect(document.body.textContent).toContain("Обновление упало");
+    });
+  });
+
+  it("синхронизация вызывает sync; падение показывает тост", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    await screen.findByRole("button", { name: /Тестовая награда/ });
+
+    await user.click(screen.getByRole("button", { name: /Синхронизировать/ }));
+    await waitFor(() => {
+      expect(api.sync).toHaveBeenCalledTimes(1);
+    });
+
+    api.sync.mockRejectedValueOnce(new Error("Twitch не ответил"));
+    await user.click(screen.getByRole("button", { name: /Синхронизировать/ }));
+    await waitFor(() => {
+      expect(document.body.textContent).toContain("Twitch не ответил");
+    });
+  });
+
+  it("bulk-включение подтверждает и включает всю выборку; отмена не трогает API", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [
+      reward({ isEnabled: false }),
+      reward({ id: "reward-2", title: "Вторая", isEnabled: false }),
+    ];
+
+    renderPage();
+    await screen.findByRole("button", { name: /Тестовая награда/ });
+
+    await user.click(
+      await screen.findByRole("button", { name: /Включить все/ })
+    );
+    const pop = await findPopconfirm();
+    await user.click(within(pop).getByRole("button", { name: "Отмена" }));
+    expect(api.update).not.toHaveBeenCalled();
+
+    await user.click(
+      await screen.findByRole("button", { name: /Включить все/ })
+    );
+    const pop2 = await findPopconfirm();
+    await user.click(within(pop2).getByRole("button", { name: "Включить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(2);
+    });
+    expect(api.update).toHaveBeenCalledWith("reward-1", { isEnabled: true });
+    expect(api.update).toHaveBeenCalledWith("reward-2", { isEnabled: true });
+    expect(api.sync).toHaveBeenCalledTimes(1);
+  });
+
+  it("отключение награды из панели идёт через Popconfirm и update isEnabled=false", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Тестовая награда" });
+
+    await user.click(screen.getByRole("button", { name: "Отключить" }));
+    const pop = await findPopconfirm();
+    await user.click(within(pop).getByRole("button", { name: "Отмена" }));
+    expect(api.update).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Отключить" }));
+    const pop2 = await findPopconfirm();
+    await user.click(within(pop2).getByRole("button", { name: "Отключить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith("reward-1", {
+        isEnabled: false,
+      });
+    });
+    expect(api.sync).toHaveBeenCalledTimes(1);
+  });
+
+  it("«Сбросить» в панели убирает несохранённые правки", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    const save = await screen.findByRole("button", { name: "Сохранить" });
+    await user.click(screen.getByRole("switch", { name: "Награда включена" }));
+    expect(save).not.toBeDisabled();
+    expect(screen.getByTestId("rewards-summary")).toHaveTextContent(
+      "1 изменено"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Сбросить" }));
+
+    expect(save).toBeDisabled();
+    expect(screen.queryByText("Есть несохранённые изменения")).toBeNull();
+  });
+
+  it("падение сохранения показывает ошибку в панели и не синхронизирует", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+    api.update.mockRejectedValue(new Error("Сохранение отклонено"));
+
+    renderPage();
+    await user.click(
+      await screen.findByRole("switch", { name: "Награда включена" })
+    );
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    expect(
+      (await screen.findAllByText("Сохранение отклонено")).length
+    ).toBeGreaterThan(0);
+    expect(api.sync).not.toHaveBeenCalled();
+  });
+
+  it("сохранение без обновления списка показывает частичный успех", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    await user.click(
+      await screen.findByRole("switch", { name: "Награда включена" })
+    );
+
+    api.list.mockRejectedValueOnce(new Error("Список лёг"));
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(document.body.textContent).toContain(
+        "Настройки сохранены, но список не обновился"
+      );
+    });
+  });
+
+  it("черновик награды сохраняется при переключении между наградами", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [
+      reward(),
+      reward({ id: "reward-2", title: "Вторая награда" }),
+    ];
+
+    renderPage();
+    await user.click(
+      await screen.findByRole("switch", { name: "Награда включена" })
+    );
+
+    await user.click(screen.getByRole("button", { name: /Вторая награда/ }));
+    await user.click(screen.getByRole("button", { name: /Тестовая награда/ }));
+
+    expect(
+      screen.getAllByText("Есть несохранённые изменения").length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: "Сохранить" })
+    ).not.toBeDisabled();
+  });
+
+  it("лимит на стрим: чекбокс и число уходят в payload сохранения", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Тестовая награда" });
+
+    await user.click(screen.getByRole("checkbox", { name: "Лимит на стрим" }));
+
+    const maxInput = screen.getByRole("spinbutton", {
+      name: "Максимум наград за стрим",
+    });
+    await user.type(maxInput, "5");
+
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith(
+        "reward-1",
+        expect.objectContaining({
+          isMaxPerStreamEnabled: true,
+          maxPerStream: 5,
+        })
+      );
+    });
+  });
+
+  it("список помечает награду с вводом от зрителя и выключенную", async () => {
+    rewardsData.rewards = [
+      reward({ isUserInputRequired: true, isEnabled: false }),
+    ];
+
+    renderPage();
+
+    const item = await screen.findByRole("button", {
+      name: /Тестовая награда/,
+    });
+    expect(within(item).getByText("Требует ввод")).toBeTruthy();
+    expect(within(item).getByText("Выключена")).toBeTruthy();
+  });
+});

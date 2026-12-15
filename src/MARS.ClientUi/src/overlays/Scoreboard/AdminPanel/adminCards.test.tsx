@@ -87,6 +87,25 @@ describe("LayoutCard", () => {
     expect(typeof value).toBe("number");
     expect(value).toBeGreaterThanOrEqual(defaultLayout.headerTop);
   });
+
+  it("двигает остальные слайдеры клавиатурой и переключает заголовок", () => {
+    render(<LayoutCard />);
+    const sliders = screen.getAllByRole("slider") as HTMLElement[];
+    expect(sliders.length).toBeGreaterThan(5);
+    for (const slider of sliders) {
+      slider.focus();
+      fireEvent.keyDown(slider, { key: "ArrowRight" });
+      fireEvent.keyDown(slider, { key: "ArrowLeft" });
+      fireEvent.keyDown(slider, { key: "End" });
+      fireEvent.keyDown(slider, { key: "Home" });
+    }
+    expect(typeof useScoreboardStore.getState().layout.headerLeft).toBe(
+      "number"
+    );
+
+    fireEvent.click(screen.getByText("Показывать заголовок"));
+    expect(useScoreboardStore.getState().layout.showHeader).toBe(false);
+  });
 });
 
 describe("FlagSelector", () => {

@@ -180,6 +180,51 @@ describe("TrackColumn", () => {
     fireEvent.mouseLeave(item);
     expect(item).toBeTruthy();
   });
+
+  it("moves track with ArrowUp key", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    render(<TrackColumn />);
+    const item = screen.getByTestId("track-item-track-3");
+    await act(async () => {
+      fireEvent.keyDown(item, { key: "ArrowUp" });
+    });
+    expect(mocks.queueReorderCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ queueItemId: "qi-3" })
+    );
+    expect(usePlayerStore.getState().queue.map(q => q.id)).toEqual([
+      "qi-3",
+      "qi-2",
+    ]);
+  });
+
+  it("hover на текущем треке не падает", () => {
+    seed(StreamerConsoleViewMode.Default);
+    render(<TrackColumn />);
+    const item = screen.getByTestId("track-item-track-current");
+    fireEvent.mouseEnter(item);
+    fireEvent.mouseLeave(item);
+    expect(item).toBeTruthy();
+  });
+
+  it("в reversed-режиме кнопки очереди работают", async () => {
+    seed(StreamerConsoleViewMode.Reversed);
+    render(<TrackColumn />);
+    const playButtons = screen.getAllByTitle("Воспроизвести сейчас");
+    await act(async () => {
+      fireEvent.click(playButtons[0]!);
+    });
+    expect(mocks.playNowCreate).toHaveBeenCalled();
+  });
+
+  it("в with-history-режиме удаление из очереди работает", async () => {
+    seed(StreamerConsoleViewMode.WithHistory);
+    render(<TrackColumn />);
+    const buttons = screen.getAllByTitle("Удалить из очереди");
+    await act(async () => {
+      fireEvent.click(buttons[0]!);
+    });
+    expect(mocks.queueDelete).toHaveBeenCalled();
+  });
 });
 
 describe("UserColumn", () => {
