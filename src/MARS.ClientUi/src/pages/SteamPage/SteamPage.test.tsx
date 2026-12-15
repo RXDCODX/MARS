@@ -450,4 +450,52 @@ describe("SteamPage (таблицы, модалки, удаление, обно�
       expect(document.body.textContent).toContain("Стример занят");
     });
   });
+
+  it("onClose модалки стримера (Отмена) закрывает её", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+    fireEvent.click(screen.getByRole("button", { name: /Добавить стримера/ }));
+    expect(await screen.findByText("Новый стример")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Отмена" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Новый стример")).toBeNull();
+    });
+  });
+
+  it("создание цели через модалку вызывает createTarget (handleSaveTarget create)", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+    fireEvent.click(screen.getByRole("button", { name: /Добавить цель/ }));
+    expect(await screen.findByText("Новая цель")).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByLabelText<HTMLInputElement>(/SteamID64 или ссылка/),
+      {
+        target: { value: target.steamId64 },
+      }
+    );
+    fireEvent.change(screen.getByLabelText<HTMLInputElement>(/Appid игр/), {
+      target: { value: "730" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() => {
+      expect(mocks.createTarget).toHaveBeenCalled();
+    });
+    expect(mocks.createTarget.mock.calls[0]![0]).toBe(1);
+  });
+
+  it("редактирование цели вызывает updateTarget (handleSaveTarget edit)", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Изменить" }).at(-1)!
+    );
+    expect(await screen.findByText("Изменить цель")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() => {
+      expect(mocks.updateTarget).toHaveBeenCalledWith(
+        target.id,
+        expect.objectContaining({ steamId64: target.steamId64 })
+      );
+    });
+  });
 });

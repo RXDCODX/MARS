@@ -605,8 +605,12 @@ describe("Credits behavior", () => {
     await act(async () => {
       adapter.emit("Credits");
     });
-    await flushMicrotasks();
-    await flushMicrotasks();
+    // Под нагрузкой полного прогона цепочка import/fetch длиннее:
+    // даём ей устояться рядом флюшей, иначе 2с-таймаут анимации сработает
+    // раньше готовности контента и controls.start не вызовется.
+    for (let index = 0; index < 8; index += 1) {
+      await flushMicrotasks();
+    }
     // Music graph exists (MuteAll before play), so the fade timer will be
     // scheduled once the animation reaches controls.start.
     expect(mocks.invoke).toHaveBeenCalledWith("MuteAll");
@@ -616,6 +620,9 @@ describe("Credits behavior", () => {
     await act(async () => {
       await vi.runAllTimersAsync();
     });
+    for (let index = 0; index < 4; index += 1) {
+      await flushMicrotasks();
+    }
     expect(mocks.controls.start).toHaveBeenCalled();
 
     pendingStart.resolve(undefined);

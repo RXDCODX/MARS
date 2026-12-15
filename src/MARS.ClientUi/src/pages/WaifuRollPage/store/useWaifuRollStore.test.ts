@@ -264,3 +264,73 @@ describe("useWaifuRollStore — загрузка и мутации", () => {
     expect(useWaifuRollStore.getState().isDeleting).toBe(false);
   });
 });
+
+describe("useWaifuRollStore — startEdit и сеттеры форм", () => {
+  beforeEach(() => {
+    useWaifuRollStore.setState({
+      showForm: false,
+      formMode: "create",
+      editingTwitchId: "prev",
+    });
+  });
+
+  it("startEditWaifu заполняет форму из DTO", () => {
+    const waifu = {
+      shikiId: "s1",
+      name: "Аска",
+      age: 17,
+      anime: "Evangelion",
+      manga: null,
+      imageUrl: "https://example.com/a.png",
+      audioId: null,
+    } as unknown as Parameters<
+      ReturnType<typeof useWaifuRollStore.getState>["startEditWaifu"]
+    >[0];
+    useWaifuRollStore.getState().startEditWaifu(waifu);
+    const s = useWaifuRollStore.getState();
+    expect(s.showForm).toBe(true);
+    expect(s.formMode).toBe("edit");
+    expect(s.editingTwitchId).toBeUndefined();
+    expect(s.waifuFormValues).toMatchObject({
+      shikiId: "s1",
+      name: "Аска",
+      anime: "Evangelion",
+      manga: "",
+      audioId: "",
+    });
+  });
+
+  it("startEditHusband заполняет форму и editingTwitchId", () => {
+    const husband = {
+      twitchId: "t-42",
+      waifuBrideId: "w1",
+      isPrivated: true,
+      waifuRollId: "r1",
+      whenPrivated: "2024-01-02T03:04:00Z",
+      lastWeddingCongratulatedMonths: 3,
+    } as unknown as Parameters<
+      ReturnType<typeof useWaifuRollStore.getState>["startEditHusband"]
+    >[0];
+    useWaifuRollStore.getState().startEditHusband(husband);
+    const s = useWaifuRollStore.getState();
+    expect(s.showForm).toBe(true);
+    expect(s.formMode).toBe("edit");
+    expect(s.editingTwitchId).toBe("t-42");
+    expect(s.husbandFormValues.waifuBrideId).toBe("w1");
+    expect(s.husbandFormValues.isPrivated).toBe(true);
+    expect(s.husbandFormValues.whenPrivated).toContain("2024-01-02T03:04");
+  });
+
+  it("setWaifuFormValues / setHusbandFormValues заменяют значения", () => {
+    const w = useWaifuRollStore.getState().waifuFormValues;
+    useWaifuRollStore.getState().setWaifuFormValues({ ...w, name: "Новое" });
+    expect(useWaifuRollStore.getState().waifuFormValues.name).toBe("Новое");
+    const h = useWaifuRollStore.getState().husbandFormValues;
+    useWaifuRollStore
+      .getState()
+      .setHusbandFormValues({ ...h, waifuBrideId: "w9" });
+    expect(useWaifuRollStore.getState().husbandFormValues.waifuBrideId).toBe(
+      "w9"
+    );
+  });
+});

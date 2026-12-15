@@ -156,4 +156,20 @@ describe("MediaInfoCreatePage", () => {
     expect(screen.getByTestId("input-file-name")).toHaveValue("alert.png");
     expect(screen.getByTestId("input-file-extension")).toHaveValue(".png");
   });
+
+  it("onClose error alert clears error", async () => {
+    api.create.mockResolvedValue({
+      data: { success: false, errorMessage: "Диск переполнен" },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Создать запись" }));
+    const alertEl = await screen.findByTestId("error-alert");
+    expect(alertEl).toBeTruthy();
+    const closeBtn = alertEl.querySelector("button");
+    if (closeBtn) await user.click(closeBtn);
+    await waitFor(() => {
+      expect(screen.queryByTestId("error-alert")).toBeNull();
+    });
+  });
 });

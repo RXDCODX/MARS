@@ -106,4 +106,52 @@ describe("ChatHorizontal", () => {
     // Nothing rendered, no crash.
     expect(screen.queryByTestId(/chat-message-/)).toBeNull();
   });
+
+  it("удаляет внутреннее сообщение по callback плашки (fallback handleRemove)", async () => {
+    render(<ChatHorizontal />);
+    const handlers = buildOverlayBusHandlers() as unknown as Record<
+      string,
+      (payload: unknown) => void
+    >;
+    handlers.NewMessage!({
+      id: "hub-9",
+      message: {
+        message: "Удаляемое",
+        userName: "HubUser",
+        chatColor: "#00ff00",
+        userId: "u9",
+        timestamp: "2026-01-01T00:00:00.000Z",
+      },
+    });
+    const element = await waitFor(() =>
+      screen.getByTestId("chat-message-hub-9")
+    );
+    fireEvent.click(element);
+    await waitFor(() => {
+      expect(screen.queryByTestId("chat-message-hub-9")).toBeNull();
+    });
+  });
+
+  it("дедуплицирует повторную доставку того же id", async () => {
+    render(<ChatHorizontal />);
+    const handlers = buildOverlayBusHandlers() as unknown as Record<
+      string,
+      (payload: unknown) => void
+    >;
+    const payload = {
+      id: "hub-dup",
+      message: {
+        message: "Один раз",
+        userName: "HubUser",
+        chatColor: "#00ff00",
+        userId: "u1",
+        timestamp: "2026-01-01T00:00:00.000Z",
+      },
+    };
+    handlers.NewMessage!(payload);
+    handlers.NewMessage!(payload);
+    await waitFor(() => {
+      expect(screen.getAllByTestId("chat-message-hub-dup")).toHaveLength(1);
+    });
+  });
 });

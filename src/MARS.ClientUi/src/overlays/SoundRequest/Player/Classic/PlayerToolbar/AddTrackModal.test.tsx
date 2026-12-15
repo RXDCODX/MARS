@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -185,6 +185,45 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     await waitFor(() =>
       expect(hookMocks.addTrack).toHaveBeenCalledWith("dQw4w9WgXcQ")
     );
+    expect(hookMocks.search).not.toHaveBeenCalled();
+  });
+});
+
+describe("AddTrackModal: закрытие и submit формы", () => {
+  beforeEach(() => {
+    hookMocks.search.mockReset();
+    hookMocks.addTrack.mockReset();
+    useAddTrackModalStore.setState({ isOpen: true });
+  });
+
+  afterEach(() => {
+    useAddTrackModalStore.setState({ isOpen: false });
+  });
+
+  it("кнопка «Отмена» закрывает модалку и сбрасывает запрос", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByTestId("input-add-track-query"), "nightcall");
+    await user.click(screen.getByTestId("button-add-track-cancel"));
+
+    await waitFor(() =>
+      expect(useAddTrackModalStore.getState().isOpen).toBe(false)
+    );
+    expect(hookMocks.search).not.toHaveBeenCalled();
+    expect(hookMocks.addTrack).not.toHaveBeenCalled();
+  });
+
+  it("submit формы не перезагружает страницу (onSubmitCapture)", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    const input = screen.getByTestId("input-add-track-query");
+    await user.type(input, "nightcall");
+    const form = input.closest("form");
+    expect(form).toBeTruthy();
+    fireEvent.submit(form!);
+    // Поиск submit-формы не запускает: его запускает только кнопка/Enter.
     expect(hookMocks.search).not.toHaveBeenCalled();
   });
 });

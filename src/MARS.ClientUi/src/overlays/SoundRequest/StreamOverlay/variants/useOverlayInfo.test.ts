@@ -1,0 +1,121 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
+
+import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
+import { useOverlayInfo } from "./useOverlayInfo";
+
+/** Ручной rAF: tick выполняется только по явному вызову теста. */
+function installManualRaf() {
+  let callback: FrameRequestCallback | null = null;
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+    callback = cb;
+    return 1;
+  });
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  return {
+    runFrame() {
+      const cb = callback;
+      callback = null;
+      cb?.(0);
+    },
+  };
+}
+
+const withTrackState = () =>
+  ({
+    state: PlayerStateStateEnum.Playing,
+    videoState: PlayerStateVideoStateEnum.Video,
+    currentQueueItem: {
+      id: "q1",
+      requestedByTwitchId: "viewer-1",
+      track: {
+        id: "t1",
+        trackName: "Song",
+        authors: ["A", "B"],
+        duration: "PT3M30S",
+        artworkUrl: "https://example.test/cover.jpg",
+      },
+    },
+  }) as never;
+
+describe("useOverlayInfo", () => {
+  beforeEach(() => {
+    useStreamOverlayStore.setState({
+      playerState: withTrackState(),
+      currentProgressSeconds: 42,
+      getCurrentTimeRef: () => 95.25,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    useStreamOverlayStore.setState({
+      playerState: null,
+      currentProgressSeconds: 0,
+      getCurrentTimeRef: null,
+    });
+  });
+
+  it("тик rAF берёт живое время плеера вместо сохранённого прогресса", () => {
+    const { runFrame } = installManualRaf();
+    const { result } = renderHook(() => useOverlayInfo());
+
+    expect(result.current.hasTrack).toBe(true);
+    expect(result.current.title).toBe("Song");
+    expect(result.current.authors).toBe("A, B");
+    expect(result.current.requester).toBe("viewer-1");
+    expect(result.current.durationSeconds).toBe(210);
+    expect(result.current.elapsedSeconds).toBe(42);
+
+    act(() => runFrame());
+
+    expect(result.current.elapsedSeconds).toBeCloseTo(95.25);
+    expect(result.current.elapsedLabel).toBe("1:35");
+    expect(result.current.progressRatio).toBeCloseTo(95.25 / 210);
+    expect(result.current.isVideoMode).toBe(true);
+  });
+
+  it("нулевое время плеера откатывается к прогрессу из стора", () => {
+    const { runFrame } = installManualRaf();
+    useStreamOverlayStore.setState({
+      getCurrentTimeRef: () => 0,
+      currentProgressSeconds: 12,
+    });
+
+    const { result } = renderHook(() => useOverlayInfo());
+    act(() => runFrame());
+    expect(result.current.elapsedSeconds).toBe(12);
+  });
+
+  it("без получателя времени тик опирается на стор", () => {
+    const { runFrame } = installManualRaf();
+    useStreamOverlayStore.setState({
+      getCurrentTimeRef: null,
+      currentProgressSeconds: 30,
+    });
+
+    const { result } = renderHook(() => useOverlayInfo());
+    act(() => runFrame());
+    expect(result.current.elapsedSeconds).toBe(30);
+  });
+
+  it("без трека возвращает заглушки и не запускает тики", () => {
+    const raf = vi.fn(() => 1);
+    vi.stubGlobal("requestAnimationFrame", raf);
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    useStreamOverlayStore.setState({
+      playerState: null,
+      currentProgressSeconds: 0,
+      getCurrentTimeRef: null,
+    });
+
+    const { result } = renderHook(() => useOverlayInfo());
+    expect(result.current.hasTrack).toBe(false);
+    expect(result.current.title).toBe("Ничего не играет");
+    expect(result.current.requester).toBe("аноним");
+    expect(result.current.progressRatio).toBe(0);
+    expect(raf).not.toHaveBeenCalled();
+  });
+});

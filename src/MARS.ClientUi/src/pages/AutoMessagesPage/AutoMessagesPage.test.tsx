@@ -172,4 +172,15 @@ describe("AutoMessagesPage", () => {
 
     confirmMock.mockRestore();
   });
+
+  it("кнопка Обновить перезапрашивает список", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Управление автосообщениями");
+    const before = api.list.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Обновить" }));
+    await waitFor(() => {
+      expect(api.list.mock.calls.length).toBeGreaterThan(before);
+    });
+  });
 });

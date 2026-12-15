@@ -577,3 +577,41 @@ describe("TwitchRewardsPage (фильтры, bulk, панель, синхрон�
     expect(within(item).getByText("Выключена")).toBeTruthy();
   });
 });
+
+describe("TwitchRewardsPage narrow drawer onClose", () => {
+  it("closes drawer via onClose", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("1024"),
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => true,
+    }));
+    rewardsData.rewards = [
+      reward(),
+      reward({ id: "reward-2", title: "Вторая награда" }),
+    ];
+    api.list.mockReset();
+    api.list.mockImplementation(async () => ({
+      data: { success: true, result: rewardsData.rewards },
+    }));
+    try {
+      renderPage();
+      await user.click(
+        await screen.findByRole("button", { name: /Вторая награда/ })
+      );
+      // Drawer rendered in narrow mode; close button from antd Drawer
+      const closeBtn = await screen.findByRole("button", { name: /close/i });
+      await user.click(closeBtn);
+      await waitFor(() => {
+        expect(screen.queryByRole("button", { name: /close/i })).toBeNull();
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

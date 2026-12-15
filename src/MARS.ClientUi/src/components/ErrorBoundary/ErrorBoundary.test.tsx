@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ErrorBoundary } from "./ErrorBoundary";
 
@@ -65,5 +65,31 @@ describe("граница ошибок", () => {
     }
 
     expect(screen.getByText("свой заглушечный экран")).toBeTruthy();
+  });
+
+  it("кнопка обновления вызывает location.reload", () => {
+    const consoleError = console.error;
+    console.error = () => undefined;
+    const reload = vi.fn();
+    const originalLocation = globalThis.location;
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      value: { ...originalLocation, reload },
+    });
+    try {
+      render(
+        <ErrorBoundary>
+          <Boom />
+        </ErrorBoundary>
+      );
+      fireEvent.click(screen.getByText("Обновить страницу"));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      console.error = consoleError;
+      Object.defineProperty(globalThis, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
   });
 });

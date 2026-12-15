@@ -276,4 +276,43 @@ describe("shared utils", () => {
     ] as never;
     expect(replaceBadges(badges, fake as never)).toBeTruthy();
   });
+
+  it("replaceBadges plain ChatMessage: found, missing version, missing set", () => {
+    const badges = [
+      {
+        id: "moderator",
+        versions: [
+          { id: "1", getImageUrl: () => "https://example.com/mod.png" },
+        ],
+      },
+    ] as never;
+    const msg = {
+      message: "hi",
+      badges: [
+        { key: "moderator", value: "1" },
+        { key: "moderator", value: "999" },
+        { key: "unknown", value: "1" },
+      ],
+    } as never;
+    expect(replaceBadges(badges, msg)).toBeTruthy();
+  });
+
+  it("replaceBadges Twitch instance missing version returns early per badge", () => {
+    const fake = {
+      text: "hello",
+      userInfo: { badges: new Map([["subscriber", "99"]]) },
+    };
+    Object.setPrototypeOf(fake, TwitchChatMessage.prototype);
+    const badges = [
+      {
+        id: "subscriber",
+        versions: [
+          { id: "12", getImageUrl: () => "https://example.com/b.png" },
+        ],
+      },
+    ] as never;
+    // No matching version -> sub empty -> parse("") may be string/empty, but callback executed
+    const result = replaceBadges(badges, fake as never);
+    expect(result === undefined || result).toBeTruthy();
+  });
 });

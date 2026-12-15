@@ -111,6 +111,178 @@ describe("useReactCustomPlayer", () => {
     });
   });
 
+  it("регистрирует получатель времени только для главного плеера и снимает при размонтировании", async () => {
+    let capturedProps: Record<string, (...args: never[]) => void> | null = null;
+    function Harness() {
+      const { playerContainerRef, playerElement } =
+        useReactCustomPlayer(baseParams());
+      if (playerElement) {
+        capturedProps = playerElement.props as Record<
+          string,
+          (...args: never[]) => void
+        >;
+      }
+      return <div ref={playerContainerRef}>{playerElement}</div>;
+    }
+    const { container, unmount } = render(<Harness />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+
+    await act(async () => {
+      capturedProps?.onReady?.();
+    });
+
+    const getter = useStreamOverlayStore.getState().getCurrentTimeRef;
+    expect(getter).toBeTruthy();
+    video.currentTime = 7;
+    expect(getter?.()).toBe(7);
+
+    // volumechange на media-элементе уходит в стор как ручная громкость.
+    video.volume = 0.4;
+    await act(async () => {
+      video.dispatchEvent(new Event("volumechange"));
+    });
+    expect(useStreamOverlayStore.getState().isVolumeManuallyChanged).toBe(true);
+    expect(useStreamOverlayStore.getState().localVolume).toBeCloseTo(40);
+
+    unmount();
+    expect(useStreamOverlayStore.getState().getCurrentTimeRef).toBeNull();
+  });
+
+  it("пауза в окне подавления не синхронизируется, после окна — синхронизируется", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    useStreamOverlayStore.setState({
+      connection: { send } as never,
+      playerState: {
+        state: PlayerStateStateEnum.Paused,
+        volume: 50,
+      } as never,
+    });
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const { result } = renderHook(() =>
+        useReactCustomPlayer({ ...baseParams(), pauseSuppressionMs: 10_000 })
+      );
+      const props = () =>
+        (
+          result.current.playerElement as ReactElement<
+            Record<string, (...args: never[]) => void>
+          >
+        ).props;
+
+      await act(async () => {
+        props().onPlay?.();
+      });
+      expect(useStreamOverlayStore.getState().playerState?.state).toBe(
+        PlayerStateStateEnum.Playing
+      );
+
+      // Внутри окна подавления (1000 < 11000) пауза не уходит в стор.
+      await act(async () => {
+        props().onPause?.();
+      });
+      expect(useStreamOverlayStore.getState().playerState?.state).toBe(
+        PlayerStateStateEnum.Playing
+      );
+
+      nowSpy.mockReturnValue(20_000);
+      await act(async () => {
+        props().onPause?.();
+      });
+      expect(useStreamOverlayStore.getState().playerState?.state).toBe(
+        PlayerStateStateEnum.Paused
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("waiting -> playing: пауза после playing снова работает", async () => {
+    useStreamOverlayStore.setState({
+      playerState: {
+        state: PlayerStateStateEnum.Paused,
+        volume: 50,
+      } as never,
+    });
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const { result } = renderHook(() =>
+        useReactCustomPlayer({ ...baseParams(), pauseSuppressionMs: 100 })
+      );
+      const props = () =>
+        (
+          result.current.playerElement as ReactElement<
+            Record<string, (...args: never[]) => void>
+          >
+        ).props;
+
+      await act(async () => {
+        props().onWaiting?.();
+      });
+      await act(async () => {
+        props().onPause?.();
+      });
+      // Буферизация ещё активна: пауза проигнорирована целиком.
+      expect(useStreamOverlayStore.getState().playerState?.state).toBe(
+        PlayerStateStateEnum.Paused
+      );
+
+      await act(async () => {
+        props().onPlaying?.();
+      });
+      expect(useStreamOverlayStore.getState().playerState?.state).toBe(
+        PlayerStateStateEnum.Playing
+      );
+
+      nowSpy.mockReturnValue(5000);
+      await act(async () => {
+        props().onPause?.();
+      });
+      expect(useStreamOverlayStore.getState().playerState?.state).toBe(
+        PlayerStateStateEnum.Paused
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("не главный плеер: не шлёт события в хаб, но override играет/останавливает локально", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    useStreamOverlayStore.setState({
+      connection: { send } as never,
+      playerState: {
+        state: PlayerStateStateEnum.Paused,
+        volume: 50,
+      } as never,
+      getCurrentTimeRef: null,
+    });
+    const { result } = renderHook(() =>
+      useReactCustomPlayer({ ...baseParams(), isMainPlayer: false })
+    );
+    const props = () =>
+      (
+        result.current.playerElement as ReactElement<
+          Record<string, (...args: never[]) => void>
+        >
+      ).props;
+
+    expect(props().muted).toBe(true);
+    // Получатель времени регистрирует только главный плеер.
+    expect(useStreamOverlayStore.getState().getCurrentTimeRef).toBeNull();
+
+    await act(async () => {
+      props().onStart?.();
+      props().onError?.();
+      props().onPlay?.();
+    });
+    expect(send).not.toHaveBeenCalled();
+
+    await act(async () => {
+      props().onEnded?.();
+    });
+    expect(result.current.playbackInfo.isTrackPlaying).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("рендерит video-элемент через мок ReactPlayer и применяет сохранённый прогресс", async () => {
     let capturedProps: Record<string, (...args: never[]) => void> | null = null;
     function Harness() {

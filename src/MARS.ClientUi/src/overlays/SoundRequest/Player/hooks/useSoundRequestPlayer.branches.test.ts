@@ -370,3 +370,47 @@ describe("useSoundRequestPlayer: хаб-события и displayedVideos", () =
     );
   });
 });
+
+describe("useSoundRequestPlayer: fetchHistory success=false и таймер громкости", () => {
+  it("skip при success=false от истории логирует ошибку истории", async () => {
+    const { result } = renderHook(() => useSoundRequestPlayer());
+    await flush();
+    await waitFor(() =>
+      expect(usePlayerStore.getState().playerState).toBeTruthy()
+    );
+    await waitFor(() => expect(result.current.queue).toHaveLength(2));
+    await waitFor(() => expect(result.current.history).toHaveLength(1));
+
+    mocks.historyList.mockResolvedValueOnce({
+      data: { success: false, message: "bad", data: [] },
+    });
+    await act(async () => {
+      await result.current.handleSkip();
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("API истории вернул success=false"),
+      expect.anything()
+    );
+  });
+
+  it("повторная смена громкости отменяет предыдущий таймер снятия флага", async () => {
+    const { result, unmount } = renderHook(() => useSoundRequestPlayer());
+    await flush();
+    await waitFor(() =>
+      expect(usePlayerStore.getState().playerState).toBeTruthy()
+    );
+
+    await act(async () => {
+      result.current.handleVolumeChange(60);
+      result.current.handleVolumeChange(70);
+    });
+    expect(usePlayerStore.getState().volume).toBe(70);
+    expect(mocks.send).toHaveBeenCalledWith(
+      "FrontStateChange",
+      expect.objectContaining({ volume: 70 })
+    );
+
+    // Размонтирование с висящим таймером игнорирования не падает.
+    unmount();
+  });
+});

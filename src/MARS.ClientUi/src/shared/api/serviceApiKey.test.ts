@@ -356,4 +356,54 @@ describe("serviceApiKey", () => {
       expect(isClientKeyPath("/api/WaifuRoll")).toBe(false);
     });
   });
+
+  it("storage event и unsubscribe для subscribeServiceApiKey", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeServiceApiKey(listener);
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: SERVICE_API_KEY_STORAGE_KEY,
+        newValue: "  other-tab-key  ",
+      })
+    );
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "unrelated", newValue: "x" })
+    );
+    unsubscribe();
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: SERVICE_API_KEY_STORAGE_KEY,
+        newValue: "after",
+      })
+    );
+    expect(listener).toHaveBeenCalledWith("other-tab-key");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("!isBrowser ветки: subscribe/onRejected возвращают no-op unsubscribe", () => {
+    const original = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      const listener = vi.fn();
+      const unsub1 = subscribeServiceApiKey(listener);
+      const unsub2 = onServiceApiKeyRejected(listener);
+      expect(() => {
+        unsub1();
+        unsub2();
+      }).not.toThrow();
+      expect(listener).not.toHaveBeenCalled();
+      expect(getServiceApiKey()).toBeNull();
+      expect(() => setServiceApiKey("x")).not.toThrow();
+      expect(isServiceApiKeyPromptSnoozed()).toBe(false);
+      expect(() => snoozeServiceApiKeyPrompt()).not.toThrow();
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: original,
+      });
+    }
+  });
 });

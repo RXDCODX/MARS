@@ -178,4 +178,47 @@ describe("WTelegramPage", () => {
     ).toBe(true);
     expect(screen.getAllByText("Код устарел").length).toBeGreaterThan(1);
   });
+
+  it("poll interval обновляет pollTick и перезапрашивает статус", async () => {
+    let intervalCb: (() => void) | null = null;
+    const realSI = globalThis.setInterval.bind(globalThis);
+    vi.spyOn(globalThis, "setInterval").mockImplementation(((
+      cb: () => void,
+      delay?: number,
+      ...args: unknown[]
+    ) => {
+      if (delay === 3000) {
+        intervalCb = cb;
+        return 1 as never;
+      }
+      return realSI(cb as never, delay, ...args);
+    }) as never);
+    try {
+      renderPage();
+      await screen.findByTestId("wtelegram-auth-tag");
+      expect(intervalCb).toBeTruthy();
+      const before = api.status.mock.calls.length;
+      intervalCb!();
+      await waitFor(() => {
+        expect(api.status.mock.calls.length).toBeGreaterThan(before);
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("ошибка переавторизации показывает alert и закрывается onClose", async () => {
+    api.relogin.mockRejectedValue(new Error("rel fail"));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("wtelegram-auth-tag");
+    await user.click(screen.getByRole("button", { name: "Переавторизация" }));
+    const alertEl = await screen.findByTestId("wtelegram-error-alert");
+    expect(alertEl).toHaveTextContent("rel fail");
+    const closeBtn = alertEl.querySelector("button");
+    if (closeBtn) await user.click(closeBtn);
+    await waitFor(() =>
+      expect(screen.queryByTestId("wtelegram-error-alert")).toBeNull()
+    );
+  });
 });

@@ -107,4 +107,28 @@ describe("alertAck", () => {
       reportAlertStarted(media("c1"));
     }).not.toThrow();
   });
+
+  it("invoke отклоняет промис — send catch не роняет вызов", async () => {
+    const rejecting = vi.fn(() => Promise.reject(new Error("hub down")));
+    useOverlayHubStore.setState({ invoke: rejecting as never });
+    claimIncoming("c-reject");
+    expect(() => reportAlertStarted(media("c-reject"))).not.toThrow();
+    expect(() => reportAlertFailed(media("c-reject"), "err")).not.toThrow();
+    // дать микротаскам обработаться, catch в send должен проглотить
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  it("reportAlertFailed отправляет stage failed с ошибкой", () => {
+    claimIncoming("c-fail");
+    reportAlertStarted(media("c-fail"));
+    reportAlertFailed(media("c-fail"), "video-error");
+    expect(invoke).toHaveBeenCalledWith(
+      "ReportAlertPlayback",
+      "c-fail",
+      "Alert",
+      "failed",
+      "video-error"
+    );
+  });
 });

@@ -97,6 +97,20 @@ describe("ActivityPreviewCard", () => {
     );
   });
 
+  it("модалка закрывается по Close (onCancel)", async () => {
+    render(
+      <MemoryRouter>
+        <ActivityPreviewCard items={items} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Последние 10" }));
+    expect((await screen.findAllByText("alert shown")).length).toBeGreaterThan(
+      0
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("alert shown")).toBeNull();
+  });
+
   it("loading показывает многоточие и отключает кнопку", () => {
     render(
       <MemoryRouter>
@@ -139,5 +153,17 @@ describe("RandomMemCard", () => {
     expect(
       (screen.getByText("Разбивка по типам") as HTMLButtonElement).disabled
     ).toBe(true);
+  });
+
+  it("модалка разбивки закрывается по Close (onCancel)", async () => {
+    render(
+      <MemoryRouter>
+        <RandomMemCard total={1} types={[]} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByText("Разбивка по типам"));
+    expect(await screen.findByText("Типы не настроены")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("Типы не настроены")).toBeNull();
   });
 });

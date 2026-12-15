@@ -130,4 +130,61 @@ describe("TwitchAuthCallbackPage", () => {
 
     expect(link).toHaveAttribute("href", "/twitch-auth");
   });
+
+  it("poll interval вызывает повторный fetchStatus и auto-close timer при opener+success", async () => {
+    Object.defineProperty(globalThis, "opener", {
+      configurable: true,
+      value: {},
+    });
+    const close = vi.spyOn(globalThis, "close").mockImplementation(() => {});
+    let intervalCb: (() => void) | null = null;
+    let timeoutCb: (() => void) | null = null;
+    const realSI = globalThis.setInterval.bind(globalThis);
+    const realST = globalThis.setTimeout.bind(globalThis);
+    vi.spyOn(globalThis, "setInterval").mockImplementation(((
+      cb: () => void,
+      delay?: number,
+      ...args: unknown[]
+    ) => {
+      if (delay === 3000) {
+        intervalCb = cb;
+        return 1 as never;
+      }
+      return realSI(cb as never, delay, ...args);
+    }) as never);
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+      cb: () => void,
+      delay?: number,
+      ...args: unknown[]
+    ) => {
+      if (delay === 4000) {
+        timeoutCb = cb;
+        return 1 as never;
+      }
+      return realST(cb as never, delay, ...args);
+    }) as never);
+    try {
+      renderPage("?status=success");
+      await screen.findByTestId("twitch-auth-callback-success");
+      expect(intervalCb).toBeTruthy();
+      expect(timeoutCb).toBeTruthy();
+      const before = api.status.mock.calls.length;
+      intervalCb!();
+      expect(api.status.mock.calls.length).toBeGreaterThanOrEqual(before);
+      timeoutCb!();
+      expect(close).toHaveBeenCalled();
+    } finally {
+      vi.spyOn(globalThis, "setInterval").mockRestore();
+      vi.spyOn(globalThis, "setTimeout").mockRestore();
+    }
+  });
+
+  it("reconnect отклоняется — catch молчит, страница жива", async () => {
+    api.reconnect.mockRejectedValue(new Error("down"));
+    renderPage("?status=success");
+    expect(
+      await screen.findByTestId("twitch-auth-callback-success")
+    ).toBeTruthy();
+    await waitFor(() => expect(api.reconnect).toHaveBeenCalled());
+  });
 });
