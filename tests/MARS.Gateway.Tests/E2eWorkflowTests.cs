@@ -1,0 +1,74 @@
+using System.Text.RegularExpressions;
+
+namespace MARS.Gateway.Tests;
+
+/// <summary>
+/// Проверки разбиения навигационных тестов на shard'ы и запуска в e2e-контейнере.
+/// </summary>
+public sealed partial class E2eWorkflowTests
+{
+    /// <summary>
+    /// Каждый класс из общей коллекции обязан попасть ровно в один shard: иначе
+    /// новый тест молча не запустится в CI, потому что контейнеры фильтруют по trait.
+    /// </summary>
+    [Fact]
+    public void Каждый_класс_навигационных_тестов_отнесён_к_одному_shard()
+    {
+        var collectionFile = ClientUiImageWorkflowTests.FindRepositoryFile(
+            "tests",
+            "MARS.ClientUi.Tests",
+            "ClientUiCollection.cs"
+        );
+        var directory = Path.GetDirectoryName(collectionFile)!;
+        var classes = 0;
+        var shards = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var file in Directory.GetFiles(directory, "*.cs"))
+        {
+            var text = File.ReadAllText(file);
+
+            if (!text.Contains("[Collection(ClientUiCollection.Name)]", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            classes++;
+            var matches = ShardTrait().Matches(text);
+
+            Assert.True(
+                matches.Count > 0,
+                $"{Path.GetFileName(file)} входит в ClientUiCollection, но не имеет [Trait(\"Shard\", \"A\"|\"B\")]. "
+                    + "Такой класс не попадёт ни в один shard e2e."
+            );
+            Assert.True(
+                matches.Select(match => match.Groups["shard"].Value).Distinct().Count() == 1,
+                $"{Path.GetFileName(file)} должен иметь ровно один Shard trait."
+            );
+            shards.Add(matches[0].Groups["shard"].Value);
+        }
+
+        Assert.True(classes > 0, "Не найдено ни одного класса навигационных тестов.");
+        Assert.Equal(new[] { "A", "B" }, shards.OrderBy(shard => shard, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Образ тестов запускает xUnit-раннер напрямую, а не через MTP, поэтому
+    /// фильтры и TRX должны быть в его синтаксисе.
+    /// </summary>
+    [Fact]
+    public void Запуск_шардов_использует_флаги_xunit_и_пишет_trx()
+    {
+        var script = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(".github", "scripts", "e2e-tests.sh")
+        );
+
+        Assert.Contains("-trait \"Shard=A\"", script, StringComparison.Ordinal);
+        Assert.Contains("-trait \"Shard=B\"", script, StringComparison.Ordinal);
+        Assert.Contains("-result-trx", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("--filter-trait", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("--report-trx", script, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"\[Trait\(""Shard"", ""(?<shard>[AB])""\)\]")]
+    private static partial Regex ShardTrait();
+}

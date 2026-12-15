@@ -616,10 +616,13 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    Stryker по 33 backend-целям с ограниченным пулом параллельных процессов.
 4. **`frontend`** — Node 24 + Yarn 4: установка lock-файла, проверка TypeScript,
    Vitest и production-сборка Vite.
-5. **`e2e`** — поднимает `docker-compose.e2e.yml` (client-ui из артефакта
-   frontend, RabbitMQ на `5672`), ждёт health checks, затем запускает
-   Playwright-навигацию по Gateway и гарантированно останавливает стенд после
-   проверки.
+5. **`e2e`** — собирает сервисы `docker-compose.e2e.yml` (client-ui из артефакта
+   frontend, RabbitMQ на `5672`) с BuildKit-кешем в GHCR, который обновляется
+   только из `main`, ждёт health checks, затем запускает Playwright-навигацию по
+   Gateway двумя шардами и гарантированно останавливает стенд после проверки.
+   Логи стенда, TRX и тайминги при падении сохраняются артефактом
+   `e2e-diagnostics`; старые версии GHCR-кеша чистит еженедельный
+   `e2e-cache-cleanup.yml`, оставляя последние две версии каждого сервиса.
 6. **`tests / backend coverage`** — после успешных backend-тестов объединяет
    Cobertura-отчёты через ReportGenerator, прикладывает HTML-отчёт и проверяет
    порог **98% методов**.

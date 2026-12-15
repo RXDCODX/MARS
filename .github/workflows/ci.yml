@@ -844,11 +844,20 @@ jobs:
     needs: frontend
     # Ограничиваем полный цикл E2E, чтобы зависший Docker/healthcheck не держал CI часами.
     timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
     env:
       # Все команды docker compose в этом job используют e2e-entrypoint:
       # client-ui упаковывается из артефакта frontend, а RabbitMQ публикуется на
       # 5672 для сквозных тестов.
       COMPOSE_FILE: "docker-compose.e2e.yml"
+      # Сборка двадцати сервисов в параллель на 4-ядерном раннере упирается в
+      # память, и агент GitHub теряет связь с сервером. Ограничиваем параллелизм,
+      # как и в ручном e2e-only.yml.
+      COMPOSE_PARALLEL_LIMIT: "4"
+      # GHCR-кеш сборки обновляет только main; PR и ветки его лишь читают.
+      E2E_BUILD_CACHE_WRITE: ${{ github.ref == 'refs/heads/main' }}
       POSTGRES_PASSWORD: mars
       RABBITMQ_PASSWORD: mars
       RABBITMQ_USER: mars
@@ -907,48 +916,64 @@ jobs:
           sudo chown -R root:root .e2e-media
           sed -i 's|^MEDIA_STORAGE_HOST_PATH=.*|MEDIA_STORAGE_HOST_PATH=./.e2e-media|' .env.production
 
+      - name: Подготовить Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Войти в GHCR для кеша сборки
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       # Сборку и запуск разделяем: в логах CI теперь видно, тормозит ли Docker build
       # или ожидание healthcheck. --progress plain сохраняет полный build output.
+      # Скрипт добавляет BuildKit-кеш из GHCR и пишет его только из main.
       - name: Собрать сервисы стенда
         timeout-minutes: 60
-        run: docker compose --progress plain --env-file .env.production build
+        run: bash .github/scripts/e2e-timed.sh build-stand bash .github/scripts/e2e-build.sh stand
 
       # --wait нужен для готовности всех сервисов; --wait-timeout ограничивает
       # ожидание 10 минут. --no-build не запускает незаметную повторную сборку.
       - name: Поднять стенд
         timeout-minutes: 15
-        run: docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
+        run: bash .github/scripts/e2e-timed.sh stand-up docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
 
       # Образ собирается отдельно от стенда: тесты ходят в Gateway localhost:7001,
       # а Playwright живёт внутри контейнера.
       - name: Собрать образ тестов
-        run: docker build -f tests/MARS.ClientUi.Tests/Dockerfile -t mars-clientui-tests .
+        run: bash .github/scripts/e2e-timed.sh build-tests bash .github/scripts/e2e-build.sh tests
 
       # --network host нужен, чтобы контейнер увидел Gateway на localhost раннера:
       # иначе localhost внутри контейнера — это сам контейнер, и стенд
       # недоступен. --shm-size обязателен: 64 МБ /dev/shm не хватает Chromium, он
       # падает с "Target crashed" без внятной причины.
+      # Тесты идут двумя шардами по trait Shard; TRX и логи остаются в e2e-artifacts.
       - name: Навигационные тесты
         env:
           MARS_CLIENTUI_BASE_URL: http://localhost:7001
           RABBITMQ_USER: mars
           RABBITMQ_PASSWORD: mars
-        run: |
-          docker run --rm \
-            --network host \
-            --shm-size=1g \
-            -e MARS_CLIENTUI_BASE_URL \
-            -e RABBITMQ_USER \
-            -e RABBITMQ_PASSWORD \
-            mars-clientui-tests
+        run: bash .github/scripts/e2e-timed.sh tests bash .github/scripts/e2e-tests.sh
 
       # Снимаем диагностику ДО down -v: после удаления контейнеров их логи потеряются.
       - name: Логи стенда при ошибке
         if: failure()
         continue-on-error: true
-        run: |
-          docker compose --env-file .env.production ps --all
-          docker compose --env-file .env.production logs --no-color --tail 200
+        run: bash .github/scripts/e2e-collect-diagnostics.sh
+
+      - name: Сводка таймингов e2e
+        if: always()
+        run: bash .github/scripts/e2e-timings.sh
+
+      - name: Сохранить диагностику e2e
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-diagnostics
+          path: e2e-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
 
       # always(): стенд гасится и при упавших тестах или healthcheck.
       - name: Погасить стенд

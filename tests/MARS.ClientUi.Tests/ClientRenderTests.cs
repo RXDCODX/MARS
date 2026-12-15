@@ -42,6 +42,7 @@ namespace MARS.ClientUi.Tests;
 /// </para>
 /// </remarks>
 [Collection(ClientUiCollection.Name)]
+[Trait("Shard", "B")]
 public class ClientRenderTests(ClientUiFixture fixture)
 {
     /// <summary>Заглушка границы ошибок: её наличие означает упавший рендер.</summary>

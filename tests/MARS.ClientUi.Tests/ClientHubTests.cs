@@ -21,6 +21,7 @@ namespace MARS.ClientUi.Tests;
 /// </para>
 /// </remarks>
 [Collection(ClientUiCollection.Name)]
+[Trait("Shard", "B")]
 public class ClientHubTests(ClientUiFixture fixture)
 {
     /// <summary>
