@@ -1,6 +1,14 @@
 import { createElement, forwardRef } from "react";
-import { act, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useOverlayHubStore } from "@/shared/stores/overlayHubStore";
 
 import Credits from "./Credits";
 import { FakeHubAdapter } from "@/shared/api/realtime/FakeHubAdapter";
@@ -17,6 +25,7 @@ vi.mock("./music/Bitter Sweet Symphony (Remastered 2016).mp3", () => ({
 const mocks = vi.hoisted(() => ({
   viewers: vi.fn(),
   streamer: vi.fn(),
+  invoke: vi.fn(),
   controls: {
     set: vi.fn(),
     start: vi.fn(),
@@ -38,7 +47,7 @@ vi.mock("@/shared/api", async importOriginal => {
 });
 
 vi.mock("@/shared/api/realtime/useOverlayHubInvoke", () => ({
-  useOverlayHubInvoke: () => vi.fn(),
+  useOverlayHubInvoke: () => mocks.invoke,
 }));
 
 vi.mock("@/components/ElectricBorderLegacy", () => ({
@@ -279,5 +288,462 @@ describe("Credits behavior", () => {
     await flushAnimationFrames();
 
     expect(mocks.controls.start).toHaveBeenCalled();
+  });
+
+  it("renders empty placeholders for all sections when there are no viewers", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    await startCredits();
+    await flushMicrotasks();
+
+    expect(screen.getByTestId("credits-moderators").textContent).toContain("—");
+    expect(screen.getByTestId("credits-vips").textContent).toContain("—");
+    expect(screen.getByTestId("credits-followers").textContent).toContain("—");
+    expect(screen.getByText("СПАСИБО МОДЕРАТОРАМ")).toBeTruthy();
+    expect(screen.getByText("СПАСИБО VIP")).toBeTruthy();
+    expect(screen.getByText("СПАСИБО ФОЛОВЕРАМ")).toBeTruthy();
+  });
+
+  it("splits viewers into moderators, VIPs and followers and sorts names", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(
+      ok([
+        {
+          userId: "u-f2",
+          twitchUser: {
+            displayName: "Яна",
+            chatColor: "#ff0000",
+            profileImageUrl: "https://example.test/yana.png",
+          },
+        },
+        {
+          userId: "u-mod",
+          twitchUser: {
+            displayName: "Модератор",
+            isModerator: true,
+            chatColor: "#00ff00",
+            profileImageUrl: "https://example.test/mod.png",
+          },
+        },
+        {
+          userId: "u-f1",
+          twitchUser: { displayName: "Анна" },
+        },
+        {
+          userId: "u-vip",
+          twitchUser: { displayName: "Вип", isVip: true, isModerator: false },
+        },
+        { userId: "u-naked" },
+      ])
+    );
+
+    await startCredits();
+    await flushMicrotasks();
+
+    const moderators = screen.getByTestId("credits-moderators");
+    expect(moderators.textContent).toContain("Модератор");
+    expect(moderators.textContent).not.toContain("Яна");
+
+    expect(screen.getByTestId("credits-vips").textContent).toContain("Вип");
+
+    const followers = screen.getByTestId("credits-followers");
+    expect(followers.textContent).toContain("Анна");
+    expect(followers.textContent).toContain("Яна");
+    // Fallback to userId when there is no Twitch user at all.
+    expect(followers.textContent).toContain("u-naked");
+    // Sorted by display name (Анна before Яна).
+    expect(followers.textContent!.indexOf("Анна")).toBeLessThan(
+      followers.textContent!.indexOf("Яна")
+    );
+    // Profile images render for followers that have them.
+    const sources = [...followers.querySelectorAll("img")].map(img =>
+      img.getAttribute("src")
+    );
+    expect(sources).toContain("https://example.test/yana.png");
+  });
+
+  it("shows the loading state while viewers are being fetched", async () => {
+    const pendingViewers = deferred<ReturnType<typeof ok>>();
+    mocks.viewers.mockReturnValue(pendingViewers.promise);
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+
+    await startCredits();
+
+    expect(screen.getByTestId("status-loading")).toBeTruthy();
+    expect(screen.queryByTestId("credits-followers")).toBeNull();
+
+    pendingViewers.resolve(ok([]));
+    await flushMicrotasks();
+
+    expect(screen.queryByTestId("status-loading")).toBeNull();
+    expect(screen.getByTestId("credits-followers")).toBeTruthy();
+  });
+
+  it("falls back to the default streamer title when the streamer payload is unsuccessful", async () => {
+    mocks.streamer.mockResolvedValue({
+      data: { success: false, result: null, data: null },
+    });
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    await startCredits();
+    await flushMicrotasks();
+
+    expect(screen.queryByTestId("credits-streamer-section")).toBeNull();
+    expect(screen.getByText("TWITCH.TV/RXDCODX")).toBeTruthy();
+  });
+
+  it("renders nothing scrollable when loading the viewer list fails", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    mocks.viewers.mockRejectedValue(new Error("viewers down"));
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+
+    await startCredits();
+    await flushMicrotasks();
+
+    expect(screen.queryByTestId("credits-moderators")).toBeNull();
+    expect(screen.queryByTestId("credits-followers")).toBeNull();
+
+    consoleError.mockRestore();
+  });
+
+  it("unmutes sessions on unmount cleanup", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    const adapter = new FakeHubAdapter();
+    adapter.connect(buildOverlayBusHandlers());
+    setOverlayAdapter(adapter);
+
+    const { unmount } = render(createElement(Credits));
+    for (
+      let index = 0;
+      index < 10 && adapter.subscriberCount("Credits") === 0;
+      index += 1
+    ) {
+      await flushMicrotasks();
+    }
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+
+    mocks.invoke.mockClear();
+    unmount();
+
+    expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
+    setOverlayAdapter(null);
+  });
+
+  // The first dynamic import of a mocked mp3 needs real event-loop turns;
+  // under fake timers alone the music chain may not have run yet.
+  async function settleMusicChain() {
+    vi.useRealTimers();
+    for (let index = 0; index < 3; index += 1) {
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      });
+    }
+    vi.useFakeTimers();
+  }
+
+  it("retries the music track unmuted after autoplay rejection", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+    const play = HTMLMediaElement.prototype.play as unknown as {
+      mockRejectedValueOnce: (error: Error) => void;
+    };
+
+    // First emit warms the music import under real timers (switching timer
+    // implementations discards the first animation timeout); the second
+    // emit then runs fully under fake timers with the loader cached.
+    const adapter = await startCredits();
+    await settleMusicChain();
+    play.mockRejectedValueOnce(new Error("autoplay blocked"));
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    // The second track's module may also be cold; poll under real timers
+    // until the rejected play() lands in the catch (muted=true), then the
+    // 200ms retry timer clears it.
+    vi.useRealTimers();
+    const audio = document.querySelector("audio");
+    await waitFor(
+      () => {
+        expect(audio?.muted).toBe(true);
+      },
+      { timeout: 5000 }
+    );
+    expect(mocks.invoke).toHaveBeenCalledWith("MuteAll");
+    await waitFor(
+      () => {
+        expect(audio?.muted).toBe(false);
+      },
+      { timeout: 5000 }
+    );
+  });
+
+  it("waits for images to load or fail before starting the scroll", async () => {
+    Object.defineProperty(HTMLImageElement.prototype, "complete", {
+      configurable: true,
+      get: () => false,
+    });
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(
+      ok([
+        {
+          userId: "u-anna",
+          twitchUser: {
+            displayName: "Анна",
+            profileImageUrl: "https://example.test/anna.png",
+          },
+        },
+      ])
+    );
+
+    await startCredits();
+    await flushMicrotasks();
+    const startCallsBefore = mocks.controls.start.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    // Fake rAF frames scheduled by the animation start sit past the 2s edge.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(mocks.controls.start.mock.calls.length).toBe(startCallsBefore);
+
+    const images = [...document.querySelectorAll("img")];
+    expect(images.length).toBeGreaterThan(0);
+    // Первая картинка «ошибается», остальные загружаются — обе ветки
+    // waitImagesLoaded должны отпустить анимацию.
+    fireEvent.error(images[0]!);
+    for (const image of images.slice(1)) {
+      fireEvent.load(image);
+    }
+    await flushMicrotasks();
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    expect(mocks.controls.start.mock.calls.length).toBeGreaterThan(
+      startCallsBefore
+    );
+  });
+
+  it("abandons the first run when a new Credits event lands while images load", async () => {
+    Object.defineProperty(HTMLImageElement.prototype, "complete", {
+      configurable: true,
+      get: () => false,
+    });
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    const adapter = await startCredits();
+    await flushMicrotasks();
+    const startCallsBefore = mocks.controls.start.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // Animation run is parked in waitImagesLoaded; a new event bumps runId.
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    for (const image of [...document.querySelectorAll("img")]) {
+      fireEvent.load(image);
+    }
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // Stale run returned instead of calling controls.start; the new run's
+    // 2s animation timeout has not been advanced yet.
+    expect(mocks.controls.start.mock.calls.length).toBe(startCallsBefore);
+  });
+
+  it("skips a second credits load while one is already in flight", async () => {
+    const pendingViewers = deferred<ReturnType<typeof ok>>();
+    mocks.viewers.mockReturnValue(pendingViewers.promise);
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+
+    const adapter = await startCredits();
+    await flushMicrotasks();
+    const callsAfterFirst = mocks.viewers.mock.calls.length;
+
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+
+    expect(mocks.viewers.mock.calls.length).toBe(callsAfterFirst);
+
+    pendingViewers.resolve(ok([]));
+    await flushMicrotasks();
+  });
+
+  it("fires the music fade-out timer while the scroll is still running", async () => {
+    const pendingStart = deferred<unknown>();
+    mocks.controls.start.mockReturnValue(pendingStart.promise);
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    const adapter = await startCredits();
+    await settleMusicChain();
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    // Под нагрузкой полного прогона цепочка import/fetch длиннее:
+    // даём ей устояться рядом флюшей, иначе 2с-таймаут анимации сработает
+    // раньше готовности контента и controls.start не вызовется.
+    for (let index = 0; index < 8; index += 1) {
+      await flushMicrotasks();
+    }
+    // Music graph exists (MuteAll before play), so the fade timer will be
+    // scheduled once the animation reaches controls.start.
+    expect(mocks.invoke).toHaveBeenCalledWith("MuteAll");
+
+    // runAllTimersAsync interleaves microtasks: animation timeout fires,
+    // controls.start stays pending, and the 40s fade timer fires behind it.
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    for (let index = 0; index < 4; index += 1) {
+      await flushMicrotasks();
+    }
+    expect(mocks.controls.start).toHaveBeenCalled();
+
+    pendingStart.resolve(undefined);
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
+  });
+
+  it("clears the pending fade timer on unmount", async () => {
+    const pendingStart = deferred<unknown>();
+    mocks.controls.start.mockReturnValue(pendingStart.promise);
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    const adapter = new FakeHubAdapter();
+    adapter.connect(buildOverlayBusHandlers());
+    setOverlayAdapter(adapter);
+    const { unmount } = render(createElement(Credits));
+    for (
+      let index = 0;
+      index < 10 && adapter.subscriberCount("Credits") === 0;
+      index += 1
+    ) {
+      await flushMicrotasks();
+    }
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await settleMusicChain();
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await flushMicrotasks();
+    expect(mocks.controls.start).toHaveBeenCalled();
+
+    unmount();
+    await act(async () => {
+      vi.advanceTimersByTime(40_000);
+    });
+    pendingStart.resolve(undefined);
+    await flushMicrotasks();
+    setOverlayAdapter(null);
+  });
+
+  it("abandons a stale animation run when a new Credits event arrives mid-setup", async () => {
+    const pendingSet = deferred<unknown>();
+    mocks.controls.set.mockReturnValueOnce(pendingSet.promise);
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    const adapter = await startCredits();
+    await flushMicrotasks();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    pendingSet.resolve(undefined);
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // The first run reached controls.set (pending), then a new Credits event
+    // bumped the run id: the stale run must abandon instead of starting,
+    // and the captured second run still sees isAnimating=true and returns.
+    expect(mocks.controls.set.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(mocks.controls.start).not.toHaveBeenCalled();
+  });
+
+  it("hides the announce after its fade-out completes", async () => {
+    const adapter = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(adapter);
+
+    render(createElement(Credits));
+    for (
+      let index = 0;
+      index < 10 && adapter.subscriberCount("Credits") === 0;
+      index += 1
+    ) {
+      await flushMicrotasks();
+    }
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    expect(screen.queryByText("Credits")).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    await flushMicrotasks();
+
+    expect(screen.queryByText("Credits")).toBeNull();
+    await useOverlayHubStore.getState().reset();
   });
 });

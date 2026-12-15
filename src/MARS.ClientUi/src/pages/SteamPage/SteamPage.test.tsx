@@ -1,4 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -14,6 +20,17 @@ const mocks = vi.hoisted(() => ({
   getAccount: vi.fn(),
   listStreamers: vi.fn(),
   getState: vi.fn(),
+  createStreamer: vi.fn(),
+  updateStreamer: vi.fn(),
+  deleteStreamer: vi.fn(),
+  createTarget: vi.fn(),
+  updateTarget: vi.fn(),
+  deleteTarget: vi.fn(),
+  resolve: vi.fn(),
+  startQr: vi.fn(),
+  pollQr: vi.fn(),
+  login: vi.fn(),
+  deleteAccount: vi.fn(),
 }));
 
 vi.mock("@/shared/api/steam", () => ({
@@ -21,6 +38,17 @@ vi.mock("@/shared/api/steam", () => ({
     getAccount: mocks.getAccount,
     listStreamers: mocks.listStreamers,
     getState: mocks.getState,
+    createStreamer: mocks.createStreamer,
+    updateStreamer: mocks.updateStreamer,
+    deleteStreamer: mocks.deleteStreamer,
+    createTarget: mocks.createTarget,
+    updateTarget: mocks.updateTarget,
+    deleteTarget: mocks.deleteTarget,
+    resolve: mocks.resolve,
+    startQr: mocks.startQr,
+    pollQr: mocks.pollQr,
+    login: mocks.login,
+    deleteAccount: mocks.deleteAccount,
   },
 }));
 
@@ -185,5 +213,289 @@ describe("SteamPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Steam недоступен/)).toBeInTheDocument();
     expect(screen.getByText("Сбой входа")).toBeInTheDocument();
+  });
+});
+
+describe("SteamPage (таблицы, модалки, удаление, обновление)", () => {
+  const disabledStreamer: SteamStreamerDto = {
+    ...streamer,
+    id: 2,
+    twitchLogin: "offstreamer",
+    isEnabled: false,
+    discordGuildId: null,
+    discordChannelId: null,
+    targets: [
+      {
+        ...target,
+        id: 11,
+        steamId64: "76561198000000002",
+        appIds: [],
+        isEnabled: false,
+        messageTemplate: null,
+        sendNonJoinableLobbies: false,
+        discordUserId: "123456789012345678",
+      },
+    ],
+  };
+
+  const findPopconfirm = async () => {
+    await waitFor(() => {
+      expect(document.querySelector(".ant-popconfirm")).not.toBeNull();
+    });
+    return document.querySelector(".ant-popconfirm") as HTMLElement;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetStore();
+    mocks.getAccount.mockResolvedValue(account);
+    mocks.listStreamers.mockResolvedValue([streamer]);
+    mocks.getState.mockResolvedValue([state]);
+    mocks.createStreamer.mockResolvedValue(streamer);
+    mocks.updateStreamer.mockResolvedValue(streamer);
+    mocks.deleteStreamer.mockResolvedValue(undefined);
+    mocks.createTarget.mockResolvedValue(target);
+    mocks.updateTarget.mockResolvedValue(target);
+    mocks.deleteTarget.mockResolvedValue(undefined);
+  });
+
+  it("повтор после ошибки загрузки восстанавливает страницу", async () => {
+    mocks.listStreamers.mockRejectedValueOnce(new Error("сервис недоступен"));
+
+    renderPage();
+
+    expect(
+      await screen.findByText("Не удалось загрузить данные Steam")
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+
+    expect(await screen.findByText("Подключён")).toBeInTheDocument();
+  });
+
+  it("кнопка «Обновить» перезапрашивает данные", async () => {
+    renderPage();
+    await screen.findByText("Подключён");
+
+    const before = mocks.listStreamers.mock.calls.length;
+    fireEvent.click(
+      screen.getByRole("button", { name: /Обновить данные Steam/ })
+    );
+
+    await waitFor(() => {
+      expect(mocks.listStreamers.mock.calls.length).toBeGreaterThan(before);
+    });
+  });
+
+  it("ветви строк: выключенный стример/цель, пустые appid и шаблон, маршрут Twitch, нет данных статуса", async () => {
+    mocks.listStreamers.mockResolvedValue([disabledStreamer]);
+
+    renderPage();
+
+    expect((await screen.findAllByText("offstreamer")).length).toBeGreaterThan(
+      0
+    );
+    expect(screen.getByText("выключен")).toBeInTheDocument();
+    expect(screen.getByText("стример выключен")).toBeInTheDocument();
+    expect(screen.getByText("76561198000000002")).toBeInTheDocument();
+    // Пустые appid и Discord для стримера рендерятся прочерками.
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("по умолчанию")).toBeInTheDocument();
+    expect(screen.getByText("пропускать")).toBeInTheDocument();
+    expect(screen.getByText("выключена")).toBeInTheDocument();
+    // Нет discordUserId у цели по умолчанию (target без него — у streamer.target)
+    expect(screen.getByText("Нет данных")).toBeInTheDocument();
+  });
+
+  it("цель с Discord-маршрутом и статус «не в друзьях» рендерятся", async () => {
+    mocks.getState.mockResolvedValue([{ ...state, status: "не в друзьях" }]);
+    const streamerWithDiscordTarget: SteamStreamerDto = {
+      ...streamer,
+      targets: [{ ...target, discordUserId: "123456789012345678" }],
+    };
+    mocks.listStreamers.mockResolvedValue([streamerWithDiscordTarget]);
+
+    renderPage();
+
+    expect(await screen.findByText("Не в друзьях")).toBeInTheDocument();
+    expect(screen.getAllByText("Discord").length).toBeGreaterThan(0);
+    expect(screen.getByText("отправлять")).toBeInTheDocument();
+    expect(screen.getByText("включена")).toBeInTheDocument();
+  });
+
+  it("создание стримера через модалку вызывает createStreamer", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+
+    fireEvent.click(screen.getByRole("button", { name: /Добавить стримера/ }));
+    expect(await screen.findByText("Новый стример")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Логин Twitch"), {
+      target: { value: "newstreamer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(mocks.createStreamer).toHaveBeenCalledWith(
+        expect.objectContaining({ twitchLogin: "newstreamer" })
+      );
+    });
+  });
+
+  it("редактирование стримера через модалку вызывает updateStreamer", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Изменить" })[0]);
+    expect(await screen.findByText("Изменить стримера")).toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLInputElement>("Логин Twitch")).toHaveValue(
+      "pyro"
+    );
+
+    fireEvent.change(screen.getByLabelText("Логин Twitch"), {
+      target: { value: "pyro2" },
+    });
+    // Фикстурные guild/channel «1»/«2» не проходят валидацию модалки
+    // (нужно 5–25 цифр) — очищаем необязательные поля.
+    const [guildInput, channelInput] = screen.getAllByPlaceholderText(
+      "Например: 123456789012345678"
+    );
+    fireEvent.change(guildInput!, { target: { value: "" } });
+    fireEvent.change(channelInput!, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(mocks.updateStreamer).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ twitchLogin: "pyro2" })
+      );
+    });
+  });
+
+  it("удаление стримера через Popconfirm вызывает deleteStreamer; отмена — нет", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Удалить" })[0]);
+    const pop = await findPopconfirm();
+    fireEvent.click(within(pop).getByRole("button", { name: "Отмена" }));
+    expect(mocks.deleteStreamer).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Удалить" })[0]);
+    const pop2 = await findPopconfirm();
+    fireEvent.click(within(pop2).getByRole("button", { name: "Удалить" }));
+
+    await waitFor(() => {
+      expect(mocks.deleteStreamer).toHaveBeenCalledWith(1);
+    });
+  });
+
+  it("«Добавить цель» без стримеров показывает подсказку", async () => {
+    mocks.listStreamers.mockResolvedValue([]);
+
+    renderPage();
+    await screen.findByText(/Стримеров пока нет/);
+
+    fireEvent.click(screen.getByRole("button", { name: /Добавить цель/ }));
+
+    await waitFor(() => {
+      expect(document.body.textContent).toContain("Сначала добавьте стримера");
+    });
+  });
+
+  it("создание цели открывает TargetFormModal, редактирование — с заполненным SteamID", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+
+    fireEvent.click(screen.getByRole("button", { name: /Добавить цель/ }));
+    expect(await screen.findByText("Новая цель")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Отмена" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Новая цель")).toBeNull();
+    });
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Изменить" }).at(-1)!
+    );
+    expect(await screen.findByText("Изменить цель")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText<HTMLInputElement>(/SteamID64 или ссылка/)
+    ).toHaveValue(target.steamId64);
+  });
+
+  it("удаление цели через Popconfirm вызывает deleteTarget", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Удалить" }).at(-1)!);
+    const pop = await findPopconfirm();
+    fireEvent.click(within(pop).getByRole("button", { name: "Удалить" }));
+
+    await waitFor(() => {
+      expect(mocks.deleteTarget).toHaveBeenCalledWith(target.id);
+    });
+  });
+
+  it("падение deleteStreamer показывает тост с ошибкой", async () => {
+    mocks.deleteStreamer.mockRejectedValue(new Error("Стример занят"));
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Удалить" })[0]);
+    const pop = await findPopconfirm();
+    fireEvent.click(within(pop).getByRole("button", { name: "Удалить" }));
+
+    await waitFor(() => {
+      expect(document.body.textContent).toContain("Стример занят");
+    });
+  });
+
+  it("onClose модалки стримера (Отмена) закрывает её", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+    fireEvent.click(screen.getByRole("button", { name: /Добавить стримера/ }));
+    expect(await screen.findByText("Новый стример")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Отмена" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Новый стример")).toBeNull();
+    });
+  });
+
+  it("создание цели через модалку вызывает createTarget (handleSaveTarget create)", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+    fireEvent.click(screen.getByRole("button", { name: /Добавить цель/ }));
+    expect(await screen.findByText("Новая цель")).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByLabelText<HTMLInputElement>(/SteamID64 или ссылка/),
+      {
+        target: { value: target.steamId64 },
+      }
+    );
+    fireEvent.change(screen.getByLabelText<HTMLInputElement>(/Appid игр/), {
+      target: { value: "730" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() => {
+      expect(mocks.createTarget).toHaveBeenCalled();
+    });
+    expect(mocks.createTarget.mock.calls[0]![0]).toBe(1);
+  });
+
+  it("редактирование цели вызывает updateTarget (handleSaveTarget edit)", async () => {
+    renderPage();
+    await screen.findByText(/Аккаунт подключён/);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Изменить" }).at(-1)!
+    );
+    expect(await screen.findByText("Изменить цель")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() => {
+      expect(mocks.updateTarget).toHaveBeenCalledWith(
+        target.id,
+        expect.objectContaining({ steamId64: target.steamId64 })
+      );
+    });
   });
 });

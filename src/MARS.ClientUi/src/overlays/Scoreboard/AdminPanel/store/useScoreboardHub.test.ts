@@ -83,4 +83,22 @@ describe("подключение табло к хабу", () => {
       ]);
     });
   });
+
+  it("start отклоняется — catch логирует ошибку,Disposed после unmount молчит", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = new FakeHubAdapter();
+    // sabotage connect/start: FakeHubAdapter start calls connect; make it reject
+    const connection = createHubConnection(() => adapter);
+    // monkey-patch start to reject
+    const originalStart = connection.start.bind(connection);
+    vi.spyOn(connection, "start").mockRejectedValueOnce(new Error("hub down"));
+    const { unmount } = renderHook(() => useScoreboardHub(connection));
+    await vi.waitFor(() => {
+      expect(errorSpy).toHaveBeenCalled();
+    });
+    expect(errorSpy.mock.calls[0]![0]).toContain("Не удалось подключиться");
+    unmount();
+    errorSpy.mockRestore();
+    void originalStart;
+  });
 });

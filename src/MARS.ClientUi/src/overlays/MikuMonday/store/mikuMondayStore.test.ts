@@ -172,4 +172,199 @@ describe("стор понедельника Miku", () => {
     expect(overlayEventSubscriberCount("MikuMonday")).toBe(0);
     expect(useMikuMondayStore.getState().alerts.length).toBe(before);
   });
+
+  const makeAlert = (id: string, trackId: string, twitchId: string) =>
+    ({
+      id,
+      selectedTrack: { id: trackId, number: 1, title: "Трек" },
+      twitchUser: { twitchId, displayName: "Стример" },
+    }) as never;
+
+  it("повторный start при живом подключении не плодит подписок", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+
+    await useMikuMondayStore.getState().start();
+
+    expect(useMikuMondayStore.getState().status).toBe("connected");
+    expect(overlayEventSubscriberCount("MikuMonday")).toBe(1);
+  });
+
+  it("start при уже ошибочном оверлее сразу ставит статус error", async () => {
+    useOverlayHubStore.getState().reset();
+    useMikuMondayStore.getState().reset();
+    useOverlayHubStore.setState({ status: "error" });
+
+    await useMikuMondayStore.getState().start();
+
+    expect(useMikuMondayStore.getState().status).toBe("error");
+    expect(useMikuMondayStore.getState().error).toBe("Не удалось подключиться");
+    expect(useMikuMondayStore.getState().isConnected).toBe(false);
+  });
+
+  it("invoke делегирует в подключённый оверлейный хаб", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+
+    await useMikuMondayStore.getState().invoke("SomeMethod", 1, "x");
+
+    expect(shared.sent).toContainEqual({
+      method: "SomeMethod",
+      args: [1, "x"],
+    });
+  });
+
+  it("invoke при неподключённом хабе сначала стартует стор, затем падает в invoke оверлея", async () => {
+    useOverlayHubStore.getState().reset();
+    useMikuMondayStore.getState().reset();
+
+    await expect(
+      useMikuMondayStore.getState().invoke("SomeMethod")
+    ).rejects.toThrow("до start()");
+    expect(useMikuMondayStore.getState().status).toBe("connecting");
+  });
+
+  it("decrementAvailableTrack списывает трек, а при нуле перезапрашивает список", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+    useMikuMondayStore.setState({ availableTracksCount: 2 });
+
+    await useMikuMondayStore.getState().decrementAvailableTrack();
+    expect(useMikuMondayStore.getState().availableTracksCount).toBe(1);
+
+    await useMikuMondayStore.getState().decrementAvailableTrack();
+    expect(useMikuMondayStore.getState().availableTracksCount).toBe(0);
+    expect(shared.sent).toContainEqual({
+      method: "DecrementAvailableMikuTrack",
+      args: [],
+    });
+    // После нуля список перезапрашивается уже через fetchAvailableTracks.
+    expect(
+      shared.sent.filter(entry => entry.method === "MikuMondayTracks").length
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("decrementAvailableTrack не ходит в хаб при нуле и без подключения", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+    useMikuMondayStore.setState({ availableTracksCount: 0 });
+    const sentBefore = shared.sent.length;
+
+    await useMikuMondayStore.getState().decrementAvailableTrack();
+    expect(shared.sent.length).toBe(sentBefore);
+
+    useMikuMondayStore.setState({ availableTracksCount: 5 });
+    useOverlayHubStore.getState().reset();
+    await useMikuMondayStore.getState().decrementAvailableTrack();
+    expect(useMikuMondayStore.getState().availableTracksCount).toBe(5);
+  });
+
+  it("decrementAvailableTrack при отказе хаба ставит error и пробрасывает ошибку", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+    useMikuMondayStore.setState({ availableTracksCount: 3 });
+    vi.spyOn(shared, "send").mockRejectedValueOnce(new Error("hub down"));
+
+    await expect(
+      useMikuMondayStore.getState().decrementAvailableTrack()
+    ).rejects.toThrow("hub down");
+    expect(useMikuMondayStore.getState().error).toBe("hub down");
+    expect(useMikuMondayStore.getState().availableTracksCount).toBe(3);
+  });
+
+  it("fetchAvailableTracks без подключения ничего не запрашивает, а не-Error отказ даёт запасной текст", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+
+    vi.spyOn(shared, "send").mockRejectedValueOnce("boom" as never);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await useMikuMondayStore.getState().fetchAvailableTracks();
+    expect(useMikuMondayStore.getState().error).toBe("Ошибка получения треков");
+
+    useOverlayHubStore.getState().reset();
+    const sentBefore = shared.sent.length;
+    await useMikuMondayStore.getState().fetchAvailableTracks();
+    expect(shared.sent.length).toBe(sentBefore);
+  });
+
+  it("предупреждает о некорректной форме payload и не ставит алерт", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    shared.emitEvent("MikuMonday", { id: "bad-1" });
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("Некорректная форма payload"),
+      expect.objectContaining({ id: "bad-1" })
+    );
+    expect(useMikuMondayStore.getState().currentAlert).toBeUndefined();
+  });
+
+  it("подписка на статус оверлея переводит стор в error и обратно в idle", async () => {
+    const shared = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(shared);
+    await useMikuMondayStore.getState().start();
+    expect(useMikuMondayStore.getState().status).toBe("connected");
+
+    useOverlayHubStore.setState({ status: "error" });
+    expect(useMikuMondayStore.getState().status).toBe("error");
+    expect(useMikuMondayStore.getState().error).toBe("Не удалось подключиться");
+    expect(useMikuMondayStore.getState().isConnected).toBe(false);
+
+    useOverlayHubStore.setState({ status: "disconnected" } as never);
+    expect(useMikuMondayStore.getState().status).toBe("idle");
+
+    useOverlayHubStore.setState({ status: "connected" });
+    expect(useMikuMondayStore.getState().status).toBe("connected");
+  });
+
+  it("отбрасывает дубликат алерта и ставит второй алерт в очередь", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const store = useMikuMondayStore.getState();
+
+    store.handleIncomingAlert(makeAlert("a1", "t1", "u1"));
+    store.handleIncomingAlert(makeAlert("a1-dup", "t1", "u1"));
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("дубликат алерта"),
+      expect.anything()
+    );
+    expect(useMikuMondayStore.getState().currentAlert?.id).toBe("a1");
+    expect(useMikuMondayStore.getState().alerts).toHaveLength(0);
+
+    store.handleIncomingAlert(makeAlert("a2", "t2", "u2"));
+    expect(useMikuMondayStore.getState().alerts).toHaveLength(1);
+    expect(useMikuMondayStore.getState().alerts[0]?.id).toBe("a2");
+  });
+
+  it("dequeueCurrent двигает очередь, опустошает её и clearQueue сбрасывает всё", () => {
+    vi.spyOn(console, "debug").mockImplementation(() => undefined);
+    const store = useMikuMondayStore.getState();
+
+    store.handleIncomingAlert(makeAlert("a1", "t1", "u1"));
+    store.handleIncomingAlert(makeAlert("a2", "t2", "u2"));
+
+    store.dequeueCurrent();
+    expect(useMikuMondayStore.getState().currentAlert?.id).toBe("a2");
+    expect(useMikuMondayStore.getState().alerts).toHaveLength(0);
+
+    store.dequeueCurrent();
+    expect(useMikuMondayStore.getState().currentAlert).toBeUndefined();
+    expect(useMikuMondayStore.getState().isAlertShowing).toBe(false);
+
+    store.handleIncomingAlert(makeAlert("a3", "t3", "u3"));
+    store.handleIncomingAlert(makeAlert("a4", "t4", "u4"));
+    store.clearQueue();
+    expect(useMikuMondayStore.getState().currentAlert).toBeUndefined();
+    expect(useMikuMondayStore.getState().alerts).toHaveLength(0);
+    expect(useMikuMondayStore.getState().isAlertShowing).toBe(false);
+  });
 });

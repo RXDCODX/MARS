@@ -5,6 +5,8 @@ import {
   clearServiceApiKey,
   getServiceApiKey,
   installServiceApiKeyInterceptor,
+  isClientKeyPath,
+  isGatewayManagedPath,
   isServiceApiKeyPromptSnoozed,
   isServiceApiKeyRejection,
   normalizeServiceApiKey,
@@ -15,6 +17,7 @@ import {
   shouldAttachServiceApiKey,
   snoozeServiceApiKeyPrompt,
   subscribeServiceApiKey,
+  withServiceApiKeyHeader,
 } from "./serviceApiKey";
 
 describe("serviceApiKey", () => {
@@ -286,5 +289,121 @@ describe("serviceApiKey", () => {
 
       expect(listener).not.toHaveBeenCalled();
     });
+
+    it("withServiceApiKeyHeader без headers.set ничего не меняет", () => {
+      setServiceApiKey("secret");
+
+      const plain = {
+        url: "/api/Shikimori/anime",
+        headers: {},
+      } as unknown as InternalAxiosRequestConfig;
+      expect(withServiceApiKeyHeader(plain).headers).toEqual({});
+
+      const noHeaders = {
+        url: "/api/Shikimori/anime",
+      } as unknown as InternalAxiosRequestConfig;
+      expect(withServiceApiKeyHeader(noHeaders)).toBe(noHeaders);
+
+      const noUrl = {} as unknown as InternalAxiosRequestConfig;
+      expect(withServiceApiKeyHeader(noUrl)).toBe(noUrl);
+    });
+
+    it("ответная ошибка без response/config просто пробрасывается", async () => {
+      const listener = vi.fn();
+      const unsubscribe = onServiceApiKeyRejected(listener);
+      const { reject } = createInstance();
+      const error = new Error("network");
+
+      await expect(reject(error)).rejects.toBe(error);
+      await expect(reject({ response: { status: 500 } })).rejects.toBeTruthy();
+
+      unsubscribe();
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it("читает www-authenticate через headers.get", async () => {
+      const listener = vi.fn();
+      const unsubscribe = onServiceApiKeyRejected(listener);
+      const { reject } = createInstance();
+
+      try {
+        await reject({
+          config: { url: "/api/Shikimori/anime" },
+          response: {
+            status: 401,
+            headers: {
+              get: (name: string) =>
+                name === "www-authenticate" ? "ServiceApiKey" : null,
+            },
+          },
+        });
+      } catch {
+        // проброс ожидаем
+      }
+      unsubscribe();
+      expect(listener).toHaveBeenCalledWith({
+        status: 401,
+        path: "/api/Shikimori/anime",
+      });
+    });
+
+    it("isGatewayManagedPath/isClientKeyPath по префиксам и абсолютным URL", () => {
+      expect(isGatewayManagedPath("/api/Steam")).toBe(true);
+      expect(isGatewayManagedPath("/api/Steam/account")).toBe(true);
+      expect(isGatewayManagedPath("/api/SteamX")).toBe(false);
+      expect(isClientKeyPath("/api/Shikimori/anime")).toBe(true);
+      expect(isClientKeyPath("https://example.com/api/Shikimori")).toBe(true);
+      expect(isClientKeyPath("/api/WaifuRoll")).toBe(false);
+    });
+  });
+
+  it("storage event и unsubscribe для subscribeServiceApiKey", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeServiceApiKey(listener);
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: SERVICE_API_KEY_STORAGE_KEY,
+        newValue: "  other-tab-key  ",
+      })
+    );
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "unrelated", newValue: "x" })
+    );
+    unsubscribe();
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: SERVICE_API_KEY_STORAGE_KEY,
+        newValue: "after",
+      })
+    );
+    expect(listener).toHaveBeenCalledWith("other-tab-key");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("!isBrowser ветки: subscribe/onRejected возвращают no-op unsubscribe", () => {
+    const original = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      const listener = vi.fn();
+      const unsub1 = subscribeServiceApiKey(listener);
+      const unsub2 = onServiceApiKeyRejected(listener);
+      expect(() => {
+        unsub1();
+        unsub2();
+      }).not.toThrow();
+      expect(listener).not.toHaveBeenCalled();
+      expect(getServiceApiKey()).toBeNull();
+      expect(() => setServiceApiKey("x")).not.toThrow();
+      expect(isServiceApiKeyPromptSnoozed()).toBe(false);
+      expect(() => snoozeServiceApiKeyPrompt()).not.toThrow();
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: original,
+      });
+    }
   });
 });

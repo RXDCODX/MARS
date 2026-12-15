@@ -4,7 +4,10 @@ import toast from "react-hot-toast";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { SERVICE_API_KEY_STORAGE_KEY } from "@/shared/api/serviceApiKey";
+import {
+  notifyServiceApiKeyRejected,
+  SERVICE_API_KEY_STORAGE_KEY,
+} from "@/shared/api/serviceApiKey";
 import { renderWithProviders } from "@/tests/renderWithProviders";
 
 import ServiceApiKeyHost from "./ServiceApiKeyHost";
@@ -134,5 +137,52 @@ describe("ServiceApiKeyHost", () => {
 
     expect(localStorage.getItem(SERVICE_API_KEY_STORAGE_KEY)).toBeNull();
     expect(await screen.findByText("Ключ доступа удалён")).toBeTruthy();
+  });
+
+  it("показывает тост об отказе и не дублирует его в пределах кулдауна", async () => {
+    renderHost("/commands");
+
+    notifyServiceApiKeyRejected({ status: 401, path: "/api/Steam" });
+    expect(
+      await screen.findByText(/Сервис отклонил ключ доступа/)
+    ).toBeTruthy();
+
+    notifyServiceApiKeyRejected({ status: 401, path: "/api/Steam" });
+    expect(screen.getAllByText(/Сервис отклонил ключ доступа/)).toHaveLength(1);
+  });
+
+  it("кнопка «Указать ключ» в тосте отказа открывает модалку", async () => {
+    const user = userEvent.setup();
+    renderHost("/commands");
+
+    notifyServiceApiKeyRejected({ status: 403, path: "/api/Steam" });
+    await screen.findByText(/Сервис отклонил ключ доступа/);
+
+    await user.click(screen.getByRole("button", { name: "Указать ключ" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("кнопка «Закрыть» в тосте отказа убирает его", async () => {
+    const user = userEvent.setup();
+    renderHost("/commands");
+
+    notifyServiceApiKeyRejected({ status: 401, path: "/api/Steam" });
+    await screen.findByText(/Сервис отклонил ключ доступа/);
+
+    await user.click(screen.getByRole("button", { name: "Закрыть" }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Сервис отклонил ключ доступа/)).toBeNull();
+    });
+  });
+
+  it("при открытой модалке тост отказа не показывается", async () => {
+    useServiceApiKeyModal.setState({ isOpen: true });
+    renderHost("/commands");
+
+    notifyServiceApiKeyRejected({ status: 401, path: "/api/Steam" });
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Сервис отклонил ключ доступа/)).toBeNull();
+    });
   });
 });

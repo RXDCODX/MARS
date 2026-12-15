@@ -12,7 +12,11 @@ vi.mock("react-textfit", () => ({
 }));
 
 vi.mock("@/shared/utils/Announce/Announce", () => ({
-  default: () => {},
+  default: ({ callback }: { callback: () => void }) => (
+    <button type="button" data-testid="announce-done" onClick={callback}>
+      announce done
+    </button>
+  ),
 }));
 
 vi.mock("../WaifuAlerts/WaifuRoulette", () => ({
@@ -151,5 +155,165 @@ describe("FumoAlerts", () => {
     });
 
     expect(useOverlayHubStore.getState().currentFumoMessage).toBeUndefined();
+  });
+
+  it("announce callback скрывает Announce", async () => {
+    render(<FumoAlerts />);
+    await act(async () => {
+      screen.getByTestId("announce-done").click();
+    });
+    expect(screen.queryByTestId("announce-done")).not.toBeInTheDocument();
+  });
+
+  it("миниатюра загрузилась: сообщение уходит, после анимации фумо убирается и шафлится", async () => {
+    vi.useFakeTimers();
+    try {
+      const localShuffle = vi.fn();
+      useFumoPrizesStore.setState({ shuffle: localShuffle } as never);
+      useOverlayHubStore.setState({ currentFumoMessage: message as never });
+      const { container } = render(<FumoAlerts />);
+      await act(async () => {
+        screen.getByRole("button", { name: "complete roulette" }).click();
+      });
+      const thumbnail = container.querySelector(
+        '[id="1"] img'
+      ) as HTMLImageElement;
+      await act(async () => {
+        fireEvent.load(thumbnail);
+      });
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.stringContaining("@FumoFan")
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(7000);
+      });
+      const root = container.querySelector('[id="1"]')!;
+      await act(async () => {
+        fireEvent.animationEnd(root);
+      });
+      expect(useOverlayHubStore.getState().currentFumoMessage).toBeUndefined();
+      expect(localShuffle).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("убирает фумо по таймауту 10с, если миниатюра не загрузилась", async () => {
+    vi.useFakeTimers();
+    try {
+      useOverlayHubStore.setState({ currentFumoMessage: message as never });
+      render(<FumoAlerts />);
+      await act(async () => {
+        screen.getByRole("button", { name: "complete roulette" }).click();
+      });
+      expect(screen.getByTestId("fumo-alert-user-row")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(useOverlayHubStore.getState().currentFumoMessage).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("пропускает рулетку через 5с, если приза нет в каталоге", async () => {
+    vi.useFakeTimers();
+    try {
+      useFumoPrizesStore.setState({
+        prizes: [{ id: "999", image: "x.jpg", text: "Other" }],
+        status: "ready",
+      } as never);
+      useOverlayHubStore.setState({ currentFumoMessage: message as never });
+      render(<FumoAlerts />);
+      expect(screen.queryByTestId("fumo-roulette")).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("fumo-alert-user-row")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("пропускает рулетку через 5с при ошибке каталога", async () => {
+    vi.useFakeTimers();
+    try {
+      useFumoPrizesStore.setState({
+        prizes: [],
+        status: "error",
+        error: "network",
+      } as never);
+      useOverlayHubStore.setState({ currentFumoMessage: message as never });
+      render(<FumoAlerts />);
+      expect(screen.getByText("Ошибка загрузки рулетки Fumo...")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("fumo-alert-user-row")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("показывает фумо из очереди последовательно при ошибках миниатюр", async () => {
+    const second = {
+      ...message,
+      fumo: { ...message.fumo, mfcId: 2, name: "Fumo Marisa" },
+    };
+    useFumoPrizesStore.setState({
+      prizes: [
+        { id: "1", image: "https://example.test/cirno.jpg", text: "Cirno" },
+        { id: "2", image: "https://example.test/marisa.jpg", text: "Marisa" },
+      ],
+    } as never);
+    useOverlayHubStore.setState({
+      currentFumoMessage: message as never,
+      fumoMessages: [second as never],
+      isFumoShowing: true,
+    });
+    const { container } = render(<FumoAlerts />);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "complete roulette" }).click();
+    });
+    await act(async () => {
+      fireEvent.error(container.querySelector('[id="1"] img') as HTMLElement);
+    });
+    expect(useOverlayHubStore.getState().currentFumoMessage?.fumo.mfcId).toBe(
+      2
+    );
+    expect(screen.getByTestId("fumo-roulette")).toBeTruthy();
+
+    await act(async () => {
+      screen.getByRole("button", { name: "complete roulette" }).click();
+    });
+    await act(async () => {
+      fireEvent.error(container.querySelector('[id="2"] img') as HTMLElement);
+    });
+    expect(useOverlayHubStore.getState().currentFumoMessage).toBeUndefined();
+    expect(useOverlayHubStore.getState().fumoMessages).toHaveLength(0);
+  });
+
+  it("ждёт каталог при статусе loading и не пропускает рулетку по таймауту", async () => {
+    vi.useFakeTimers();
+    try {
+      useFumoPrizesStore.setState({
+        prizes: [],
+        status: "loading",
+        error: null,
+      } as never);
+      useOverlayHubStore.setState({ currentFumoMessage: message as never });
+      render(<FumoAlerts />);
+      expect(screen.getByText("Загрузка рулетки Fumo...")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(
+        screen.queryByTestId("fumo-alert-user-row")
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("Загрузка рулетки Fumo...")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

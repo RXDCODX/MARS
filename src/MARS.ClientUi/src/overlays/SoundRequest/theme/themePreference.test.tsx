@@ -20,6 +20,10 @@ import {
   useSelectedOverlay,
 } from "../StreamOverlay/variants/useSelectedOverlay";
 import { readServerTheme, SOUND_REQUEST_LAYOUT_STATE } from "./serverTheme";
+import {
+  readInitialTheme,
+  type ThemePreferenceDefinition,
+} from "./themePreference";
 
 let transport: RootStateTransport;
 
@@ -271,5 +275,59 @@ describe("чтение темы из RootState", () => {
     await expect(
       readServerTheme(SOUND_REQUEST_LAYOUT_STATE)
     ).resolves.toBeNull();
+  });
+});
+
+describe("readInitialTheme и popstate", () => {
+  beforeEach(() => {
+    transport = installRootStateTransport();
+    resetEnvironment();
+  });
+
+  afterEach(() => {
+    transport.restore();
+    resetEnvironment();
+  });
+
+  const definition: ThemePreferenceDefinition<string> = {
+    server: SOUND_REQUEST_LAYOUT_STATE,
+    storageKey: "test-theme-key",
+    queryKey: "theme",
+    defaultValue: "classic",
+    isValid: (value): value is string =>
+      typeof value === "string" && ["classic", "hud", "deck"].includes(value),
+  };
+
+  it("query важнее localStorage, localStorage важнее дефолта", () => {
+    expect(readInitialTheme(definition)).toBe("classic");
+
+    localStorage.setItem("test-theme-key", "hud");
+    expect(readInitialTheme(definition)).toBe("hud");
+
+    history.replaceState(null, "", "/?theme=deck");
+    expect(readInitialTheme(definition)).toBe("deck");
+
+    // Некорректное query-значение пропускается к localStorage.
+    history.replaceState(null, "", "/?theme=rainbow");
+    expect(readInitialTheme(definition)).toBe("hud");
+  });
+
+  it("переход по истории (popstate) переключает значение хука", async () => {
+    const { result } = renderHook(() => useSelectedLayout());
+    expect(result.current.layout).toBe("classic");
+
+    await act(async () => {
+      history.replaceState(null, "", `/?${LAYOUT_QUERY_KEY}=hud`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await Promise.resolve();
+    });
+    expect(result.current.layout).toBe("hud");
+
+    await act(async () => {
+      history.replaceState(null, "", "/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await Promise.resolve();
+    });
+    expect(result.current.layout).toBe("classic");
   });
 });

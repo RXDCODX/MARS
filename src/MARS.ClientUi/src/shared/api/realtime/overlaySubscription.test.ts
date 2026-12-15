@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { FakeHubAdapter } from "./FakeHubAdapter";
 import { setOverlayAdapter } from "./overlayHub";
-import { subscribeToOverlayEvent } from "./overlaySubscription";
+import {
+  subscribeToOverlayEvent,
+  whenOverlayAdapterReady,
+} from "./overlaySubscription";
 
 /**
  * Подписка стора на событие оверлейного хаба.
@@ -101,5 +104,33 @@ describe("подписка стора на событие оверлея", () =>
     expect(() =>
       first.emitEvent("AdhdConfig", { adhdConfigJson: [] })
     ).toThrow();
+  });
+});
+
+describe("whenOverlayAdapterReady", () => {
+  it("сразу возвращает уже установленный адаптер", async () => {
+    const adapter = new FakeHubAdapter();
+    setOverlayAdapter(adapter);
+    await expect(whenOverlayAdapterReady()).resolves.toBe(adapter);
+  });
+
+  it("ждёт появления адаптера", async () => {
+    setOverlayAdapter(null);
+    const pending = whenOverlayAdapterReady(1000);
+    const adapter = new FakeHubAdapter();
+    setOverlayAdapter(adapter);
+    await expect(pending).resolves.toBe(adapter);
+  });
+
+  it("возвращает null по таймауту, если адаптер не появился", async () => {
+    setOverlayAdapter(null);
+    vi.useFakeTimers();
+    try {
+      const pending = whenOverlayAdapterReady(500);
+      await vi.advanceTimersByTimeAsync(500);
+      await expect(pending).resolves.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

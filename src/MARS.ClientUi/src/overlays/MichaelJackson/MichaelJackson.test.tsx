@@ -7,7 +7,11 @@ import { buildOverlayBusHandlers } from "@/shared/api/realtime/overlayEventBus";
 import { setOverlayAdapter } from "@/shared/api/realtime/overlayHub";
 
 vi.mock("@/shared/utils/Announce/Announce", () => ({
-  default: () => {},
+  default: ({ callback }: { callback: () => void }) => (
+    <button type="button" onClick={callback}>
+      announce-done
+    </button>
+  ),
 }));
 
 import MichaelJackson from "./MichaelJackson";
@@ -74,5 +78,11 @@ describe("MichaelJackson", () => {
     });
 
     expect(video()).not.toBeInTheDocument();
+  });
+
+  it("Announce скрывается по клику", () => {
+    render(<MichaelJackson />);
+    fireEvent.click(screen.getByText("announce-done"));
+    expect(screen.queryByText("announce-done")).toBeNull();
   });
 });

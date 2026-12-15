@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -112,5 +112,60 @@ describe("TwitchUsersPage", () => {
     expect(
       screen.getByRole("button", { name: "Повторить загрузку" })
     ).toBeTruthy();
+  });
+
+  it("тулбар зовёт стор: поиск, сортировка, фильтр, обновление", async () => {
+    store.users = [user];
+    renderPage();
+    await screen.findByText("Pyro");
+
+    const searchEl = screen.getByTestId("input-search");
+    const searchInput =
+      searchEl.tagName === "INPUT"
+        ? searchEl
+        : searchEl.querySelector("input")!;
+    fireEvent.change(searchInput, {
+      target: { value: "py" },
+    });
+    expect(store.setSearchQuery).toHaveBeenCalledWith("py");
+
+    fireEvent.click(screen.getByTestId("button-sort-direction"));
+    expect(store.toggleSortDirection).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("checkbox-hide-followers"));
+    expect(store.setHideFollowers).toHaveBeenCalled();
+
+    const loadCalls = () =>
+      (
+        store.loadUsers as unknown as {
+          mock: { calls: unknown[] };
+        }
+      ).mock.calls.length;
+    const before = loadCalls();
+    fireEvent.click(screen.getByTestId("button-refresh"));
+    await waitFor(() => expect(loadCalls()).toBeGreaterThan(before));
+  });
+
+  it("кнопка удаления открывает подтверждение", async () => {
+    store.users = [user];
+    renderPage();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByTestId("button-delete-42"));
+    expect(store.openDeleteConfirm).toHaveBeenCalledWith("42", "Pyro");
+  });
+
+  it("кнопка повтора в ошибке перезагружает", async () => {
+    store.error = "Сервер недоступен";
+    renderPage();
+    const loadCalls = () =>
+      (
+        store.loadUsers as unknown as {
+          mock: { calls: unknown[] };
+        }
+      ).mock.calls.length;
+    const before = loadCalls();
+    fireEvent.click(screen.getByRole("button", { name: "Повторить загрузку" }));
+    await waitFor(() => expect(loadCalls()).toBeGreaterThan(before));
   });
 });

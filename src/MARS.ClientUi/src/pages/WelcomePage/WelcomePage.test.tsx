@@ -213,4 +213,55 @@ describe("WelcomePage", () => {
 
     expect(link.getAttribute("href")).toBe("/activity");
   });
+
+  it("opens and closes the modal from every remaining metric card", async () => {
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+    await screen.findByTestId("stat-cpu");
+
+    const cards: Array<[string, string]> = [
+      ["stat-memory-working", "Память (Working Set): по сервисам"],
+      ["stat-gc-heap", "GC Heap: по сервисам"],
+      ["stat-uptime", "Аптайм: по сервисам"],
+      ["stat-threads", "Потоки: по сервисам"],
+    ];
+
+    for (const [testId, title] of cards) {
+      fireEvent.click(screen.getByTestId(testId));
+      expect(await screen.findByText(title)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => {
+        expect(screen.queryByText(title)).toBeNull();
+      });
+    }
+  });
+
+  it("показывает описания relay в состояниях routing-active и lavalink-down", async () => {
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    vi.mocked(loadServerStats)
+      .mockResolvedValueOnce({
+        ...stats,
+        discordRelayState: "routing-active",
+      })
+      .mockResolvedValueOnce({
+        ...stats,
+        discordRelayState: "lavalink-down",
+      });
+
+    const first = renderWithProviders(createElement(WelcomePage));
+    await waitFor(() => {
+      expect(screen.getByTestId("stat-discord-tts-relay")).toBeTruthy();
+    });
+    expect(screen.getByText("маршрутизирует в голосовой канал")).toBeTruthy();
+    first.unmount();
+
+    renderWithProviders(createElement(WelcomePage));
+    await waitFor(() => {
+      expect(screen.getByTestId("stat-discord-tts-relay")).toBeTruthy();
+    });
+    expect(screen.getByText("Lavalink недоступен")).toBeTruthy();
+  });
 });

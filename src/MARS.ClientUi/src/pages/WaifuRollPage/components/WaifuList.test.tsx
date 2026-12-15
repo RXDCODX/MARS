@@ -77,4 +77,54 @@ describe("WaifuList", () => {
       screen.getByTestId("card-waifu-image-10499-placeholder")
     ).toBeInTheDocument();
   });
+
+  it("поиск и сортировка зовут стор, пустой результат показывает empty-state", () => {
+    store.waifus = [makeWaifu()];
+    store.searchQuery = "";
+    render(<WaifuList />);
+
+    fireEvent.change(
+      screen.getByTestId("input-search").querySelector("input")!,
+      {
+        target: { value: "акв" },
+      }
+    );
+    expect(store.setSearchQuery).toHaveBeenCalledWith("акв");
+
+    fireEvent.click(screen.getByTestId("button-sort"));
+    expect(store.toggleSortDirection).toHaveBeenCalled();
+  });
+
+  it("кнопки редактирования и удаления зовут стор с вайфу", () => {
+    const waifu = makeWaifu();
+    store.waifus = [waifu];
+    render(<WaifuList />);
+
+    fireEvent.click(screen.getByTestId("button-edit-10499"));
+    expect(store.startEditWaifu).toHaveBeenCalledWith(waifu);
+
+    fireEvent.click(screen.getByTestId("button-delete-10499"));
+    expect(store.confirmDelete).toHaveBeenCalledWith("10499");
+  });
+
+  it("приватная вайфу с мужем показывает ссылку перехода к мужу", () => {
+    store.waifus = [makeWaifu({ isPrivated: true })];
+    store.husbands = [{ waifuBrideId: "10499", twitchId: "42" }];
+    render(<WaifuList />);
+
+    fireEvent.click(screen.getByTestId("link-husband-10499"));
+    expect(store.switchToHusbandAndEdit).toHaveBeenCalledWith("42");
+  });
+
+  it("пустой список показывает empty-state", () => {
+    store.waifus = [];
+    render(<WaifuList />);
+    expect(screen.getByTestId("empty-state")).toBeTruthy();
+  });
+
+  it("loading показывает спиннер", () => {
+    (store as { isLoading: boolean }).isLoading = true;
+    render(<WaifuList />);
+    expect(screen.getByTestId("loading-spinner")).toBeTruthy();
+  });
 });

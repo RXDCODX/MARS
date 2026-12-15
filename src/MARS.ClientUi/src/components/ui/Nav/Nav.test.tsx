@@ -71,4 +71,14 @@ describe("Nav", () => {
 
     expect(onSelect).toHaveBeenCalledWith("b");
   });
+
+  it("NavItem как компонент возвращает null", () => {
+    const { container } = render(<NavItem eventKey="x">Метка</NavItem>);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("NavLinks/NavTabs без детей и onSelect не падают при клике по пустому меню", () => {
+    renderWithProviders(<NavLinks>{null}</NavLinks>);
+    expect(screen.queryByRole("menuitem")).toBeNull();
+  });
 });

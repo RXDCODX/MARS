@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import useOverlayHubStore from "@/shared/stores/overlayHubStore";
 import useTwitchStore from "@/shared/stores/twitchStore";
+import { ROULETTE_PLACEHOLDER_IMAGE } from "@/shared/utils/waifuRouletteImageCache";
 import useWaifuPrizesStore from "@/shared/stores/waifuPrizesStore";
 
 import WaifuAlerts from "./WaifuAlerts";
@@ -35,9 +36,20 @@ vi.mock("./WaifuRoulette", () => ({
     ),
 }));
 vi.mock("@/shared/utils/Announce/Announce", () => ({
-  default: () => {
-    /* noop */
-  },
+  default: ({ callback }: { callback: () => void }) =>
+    createElement(
+      "button",
+      {
+        type: "button",
+        "data-testid": "announce-done",
+        onClick: callback,
+      },
+      "announce done"
+    ),
+}));
+
+vi.mock("react-canvas-confetti/dist/presets/pride", () => ({
+  default: () => createElement("canvas", { "data-testid": "pride-confetti" }),
 }));
 
 const CACHED_IMAGE = "data:image/png;base64,AAAA";
@@ -180,5 +192,122 @@ describe("WaifuAlerts result screen", () => {
 
     expect(useOverlayHubStore.getState().currentMessage).toBeTruthy();
     expect(shuffleMock).not.toHaveBeenCalled();
+  });
+
+  it("announce callback hides the announce", async () => {
+    render(createElement(WaifuAlerts));
+    await act(async () => {
+      screen.getByTestId("announce-done").click();
+    });
+    expect(screen.queryByTestId("announce-done")).not.toBeInTheDocument();
+  });
+
+  it("shows the result after 5s when no prize matches the waifu", async () => {
+    vi.useFakeTimers();
+    try {
+      useWaifuPrizesStore.setState({
+        prizes: [{ id: "other", image: CACHED_IMAGE, text: "Другая" }],
+        status: "ready",
+      } as never);
+      useOverlayHubStore.setState({ currentMessage: createMessage() });
+      render(createElement(WaifuAlerts));
+      expect(screen.queryByTestId("waifu-roulette")).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("waifu-alert-box")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the result with the raw image after 5s when the winner image is the placeholder", async () => {
+    vi.useFakeTimers();
+    try {
+      useWaifuPrizesStore.setState({
+        prizes: [
+          { id: "shiki-1", image: ROULETTE_PLACEHOLDER_IMAGE, text: "Аяка" },
+        ],
+        status: "ready",
+      } as never);
+      useOverlayHubStore.setState({ currentMessage: createMessage() });
+      render(createElement(WaifuAlerts));
+      expect(screen.getByTestId("status-error-roulette")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("waifu-alert-box")).toBeTruthy();
+      expect(
+        document.querySelector<HTMLImageElement>("#shiki-1 img")?.src
+      ).toContain(RAW_IMAGE);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits while prizes load, then shows the result after 5s once the catalog errors", async () => {
+    vi.useFakeTimers();
+    try {
+      useWaifuPrizesStore.setState({
+        prizes: [],
+        status: "loading",
+        error: undefined,
+      } as never);
+      useOverlayHubStore.setState({ currentMessage: createMessage() });
+      render(createElement(WaifuAlerts));
+      expect(screen.getByTestId("status-loading-roulette")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.queryByTestId("waifu-alert-box")).toBeNull();
+
+      await act(async () => {
+        useWaifuPrizesStore.setState({
+          status: "error",
+          error: "down",
+        } as never);
+      });
+      expect(screen.getByTestId("status-loading-roulette")).toHaveTextContent(
+        "Ошибка загрузки рулетки..."
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("waifu-alert-box")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("mutes on canPlayThrough and unmutes+dequeues on ended for a merged waifu", async () => {
+    const invokeMock = vi.fn(() => Promise.reject(new Error("no hub method")));
+    useOverlayHubStore.setState({ invoke: invokeMock } as never);
+    const base = createMessage() as unknown as {
+      waifu: Record<string, unknown>;
+      waifuHusband: unknown;
+    };
+    const message = {
+      ...base,
+      waifu: { ...base.waifu, isMerged: true },
+      waifuHusband: {
+        twitchUser: {
+          displayName: "Жених",
+          chatColor: "#ff0000",
+          profileImageUrl: "https://example.test/husband.png",
+        },
+      },
+    } as never;
+    useOverlayHubStore.setState({ currentMessage: message });
+    render(createElement(WaifuAlerts));
+    await flushMicrotasks();
+
+    expect(screen.getByTestId("waifu-wedding-container")).toBeTruthy();
+    const audio = document.querySelector("audio")!;
+    fireEvent.canPlayThrough(audio);
+    expect(invokeMock).toHaveBeenCalledWith("MuteAll");
+
+    fireEvent.ended(audio);
+    expect(invokeMock).toHaveBeenCalledWith("UnmuteSessions");
+    expect(useOverlayHubStore.getState().currentMessage).toBeUndefined();
   });
 });

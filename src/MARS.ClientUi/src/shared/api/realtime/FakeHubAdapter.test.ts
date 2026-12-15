@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { FakeHubAdapter } from "./FakeHubAdapter";
 import { OVERLAY_EVENT_NAMES } from "./overlayEvents";
@@ -103,5 +103,89 @@ describe("FakeHubAdapter", () => {
     // Раньше проверки не было вовсе, и useOverlayEvent("deletemessage")
     // расходился с сервером молча.
     expect(() => adapter.emit("credits")).toThrow();
+  });
+
+  it("уведомляет подписчиков статуса и отписывает их", () => {
+    const adapter = new FakeHubAdapter();
+    const listener = vi.fn();
+    const unsubscribe = adapter.subscribeStatus(listener);
+
+    adapter.simulateStatus("connecting");
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(adapter.status).toBe("connecting");
+
+    unsubscribe();
+    adapter.simulateStatus("connected");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("deferNextConnect: resolve завершает connect со статусом connected", async () => {
+    const adapter = new FakeHubAdapter();
+    const deferred = adapter.deferNextConnect();
+    const pending = adapter.connect(handlersWith({}));
+
+    expect(adapter.status).toBe("connecting");
+    deferred.resolve();
+    await pending;
+    expect(adapter.status).toBe("connected");
+    expect(adapter.connectCalls).toBe(1);
+  });
+
+  it("deferNextConnect: reject отклоняет connect", async () => {
+    const adapter = new FakeHubAdapter();
+    const deferred = adapter.deferNextConnect();
+    const pending = adapter.connect(handlersWith({}));
+    deferred.reject(new Error("handshake failed"));
+    await expect(pending).rejects.toThrow("handshake failed");
+  });
+
+  it("повторный deferNextConnect до завершения бросает", () => {
+    const adapter = new FakeHubAdapter();
+    adapter.deferNextConnect();
+    expect(() => adapter.deferNextConnect()).toThrow();
+  });
+
+  it("disconnect во время отложенного connect отклоняет промис", async () => {
+    const adapter = new FakeHubAdapter();
+    adapter.deferNextConnect();
+    const pending = adapter.connect(handlersWith({}));
+    const expectation = expect(pending).rejects.toThrow("подключение прервано");
+    await adapter.disconnect();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await expectation;
+    expect(adapter.status).toBe("disconnected");
+    expect(adapter.disconnectCalls).toBe(1);
+  });
+
+  it("повторный connect при открытом соединении бросает", async () => {
+    const adapter = new FakeHubAdapter();
+    await adapter.connect(handlersWith({}));
+    await expect(adapter.connect(handlersWith({}))).rejects.toThrow();
+  });
+
+  it("on/off управляют подписками; subscriberCount и delivered считают", async () => {
+    const adapter = new FakeHubAdapter();
+    const handler = vi.fn();
+    const unsubscribe = adapter.on("Credits", handler);
+    expect(adapter.subscriberCount("Credits")).toBe(1);
+
+    adapter.emit("Credits");
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(adapter.delivered("Credits")).toBe(1);
+
+    unsubscribe();
+    expect(adapter.subscriberCount("Credits")).toBe(0);
+    expect(() => adapter.emit("Credits")).toThrow();
+
+    const handler2 = vi.fn();
+    adapter.on("Credits", handler2);
+    adapter.off("Credits", handler2);
+    expect(adapter.subscriberCount("Credits")).toBe(0);
+  });
+
+  it("send записывает вызов", async () => {
+    const adapter = new FakeHubAdapter();
+    await adapter.send("SomeMethod", 1, 2);
+    expect(adapter.sent).toEqual([{ method: "SomeMethod", args: [1, 2] }]);
   });
 });

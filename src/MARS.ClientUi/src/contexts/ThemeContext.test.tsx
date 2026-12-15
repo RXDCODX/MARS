@@ -126,4 +126,32 @@ describe("ThemeProvider", () => {
     });
     expect(document.documentElement.dataset.bsTheme).toBe("dark");
   });
+
+  it("legacy addListener/removeListener ветка при отсутствии addEventListener", () => {
+    let legacyListener: ((e: MediaQueryListEvent) => void) | null = null;
+    const legacyMql = {
+      matches: false,
+      media: "(prefers-color-scheme: dark)",
+      onchange: null,
+      addListener: (cb: (e: MediaQueryListEvent) => void) => {
+        legacyListener = cb;
+      },
+      removeListener: (_cb: (e: MediaQueryListEvent) => void) => {
+        legacyListener = null;
+      },
+      dispatchEvent: () => true,
+    } as unknown as MediaQueryList;
+    vi.stubGlobal("matchMedia", () => legacyMql);
+    localStorage.setItem(STORAGE_KEY, "system");
+    const { result, unmount } = renderHook(() => useTheme(), {
+      wrapper: ({ children }) => createElement(ThemeProvider, null, children),
+    });
+    expect(result.current.resolvedTheme).toBe("light");
+    act(() => {
+      legacyListener?.({ matches: true } as MediaQueryListEvent);
+    });
+    expect(result.current.resolvedTheme).toBe("dark");
+    unmount();
+    expect(legacyListener).toBeNull();
+  });
 });
