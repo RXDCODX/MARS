@@ -747,7 +747,7 @@ describe("TwitchRewardsPage (dropDraftField, ошибки disable/bulk, bulk-ч�
     expect(
       screen.getByRole("button", { name: "Сохранить" })
     ).not.toBeDisabled();
-  }, 30_000);
+  });
 
   it("падение bulk-действия показывает тост и не синхронизирует", async () => {
     const user = userEvent.setup();
