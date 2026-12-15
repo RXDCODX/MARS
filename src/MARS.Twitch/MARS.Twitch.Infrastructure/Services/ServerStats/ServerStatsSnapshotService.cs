@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Twitch.Application.Models;
@@ -30,6 +31,12 @@ public sealed class ServerStatsSnapshotService(
 ) : IServerStatsSnapshotService
 {
     private static readonly Stopwatch UptimeStopwatch = Stopwatch.StartNew();
+
+    private static readonly string AssemblyVersion = NormalizeVersion(
+        typeof(ServerStatsSnapshotService)
+            .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion
+    );
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile ServerStatsResponse? _snapshot;
@@ -92,6 +99,7 @@ public sealed class ServerStatsSnapshotService(
             ThreadCount = process.Threads.Count,
             OsVersion = Environment.OSVersion.ToString(),
             RuntimeVersion = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+            Version = AssemblyVersion,
             MachineName = Environment.MachineName,
             ProcessorCount = Environment.ProcessorCount,
             IsEventSubConnected = eventSubService.IsWebSocketConnected,
@@ -111,6 +119,20 @@ public sealed class ServerStatsSnapshotService(
             NearestWeddingAnniversaryDate = nearestAnniversary?.AnniversaryDate,
             NearestWeddingAnniversaryUser = nearestAnniversary?.DisplayName,
         };
+    }
+
+    /// <summary>
+    /// Версия сборки без суффикса метаданных (<c>1.0.0+sha</c> → <c>1.0.0</c>).
+    /// </summary>
+    internal static string NormalizeVersion(string? informationalVersion)
+    {
+        if (string.IsNullOrWhiteSpace(informationalVersion))
+        {
+            return string.Empty;
+        }
+
+        var metadataIndex = informationalVersion.IndexOf('+');
+        return metadataIndex >= 0 ? informationalVersion[..metadataIndex] : informationalVersion;
     }
 
     private async Task<TtsStatusResult?> TryGetTtsStatusAsync(CancellationToken cancellationToken)
