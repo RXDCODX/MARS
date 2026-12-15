@@ -37,6 +37,18 @@ public sealed partial class DbInitPasswordEnvTests
         AssertContainsAll(required, provided, "docker-compose.yml: сервис postgres");
     }
 
+    [Fact]
+    public void ВсеПаролиРолейПереданыВСервисDbInit()
+    {
+        var required = RolePasswords();
+        var block = ComposeFile.Block("db-init");
+        var provided = EnvironmentKeys(block);
+
+        AssertContainsAll(required, provided, "docker-compose.yml: сервис db-init");
+        Assert.Contains("PGHOST: postgres", block, StringComparison.Ordinal);
+        Assert.Contains("PGPASSWORD:", block, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(".github/workflows/ci.yml")]
     [InlineData(".github/workflows/e2e-only.yml")]

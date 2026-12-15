@@ -62,6 +62,20 @@ public class ComposeHealthcheckTests
         {
             var block = ComposeFile.Block(service);
 
+            // Одноразовая служба (restart: "no", например db-init) не живёт после
+            // выполнения: её успех проверяется кодом возврата через
+            // service_completed_successfully, а не healthcheck'ом.
+            if (
+                System.Text.RegularExpressions.Regex.IsMatch(
+                    block,
+                    @"^\s*restart:\s*[""']?no[""']?\s*$",
+                    System.Text.RegularExpressions.RegexOptions.Multiline
+                )
+            )
+            {
+                continue;
+            }
+
             // Либо явный healthcheck, либо наследование из якоря x-service-defaults.
             var hasAnchor = block.Contains("<<: *service-defaults", StringComparison.Ordinal);
             var hasExplicit = false;
