@@ -254,14 +254,19 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "Build": args.build_result,
         "Backend test matrix": args.tests_result,
         "Mutation testing": args.mutation_result,
+        "Frontend build": args.frontend_build_result,
         "Frontend tests": args.frontend_result,
         "Frontend coverage": args.frontend_coverage_result,
         "Storybook": args.storybook_result,
         "E2E": args.e2e_result,
         "Backend coverage": args.coverage_result,
     }
-    hard_failures = [name for name, result in jobs.items() if result == "failure"]
-    all_success = all(result == "success" for result in jobs.values())
+    expected_jobs = {
+        name: result for name, result in jobs.items()
+        if not (name == "Mutation testing" and args.event == "pull_request")
+    }
+    hard_failures = [name for name, result in expected_jobs.items() if result == "failure"]
+    all_success = all(result == "success" for result in expected_jobs.values())
     overall = "FAILED" if hard_failures else ("PASSED" if all_success else "PARTIAL / SKIPPED")
 
     lines = [
@@ -315,10 +320,16 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
 
     lines.extend(["", "## Mutation testing results", ""])
     if args.mutation_result == "skipped":
-        lines.append(
-            "Mutation testing was **skipped** because the build or regular backend test matrix "
-            "did not succeed. This is intentional: Stryker is not run against a failing baseline."
-        )
+        if args.event == "pull_request":
+            lines.append(
+                "Mutation testing is **skipped on pull requests**: it runs on push to main and "
+                "manual workflow dispatch, while the PR critical path is kept within 12 minutes."
+            )
+        else:
+            lines.append(
+                "Mutation testing was **skipped** because the build or regular backend test matrix "
+                "did not succeed. This is intentional: Stryker is not run against a failing baseline."
+            )
     elif mutations:
         total_mutants: Counter[str] = Counter()
         for item in mutations:
@@ -379,6 +390,7 @@ def main() -> int:
     parser.add_argument("--build-result", default="unknown")
     parser.add_argument("--tests-result", default="unknown")
     parser.add_argument("--mutation-result", default="unknown")
+    parser.add_argument("--frontend-build-result", default="unknown")
     parser.add_argument("--frontend-result", default="unknown")
     parser.add_argument("--frontend-coverage-result", default="unknown")
     parser.add_argument("--frontend-coverage-thresholds", default="unknown")

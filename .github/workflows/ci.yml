@@ -282,6 +282,9 @@ jobs:
   mutation-matrix:
     name: mutation-matrix
     runs-on: ubuntu-latest
+    # Мутационный хвост занимает 15+ минут на сервис и не входит в required checks.
+    # На PR он не нужен: запускаем на push в main и вручную.
+    if: github.event_name != 'pull_request'
     outputs:
       services: ${{ steps.matrix.outputs.services }}
     steps:
@@ -309,6 +312,7 @@ jobs:
     # gated matrix. The runner script updates dotnet-stryker to the latest stable
     # version before executing targets.
     if: >-
+      github.event_name != 'pull_request' &&
       needs.build.result == 'success' &&
       needs.tests.result == 'success'
     timeout-minutes: 360
@@ -393,6 +397,7 @@ jobs:
       - build
       - tests
       - mutation
+      - frontend-build
       - frontend
       - coverage-frontend
       - storybook
@@ -442,6 +447,7 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           TESTS_RESULT: ${{ needs.tests.result }}
           MUTATION_RESULT: ${{ needs.mutation.result }}
+          FRONTEND_BUILD_RESULT: ${{ needs['frontend-build'].result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.coverage-frontend.result }}
           FRONTEND_COVERAGE_THRESHOLDS: ${{ needs.coverage-frontend.outputs.thresholds }}
@@ -459,6 +465,7 @@ jobs:
             --build-result "$BUILD_RESULT" \
             --tests-result "$TESTS_RESULT" \
             --mutation-result "$MUTATION_RESULT" \
+            --frontend-build-result "$FRONTEND_BUILD_RESULT" \
             --frontend-result "$FRONTEND_RESULT" \
             --frontend-coverage-result "$FRONTEND_COVERAGE_RESULT" \
             --frontend-coverage-thresholds "$FRONTEND_COVERAGE_THRESHOLDS" \
@@ -558,6 +565,45 @@ jobs:
               );
             }
 
+  frontend-build:
+    name: frontend-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      # E2E не должен ждать 7 минут vitest: ему нужна только production-сборка.
+      - name: Собрать клиент
+        working-directory: src/MARS.ClientUi
+        run: yarn build
+
+      - name: Сохранить production-сборку клиента
+        uses: actions/upload-artifact@v4
+        with:
+          name: mars-client-ui-dist
+          path: src/MARS.ClientUi/dist
+          if-no-files-found: error
+          retention-days: 1
+
   frontend:
     name: tests / MARS.ClientUI
     runs-on: ubuntu-latest
@@ -635,16 +681,6 @@ jobs:
       - name: Сборка
         working-directory: src/MARS.ClientUi
         run: yarn build
-
-      # E2E использует этот результат для nginx-образа и больше не запускает
-      # второй yarn install + Vite build внутри Docker.
-      - name: Сохранить production-сборку клиента
-        uses: actions/upload-artifact@v4
-        with:
-          name: mars-client-ui-dist
-          path: src/MARS.ClientUi/dist
-          if-no-files-found: error
-          retention-days: 1
 
   # Покрытие фронтенд-тестов меряется отдельной задачей, а не внутри `frontend`.
   #
@@ -841,9 +877,9 @@ jobs:
   e2e:
     name: tests / e2e
     runs-on: ubuntu-latest
-    needs: frontend
-    # Ограничиваем полный цикл E2E, чтобы зависший Docker/healthcheck не держал CI часами.
-    timeout-minutes: 90
+    needs: frontend-build
+    # Быстрая сборка стенда должна укладываться в минуты; зависание падаем раньше.
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: write
@@ -852,11 +888,7 @@ jobs:
       # client-ui упаковывается из артефакта frontend, а RabbitMQ публикуется на
       # 5672 для сквозных тестов.
       COMPOSE_FILE: "docker-compose.e2e.yml"
-      # Сборка двадцати сервисов в параллель на 4-ядерном раннере упирается в
-      # память, и агент GitHub теряет связь с сервером. Ограничиваем параллелизм,
-      # как и в ручном e2e-only.yml.
-      COMPOSE_PARALLEL_LIMIT: "4"
-      # GHCR-кеш сборки обновляет только main; PR и ветки его лишь читают.
+      # GHCR-кеш образа тестов обновляет только main; PR и ветки его лишь читают.
       E2E_BUILD_CACHE_WRITE: ${{ github.ref == 'refs/heads/main' }}
       POSTGRES_PASSWORD: mars
       RABBITMQ_PASSWORD: mars
@@ -896,6 +928,10 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            Directory.Packages.props
 
       # Файлы окружений в git не попадают, а compose получает нужный флагом
       # --env-file. Без этого шага compose взял бы дефолтный .env, которого в
@@ -926,23 +962,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Сборку и запуск разделяем: в логах CI теперь видно, тормозит ли Docker build
-      # или ожидание healthcheck. --progress plain сохраняет полный build output.
-      # Скрипт добавляет BuildKit-кеш из GHCR и пишет его только из main.
+      # Скрипт публикует .NET-сервисы один раз, собирает тонкие образы и в фоне
+      # готовит образ тестов; compose up получает уже готовые образы.
       - name: Собрать сервисы стенда
-        timeout-minutes: 60
+        timeout-minutes: 15
         run: bash .github/scripts/e2e-timed.sh build-stand bash .github/scripts/e2e-build.sh stand
 
       # --wait нужен для готовности всех сервисов; --wait-timeout ограничивает
       # ожидание 10 минут. --no-build не запускает незаметную повторную сборку.
       - name: Поднять стенд
-        timeout-minutes: 15
+        timeout-minutes: 10
         run: bash .github/scripts/e2e-timed.sh stand-up docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
-
-      # Образ собирается отдельно от стенда: тесты ходят в Gateway localhost:7001,
-      # а Playwright живёт внутри контейнера.
-      - name: Собрать образ тестов
-        run: bash .github/scripts/e2e-timed.sh build-tests bash .github/scripts/e2e-build.sh tests
 
       # --network host нужен, чтобы контейнер увидел Gateway на localhost раннера:
       # иначе localhost внутри контейнера — это сам контейнер, и стенд

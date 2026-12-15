@@ -69,6 +69,54 @@ public sealed partial class E2eWorkflowTests
         Assert.DoesNotContain("--report-trx", script, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Новый сервис в docker-compose.yml без строки в e2e-build.sh останется без
+    /// тонкого образа, и compose up --no-build упадёт уже на стенде.
+    /// </summary>
+    [Fact]
+    public void Сборка_e2e_знает_все_сервисы_compose()
+    {
+        var compose = File.ReadAllLines(
+            ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.yml")
+        );
+        var script = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(".github", "scripts", "e2e-build.sh")
+        );
+        var services = new HashSet<string>(StringComparer.Ordinal);
+        string? current = null;
+
+        foreach (var line in compose)
+        {
+            var serviceMatch = ServiceHeader().Match(line);
+            if (serviceMatch.Success)
+            {
+                current = serviceMatch.Groups["service"].Value;
+                continue;
+            }
+
+            if (
+                current is not null
+                && line.TrimStart().StartsWith("dockerfile:", StringComparison.Ordinal)
+            )
+            {
+                services.Add(current);
+            }
+        }
+
+        services.Remove("client-ui");
+
+        Assert.NotEmpty(services);
+        foreach (var service in services)
+        {
+            Assert.Contains($"{service}|", script, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("docker compose", script, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(@"\[Trait\(""Shard"", ""(?<shard>[AB])""\)\]")]
     private static partial Regex ShardTrait();
+
+    [GeneratedRegex(@"^  (?<service>[a-z0-9-]+):$")]
+    private static partial Regex ServiceHeader();
 }

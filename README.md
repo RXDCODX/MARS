@@ -617,12 +617,16 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
 4. **`frontend`** — Node 24 + Yarn 4: установка lock-файла, проверка TypeScript,
    Vitest и production-сборка Vite.
 5. **`e2e`** — собирает сервисы `docker-compose.e2e.yml` (client-ui из артефакта
-   frontend, RabbitMQ на `5672`) с BuildKit-кешем в GHCR, который обновляется
-   только из `main`, ждёт health checks, затем запускает Playwright-навигацию по
-   Gateway двумя шардами и гарантированно останавливает стенд после проверки.
-   Логи стенда, TRX и тайминги при падении сохраняются артефактом
-   `e2e-diagnostics`; старые версии GHCR-кеша чистит еженедельный
-   `e2e-cache-cleanup.yml`, оставляя последние две версии каждого сервиса.
+   `frontend-build`, RabbitMQ на `5672`) без повторных Docker-сборок: `.NET`-
+   сервисы публикуются один раз на раннере, а образы получаются тонкими
+   (`aspnet` + готовый publish); образ тестов собирается параллельно в фоне.
+   Затем ждёт health checks, запускает Playwright-навигацию по Gateway двумя
+   шардами и гарантированно останавливает стенд после проверки. Логи стенда,
+   TRX и тайминги при падении сохраняются артефактом `e2e-diagnostics`; старые
+   версии GHCR-кеша образа тестов чистит еженедельный `e2e-cache-cleanup.yml`,
+   оставляя последние две версии.
+   Mutation testing в PR не запускается (он идёт на push в `main` и вручную),
+   чтобы укладывать PR-проверки в 12 минут.
 6. **`tests / backend coverage`** — после успешных backend-тестов объединяет
    Cobertura-отчёты через ReportGenerator, прикладывает HTML-отчёт и проверяет
    порог **98% методов**.
