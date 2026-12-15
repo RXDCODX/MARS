@@ -726,7 +726,7 @@ public sealed class MediaStorageService(
     {
         var path = MediaPath.Normalize(relativePath);
 
-        if (path.Length == 0)
+        if (path.Length == 0 || !MediaPath.IsSafeRelative(path))
         {
             return;
         }

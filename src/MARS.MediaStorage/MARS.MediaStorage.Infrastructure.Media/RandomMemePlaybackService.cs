@@ -31,6 +31,15 @@ public sealed class RandomMemePlaybackService(
         }
 
         var sourcePath = MediaPath.ResolveInFolder(memeOrder.Type.FolderPath, memeOrder.FilePath);
+        if (sourcePath is null)
+        {
+            logger.LogWarning(
+                "Недопустимый путь файла из очереди {FolderPath}: {FilePath}",
+                folderPath,
+                memeOrder.FilePath
+            );
+            return null;
+        }
 
         var prepared = await preparationService.PrepareAsync(
             sourcePath,
