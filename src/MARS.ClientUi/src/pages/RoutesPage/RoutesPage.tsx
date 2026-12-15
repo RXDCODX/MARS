@@ -1,7 +1,7 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { Button, Card, Flex, Input, Tag, Typography } from "antd";
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 
 import { StateBlock } from "@/components/ui";
 import {
@@ -10,6 +10,7 @@ import {
   externalRoutes,
   RouteConfig,
 } from "@/routes/config";
+import { getVisitedRoutes, markRouteVisited } from "@/routes/visited-routes";
 
 /** Маршрут в том виде, в каком его показывает страница. */
 type DisplayRoute = RouteConfig | ExternalRouteConfig;
@@ -41,8 +42,19 @@ const typeColors: Record<string, string> = {
 };
 
 const RoutesPage: React.FC = () => {
+  const { pathname } = useLocation();
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [visited, setVisited] = useState<Set<string>>(() => {
+    // Открытая сейчас страница уже посещена — иначе /routes пометил бы себя новым.
+    const opened = getVisitedRoutes();
+    opened.add(pathname);
+    return opened;
+  });
+
+  useEffect(() => {
+    markRouteVisited(pathname);
+  }, [pathname]);
 
   const types = useMemo(() => {
     const uniqueTypes = [...new Set(displayRoutes.map(r => r.type))];
@@ -170,6 +182,7 @@ const RoutesPage: React.FC = () => {
                     const testId = `route-card-${route.path
                       .replaceAll("/", "-")
                       .replace(/^-/, "")}`;
+                    const isNew = !visited.has(route.path);
                     const card = (
                       <Card hoverable size="small" style={{ height: "100%" }}>
                         <Flex justify="space-between" align="center">
@@ -178,13 +191,33 @@ const RoutesPage: React.FC = () => {
                             gap={2}
                             style={{ minWidth: 0, flex: 1 }}
                           >
-                            <Typography.Text
-                              strong
-                              style={{ fontSize: 14 }}
-                              ellipsis
+                            <Flex
+                              align="center"
+                              gap={6}
+                              style={{ minWidth: 0 }}
                             >
-                              {route.name || route.path}
-                            </Typography.Text>
+                              <Typography.Text
+                                strong
+                                style={{ fontSize: 14 }}
+                                ellipsis
+                              >
+                                {route.name || route.path}
+                              </Typography.Text>
+                              {isNew && (
+                                <Tag
+                                  color="gold"
+                                  style={{
+                                    marginInlineEnd: 0,
+                                    fontSize: 10,
+                                    lineHeight: "16px",
+                                    flex: "none",
+                                  }}
+                                  data-testid="route-new-badge"
+                                >
+                                  Новый
+                                </Tag>
+                              )}
+                            </Flex>
                             <Typography.Text
                               type="secondary"
                               code
@@ -222,6 +255,10 @@ const RoutesPage: React.FC = () => {
                             textDecoration: "none",
                           }}
                           data-testid={testId}
+                          onClick={() => {
+                            markRouteVisited(route.path);
+                            setVisited(getVisitedRoutes());
+                          }}
                         >
                           {card}
                         </a>
