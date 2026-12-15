@@ -166,14 +166,16 @@ services:
     restart: "no"
     depends_on:
       postgres: { condition: service_healthy }
-    networks:
-      - mars-network
+    # Сеть postgres, а не mars-network: пароль суперпользователя в уже
+    # инициализированном томе мог остаться от старого .env.production, и
+    # подключение по имени postgres падало бы на 28P01. Через loopback внутри
+    # namespace postgres действует pg_hba `host ... 127.0.0.1/32 trust`.
+    network_mode: "service:postgres"
     volumes:
       - ./infrastructure/db-init:/db-init:ro
     entrypoint: ["bash", "/db-init/01-databases.sh"]
     environment:
-      PGHOST: postgres
-      PGPASSWORD: ${POSTGRES_PASSWORD:-mars}
+      PGHOST: 127.0.0.1
       POSTGRES_USER: ${POSTGRES_USER:-mars}
       MARS_TWITCH_PASSWORD: ${MARS_TWITCH_PASSWORD:-mars}
       MARS_WAIFU_PASSWORD: ${MARS_WAIFU_PASSWORD:-mars}
