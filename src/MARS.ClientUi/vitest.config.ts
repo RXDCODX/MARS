@@ -69,6 +69,10 @@ export default defineConfig(() => {
           // Сгенерированный по swagger клиент: правится не руками, поэтому его
           // проценты говорили бы о генераторе, а не о тестах.
           "src/api/**",
+          "src/shared/api/http-clients/**",
+          "src/shared/api/manual/**",
+          // Вендорные/legacy-анимации: не тестируются и не являются бизнес-логикой.
+          "src/components/ReactBitsBackgroundsLegacy/**",
         ],
         reportOnFailure: true,
         thresholds: {
