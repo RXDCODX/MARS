@@ -186,7 +186,101 @@ public sealed class LinkRuleSeedMigrationTests : IDisposable
         );
     }
 
+    [Theory]
+    [InlineData(
+        "https://x.com/RainCat_/status/123 и https://vt.tiktok.com/ABC/",
+        "[Twitter](https://fixupx.com/RainCat_/status/123) и [Tiktok](https://vt.tnktok.com/ABC/)"
+    )]
+    [InlineData(
+        "https://vt.tiktok.com/ABC/ и https://x.com/RainCat_/status/123",
+        "[Tiktok](https://vt.tnktok.com/ABC/) и [Twitter](https://fixupx.com/RainCat_/status/123)"
+    )]
+    [InlineData(
+        "https://x.com/RainCat_/status/123 https://vt.tiktok.com/ABC/ https://www.instagram.com/reel/DfzDYqdAmJz/?igsh=xyz",
+        "[Twitter](https://fixupx.com/RainCat_/status/123) [Tiktok](https://vt.tnktok.com/ABC/) [Instagram](https://g.oginstagram.com/reel/DfzDYqdAmJz/)"
+    )]
+    [InlineData(
+        "https://www.instagram.com/reel/DfzDYqdAmJz/?igsh=xyz https://vt.tiktok.com/ABC/ https://x.com/RainCat_/status/123",
+        "[Instagram](https://g.oginstagram.com/reel/DfzDYqdAmJz/) [Tiktok](https://vt.tnktok.com/ABC/) [Twitter](https://fixupx.com/RainCat_/status/123)"
+    )]
+    public async Task MixedPlatformMessageGetsSingleMention(string input, string expectedBody)
+    {
+        var result = await EvaluateSingleAsync(input);
+
+        Assert.Equal($"{AuthorMention} : {expectedBody}", result);
+    }
+
+    [Theory]
+    [InlineData("https://notx.com/RainCat_/status/123")]
+    [InlineData("https://x.com.evil.com/RainCat_/status/123")]
+    [InlineData("https://nottiktok.com/ABC/")]
+    [InlineData("https://instagram.com.evil.com/reel/DfzDYqdAmJz/")]
+    public async Task HostSpoofingIsNotRewritten(string input)
+    {
+        var matches = await EvaluateAsync(input);
+
+        Assert.Empty(matches);
+    }
+
+    [Theory]
+    [InlineData(
+        "https://x.com/RainCat_/status/123.",
+        "[Twitter](https://fixupx.com/RainCat_/status/123)."
+    )]
+    [InlineData(
+        "(https://x.com/RainCat_/status/123)",
+        "([Twitter](https://fixupx.com/RainCat_/status/123))"
+    )]
+    public async Task TwitterRulePreservesTrailingPunctuationAndParentheses(
+        string input,
+        string expectedBody
+    )
+    {
+        var result = await EvaluateSingleAsync(input);
+
+        Assert.Equal($"{AuthorMention} : {expectedBody}", result);
+    }
+
+    [Theory]
+    [InlineData(
+        "(https://vt.tiktok.com/ZSGLhmxxD/?fx=1796887762)",
+        "([Tiktok](https://vt.tnktok.com/ZSGLhmxxD/?fx=1796887762))"
+    )]
+    public async Task TikTokRulePreservesClosingParenthesis(string input, string expectedBody)
+    {
+        var result = await EvaluateSingleAsync(input);
+
+        Assert.Equal($"{AuthorMention} : {expectedBody}", result);
+    }
+
+    [Theory]
+    [InlineData(
+        "https://www.instagram.com/reel/DfzDYqdAmJz/.",
+        "[Instagram](https://g.oginstagram.com/reel/DfzDYqdAmJz/)."
+    )]
+    [InlineData(
+        "(https://www.instagram.com/reel/DfzDYqdAmJz/?igsh=xyz)",
+        "([Instagram](https://g.oginstagram.com/reel/DfzDYqdAmJz/))"
+    )]
+    public async Task InstagramRulePreservesTrailingPunctuationAndParentheses(
+        string input,
+        string expectedBody
+    )
+    {
+        var result = await EvaluateSingleAsync(input);
+
+        Assert.Equal($"{AuthorMention} : {expectedBody}", result);
+    }
+
     private async Task<string> EvaluateSingleAsync(string text)
+    {
+        var matches = await EvaluateAsync(text);
+
+        var match = Assert.Single(matches);
+        return Assert.Single(match.Links);
+    }
+
+    private async Task<IReadOnlyList<LinkRuleMatch>> EvaluateAsync(string text)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var context = await _factory.CreateDbContextAsync(ct);
@@ -197,15 +291,12 @@ public sealed class LinkRuleSeedMigrationTests : IDisposable
             .OrderBy(rule => rule.Order)
             .ToListAsync(ct);
 
-        var matches = LinkRuleEngine.Evaluate(
+        return LinkRuleEngine.Evaluate(
             text,
             ToDefinitions(rules),
             LinkRulePlatform.Discord,
             BuildContext()
         );
-
-        var match = Assert.Single(matches);
-        return Assert.Single(match.Links);
     }
 
     private static IReadOnlyList<LinkRuleDefinition> ToDefinitions(IEnumerable<LinkRule> rules) =>

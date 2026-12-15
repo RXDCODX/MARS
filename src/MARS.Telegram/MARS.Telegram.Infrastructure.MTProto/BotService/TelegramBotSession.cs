@@ -165,7 +165,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         await _owner.StopAsync();
 
         await SaveUpdatesStateAsync(cancellationToken, force: true);
-        await FlushPeerCollectorAsync(cancellationToken);
+        await FlushPeerCollectorAsync(CancellationToken.None);
     }
 
     /// <inheritdoc />
