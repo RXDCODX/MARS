@@ -30,14 +30,7 @@ public sealed class RandomMemePlaybackService(
             return null;
         }
 
-        var normalizedFolder = MediaPath.Normalize(memeOrder.Type.FolderPath);
-        var normalizedFile = MediaPath.Normalize(memeOrder.FilePath);
-        var sourcePath = normalizedFile.StartsWith(
-            normalizedFolder + "/",
-            StringComparison.OrdinalIgnoreCase
-        )
-            ? normalizedFile
-            : MediaPath.Combine(normalizedFolder, normalizedFile);
+        var sourcePath = MediaPath.ResolveInFolder(memeOrder.Type.FolderPath, memeOrder.FilePath);
 
         var prepared = await preparationService.PrepareAsync(
             sourcePath,

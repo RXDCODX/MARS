@@ -106,6 +106,46 @@ public class MediaPathTests
     }
 
     [Theory]
+    [InlineData(
+        "Alerts/random_meme",
+        "Alerts/random_meme/videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "/Alerts/random_meme/videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "Alerts\\random_meme\\videos\\file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "alerts/RANDOM_MEME/videos/file_2789.mp4",
+        "alerts/RANDOM_MEME/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "/Alerts/random_meme/",
+        "videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    public void ResolveInFolder_AcceptsRootAndFolderRelativePaths(
+        string folderPath,
+        string filePath,
+        string expected
+    )
+    {
+        Assert.Equal(expected, MediaPath.ResolveInFolder(folderPath, filePath));
+    }
+
+    [Theory]
     [InlineData("Alerts/random_meme/file.mp4", true)]
     [InlineData("Alerts/.private/file.mp4", false)]
     [InlineData("Alerts/.git/config", false)]
