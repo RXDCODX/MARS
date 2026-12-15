@@ -45,8 +45,10 @@ public sealed partial class DbInitPasswordEnvTests
         var provided = EnvironmentKeys(block);
 
         AssertContainsAll(required, provided, "docker-compose.yml: сервис db-init");
-        Assert.Contains("PGHOST: postgres", block, StringComparison.Ordinal);
-        Assert.Contains("PGPASSWORD:", block, StringComparison.Ordinal);
+        // Подключение идёт через loopback в namespace postgres (pg_hba trust):
+        // пароль суперпользователя в существующем томе мог разойтись с env.
+        Assert.Contains("network_mode: \"service:postgres\"", block, StringComparison.Ordinal);
+        Assert.Contains("PGHOST: 127.0.0.1", block, StringComparison.Ordinal);
     }
 
     [Theory]
