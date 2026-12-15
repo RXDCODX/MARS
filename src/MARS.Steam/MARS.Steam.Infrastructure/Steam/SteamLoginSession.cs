@@ -32,7 +32,9 @@ namespace MARS.Steam.Infrastructure.Steam;
 public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
 {
     private static readonly TimeSpan AwaitOutcome = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(20);
 
+    private readonly SteamClient _client;
     private readonly ISteamAccountRepository _accounts;
     private readonly SteamConnectionState _connectionState;
     private readonly TimeProvider _timeProvider;
@@ -85,15 +87,20 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
 
         var client = new SteamClient(
             SteamConfiguration.Create(configurator =>
-                configurator.WithProtocolTypes(ProtocolTypes.Tcp)
+                configurator
+                    .WithProtocolTypes(ProtocolTypes.Tcp)
+                    .WithConnectionTimeout(ConnectTimeout)
             )
         );
+        _client = client;
 
         _beginQr =
             beginQr
             ?? (
                 async cancellationToken =>
                 {
+                    await ConnectAsync(client, cancellationToken);
+
                     var qr =
                         await client.Authentication.BeginAuthSessionViaQRAsync(
                             new AuthSessionDetails
@@ -123,8 +130,10 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         _beginCredentials =
             beginCredentials
             ?? (
-                async (login, password, authenticator, _) =>
+                async (login, password, authenticator, cancellationToken) =>
                 {
+                    await ConnectAsync(client, cancellationToken);
+
                     var details = new AuthSessionDetails
                     {
                         DeviceFriendlyName = "MARS.Steam",
@@ -237,6 +246,43 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
     {
         ResetCredentials();
         ResetQr();
+        _client.Disconnect();
+    }
+
+    /// <summary>
+    /// Подключает клиент к CM: SteamKit2 отказывается начинать вход без соединения.
+    /// </summary>
+    private static async Task ConnectAsync(SteamClient client, CancellationToken cancellationToken)
+    {
+        if (client.IsConnected)
+        {
+            return;
+        }
+
+        // Колбэки прошлой попытки могли остаться в очереди и выдать себя за исход текущей.
+        while (client.GetCallback() is not null) { }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ConnectTimeout);
+
+        client.Connect();
+
+        try
+        {
+            while (!client.IsConnected)
+            {
+                var callback = await client.WaitForCallbackAsync(timeout.Token);
+
+                if (callback is SteamClient.DisconnectedCallback)
+                {
+                    throw new InvalidOperationException("Steam закрыл соединение.");
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new InvalidOperationException("Steam не ответил на подключение за 20 секунд.");
+        }
     }
 
     private async Task<SteamLoginStatusDto> AwaitCredentialsAsync(
