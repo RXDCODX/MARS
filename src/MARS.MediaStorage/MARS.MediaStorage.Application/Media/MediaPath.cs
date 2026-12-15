@@ -84,24 +84,38 @@ public static class MediaPath
     /// <summary>
     /// Разворачивает путь файла внутри папки, но не дублирует префикс, если путь
     /// уже задан от корня хранилища (например, «Alerts/random_meme/...»).
+    /// Возвращает <see langword="null"/>, если путь файла или результат выходят
+    /// за пределы хранилища по правилам <see cref="IsSafeRelative"/>: «..»,
+    /// абсолютный/дисковый путь или UNC-префикс.
     /// </summary>
-    public static string ResolveInFolder(string? folderPath, string? filePath)
+    public static string? ResolveInFolder(string? folderPath, string? filePath)
     {
         var normalizedFolder = Normalize(folderPath);
         var normalizedFile = Normalize(filePath);
+        var rawFile = filePath?.Trim();
 
         if (
+            (normalizedFolder.Length > 0 && !IsSafeRelative(normalizedFolder))
+            || !IsSafeRelative(normalizedFile)
+            || (
+                rawFile is not null
+                && (rawFile.StartsWith('\\') || rawFile.StartsWith("//", StringComparison.Ordinal))
+            )
+        )
+        {
+            return null;
+        }
+
+        var resolved =
             normalizedFolder.Length > 0
             && normalizedFile.StartsWith(
                 normalizedFolder + Separator,
                 StringComparison.OrdinalIgnoreCase
             )
-        )
-        {
-            return normalizedFile;
-        }
+                ? normalizedFile
+                : Combine(normalizedFolder, normalizedFile);
 
-        return Combine(normalizedFolder, normalizedFile);
+        return IsSafeRelative(resolved) ? resolved : null;
     }
 
     /// <summary>
