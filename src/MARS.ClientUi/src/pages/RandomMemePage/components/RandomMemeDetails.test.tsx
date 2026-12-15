@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -157,9 +157,8 @@ describe("RandomMemeOrderDetails", () => {
       "src",
       "/api/RandomMeme/file/12345678-90ab-cdef-1234-567890abcdef"
     );
-    expect(api.file).toHaveBeenCalledWith(
-      "12345678-90ab-cdef-1234-567890abcdef"
-    );
+    // main упростил загрузку: файл не префетчится запросом, URL строится сразу
+    expect(api.file).not.toHaveBeenCalled();
     expect(screen.getByText("Коты · #3")).toBeTruthy();
     expect(screen.getByText("PNG")).toBeTruthy();
 
@@ -182,12 +181,10 @@ describe("RandomMemeOrderDetails", () => {
     expect(props.onBack).toHaveBeenCalledTimes(1);
     expect(props.onRefresh).toHaveBeenCalledTimes(1);
 
-    // Media refresh re-requests the file.
-    const callsBefore = api.file.mock.calls.length;
+    // Media refresh переустанавливает URL медиа (без запроса к API).
     await user.click(screen.getAllByRole("button", { name: /Обновить/ })[1]!);
-    await waitFor(() => {
-      expect(api.file.mock.calls.length).toBeGreaterThan(callsBefore);
-    });
+    expect(screen.getByAltText("Мем #5")).toBeTruthy();
+    expect(api.file).not.toHaveBeenCalled();
   });
 
   it("opens the file in a new tab and downloads it", async () => {
@@ -288,9 +285,8 @@ describe("RandomMemeOrderDetails", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the load error and retries when the file request rejects", async () => {
+  it("shows the load error on image error and retries via loadMemeMedia", async () => {
     const user = userEvent.setup();
-    api.file.mockRejectedValueOnce(new Error("boom"));
 
     render(
       <Providers>
@@ -302,27 +298,33 @@ describe("RandomMemeOrderDetails", () => {
       </Providers>
     );
 
+    const image = await screen.findByAltText("Мем #5");
+    fireEvent.error(image);
     expect(await screen.findByText("Ошибка загрузки медиа файла")).toBeTruthy();
-    expect(screen.getByText("boom")).toBeTruthy();
+    expect(screen.getByText("Не удалось загрузить изображение")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Попробовать снова/ }));
     expect(await screen.findByAltText("Мем #5")).toBeTruthy();
   });
 
-  it("uses a generic message when the rejection is not an Error", async () => {
-    api.file.mockRejectedValueOnce("string failure");
-
-    render(
+  it("ошибка видео показывает «Не удалось загрузить видео»", async () => {
+    const { container } = render(
       <Providers>
         <RandomMemeOrderDetails
-          memeOrder={memeOrder()}
+          memeOrder={memeOrder({ filePath: "/random_meme/cats/clip.mp4" })}
           isLoading={false}
           {...callbacks()}
         />
       </Providers>
     );
 
-    expect(await screen.findByText("Неизвестная ошибка")).toBeTruthy();
+    const video = await waitFor(() => {
+      const element = container.querySelector("video");
+      if (!element) throw new Error("video not rendered yet");
+      return element;
+    });
+    fireEvent.error(video);
+    expect(await screen.findByText("Не удалось загрузить видео")).toBeTruthy();
   });
 
   it("shows an image error when the rendered image fails to load", async () => {
