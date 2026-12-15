@@ -8,6 +8,7 @@ export interface ServerStats {
   threadCount: number;
   osVersion: string;
   runtimeVersion: string;
+  version?: string;
   machineName: string;
   processorCount: number;
   isEventSubConnected: boolean;

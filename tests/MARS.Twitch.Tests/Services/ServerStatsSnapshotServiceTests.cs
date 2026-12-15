@@ -47,4 +47,14 @@ public sealed class ServerStatsSnapshotServiceTests
 
         Assert.Null(service.Current);
     }
+
+    [Theory]
+    [InlineData("1.0.0+abc1234", "1.0.0")]
+    [InlineData("0.0.0-dev", "0.0.0-dev")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void VersionDropsBuildMetadata(string? informationalVersion, string expected)
+    {
+        Assert.Equal(expected, ServerStatsSnapshotService.NormalizeVersion(informationalVersion));
+    }
 }

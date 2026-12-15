@@ -32,6 +32,11 @@ public class RootStateController(
             var keys = await dbContext.RootState.AsNoTracking().ToListAsync(cancellationToken);
             result = AdminOperationResult<List<RootState>>.Ok("Состояние получено", keys);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Клиент закрыл запрос (перезагрузка оверлея, уход со страницы) — это не ошибка.
+            logger.LogDebug("Запрос всех state-переменных отменён клиентом.");
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при получении всех state-переменных");
@@ -74,6 +79,11 @@ public class RootStateController(
                         null
                     );
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Клиент закрыл запрос (перезагрузка оверлея, уход со страницы) — это не ошибка.
+                logger.LogDebug("Запрос переменной {Name} отменён клиентом.", name);
             }
             catch (Exception ex)
             {
@@ -136,6 +146,10 @@ public class RootStateController(
                     request
                 );
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                logger.LogDebug("Сохранение переменной {Name} отменено клиентом.", request.Name);
+            }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Ошибка при сохранении переменной {Name}", request.Name);
@@ -191,6 +205,10 @@ public class RootStateController(
                     );
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                logger.LogDebug("Обновление значения переменной {Name} отменено клиентом.", name);
+            }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Ошибка при обновлении значения переменной {Name}", name);
@@ -238,6 +256,10 @@ public class RootStateController(
                 {
                     result = AdminOperationResult.Bad($"Переменная с именем '{name}' не найдена");
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                logger.LogDebug("Удаление переменной {Name} отменено клиентом.", name);
             }
             catch (Exception ex)
             {

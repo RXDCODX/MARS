@@ -30,14 +30,16 @@ public sealed class RandomMemePlaybackService(
             return null;
         }
 
-        var normalizedFolder = MediaPath.Normalize(memeOrder.Type.FolderPath);
-        var normalizedFile = MediaPath.Normalize(memeOrder.FilePath);
-        var sourcePath = normalizedFile.StartsWith(
-            normalizedFolder + "/",
-            StringComparison.OrdinalIgnoreCase
-        )
-            ? normalizedFile
-            : MediaPath.Combine(normalizedFolder, normalizedFile);
+        var sourcePath = MediaPath.ResolveInFolder(memeOrder.Type.FolderPath, memeOrder.FilePath);
+        if (sourcePath is null)
+        {
+            logger.LogWarning(
+                "Недопустимый путь файла из очереди {FolderPath}: {FilePath}",
+                folderPath,
+                memeOrder.FilePath
+            );
+            return null;
+        }
 
         var prepared = await preparationService.PrepareAsync(
             sourcePath,

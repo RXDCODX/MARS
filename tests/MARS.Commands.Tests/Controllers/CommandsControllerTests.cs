@@ -4,10 +4,13 @@ using MARS.Commands.Application.Services.Adapters;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Infrastructure.Services.Adapters;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Entitys = MARS.Commands.Application.Services.Entitys;
 
@@ -366,12 +369,20 @@ public sealed class CommandsControllerTests
             );
     }
 
-    private static CommandsController CreateController(ICommandService service) =>
-        new(
+    private static CommandsController CreateController(ICommandService service)
+    {
+        var controller = new CommandsController(
             service,
             new ApiCommandService(service, NullLogger<ApiCommandService>.Instance),
-            NullLogger<CommandsController>.Instance
+            NullLogger<CommandsController>.Instance,
+            Options.Create(new ServiceAuthOptions())
         );
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext(),
+        };
+        return controller;
+    }
 
     private static OperationResult<T> Unwrap<T>(ActionResult<OperationResult<T>> action)
     {

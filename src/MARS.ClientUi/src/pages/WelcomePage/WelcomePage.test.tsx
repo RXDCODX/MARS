@@ -82,6 +82,7 @@ const stats = {
   threadCount: 0,
   osVersion: "Windows",
   runtimeVersion: ".NET 11",
+  version: "1.0.0",
   machineName: "MARS-PC",
   processorCount: 8,
   isEventSubConnected: true,
@@ -127,6 +128,29 @@ describe("WelcomePage", () => {
       })
     ).toBeTruthy();
     expect(screen.getByTestId("page-welcome")).toBeTruthy();
+  });
+
+  it("shows the release git tag in the header", async () => {
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    expect(
+      await screen.findByTestId("dashboard-version-tag")
+    ).toHaveTextContent("v1.0.0");
+  });
+
+  it("hides the version tag for a local dev build", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      version: "0.0.0-dev",
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    await screen.findByTestId("stat-cpu");
+    expect(screen.queryByTestId("dashboard-version-tag")).toBeNull();
   });
 
   it("shows aggregated metrics across containers", async () => {

@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Providers } from "@/tests/renderWithProviders";
 
@@ -145,5 +145,64 @@ describe("RoutesPage", () => {
 
     fireEvent.change(input!, { target: { value: "неттакого123" } });
     expect(screen.getByText("Маршруты не найдены")).toBeTruthy();
+  });
+});
+
+describe("RoutesPage: метка «Новый»", () => {
+  const allPaths = [
+    "/",
+    "/commands",
+    "/activity",
+    "/pyroalerts",
+    "/chath",
+    "/storage-ui/index.html",
+    "/swagger",
+  ];
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(cleanup);
+
+  it("marks every never-opened route except the current one", async () => {
+    const { default: RoutesPage } = await import("./RoutesPage");
+    render(createElement(RoutesPage));
+
+    expect(screen.getAllByTestId("route-new-badge")).toHaveLength(6);
+    const rootCard = screen.getByTestId("route-card-");
+    expect(
+      rootCard.querySelector('[data-testid="route-new-badge"]')
+    ).toBeNull();
+    const commandsCard = screen.getByTestId("route-card-commands");
+    expect(
+      commandsCard.querySelector('[data-testid="route-new-badge"]')
+    ).not.toBeNull();
+  });
+
+  it("does not mark routes that were already opened", async () => {
+    localStorage.setItem("mars.visitedRoutes", JSON.stringify(allPaths));
+    const { default: RoutesPage } = await import("./RoutesPage");
+    render(createElement(RoutesPage));
+
+    expect(screen.queryAllByTestId("route-new-badge")).toHaveLength(0);
+  });
+
+  it("removes the badge from an external route after opening it", async () => {
+    localStorage.setItem(
+      "mars.visitedRoutes",
+      JSON.stringify(allPaths.filter(path => path !== "/swagger"))
+    );
+    const { default: RoutesPage } = await import("./RoutesPage");
+    const { container } = render(createElement(RoutesPage));
+
+    expect(screen.getAllByTestId("route-new-badge")).toHaveLength(1);
+    const link = container.querySelector(
+      '[data-testid="route-card-swagger"]'
+    ) as HTMLAnchorElement;
+    fireEvent.click(link);
+
+    expect(screen.queryAllByTestId("route-new-badge")).toHaveLength(0);
+    expect(localStorage.getItem("mars.visitedRoutes")).toContain("/swagger");
   });
 });

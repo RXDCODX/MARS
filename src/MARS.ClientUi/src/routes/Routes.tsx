@@ -1,4 +1,11 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 
 import {
   adminRoutes,
@@ -6,9 +13,20 @@ import {
   obsComponentRoutes,
   specialRoutes,
 } from "./config";
+import { markRouteVisited } from "./visited-routes";
+
+/** Запоминает каждый открытый путь, чтобы /routes отличал новые страницы. */
+const RouteVisitTracker = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    markRouteVisited(pathname);
+  }, [pathname]);
+  return null;
+};
 
 const PrivateRoutes = () => (
   <BrowserRouter>
+    <RouteVisitTracker />
     <Routes>
       {/* Основные страницы сайта с Layout */}
       {mainSiteRoutes.map(route => (

@@ -3,10 +3,13 @@ using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Adapters;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Kernel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace MARS.Commands.Api.Controllers;
 
@@ -16,7 +19,8 @@ namespace MARS.Commands.Api.Controllers;
 public class CommandsController(
     ICommandService commandService,
     ApiCommandService apiCommandService,
-    ILogger<CommandsController> logger
+    ILogger<CommandsController> logger,
+    IOptions<ServiceAuthOptions> serviceAuthOptions
 ) : ControllerBase
 {
     [HttpGet("user")]
@@ -113,16 +117,16 @@ public class CommandsController(
     }
 
     /// <summary>
-    /// Выполнение команды закрыто ключом межсервисной аутентификации: маршрут
-    /// <c>/api/Commands/{**remainder}</c> выведен через YARP наружу, и без
-    /// защиты любой, кто достал до шлюза, запускал бы в том числе <c>shutdown</c>
-    /// и <c>setenv</c>. Списки команд и параметров остаются открытыми — их
-    /// читает Swagger-агрегатор и админский UI без ключа.
-    /// </summary>
-    /// <summary>
+    /// Выполнение команды открыто анонимно, но административные команды
+    /// разрешены только при верном ключе межсервисной аутентификации в заголовке
+    /// <c>X-Api-Key</c> (или <c>Api-Key</c>). Без ключа или с неверным ключом
+    /// вызывающий остаётся анонимным и получает бизнес-отказ <c>NotAllowed</c>,
+    /// а не 401.
+    /// <para>
     /// Возвращает структуру, а не строку: код ошибки должен быть виден вызывающему.
     /// Бизнес-ошибка команды — это <c>Ok</c> с <c>Success = false</c> внутри
     /// результата, потому что HTTP-запрос был обработан.
+    /// </para>
     /// </summary>
     [HttpPost("{commandName}/execute")]
     public async Task<ActionResult<OperationResult<CommandResult>>> ExecuteCommand(
@@ -135,9 +139,14 @@ public class CommandsController(
 
         try
         {
+            var settings = serviceAuthOptions.Value;
+            var providedKey = ServiceApiKeyValidator.ReadProvidedKey(Request, settings);
+            var isAdmin = ServiceApiKeyValidator.Matches(providedKey, settings);
+
             var response = await apiCommandService.ExecuteCommandAsync(
                 commandName,
                 input,
+                isAdmin,
                 cancellationToken
             );
 
