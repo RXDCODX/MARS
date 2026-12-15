@@ -15,7 +15,10 @@ const track = (overrides: Partial<MikuTrackDto> = {}): MikuTrackDto => ({
 
 describe("rouletteGroups", () => {
   it("создаёт одну группу для малого набора", () => {
-    const tracks = [track({ id: "1", number: 1 }), track({ id: "2", number: 2 })];
+    const tracks = [
+      track({ id: "1", number: 1 }),
+      track({ id: "2", number: 2 }),
+    ];
     const groups = divideTracksIntoGroups(tracks, tracks[0]);
     expect(groups.length).toBe(1);
     expect(groups[0].hasWinner).toBe(true);

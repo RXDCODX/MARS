@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EnvironmentVariable as EnvironmentVariableDto } from "@/shared/api/types/data-contracts";
 
-import { useEnvironmentVariablesStore } from "./useEnvironmentVariablesStore";
+import {
+  selectFilteredVariables,
+  selectLastUpdated,
+  selectTotalVariables,
+  useEnvironmentVariablesStore,
+} from "./useEnvironmentVariablesStore";
 
 const listMock = vi.fn();
 const createMock = vi.fn();
@@ -226,5 +231,96 @@ describe("useEnvironmentVariablesStore", () => {
 
     expect(result?.success).toBe(true);
     expect(useEnvironmentVariablesStore.getState().isReloading).toBe(false);
+  });
+
+  it("reloadVariables возвращает операцию при неуспехе и ошибку при исключении", async () => {
+    reloadMock.mockResolvedValueOnce({
+      data: { success: false, message: "no" },
+    });
+    await expect(
+      useEnvironmentVariablesStore.getState().reloadVariables()
+    ).resolves.toMatchObject({ success: false });
+    reloadMock.mockRejectedValueOnce(new Error("boom"));
+    await expect(
+      useEnvironmentVariablesStore.getState().reloadVariables()
+    ).resolves.toMatchObject({ success: false });
+    expect(useEnvironmentVariablesStore.getState().isReloading).toBe(false);
+  });
+
+  it("submitForm при исключении и при неуспехе create", async () => {
+    useEnvironmentVariablesStore.setState({
+      formValues: { key: "K", value: "V", description: "" },
+      formMode: "create",
+    });
+    createMock.mockRejectedValueOnce(new Error("net"));
+    await expect(
+      useEnvironmentVariablesStore.getState().submitForm()
+    ).resolves.toMatchObject({ success: false });
+    createMock.mockResolvedValueOnce({
+      data: { success: false, message: "bad" },
+    });
+    await expect(
+      useEnvironmentVariablesStore.getState().submitForm()
+    ).resolves.toMatchObject({ success: false });
+    expect(useEnvironmentVariablesStore.getState().isSubmitting).toBe(false);
+  });
+
+  it("deleteVariable без ключа и при исключении", async () => {
+    await expect(
+      useEnvironmentVariablesStore.getState().deleteVariable()
+    ).resolves.toMatchObject({ success: false });
+    useEnvironmentVariablesStore.setState({ confirmDeleteKey: "K" });
+    deleteMock.mockRejectedValueOnce(new Error("del"));
+    await expect(
+      useEnvironmentVariablesStore.getState().deleteVariable()
+    ).resolves.toMatchObject({ success: false });
+    expect(useEnvironmentVariablesStore.getState().confirmDeleteKey).toBeNull();
+  });
+
+  it("loadVariables с focusKey выбирает загруженную переменную в форму", async () => {
+    listMock.mockResolvedValue({
+      data: { success: true, data: [makeVar({ key: "K2" })] },
+    });
+    useEnvironmentVariablesStore.setState({
+      showForm: true,
+      formMode: "create",
+    });
+    await useEnvironmentVariablesStore
+      .getState()
+      .loadVariables({ showToast: true, focusKey: "K2" });
+    const state = useEnvironmentVariablesStore.getState();
+    expect(state.selectedKey).toBe("K2");
+    expect(state.formMode).toBe("edit");
+    expect(state.formValues.key).toBe("K2");
+  });
+
+  it("селекторы отдают отфильтрованный список,total и дату обновления", () => {
+    const variables = [
+      {
+        key: "A",
+        value: "1",
+        description: "",
+        updatedAt: "2021-01-01T00:00:00Z",
+      },
+      {
+        key: "B",
+        value: "2",
+        description: "",
+        updatedAt: "2022-01-01T00:00:00Z",
+      },
+    ] as never[];
+    useEnvironmentVariablesStore.setState({
+      variables: variables as never,
+      filteredVariables: variables as never,
+    });
+    const state = useEnvironmentVariablesStore.getState();
+    expect(selectFilteredVariables(state)).toHaveLength(2);
+    expect(selectTotalVariables(state)).toBe(2);
+    expect(selectLastUpdated(state)).toBe("2022-01-01T00:00:00Z");
+  });
+
+  it("selectVariable с отсутствующим ключом не меняет состояние", () => {
+    useEnvironmentVariablesStore.getState().selectVariable("missing");
+    expect(useEnvironmentVariablesStore.getState().selectedKey).toBeNull();
   });
 });

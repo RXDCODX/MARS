@@ -16,8 +16,8 @@ describe("prefetchRoutes", () => {
 
   it("регистрирует компоненты", () => {
     const loader = vi.fn(() => Promise.resolve({ default: {} }));
-    registerPrefetchComponents([loader]);
-    registerCriticalComponents([loader]);
+    registerPrefetchComponents([loader as never]);
+    registerCriticalComponents([loader as never]);
     expect(prefetchComponents).toHaveLength(1);
     expect(criticalComponents).toHaveLength(1);
   });

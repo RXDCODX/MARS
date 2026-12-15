@@ -1,7 +1,11 @@
+import { fireEvent, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { renderToStaticMarkupWithProviders } from "@/tests/renderWithProviders";
+import {
+  renderToStaticMarkupWithProviders,
+  renderWithProviders,
+} from "@/tests/renderWithProviders";
 
 vi.mock("@/components/ThemeToggle", () => ({
   default: () => null,
@@ -70,5 +74,31 @@ describe("Header", () => {
     const { default: Header } = await import("./Header");
     const markup = renderToStaticMarkupWithProviders(createElement(Header));
     expect(markup).toContain('data-testid="nav-mobile-toggle"');
+  });
+
+  it("открывает мобильное меню по кнопке и закрывает по Escape", async () => {
+    const { default: Header } = await import("./Header");
+    renderWithProviders(createElement(Header));
+
+    fireEvent.click(screen.getByTestId("nav-mobile-toggle"));
+    expect(
+      screen.getByTestId("nav-mobile-toggle").getAttribute("aria-expanded")
+    ).toBe("true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(
+      screen.getByTestId("nav-mobile-toggle").getAttribute("aria-expanded")
+    ).toBe("false");
+  });
+
+  it("повторный клик по кнопке закрывает мобильное меню", async () => {
+    const { default: Header } = await import("./Header");
+    renderWithProviders(createElement(Header));
+
+    const toggle = screen.getByTestId("nav-mobile-toggle");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 });

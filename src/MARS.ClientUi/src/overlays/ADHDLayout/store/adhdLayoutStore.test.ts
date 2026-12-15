@@ -1,6 +1,13 @@
+import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useAdhdLayoutStore } from "./adhdLayoutStore";
+import { useOverlayHubStore } from "@/shared/stores/overlayHubStore";
+
+import {
+  useAdhdConfig,
+  useAdhdConfigActions,
+  useAdhdLayoutStore,
+} from "./adhdLayoutStore";
 
 vi.mock("@/shared/api/realtime/overlayEventBus", () => ({
   subscribeToOverlayEvent: vi.fn(),
@@ -14,7 +21,9 @@ vi.mock("@/shared/stores/overlayHubStore", () => ({
 
 describe("adhdLayoutStore", () => {
   beforeEach(() => {
-    useAdhdLayoutStore.setState({ config: { ...useAdhdLayoutStore.getState().config } });
+    useAdhdLayoutStore.setState({
+      config: { ...useAdhdLayoutStore.getState().config },
+    });
   });
 
   it("переключает компонент", () => {
@@ -43,12 +52,56 @@ describe("adhdLayoutStore", () => {
   });
 
   it("применяет конфигурацию", () => {
-    useAdhdLayoutStore.getState().handleReceiveConfig({ showQuiz: false } as any);
+    useAdhdLayoutStore
+      .getState()
+      .handleReceiveConfig({ showQuiz: false } as any);
     expect(useAdhdLayoutStore.getState().config.showQuiz).toBe(false);
   });
 
   it("_sendToServer возвращает false без соединения", async () => {
     const result = await useAdhdLayoutStore.getState()._sendToServer({} as any);
     expect(result).toBe(false);
+  });
+
+  it("_sendToServer при соединении вызывает invoke и возвращает его результат", async () => {
+    const invoke = vi.fn().mockResolvedValue(true);
+    vi.mocked(useOverlayHubStore.getState).mockReturnValue({
+      status: "connected",
+      invoke,
+    } as never);
+    await expect(
+      useAdhdLayoutStore.getState()._sendToServer({ showQuiz: true } as never)
+    ).resolves.toBe(true);
+    expect(invoke).toHaveBeenCalledWith("UpdateAdhdConfig", { showQuiz: true });
+  });
+
+  it("_sendToServer при ошибке invoke возвращает false", async () => {
+    const invoke = vi.fn().mockRejectedValue(new Error("down"));
+    vi.mocked(useOverlayHubStore.getState).mockReturnValue({
+      status: "connected",
+      invoke,
+    } as never);
+    await expect(
+      useAdhdLayoutStore.getState()._sendToServer({} as never)
+    ).resolves.toBe(false);
+  });
+
+  it("handleConfigUpdated и setConfig применяют конфигурацию", () => {
+    useAdhdLayoutStore
+      .getState()
+      .handleConfigUpdated({ showTimer: false } as never);
+    expect(useAdhdLayoutStore.getState().config.showTimer).toBe(false);
+    useAdhdLayoutStore.getState().setConfig({ showTimer: true } as never);
+    expect(useAdhdLayoutStore.getState().config.showTimer).toBe(true);
+  });
+
+  it("хуки useAdhdConfig/useAdhdConfigActions отдают конфиг и действия", () => {
+    useAdhdLayoutStore.getState().resetToDefaults();
+    const config = renderHook(() => useAdhdConfig());
+    expect(config.result.current.showQuiz).toBeDefined();
+    const actions = renderHook(() => useAdhdConfigActions());
+    actions.result.current.toggleComponent("showQuiz");
+    expect(useAdhdLayoutStore.getState().config.showQuiz).toBeDefined();
+    expect(typeof actions.result.current.resetToDefaults).toBe("function");
   });
 });

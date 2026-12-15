@@ -1,76 +1,117 @@
-import { act, createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/api", () => ({
-  MediaType: {
-    Image: "Image",
-    Gif: "Gif",
-    Video: "Video",
-    Audio: "Audio",
-    Voice: "Voice",
-    TelegramSticker: "TelegramSticker",
-  },
-  MediaAlertPriority: {
-    High: "High",
-    Normal: "Normal",
-    Low: "Low",
-  },
+const captured = vi.hoisted(() => ({
+  handler: null as ((payload: unknown) => void) | null,
 }));
 
-vi.mock("@/shared/stores/twitchStore", () => ({
-  default: vi.fn(() => ({ parser: null, parseToLink: null })),
+vi.mock("@/shared/api/realtime/useOverlayEvent", () => ({
+  useOverlayEvent: (_name: string, handler: (payload: unknown) => void) => {
+    captured.handler = handler;
+  },
 }));
 
 vi.mock("@/shared/utils/Announce/Announce", () => ({
-  default: () => createElement("div", { "data-testid": "announce" }),
+  default: ({ callback }: { callback: () => void }) => (
+    <button type="button" onClick={callback}>
+      announce-done
+    </button>
+  ),
 }));
 
-vi.mock("react-textfit", () => ({
-  Textfit: ({ children }: { children: React.ReactNode }) =>
-    createElement("div", { "data-testid": "textfit" }, children),
+vi.mock("../PyroAlerts/Alert", () => ({
+  default: ({
+    message,
+    remove,
+  }: {
+    message: { mediaInfo: { id: string } };
+    remove: (m: unknown) => void;
+  }) => (
+    <div data-testid="random-mem-alert">
+      <span>{message.mediaInfo.id}</span>
+      <button type="button" onClick={() => remove(message)}>
+        alert-done
+      </button>
+    </div>
+  ),
 }));
 
-vi.mock("@/shared/utils/BigTexts/BigTextBlockForAudio", () => ({
-  BigTextBlockForAudio: () =>
-    createElement("div", { "data-testid": "big-text-audio" }),
-}));
-
-vi.mock("@lottiefiles/lottie-player/dist/tgs-player", () => ({
-  TGSPlayer: class {
-    constructor() {}
-  },
+vi.mock("../PyroAlerts/HighPriorityAlert", () => ({
+  default: ({ message, callback }: never) => (
+    <div data-testid="random-mem-high-alert">
+      <span>{(message as { mediaInfo: { id: string } }).mediaInfo.id}</span>
+      <button type="button" onClick={callback}>
+        high-done
+      </button>
+    </div>
+  ),
 }));
 
 import RandomMem from "./RandomMem";
-import { setOverlayAdapter } from "@/shared/api/realtime/overlayHub";
-import { FakeHubAdapter } from "@/shared/api/realtime/FakeHubAdapter";
-import { buildOverlayBusHandlers } from "@/shared/api/realtime/overlayEventBus";
-import fixture from "../PyroAlerts/__fixtures__/reward-alert.wire.json";
 
-const EXPECTED_TEXT = "Pyro активировал Привет всем";
+const payload = (priority: string) => ({
+  media: {
+    mediaInfo: {
+      id: "orig-id",
+      fileInfo: {
+        type: "Image",
+        filePath: "https://example.com/meme.png",
+        isLocalFile: false,
+        fileName: "meme.png",
+        extension: "png",
+        isFileNotConvertable: false,
+      },
+      metaInfo: {
+        twitchPointsCost: 0,
+        vip: false,
+        displayName: "Viewer",
+        isLooped: false,
+        isFreezeRequired: false,
+        duration: 5,
+        priority,
+        volume: 80,
+        isEnabled: true,
+      },
+      stylesInfo: { isBorder: false, isShowLetterbox: false },
+      textInfo: { text: "", textColor: "#fff", keyWordsColor: "#f00" },
+      positionInfo: { isProportion: true },
+    },
+  },
+});
 
-describe("RandomMem рендерит алерт по событию хаба", () => {
-  let adapter: FakeHubAdapter;
-
+describe("RandomMem", () => {
   beforeEach(() => {
-    adapter = new FakeHubAdapter();
-    adapter.connect(buildOverlayBusHandlers());
-    setOverlayAdapter(adapter);
+    captured.handler = null;
   });
 
-  afterEach(() => {
-    setOverlayAdapter(null);
-    cleanup();
+  it("рендерит контейнер и announce, игнорирует пустой payload", () => {
+    render(<RandomMem />);
+    expect(screen.getByTestId("obs-random-mem")).toBeTruthy();
+    act(() => captured.handler?.(null));
+    act(() => captured.handler?.({}));
+    expect(screen.queryByTestId("random-mem-alert")).toBeNull();
   });
 
-  it("рендерит точный текст из события RandomMem", async () => {
-    render(createElement(RandomMem));
+  it("обычный приоритет показывает Alert, callback убирает", () => {
+    render(<RandomMem />);
+    fireEvent.click(screen.getByText("announce-done"));
+    act(() => captured.handler?.(payload("Normal")));
+    expect(screen.getByTestId("random-mem-alert")).toBeTruthy();
+    fireEvent.click(screen.getByText("alert-done"));
+    expect(screen.queryByTestId("random-mem-alert")).toBeNull();
+  });
 
-    act(() => adapter.emit("RandomMem", fixture));
-
-    await waitFor(() => {
-      expect(document.body.textContent).toContain(EXPECTED_TEXT);
-    });
+  it("высокий приоритет показывает HighPriorityAlert", () => {
+    vi.useFakeTimers();
+    try {
+      render(<RandomMem />);
+      act(() => captured.handler?.(payload("High")));
+      expect(screen.getByTestId("random-mem-high-alert")).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

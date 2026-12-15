@@ -1,0 +1,404 @@
+/* eslint-disable unicorn/no-top-level-assignment-in-function, unicorn/no-global-object-property-assignment, unicorn/consistent-function-scoping -- счётчик путей фикстур, заглушки fetch/URL и inline фабрики vi.mock */
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { MediaDto } from "@/shared/api";
+import useTwitchStore from "@/shared/stores/twitchStore";
+
+const mocks = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  obsFreeze: vi.fn(),
+  obsUnfreeze: vi.fn(),
+  reportFailed: vi.fn(),
+}));
+
+vi.mock("@/shared/api/realtime/useOverlayHubInvoke", () => ({
+  useOverlayHubInvoke: () => mocks.invoke,
+}));
+
+vi.mock("../ack/alertAck", () => ({
+  reportAlertFailed: mocks.reportFailed,
+}));
+
+vi.mock("@/shared/api", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/shared/api")>();
+  class ObsStub {
+    obsFreezeCreate = mocks.obsFreeze;
+    obsUnfreezeCreate = mocks.obsUnfreeze;
+  }
+  return { ...actual, Obs: ObsStub };
+});
+
+vi.mock("react-textfit", () => ({
+  Textfit: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock("@/components/KeyWordText", () => ({
+  KeyWordText: ({ keyWordedString }: { keyWordedString?: string }) => (
+    <span>{keyWordedString}</span>
+  ),
+}));
+
+vi.mock("@/shared/utils/BigTexts/BigTextBlockForAudio", () => ({
+  BigTextBlockForAudio: () => <div data-testid="big-text-audio" />,
+}));
+
+vi.mock("@lit/react", () => ({
+  createComponent: () => (properties: Record<string, unknown>) => (
+    <div data-testid="tgs-player" {...(properties as object)} />
+  ),
+}));
+
+vi.mock("@lottiefiles/lottie-player/dist/tgs-player", () => ({
+  TGSPlayer: class TGSPlayer {},
+}));
+
+import { Audio } from "./Audio";
+import { Image } from "./Image";
+import TelegramSticker from "./TelegramSticker";
+import { Video } from "./Video";
+import { Voice } from "./Voice";
+
+const playMock = vi.fn(async () => {});
+const pauseMock = vi.fn();
+
+// Обработчики ошибок примитивов бросают после репорта; глушитель на уровне
+// окна не даёт jsdom превратить это в unhandled exception.
+const swallowError = (event_: Event) => event_.preventDefault();
+
+let pathCounter = 0;
+
+function makeMedia(
+  overrides: {
+    filePath?: string;
+    duration?: number;
+    isFreezeRequired?: boolean;
+    isShowLetterbox?: boolean;
+    text?: string;
+    displayName?: string;
+  } = {}
+): MediaDto {
+  pathCounter += 1;
+  return {
+    mediaInfo: {
+      id: `media-${pathCounter}`,
+      fileInfo: {
+        type: "Audio",
+        filePath: overrides.filePath ?? `/media/file-${pathCounter}.mp3`,
+        isLocalFile: false,
+        fileName: `file-${pathCounter}.mp3`,
+        extension: "mp3",
+        isFileNotConvertable: false,
+      } as MediaDto["mediaInfo"]["fileInfo"],
+      metaInfo: {
+        twitchPointsCost: 0,
+        vip: false,
+        displayName: overrides.displayName ?? "ViewerOne",
+        isLooped: false,
+        isFreezeRequired: overrides.isFreezeRequired ?? false,
+        duration: overrides.duration ?? 5,
+        priority: "Normal",
+        volume: 80,
+        isEnabled: true,
+      } as MediaDto["mediaInfo"]["metaInfo"],
+      stylesInfo: {
+        isBorder: false,
+        isShowLetterbox: overrides.isShowLetterbox ?? false,
+      },
+      textInfo: {
+        text: overrides.text ?? "hello alert",
+        textColor: "#ffffff",
+        keyWordsColor: "#ff0000",
+        keyWordSybmolDelimiter: "#",
+      },
+      positionInfo: {
+        isProportion: true,
+        isResizeRequires: false,
+        height: 200,
+        width: 300,
+        isRotated: false,
+        rotation: 0,
+        xCoordinate: 10,
+        yCoordinate: 20,
+        randomCoordinates: false,
+        isVerticallCenter: false,
+        isHorizontalCenter: false,
+        isUseOriginalWidthAndHeight: false,
+      },
+    },
+    uploadStartTime: new Date(0).toISOString(),
+  } as MediaDto;
+}
+
+beforeEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mocks.invoke.mockResolvedValue(undefined);
+  mocks.obsFreeze.mockResolvedValue(undefined);
+  mocks.obsUnfreeze.mockResolvedValue(undefined);
+  playMock.mockResolvedValue(undefined);
+  HTMLMediaElement.prototype.play = playMock as never;
+  HTMLMediaElement.prototype.pause = pauseMock as never;
+  HTMLMediaElement.prototype.load = vi.fn() as never;
+  globalThis.fetch = vi.fn(async () => ({
+    ok: true,
+    status: 200,
+    blob: async () => new Blob(["x"]),
+  })) as never;
+  URL.createObjectURL = vi.fn(() => "blob:mock-url");
+  URL.revokeObjectURL = vi.fn();
+  useTwitchStore.setState({ parser: {} as never, parseToLink: {} as never });
+});
+
+describe("PyroAlerts Audio", () => {
+  it("fetches blob, plays on canPlay, mutes/finishes on ended", async () => {
+    const callback = vi.fn();
+    const media = makeMedia({ isShowLetterbox: true, isFreezeRequired: true });
+    render(<Audio mediaInfo={media} callback={callback} isHighPrior={true} />);
+
+    expect(screen.getByTestId("pyro-alert-audio")).toBeTruthy();
+    expect(screen.getByTestId("big-text-audio")).toBeTruthy();
+
+    const audio = await waitFor(() => {
+      const element = screen
+        .getByTestId("pyro-alert-audio")
+        .querySelector("audio");
+      if (!element) throw new Error("audio not rendered yet");
+      return element as HTMLAudioElement;
+    });
+    expect(audio.src).toContain("blob:mock-url");
+
+    fireEvent.canPlay(audio);
+    expect(playMock).toHaveBeenCalled();
+
+    fireEvent.canPlayThrough(audio);
+    expect(mocks.invoke).toHaveBeenCalledWith("MuteAll");
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    fireEvent.ended(audio);
+    expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(callback).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("reports failure and callbacks on audio error", async () => {
+    const callback = vi.fn();
+    const media = makeMedia();
+    render(<Audio mediaInfo={media} callback={callback} />);
+    const audio = await waitFor(() => {
+      const element = screen
+        .getByTestId("pyro-alert-audio")
+        .querySelector("audio");
+      if (!element) throw new Error("audio not rendered yet");
+      return element as HTMLAudioElement;
+    });
+
+    // The handler throws after reporting; swallow the window error event so
+    // jsdom does not surface it as an unhandled exception.
+    addEventListener("error", swallowError);
+    try {
+      fireEvent.error(audio);
+    } catch {
+      // expected: handler throws "Failed to play audio"
+    } finally {
+      removeEventListener("error", swallowError);
+    }
+    expect(mocks.reportFailed).toHaveBeenCalledWith(media, "audio-error");
+    expect(callback).toHaveBeenCalled();
+  });
+});
+
+describe("PyroAlerts Voice", () => {
+  it("plays bell, then voice, then callbacks", async () => {
+    const callback = vi.fn();
+    const media = makeMedia({
+      filePath: "/media/voice-1.mp3",
+      isFreezeRequired: true,
+    });
+    const { container } = render(
+      <Voice mediaInfo={media} callback={callback} isHighPrior={true} />
+    );
+
+    expect(screen.getByTestId("pyro-alert-voice")).toBeTruthy();
+    expect(screen.getByText(/всем тихо/)).toBeTruthy();
+    expect(screen.getByText(/ViewerOne/)).toBeTruthy();
+
+    const bell = container.querySelector("audio") as HTMLAudioElement;
+    expect(bell).toBeTruthy();
+    fireEvent.canPlayThrough(bell);
+    expect(mocks.invoke).toHaveBeenCalledWith("MuteAll");
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.ended(bell);
+    });
+    const voice = container.querySelector("audio") as HTMLAudioElement;
+    expect(voice.src).toContain("/media/voice-1.mp3");
+
+    await act(async () => {
+      fireEvent.ended(voice);
+    });
+    expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports failure on voice error", () => {
+    const callback = vi.fn();
+    const media = makeMedia();
+    const { container } = render(
+      <Voice mediaInfo={media} callback={callback} />
+    );
+    const bell = container.querySelector("audio") as HTMLAudioElement;
+    addEventListener("error", swallowError);
+    try {
+      fireEvent.error(bell);
+    } catch {
+      // expected: handler throws "Failed to play audio"
+    } finally {
+      removeEventListener("error", swallowError);
+    }
+    expect(mocks.reportFailed).toHaveBeenCalledWith(media, "voice-error");
+    expect(callback).toHaveBeenCalled();
+  });
+});
+
+describe("PyroAlerts Video", () => {
+  it("renders video with text and finishes on timeupdate near end", () => {
+    const callback = vi.fn();
+    const media = makeMedia({ duration: 10, text: "video text" });
+    const { container } = render(
+      <Video MediaInfo={media} callback={callback} isHighPrior={true} />
+    );
+
+    expect(screen.getByTestId("pyro-alert-video")).toBeTruthy();
+    expect(screen.getByText("video text")).toBeTruthy();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    expect(video.src).toContain("/media/file-");
+
+    fireEvent.canPlay(video);
+    expect(mocks.invoke).toHaveBeenCalledWith("MuteAll");
+
+    fireEvent.loadedMetadata(video);
+    expect(playMock).toHaveBeenCalled();
+
+    Object.defineProperties(video, {
+      duration: {
+        value: 10,
+        configurable: true,
+      },
+      currentTime: {
+        value: 9.96,
+        configurable: true,
+      },
+    });
+    fireEvent.timeUpdate(video);
+    expect(callback).toHaveBeenCalled();
+  });
+
+  it("reports failure and callbacks on video error", () => {
+    const callback = vi.fn();
+    const media = makeMedia();
+    const { container } = render(
+      <Video MediaInfo={media} callback={callback} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    fireEvent.error(video);
+    expect(mocks.reportFailed).toHaveBeenCalledWith(media, "video-error");
+    expect(callback).toHaveBeenCalled();
+  });
+
+  it("callbacks after the backup duration timer", () => {
+    vi.useFakeTimers();
+    const callback = vi.fn();
+    const media = makeMedia({ duration: 1 });
+    render(<Video MediaInfo={media} callback={callback} isHighPrior={false} />);
+    act(() => {
+      vi.advanceTimersByTime(2500);
+    });
+    expect(callback).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});
+
+describe("PyroAlerts TelegramSticker", () => {
+  it("renders nothing without twitch parsers", () => {
+    useTwitchStore.setState({
+      parser: undefined as never,
+      parseToLink: undefined as never,
+    });
+    const callback = vi.fn();
+    const media = makeMedia();
+    render(<TelegramSticker mediaInfo={media} callBack={callback} />);
+    expect(screen.queryByTestId("pyro-alert-sticker")).not.toBeInTheDocument();
+  });
+
+  it("renders sticker with text and callbacks after duration", () => {
+    vi.useFakeTimers();
+    const callback = vi.fn();
+    const media = makeMedia({
+      duration: 2,
+      text: "sticker text",
+      isFreezeRequired: true,
+    });
+    render(<TelegramSticker mediaInfo={media} callBack={callback} />);
+
+    expect(screen.getByTestId("pyro-alert-sticker")).toBeTruthy();
+    expect(screen.getByTestId("tgs-player")).toBeTruthy();
+    expect(screen.getByText("sticker text")).toBeTruthy();
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});
+
+describe("PyroAlerts Image", () => {
+  it("показывает картинку по onLoad, морозит экран при необходимости и завершает по таймеру", () => {
+    vi.useFakeTimers();
+    const callback = vi.fn();
+    const media = makeMedia({ duration: 2, isFreezeRequired: true });
+    render(<Image mediaInfo={media} callBack={callback} />);
+
+    const container = screen.getByTestId("pyro-alert-image");
+    const img = container.querySelector("img");
+    expect(img).toBeTruthy();
+    fireEvent.load(img as HTMLElement);
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1300);
+    });
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("репортит ошибку загрузки картинки", () => {
+    const media = makeMedia({ duration: 5 });
+    render(<Image mediaInfo={media} callBack={vi.fn()} />);
+    const img = screen.getByTestId("pyro-alert-image").querySelector("img");
+    fireEvent.error(img as HTMLElement);
+    expect(mocks.reportFailed).toHaveBeenCalledWith(media, "image-error");
+  });
+});

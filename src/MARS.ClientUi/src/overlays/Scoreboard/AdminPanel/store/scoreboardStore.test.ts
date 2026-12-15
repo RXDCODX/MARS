@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useScoreboardStore } from "./scoreboardStore";
 
@@ -67,5 +67,71 @@ describe("scoreboardStore", () => {
     useScoreboardStore.getState().setPlayer1({ score: 9 });
     useScoreboardStore.getState().reset();
     expect(useScoreboardStore.getState().player1.score).toBe(0);
+  });
+
+  it("обновляет цвет и макет", () => {
+    useScoreboardStore.getState().setColor({ name: "Blue" } as never);
+    expect(useScoreboardStore.getState().color.name).toBe("Blue");
+    useScoreboardStore.getState().handleColorChange({ name: "Red" } as never);
+    expect(useScoreboardStore.getState().color.name).toBe("Red");
+    useScoreboardStore.getState().setLayout({} as never);
+    expect(useScoreboardStore.getState().layout).toBeTruthy();
+  });
+
+  it("_createServerState собирает снимок", () => {
+    const state = useScoreboardStore.getState()._createServerState();
+    expect(state.player1.name).toBe("P1");
+    expect(state.player2.name).toBe("P2");
+  });
+
+  it("_sendToServer без соединения ставит в очередь и возвращает false", async () => {
+    const ok = await useScoreboardStore
+      .getState()
+      ._sendToServer("UpdateState", {} as never);
+    expect(ok).toBe(false);
+  });
+
+  it("flush отправляет накопленные команды через подменное соединение", async () => {
+    await useScoreboardStore.getState()._sendToServer("SetVisibility", true);
+    const send = vi.fn().mockResolvedValue(undefined);
+    useScoreboardStore
+      .getState()
+      ._setConnection({ current: () => ({ send }) } as never);
+    await useScoreboardStore.getState()._flushPendingServerCommands();
+    expect(send).toHaveBeenCalled();
+  });
+
+  it("handleReceiveState применяет состояние и троттлит повторные вызовы", () => {
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(1000);
+    useScoreboardStore.getState().handleReceiveState({
+      player1: {
+        name: "New",
+        sponsor: "",
+        score: 7,
+        tag: "",
+        flag: "ru",
+        final: "none",
+      } as never,
+      meta: { title: "T", fightRule: "" } as never,
+      isVisible: false,
+      animationDuration: 123,
+    });
+    expect(useScoreboardStore.getState().player1.score).toBe(7);
+    expect(useScoreboardStore.getState().isVisible).toBe(false);
+    expect(useScoreboardStore.getState().hasReceivedInitialState).toBe(true);
+    // в пределах окна 100мс второй вызов игнорируется
+    useScoreboardStore.getState().handleReceiveState({
+      player1: {
+        name: "Ignored",
+        sponsor: "",
+        score: 99,
+        tag: "",
+        flag: "ru",
+        final: "none",
+      } as never,
+    });
+    expect(useScoreboardStore.getState().player1.score).toBe(7);
+    now.mockRestore();
   });
 });
