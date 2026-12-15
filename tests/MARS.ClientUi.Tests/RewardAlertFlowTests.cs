@@ -27,7 +27,7 @@ namespace MARS.ClientUi.Tests;
 /// </para>
 /// </remarks>
 [Collection(ClientUiCollection.Name)]
-[Trait("Shard", "B")]
+[Trait("Shard", "A")]
 public class RewardAlertFlowTests(ClientUiFixture fixture)
 {
     private const string ErrorBoundarySelector = "[data-testid='error-boundary']";
