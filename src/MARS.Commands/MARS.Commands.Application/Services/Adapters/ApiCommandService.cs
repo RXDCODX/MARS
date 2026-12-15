@@ -27,15 +27,17 @@ public class ApiCommandService(ICommandService commandService, ILogger<ApiComman
         commandService.GetAdminCommands(Entitys.Platform.Api);
 
     /// <summary>
-    /// В этой конфигурации UI/API открыт анонимно: любой, кто имеет доступ к
-    /// странице, может выполнять и admin-команды. Платформенные чаты по-прежнему
-    /// используют свои роли из forwarder-ов.
+    /// Право на выполнение админ-команд через HTTP API определяется ключом
+    /// межсервисной аутентификации и передаётся явным параметром <c>isAdmin</c>
+    /// в <see cref="ExecuteCommandAsync"/>. Предикат оставлен для совместимости
+    /// базового адаптера платформы.
     /// </summary>
     public override Func<string, bool> IsAdmin => _ => true;
 
     public async Task<CommandResult> ExecuteCommandAsync(
         string commandName,
         string input,
+        bool isAdmin = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -52,9 +54,7 @@ public class ApiCommandService(ICommandService commandService, ILogger<ApiComman
                     commandName,
                     input,
                     Entitys.Platform.Api,
-                    // Через HTTP вызывающий — шлюз или соседний сервис, а не
-                    // оператор стенда, поэтому админ-команды отсюда недостижимы.
-                    isAdmin: false,
+                    isAdmin: isAdmin,
                     cancellationToken: cancellationToken
                 );
 
