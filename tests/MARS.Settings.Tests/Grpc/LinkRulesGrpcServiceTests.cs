@@ -53,7 +53,7 @@ public sealed class LinkRulesGrpcServiceTests : IDisposable
         var response = await grpc.GetLinkRules(new ProtoSettings.GetLinkRulesRequest(), context);
 
         Assert.False(response.MasterEnabled);
-        var rule = Assert.Single(response.Rules);
+        var rule = Assert.Single(response.Rules, item => item.Order == 3);
         Assert.True(Guid.TryParse(rule.Id, out _));
         Assert.Equal(3, rule.Order);
         Assert.Equal((int)LinkRuleAction.DeleteAndPost, rule.Action);

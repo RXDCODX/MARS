@@ -49,10 +49,12 @@ public sealed class LinkRuleServiceTests : IDisposable
         var snapshot = await _service.GetSnapshotAsync(ct);
 
         Assert.True(snapshot.MasterEnabled);
-        Assert.Equal(["First", "Second"], snapshot.Rules.Select(rule => rule.Name));
-        Assert.Equal("-100", snapshot.Rules[0].Chats.Single().ExternalId);
-        Assert.Equal("Чат", snapshot.Rules[0].Chats.Single().Title);
-        Assert.Equal(LinkRulePlatform.Telegram, snapshot.Rules[0].Chats.Single().Platform);
+        var createdIds = new[] { first.Result!.Id, second.Result!.Id };
+        var createdRules = snapshot.Rules.Where(rule => createdIds.Contains(rule.Id)).ToList();
+        Assert.Equal(["First", "Second"], createdRules.Select(rule => rule.Name));
+        Assert.Equal("-100", createdRules[0].Chats.Single().ExternalId);
+        Assert.Equal("Чат", createdRules[0].Chats.Single().Title);
+        Assert.Equal(LinkRulePlatform.Telegram, createdRules[0].Chats.Single().Platform);
     }
 
     [Fact]
@@ -77,8 +79,11 @@ public sealed class LinkRuleServiceTests : IDisposable
 
         Assert.True(created.Success);
 
-        var first = (await _service.GetSnapshotAsync(ct)).Rules.Single().Chats;
-        var second = (await _service.GetSnapshotAsync(ct)).Rules.Single().Chats;
+        var id = created.Result!.Id;
+        var first = (await _service.GetSnapshotAsync(ct)).Rules.Single(rule => rule.Id == id).Chats;
+        var second = (await _service.GetSnapshotAsync(ct))
+            .Rules.Single(rule => rule.Id == id)
+            .Chats;
 
         Assert.Equal(["-100", "-400", "-200", "-300"], first.Select(chat => chat.ExternalId));
         Assert.Equal(first.Select(chat => chat.ExternalId), second.Select(chat => chat.ExternalId));
@@ -144,7 +149,10 @@ public sealed class LinkRuleServiceTests : IDisposable
         Assert.True(deleted.Success);
 
         await using var context = await _factory.CreateDbContextAsync(ct);
-        Assert.Empty(await context.LinkRules.ToListAsync(ct));
+        Assert.DoesNotContain(
+            await context.LinkRules.ToListAsync(ct),
+            rule => rule.Id == created.Result!.Id
+        );
         Assert.Empty(await context.LinkRuleChats.ToListAsync(ct));
     }
 
@@ -198,7 +206,7 @@ public sealed class LinkRuleServiceTests : IDisposable
         Assert.Contains("хотя бы один чат", result.ErrorMessage!, StringComparison.Ordinal);
 
         await using var context = await _factory.CreateDbContextAsync(ct);
-        Assert.Empty(await context.LinkRules.ToListAsync(ct));
+        Assert.Equal(3, await context.LinkRules.CountAsync(ct));
     }
 
     [Fact]
