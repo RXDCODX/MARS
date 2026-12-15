@@ -116,7 +116,10 @@ public sealed class LinkRulesControllerTests : IDisposable
         );
         var result = Envelope(snapshot).Result!;
         Assert.False(result.MasterEnabled);
-        Assert.Equal(LinkRuleAction.Reply.ToString(), result.Rules.Single().Action);
+        Assert.Equal(
+            LinkRuleAction.Reply.ToString(),
+            result.Rules.Single(rule => rule.Name == "Правило").Action
+        );
     }
 
     [Fact]
