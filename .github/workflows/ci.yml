@@ -653,11 +653,10 @@ jobs:
   # Здесь поэтому нужен `--testTimeout=60000`, а в обычной проверке он ни к
   # чему: таймаут должен ловить зависший тест, а не ждать инструментацию.
   #
-  # Причина вторая: пороги 60/60/95/95 в `vitest.config.ts` — цель, а не
-  # текущее состояние. Замер на `origin/main` дал lines ≈26.8%, statements
-  # ≈26.3%, functions 24.93%, branches ≈25.1%. Отдельная задача позволяет
-  # публиковать отчёт артефактом и печатать разрыв в step summary, не делая
-  # ветку красной с первого дня: сам шаг покрытия помечен `continue-on-error`.
+  # Причина вторая: пороги 60/60/95/95 в `vitest.config.ts` — обязательные.
+  # Замер на `origin/main` дал lines ≈26.8%, statements
+  # ≈26.3%, functions 24.93%, branches ≈25.1%. Шаг покрытия блокирующий:
+  # ветка становится красной, пока пороги не достигнуты.
   #
   # Отдельно и от `coverage-backend`: там другой тулчейн (setup-dotnet,
   # ReportGenerator, Cobertura), гейт блокирующий по 98% методов, а сама задача
@@ -716,7 +715,6 @@ jobs:
       - name: Покрытие
         id: coverage-run
         working-directory: src/MARS.ClientUi
-        continue-on-error: true
         env:
           SKIP_STORYBOOK_VITEST: '1'
         run: npx vitest run --coverage --testTimeout=60000
@@ -735,7 +733,7 @@ jobs:
               echo
               echo "Отчёт \`$summary\` не найден: прогон покрытия не дошёл до записи файла."
               echo
-              echo "Исход шага покрытия: **${{ steps.coverage-run.outcome || 'unknown' }}** — report-only, задача не блокирует merge."
+              echo "Исход шага покрытия: **${{ steps.coverage-run.outcome || 'unknown' }}** — задача блокирующая."
               echo
               echo 'Гейт не блокирующий: пороги 60/60/95/95 — цель, текущий baseline ≈26%.'
             } >> "$GITHUB_STEP_SUMMARY"
@@ -756,7 +754,7 @@ jobs:
           lines = [
               "## Покрытие фронтенд-тестов (MARS.ClientUI)",
               "",
-              f"Исход шага покрытия: **{coverage_step}** — report-only, задача не блокирует merge.",
+              f"Исход шага покрытия: **{coverage_step}** — задача блокирующая.",
               "",
               "| Метрика | Покрыто | Покрыто / всего | Цель | Разрыв |",
               "|---|---:|---:|---:|---:|",
@@ -770,8 +768,8 @@ jobs:
               )
           lines += [
               "",
-              "Гейт **не блокирующий**: шаг покрытия помечен `continue-on-error`, "
-              "потому что пороги — цель, а текущий baseline ≈26%.",
+              "Гейт **блокирующий**: шаг покрытия выполняется без `continue-on-error`, "
+              "пороги 60/60/95/95 являются обязательными.",
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
               out.write("\n".join(lines) + "\n")
