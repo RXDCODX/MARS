@@ -28,8 +28,10 @@ public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
     private static readonly TimeSpan LogonTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan LobbyTimeout = TimeSpan.FromSeconds(3);
 
+    // Протоколы не ограничиваем: SteamDirectory больше не выдаёт TCP-серверы,
+    // и выбор только Tcp оставляет пустой список кандидатов.
     private readonly SteamConfiguration _configuration = SteamConfiguration.Create(configurator =>
-        configurator.WithProtocolTypes(ProtocolTypes.Tcp).WithConnectionTimeout(LogonTimeout)
+        configurator.WithConnectionTimeout(LogonTimeout)
     );
 
     private readonly ConcurrentDictionary<ulong, SteamPresence> _presence = new();
@@ -129,7 +131,7 @@ public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
         try
         {
             var server = await _configuration.ServerList.GetNextServerCandidateAsync(
-                ProtocolTypes.Tcp
+                _configuration.ProtocolTypes
             );
             client.Connect(server);
 
