@@ -135,8 +135,9 @@ services:
       MARS_STEAM_PASSWORD: ${MARS_STEAM_PASSWORD:-mars}
     volumes:
       - postgres_data:/var/lib/postgresql
-      # Скрипты выполняются официальным entrypoint'ом только на пустом томе.
-      # Файл помечен executable — иначе entrypoint его пропустит.
+      # На пустом томе скрипт выполняет официальный entrypoint; на существующем
+      # его повторно запускает сервис db-init. Файл помечен executable — иначе
+      # entrypoint его пропустит.
       - ./infrastructure/db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # -h 127.0.0.1 обязателен, а не украшение: без хоста pg_isready стучится в
@@ -154,6 +155,39 @@ services:
       start_period: 10s
     networks:
       - mars-network
+
+  # Одноразовая сверка ролей и баз при каждом `up`: entrypoint postgres запускает
+  # 01-databases.sh только на пустом томе, поэтому новый сервис на существующем
+  # томе оставался без роли/базы, а сменённый пароль не доходил до роли.
+  # --wait считает такой контейнер завершённым по коду 0, а сервисы с БД ждут
+  # service_completed_successfully до старта.
+  db-init:
+    image: postgres:18
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks:
+      - mars-network
+    volumes:
+      - ./infrastructure/db-init:/db-init:ro
+    entrypoint: ["bash", "/db-init/01-databases.sh"]
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-mars}
+      POSTGRES_USER: ${POSTGRES_USER:-mars}
+      MARS_TWITCH_PASSWORD: ${MARS_TWITCH_PASSWORD:-mars}
+      MARS_WAIFU_PASSWORD: ${MARS_WAIFU_PASSWORD:-mars}
+      MARS_CHAT_PASSWORD: ${MARS_CHAT_PASSWORD:-mars}
+      MARS_MEDIA_PASSWORD: ${MARS_MEDIA_PASSWORD:-mars}
+      MARS_SCOREBOARD_PASSWORD: ${MARS_SCOREBOARD_PASSWORD:-mars}
+      MARS_MEDIASTORAGE_PASSWORD: ${MARS_MEDIASTORAGE_PASSWORD:-mars}
+      MARS_ADMIN_PASSWORD: ${MARS_ADMIN_PASSWORD:-mars}
+      MARS_ALERTS_PASSWORD: ${MARS_ALERTS_PASSWORD:-mars}
+      MARS_VIDEOS365_PASSWORD: ${MARS_VIDEOS365_PASSWORD:-mars}
+      MARS_SHIKIMORI_PASSWORD: ${MARS_SHIKIMORI_PASSWORD:-mars}
+      MARS_SETTINGS_PASSWORD: ${MARS_SETTINGS_PASSWORD:-mars}
+      MARS_STEAM_PASSWORD: ${MARS_STEAM_PASSWORD:-mars}
+      MARS_COMMANDS_PASSWORD: ${MARS_COMMANDS_PASSWORD:-mars}
 
   rabbitmq:
     image: rabbitmq:3-management
@@ -297,7 +331,7 @@ services:
       <<: *service-healthcheck
       interval: 11s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
     expose: ["8080", "8081"]
     # AudioController живёт на Windows-хосте вне Docker: health и mute идут по REST.
@@ -330,7 +364,7 @@ services:
       <<: *service-healthcheck
       interval: 24s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
     expose: ["8080", "8081"]
     build:
@@ -349,8 +383,8 @@ services:
     expose: ["8080", "8081"]
     # Сессия WTelegram хранится в своей БД, а события сервиса идут через Wolverine.
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     build:
@@ -427,7 +461,7 @@ services:
       <<: *service-healthcheck
       interval: 14s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
     expose: ["8080", "8081"]
     build:
@@ -447,7 +481,7 @@ services:
       <<: *service-healthcheck
       interval: 19s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     expose: ["8080", "8081"]
     build:
       context: .
@@ -495,7 +529,7 @@ services:
       <<: *service-healthcheck
       interval: 22s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     build:
       context: .
       dockerfile: src/MARS.Videos365/Dockerfile
@@ -520,7 +554,7 @@ services:
       <<: *service-healthcheck
       interval: 23s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     expose: ["8080", "8081"]
     build:
       context: .
@@ -541,7 +575,7 @@ services:
       <<: *service-healthcheck
       interval: 21s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     expose: ["8080", "8081"]
     build:
       context: .
@@ -556,7 +590,7 @@ services:
       <<: *service-healthcheck
       interval: 26s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     expose: ["8080"]
     build:
       context: .
@@ -577,7 +611,7 @@ services:
     # Не запускаем писателей медиа, пока MediaStorage не проверил корень
     # wwwroot и не подтвердил remote ожидаемого репозитория.
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
       media-storage: { condition: service_healthy }
     environment:
@@ -602,7 +636,7 @@ services:
       <<: *service-healthcheck
       interval: 15s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     expose: ["8080"]
     build:
       context: .
@@ -622,7 +656,7 @@ services:
       <<: *service-healthcheck
       interval: 12s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     expose: ["8080", "8081"]
     build:
       context: .
@@ -662,7 +696,7 @@ services:
       <<: *service-healthcheck
       interval: 16s
     depends_on:
-      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
     build:
       context: .

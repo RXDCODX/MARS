@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #
-# Создание изолированных баз данных MARS: одна база на сервис.
+# Изолированные базы данных MARS: одна база на сервис.
 #
-# Запускается один раз из контейнера postgres: каталог с этим файлом смонтирован
-# в /docker-entrypoint-initdb.d, поэтому выполняется только при инициализации
-# пустого тома. Скрипт идемпотентен — повторный прогон ничего не ломает.
+# Запускается в двух местах: официальным entrypoint'ом postgres на пустом томе
+# (/docker-entrypoint-initdb.d) и одноразовым сервисом db-init при каждом `up`.
+# Скрипт идемпотентен: недостающие роли и базы создаются, пароли существующих
+# ролей приводятся к окружению, гранты обновляются. Поэтому том, созданный до
+# появления очередного сервиса, больше не требует ручного вмешательства.
 #
 # Модель доступа: на каждую базу — своя роль с входом, и она же владелец базы.
 # Владелец нужен сервису по существу: EF Core создаёт схемы и таблицы при
@@ -59,8 +61,9 @@ for entry in "${DATABASES[@]}"; do
   fi
 done
 
-# Уничтожать существующие базы по умолчанию нельзя: initdb вызывается только на
-# пустом томе, но скрипт можно запустить и руками. Сброс — явное решение.
+# Скрипт выполняется на каждом `up`, поэтому существующие базы по умолчанию не
+# трогаются: только недостающее создаётся и пароли приводятся к окружению.
+# Удаление и пересоздание — явное решение MARS_DB_INIT_RESET.
 RESET="${MARS_DB_INIT_RESET:-false}"
 case "$RESET" in
   true | TRUE | 1 | yes | YES)
@@ -83,46 +86,54 @@ for entry in "${DATABASES[@]}"; do
 
   log "provisioning ${db} (role ${role})"
 
-  # Отключаем живые подключения: иначе DROP DATABASE падает с
-  # "database is being accessed by other users", пока сервис не остановлен.
-  psql -v ON_ERROR_STOP=1 --quiet --username "$ADMIN_ROLE" --dbname postgres <<EOSQL
-    SELECT pg_terminate_backend(pid)
-    FROM pg_stat_activity
-    WHERE datname = '${db}'
-      AND pid <> pg_backend_pid();
-EOSQL
-
   if [ "$RESET" = true ]; then
+    # Отключаем живые подключения только перед удалением: иначе DROP DATABASE
+    # падает с "database is being accessed by other users". На обычном `up`
+    # подключения работающих сервисов не трогаем.
+    psql -v ON_ERROR_STOP=1 --quiet --username "$ADMIN_ROLE" --dbname postgres <<EOSQL
+      SELECT pg_terminate_backend(pid)
+      FROM pg_stat_activity
+      WHERE datname = '${db}'
+        AND pid <> pg_backend_pid();
+EOSQL
     psql -v ON_ERROR_STOP=1 --quiet --username "$ADMIN_ROLE" --dbname postgres <<EOSQL
       DROP DATABASE IF EXISTS "${db}";
 EOSQL
   fi
 
-  exists=$(psql -v ON_ERROR_STOP=1 --quiet --tuples-only --no-align \
+  # Существование роли и базы проверяется отдельно: CREATE ROLE / CREATE DATABASE
+  # нельзя выполнять внутри DO-блока, а роль пересоздавать нельзя — она владелец
+  # уже существующей базы. Пароль передаётся через -v: psql сам экранирует
+  # кавычки и обратные слэши в значении :'pw'.
+  role_exists=$(psql -v ON_ERROR_STOP=1 --quiet --tuples-only --no-align \
+    --username "$ADMIN_ROLE" --dbname postgres \
+    -c "SELECT 1 FROM pg_roles WHERE rolname = '${role}'")
+
+  if [ "$role_exists" = "1" ]; then
+    # Пароль роли в существующем томе мог остаться от старого окружения —
+    # приводим его к текущему значению, иначе сервис упадёт на 28P01.
+    psql -v ON_ERROR_STOP=1 --quiet --username "$ADMIN_ROLE" --dbname postgres \
+      --set=pw="$password" <<EOSQL
+      ALTER ROLE "${role}" WITH LOGIN PASSWORD :'pw';
+EOSQL
+  else
+    log "  роль ${role} отсутствует — создаётся"
+    psql -v ON_ERROR_STOP=1 --quiet --username "$ADMIN_ROLE" --dbname postgres \
+      --set=pw="$password" <<EOSQL
+      CREATE ROLE "${role}" WITH LOGIN PASSWORD :'pw'
+        NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT NOREPLICATION;
+EOSQL
+  fi
+
+  db_exists=$(psql -v ON_ERROR_STOP=1 --quiet --tuples-only --no-align \
     --username "$ADMIN_ROLE" --dbname postgres \
     -c "SELECT 1 FROM pg_database WHERE datname = '${db}'")
 
-  if [ "$exists" = "1" ]; then
+  if [ "$db_exists" = "1" ]; then
     log "  ${db} уже существует — создание пропущено, гранты обновляются"
   else
-    # CREATE ROLE / CREATE DATABASE нельзя выполнять внутри DO-блока, поэтому
-    # существование роли проверяем отдельно, а создаём в autocommit.
-    # Пароль передаётся через -v: psql сам экранирует кавычки и обратные слэши
-    # в значении :'pw'. Подстановка прямо в текст SQL сломалась бы на пароле
-    # с одинарной кавычкой.
-    psql -v ON_ERROR_STOP=1 --quiet --username "$ADMIN_ROLE" --dbname postgres \
-      --set=pw="$password" <<EOSQL
-      DO \$do\$
-      BEGIN
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN
-          EXECUTE format('DROP ROLE %I', '${role}');
-        END IF;
-      END
-      \$do\$;
-
-      CREATE ROLE "${role}" WITH LOGIN PASSWORD :'pw'
-        NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT NOREPLICATION;
-
+    log "  база ${db} отсутствует — создаётся"
+    psql -v ON_ERROR_STOP=1 --quiet --username "$ADMIN_ROLE" --dbname postgres <<EOSQL
       CREATE DATABASE "${db}" OWNER "${role}";
 EOSQL
   fi

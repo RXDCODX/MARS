@@ -15,10 +15,9 @@
                Волны снижают burst-нагрузку на встроенный DNS Docker: иначе все
                сервисы одновременно резолвят `postgres`, получают EAI_AGAIN и
                мигратор падает («Resource temporarily unavailable»).
-               Между волнами пароли сервисных ролей Postgres сверяются с
-               `.env.production` идемпотентными `ALTER ROLE`: смена
-               `MARS_*_PASSWORD` иначе не доходит до существующей БД и сервис
-               падает на `28P01`.
+               Роли, базы и их пароли приводит к `.env.production` сервис
+               `db-init`: он выполняется при каждом `up` до первого сервиса с БД
+               (`depends_on: service_completed_successfully`).
                Волна обрывается сразу, если её контейнер ушёл в цикл
                перезапуска: скрипт печатает последние строки его лога и
                называет сервис, а не ждёт весь `--wait-timeout`.
@@ -155,7 +154,7 @@ try {
         # многострочное сообщение по ширине консоли и вставляет внутри фразы
         # гуттер `|`. bash-плечо печатает то же сообщение целиком через `fail`.
         try {
-            Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout $WaitTimeout -PasswordEnvFile ".env.production"
+            Invoke-MarsComposeUpInWaves -ComposeArgument $compose -WaitTimeout $WaitTimeout
         }
         catch {
             [Console]::Error.WriteLine($_.Exception.Message)
