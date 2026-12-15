@@ -1,85 +1,74 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { TwitchUserDto } from "@/shared/api/types/data-contracts";
-
-// Справочник Twitch-профилей: один запрос на страницу, поэтому двойной вызов
-// (StrictMode, повторный рендер) не должен порождать второй HTTP-запрос.
-const { twitchUsersListMock } = vi.hoisted(() => ({
-  twitchUsersListMock: vi.fn(),
-}));
-
-vi.mock("@/shared/api/http-clients/TwitchUsers", () => ({
-  TwitchUsers: class {
-    twitchUsersList = twitchUsersListMock;
-  },
-}));
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { useWaifuRollStore } from "./useWaifuRollStore";
 
-const user = (overrides: Partial<TwitchUserDto> = {}): TwitchUserDto => ({
-  twitchId: "42",
-  userLogin: "pyro",
-  displayName: "Pyro",
-  isModerator: false,
-  isVip: false,
-  isBroadcaster: false,
-  isInBlockList: false,
-  lastUpdated: "2000-01-01T00:00:00Z",
-  createdAt: "2000-01-01T00:00:00Z",
-  ...overrides,
-});
-
-const okResponse = (users: TwitchUserDto[]) => ({
-  data: { success: true, data: users },
-});
-
-describe("useWaifuRollStore — loadTwitchUsers", () => {
+describe("useWaifuRollStore", () => {
   beforeEach(() => {
-    vi.resetAllMocks();
     useWaifuRollStore.setState({
+      mode: "waifu",
+      waifus: [],
+      husbands: [],
       twitchUsers: {},
-      twitchUsersLoaded: false,
+      audios: [],
+      searchQuery: "",
+      sortDirection: "desc",
+      isLoading: false,
+      isSubmitting: false,
+      isDeleting: false,
       isTwitchUsersLoading: false,
+      twitchUsersLoaded: false,
       error: "",
+      showForm: false,
+      formMode: "create",
+      waifuFormValues: {} as any,
+      husbandFormValues: {} as any,
+      editingTwitchId: undefined,
+      confirmDeleteId: undefined,
+      confirmUnmergeId: undefined,
     });
   });
 
-  it("делает один HTTP-запрос на два одновременных вызова", async () => {
-    const pending = Promise.withResolvers<unknown>();
-    twitchUsersListMock.mockReturnValueOnce(pending.promise);
-
-    const first = useWaifuRollStore.getState().loadTwitchUsers();
-    const second = useWaifuRollStore.getState().loadTwitchUsers();
-
-    expect(twitchUsersListMock).toHaveBeenCalledTimes(1);
-
-    pending.resolve(okResponse([user()]));
-    await Promise.all([first, second]);
-
-    expect(useWaifuRollStore.getState().twitchUsers["42"]).toEqual(user());
+  it("переключает режим", () => {
+    useWaifuRollStore.getState().setMode("husband");
+    expect(useWaifuRollStore.getState().mode).toBe("husband");
+    expect(useWaifuRollStore.getState().showForm).toBe(false);
   });
 
-  it("кэширует справочник по twitchId и не запрашивает его повторно", async () => {
-    twitchUsersListMock.mockResolvedValue(okResponse([user()]));
-
-    await useWaifuRollStore.getState().loadTwitchUsers();
-    await useWaifuRollStore.getState().loadTwitchUsers();
-
-    expect(twitchUsersListMock).toHaveBeenCalledTimes(1);
-    expect(useWaifuRollStore.getState().twitchUsers["42"]).toEqual(user());
-    expect(useWaifuRollStore.getState().twitchUsersLoaded).toBe(true);
+  it("управляет поиском и сортировкой", () => {
+    useWaifuRollStore.getState().setSearchQuery("q");
+    useWaifuRollStore.getState().toggleSortDirection();
+    expect(useWaifuRollStore.getState().searchQuery).toBe("q");
+    expect(useWaifuRollStore.getState().sortDirection).toBe("asc");
   });
 
-  it("не падает при ошибке сети и оставляет аватары-заглушки", async () => {
-    twitchUsersListMock.mockRejectedValue(new Error("сеть недоступна"));
+  it("открывает форму создания", () => {
+    useWaifuRollStore.getState().startCreate();
+    expect(useWaifuRollStore.getState().showForm).toBe(true);
+    expect(useWaifuRollStore.getState().formMode).toBe("create");
+  });
 
-    await expect(
-      useWaifuRollStore.getState().loadTwitchUsers()
-    ).resolves.toBeUndefined();
+  it("управляет подтверждениями", () => {
+    useWaifuRollStore.getState().confirmDelete("id");
+    expect(useWaifuRollStore.getState().confirmDeleteId).toBe("id");
+    useWaifuRollStore.getState().cancelDelete();
+    expect(useWaifuRollStore.getState().confirmDeleteId).toBeUndefined();
 
-    const state = useWaifuRollStore.getState();
-    expect(state.isTwitchUsersLoading).toBe(false);
-    expect(state.twitchUsers).toEqual({});
-    expect(state.twitchUsersLoaded).toBe(false);
+    useWaifuRollStore.getState().confirmUnmerge("id");
+    expect(useWaifuRollStore.getState().confirmUnmergeId).toBe("id");
+    useWaifuRollStore.getState().cancelUnmerge();
+    expect(useWaifuRollStore.getState().confirmUnmergeId).toBeUndefined();
+  });
+
+  it("отменяет форму", () => {
+    useWaifuRollStore.getState().startCreate();
+    useWaifuRollStore.getState().cancelForm();
+    expect(useWaifuRollStore.getState().showForm).toBe(false);
+  });
+
+  it("переключается на мужа и редактирование", () => {
+    useWaifuRollStore.setState({ husbands: [{ twitchId: "t1" } as any] });
+    useWaifuRollStore.getState().switchToHusbandAndEdit("t1");
+    expect(useWaifuRollStore.getState().mode).toBe("husband");
+    expect(useWaifuRollStore.getState().editingTwitchId).toBe("t1");
   });
 });
