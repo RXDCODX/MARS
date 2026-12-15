@@ -113,6 +113,8 @@ public class ServerStatsControllerTests
         Assert.True(payload.Result.MemoryWorkingSetBytes > 0);
         Assert.True(payload.Result.UptimeSeconds >= 0);
         Assert.True(payload.Result.GeneratedAtUtc > DateTimeOffset.MinValue);
+        Assert.False(string.IsNullOrWhiteSpace(payload.Result.Version));
+        Assert.DoesNotContain("+", payload.Result.Version);
     }
 
     /// <summary>
