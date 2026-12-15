@@ -30,7 +30,10 @@ public class RandomMemeController(
     private string ResolveFullPath(string folderPath, string filePath)
     {
         return Path.GetFullPath(
-            Path.Combine(webHostEnvironment.WebRootPath, MediaPath.Combine(folderPath, filePath))
+            Path.Combine(
+                webHostEnvironment.WebRootPath,
+                MediaPath.ResolveInFolder(folderPath, filePath)
+            )
         );
     }
 
@@ -560,19 +563,20 @@ public class RandomMemeController(
                     {
                         // Аудит Stage 3: дата выгрузки не фиксировалась.
                         await storage.MarkDownloadedAsync(
-                            MediaPath.Combine(memeType.FolderPath, memeOrder.FilePath),
+                            MediaPath.ResolveInFolder(memeType.FolderPath, memeOrder.FilePath),
                             cancellationToken
                         );
 
                         // Аудит: ReadAllBytesAsync + File(byte[]) грузил файл целиком в
                         // память. Для видео на сотни мегабайт это исчерпывало RAM,
                         // поэтому отдаём потоком с поддержкой Range-запросов.
+                        // Без fileDownloadName: иначе браузер скачивает файл вместо
+                        // предпросмотра во вкладке; скачивание инициирует UI.
                         var fileName = MediaPath.GetFileName(memeOrder.FilePath);
 
                         result = PhysicalFile(
                             fullFilePath,
                             MediaPath.GetContentType(fileName),
-                            fileName,
                             enableRangeProcessing: true
                         );
                     }
@@ -629,7 +633,7 @@ public class RandomMemeController(
                     else
                     {
                         await storage.MarkDownloadedAsync(
-                            MediaPath.Combine(memeType.FolderPath, randomMeme.FilePath),
+                            MediaPath.ResolveInFolder(memeType.FolderPath, randomMeme.FilePath),
                             cancellationToken
                         );
 

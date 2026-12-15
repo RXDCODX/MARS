@@ -9,9 +9,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
-
-import { RandomMeme } from "@/shared/api";
+import { memo, useCallback, useEffect, useState } from "react";
 
 import styles from "../RandomMemePage.module.scss";
 import {
@@ -95,33 +93,16 @@ const RandomMemeOrderDetails: React.FC<RandomMemeOrderDetailsProperties> = ({
   onDelete,
   onRefresh,
 }) => {
-  const api = useMemo(() => new RandomMeme(), []);
-
   const [memeImageUrl, setMemeImageUrl] = useState<string | null>(null);
-  const [isImageLoading, setIsImageLoading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [showImage, setShowImage] = useState(true);
 
-  const loadMemeMedia = useCallback(async () => {
+  const loadMemeMedia = useCallback(() => {
     if (!memeOrder?.id) return;
 
-    try {
-      setIsImageLoading(true);
-      setImageError(null);
-
-      await api.randomMemeFileDetail(memeOrder.id);
-
-      const mediaUrl = `/api/RandomMeme/file/${memeOrder.id}`;
-      setMemeImageUrl(mediaUrl);
-    } catch (error) {
-      console.error("Ошибка загрузки медиа файла мема:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : "Неизвестная ошибка";
-      setImageError(errorMessage);
-    } finally {
-      setIsImageLoading(false);
-    }
-  }, [api, memeOrder?.id]);
+    setImageError(null);
+    setMemeImageUrl(`/api/RandomMeme/file/${memeOrder.id}`);
+  }, [memeOrder?.id]);
 
   const getMediaType = useCallback((filePath: string) => {
     const extension = filePath.split(".").pop()?.toLowerCase();
@@ -236,25 +217,14 @@ const RandomMemeOrderDetails: React.FC<RandomMemeOrderDetailsProperties> = ({
             <Button
               size="small"
               onClick={loadMemeMedia}
-              disabled={isImageLoading}
-              icon={
-                <RefreshCw
-                  size={14}
-                  className={isImageLoading ? styles.spin : ""}
-                />
-              }
+              icon={<RefreshCw size={14} />}
             >
               Обновить
             </Button>
           </Flex>
         </div>
 
-        {isImageLoading ? (
-          <div className={styles.mediaLoading}>
-            <Spin />
-            <p className={styles.loadingText}>Загружаем медиа файл...</p>
-          </div>
-        ) : imageError ? (
+        {imageError ? (
           <Alert
             type="error"
             showIcon

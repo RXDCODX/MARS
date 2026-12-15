@@ -82,6 +82,29 @@ public static class MediaPath
     }
 
     /// <summary>
+    /// Разворачивает путь файла внутри папки, но не дублирует префикс, если путь
+    /// уже задан от корня хранилища (например, «Alerts/random_meme/...»).
+    /// </summary>
+    public static string ResolveInFolder(string? folderPath, string? filePath)
+    {
+        var normalizedFolder = Normalize(folderPath);
+        var normalizedFile = Normalize(filePath);
+
+        if (
+            normalizedFolder.Length > 0
+            && normalizedFile.StartsWith(
+                normalizedFolder + Separator,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return normalizedFile;
+        }
+
+        return Combine(normalizedFolder, normalizedFile);
+    }
+
+    /// <summary>
     /// Имя файла без директорий. В отличие от <c>Path.GetFileName</c> работает
     /// с любым разделителем и не схлопывает подкаталоги.
     /// </summary>
