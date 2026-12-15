@@ -771,3 +771,10 @@ describe("ReactBitsBackgroundsLegacy mount smoke", () => {
     });
   }
 });
+
+// Ревью M1: ошибки обработчиков/кадров не должны глотать молча — бакет обязан быть пустым.
+describe("harness error buckets (backgroundsMount.test.tsx)", () => {
+  it("no handler errors escaped", () => {
+    expect(failedBackgrounds).toEqual([]);
+  });
+});

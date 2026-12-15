@@ -2685,3 +2685,10 @@ describe("ReactBitsBackgroundsLegacy deep events", () => {
     );
   });
 });
+
+// Ревью M1: ошибки обработчиков/кадров не должны глотать молча — бакет обязан быть пустым.
+describe("harness error buckets (backgroundsDeep.test.tsx)", () => {
+  it("no handler errors escaped", () => {
+    expect(handlerErrorBackgrounds).toEqual([]);
+  });
+});

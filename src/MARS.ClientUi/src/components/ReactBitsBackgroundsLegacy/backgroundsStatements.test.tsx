@@ -2209,3 +2209,10 @@ describe("ReactBitsBackgroundsLegacy statements", () => {
     );
   });
 });
+
+// Ревью M1: ошибки обработчиков/кадров не должны глотать молча — бакет обязан быть пустым.
+describe("harness error buckets (backgroundsStatements.test.tsx)", () => {
+  it("no handler errors escaped", () => {
+    expect(handlerErrorBackgrounds).toEqual([]);
+  });
+});
