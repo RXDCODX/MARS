@@ -510,4 +510,56 @@ describe("TelegramDiscordBridgePage (действия, пикер, создан�
     expect(api.create).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /Создать мост/ })).toBeTruthy();
   });
+
+  it("поиск в пикере фильтрует каналы по названию и по id", async () => {
+    bridgeData.telegramChannels = [
+      { id: 10, title: "Новости спорта" },
+      { id: 20, title: "Музыка" },
+    ];
+    renderPage();
+    await screen.findByText("Включена");
+
+    fireEvent.click(screen.getByRole("button", { name: /Создать мост/ }));
+    await screen.findByText("Создать привязку");
+    fireEvent.click(screen.getByTestId("button-open-telegram-picker"));
+    await screen.findByTestId("telegram-channel-card-10");
+
+    const search = screen.getByPlaceholderText("Поиск по названию канала");
+    fireEvent.change(search, { target: { value: "музы" } });
+    await waitFor(() => {
+      expect(screen.queryByTestId("telegram-channel-card-10")).toBeNull();
+      expect(screen.getByTestId("telegram-channel-card-20")).toBeTruthy();
+    });
+
+    fireEvent.change(search, { target: { value: "10" } });
+    await waitFor(() => {
+      expect(screen.getByTestId("telegram-channel-card-10")).toBeTruthy();
+      expect(screen.queryByTestId("telegram-channel-card-20")).toBeNull();
+    });
+  });
+
+  it("delete с не-Error отклонением показывает fallback-сообщение, alert закрывается", async () => {
+    api.remove.mockRejectedValueOnce("plain string error");
+    renderPage();
+    await screen.findByText("Включена");
+
+    fireEvent.click(screen.getByRole("button", { name: "Удалить" }));
+    // текст дублируют alert страницы и тост
+    expect(
+      (await screen.findAllByText("Не удалось удалить привязку")).length
+    ).toBeGreaterThan(0);
+
+    const alertBox = screen
+      .getAllByText("Не удалось удалить привязку")[0]
+      .closest(".ant-alert");
+    const closeBtn = alertBox?.querySelector("button");
+    expect(closeBtn).toBeTruthy();
+    fireEvent.click(closeBtn as HTMLElement);
+    // alert закрыт (onClose), тост может ещё жить — остаётся не больше одного
+    await waitFor(() => {
+      expect(
+        screen.queryAllByText("Не удалось удалить привязку").length
+      ).toBeLessThan(2);
+    });
+  });
 });

@@ -219,6 +219,138 @@ describe("PyroAlerts Audio", () => {
     expect(mocks.reportFailed).toHaveBeenCalledWith(media, "audio-error");
     expect(callback).toHaveBeenCalled();
   });
+
+  it("второй рендер с тем же filePath берёт blob из кэша без повторного fetch/createObjectURL", async () => {
+    const callback = vi.fn();
+    const firstMedia = makeMedia({ filePath: "/media/cached-audio.mp3" });
+    const secondMedia = makeMedia({ filePath: "/media/cached-audio.mp3" });
+
+    const first = render(<Audio mediaInfo={firstMedia} callback={callback} />);
+    await waitFor(() => {
+      expect(first.container.querySelector("audio")).toBeTruthy();
+    });
+    const fetchCallsAfterFirst = vi.mocked(globalThis.fetch).mock.calls.length;
+
+    const second = render(
+      <Audio mediaInfo={secondMedia} callback={callback} />
+    );
+    await waitFor(() => {
+      expect(second.container.querySelector("audio")).toBeTruthy();
+    });
+
+    expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(
+      fetchCallsAfterFirst
+    );
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+    expect(
+      (second.container.querySelector("audio") as HTMLAudioElement).src
+    ).toContain("blob:mock-url");
+  });
+
+  it("setupAudioContext: граф создаётся один раз, второй canPlay переиспользует, unmount закрывает контекст", async () => {
+    const gainNode = { connect: vi.fn(), gain: { value: 0 } };
+    const sourceNode = { connect: vi.fn() };
+    const instances: Array<{
+      destination: object;
+      close: ReturnType<typeof vi.fn>;
+      createMediaElementSource: ReturnType<typeof vi.fn>;
+      createGain: ReturnType<typeof vi.fn>;
+    }> = [];
+    class FakeAudioContext {
+      destination = {};
+      close = vi.fn(() => Promise.resolve());
+      createMediaElementSource = vi.fn(() => sourceNode);
+      createGain = vi.fn(() => gainNode);
+      constructor() {
+        instances.push(this as never);
+      }
+    }
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("webkitAudioContext", FakeAudioContext);
+    try {
+      const media = makeMedia();
+      const { container, unmount } = render(
+        <Audio mediaInfo={media} callback={vi.fn()} />
+      );
+      const audio = await waitFor(() => {
+        const element = container.querySelector("audio");
+        if (!element) throw new Error("audio not rendered yet");
+        return element as HTMLAudioElement;
+      });
+
+      fireEvent.canPlay(audio);
+      expect(instances).toHaveLength(1);
+      expect(sourceNode.connect).toHaveBeenCalledWith(gainNode);
+      expect(gainNode.connect).toHaveBeenCalledWith(instances[0].destination);
+      expect(gainNode.gain.value).toBe(0.8);
+
+      fireEvent.canPlay(audio);
+      expect(instances).toHaveLength(1);
+      expect(instances[0].createMediaElementSource).toHaveBeenCalledTimes(1);
+      expect(instances[0].createGain).toHaveBeenCalledTimes(1);
+
+      unmount();
+      expect(instances[0].close).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("предупреждает при отсутствии AudioContext в canPlay", async () => {
+    vi.stubGlobal("AudioContext", undefined);
+    vi.stubGlobal("webkitAudioContext", undefined);
+    try {
+      const media = makeMedia();
+      const { container } = render(
+        <Audio mediaInfo={media} callback={vi.fn()} />
+      );
+      const audio = await waitFor(() => {
+        const element = container.querySelector("audio");
+        if (!element) throw new Error("audio not rendered yet");
+        return element as HTMLAudioElement;
+      });
+
+      fireEvent.canPlay(audio);
+      expect(console.warn).toHaveBeenCalledWith(
+        "Failed to setup AudioContext:",
+        expect.any(Error)
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("unmount во время fetch: abort, object URL не создаётся", async () => {
+    let resolveFetch!: (value: {
+      ok: boolean;
+      status: number;
+      blob: () => Promise<Blob>;
+    }) => void;
+    globalThis.fetch = vi.fn(
+      () =>
+        new Promise<never>(resolvePromise => {
+          resolveFetch = resolvePromise as never;
+        })
+    ) as never;
+
+    const { unmount } = render(
+      <Audio mediaInfo={makeMedia()} callback={vi.fn()} />
+    );
+    unmount();
+
+    resolveFetch({
+      ok: true,
+      status: 200,
+      blob: async () => new Blob(["x"]),
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
 });
 
 describe("PyroAlerts Voice", () => {
@@ -502,6 +634,123 @@ describe("PyroAlerts Video", () => {
       vi.advanceTimersByTime(2500);
     });
     expect(callback).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("setupAudioContext: создаёт граф на canPlay, второй canPlay переиспользует, unmount закрывает", () => {
+    const gainNode = { connect: vi.fn(), gain: { value: 0 } };
+    const sourceNode = { connect: vi.fn() };
+    const instances: Array<{
+      destination: object;
+      close: ReturnType<typeof vi.fn>;
+      createMediaElementSource: ReturnType<typeof vi.fn>;
+      createGain: ReturnType<typeof vi.fn>;
+    }> = [];
+    class FakeAudioContext {
+      destination = {};
+      close = vi.fn(() => Promise.resolve());
+      createMediaElementSource = vi.fn(() => sourceNode);
+      createGain = vi.fn(() => gainNode);
+      constructor() {
+        instances.push(this as never);
+      }
+    }
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("webkitAudioContext", FakeAudioContext);
+    try {
+      const media = makeMedia({ duration: 10 });
+      const { container, unmount } = render(
+        <Video MediaInfo={media} callback={vi.fn()} />
+      );
+      const video = container.querySelector("video") as HTMLVideoElement;
+
+      fireEvent.canPlay(video);
+      expect(instances).toHaveLength(1);
+      expect(sourceNode.connect).toHaveBeenCalledWith(gainNode);
+      expect(gainNode.connect).toHaveBeenCalledWith(instances[0].destination);
+      expect(gainNode.gain.value).toBe(0.8);
+
+      fireEvent.canPlay(video);
+      expect(instances).toHaveLength(1);
+      expect(instances[0].createMediaElementSource).toHaveBeenCalledTimes(1);
+      expect(instances[0].createGain).toHaveBeenCalledTimes(1);
+
+      unmount();
+      expect(instances[0].close).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("предупреждает при отсутствии AudioContext в canPlay", () => {
+    vi.stubGlobal("AudioContext", undefined);
+    vi.stubGlobal("webkitAudioContext", undefined);
+    try {
+      const media = makeMedia({ duration: 10 });
+      const { container } = render(
+        <Video MediaInfo={media} callback={vi.fn()} />
+      );
+      const video = container.querySelector("video") as HTMLVideoElement;
+
+      fireEvent.canPlay(video);
+      expect(console.warn).toHaveBeenCalledWith(
+        "Failed to setup AudioContext for video:",
+        expect.any(Error)
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("loadedMetadata при isUseOriginalWidthAndHeight ставит исходный размер видео", async () => {
+    const media = makeMedia({ duration: 10 });
+    (
+      media.mediaInfo.positionInfo as { isUseOriginalWidthAndHeight: boolean }
+    ).isUseOriginalWidthAndHeight = true;
+    const { container } = render(
+      <Video MediaInfo={media} callback={vi.fn()} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    Object.defineProperties(video, {
+      videoWidth: { value: 640, configurable: true },
+      videoHeight: { value: 480, configurable: true },
+    });
+
+    fireEvent.loadedMetadata(video);
+
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId("pyro-alert-video") as HTMLElement).style.width
+      ).toBe("640px")
+    );
+    expect(
+      (screen.getByTestId("pyro-alert-video") as HTMLElement).style.height
+    ).toBe("480px");
+    expect(playMock).toHaveBeenCalled();
+  });
+
+  it("backup-таймер duration+200ms зовёт callback, когда прогресс у конца", () => {
+    vi.useFakeTimers();
+    const callback = vi.fn();
+    const media = makeMedia({ duration: 1 });
+    const { container } = render(
+      <Video MediaInfo={media} callback={callback} isHighPrior={true} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    Object.defineProperties(video, {
+      duration: { value: 10, configurable: true },
+      currentTime: { value: 0.6, configurable: true },
+    });
+
+    // 0.6 >= duration-0.5, но до конца по handleTimeUpdate ещё далеко.
+    fireEvent.timeUpdate(video);
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
     vi.useRealTimers();
   });
 });

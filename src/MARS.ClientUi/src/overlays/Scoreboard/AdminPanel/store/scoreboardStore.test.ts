@@ -134,4 +134,96 @@ describe("scoreboardStore", () => {
     expect(useScoreboardStore.getState().player1.score).toBe(7);
     now.mockRestore();
   });
+
+  it("очередь команд: замена по методу и кап 40", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    // две команды одним методом — вторая заменяет первую в очереди
+    await useScoreboardStore
+      .getState()
+      ._sendToServer("UpdateState", { v: 1 } as never);
+    await useScoreboardStore
+      .getState()
+      ._sendToServer("UpdateState", { v: 2 } as never);
+    useScoreboardStore
+      .getState()
+      ._setConnection({ current: () => ({ send }) } as never);
+    await useScoreboardStore.getState()._flushPendingServerCommands();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("UpdateState", { v: 2 });
+
+    // 41 команда разными методами — первая вытесняется из очереди
+    useScoreboardStore.getState()._setConnection(null);
+    for (let i = 0; i < 41; i += 1) {
+      await useScoreboardStore.getState()._sendToServer(`Method${i}`, true);
+    }
+    send.mockClear();
+    useScoreboardStore
+      .getState()
+      ._setConnection({ current: () => ({ send }) } as never);
+    await useScoreboardStore.getState()._flushPendingServerCommands();
+    expect(send).toHaveBeenCalledTimes(40);
+    expect(send.mock.calls[0][0]).toBe("Method1");
+  });
+
+  it("_sendToServer при отказе соединения ставит команду обратно в очередь", async () => {
+    const send = vi.fn().mockRejectedValue(new Error("hub down"));
+    useScoreboardStore
+      .getState()
+      ._setConnection({ current: () => ({ send }) } as never);
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      useScoreboardStore.getState()._sendToServer("SetVisibility", true)
+    ).resolves.toBe(false);
+    expect(errSpy).toHaveBeenCalled();
+
+    send.mockResolvedValue(undefined);
+    await useScoreboardStore.getState()._flushPendingServerCommands();
+    expect(send).toHaveBeenCalledWith("SetVisibility", true);
+    errSpy.mockRestore();
+  });
+
+  it("handleReceiveState применяет player2/meta/color/layout", () => {
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(60_000);
+    try {
+      useScoreboardStore.getState().handleReceiveState({
+        player2: {
+          name: "P2new",
+          sponsor: "",
+          score: 9,
+          tag: "",
+          flag: "jp",
+          final: "none",
+        } as never,
+        meta: { title: "Final", fightRule: "FT3" } as never,
+        colors: { name: "Neon", mainColor: "#123456" } as never,
+        layout: { headerTop: 5 } as never,
+      });
+      const state = useScoreboardStore.getState();
+      expect(state.player2.score).toBe(9);
+      expect(state.meta.title).toBe("Final");
+      expect(state.color.name).toBe("Neon");
+      expect(state.color.mainColor).toBe("#123456");
+      expect(state.layout.headerTop).toBe(5);
+
+      // без имени в новом цвете — имя текущего сохраняется
+      now.mockReturnValue(61_000);
+      useScoreboardStore.getState().handleReceiveState({
+        color: { mainColor: "#654321" } as never,
+      });
+      expect(useScoreboardStore.getState().color.name).toBe("Neon");
+      expect(useScoreboardStore.getState().color.mainColor).toBe("#654321");
+
+      // без имени и у текущего — fallback Custom
+      useScoreboardStore.setState({ color: {} as never });
+      now.mockReturnValue(62_000);
+      useScoreboardStore.getState().handleReceiveState({
+        colors: { mainColor: "#000000" } as never,
+      });
+      expect(useScoreboardStore.getState().color.name).toBe("Custom");
+    } finally {
+      now.mockRestore();
+    }
+  });
 });

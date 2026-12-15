@@ -124,6 +124,71 @@ describe("waifuRouletteImageCache", () => {
     ).rejects.toThrow("read fail");
   });
 
+  it("очередь слотов: пятая загрузка ждёт освобождения", async () => {
+    const pending: Array<{
+      resolve: (value: unknown) => void;
+    }> = [];
+    const fetchMock = vi.fn(
+      () =>
+        new Promise(resolve => {
+          pending.push({ resolve });
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const urls = [1, 2, 3, 4, 5].map(i => `https://example.com/slot-${i}.png`);
+    const promises = urls.map(u => fetchRouletteImageDataUrl(u));
+
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    pending[0].resolve({
+      ok: true,
+      blob: async () => new Blob(["x"], { type: "image/png" }),
+    });
+    // освобождение слота идёт после FileReader (setTimeout 0) — ждём макротаски
+    for (let i = 0; i < 5; i += 1) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    for (const p of pending) {
+      p.resolve({
+        ok: true,
+        blob: async () => new Blob(["x"], { type: "image/png" }),
+      });
+    }
+    await Promise.all(promises);
+  });
+
+  it("FileReader с не-строковым результатом отклоняет", async () => {
+    class ArrayBufferReader {
+      result: ArrayBuffer = new ArrayBuffer(2);
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      error: Error | null = null;
+      readAsDataURL(): void {
+        setTimeout(() => this.onload?.(), 0);
+      }
+    }
+    vi.stubGlobal("FileReader", ArrayBufferReader);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(["x"], { type: "image/png" }),
+      })
+    );
+    await expect(
+      fetchRouletteImageDataUrl("https://example.com/arraybuffer.png")
+    ).rejects.toThrow("could not be converted");
+  });
+
   it("hydrate с пустым image оставляет приз как есть, с хорошим — заменяет", async () => {
     vi.stubGlobal(
       "fetch",

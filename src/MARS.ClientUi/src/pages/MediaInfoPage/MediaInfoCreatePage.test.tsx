@@ -172,4 +172,147 @@ describe("MediaInfoCreatePage", () => {
       expect(screen.queryByTestId("error-alert")).toBeNull();
     });
   });
+
+  const previewCard = () =>
+    document.querySelector(".preview-card") as HTMLElement;
+
+  const selectUpload = (name: string, type: string) => {
+    const file = new File(["content"], name, { type });
+    fireEvent.change(screen.getByTestId("input-file-upload"), {
+      target: { files: [file] },
+    });
+    return file;
+  };
+
+  it("предпросмотр аудио при выборе mp3-файла", () => {
+    renderPage();
+    selectUpload("sound.mp3", "audio/mpeg");
+
+    const audio = previewCard().querySelector("audio.preview-audio");
+    expect(audio).toHaveAttribute("src", "blob:preview");
+    expect(previewCard().textContent).not.toContain(
+      "Нет аудио для предпросмотра"
+    );
+  });
+
+  it("предпросмотр видео при выборе mp4-файла", () => {
+    renderPage();
+    selectUpload("clip.mp4", "video/mp4");
+
+    const video = previewCard().querySelector("video.preview-video");
+    expect(video).toHaveAttribute("src", "blob:preview");
+    expect(previewCard().textContent).not.toContain(
+      "Нет видео для предпросмотра"
+    );
+  });
+
+  it("неподдерживаемый формат предпросмотра для .tgs", () => {
+    renderPage();
+    selectUpload("sticker.tgs", "application/octet-stream");
+
+    expect(previewCard().textContent).toContain("Неподдерживаемый формат");
+    expect(previewCard().querySelector("img")).toBeNull();
+    expect(previewCard().querySelector("audio")).toBeNull();
+    expect(previewCard().querySelector("video")).toBeNull();
+  });
+
+  // Клавиатурный выбор типа в rc-select: клик по combobox, ArrowDown с
+  // явным keyCode, Enter (см. MediaInfoFormSections.test.tsx).
+  const pickTypeByKeyboard = async (
+    user: ReturnType<typeof userEvent.setup>,
+    arrowDowns: number
+  ) => {
+    const wrapper = screen.getByTestId("select-file-type");
+    const combobox = wrapper.querySelector('[role="combobox"]') as HTMLElement;
+    await user.click(combobox);
+    for (let index = 0; index < arrowDowns; index += 1) {
+      fireEvent.keyDown(combobox, {
+        key: "ArrowDown",
+        code: "ArrowDown",
+        keyCode: 40,
+        which: 40,
+      });
+    }
+    fireEvent.keyDown(combobox, {
+      key: "Enter",
+      code: "Enter",
+      keyCode: 13,
+      which: 13,
+    });
+  };
+
+  it("пустой аудиот-превью при типе Audio без файла", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    // Порядок типов: Image(0) / Audio(1) / Video(2) / Gif(3).
+    await pickTypeByKeyboard(user, 1);
+
+    await waitFor(() => {
+      expect(previewCard().textContent).toContain(
+        "Нет аудио для предпросмотра"
+      );
+    });
+  });
+
+  it("пустой видеопревью при типе Video без файла", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await pickTypeByKeyboard(user, 2);
+
+    await waitFor(() => {
+      expect(previewCard().textContent).toContain(
+        "Нет видео для предпросмотра"
+      );
+    });
+  });
+
+  it("повторный выбор файла отзывает предыдущий preview URL", () => {
+    let counter = 0;
+    vi.mocked(URL.createObjectURL).mockImplementation(() => {
+      counter += 1;
+      return `blob:preview-${counter}`;
+    });
+    const revoke = vi.mocked(URL.revokeObjectURL);
+    revoke.mockClear();
+
+    renderPage();
+    selectUpload("first.png", "image/png");
+    expect(previewCard().querySelector("img")).toHaveAttribute(
+      "src",
+      "blob:preview-1"
+    );
+
+    selectUpload("second.png", "image/png");
+
+    expect(revoke).toHaveBeenCalledWith("blob:preview-1");
+    expect(previewCard().querySelector("img")).toHaveAttribute(
+      "src",
+      "blob:preview-2"
+    );
+    expect(screen.getByTestId("input-file-name")).toHaveValue("second.png");
+  });
+
+  it("выброс Error при создании показывает его сообщение", async () => {
+    api.create.mockRejectedValue(new Error("Сеть упала"));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Создать запись" }));
+
+    expect(await screen.findByText("Ошибка: Сеть упала")).toBeTruthy();
+  });
+
+  it("выброс не-Error при создании показывает запасной текст", async () => {
+    api.create.mockRejectedValue("простая строка");
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Создать запись" }));
+
+    expect(
+      await screen.findByText("Ошибка: Не удалось создать медиа")
+    ).toBeTruthy();
+  });
 });

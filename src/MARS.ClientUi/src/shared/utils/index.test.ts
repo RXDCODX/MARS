@@ -257,6 +257,83 @@ describe("shared utils", () => {
     expect(result).toBeTruthy();
   });
 
+  it("replaceEmotes: невалидный тип бросает, пустая строка возвращает undefined", () => {
+    const parser = { parse: (t: string) => t } as never;
+    expect(() =>
+      replaceEmotes({ text: {} as never, parser, newParser: parser })
+    ).toThrow("Invalid message type");
+    expect(
+      replaceEmotes({ text: "", parser, newParser: parser })
+    ).toBeUndefined();
+  });
+
+  it("getEmojisSrcFromText без emoteSet возвращает undefined", () => {
+    const parser = { parse: (t: string) => t } as never;
+    expect(
+      getEmojisSrcFromText({ message: "hi" } as never, parser, parser)
+    ).toBeUndefined();
+    expect(
+      getEmojisSrcFromText(
+        { message: "hi", emoteSet: {} } as never,
+        parser,
+        parser
+      )
+    ).toBeUndefined();
+  });
+
+  it("getCoordinates: fallback размеров из positionInfo и клампы центрирования", () => {
+    Object.defineProperty(window, "innerWidth", {
+      value: 1024,
+      writable: true,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      value: 768,
+      writable: true,
+    });
+    const el = document.createElement("div");
+    Object.defineProperty(el, "offsetWidth", { value: 0 });
+    Object.defineProperty(el, "offsetHeight", { value: 0 });
+    const media = (positionInfo: object) =>
+      ({
+        positionInfo: {
+          width: 120,
+          height: 60,
+          randomCoordinates: false,
+          isHorizontalCenter: false,
+          isVerticallCenter: false,
+          ...positionInfo,
+        },
+      }) as never;
+
+    // offset* = 0 -> размеры берутся из positionInfo (явные координаты)
+    expect(
+      getCoordinates(el, media({ xCoordinate: 10, yCoordinate: 20 }))
+    ).toMatchObject({ left: "10px", top: "20px" });
+
+    // отрицательные явные координаты клампятся в 0 (isInWindow)
+    expect(
+      getCoordinates(el, media({ xCoordinate: -5, yCoordinate: -7 }))
+    ).toMatchObject({ left: "0px", top: "0px" });
+
+    // горизонтальное центрирование при маленькой высоте окна
+    Object.defineProperty(window, "innerHeight", { value: 20, writable: true });
+    const centered = getCoordinates(el, media({ isHorizontalCenter: true }));
+    expect(centered.top).toBe("30px");
+
+    // вертикальное центрирование при маленькой ширине окна
+    Object.defineProperty(window, "innerHeight", {
+      value: 768,
+      writable: true,
+    });
+    Object.defineProperty(window, "innerWidth", { value: 30, writable: true });
+    const vCentered = getCoordinates(el, media({ isVerticallCenter: true }));
+    expect(vCentered.left).toBe("60px");
+    Object.defineProperty(window, "innerWidth", {
+      value: 1024,
+      writable: true,
+    });
+  });
+
   it("replaceBadges для TwitchChatMessage собирает бейджи", () => {
     const fake = {
       text: "hello",

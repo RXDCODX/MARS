@@ -2,13 +2,41 @@ import { act, render, renderHook } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Режим ref мока: "video" — ref на DOM-узле (поведение по умолчанию);
+// "internal" — объект с getInternalPlayer(), возвращающим media-элемент;
+// "dom" — getInternalPlayer() возвращает null (resolveMediaElement падает
+// в querySelector контейнера); "empty" — объект без getInternalPlayer и
+// без media-элемента в контейнере (resolveMediaElement возвращает null).
+const playerMode = vi.hoisted(() => ({ mode: "video" as string }));
+
 vi.mock("react-player", async () => {
   const React = await import("react");
   return {
     default: React.forwardRef<unknown, { src?: string }>(
       function MockPlayer(props, ref) {
+        const setRef = (node: unknown) => {
+          if (!ref || typeof ref !== "object") return;
+          const reference = ref as { current: unknown };
+          if (!node) {
+            reference.current = null;
+          } else if (playerMode.mode === "internal") {
+            reference.current = { getInternalPlayer: () => node };
+          } else if (playerMode.mode === "dom") {
+            reference.current = { getInternalPlayer: () => null };
+          } else if (playerMode.mode === "empty") {
+            reference.current = {};
+          } else {
+            reference.current = node;
+          }
+        };
+        if (playerMode.mode === "empty") {
+          return React.createElement("span", {
+            ref: setRef as never,
+            "data-src": props.src,
+          });
+        }
         return React.createElement("video", {
-          ref: ref as never,
+          ref: setRef as never,
           "data-src": props.src,
           preload: "metadata",
         });
@@ -43,6 +71,7 @@ const baseParams = () => ({
 
 describe("useReactCustomPlayer", () => {
   beforeEach(() => {
+    playerMode.mode = "video";
     useStreamOverlayStore.setState({
       playerState: {
         state: PlayerStateStateEnum.Paused,
@@ -303,5 +332,169 @@ describe("useReactCustomPlayer", () => {
       capturedProps?.onReady?.();
     });
     expect(video.currentTime).toBe(10);
+  });
+
+  it("смена SignalR-состояния на рендере сбрасывает локальный override", async () => {
+    const { result, rerender } = renderHook(
+      (properties: Parameters<typeof useReactCustomPlayer>[0]) =>
+        useReactCustomPlayer(properties),
+      { initialProps: baseParams() }
+    );
+    const props = () =>
+      (
+        result.current.playerElement as ReactElement<
+          Record<string, (...args: never[]) => void>
+        >
+      ).props;
+
+    await act(async () => {
+      props().onPlay?.();
+    });
+    expect(result.current.playbackInfo.isTrackPlaying).toBe(true);
+
+    rerender({
+      ...baseParams(),
+      playerState: {
+        state: PlayerStateStateEnum.Paused,
+        isMuted: false,
+        currentTrackProgress: "0:10",
+      } as never,
+    });
+    expect(result.current.playbackInfo.isTrackPlaying).toBe(false);
+
+    rerender(baseParams());
+    expect(result.current.playbackInfo.isTrackPlaying).toBe(true);
+  });
+
+  it("получатель времени возвращает 0 при отсутствующем ref плеера", () => {
+    // playerElement не рендерится в DOM — playerReference остаётся null.
+    renderHook(() => useReactCustomPlayer(baseParams()));
+
+    const getter = useStreamOverlayStore.getState().getCurrentTimeRef;
+    expect(getter).toBeTruthy();
+    expect(getter?.()).toBe(0);
+  });
+
+  it("resolveMediaElement через getInternalPlayer и повторная настройка volume tracking", async () => {
+    playerMode.mode = "internal";
+    useStreamOverlayStore.setState({
+      isVolumeManuallyChanged: false,
+      localVolume: 100,
+    });
+    let capturedProps: Record<string, (...args: never[]) => void> | null = null;
+    function Harness() {
+      const { playerContainerRef, playerElement } =
+        useReactCustomPlayer(baseParams());
+      if (playerElement) {
+        capturedProps = playerElement.props as Record<
+          string,
+          (...args: never[]) => void
+        >;
+      }
+      return <div ref={playerContainerRef}>{playerElement}</div>;
+    }
+    const { container } = render(<Harness />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+
+    await act(async () => {
+      capturedProps?.onReady?.();
+    });
+    expect(video.currentTime).toBe(10);
+
+    video.volume = 0.3;
+    await act(async () => {
+      video.dispatchEvent(new Event("volumechange"));
+    });
+    expect(useStreamOverlayStore.getState().localVolume).toBeCloseTo(30);
+
+    // Второй onReady сперва снимает предыдущую подписку на volumechange.
+    await act(async () => {
+      capturedProps?.onReady?.();
+    });
+    video.volume = 0.6;
+    await act(async () => {
+      video.dispatchEvent(new Event("volumechange"));
+    });
+    expect(useStreamOverlayStore.getState().localVolume).toBeCloseTo(60);
+  });
+
+  it("resolveMediaElement падает в querySelector контейнера, когда getInternalPlayer пуст", async () => {
+    playerMode.mode = "dom";
+    let capturedProps: Record<string, (...args: never[]) => void> | null = null;
+    function Harness() {
+      const { playerContainerRef, playerElement } =
+        useReactCustomPlayer(baseParams());
+      if (playerElement) {
+        capturedProps = playerElement.props as Record<
+          string,
+          (...args: never[]) => void
+        >;
+      }
+      return <div ref={playerContainerRef}>{playerElement}</div>;
+    }
+    const { container } = render(<Harness />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+    expect(video).toBeTruthy();
+
+    await act(async () => {
+      capturedProps?.onReady?.();
+    });
+    expect(video.currentTime).toBe(10);
+
+    video.volume = 0.25;
+    await act(async () => {
+      video.dispatchEvent(new Event("volumechange"));
+    });
+    expect(useStreamOverlayStore.getState().localVolume).toBeCloseTo(25);
+  });
+
+  it("без media-элемента resolve возвращает null, onReady не падает, getter даёт 0", async () => {
+    playerMode.mode = "empty";
+    let capturedProps: Record<string, (...args: never[]) => void> | null = null;
+    function Harness() {
+      const { playerContainerRef, playerElement } =
+        useReactCustomPlayer(baseParams());
+      if (playerElement) {
+        capturedProps = playerElement.props as Record<
+          string,
+          (...args: never[]) => void
+        >;
+      }
+      return <div ref={playerContainerRef}>{playerElement}</div>;
+    }
+    const { container } = render(<Harness />);
+    expect(container.querySelector("video")).toBeNull();
+
+    await act(async () => {
+      capturedProps?.onReady?.();
+    });
+
+    const getter = useStreamOverlayStore.getState().getCurrentTimeRef;
+    expect(getter?.()).toBe(0);
+  });
+
+  it("pause до первого play синхронизируется в Paused", async () => {
+    useStreamOverlayStore.setState({
+      playerState: {
+        state: PlayerStateStateEnum.Playing,
+        volume: 50,
+      } as never,
+    });
+    const { result } = renderHook(() => useReactCustomPlayer(baseParams()));
+    const props = () =>
+      (
+        result.current.playerElement as ReactElement<
+          Record<string, (...args: never[]) => void>
+        >
+      ).props;
+
+    await act(async () => {
+      props().onPause?.();
+    });
+
+    expect(useStreamOverlayStore.getState().playerState?.state).toBe(
+      PlayerStateStateEnum.Paused
+    );
+    expect(result.current.playbackInfo.isTrackPlaying).toBe(false);
   });
 });

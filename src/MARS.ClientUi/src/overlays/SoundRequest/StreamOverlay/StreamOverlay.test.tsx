@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 // слой оверлея тестируется без настоящего плеера.
 vi.mock("react-player", () => ({ default: () => null }));
 
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hubMocks = vi.hoisted(() => {
@@ -129,5 +129,72 @@ describe("StreamOverlay", () => {
     expect(emptyScreen).toBeInTheDocument();
     expect(emptyScreen.childElementCount).toBe(0);
     expect(container.textContent?.trim()).toBe("");
+  });
+
+  const seedNoInteraction = () => {
+    useStreamOverlayStore.setState({
+      playerState: null,
+      currentProgressSeconds: 0,
+      hasUserInteracted: false,
+      isInitialized: true,
+      localVolume: 100,
+      getCurrentTimeRef: null,
+    });
+  };
+
+  it("клик по документу помечает взаимодействие с пользователем", async () => {
+    seedNoInteraction();
+
+    render(<StreamOverlay />);
+    await screen.findByTestId("obs-video-screen-empty");
+
+    fireEvent.click(document);
+
+    expect(useStreamOverlayStore.getState().hasUserInteracted).toBe(true);
+  });
+
+  it("touchstart по документу помечает взаимодействие с пользователем", async () => {
+    seedNoInteraction();
+
+    render(<StreamOverlay />);
+    await screen.findByTestId("obs-video-screen-empty");
+
+    fireEvent.touchStart(document);
+
+    expect(useStreamOverlayStore.getState().hasUserInteracted).toBe(true);
+  });
+
+  it("после размонтирования слушатели взаимодействия сняты", async () => {
+    seedNoInteraction();
+
+    const { unmount } = render(<StreamOverlay />);
+    await screen.findByTestId("obs-video-screen-empty");
+
+    unmount();
+    fireEvent.click(document);
+    fireEvent.touchStart(document);
+
+    expect(useStreamOverlayStore.getState().hasUserInteracted).toBe(false);
+  });
+
+  it("в PROD слушатели взаимодействия не ставятся", async () => {
+    vi.stubEnv("PROD", true);
+    try {
+      seedNoInteraction();
+
+      render(<StreamOverlay />);
+      await screen.findByTestId("obs-video-screen-empty");
+      // init(true) мог выставить флаг — возвращаем false уже после маунта,
+      // чтобы клик ниже проверялся именно отсутствием слушателей.
+      act(() => {
+        useStreamOverlayStore.setState({ hasUserInteracted: false });
+      });
+
+      fireEvent.click(document);
+
+      expect(useStreamOverlayStore.getState().hasUserInteracted).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -316,6 +316,28 @@ describe("PlayerCard", () => {
       "[L] Beta"
     );
   });
+
+  it("ошибка setPlayer при смене тега логируется, не падает", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    act(() => {
+      useScoreboardStore.setState({
+        setPlayer1: vi.fn(() => {
+          throw new Error("store down");
+        }),
+      } as never);
+    });
+    renderThemed(
+      <PlayerCard playerIndex={1} label="Игрок 1" accent="#ff0000" />
+    );
+    fireEvent.change(screen.getByPlaceholderText("Tag"), {
+      target: { value: "NEW" },
+    });
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Error updating player1 tag:",
+      expect.objectContaining({ message: "store down" })
+    );
+    errorSpy.mockRestore();
+  });
 });
 
 describe("VisibilityCard", () => {
@@ -359,6 +381,21 @@ describe("VisibilityCard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "+" }));
     expect(useScoreboardStore.getState().animationDuration).toBe(10_000);
+  });
+
+  it("слайдер длительности меняет animationDuration клавиатурой", () => {
+    renderThemed(<VisibilityCard />);
+    const slider = screen.getByRole("slider") as HTMLElement;
+    slider.focus();
+    // rc-slider читает which/keyCode, а не key
+    fireEvent.keyDown(slider, { key: "ArrowRight", keyCode: 39, which: 39 });
+    expect(useScoreboardStore.getState().animationDuration).toBe(900);
+
+    fireEvent.keyDown(slider, { key: "End", keyCode: 35, which: 35 });
+    expect(useScoreboardStore.getState().animationDuration).toBe(10_000);
+
+    fireEvent.keyDown(slider, { key: "Home", keyCode: 36, which: 36 });
+    expect(useScoreboardStore.getState().animationDuration).toBe(100);
   });
 });
 

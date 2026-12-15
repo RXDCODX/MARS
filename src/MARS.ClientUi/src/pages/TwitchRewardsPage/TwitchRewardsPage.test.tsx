@@ -1,5 +1,6 @@
 import {
   configure,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -613,5 +614,182 @@ describe("TwitchRewardsPage narrow drawer onClose", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("TwitchRewardsPage (dropDraftField, ошибки disable/bulk, bulk-черновики)", () => {
+  beforeEach(() => {
+    rewardsData.rewards = [];
+    api.list.mockReset();
+    api.update.mockReset();
+    api.sync.mockReset();
+
+    api.list.mockImplementation(async () => ({
+      data: { success: true, result: rewardsData.rewards },
+    }));
+    api.update.mockResolvedValue({ data: { success: true } });
+    api.sync.mockResolvedValue({ data: { success: true } });
+  });
+
+  const disableViaPanel = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "Отключить" }));
+    const pop = await findPopconfirm();
+    await user.click(within(pop).getByRole("button", { name: "Отключить" }));
+  };
+
+  it("disable с черновиком только из isEnabled удаляет черновик целиком", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward({ isEnabled: false })];
+
+    renderPage();
+    await user.click(
+      await screen.findByRole("switch", { name: "Награда включена" })
+    );
+    const save = screen.getByRole("button", { name: "Сохранить" });
+    expect(save).not.toBeDisabled();
+
+    await disableViaPanel(user);
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith("reward-1", {
+        isEnabled: false,
+      });
+    });
+    expect(api.sync).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Сохранить" })).toBeDisabled();
+    });
+    expect(screen.queryByText("Есть несохранённые изменения")).toBeNull();
+  });
+
+  it("disable с лишним полем черновика оставляет остальные правки", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward({ isEnabled: false })];
+
+    renderPage();
+    await user.click(
+      await screen.findByRole("switch", { name: "Награда включена" })
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Лимит на стрим" }));
+
+    await disableViaPanel(user);
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith("reward-1", {
+        isEnabled: false,
+      });
+    });
+    // isEnabled убран из черновика, но лимит остался — награда всё ещё грязная.
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Сохранить" })
+      ).not.toBeDisabled();
+    });
+    expect(screen.getByTestId("rewards-summary")).toHaveTextContent(
+      "1 изменено"
+    );
+  });
+
+  it("падение отключения показывает ошибку в панели и не синхронизирует", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+    api.update.mockRejectedValue(new Error("Отключение отклонено"));
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Тестовая награда" });
+
+    await disableViaPanel(user);
+
+    expect(
+      (await screen.findAllByText("Отключение отклонено")).length
+    ).toBeGreaterThan(0);
+    expect(api.sync).not.toHaveBeenCalled();
+  });
+
+  it("bulk-включение чистит isEnabled из черновиков, прочие правки остаются", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [
+      reward({ isEnabled: false }),
+      reward({ id: "reward-2", title: "Вторая награда", isEnabled: false }),
+    ];
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Тестовая награда" });
+
+    // reward-1: черновик только isEnabled.
+    await user.click(screen.getByRole("switch", { name: "Награда включена" }));
+    // reward-2: isEnabled + лимит на стрим.
+    await user.click(screen.getByRole("button", { name: /Вторая награда/ }));
+    await user.click(screen.getByRole("switch", { name: "Награда включена" }));
+    await user.click(screen.getByRole("checkbox", { name: "Лимит на стрим" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: /Включить все/ })
+    );
+    const pop = await findPopconfirm();
+    await user.click(within(pop).getByRole("button", { name: "Включить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(2);
+    });
+    expect(api.sync).toHaveBeenCalledTimes(1);
+
+    // Остался только черновик reward-2 (лимит): reward-1 чист.
+    await waitFor(() => {
+      expect(screen.getByTestId("rewards-summary")).toHaveTextContent(
+        "1 изменено"
+      );
+    });
+    await user.click(screen.getByRole("button", { name: /Тестовая награда/ }));
+    expect(screen.getByRole("button", { name: "Сохранить" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /Вторая награда/ }));
+    expect(
+      screen.getByRole("button", { name: "Сохранить" })
+    ).not.toBeDisabled();
+  });
+
+  it("падение bulk-действия показывает тост и не синхронизирует", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward({ isEnabled: false })];
+    api.update.mockRejectedValue(new Error("Массовое действие упало"));
+
+    renderPage();
+    await screen.findByRole("button", { name: /Тестовая награда/ });
+
+    await user.click(
+      await screen.findByRole("button", { name: /Включить все/ })
+    );
+    const pop = await findPopconfirm();
+    await user.click(within(pop).getByRole("button", { name: "Включить" }));
+
+    await waitFor(() => {
+      expect(document.body.textContent).toContain("Массовое действие упало");
+    });
+    expect(api.sync).not.toHaveBeenCalled();
+  });
+
+  it("bulk-подтверждение при опустевшей выборке не трогает API", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    const search = await screen.findByRole("textbox", {
+      name: "Поиск наград",
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: /Включить все/ })
+    );
+    await findPopconfirm();
+
+    // Выборка пустеет уже после открытия Popconfirm: runBulk должен выйти
+    // по targets.length === 0, а не вызывать update.
+    fireEvent.change(search, { target: { value: "нет такой" } });
+    const pop = await findPopconfirm();
+    await user.click(within(pop).getByRole("button", { name: "Включить" }));
+
+    expect(api.update).not.toHaveBeenCalled();
+    expect(api.sync).not.toHaveBeenCalled();
   });
 });

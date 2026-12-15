@@ -321,6 +321,97 @@ describe("useWaifuRollStore — startEdit и сеттеры форм", () => {
     expect(s.husbandFormValues.whenPrivated).toContain("2024-01-02T03:04");
   });
 
+  it("ошибочные ветки мутаций: success=false и исключения", async () => {
+    const fail = (message?: string) => ({ data: { success: false, message } });
+    useWaifuRollStore.setState({
+      waifus: [],
+      husbands: [],
+      audios: [],
+      isLoading: false,
+      isSubmitting: false,
+      isDeleting: false,
+      error: "",
+      showForm: true,
+      formMode: "create",
+      editingTwitchId: "t1",
+    });
+
+    waifuApiMocks.waifusList.mockResolvedValue({ data: { success: true } });
+    await useWaifuRollStore.getState().loadWaifus();
+    expect(useWaifuRollStore.getState().error).toBe("Ошибка загрузки");
+
+    waifuApiMocks.husbandsList.mockRejectedValue(new Error("net down"));
+    await useWaifuRollStore.getState().loadHusbands({ showToast: false });
+    expect(useWaifuRollStore.getState().error).toBe("net down");
+
+    waifuApiMocks.audiosList.mockResolvedValue(fail("audios down"));
+    await expect(
+      useWaifuRollStore.getState().loadAudios()
+    ).resolves.toMatchObject({ success: false, message: "audios down" });
+
+    waifuApiMocks.waifusCreate.mockResolvedValue(fail("validation"));
+    await expect(
+      useWaifuRollStore.getState().submitWaifu()
+    ).resolves.toMatchObject({ success: false });
+    expect(useWaifuRollStore.getState().error).toBe("validation");
+
+    waifuApiMocks.waifusUpdate.mockRejectedValue(new Error("upd fail"));
+    useWaifuRollStore.setState({ formMode: "edit" });
+    await expect(
+      useWaifuRollStore.getState().submitWaifu()
+    ).resolves.toMatchObject({ success: false, message: "upd fail" });
+
+    waifuApiMocks.husbandsUpdate.mockResolvedValue(fail("husb bad"));
+    await expect(
+      useWaifuRollStore.getState().submitHusband()
+    ).resolves.toMatchObject({ success: false });
+    expect(useWaifuRollStore.getState().error).toBe("husb bad");
+
+    waifuApiMocks.husbandsUpdate.mockRejectedValue(new Error("upd down"));
+    await expect(
+      useWaifuRollStore.getState().submitHusband()
+    ).resolves.toMatchObject({ success: false, message: "upd down" });
+
+    waifuApiMocks.husbandsDelete.mockResolvedValue(fail("del husb"));
+    await expect(
+      useWaifuRollStore.getState().deleteHusband("t1")
+    ).resolves.toMatchObject({ success: false });
+    waifuApiMocks.husbandsDelete.mockRejectedValue(new Error("del down"));
+    await useWaifuRollStore.getState().deleteHusband("t1");
+    expect(useWaifuRollStore.getState().error).toBe("del down");
+
+    waifuApiMocks.husbandsUnmerge.mockResolvedValue(fail("unmerge bad"));
+    await expect(
+      useWaifuRollStore.getState().unmergeHusband("t1")
+    ).resolves.toMatchObject({ success: false });
+    waifuApiMocks.husbandsUnmerge.mockRejectedValue(new Error("unmerge down"));
+    await useWaifuRollStore.getState().unmergeHusband("t1");
+    expect(useWaifuRollStore.getState().error).toBe("unmerge down");
+
+    waifuApiMocks.audiosDelete.mockResolvedValue(fail("audio del"));
+    await expect(
+      useWaifuRollStore.getState().deleteAudio("a1")
+    ).resolves.toMatchObject({ success: false });
+    waifuApiMocks.audiosDelete.mockRejectedValue(new Error("audio down"));
+    await useWaifuRollStore.getState().deleteAudio("a1");
+    expect(useWaifuRollStore.getState().error).toBe("audio down");
+
+    waifuApiMocks.audiosCreate.mockResolvedValue(fail("upload bad"));
+    await expect(
+      useWaifuRollStore.getState().uploadAudio(new File(["x"], "a.mp3"), "a")
+    ).resolves.toMatchObject({ success: false });
+    waifuApiMocks.audiosCreate.mockRejectedValue(new Error("upload down"));
+    await expect(
+      useWaifuRollStore.getState().uploadAudio(new File(["x"], "a.mp3"), "a")
+    ).resolves.toMatchObject({ success: false, message: "upload down" });
+
+    waifuApiMocks.waifusDelete.mockResolvedValue(fail("waifu del"));
+    await expect(
+      useWaifuRollStore.getState().deleteWaifu("s1")
+    ).resolves.toMatchObject({ success: false });
+    expect(useWaifuRollStore.getState().isDeleting).toBe(false);
+  });
+
   it("setWaifuFormValues / setHusbandFormValues заменяют значения", () => {
     const w = useWaifuRollStore.getState().waifuFormValues;
     useWaifuRollStore.getState().setWaifuFormValues({ ...w, name: "Новое" });

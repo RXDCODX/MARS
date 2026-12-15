@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getOverlayAdapter } from "@/shared/api/realtime/overlayHub";
+import {
+  getOverlayAdapter,
+  setOverlayAdapter,
+} from "@/shared/api/realtime/overlayHub";
 import { FakeHubAdapter } from "@/shared/api/realtime/FakeHubAdapter";
 import type { OverlayPayload } from "@/shared/api/realtime/overlayEvents";
 import { useOverlayHubStore } from "./overlayHubStore";
@@ -357,5 +360,22 @@ describe("useOverlayHubStore", () => {
     });
     useOverlayHubStore.getState().dequeueMikuCurrent();
     expect(useOverlayHubStore.getState().isMikuShowing).toBe(false);
+  });
+
+  it("статус дисконнекта от адаптера сбрасывает соединение и адаптер реестра", async () => {
+    const adapter = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(adapter);
+    expect(useOverlayHubStore.getState().isConnected).toBe(true);
+    expect(getOverlayAdapter()).toBe(adapter);
+
+    adapter.simulateStatus("disconnected");
+    expect(useOverlayHubStore.getState().status).toBe("disconnected");
+    expect(useOverlayHubStore.getState().isConnected).toBe(false);
+    expect(getOverlayAdapter()).toBeNull();
+
+    // устаревший адаптер больше не управляет стором
+    adapter.simulateStatus("connected");
+    expect(useOverlayHubStore.getState().isConnected).toBe(false);
+    setOverlayAdapter(null);
   });
 });

@@ -97,6 +97,58 @@ describe("MikuMikuBeamComponent", () => {
     expect(screen.queryByText("42")).toBeNull();
   });
 
+  it("предзагрузка аватарок: load-ветка с profileImageUrl", async () => {
+    render(<MikuMikuBeamComponent />);
+    act(() =>
+      captured.handler?.({
+        users: [
+          {
+            twitchId: "42",
+            profileImageUrl: "https://example.com/a.png",
+          },
+        ],
+      })
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(console.log).toHaveBeenCalledWith(
+      "[MikuMikuBeam] Аватарки предзагружены"
+    );
+  });
+
+  it("предзагрузка аватарок: error-ветка img.onerror", async () => {
+    class ErrorImage {
+      onerror: (() => void) | null = null;
+      addEventListener() {}
+      set src(_value: string) {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal("Image", ErrorImage);
+    render(<MikuMikuBeamComponent />);
+    act(() =>
+      captured.handler?.({
+        users: [
+          {
+            twitchId: "42",
+            profileImageUrl: "https://example.com/broken.png",
+          },
+        ],
+      })
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(console.log).toHaveBeenCalledWith(
+      "[MikuMikuBeam] Аватарки предзагружены"
+    );
+  });
+
   it("Announce закрывается по кнопке", () => {
     render(<MikuMikuBeamComponent />);
     fireEvent.click(screen.getByText("announce-done"));

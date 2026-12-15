@@ -1,10 +1,14 @@
+import "@testing-library/jest-dom/vitest";
+
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { helloVideosApi, type HelloVideoUser } from "@/shared/api/helloVideos";
@@ -235,5 +239,247 @@ describe("HelloVideoTab", () => {
       await screen.findByRole("option", { name: "Mira (@mira)" })
     ).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Pyro (@pyro)" })).toBeNull();
+  });
+});
+
+describe("HelloVideoTab (ошибки, отмена, создание, поллинг теста)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeActions.load.mockResolvedValue(undefined);
+    storeActions.create.mockResolvedValue(user());
+    storeActions.update.mockResolvedValue(user());
+    storeActions.remove.mockResolvedValue(undefined);
+    storeActions.test.mockResolvedValue("attempt-1" as never);
+    api.media.mockResolvedValue([mediaItem] as never);
+    api.twitchUsers.mockResolvedValue([
+      { twitchId: "42", userLogin: "pyro", displayName: "Pyro" },
+      { twitchId: "77", userLogin: "mira", displayName: "Mira" },
+    ] as never);
+    seedStore();
+    vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+  });
+
+  // Клик по portal-опции rc-select в jsdom не доходит до onChange, а
+  // клавиатура на combobox с явным keyCode — работает (MediaInfoFormSections).
+  const pickByKeyboard = async (
+    user: ReturnType<typeof userEvent.setup>,
+    combobox: HTMLElement,
+    arrowDowns = 0
+  ) => {
+    await user.click(combobox);
+    for (let index = 0; index < arrowDowns; index += 1) {
+      fireEvent.keyDown(combobox, {
+        key: "ArrowDown",
+        code: "ArrowDown",
+        keyCode: 40,
+        which: 40,
+      });
+    }
+    fireEvent.keyDown(combobox, {
+      key: "Enter",
+      code: "Enter",
+      keyCode: 13,
+      which: 13,
+    });
+  };
+
+  const dialogComboboxes = () =>
+    within(screen.getByRole("dialog")).getAllByRole("combobox");
+
+  it("статус по умолчанию и прочерк для пустых/битых дат", async () => {
+    seedStore([
+      user({
+        id: "row-null",
+        lastAttemptStatus: null,
+        lastAttemptAt: null,
+        lastTimeNotif: null,
+        lastAttemptError: null,
+      } as never),
+      user({
+        id: "row-bad",
+        displayName: "BadDate",
+        lastAttemptStatus: "unknown" as never,
+        lastAttemptAt: "не дата",
+        lastTimeNotif: "не дата",
+      }),
+    ]);
+    renderTab();
+
+    expect(await screen.findByText("BadDate")).toBeTruthy();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
+    expect(screen.queryByText("показано")).toBeNull();
+  });
+
+  it("падение ручного теста показывает уведомление об ошибке", async () => {
+    storeActions.test.mockRejectedValue(new Error("драйвер недоступен"));
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Тест/ }));
+
+    expect(
+      await screen.findByText(/Не удалось отправить тест: драйвер недоступен/)
+    ).toBeTruthy();
+  });
+
+  it("падение теста не-Error значением форматируется через String()", async () => {
+    storeActions.test.mockRejectedValue("простая строка" as never);
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Тест/ }));
+
+    expect(
+      await screen.findByText(/Не удалось отправить тест: простая строка/)
+    ).toBeTruthy();
+  });
+
+  it("успешный тест перезагружает список примерно через 15 секунд", async () => {
+    renderTab();
+    await screen.findByText("Pyro");
+
+    vi.useFakeTimers();
+    try {
+      const before = storeActions.load.mock.calls.length;
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /Тест/ }));
+      });
+      expect(
+        screen.getByText(/Тест отправлен \(попытка attempt-1\)/)
+      ).toBeTruthy();
+      expect(storeActions.load.mock.calls.length).toBe(before);
+
+      act(() => {
+        vi.advanceTimersByTime(15_000);
+      });
+
+      expect(storeActions.load.mock.calls.length).toBeGreaterThan(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("уведомление о тесте закрывается по крестику", async () => {
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Тест/ }));
+    const notice = await screen.findByText(/Тест отправлен/);
+    const alertBox = notice.closest(".ant-alert") as HTMLElement;
+    fireEvent.click(within(alertBox).getByRole("button"));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Тест отправлен/)).toBeNull();
+    });
+  });
+
+  it("отказ от подтверждения удаления не вызывает remove", async () => {
+    vi.mocked(globalThis.confirm).mockReturnValue(false);
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Удалить/ }));
+
+    expect(storeActions.remove).not.toHaveBeenCalled();
+  });
+
+  it("падение удаления показывает уведомление", async () => {
+    storeActions.remove.mockRejectedValue(new Error("не удалилось"));
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Удалить/ }));
+
+    expect(
+      await screen.findByText(/Не удалось удалить: не удалилось/)
+    ).toBeTruthy();
+  });
+
+  it("падение сохранения правок показывает ошибку формы", async () => {
+    storeActions.update.mockRejectedValue(new Error("конфликт версий"));
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Изменить/ }));
+    await screen.findByText("Изменить hello-video");
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    expect(await screen.findByText("конфликт версий")).toBeTruthy();
+    expect(screen.getByText("Изменить hello-video")).toBeTruthy();
+  });
+
+  it("падение сохранения не-Error значением показывает String(ошибку)", async () => {
+    storeActions.update.mockRejectedValue("строковый отказ" as never);
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Изменить/ }));
+    await screen.findByText("Изменить hello-video");
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    expect(await screen.findByText("строковый отказ")).toBeTruthy();
+  });
+
+  it("Отмена в модалке закрывает её без сохранения", async () => {
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Изменить/ }));
+    await screen.findByText("Изменить hello-video");
+
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Отмена",
+      })
+    );
+
+    // antd держит закрытую модалку в DOM (destroyOnClose не задан) — проверяем
+    // по видимости, а не по отсутствию узла.
+    await waitFor(() => {
+      expect(screen.getByText("Изменить hello-video")).not.toBeVisible();
+    });
+    expect(storeActions.update).not.toHaveBeenCalled();
+  });
+
+  it("создание с медиа, но без пользователя Twitch показывает ошибку поля", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Добавить/ }));
+    await screen.findByText("Добавить hello-video");
+
+    // comboboxes[1] — медиа; единственная опция, Enter выбирает активную.
+    await pickByKeyboard(user, dialogComboboxes()[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    expect(
+      await screen.findByText("Выберите пользователя Twitch")
+    ).toBeTruthy();
+    expect(storeActions.create).not.toHaveBeenCalled();
+  });
+
+  it("создание с пользователем и медиа вызывает create и закрывает модалку", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await screen.findByText("Pyro");
+
+    fireEvent.click(screen.getByRole("button", { name: /Добавить/ }));
+    await screen.findByText("Добавить hello-video");
+
+    await pickByKeyboard(user, dialogComboboxes()[0]!);
+    await pickByKeyboard(user, dialogComboboxes()[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(storeActions.create).toHaveBeenCalledWith({
+        twitchId: "77",
+        mediaInfoId: "media-1",
+        isEnabled: true,
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Добавить hello-video")).not.toBeVisible();
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Providers } from "@/tests/renderWithProviders";
@@ -197,6 +197,185 @@ describe("RandomMemeList", () => {
         success: true,
         message: "Ссылка с примененными фильтрами скопирована в буфер обмена",
       });
+    });
+  });
+});
+
+function NavigateButtons() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => navigate("/?search=dogs")}>
+        nav-dogs
+      </button>
+      <button type="button" onClick={() => navigate("/")}>
+        nav-home
+      </button>
+    </>
+  );
+}
+
+describe("RandomMemeList (URL sync, select, clipboard failure)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("changing the URL search param syncs term and input, clearing it resets", async () => {
+    const user = userEvent.setup();
+    render(
+      <Providers>
+        <MemoryRouter initialEntries={["/"]}>
+          <NavigateButtons />
+          <RandomMemeList
+            memeOrders={memeOrders}
+            memeTypes={memeTypes as never}
+            isLoading={false}
+            error=""
+            onRefresh={vi.fn()}
+            onViewDetails={vi.fn()}
+            onEdit={vi.fn()}
+            onDelete={vi.fn()}
+            onCreate={vi.fn()}
+            showToast={vi.fn()}
+          />
+        </MemoryRouter>
+      </Providers>
+    );
+
+    await user.click(screen.getByRole("button", { name: "nav-dogs" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("first.png")).toBeTruthy();
+      expect(screen.queryByText("third.png")).toBeNull();
+    });
+    expect(screen.getByLabelText("Поиск по заказам")).toHaveValue("dogs");
+
+    await user.click(screen.getByRole("button", { name: "nav-home" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("third.png")).toBeTruthy();
+    });
+    expect(screen.getByLabelText("Поиск по заказам")).toHaveValue("");
+  });
+
+  it("clearing the search input removes the search param after debounce", async () => {
+    setup("/?search=dogs");
+    const input = screen.getByLabelText("Поиск по заказам");
+    expect(screen.queryByText("third.png")).toBeNull();
+
+    fireEvent.change(input, { target: { value: "" } });
+
+    await waitFor(
+      () => {
+        expect(screen.getByText("third.png")).toBeTruthy();
+      },
+      { timeout: 2000 }
+    );
+  });
+
+  it("copy-link failure logs and toasts an error", async () => {
+    const user = userEvent.setup();
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const writeSpy = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new Error("denied"));
+    try {
+      const props = setup("/?type=no-type");
+
+      await user.click(
+        screen.getByRole("button", { name: "Копировать ссылку с фильтрами" })
+      );
+
+      await waitFor(() => {
+        expect(props.showToast).toHaveBeenCalledWith({
+          success: false,
+          message: "Не удалось скопировать ссылку в буфер обмена",
+        });
+      });
+      expect(writeSpy).toHaveBeenCalled();
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "Ошибка копирования ссылки:",
+        expect.objectContaining({ message: "denied" })
+      );
+    } finally {
+      writeSpy.mockRestore();
+      consoleSpy.mockRestore();
+    }
+  });
+
+  // Portal-опции в jsdom не доводят клик до rc-select; работает клавиатура
+  // на combobox с явным keyCode (см. MediaInfoFormSections.test.tsx).
+  // Порядок опций: Все типы(0) / Без типа(1) / Коты(2) / Собаки(3), с wrap.
+  const pickType = async (
+    user: ReturnType<typeof userEvent.setup>,
+    arrowDowns: number
+  ) => {
+    const combobox = screen.getByRole("combobox", {
+      name: "Фильтр по типу",
+    });
+    await user.click(combobox);
+    for (let index = 0; index < arrowDowns; index += 1) {
+      fireEvent.keyDown(combobox, {
+        key: "ArrowDown",
+        code: "ArrowDown",
+        keyCode: 40,
+        which: 40,
+      });
+    }
+    fireEvent.keyDown(combobox, {
+      key: "Enter",
+      code: "Enter",
+      keyCode: 13,
+      which: 13,
+    });
+  };
+
+  it("type Select -> no-type branch of updateTypeFilter", async () => {
+    const user = userEvent.setup();
+    setup("/?type=1");
+
+    await pickType(user, 3);
+
+    await waitFor(() => {
+      expect(screen.getByText("orphan.png")).toBeTruthy();
+      expect(screen.queryByText("third.png")).toBeNull();
+    });
+  });
+
+  it("type Select -> all branch of updateTypeFilter", async () => {
+    const user = userEvent.setup();
+    setup("/?type=1");
+
+    await pickType(user, 2);
+
+    await waitFor(() => {
+      expect(screen.getByText("first.png")).toBeTruthy();
+      expect(screen.getByText("third.png")).toBeTruthy();
+      expect(screen.getByText("orphan.png")).toBeTruthy();
+    });
+  });
+
+  it("кнопка «Просмотр» открывает детали без всплытия к карточке", async () => {
+    const user = userEvent.setup();
+    const props = setup();
+
+    await user.click(screen.getAllByRole("button", { name: "Просмотр" })[0]);
+
+    expect(props.onViewDetails).toHaveBeenCalledTimes(1);
+    expect(props.onViewDetails).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "o1" })
+    );
+  });
+
+  it("type Select -> numeric branch of updateTypeFilter", async () => {
+    const user = userEvent.setup();
+    setup("/");
+
+    await pickType(user, 3);
+
+    await waitFor(() => {
+      expect(screen.getByText("first.png")).toBeTruthy();
+      expect(screen.queryByText("third.png")).toBeNull();
     });
   });
 });

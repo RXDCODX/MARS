@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useOverlayHubStore } from "@/shared/stores/overlayHubStore";
@@ -9,8 +9,18 @@ import {
   useAdhdLayoutStore,
 } from "./adhdLayoutStore";
 
+const captured = vi.hoisted(() => ({
+  handler: null as ((payload: unknown) => void) | null,
+}));
+
 vi.mock("@/shared/api/realtime/overlayEventBus", () => ({
-  subscribeToOverlayEvent: vi.fn(),
+  subscribeToOverlayEvent: (
+    _event: string,
+    handler: (payload: unknown) => void
+  ) => {
+    captured.handler = handler;
+    return () => undefined;
+  },
 }));
 
 vi.mock("@/shared/stores/overlayHubStore", () => ({
@@ -93,6 +103,17 @@ describe("adhdLayoutStore", () => {
     expect(useAdhdLayoutStore.getState().config.showTimer).toBe(false);
     useAdhdLayoutStore.getState().setConfig({ showTimer: true } as never);
     expect(useAdhdLayoutStore.getState().config.showTimer).toBe(true);
+  });
+
+  it("подписка AdhdConfig: null/пустой payload игнорирует, config применяет", () => {
+    useAdhdLayoutStore.getState().resetToDefaults();
+    act(() => captured.handler?.(null));
+    act(() => captured.handler?.({}));
+    act(() => captured.handler?.({ config: null }));
+    expect(useAdhdLayoutStore.getState().config.showQuiz).toBe(true);
+
+    act(() => captured.handler?.({ config: { showQuiz: false } }));
+    expect(useAdhdLayoutStore.getState().config.showQuiz).toBe(false);
   });
 
   it("хуки useAdhdConfig/useAdhdConfigActions отдают конфиг и действия", () => {
