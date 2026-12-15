@@ -613,7 +613,9 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    Каждый проект получает собственный статус GitHub вида
    `tests / MARS.Gateway.Tests` и публикует TRX/Cobertura-отчёты.
 3. **`mutation-testing`** — после успешной сборки и backend-тестов запускает
-   Stryker по 33 backend-целям с ограниченным пулом параллельных процессов.
+   Stryker по 43 backend-целям с ограниченным пулом параллельных процессов.
+   **`tests / frontend mutation`** запускает StrykerJS по unit-тестам `MARS.ClientUi`
+   для изменённых production `.ts`/`.tsx` файлов с блокирующим порогом mutation score.
 4. **`frontend`** — Node 24 + Yarn 4: установка lock-файла, проверка TypeScript,
    Vitest и production-сборка Vite.
 5. **`e2e`** — поднимает `docker-compose.e2e.yml` (client-ui из артефакта
