@@ -308,7 +308,9 @@ describe("FumoAlerts", () => {
       await act(async () => {
         vi.advanceTimersByTime(5000);
       });
-      expect(screen.queryByTestId("fumo-alert-user-row")).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("fumo-alert-user-row")
+      ).not.toBeInTheDocument();
       expect(screen.getByText("Загрузка рулетки Fumo...")).toBeTruthy();
     } finally {
       vi.useRealTimers();

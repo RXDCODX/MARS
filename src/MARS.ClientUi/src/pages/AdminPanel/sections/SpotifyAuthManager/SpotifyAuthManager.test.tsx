@@ -308,9 +308,7 @@ describe("SpotifyAuthManager", () => {
       })
     );
     const view = renderWithProviders(<SpotifyAuthManager />);
-    expect(
-      await screen.findByText("Проверяю статус Spotify...")
-    ).toBeTruthy();
+    expect(await screen.findByText("Проверяю статус Spotify...")).toBeTruthy();
 
     view.unmount();
     resolveStatus(statusResponse({ isLinked: false }));

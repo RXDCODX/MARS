@@ -286,7 +286,9 @@ describe("FrogAlerts", () => {
       await act(async () => {
         vi.advanceTimersByTime(5000);
       });
-      expect(screen.queryByTestId("frog-alert-user-row")).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("frog-alert-user-row")
+      ).not.toBeInTheDocument();
       expect(screen.getByText("Загрузка рулетки Frog...")).toBeTruthy();
     } finally {
       vi.useRealTimers();

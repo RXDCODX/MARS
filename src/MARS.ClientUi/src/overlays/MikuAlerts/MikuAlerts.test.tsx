@@ -289,7 +289,9 @@ describe("MikuAlerts", () => {
       await act(async () => {
         vi.advanceTimersByTime(5000);
       });
-      expect(screen.queryByTestId("miku-alert-user-row")).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("miku-alert-user-row")
+      ).not.toBeInTheDocument();
       expect(screen.getByText("Загрузка рулетки Miku...")).toBeTruthy();
     } finally {
       vi.useRealTimers();

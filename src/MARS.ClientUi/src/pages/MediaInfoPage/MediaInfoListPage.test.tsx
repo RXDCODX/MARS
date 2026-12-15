@@ -9,6 +9,7 @@ const mediaData = vi.hoisted(() => ({
   items: [] as Array<Record<string, unknown>>,
   listCalls: 0,
   failList: false,
+  failListPayload: false,
 }));
 
 const api = vi.hoisted(() => ({
@@ -21,6 +22,11 @@ vi.mock("@/shared/api/http-clients/MediaInfoApi", () => ({
       mediaData.listCalls += 1;
       if (mediaData.failList) {
         throw new Error("Список недоступен");
+      }
+      if (mediaData.failListPayload) {
+        return {
+          data: { success: false, message: "Список недоступен (payload)" },
+        };
       }
       return {
         data: { success: true, data: mediaData.items },
@@ -527,20 +533,23 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
 });
 
 describe("MediaInfoListPage (выбор фильтров с клавиатуры и закрытие alert)", () => {
+  // Вторая запись: то же отображаемое имя (компаратор сортировки уходит в
+  // ветку равенства) и внешний файл (фильтр «Локальные» её отрезает).
   const secondItem = {
     ...mediaItem,
     id: "media-2",
-    metaInfo: { ...mediaItem.metaInfo, displayName: "Другое медиа" },
     fileInfo: {
       ...mediaItem.fileInfo,
       fileName: "other.png",
       filePath: "/media/other.png",
+      isLocalFile: false,
     },
   };
 
   beforeEach(() => {
     mediaData.items = [mediaItem, secondItem];
     mediaData.failList = false;
+    mediaData.failListPayload = false;
     api.remove.mockReset();
     api.remove.mockResolvedValue({ data: { success: true } });
   });
@@ -576,7 +585,7 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
   it("каждый фильтр-select реально фильтрует список", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("Тестовое медиа");
+    expect((await screen.findAllByText("Тестовое медиа")).length).toBe(2);
     expect(shownCount()).toContain("Показано 2 из 2");
 
     // Все(0) -> Image(1) -> Audio(2): ни одной записи типа Audio.
@@ -591,15 +600,29 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
     fireEvent.click(screen.getByTestId("button-reset-filters"));
     expect(shownCount()).toContain("Показано 2 из 2");
 
-    // Все(0) -> Локальные(1) -> Внешние(2): обе записи локальные.
-    await pickByKeyboard(user, "select-local-filter", 2);
-    expect(shownCount()).toContain("Показано 0 из 2");
+    // Все(0) -> Локальные(1): остаётся только локальная запись.
+    await pickByKeyboard(user, "select-local-filter", 1);
+    expect(shownCount()).toContain("Показано 1 из 2");
     fireEvent.click(screen.getByTestId("button-reset-filters"));
     expect(shownCount()).toContain("Показано 2 из 2");
 
     // Все(0) -> Привязана(1): ни у одной записи нет reward id.
     await pickByKeyboard(user, "select-reward-filter", 1);
     expect(shownCount()).toContain("Показано 0 из 2");
+  });
+
+  it("фильтр «Внешние» оставляет только внешние файлы", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    // Отдельный рендер: повторный выбор того же select-а в одном дереве
+    // rc-select в jsdom ведёт себя нестабильно.
+    await pickByKeyboard(user, "select-local-filter", 2);
+
+    expect(shownCount()).toContain("Показано 1 из 2");
+    expect(screen.queryByTestId("cell-title-media-1")).toBeNull();
+    expect(screen.getByTestId("cell-title-media-2")).toBeTruthy();
   });
 
   it("закрытие alert обнуляет ошибку удаления", async () => {
@@ -612,7 +635,7 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
     );
     try {
       renderPage();
-      await screen.findByText("Тестовое медиа");
+      await screen.findAllByText("Тестовое медиа");
 
       fireEvent.click(screen.getByTestId("button-delete-media-1"));
       expect(await screen.findByText("Ошибка: Запись занята")).toBeTruthy();
@@ -625,9 +648,18 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
       await waitFor(() => {
         expect(screen.queryByText("Ошибка: Запись занята")).toBeNull();
       });
-      expect(screen.getByText("Тестовое медиа")).toBeTruthy();
+      expect(screen.getAllByText("Тестовое медиа").length).toBe(2);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("payload с success=false превращается в ошибку загрузки", async () => {
+    mediaData.failListPayload = true;
+    renderPage();
+
+    expect(
+      await screen.findByText("Ошибка: Список недоступен (payload)")
+    ).toBeTruthy();
   });
 });

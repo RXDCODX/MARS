@@ -235,4 +235,83 @@ describe("CRUDPage", () => {
       expect(list).toHaveBeenCalledWith(expect.objectContaining({ page: 3 }));
     });
   });
+
+  it("кнопки « вперёд/назад листают между страницами", async () => {
+    const list = vi.fn(async () => ({ items: rows, total: 25 }));
+    setup({ list });
+    await screen.findByText("Альфа");
+
+    fireEvent.click(screen.getByRole("button", { name: "»" }));
+    await waitFor(() => expect(screen.getByText("Стр. 3 / 3")).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "«" }));
+    await waitFor(() => {
+      expect(screen.getByText("Стр. 1 / 3")).toBeTruthy();
+      expect(list).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }));
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "›" }));
+    await waitFor(() => {
+      expect(screen.getByText("Стр. 2 / 3")).toBeTruthy();
+      expect(list).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "‹" }));
+    await waitFor(() => {
+      expect(screen.getByText("Стр. 1 / 3")).toBeTruthy();
+      expect(list).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }));
+    });
+  });
+
+  it("смена размера страницы перезапрашивает с новым pageSize и page=1", async () => {
+    const list = vi.fn(async () => ({ items: rows, total: 25 }));
+    setup({ list });
+    await screen.findByText("Альфа");
+
+    const select = document.querySelector("select") as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "20" } });
+
+    await waitFor(() => {
+      expect(list).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, pageSize: 20 })
+      );
+    });
+  });
+
+  it("filtersRenderer: setter сбрасывает страницу и применяет фильтры", async () => {
+    const list = vi.fn(async () => ({ items: rows, total: 25 }));
+    const dataSource = { ...makeDataSource(), list };
+    render(
+      <Providers>
+        <CRUDPage<Row>
+          title="Элементы"
+          dataSource={dataSource as DataSource<Row>}
+          columns={[{ id: "name", header: "Название", accessor: "name" }]}
+          formSchema={{
+            fields: [{ name: "name", label: "Название", type: "text" }],
+          }}
+          filtersRenderer={(_filters, setFilters) => (
+            <button
+              type="button"
+              onClick={() => setFilters({ name: "zz" } as never)}
+            >
+              Применить фильтр
+            </button>
+          )}
+        />
+      </Providers>
+    );
+    await screen.findByText("Альфа");
+
+    fireEvent.click(screen.getByText("Применить фильтр"));
+
+    await waitFor(() => {
+      expect(list).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 1,
+          filters: expect.objectContaining({ name: "zz" }),
+        })
+      );
+    });
+  });
 });

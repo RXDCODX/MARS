@@ -573,4 +573,143 @@ describe("PyroAlerts Image", () => {
     fireEvent.error(img as HTMLElement);
     expect(mocks.reportFailed).toHaveBeenCalledWith(media, "image-error");
   });
+
+  it("непропорциональная картинка: onError/onLoad ветки без репорта", () => {
+    const media = makeMedia({ duration: 5 });
+    (media.mediaInfo.positionInfo as { isProportion: boolean }).isProportion =
+      false;
+    render(<Image mediaInfo={media} callBack={vi.fn()} />);
+    const img = screen.getByTestId("pyro-alert-image").querySelector("img");
+    fireEvent.error(img as HTMLElement);
+    fireEvent.load(img as HTMLElement);
+    expect(img).toBeTruthy();
+    expect(mocks.reportFailed).not.toHaveBeenCalledWith(media, "image-error");
+  });
+});
+
+describe("PyroAlerts freeze/unfreeze rejection catches", () => {
+  const flush = async () => {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  };
+
+  it("Audio: отклонённые freeze/unfreeze проглатываются", async () => {
+    mocks.obsFreeze.mockRejectedValue(new Error("freeze down"));
+    mocks.obsUnfreeze.mockRejectedValue(new Error("unfreeze down"));
+    const callback = vi.fn();
+    const media = makeMedia({ isFreezeRequired: true });
+    render(<Audio mediaInfo={media} callback={callback} isHighPrior={true} />);
+    const audio = await waitFor(() => {
+      const element = screen
+        .getByTestId("pyro-alert-audio")
+        .querySelector("audio");
+      if (!element) throw new Error("audio not rendered yet");
+      return element;
+    });
+    fireEvent.canPlayThrough(audio as HTMLElement);
+    await flush();
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    fireEvent.ended(audio as HTMLElement);
+    await flush();
+    vi.advanceTimersByTime(1000);
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("Audio: отказ загрузки blob логируется", async () => {
+    globalThis.fetch = vi
+      .fn()
+      .mockRejectedValue(new Error("net down")) as never;
+    render(<Audio mediaInfo={makeMedia()} callback={vi.fn()} />);
+    await waitFor(() =>
+      expect(console.warn).toHaveBeenCalledWith(
+        "Failed to fetch audio blob:",
+        expect.objectContaining({ message: "net down" })
+      )
+    );
+  });
+
+  it("Voice: отклонённые freeze/unfreeze проглатываются", async () => {
+    mocks.obsFreeze.mockRejectedValue(new Error("freeze down"));
+    mocks.obsUnfreeze.mockRejectedValue(new Error("unfreeze down"));
+    const callback = vi.fn();
+    const media = makeMedia({ isFreezeRequired: true });
+    const { container } = render(
+      <Voice mediaInfo={media} callback={callback} isHighPrior={true} />
+    );
+    const bell = container.querySelector("audio") as HTMLAudioElement;
+    fireEvent.canPlayThrough(bell);
+    await flush();
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.ended(bell);
+    });
+    const voice = container.querySelector("audio") as HTMLAudioElement;
+    await act(async () => {
+      fireEvent.ended(voice);
+    });
+    await flush();
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it("Video: отклонённые freeze/unfreeze и play на loadedMetadata", async () => {
+    mocks.obsFreeze.mockRejectedValue(new Error("freeze down"));
+    mocks.obsUnfreeze.mockRejectedValue(new Error("unfreeze down"));
+    playMock.mockRejectedValueOnce(new Error("autoplay blocked"));
+    const callback = vi.fn();
+    const media = makeMedia({ duration: 10, isFreezeRequired: true });
+    const { container } = render(
+      <Video MediaInfo={media} callback={callback} isHighPrior={true} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+
+    fireEvent.loadedMetadata(video);
+    await flush();
+    expect(video.muted).toBe(true);
+
+    fireEvent.canPlay(video);
+    await flush();
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    Object.defineProperties(video, {
+      duration: { value: 10, configurable: true },
+      currentTime: { value: 9.96, configurable: true },
+    });
+    fireEvent.timeUpdate(video);
+    await flush();
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    expect(callback).toHaveBeenCalled();
+  });
+
+  it("Image: отклонённые freeze/unfreeze проглатываются", async () => {
+    vi.useFakeTimers();
+    mocks.obsFreeze.mockRejectedValue(new Error("freeze down"));
+    mocks.obsUnfreeze.mockRejectedValue(new Error("unfreeze down"));
+    const callback = vi.fn();
+    const media = makeMedia({ duration: 2, isFreezeRequired: true });
+    render(<Image mediaInfo={media} callBack={callback} />);
+    const img = screen.getByTestId("pyro-alert-image").querySelector("img");
+    fireEvent.load(img as HTMLElement);
+    await flush();
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1300);
+    });
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    await flush();
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });

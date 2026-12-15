@@ -216,6 +216,32 @@ describe("TrackColumn", () => {
     expect(mocks.playNowCreate).toHaveBeenCalled();
   });
 
+  it("hover в with-history и reversed режимах не падает", () => {
+    seed(StreamerConsoleViewMode.WithHistory);
+    const { unmount } = render(<TrackColumn />);
+    for (const id of ["track-item-track-current", "track-item-track-2"]) {
+      const item = screen.getByTestId(id);
+      fireEvent.mouseEnter(item);
+      fireEvent.mouseLeave(item);
+    }
+    unmount();
+
+    seed(StreamerConsoleViewMode.Reversed);
+    render(<TrackColumn />);
+    for (const id of [
+      "track-item-track-current",
+      "track-item-track-h1",
+      "track-item-track-h2",
+    ]) {
+      const item = screen.queryByTestId(id);
+      if (item) {
+        fireEvent.mouseEnter(item);
+        fireEvent.mouseLeave(item);
+      }
+    }
+    expect(screen.getByTestId("track-item-track-current")).toBeTruthy();
+  });
+
   it("в with-history-режиме удаление из очереди работает", async () => {
     seed(StreamerConsoleViewMode.WithHistory);
     render(<TrackColumn />);
@@ -243,6 +269,22 @@ describe("UserColumn", () => {
     expect(screen.getByTestId("user-item-user-track-current")).toBeTruthy();
     fireEvent.mouseEnter(screen.getByTestId("user-item-user-track-2"));
     fireEvent.mouseLeave(screen.getByTestId("user-item-user-track-2"));
+  });
+
+  it("hover текущего и очереди в with-history и reversed не падает", () => {
+    seed(StreamerConsoleViewMode.WithHistory);
+    const first = render(<UserColumn />);
+    fireEvent.mouseEnter(screen.getByTestId("user-item-user-track-current"));
+    fireEvent.mouseLeave(screen.getByTestId("user-item-user-track-current"));
+    fireEvent.mouseEnter(screen.getByTestId("user-item-user-track-2"));
+    fireEvent.mouseLeave(screen.getByTestId("user-item-user-track-2"));
+    first.unmount();
+
+    seed(StreamerConsoleViewMode.Reversed);
+    render(<UserColumn />);
+    fireEvent.mouseEnter(screen.getByTestId("user-item-user-track-current"));
+    fireEvent.mouseLeave(screen.getByTestId("user-item-user-track-current"));
+    expect(screen.getByTestId("user-item-user-track-current")).toBeTruthy();
   });
 
   it("renders placeholders and current user in reversed mode", () => {

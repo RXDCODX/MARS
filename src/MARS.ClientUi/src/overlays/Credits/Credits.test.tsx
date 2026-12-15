@@ -535,6 +535,45 @@ describe("Credits behavior", () => {
     );
   });
 
+  it("abandons the first run when a new Credits event lands while images load", async () => {
+    Object.defineProperty(HTMLImageElement.prototype, "complete", {
+      configurable: true,
+      get: () => false,
+    });
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    const adapter = await startCredits();
+    await flushMicrotasks();
+    const startCallsBefore = mocks.controls.start.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // Animation run is parked in waitImagesLoaded; a new event bumps runId.
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    for (const image of [...document.querySelectorAll("img")]) {
+      fireEvent.load(image);
+    }
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // Stale run returned instead of calling controls.start; the new run's
+    // 2s animation timeout has not been advanced yet.
+    expect(mocks.controls.start.mock.calls.length).toBe(startCallsBefore);
+  });
+
   it("skips a second credits load while one is already in flight", async () => {
     const pendingViewers = deferred<ReturnType<typeof ok>>();
     mocks.viewers.mockReturnValue(pendingViewers.promise);

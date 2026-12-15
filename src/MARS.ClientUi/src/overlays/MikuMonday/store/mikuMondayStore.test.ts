@@ -199,9 +199,7 @@ describe("стор понедельника Miku", () => {
     await useMikuMondayStore.getState().start();
 
     expect(useMikuMondayStore.getState().status).toBe("error");
-    expect(useMikuMondayStore.getState().error).toBe(
-      "Не удалось подключиться"
-    );
+    expect(useMikuMondayStore.getState().error).toBe("Не удалось подключиться");
     expect(useMikuMondayStore.getState().isConnected).toBe(false);
   });
 

@@ -213,4 +213,31 @@ describe("WelcomePage", () => {
       });
     }
   });
+
+  it("показывает описания relay в состояниях routing-active и lavalink-down", async () => {
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    vi.mocked(loadServerStats)
+      .mockResolvedValueOnce({
+        ...stats,
+        discordRelayState: "routing-active",
+      })
+      .mockResolvedValueOnce({
+        ...stats,
+        discordRelayState: "lavalink-down",
+      });
+
+    const first = renderWithProviders(createElement(WelcomePage));
+    await waitFor(() => {
+      expect(screen.getByTestId("stat-discord-tts-relay")).toBeTruthy();
+    });
+    expect(screen.getByText("маршрутизирует в голосовой канал")).toBeTruthy();
+    first.unmount();
+
+    renderWithProviders(createElement(WelcomePage));
+    await waitFor(() => {
+      expect(screen.getByTestId("stat-discord-tts-relay")).toBeTruthy();
+    });
+    expect(screen.getByText("Lavalink недоступен")).toBeTruthy();
+  });
 });
