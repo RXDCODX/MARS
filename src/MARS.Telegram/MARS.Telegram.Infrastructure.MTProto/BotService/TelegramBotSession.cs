@@ -165,6 +165,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         await _owner.StopAsync();
 
         await SaveUpdatesStateAsync(cancellationToken, force: true);
+        await FlushPeerCollectorAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -214,11 +215,81 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
 
         _logger.LogInformation("Бот авторизован, обновления принимаются");
 
+        await CollectDialogsAsync(client, cancellationToken);
+
         return new WTelegramBotClient(client);
+    }
+
+    /// <summary>
+    /// Перечисляет диалоги бота при входе и сразу выгружает чаты в реестр:
+    /// без этого каталог чатов правил замены остаётся пустым до первого
+    /// входящего сообщения.
+    /// </summary>
+    private async Task CollectDialogsAsync(
+        WTelegramClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        var collector = _peerCollector;
+        if (collector is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var dialogs = await client.Messages_GetAllDialogs();
+            await ImportDialogsAsync(collector, dialogs, cancellationToken);
+        }
+        catch (Exception e)
+        {
+            // Список диалогов нужен панели, но не должен ронять вход бота.
+            _logger.LogWarning(e, "Не удалось получить список диалогов Telegram для реестра чатов");
+        }
+    }
+
+    internal static async Task ImportDialogsAsync(
+        TelegramPeerCollector collector,
+        TL.Messages_Dialogs dialogs,
+        CancellationToken cancellationToken
+    )
+    {
+        if (dialogs.users is not null)
+        {
+            collector.Collect(dialogs.users.Values);
+        }
+
+        if (dialogs.chats is not null)
+        {
+            collector.Collect(dialogs.chats.Values);
+        }
+
+        await collector.FlushAsync(cancellationToken);
+    }
+
+    private async Task FlushPeerCollectorAsync(CancellationToken cancellationToken)
+    {
+        if (_peerCollector is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _peerCollector.FlushAsync(cancellationToken);
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Не удалось выгрузить реестр пиров Telegram");
+        }
     }
 
     private void Configure(WTelegramClient client)
     {
+        // Переподключение заменяет коллектор: невыгруженные пиры старого
+        // соединения иначе потерялись бы.
+        FlushPeerCollectorAsync(CancellationToken.None).GetAwaiter().GetResult();
+
         _peerCollector = new TelegramPeerCollector(_peerRegistry, _logger);
 
         _updateManager = client.WithUpdateManager(
@@ -761,17 +832,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
 
         await SaveUpdatesStateAsync(CancellationToken.None, force: false);
 
-        if (_peerCollector is not null)
-        {
-            try
-            {
-                await _peerCollector.FlushAsync(CancellationToken.None);
-            }
-            catch (Exception e)
-            {
-                _logger.LogWarning(e, "Не удалось выгрузить реестр пиров Telegram");
-            }
-        }
+        await FlushPeerCollectorAsync(CancellationToken.None);
     }
 
     private async Task SaveUpdatesStateAsync(CancellationToken cancellationToken, bool force)
@@ -837,17 +898,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
             // best effort on shutdown
         }
 
-        if (_peerCollector is not null)
-        {
-            try
-            {
-                _peerCollector.FlushAsync(CancellationToken.None).GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // best effort on shutdown
-            }
-        }
+        FlushPeerCollectorAsync(CancellationToken.None).GetAwaiter().GetResult();
     }
 
     /// <summary>
