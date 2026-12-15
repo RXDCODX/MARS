@@ -1,6 +1,9 @@
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+
+import { Providers } from "@/tests/renderWithProviders";
 
 vi.mock("react-router-dom", () => ({
   Link: ({ children, to, ...properties }: any) =>
@@ -109,5 +112,38 @@ describe("RoutesPage", () => {
     expect(markup).toContain('data-testid="route-card-storage-ui-index.html"');
     expect(markup).toContain('href="/swagger" target="_blank"');
     expect(markup).toContain("↗");
+  });
+
+  it("фильтр по типу оставляет только маршруты типа", async () => {
+    const { default: RoutesPage } = await import("./RoutesPage");
+    render(
+      <Providers>
+        <RoutesPage />
+      </Providers>
+    );
+    expect(screen.getByText("Главная")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("filter-tab-obs"));
+    expect(screen.queryByText("Главная")).toBeNull();
+    expect(screen.getByText("Pyro Alerts")).toBeTruthy();
+  });
+
+  it("поиск фильтрует по названию и показывает пустое состояние", async () => {
+    const { default: RoutesPage } = await import("./RoutesPage");
+    render(
+      <Providers>
+        <RoutesPage />
+      </Providers>
+    );
+    const search = screen.getByTestId("search-input");
+    const input =
+      search.tagName === "INPUT" ? search : search.querySelector("input");
+
+    fireEvent.change(input!, { target: { value: "коман" } });
+    expect(screen.getByText("Команды")).toBeTruthy();
+    expect(screen.queryByText("Главная")).toBeNull();
+
+    fireEvent.change(input!, { target: { value: "неттакого123" } });
+    expect(screen.getByText("Маршруты не найдены")).toBeTruthy();
   });
 });
