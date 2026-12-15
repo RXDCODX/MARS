@@ -12,7 +12,11 @@ vi.mock("react-textfit", () => ({
 }));
 
 vi.mock("@/shared/utils/Announce/Announce", () => ({
-  default: () => null,
+  default: ({ callback }: { callback: () => void }) => (
+    <button type="button" data-testid="announce-done" onClick={callback}>
+      announce done
+    </button>
+  ),
 }));
 
 vi.mock("../WaifuAlerts/WaifuRoulette", () => ({
@@ -131,5 +135,161 @@ describe("FrogAlerts", () => {
       fireEvent.error(thumbnail);
     });
     expect(useOverlayHubStore.getState().currentFrogMessage).toBeUndefined();
+  });
+
+  it("announce callback hides the announce", async () => {
+    render(<FrogAlerts />);
+    await act(async () => {
+      screen.getByTestId("announce-done").click();
+    });
+    expect(screen.queryByTestId("announce-done")).not.toBeInTheDocument();
+  });
+
+  it("thumbnail load: sends message, then dequeues and shuffles after exit animation", async () => {
+    vi.useFakeTimers();
+    try {
+      const localShuffle = vi.fn();
+      useFrogPrizesStore.setState({ shuffle: localShuffle } as never);
+      useOverlayHubStore.setState({ currentFrogMessage: message as never });
+      const { container } = render(<FrogAlerts />);
+      await act(async () => {
+        screen.getByRole("button", { name: "complete roulette" }).click();
+      });
+      const thumbnail = container.querySelector(
+        '[id="7"] img'
+      ) as HTMLImageElement;
+      await act(async () => {
+        fireEvent.load(thumbnail);
+      });
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.stringContaining("@FrogFan")
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(7000);
+      });
+      const root = container.querySelector('[id="7"]')!;
+      await act(async () => {
+        fireEvent.animationEnd(root);
+      });
+      expect(useOverlayHubStore.getState().currentFrogMessage).toBeUndefined();
+      expect(localShuffle).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("dequeues after the 10s image-load timeout when thumbnail never loads", async () => {
+    vi.useFakeTimers();
+    try {
+      useOverlayHubStore.setState({ currentFrogMessage: message as never });
+      render(<FrogAlerts />);
+      await act(async () => {
+        screen.getByRole("button", { name: "complete roulette" }).click();
+      });
+      expect(screen.getByTestId("frog-alert-user-row")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(useOverlayHubStore.getState().currentFrogMessage).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips roulette after 5s when no prize matches the frog", async () => {
+    vi.useFakeTimers();
+    try {
+      useFrogPrizesStore.setState({
+        prizes: [{ id: "999", image: "x.jpg", text: "Other" }],
+        status: "ready",
+      } as never);
+      useOverlayHubStore.setState({ currentFrogMessage: message as never });
+      render(<FrogAlerts />);
+      expect(screen.queryByTestId("frog-roulette")).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("frog-alert-user-row")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips roulette after 5s when the catalog failed to load", async () => {
+    vi.useFakeTimers();
+    try {
+      useFrogPrizesStore.setState({
+        prizes: [],
+        status: "error",
+        error: "network",
+      } as never);
+      useOverlayHubStore.setState({ currentFrogMessage: message as never });
+      render(<FrogAlerts />);
+      expect(screen.getByText("Ошибка загрузки рулетки Frog...")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("frog-alert-user-row")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("plays queued frogs sequentially on thumbnail errors", async () => {
+    const second = {
+      ...message,
+      frog: { ...message.frog, pid: 8 },
+    };
+    useFrogPrizesStore.setState({
+      prizes: [
+        { id: "7", image: "https://example.test/frog.jpg", text: "Квакша" },
+        { id: "8", image: "https://example.test/frog2.jpg", text: "Лягушка" },
+      ],
+    } as never);
+    useOverlayHubStore.setState({
+      currentFrogMessage: message as never,
+      frogMessages: [second as never],
+      isFrogShowing: true,
+    });
+    const { container } = render(<FrogAlerts />);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "complete roulette" }).click();
+    });
+    await act(async () => {
+      fireEvent.error(container.querySelector('[id="7"] img') as HTMLElement);
+    });
+    expect(useOverlayHubStore.getState().currentFrogMessage?.frog.pid).toBe(8);
+    expect(screen.getByTestId("frog-roulette")).toBeTruthy();
+
+    await act(async () => {
+      screen.getByRole("button", { name: "complete roulette" }).click();
+    });
+    await act(async () => {
+      fireEvent.error(container.querySelector('[id="8"] img') as HTMLElement);
+    });
+    expect(useOverlayHubStore.getState().currentFrogMessage).toBeUndefined();
+    expect(useOverlayHubStore.getState().frogMessages).toHaveLength(0);
+  });
+
+  it("waits for the catalog while status is loading instead of skipping roulette", async () => {
+    vi.useFakeTimers();
+    try {
+      useFrogPrizesStore.setState({
+        prizes: [],
+        status: "loading",
+        error: null,
+      } as never);
+      useOverlayHubStore.setState({ currentFrogMessage: message as never });
+      render(<FrogAlerts />);
+      expect(screen.getByText("Загрузка рулетки Frog...")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.queryByTestId("frog-alert-user-row")).not.toBeInTheDocument();
+      expect(screen.getByText("Загрузка рулетки Frog...")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

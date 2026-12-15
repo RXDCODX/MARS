@@ -106,6 +106,87 @@ describe("LayoutCard", () => {
     fireEvent.click(screen.getByText("Показывать заголовок"));
     expect(useScoreboardStore.getState().layout.showHeader).toBe(false);
   });
+
+  // rc-slider (@rc-component/slider) смотрит НЕ на `key`, а на
+  // `e.which || e.keyCode` (KeyCode.LEFT=37, RIGHT=39, HOME=36, END=35,
+  // PAGE_UP=33), поэтому fireEvent без keyCode/which значение не двигал.
+  // Мышиному пути нужен ненулевой rect трека: jsdom отдаёт width=0.
+  it("двигает каждый слайдер клавиатурой (keyCode) и мышью, переключает теги", () => {
+    const rectSpy = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(
+        () =>
+          ({
+            x: 0,
+            y: 0,
+            left: 0,
+            top: 0,
+            right: 100,
+            bottom: 10,
+            width: 100,
+            height: 10,
+            toJSON: () => {},
+          }) as DOMRect
+      );
+    try {
+      render(<LayoutCard />);
+      const sliders = screen.getAllByRole("slider") as HTMLElement[];
+      // [field, min, max] в порядке рендера LayoutCard.
+      const spec: [keyof typeof defaultLayout, number, number][] = [
+        ["headerTop", 0, 200],
+        ["headerLeft", 0, 100],
+        ["playersTop", 0, 200],
+        ["playersLeft", 0, 200],
+        ["playersRight", 0, 200],
+        ["headerWidth", 200, 800],
+        ["headerHeight", 10, 120],
+        ["playerBarWidth", 200, 600],
+        ["playerBarHeight", 10, 150],
+        ["scoreSize", 30, 80],
+        ["padding", 5, 30],
+        ["spacing", 5, 50],
+      ];
+      expect(sliders).toHaveLength(spec.length);
+      const getLayout = () => useScoreboardStore.getState().layout;
+
+      sliders.forEach((slider, i) => {
+        const [field, min, max] = spec[i]!;
+        const before = getLayout()[field] as number;
+        slider.focus();
+        fireEvent.keyDown(slider, {
+          key: "ArrowRight",
+          keyCode: 39,
+          which: 39,
+        });
+        expect(getLayout()[field], field).toBe(before + 1);
+        fireEvent.keyDown(slider, { key: "ArrowLeft", keyCode: 37, which: 37 });
+        expect(getLayout()[field], field).toBe(before);
+        fireEvent.keyDown(slider, { key: "PageUp", keyCode: 33, which: 33 });
+        expect(getLayout()[field] as number, field).toBeGreaterThan(before);
+        fireEvent.keyDown(slider, { key: "End", keyCode: 35, which: 35 });
+        expect(getLayout()[field], field).toBe(max);
+        fireEvent.keyDown(slider, { key: "Home", keyCode: 36, which: 36 });
+        expect(getLayout()[field], field).toBe(min);
+        // Вернуть значение для следующего слайдера/чекбокса не нужно:
+        // handleChange пишет только своё поле.
+      });
+
+      // Mouse: клик по треку в точке 50% при rect width=100,left=0 ставит
+      // первый слайдер (0..200) в середину диапазона.
+      const first = sliders[0]!;
+      const root = first.closest(".ant-slider") as HTMLElement;
+      const rail = root.querySelector(".ant-slider-rail") as HTMLElement;
+      fireEvent.mouseDown(rail, { clientX: 50, clientY: 0 });
+      fireEvent.mouseMove(document, { clientX: 50, clientY: 0 });
+      fireEvent.mouseUp(document, { clientX: 50, clientY: 0 });
+      expect(getLayout().headerTop).toBe(100);
+
+      fireEvent.click(screen.getByText("Показывать теги"));
+      expect(getLayout().showTags).toBe(false);
+    } finally {
+      rectSpy.mockRestore();
+    }
+  });
 });
 
 describe("FlagSelector", () => {

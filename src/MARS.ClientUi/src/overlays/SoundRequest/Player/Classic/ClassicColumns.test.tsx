@@ -267,3 +267,483 @@ describe("UserColumn", () => {
     expect(screen.queryByTestId("user-item-user-track-current")).toBeNull();
   });
 });
+
+const mockRect = (element: Element, top: number) => {
+  element.getBoundingClientRect = () =>
+    ({
+      left: 0,
+      right: 200,
+      width: 200,
+      height: 40,
+      top,
+      bottom: top + 40,
+      x: 0,
+      y: top,
+      toJSON: () => {},
+    }) as DOMRect;
+};
+
+describe("TrackColumn: дополнения", () => {
+  it("без текущего трека показывает очередь, без очереди и истории — пустую оболочку", () => {
+    seed(StreamerConsoleViewMode.Default);
+    usePlayerStore.setState({
+      playerState: {
+        ...(usePlayerStore.getState().playerState as object),
+        currentQueueItem: undefined,
+      } as never,
+    });
+    const first = render(<TrackColumn />);
+    expect(screen.queryByText("Current Song")).toBeNull();
+    expect(screen.getByText("Second Song")).toBeTruthy();
+    first.unmount();
+
+    for (const mode of [
+      StreamerConsoleViewMode.Default,
+      StreamerConsoleViewMode.WithHistory,
+      StreamerConsoleViewMode.Reversed,
+    ]) {
+      seed(mode);
+      usePlayerStore.setState({
+        playerState: null,
+        queue: [],
+        history: [],
+      });
+      const { container, unmount } = render(<TrackColumn />);
+      expect(container.firstElementChild).toBeTruthy();
+      expect(screen.queryByTestId("track-item-track-current")).toBeNull();
+      expect(screen.queryAllByTitle("Удалить из очереди")).toHaveLength(0);
+      unmount();
+    }
+  });
+
+  it("элементы очереди и истории без трека пропускаются", () => {
+    seed(StreamerConsoleViewMode.Default);
+    usePlayerStore.setState({
+      queue: [{ ...queueItems[0]!, track: undefined }, queueItems[1]!] as never,
+    });
+    const first = render(<TrackColumn />);
+    expect(screen.queryByText("Second Song")).toBeNull();
+    expect(screen.getByText("Third Song")).toBeTruthy();
+    first.unmount();
+
+    seed(StreamerConsoleViewMode.Reversed);
+    usePlayerStore.setState({
+      history: [
+        { ...historyItems[0]!, track: undefined },
+        historyItems[1]!,
+      ] as never,
+    });
+    render(<TrackColumn />);
+    expect(screen.queryByText("History One")).toBeNull();
+    expect(screen.getByText("History Two")).toBeTruthy();
+  });
+
+  it("граничные стрелки и посторонние клавиши не вызывают reorder", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    render(<TrackColumn />);
+    const first = screen.getByTestId("track-item-track-2");
+    const last = screen.getByTestId("track-item-track-3");
+    const current = screen.getByTestId("track-item-track-current");
+
+    await act(async () => {
+      fireEvent.keyDown(first, { key: "ArrowUp" });
+      fireEvent.keyDown(last, { key: "ArrowDown" });
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyDown(current, { key: "ArrowDown" });
+    });
+    expect(mocks.queueReorderCreate).not.toHaveBeenCalled();
+    expect(usePlayerStore.getState().queue.map(q => q.id)).toEqual([
+      "qi-2",
+      "qi-3",
+    ]);
+  });
+
+  it("в reversed-режиме стрелки элемента истории no-op (нет move-обработчиков)", async () => {
+    seed(StreamerConsoleViewMode.Reversed);
+    render(<TrackColumn />);
+    const item = screen.getByTestId("track-item-track-h1");
+    await act(async () => {
+      fireEvent.keyDown(item, { key: "ArrowUp" });
+      fireEvent.keyDown(item, { key: "ArrowDown" });
+    });
+    expect(mocks.queueReorderCreate).not.toHaveBeenCalled();
+  });
+
+  it("двойной клик по треку не вызывает действий очереди (обработчика нет)", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    render(<TrackColumn />);
+    const item = screen.getByTestId("track-item-track-2");
+    await act(async () => {
+      fireEvent.doubleClick(item);
+    });
+    expect(mocks.queueDelete).not.toHaveBeenCalled();
+    expect(mocks.playNowCreate).not.toHaveBeenCalled();
+    expect(mocks.queueReorderCreate).not.toHaveBeenCalled();
+  });
+
+  it("hover пары TrackColumn+UserColumn подсвечивает оба элемента, leave снимает", () => {
+    seed(StreamerConsoleViewMode.Default);
+    render(
+      <>
+        <TrackColumn />
+        <UserColumn />
+      </>
+    );
+    const paired = screen.getByTestId("user-item-user-track-2");
+    const before = paired.className;
+    fireEvent.mouseEnter(screen.getByTestId("track-item-track-2"));
+    expect(paired.className).not.toBe(before);
+    fireEvent.mouseLeave(screen.getByTestId("track-item-track-2"));
+    // classList нормализует хвостовой пробел шаблона после снятия класса.
+    expect(paired.className.trim()).toBe(before.trim());
+  });
+
+  it("scrollListRef прикрепляется к скролл-контейнеру и onScroll стреляет", () => {
+    seed(StreamerConsoleViewMode.Default);
+    const onScroll = vi.fn();
+    const reference = { current: null as HTMLDivElement | null };
+    render(<TrackColumn scrollListRef={reference} onScroll={onScroll} />);
+    expect(reference.current).toBeTruthy();
+    fireEvent.scroll(reference.current!);
+    expect(onScroll).toHaveBeenCalled();
+  });
+
+  it("трек очереди с обложкой рендерит img; пауза скрывает playing-индикатор", () => {
+    seed(StreamerConsoleViewMode.Default);
+    usePlayerStore.setState({
+      queue: [
+        {
+          ...queueItems[0]!,
+          track: {
+            ...queueItems[0]!.track,
+            artworkUrl: "https://example.test/art.png",
+          },
+        },
+        queueItems[1]!,
+      ] as never,
+      playerState: {
+        ...(usePlayerStore.getState().playerState as object),
+        state: PlayerStateStateEnum.Paused,
+      } as never,
+    });
+    const { container } = render(<TrackColumn />);
+    const images = [...container.querySelectorAll('img[alt="art"]')];
+    expect(
+      images.some(img => img.getAttribute("src")?.includes("art.png"))
+    ).toBe(true);
+    expect(screen.getByTestId("track-item-track-current")).toBeTruthy();
+  });
+
+  it("ошибка удаления (success=false) откатывает очередь и тостит причину", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    mocks.queueDelete.mockResolvedValue({
+      data: { success: false, message: "нельзя удалить", data: [] },
+    });
+    render(<TrackColumn />);
+    await act(async () => {
+      fireEvent.click(screen.getAllByTitle("Удалить из очереди")[0]!);
+    });
+    expect(usePlayerStore.getState().queue.map(q => q.id)).toEqual([
+      "qi-2",
+      "qi-3",
+    ]);
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, message: "нельзя удалить" })
+    );
+  });
+
+  it("исключение удаления откатывает очередь и тостит общую ошибку", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    mocks.queueDelete.mockRejectedValue(new Error("delete down"));
+    render(<TrackColumn />);
+    await act(async () => {
+      fireEvent.click(screen.getAllByTitle("Удалить из очереди")[0]!);
+    });
+    expect(usePlayerStore.getState().queue.map(q => q.id)).toEqual([
+      "qi-2",
+      "qi-3",
+    ]);
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false })
+    );
+  });
+
+  it("playNow с success=false тостит сообщение сервера; исключение — общую ошибку", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    mocks.playNowCreate.mockResolvedValue({
+      data: { success: false, message: "трек уже играет", data: [] },
+    });
+    const first = render(<TrackColumn />);
+    await act(async () => {
+      fireEvent.click(screen.getAllByTitle("Воспроизвести сейчас")[0]!);
+    });
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, message: "трек уже играет" })
+    );
+    first.unmount();
+
+    seed(StreamerConsoleViewMode.Default);
+    mocks.showToast.mockClear();
+    mocks.playNowCreate.mockRejectedValue(new Error("play down"));
+    render(<TrackColumn />);
+    await act(async () => {
+      fireEvent.click(screen.getAllByTitle("Воспроизвести сейчас")[0]!);
+    });
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false })
+    );
+  });
+
+  it("ошибка reorder откатывает оптимистичную перестановку", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    mocks.queueReorderCreate.mockResolvedValue({
+      data: { success: false, message: "не переместилось", data: [] },
+    });
+    render(<TrackColumn />);
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId("track-item-track-2"), {
+        key: "ArrowDown",
+      });
+    });
+    expect(mocks.queueReorderCreate).toHaveBeenCalled();
+    expect(usePlayerStore.getState().queue.map(q => q.id)).toEqual([
+      "qi-2",
+      "qi-3",
+    ]);
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, message: "не переместилось" })
+    );
+  });
+
+  it("pointer-drag за ручку перетаскивает трек вниз и зовёт reorder", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    // dnd-kit мерит rect'ы при монтировании, поэтому прототип мокаем до рендера:
+    // current — 0..40, qi-2 — 40..80, qi-3 — 80..120.
+    const originalRect = Element.prototype.getBoundingClientRect;
+    const topFor = (element: Element): number => {
+      const ownId = (element as HTMLElement).dataset.testid ?? "";
+      const itemId =
+        ownId ||
+        ((element.closest?.("[data-testid]") as HTMLElement | null)?.dataset
+          .testid ??
+          "");
+      if (itemId.includes("track-3")) return 80;
+      if (itemId.includes("track-2")) return 40;
+      // DragOverlay-обёртка dnd-kit становится active-нодой: её rect должен
+      // совпадать с исходной позицией перетаскиваемого трека, иначе активный
+      // rect стартует с top=0 и коллизия выбирает не ту строку.
+      const overlay =
+        element.closest?.('[class*="dragOverlay"]') ??
+        (element.querySelector?.('[class*="dragOverlay"]') ? element : null);
+      if (overlay?.textContent?.includes("Third Song")) return 80;
+      if (overlay?.textContent?.includes("Second Song")) return 40;
+      return 0;
+    };
+    Element.prototype.getBoundingClientRect = function (
+      this: Element
+    ): DOMRect {
+      // eslint-disable-next-line unicorn/no-this-outside-of-class -- прототипный метод: this — измеряемый элемент
+      const top = topFor(this);
+      return {
+        left: 0,
+        right: 200,
+        width: 200,
+        height: 40,
+        top,
+        bottom: top + 40,
+        x: 0,
+        y: top,
+        toJSON: () => {},
+      } as DOMRect;
+    };
+    try {
+      render(<TrackColumn />);
+      const item2 = screen.getByTestId("track-item-track-2");
+      const handle = item2.querySelector('[title="Перетащить"]')!;
+
+      // Отдельные fireEvent: каждый сам обёрнут в act и флашит эффекты
+      // dnd-kit между down/move/up (в общем act коллизии не успевают посчитаться).
+      fireEvent.pointerDown(handle, {
+        clientX: 10,
+        clientY: 50,
+        pointerId: 1,
+        buttons: 1,
+        isPrimary: true,
+        button: 0,
+      });
+      fireEvent.pointerMove(document, {
+        clientX: 10,
+        clientY: 110,
+        pointerId: 1,
+        buttons: 1,
+        isPrimary: true,
+      });
+      fireEvent.pointerMove(handle, {
+        clientX: 10,
+        clientY: 110,
+        pointerId: 1,
+        buttons: 1,
+        isPrimary: true,
+      });
+      // Во время перетаскивания DragOverlay дублирует название трека.
+      expect(screen.getAllByText("Second Song")).toHaveLength(2);
+      fireEvent.pointerUp(document, {
+        clientX: 10,
+        clientY: 110,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      fireEvent.pointerUp(handle, {
+        clientX: 10,
+        clientY: 110,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      await act(async () => {});
+
+      expect(mocks.queueReorderCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ queueItemId: "qi-2" })
+      );
+      expect(usePlayerStore.getState().queue.map(q => q.id)).toEqual([
+        "qi-3",
+        "qi-2",
+      ]);
+    } finally {
+      Element.prototype.getBoundingClientRect = originalRect;
+    }
+  });
+
+  it("pointer-down/up без движения не вызывает reorder", async () => {
+    seed(StreamerConsoleViewMode.Default);
+    render(<TrackColumn />);
+    mockRect(screen.getByTestId("track-item-track-2"), 40);
+    mockRect(screen.getByTestId("track-item-track-3"), 80);
+    const handle = screen
+      .getByTestId("track-item-track-2")
+      .querySelector('[title="Перетащить"]')!;
+    fireEvent.pointerDown(handle, {
+      clientX: 10,
+      clientY: 50,
+      pointerId: 1,
+      buttons: 1,
+      isPrimary: true,
+      button: 0,
+    });
+    fireEvent.pointerUp(document, {
+      clientX: 10,
+      clientY: 50,
+      pointerId: 1,
+      isPrimary: true,
+    });
+    fireEvent.pointerUp(handle, {
+      clientX: 10,
+      clientY: 50,
+      pointerId: 1,
+      isPrimary: true,
+    });
+    expect(mocks.queueReorderCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("UserColumn: дополнения", () => {
+  it("без playerState во всех режимах — только оболочка", () => {
+    for (const mode of [
+      StreamerConsoleViewMode.Default,
+      StreamerConsoleViewMode.WithHistory,
+      StreamerConsoleViewMode.Reversed,
+    ]) {
+      usePlayerStore.setState({
+        playerState: null,
+        queue: [],
+        history: [],
+        viewMode: mode,
+      });
+      const { container, unmount } = render(<UserColumn />);
+      expect(container.firstElementChild).toBeTruthy();
+      expect(screen.queryByTestId("user-item-user-track-current")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("очередь без текущего трека и элементы без трека", () => {
+    seed(StreamerConsoleViewMode.Default);
+    usePlayerStore.setState({
+      playerState: {
+        ...(usePlayerStore.getState().playerState as object),
+        currentQueueItem: undefined,
+      } as never,
+      queue: [{ ...queueItems[0]!, track: undefined }, queueItems[1]!] as never,
+    });
+    render(<UserColumn />);
+    expect(screen.queryByTestId("user-item-user-track-current")).toBeNull();
+    expect(screen.queryByTestId("user-item-user-track-2")).toBeNull();
+    expect(screen.getByTestId("user-item-user-track-3")).toBeTruthy();
+  });
+
+  it("with-history заглушки истории: по две прочерковые строки на элемент истории", () => {
+    seed(StreamerConsoleViewMode.WithHistory);
+    render(<UserColumn />);
+    // 2 элемента истории × (имя "-" + мета "-").
+    expect(screen.getAllByText("-")).toHaveLength(4);
+  });
+
+  it("reversed заглушки истории без перестановки списка", () => {
+    seed(StreamerConsoleViewMode.Reversed);
+    render(<UserColumn />);
+    expect(screen.getAllByText("-")).toHaveLength(4);
+    expect(screen.getByTestId("user-item-user-track-current")).toBeTruthy();
+  });
+
+  it("hover текущего пользователя подсвечивает его строку, leave снимает", () => {
+    seed(StreamerConsoleViewMode.Default);
+    render(<UserColumn />);
+    const item = screen.getByTestId("user-item-user-track-current");
+    const before = item.className;
+    fireEvent.mouseEnter(item);
+    expect(item.className).not.toBe(before);
+    fireEvent.mouseLeave(item);
+    expect(item.className).toBe(before);
+  });
+
+  it("scroll в default-режиме и прикрепление scrollListRef", () => {
+    seed(StreamerConsoleViewMode.Default);
+    const onScroll = vi.fn();
+    const reference = { current: null as HTMLDivElement | null };
+    render(<UserColumn scrollListRef={reference} onScroll={onScroll} />);
+    expect(reference.current).toBeTruthy();
+    fireEvent.scroll(reference.current!);
+    expect(onScroll).toHaveBeenCalled();
+  });
+
+  it("текущий заказчик без имени показывает «Неизвестно», без даты — пустую мету", () => {
+    seed(StreamerConsoleViewMode.Default);
+    usePlayerStore.setState({
+      playerState: {
+        id: "state-x",
+        stateVersion: "v1",
+        state: PlayerStateStateEnum.Playing,
+        videoState: "Video",
+        isMuted: false,
+        pausedByMute: false,
+        volume: 50,
+        currentQueueItem: {
+          id: "qi-x",
+          trackId: "track-x",
+          track: {
+            ...currentItem.track,
+            id: "track-x",
+            lastTimePlays: undefined,
+          },
+          queueOrder: 0,
+          requestedByTwitchId: undefined,
+          requestedAt: "2026-01-01T00:00:00.000Z",
+        },
+      } as never,
+      queue: [],
+      history: [],
+    });
+    render(<UserColumn />);
+    expect(screen.getByText("Неизвестно")).toBeTruthy();
+    expect(screen.getByTestId("user-item-unknown")).toBeTruthy();
+  });
+});

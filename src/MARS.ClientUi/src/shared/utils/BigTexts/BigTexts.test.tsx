@@ -33,6 +33,53 @@ describe("BigTextBlockForVoice", () => {
     fireEvent.ended(second[0]);
     expect(callback).toHaveBeenCalledTimes(1);
   });
+
+  // error() throws before callback() (dead code after throw in the source),
+  // so the callback is intentionally never reached on audio errors.
+  const swallowWindowError = (event: Event) => event.preventDefault();
+  const fireAudioError = (element: Element) => {
+    addEventListener("error", swallowWindowError);
+    try {
+      fireEvent.error(element);
+    } catch {
+      // expected: handler throws "Failed to play audio"
+    } finally {
+      removeEventListener("error", swallowWindowError);
+    }
+  };
+
+  it("bell audio error throws instead of calling back", () => {
+    const callback = vi.fn();
+    const mediaInfo = {
+      mediaInfo: {
+        fileInfo: { filePath: "voice.mp3" },
+        textInfo: { text: "https://example.com/emote.png" },
+        metaInfo: { displayName: "Viewer" },
+      },
+    } as never;
+    const { container } = render(
+      <BigTextBlockForVoice mediaInfo={mediaInfo} callback={callback} />
+    );
+    fireAudioError(container.querySelectorAll("audio")[0]);
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it("voice audio error throws instead of calling back", () => {
+    const callback = vi.fn();
+    const mediaInfo = {
+      mediaInfo: {
+        fileInfo: { filePath: "voice.mp3" },
+        textInfo: { text: "https://example.com/emote.png" },
+        metaInfo: { displayName: "Viewer" },
+      },
+    } as never;
+    const { container } = render(
+      <BigTextBlockForVoice mediaInfo={mediaInfo} callback={callback} />
+    );
+    fireEvent.ended(container.querySelectorAll("audio")[0]);
+    fireAudioError(container.querySelectorAll("audio")[0]);
+    expect(callback).not.toHaveBeenCalled();
+  });
 });
 
 describe("BigTextBlockForAudio", () => {

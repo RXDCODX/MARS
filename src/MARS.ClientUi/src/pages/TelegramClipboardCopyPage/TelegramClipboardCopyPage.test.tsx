@@ -135,4 +135,121 @@ describe("TelegramClipboardCopyPage", () => {
       expect(detail.mock.calls.length).toBeGreaterThan(callsBefore);
     });
   });
+
+  it("файл не загрузился — ошибка загрузки списка", async () => {
+    detail.mockResolvedValue(okResponse(["/telegram-copy/req-5/a.png"]));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, blob: async () => new Blob([]) }))
+    );
+
+    renderPage("?id=req-5");
+
+    expect(await screen.findByText("Не удалось загрузить файлы")).toBeTruthy();
+    expect(
+      screen.getByText("Не удалось загрузить файл: /telegram-copy/req-5/a.png")
+    ).toBeTruthy();
+  });
+
+  it("копирует изображения в буфер и шлёт complete", async () => {
+    detail.mockResolvedValue(okResponse(["/telegram-copy/req-6/a.png"]));
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "ClipboardItem",
+      class ClipboardItemStub {
+        constructor(public data: Record<string, Blob>) {}
+      }
+    );
+    const write = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write, writeText: vi.fn() },
+    });
+
+    renderPage("?id=req-6");
+    await screen.findByAltText("/telegram-copy/req-6/a.png");
+
+    await user.click(screen.getByRole("button", { name: "Скопировать все" }));
+
+    await waitFor(() => expect(write).toHaveBeenCalled());
+    expect(
+      await screen.findByText("Скопировано изображений: 1 из 1")
+    ).toBeTruthy();
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      "/api/TelegramClipboardCopy/complete/req-6",
+      { method: "POST" }
+    );
+  });
+
+  it("частичный отказ записи считает успешные", async () => {
+    detail.mockResolvedValue(
+      okResponse(["/telegram-copy/req-7/a.png", "/telegram-copy/req-7/b.png"])
+    );
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "ClipboardItem",
+      class ClipboardItemStub {
+        constructor(public data: Record<string, Blob>) {}
+      }
+    );
+    const write = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("no"))
+      .mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write, writeText: vi.fn() },
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    renderPage("?id=req-7");
+    await screen.findByAltText("/telegram-copy/req-7/a.png");
+
+    await user.click(screen.getByRole("button", { name: "Скопировать все" }));
+
+    expect(
+      await screen.findByText("Скопировано изображений: 1 из 2")
+    ).toBeTruthy();
+  });
+
+  it("без поддержки буфера показывает ошибку копирования", async () => {
+    detail.mockResolvedValue(okResponse(["/telegram-copy/req-8/a.png"]));
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    });
+
+    renderPage("?id=req-8");
+    await screen.findByAltText("/telegram-copy/req-8/a.png");
+
+    await user.click(screen.getByRole("button", { name: "Скопировать все" }));
+
+    expect(
+      await screen.findByText(/Браузер не поддерживает запись изображений/)
+    ).toBeTruthy();
+  });
+
+  it("ошибка записи ссылок показывает тост с причиной", async () => {
+    detail.mockResolvedValue(okResponse(["/telegram-copy/req-9/a.png"]));
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: vi.fn().mockRejectedValue(new Error("denied")),
+        write: vi.fn(),
+      },
+    });
+
+    renderPage("?id=req-9");
+    await screen.findByAltText("/telegram-copy/req-9/a.png");
+
+    await user.click(
+      screen.getByRole("button", { name: "Скопировать ссылки" })
+    );
+
+    expect(
+      await screen.findByText(/Не удалось скопировать ссылки: denied/)
+    ).toBeTruthy();
+  });
 });

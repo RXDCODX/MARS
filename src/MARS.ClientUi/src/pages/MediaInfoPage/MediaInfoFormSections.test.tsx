@@ -294,10 +294,8 @@ describe("MediaInfoFormSections (остальные поля)", () => {
     );
   });
 
-  // NB: клик по опции antd Select в jsdom не доводит выбор до onChange ни
-  // одной последовательностью (mouseDown/click/keyboard проверены пробно;
-  // та же оговорка — в HelloVideoTab.test). Поэтому проверяем открытие
-  // списка и состав опций; сами onChange-стрелки select-ов недостижимы здесь.
+  // NB: клик по обёртке select-а только открывает список. Выбор доводит до
+  // onChange последовательность ниже (mouseDown по combobox + клик по опции).
   it.each([
     ["select-file-type", "Audio"],
     ["select-local-file", "Нет"],
@@ -382,5 +380,80 @@ describe("MediaInfoFormSections (остальные поля)", () => {
       screen.getByText("Сейчас можно добавить свой reward id")
     ).toBeTruthy();
     expect(screen.getByTestId("input-preview-format")).toBeDisabled();
+  });
+});
+
+describe("MediaInfoFormSections (выбор в select-ах и разделитель)", () => {
+  // Portal-опции вне React-root в jsdom не доводят события до обработчиков
+  // rc-select, а клавиатура на самом combobox работает: фокус, ArrowDown
+  // по числу шагов от текущей опции (со wrap-around), Enter. rc-select
+  // смотрит keyCode, поэтому fireEvent.keyDown получает его явно.
+  const pickByKeyboard = async (
+    user: ReturnType<typeof userEvent.setup>,
+    testId: string,
+    arrowDowns: number
+  ) => {
+    const wrapper = screen.getByTestId(testId);
+    const combobox = wrapper.querySelector('[role="combobox"]') as HTMLElement;
+    await user.click(combobox);
+    for (let index = 0; index < arrowDowns; index += 1) {
+      fireEvent.keyDown(combobox, {
+        key: "ArrowDown",
+        code: "ArrowDown",
+        keyCode: 40,
+        which: 40,
+      });
+    }
+    fireEvent.keyDown(combobox, {
+      key: "Enter",
+      code: "Enter",
+      keyCode: 13,
+      which: 13,
+    });
+  };
+
+  it("выборы в select-ах передают значения наверх", async () => {
+    const user = userEvent.setup();
+    const properties = renderSections();
+
+    await pickByKeyboard(user, "select-file-type", 1);
+    expect(properties.onChange).toHaveBeenCalledWith("fileInfo.type", "Audio");
+
+    await pickByKeyboard(user, "select-local-file", 1);
+    expect(properties.onChange).toHaveBeenCalledWith(
+      "fileInfo.isLocalFile",
+      false
+    );
+
+    await pickByKeyboard(user, "select-random-coordinates", 1);
+    expect(properties.onChange).toHaveBeenCalledWith(
+      "positionInfo.randomCoordinates",
+      true
+    );
+
+    await pickByKeyboard(user, "select-proportion", 1);
+    expect(properties.onChange).toHaveBeenCalledWith(
+      "positionInfo.isProportion",
+      false
+    );
+
+    await pickByKeyboard(user, "select-priority", 2);
+    expect(properties.onChange).toHaveBeenCalledWith(
+      "metaInfo.priority",
+      "Low"
+    );
+  });
+
+  it("разделитель ключевых слов передаёт новое значение", () => {
+    const properties = renderSections();
+
+    fireEvent.change(screen.getByTestId("input-keyword-delimiter"), {
+      target: { value: "@" },
+    });
+
+    expect(properties.onChange).toHaveBeenCalledWith(
+      "textInfo.keyWordSybmolDelimiter",
+      "@"
+    );
   });
 });

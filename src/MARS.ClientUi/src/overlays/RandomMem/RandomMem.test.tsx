@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const captured = vi.hoisted(() => ({
@@ -111,6 +117,99 @@ describe("RandomMem", () => {
         vi.advanceTimersByTime(2000);
       });
     } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("RandomMem (high-priority queue и наблюдатель мутаций)", () => {
+  beforeEach(() => {
+    captured.handler = null;
+  });
+
+  // removeHighPrior читает очередь из замыкания предыдущего рендера, поэтому
+  // первый клик оставляет current прежним (queue[0] ещё содержит снятый
+  // алерт), а продвигает очередь второй клик. Таймер эффекта на 2с при этом
+  // отменяется cleanup-ом того же эффекта при установке current.
+  it("callback HighPriorityAlert последовательно продвигает очередь", async () => {
+    render(<RandomMem />);
+    act(() => captured.handler?.(payload("High")));
+    const firstId = screen.getByTestId("random-mem-high-alert").textContent;
+    act(() => captured.handler?.(payload("High")));
+
+    fireEvent.click(screen.getByText("high-done"));
+    fireEvent.click(screen.getByText("high-done"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("random-mem-high-alert").textContent).not.toBe(
+        firstId
+      );
+    });
+  });
+
+  it("callback HighPriorityAlert снимает последний алерт", async () => {
+    render(<RandomMem />);
+    act(() => captured.handler?.(payload("High")));
+    expect(screen.getByTestId("random-mem-high-alert")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("high-done"));
+    fireEvent.click(screen.getByText("high-done"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("random-mem-high-alert")).toBeNull();
+    });
+  });
+
+  it("MutationObserver предупреждает, если элемент с id исчез из DOM", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { container } = render(<RandomMem />);
+      const host = container.firstElementChild as HTMLElement;
+      const ghost = document.createElement("div");
+      ghost.id = "ghost-el";
+      host.append(ghost);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      ghost.remove();
+
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("id=ghost-el was not found")
+      );
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("MutationObserver предупреждает о невидимом элементе с id", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { container } = render(<RandomMem />);
+      const host = container.firstElementChild as HTMLElement;
+      const invisible = document.createElement("div");
+      invisible.id = "invisible-el";
+      host.append(invisible);
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("id=invisible-el is not visible")
+      );
+      invisible.remove();
+    } finally {
+      warn.mockRestore();
       vi.useRealTimers();
     }
   });

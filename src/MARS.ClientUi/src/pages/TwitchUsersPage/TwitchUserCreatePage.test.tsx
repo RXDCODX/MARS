@@ -133,4 +133,52 @@ describe("TwitchUserCreatePage", () => {
     expect(screen.getByText("Pyro")).toBeTruthy();
     expect(screen.getByText("@pyro")).toBeTruthy();
   });
+
+  it("кнопка «назад» уходит к списку пользователей", async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByTestId("button-back"));
+
+    expect(await screen.findByText("Список пользователей")).toBeTruthy();
+  });
+
+  it("превью аватара отражает введённый profileImageUrl", () => {
+    renderPage();
+
+    fill("input-profile-image-url", "https://example.test/pyro.png");
+
+    const avatar = screen.getByTestId("avatar-preview");
+    expect(avatar.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://example.test/pyro.png"
+    );
+  });
+
+  it("создаёт с алиасом, VIP и блок-листом в payload", async () => {
+    renderPage();
+
+    fill("input-twitch-id", "42");
+    fill("input-user-login", "pyro");
+    fill("input-display-name", "Pyro");
+    fill("input-profile-image-url", "https://example.test/pyro.png");
+    fill("input-alias-nickname", "Пиро");
+    fireEvent.click(screen.getByTestId("checkbox-is-vip"));
+    fireEvent.click(screen.getByTestId("checkbox-is-blocked"));
+
+    fireEvent.click(screen.getByTestId("button-create"));
+
+    await waitFor(() => {
+      expect(api.create).toHaveBeenCalledWith({
+        twitchId: "42",
+        userLogin: "pyro",
+        displayName: "Pyro",
+        profileImageUrl: "https://example.test/pyro.png",
+        chatColor: undefined,
+        isModerator: false,
+        isVip: true,
+        isInBlockList: true,
+        aliasNickname: "Пиро",
+      });
+    });
+  });
 });

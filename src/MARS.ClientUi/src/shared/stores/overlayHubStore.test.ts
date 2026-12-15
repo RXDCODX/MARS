@@ -90,8 +90,6 @@ describe("useOverlayHubStore", () => {
     expect(state.messages).toHaveLength(0);
   });
 
-
-
   it("не создаёт второе соединение при повторном start", async () => {
     // Четыре компонента вызывают startHub() в useEffect, а StrictMode вызывает
     // эффекты дважды. Если бы каждый вызов создавал свой адаптер, на странице
@@ -255,9 +253,9 @@ describe("useOverlayHubStore", () => {
 
     broken.connect = () => Promise.reject(new Error("нет связи с хабом"));
 
-    await expect(
-      useOverlayHubStore.getState().start(broken)
-    ).rejects.toThrow("нет связи");
+    await expect(useOverlayHubStore.getState().start(broken)).rejects.toThrow(
+      "нет связи"
+    );
 
     const state = useOverlayHubStore.getState();
 
@@ -296,6 +294,68 @@ describe("useOverlayHubStore", () => {
       isMerged: true,
     });
   });
+
+  it("ShowCurrentWife кладёт reminder с мужем", async () => {
+    const adapter = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(adapter);
+
+    adapter.emit("ShowCurrentWife", {
+      waifu: { id: "w1", name: "Rem" },
+      husband: { id: "h1", displayName: "Муж" },
+    } as never);
+
+    const state = useOverlayHubStore.getState();
+    expect(state.currentMessage?.isReminder).toBe(true);
+    expect(state.currentMessage?.waifuHusband).toEqual({
+      id: "h1",
+      displayName: "Муж",
+    });
+  });
+
+  it("FumoRoll/FrogRoll/MikuRoll кладут в свои очереди и dequeue продвигает", async () => {
+    const adapter = new FakeHubAdapter();
+    await useOverlayHubStore.getState().start(adapter);
+
+    adapter.emit("FumoRoll", {
+      fumo: { id: "f1" },
+      user: { displayName: "U1" },
+    } as never);
+    adapter.emit("FumoRoll", {
+      fumo: { id: "f2" },
+      user: { displayName: "U2" },
+    } as never);
+    let state = useOverlayHubStore.getState();
+    expect(state.currentFumoMessage?.fumo).toEqual({ id: "f1" });
+    expect(state.currentFumoMessage?.twitchUser).toEqual({
+      displayName: "U1",
+    });
+    expect(state.fumoMessages).toHaveLength(1);
+    expect(state.isFumoShowing).toBe(true);
+
+    useOverlayHubStore.getState().dequeueFumoCurrent();
+    state = useOverlayHubStore.getState();
+    expect(state.currentFumoMessage?.fumo).toEqual({ id: "f2" });
+
+    adapter.emit("FrogRoll", {
+      frog: { pid: 7 },
+      user: { displayName: "FrogFan" },
+    } as never);
+    state = useOverlayHubStore.getState();
+    expect(state.currentFrogMessage?.frog).toEqual({ pid: 7 });
+    useOverlayHubStore.getState().dequeueFrogCurrent();
+    expect(useOverlayHubStore.getState().currentFrogMessage).toBeUndefined();
+    expect(useOverlayHubStore.getState().isFrogShowing).toBe(false);
+
+    adapter.emit("MikuRoll", {
+      module: { id: "m1" },
+      user: { displayName: "MikuFan" },
+    } as never);
+    state = useOverlayHubStore.getState();
+    expect(state.currentMikuMessage?.mikuModule).toEqual({ id: "m1" });
+    expect(state.currentMikuMessage?.twitchUser).toEqual({
+      displayName: "MikuFan",
+    });
+    useOverlayHubStore.getState().dequeueMikuCurrent();
+    expect(useOverlayHubStore.getState().isMikuShowing).toBe(false);
+  });
 });
-
-

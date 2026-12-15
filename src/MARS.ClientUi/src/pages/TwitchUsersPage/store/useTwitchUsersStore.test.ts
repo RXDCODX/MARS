@@ -174,4 +174,110 @@ describe("useTwitchUsersStore", () => {
     expect(processed).toHaveLength(1);
     expect(processed[0].displayName).toBe("Alice");
   });
+
+  it("hideFollowers оставляет только роли выше фолловера", () => {
+    const mk = (overrides: Record<string, unknown>) =>
+      ({
+        twitchId: "1",
+        userLogin: "u",
+        displayName: "U",
+        isModerator: false,
+        isVip: false,
+        isBroadcaster: false,
+        isInBlockList: false,
+        ...overrides,
+      }) as never;
+    useTwitchUsersStore.setState({
+      users: [
+        mk({ twitchId: "plain" }),
+        mk({ twitchId: "mod", isModerator: true }),
+        mk({ twitchId: "vip", isVip: true }),
+        mk({ twitchId: "blocked", isInBlockList: true }),
+        mk({ twitchId: "caster", isBroadcaster: true }),
+      ],
+      searchQuery: "",
+      sortField: "displayName",
+      sortDirection: "asc",
+      hideFollowers: true,
+    });
+
+    const processed = selectProcessedUsers(useTwitchUsersStore.getState());
+    expect(processed.map(u => u.twitchId)).not.toContain("plain");
+    expect(processed.map(u => u.twitchId)).toContain("mod");
+    expect(processed.map(u => u.twitchId)).toContain("blocked");
+  });
+
+  it("сортировка по роли: broadcaster выше mod выше vip выше blocklist выше прочих", () => {
+    const mk = (id: string, overrides: Record<string, unknown>) =>
+      ({
+        twitchId: id,
+        userLogin: id,
+        displayName: id,
+        isModerator: false,
+        isVip: false,
+        isBroadcaster: false,
+        isInBlockList: false,
+        ...overrides,
+      }) as never;
+    useTwitchUsersStore.setState({
+      users: [
+        mk("plain", {}),
+        mk("blocked", { isInBlockList: true }),
+        mk("caster", { isBroadcaster: true }),
+        mk("vip", { isVip: true }),
+        mk("mod", { isModerator: true }),
+      ],
+      searchQuery: "",
+      sortField: "role",
+      sortDirection: "asc",
+      hideFollowers: false,
+    });
+
+    const processed = selectProcessedUsers(useTwitchUsersStore.getState());
+    expect(processed[0].twitchId).toBe("caster");
+    expect(processed[1].twitchId).toBe("mod");
+    expect(processed[2].twitchId).toBe("vip");
+
+    useTwitchUsersStore.setState({ sortDirection: "desc" });
+    const reversed = selectProcessedUsers(useTwitchUsersStore.getState());
+    expect(reversed[0].twitchId).toBe("plain");
+  });
+
+  it("поиск по userLogin и twitchId, сортировка по userLogin desc", () => {
+    useTwitchUsersStore.setState({
+      users: [
+        {
+          twitchId: "777",
+          userLogin: "zelda",
+          displayName: "Zelda",
+          isModerator: false,
+          isVip: false,
+          isBroadcaster: false,
+          isInBlockList: false,
+        } as never,
+        {
+          twitchId: "888",
+          userLogin: "alpha",
+          displayName: "Alpha",
+          isModerator: false,
+          isVip: false,
+          isBroadcaster: false,
+          isInBlockList: false,
+        } as never,
+      ],
+      searchQuery: "777",
+      sortField: "userLogin",
+      sortDirection: "desc",
+      hideFollowers: false,
+    });
+
+    expect(
+      selectProcessedUsers(useTwitchUsersStore.getState()).map(u => u.userLogin)
+    ).toEqual(["zelda"]);
+
+    useTwitchUsersStore.setState({ searchQuery: "ALP" });
+    expect(
+      selectProcessedUsers(useTwitchUsersStore.getState()).map(u => u.userLogin)
+    ).toEqual(["alpha"]);
+  });
 });

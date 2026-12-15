@@ -59,4 +59,84 @@ describe("waifuRouletteImageCache", () => {
 
     expect(prizes[0].image).toBe(ROULETTE_PLACEHOLDER_IMAGE);
   });
+
+  it("blob:/data: url возвращает как есть, пустой бросает", async () => {
+    await expect(
+      fetchRouletteImageDataUrl("blob:https://example.com/1")
+    ).resolves.toBe("blob:https://example.com/1");
+    await expect(fetchRouletteImageDataUrl("")).rejects.toThrow(
+      "Image URL is empty."
+    );
+  });
+
+  it("кеширует результат и дедуплицирует параллельные запросы", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      blob: async () => new Blob(["x"], { type: "image/png" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const url = "https://example.com/cache-a.png";
+
+    const [a, b] = await Promise.all([
+      fetchRouletteImageDataUrl(url),
+      fetchRouletteImageDataUrl(url),
+    ]);
+    expect(a).toBe(b);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await fetchRouletteImageDataUrl(url);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("не-картинка в ответе отклоняется", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(["x"], { type: "text/html" }),
+      })
+    );
+    await expect(
+      fetchRouletteImageDataUrl("https://example.com/not-image.png")
+    ).rejects.toThrow("invalid content type");
+  });
+
+  it("ошибка FileReader отклоняет промис", async () => {
+    class ErrorFileReader {
+      result: string | null = null;
+      error: Error | null = new Error("read fail");
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsDataURL(): void {
+        setTimeout(() => this.onerror?.(), 0);
+      }
+    }
+    vi.stubGlobal("FileReader", ErrorFileReader);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(["x"], { type: "image/png" }),
+      })
+    );
+    await expect(
+      fetchRouletteImageDataUrl("https://example.com/reader-fail.png")
+    ).rejects.toThrow("read fail");
+  });
+
+  it("hydrate с пустым image оставляет приз как есть, с хорошим — заменяет", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(["x"], { type: "image/png" }),
+      })
+    );
+    const prizes = await hydrateRoulettePrizeImages([
+      { id: "empty", image: "", text: "e" },
+      { id: "full", image: "https://example.com/hydrate.png", text: "f" },
+    ]);
+    expect(prizes[0].image).toBe("");
+    expect(prizes[1].image).toBe("data:image/png;base64,AAAA");
+  });
 });

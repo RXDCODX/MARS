@@ -109,4 +109,66 @@ describe("AllRefund", () => {
     expect(screen.queryByAltText("Pyro")).not.toBeInTheDocument();
     expect(screen.getByText("P")).toBeTruthy();
   });
+
+  it("fallback имени: userLogin, затем twitchId", () => {
+    const { rerender } = render(
+      <AllRefund
+        user={{ ...user, displayName: "" } as unknown as TwitchUser}
+        onComplete={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("text-user-name")).toHaveTextContent("viewer");
+
+    rerender(
+      <AllRefund
+        user={
+          {
+            ...user,
+            displayName: "",
+            userLogin: "",
+            profileImageUrl: undefined,
+          } as unknown as TwitchUser
+        }
+        onComplete={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("text-user-name")).toHaveTextContent("1001");
+  });
+
+  it("отказ автозапуска аудио: muted-ретрай и снятие mute через 200мс", async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockRejectedValueOnce(new Error("autoplay blocked"))
+      .mockResolvedValue(undefined);
+    const { container } = render(
+      <AllRefund user={user} onComplete={vi.fn()} />
+    );
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(audio.muted).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(audio.muted).toBe(false);
+  });
+
+  it("повторный отказ автозапуска не падает", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(
+      new Error("blocked")
+    );
+    render(<AllRefund user={user} onComplete={vi.fn()} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId("all-refund-content")).toBeTruthy();
+  });
 });

@@ -166,9 +166,7 @@ describe("WelcomePage", () => {
     });
 
     expect(screen.getByText("Плеер не подключён")).toBeTruthy();
-    expect(
-      screen.getByText("цель не в голосовом канале")
-    ).toBeTruthy();
+    expect(screen.getByText("цель не в голосовом канале")).toBeTruthy();
   });
 
   it("links service tiles to the Grafana dashboard", async () => {
@@ -190,5 +188,29 @@ describe("WelcomePage", () => {
     const link = await screen.findByText("Открыть полностью");
 
     expect(link.getAttribute("href")).toBe("/activity");
+  });
+
+  it("opens and closes the modal from every remaining metric card", async () => {
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+    await screen.findByTestId("stat-cpu");
+
+    const cards: Array<[string, string]> = [
+      ["stat-memory-working", "Память (Working Set): по сервисам"],
+      ["stat-gc-heap", "GC Heap: по сервисам"],
+      ["stat-uptime", "Аптайм: по сервисам"],
+      ["stat-threads", "Потоки: по сервисам"],
+    ];
+
+    for (const [testId, title] of cards) {
+      fireEvent.click(screen.getByTestId(testId));
+      expect(await screen.findByText(title)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => {
+        expect(screen.queryByText(title)).toBeNull();
+      });
+    }
   });
 });

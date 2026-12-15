@@ -110,4 +110,96 @@ describe("ElasticSlider", () => {
     fireEvent.pointerMove(root, { clientX: 200, buttons: 1, pointerId: 1 });
     expect(onChange).toHaveBeenCalledWith(100);
   });
+
+  it("pointer beyond the left edge clamps to min, beyond the right edge to max", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ElasticSlider value={50} onChange={onChange} />
+    );
+    const root = sliderRoot(container);
+    fireEvent.pointerMove(root, { clientX: 40, buttons: 1, pointerId: 1 });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    expect(screen.getByText("0%")).toBeTruthy();
+
+    fireEvent.pointerMove(root, { clientX: 400, buttons: 1, pointerId: 1 });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    expect(screen.getByText("100%")).toBeTruthy();
+  });
+
+  it("pointer down without buttons captures pointer but does not change value", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ElasticSlider value={10} onChange={onChange} />
+    );
+    const root = sliderRoot(container);
+    fireEvent.pointerDown(root, { clientX: 200, buttons: 0, pointerId: 7 });
+    expect(root.setPointerCapture).toHaveBeenCalledWith(7);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(root, { pointerId: 7 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText("10%")).toBeTruthy();
+  });
+
+  it("step=0 disables rounding to step", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ElasticSlider value={0} onChange={onChange} step={0} />
+    );
+    const root = sliderRoot(container);
+    // 101px of 200px range = 50.5, without rounding.
+    fireEvent.pointerMove(root, { clientX: 201, buttons: 1, pointerId: 1 });
+    expect(onChange).toHaveBeenCalledWith(50.5);
+  });
+
+  it("min === max renders the value and clamps every move to it", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ElasticSlider value={50} onChange={onChange} min={50} max={50} />
+    );
+    expect(screen.getByText("50%")).toBeTruthy();
+    const root = sliderRoot(container);
+    fireEvent.pointerMove(root, { clientX: 200, buttons: 1, pointerId: 1 });
+    expect(onChange).toHaveBeenCalledWith(50);
+    expect(screen.getByText("50%")).toBeTruthy();
+  });
+
+  it("hover and touch on the slider container do not change the value", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ElasticSlider value={30} onChange={onChange} />
+    );
+    const root = sliderRoot(container);
+    const hoverTarget = root.parentElement ?? root;
+    for (const target of [hoverTarget, root]) {
+      fireEvent.mouseEnter(target);
+      fireEvent.pointerEnter(target);
+      fireEvent.pointerOver(target);
+      fireEvent.mouseLeave(target);
+      fireEvent.pointerLeave(target);
+      fireEvent.pointerOut(target);
+      fireEvent.touchStart(target);
+      fireEvent.touchEnd(target);
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText("30%")).toBeTruthy();
+  });
+
+  it("hover and touch are inert when disabled", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ElasticSlider value={30} onChange={onChange} disabled />
+    );
+    const root = sliderRoot(container);
+    const hoverTarget = root.parentElement ?? root;
+    for (const target of [hoverTarget, root]) {
+      fireEvent.mouseEnter(target);
+      fireEvent.pointerEnter(target);
+      fireEvent.touchStart(target);
+      fireEvent.touchEnd(target);
+      fireEvent.mouseLeave(target);
+    }
+    fireEvent.pointerUp(root, { pointerId: 1 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText("30%")).toBeTruthy();
+  });
 });

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -521,6 +522,112 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
       // eslint-disable-next-line no-await-in-loop -- последовательное открытие select-ов
       expect(await screen.findByRole("option", { name: option })).toBeTruthy();
       fireEvent.mouseDown(wrapper);
+    }
+  });
+});
+
+describe("MediaInfoListPage (выбор фильтров с клавиатуры и закрытие alert)", () => {
+  const secondItem = {
+    ...mediaItem,
+    id: "media-2",
+    metaInfo: { ...mediaItem.metaInfo, displayName: "Другое медиа" },
+    fileInfo: {
+      ...mediaItem.fileInfo,
+      fileName: "other.png",
+      filePath: "/media/other.png",
+    },
+  };
+
+  beforeEach(() => {
+    mediaData.items = [mediaItem, secondItem];
+    mediaData.failList = false;
+    api.remove.mockReset();
+    api.remove.mockResolvedValue({ data: { success: true } });
+  });
+
+  const shownCount = () => screen.getByText(/Показано \d+ из \d+/).textContent;
+
+  // Как и в MediaInfoFormSections: portal-опции в jsdom не доводят события
+  // до rc-select, выбор делается с клавиатуры на combobox (нужен keyCode).
+  const pickByKeyboard = async (
+    user: ReturnType<typeof userEvent.setup>,
+    testId: string,
+    arrowDowns: number
+  ) => {
+    const wrapper = screen.getByTestId(testId);
+    const combobox = wrapper.querySelector('[role="combobox"]') as HTMLElement;
+    await user.click(combobox);
+    for (let index = 0; index < arrowDowns; index += 1) {
+      fireEvent.keyDown(combobox, {
+        key: "ArrowDown",
+        code: "ArrowDown",
+        keyCode: 40,
+        which: 40,
+      });
+    }
+    fireEvent.keyDown(combobox, {
+      key: "Enter",
+      code: "Enter",
+      keyCode: 13,
+      which: 13,
+    });
+  };
+
+  it("каждый фильтр-select реально фильтрует список", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Тестовое медиа");
+    expect(shownCount()).toContain("Показано 2 из 2");
+
+    // Все(0) -> Image(1) -> Audio(2): ни одной записи типа Audio.
+    await pickByKeyboard(user, "select-type-filter", 2);
+    expect(shownCount()).toContain("Показано 0 из 2");
+    fireEvent.click(screen.getByTestId("button-reset-filters"));
+    expect(shownCount()).toContain("Показано 2 из 2");
+
+    // Все(0) -> Low(1) -> Normal(2) -> High(3): обе записи Normal.
+    await pickByKeyboard(user, "select-priority-filter", 3);
+    expect(shownCount()).toContain("Показано 0 из 2");
+    fireEvent.click(screen.getByTestId("button-reset-filters"));
+    expect(shownCount()).toContain("Показано 2 из 2");
+
+    // Все(0) -> Локальные(1) -> Внешние(2): обе записи локальные.
+    await pickByKeyboard(user, "select-local-filter", 2);
+    expect(shownCount()).toContain("Показано 0 из 2");
+    fireEvent.click(screen.getByTestId("button-reset-filters"));
+    expect(shownCount()).toContain("Показано 2 из 2");
+
+    // Все(0) -> Привязана(1): ни у одной записи нет reward id.
+    await pickByKeyboard(user, "select-reward-filter", 1);
+    expect(shownCount()).toContain("Показано 0 из 2");
+  });
+
+  it("закрытие alert обнуляет ошибку удаления", async () => {
+    api.remove.mockResolvedValue({
+      data: { success: false, message: "Запись занята" },
+    });
+    vi.stubGlobal(
+      "confirm",
+      vi.fn(() => true)
+    );
+    try {
+      renderPage();
+      await screen.findByText("Тестовое медиа");
+
+      fireEvent.click(screen.getByTestId("button-delete-media-1"));
+      expect(await screen.findByText("Ошибка: Запись занята")).toBeTruthy();
+
+      const alert = screen.getByTestId("error-alert");
+      const closeButton = alert.querySelector("button");
+      expect(closeButton).toBeTruthy();
+      fireEvent.click(closeButton as HTMLElement);
+
+      await waitFor(() => {
+        expect(screen.queryByText("Ошибка: Запись занята")).toBeNull();
+      });
+      expect(screen.getByText("Тестовое медиа")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

@@ -274,6 +274,178 @@ describe("PyroAlerts Voice", () => {
     expect(mocks.reportFailed).toHaveBeenCalledWith(media, "voice-error");
     expect(callback).toHaveBeenCalled();
   });
+
+  it("sets up audio contexts on canPlay for bell and voice and closes them on unmount", async () => {
+    const instances: Array<{
+      close: ReturnType<typeof vi.fn>;
+      createGain: ReturnType<typeof vi.fn>;
+    }> = [];
+    class FakeAudioContext {
+      currentTime = 0;
+      destination = {};
+      close = vi.fn(() => Promise.resolve());
+      createMediaElementSource = vi.fn(() => ({ connect: vi.fn() }));
+      createGain = vi.fn(() => ({
+        connect: vi.fn(),
+        gain: { value: 0 },
+      }));
+      constructor() {
+        instances.push(this as never);
+      }
+    }
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("webkitAudioContext", FakeAudioContext);
+    try {
+      const callback = vi.fn();
+      const media = makeMedia();
+      const { container, unmount } = render(
+        <Voice mediaInfo={media} callback={callback} />
+      );
+      const bell = container.querySelector("audio") as HTMLAudioElement;
+      fireEvent.canPlay(bell);
+      expect(instances.length).toBeGreaterThanOrEqual(1);
+
+      await act(async () => {
+        fireEvent.ended(bell);
+      });
+      const voice = container.querySelector("audio") as HTMLAudioElement;
+      fireEvent.canPlay(voice);
+      expect(instances.length).toBeGreaterThanOrEqual(2);
+
+      unmount();
+      for (const instance of instances.slice(0, 2)) {
+        expect(instance.close).toHaveBeenCalled();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reports failure on voice audio error after the bell", async () => {
+    const callback = vi.fn();
+    const media = makeMedia();
+    const { container } = render(
+      <Voice mediaInfo={media} callback={callback} isHighPrior={true} />
+    );
+    const bell = container.querySelector("audio") as HTMLAudioElement;
+    await act(async () => {
+      fireEvent.ended(bell);
+    });
+    const voice = container.querySelector("audio") as HTMLAudioElement;
+    expect(voice).toBeTruthy();
+
+    addEventListener("error", swallowError);
+    try {
+      fireEvent.error(voice);
+    } catch {
+      // expected: handler throws "Failed to play audio"
+    } finally {
+      removeEventListener("error", swallowError);
+    }
+    expect(mocks.reportFailed).toHaveBeenCalledWith(media, "voice-error");
+    expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
+    expect(callback).toHaveBeenCalled();
+  });
+
+  it("warns when setting up the bell context without AudioContext support", () => {
+    vi.stubGlobal("AudioContext", undefined);
+    vi.stubGlobal("webkitAudioContext", undefined);
+    try {
+      const callback = vi.fn();
+      const media = makeMedia();
+      const { container } = render(
+        <Voice mediaInfo={media} callback={callback} />
+      );
+      const bell = container.querySelector("audio") as HTMLAudioElement;
+      fireEvent.canPlay(bell);
+      expect(console.warn).toHaveBeenCalledWith(
+        "Failed to setup AudioContext for bell:",
+        expect.any(Error)
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("warns when the voice AudioContext constructor throws", async () => {
+    class ThrowingAudioContext {
+      constructor() {
+        throw new Error("no audio");
+      }
+    }
+    vi.stubGlobal("AudioContext", ThrowingAudioContext);
+    vi.stubGlobal("webkitAudioContext", ThrowingAudioContext);
+    try {
+      const callback = vi.fn();
+      const media = makeMedia();
+      const { container } = render(
+        <Voice mediaInfo={media} callback={callback} />
+      );
+      const bell = container.querySelector("audio") as HTMLAudioElement;
+      await act(async () => {
+        fireEvent.ended(bell);
+      });
+      const voice = container.querySelector("audio") as HTMLAudioElement;
+      fireEvent.canPlay(voice);
+      expect(console.warn).toHaveBeenCalledWith(
+        "Failed to setup AudioContext for voice:",
+        expect.any(Error)
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("warns when setting up the voice context without AudioContext support", async () => {
+    vi.stubGlobal("AudioContext", undefined);
+    vi.stubGlobal("webkitAudioContext", undefined);
+    try {
+      const callback = vi.fn();
+      const media = makeMedia();
+      const { container } = render(
+        <Voice mediaInfo={media} callback={callback} />
+      );
+      const bell = container.querySelector("audio") as HTMLAudioElement;
+      await act(async () => {
+        fireEvent.ended(bell);
+      });
+      const voice = container.querySelector("audio") as HTMLAudioElement;
+      fireEvent.canPlay(voice);
+      expect(console.warn).toHaveBeenCalledWith(
+        "Failed to setup AudioContext for voice:",
+        expect.any(Error)
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("swallows freeze/unfreeze rejections via their catch handlers", async () => {
+    mocks.obsFreeze.mockRejectedValueOnce(new Error("freeze down"));
+    mocks.obsUnfreeze.mockRejectedValueOnce(new Error("unfreeze down"));
+    const callback = vi.fn();
+    const media = makeMedia({ isFreezeRequired: true });
+    const { container } = render(
+      <Voice mediaInfo={media} callback={callback} isHighPrior={true} />
+    );
+
+    const bell = container.querySelector("audio") as HTMLAudioElement;
+    fireEvent.canPlayThrough(bell);
+    expect(mocks.obsFreeze).toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.ended(bell);
+    });
+    const voice = container.querySelector("audio") as HTMLAudioElement;
+    await act(async () => {
+      fireEvent.ended(voice);
+    });
+    expect(mocks.obsUnfreeze).toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await Promise.resolve();
+    });
+  });
 });
 
 describe("PyroAlerts Video", () => {

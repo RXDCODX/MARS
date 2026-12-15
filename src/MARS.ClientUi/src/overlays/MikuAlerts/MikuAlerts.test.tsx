@@ -12,7 +12,11 @@ vi.mock("react-textfit", () => ({
 }));
 
 vi.mock("@/shared/utils/Announce/Announce", () => ({
-  default: () => null,
+  default: ({ callback }: { callback: () => void }) => (
+    <button type="button" data-testid="announce-done" onClick={callback}>
+      announce done
+    </button>
+  ),
 }));
 
 vi.mock("../WaifuAlerts/WaifuRoulette", () => ({
@@ -132,5 +136,163 @@ describe("MikuAlerts", () => {
       fireEvent.error(thumbnail);
     });
     expect(useOverlayHubStore.getState().currentMikuMessage).toBeUndefined();
+  });
+
+  it("announce callback hides the announce", async () => {
+    render(<MikuAlerts />);
+    await act(async () => {
+      screen.getByTestId("announce-done").click();
+    });
+    expect(screen.queryByTestId("announce-done")).not.toBeInTheDocument();
+  });
+
+  it("thumbnail load: sends message, then dequeues and shuffles after exit animation", async () => {
+    vi.useFakeTimers();
+    try {
+      const localShuffle = vi.fn();
+      useMikuPrizesStore.setState({ shuffle: localShuffle } as never);
+      useOverlayHubStore.setState({ currentMikuMessage: message as never });
+      const { container } = render(<MikuAlerts />);
+      await act(async () => {
+        screen.getByRole("button", { name: "complete roulette" }).click();
+      });
+      const thumbnail = container.querySelector(
+        '[id="9"] img'
+      ) as HTMLImageElement;
+      await act(async () => {
+        fireEvent.load(thumbnail);
+      });
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.stringContaining("@MikuFan")
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(7000);
+      });
+      const root = container.querySelector('[id="9"]')!;
+      await act(async () => {
+        fireEvent.animationEnd(root);
+      });
+      expect(useOverlayHubStore.getState().currentMikuMessage).toBeUndefined();
+      expect(localShuffle).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("dequeues after the 10s image-load timeout when thumbnail never loads", async () => {
+    vi.useFakeTimers();
+    try {
+      useOverlayHubStore.setState({ currentMikuMessage: message as never });
+      render(<MikuAlerts />);
+      await act(async () => {
+        screen.getByRole("button", { name: "complete roulette" }).click();
+      });
+      expect(screen.getByTestId("miku-alert-user-row")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(useOverlayHubStore.getState().currentMikuMessage).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips roulette after 5s when no prize matches the module", async () => {
+    vi.useFakeTimers();
+    try {
+      useMikuPrizesStore.setState({
+        prizes: [{ id: "999", image: "x.jpg", text: "Other" }],
+        status: "ready",
+      } as never);
+      useOverlayHubStore.setState({ currentMikuMessage: message as never });
+      render(<MikuAlerts />);
+      expect(screen.queryByTestId("miku-roulette")).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("miku-alert-user-row")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips roulette after 5s when the catalog failed to load", async () => {
+    vi.useFakeTimers();
+    try {
+      useMikuPrizesStore.setState({
+        prizes: [],
+        status: "error",
+        error: "network",
+      } as never);
+      useOverlayHubStore.setState({ currentMikuMessage: message as never });
+      render(<MikuAlerts />);
+      expect(screen.getByText("Ошибка загрузки рулетки Miku...")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("miku-alert-user-row")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("plays queued modules sequentially on thumbnail errors", async () => {
+    const second = {
+      ...message,
+      mikuModule: { ...message.mikuModule, pageId: 10 },
+    };
+    useMikuPrizesStore.setState({
+      prizes: [
+        { id: "9", image: "https://example.test/miku.jpg", text: "Racing" },
+        { id: "10", image: "https://example.test/miku2.jpg", text: "Snow" },
+      ],
+    } as never);
+    useOverlayHubStore.setState({
+      currentMikuMessage: message as never,
+      mikuMessages: [second as never],
+      isMikuShowing: true,
+    });
+    const { container } = render(<MikuAlerts />);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "complete roulette" }).click();
+    });
+    await act(async () => {
+      fireEvent.error(container.querySelector('[id="9"] img') as HTMLElement);
+    });
+    expect(
+      useOverlayHubStore.getState().currentMikuMessage?.mikuModule.pageId
+    ).toBe(10);
+    expect(screen.getByTestId("miku-roulette")).toBeTruthy();
+
+    await act(async () => {
+      screen.getByRole("button", { name: "complete roulette" }).click();
+    });
+    await act(async () => {
+      fireEvent.error(container.querySelector('[id="10"] img') as HTMLElement);
+    });
+    expect(useOverlayHubStore.getState().currentMikuMessage).toBeUndefined();
+    expect(useOverlayHubStore.getState().mikuMessages).toHaveLength(0);
+  });
+
+  it("waits for the catalog while status is loading instead of skipping roulette", async () => {
+    vi.useFakeTimers();
+    try {
+      useMikuPrizesStore.setState({
+        prizes: [],
+        status: "loading",
+        error: null,
+      } as never);
+      useOverlayHubStore.setState({ currentMikuMessage: message as never });
+      render(<MikuAlerts />);
+      expect(screen.getByText("Загрузка рулетки Miku...")).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.queryByTestId("miku-alert-user-row")).not.toBeInTheDocument();
+      expect(screen.getByText("Загрузка рулетки Miku...")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
