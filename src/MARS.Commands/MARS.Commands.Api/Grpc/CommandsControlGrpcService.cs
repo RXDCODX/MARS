@@ -24,7 +24,7 @@ public sealed class CommandsControlGrpcService(
             var response = await apiCommandService.ExecuteCommandAsync(
                 request.CommandName,
                 request.Input,
-                context.CancellationToken
+                cancellationToken: context.CancellationToken
             );
 
             var grpcResponse = new InvokeCommandResponse
