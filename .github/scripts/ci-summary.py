@@ -260,7 +260,6 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "E2E": args.e2e_result,
         "Backend coverage": args.coverage_result,
     }
-    informational_jobs = {}
     hard_failures = [name for name, result in jobs.items() if result == "failure"]
     all_success = all(result == "success" for result in jobs.values())
     overall = "FAILED" if hard_failures else ("PASSED" if all_success else "PARTIAL / SKIPPED")

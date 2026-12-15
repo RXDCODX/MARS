@@ -708,10 +708,7 @@ jobs:
         working-directory: src/MARS.ClientUi
         run: npx tsc -b --noEmit
 
-      # Шаг неблокирующий намеренно. Пороги 60/60/95/95 — цель, а baseline
-      # ≈26%, поэтому задача информационная, пока цель не достигнута:
-      # `continue-on-error` не смягчает порог (vitest всё равно печатает цифры
-      # и разрыв), а лишь не красит workflow и не блокирует merge.
+      # Шаг блокирующий. Пороги 60/60/95/95 обязательны.
       - name: Покрытие
         id: coverage-run
         working-directory: src/MARS.ClientUi
@@ -735,7 +732,7 @@ jobs:
               echo
               echo "Исход шага покрытия: **${{ steps.coverage-run.outcome || 'unknown' }}** — задача блокирующая."
               echo
-              echo 'Гейт не блокирующий: пороги 60/60/95/95 — цель, текущий baseline ≈26%.'
+              echo 'Гейт блокирующий: пороги 60/60/95/95 обязательны.'
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
