@@ -11,6 +11,9 @@ public class ServerStatsResponse
     public int ThreadCount { get; set; }
     public string OsVersion { get; set; } = string.Empty;
     public string RuntimeVersion { get; set; } = string.Empty;
+
+    /// <summary>Версия сборки из релизного тега (без префикса v и метаданных sha).</summary>
+    public string Version { get; set; } = string.Empty;
     public string MachineName { get; set; } = string.Empty;
     public int ProcessorCount { get; set; }
     public bool IsEventSubConnected { get; set; }

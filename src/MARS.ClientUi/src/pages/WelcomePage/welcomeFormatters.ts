@@ -9,6 +9,15 @@ export const formatBytes = (bytes?: number | null): string => {
   return `${Number((bytes / Math.pow(k, index)).toFixed(2))} ${sizes[index]}`;
 };
 
+/** Git-тег сборки (`1.2.3` → `v1.2.3`); dev-сборка без тега — undefined. */
+export const formatVersionTag = (
+  version?: string | null
+): string | undefined => {
+  const trimmed = version?.trim();
+  if (!trimmed || trimmed === "0.0.0-dev") return undefined;
+  return `v${trimmed.replace(/^v/, "")}`;
+};
+
 export const formatUptime = (seconds?: number | null): string => {
   if (!seconds || seconds <= 0) return "0с";
   const days = Math.floor(seconds / 86_400);
