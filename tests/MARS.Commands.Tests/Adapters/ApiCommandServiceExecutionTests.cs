@@ -28,7 +28,7 @@ public sealed class ApiCommandServiceExecutionTests
         var result = await adapter.ExecuteCommandAsync(
             "  ",
             string.Empty,
-            TestContext.Current.CancellationToken
+            cancellationToken: TestContext.Current.CancellationToken
         );
 
         Assert.False(result.Success);
@@ -55,7 +55,7 @@ public sealed class ApiCommandServiceExecutionTests
         var result = await adapter.ExecuteCommandAsync(
             "catisa",
             string.Empty,
-            TestContext.Current.CancellationToken
+            cancellationToken: TestContext.Current.CancellationToken
         );
 
         Assert.True(result.Success);
@@ -82,7 +82,7 @@ public sealed class ApiCommandServiceExecutionTests
         var result = await adapter.ExecuteCommandAsync(
             "rollfumo",
             string.Empty,
-            TestContext.Current.CancellationToken
+            cancellationToken: TestContext.Current.CancellationToken
         );
 
         Assert.False(result.Success);
@@ -110,12 +110,40 @@ public sealed class ApiCommandServiceExecutionTests
         var result = await adapter.ExecuteCommandAsync(
             "help",
             string.Empty,
-            TestContext.Current.CancellationToken
+            cancellationToken: TestContext.Current.CancellationToken
         );
 
         Assert.False(result.Success);
         Assert.Equal(CommandErrorCode.Failed, result.ErrorCode);
         Assert.Contains("исполнитель упал", result.Text);
+    }
+
+    [Fact]
+    public async Task AdminFlagIsPassedThroughToExecutor()
+    {
+        var service = new Mock<ICommandService>(MockBehavior.Strict);
+        service
+            .Setup(instance =>
+                instance.ExecuteCommandAsync(
+                    "systeminfo",
+                    string.Empty,
+                    Entitys.Platform.Api,
+                    true,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(CommandResult.Ok("admin"));
+        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+
+        var result = await adapter.ExecuteCommandAsync(
+            "systeminfo",
+            string.Empty,
+            isAdmin: true,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        Assert.True(result.Success);
+        Assert.Equal("admin", result.Text);
     }
 
     [Fact]

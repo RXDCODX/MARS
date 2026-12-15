@@ -1,5 +1,5 @@
 /* eslint-disable unicorn/no-null -- отсутствующий мем приходит как null */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -67,7 +67,6 @@ describe("RandomMemeDetailsPage", () => {
       data: { success: true, message: "Удалено" },
     });
     api.file.mockReset();
-    api.file.mockResolvedValue({ data: {} });
   });
 
   it("показывает загрузку и затем заказ мема", async () => {
@@ -92,6 +91,7 @@ describe("RandomMemeDetailsPage", () => {
 
     const image = await screen.findByAltText("Мем #5");
     expect(image).toHaveAttribute("src", `/api/RandomMeme/file/${order.id}`);
+    expect(api.file).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Скрыть" }));
 
@@ -102,6 +102,16 @@ describe("RandomMemeDetailsPage", () => {
       screen.getByRole("button", { name: "Показать медиа файл" })
     );
     expect(await screen.findByAltText("Мем #5")).toBeTruthy();
+  });
+
+  it("показывает ошибку, если медиа не загрузилось", async () => {
+    renderPage();
+
+    const image = await screen.findByAltText("Мем #5");
+    fireEvent.error(image);
+
+    expect(await screen.findByText("Ошибка загрузки медиа файла")).toBeTruthy();
+    expect(screen.getByText("Не удалось загрузить изображение")).toBeTruthy();
   });
 
   it("удаляет заказ и возвращается к списку", async () => {

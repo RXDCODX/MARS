@@ -106,6 +106,75 @@ public class MediaPathTests
     }
 
     [Theory]
+    [InlineData(
+        "Alerts/random_meme",
+        "Alerts/random_meme/videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "/Alerts/random_meme/videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "Alerts\\random_meme\\videos\\file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "alerts/RANDOM_MEME/videos/file_2789.mp4",
+        "alerts/RANDOM_MEME/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "Alerts/random_meme",
+        "videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    [InlineData(
+        "/Alerts/random_meme/",
+        "videos/file_2789.mp4",
+        "Alerts/random_meme/videos/file_2789.mp4"
+    )]
+    public void ResolveInFolder_AcceptsRootAndFolderRelativePaths(
+        string folderPath,
+        string filePath,
+        string expected
+    )
+    {
+        Assert.Equal(expected, MediaPath.ResolveInFolder(folderPath, filePath));
+    }
+
+    [Theory]
+    [InlineData("Alerts/random_meme", "../../../appsettings.json")]
+    [InlineData("Alerts/random_meme", "..\\..\\..\\appsettings.json")]
+    [InlineData("Alerts/random_meme", "Alerts/../../x")]
+    [InlineData("Alerts/random_meme", "Alerts\\..\\..\\x")]
+    [InlineData("Alerts/random_meme", "videos/../../x")]
+    [InlineData("Alerts/random_meme", "C:\\Windows\\system32\\x")]
+    [InlineData("Alerts/random_meme", "C:/Windows/system32/x")]
+    [InlineData("Alerts/random_meme", "\\\\server\\share\\x")]
+    [InlineData("Alerts/random_meme", "\\etc\\passwd")]
+    [InlineData("Alerts/random_meme", "/../appsettings.json")]
+    [InlineData("../outside", "x.mp4")]
+    public void ResolveInFolder_RejectsPathsOutsideStorage(string folderPath, string filePath)
+    {
+        Assert.Null(MediaPath.ResolveInFolder(folderPath, filePath));
+    }
+
+    [Fact]
+    public void ResolveInFolder_LeadingSlashIsStorageRootRelative()
+    {
+        // Ведущий «/» — форма хранения URL, поэтому после Normalize это путь
+        // внутри корня, а не абсолютный путь файловой системы.
+        Assert.Equal("etc/passwd", MediaPath.ResolveInFolder("", "/etc/passwd"));
+        Assert.Equal(
+            "Alerts/random_meme/etc/passwd",
+            MediaPath.ResolveInFolder("Alerts/random_meme", "/etc/passwd")
+        );
+    }
+
+    [Theory]
     [InlineData("Alerts/random_meme/file.mp4", true)]
     [InlineData("Alerts/.private/file.mp4", false)]
     [InlineData("Alerts/.git/config", false)]

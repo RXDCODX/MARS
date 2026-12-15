@@ -27,11 +27,15 @@ public class RandomMemeController(
     /// искал в /app/Alerts/… при том что файлы лежат в /app/wwwroot/Alerts/… —
     /// выдача мемов завершалась 404.
     /// </summary>
-    private string ResolveFullPath(string folderPath, string filePath)
+    private string? ResolveFullPath(string folderPath, string filePath)
     {
-        return Path.GetFullPath(
-            Path.Combine(webHostEnvironment.WebRootPath, MediaPath.Combine(folderPath, filePath))
-        );
+        var relativePath = MediaPath.ResolveInFolder(folderPath, filePath);
+        if (relativePath is null)
+        {
+            return null;
+        }
+
+        return Path.GetFullPath(Path.Combine(webHostEnvironment.WebRootPath, relativePath));
     }
 
     #region MemeType Endpoints
@@ -311,7 +315,10 @@ public class RandomMemeController(
         ActionResult<OperationResult<MemeOrderDto?>> result;
         try
         {
-            if (!ModelState.IsValid)
+            if (
+                !ModelState.IsValid
+                || !MediaPath.IsSafeRelative(MediaPath.Normalize(createDto.FilePath))
+            )
             {
                 result = Ok(OperationResult<MemeOrderDto?>.Fail("Некорректные данные модели"));
             }
@@ -352,7 +359,10 @@ public class RandomMemeController(
         ActionResult<OperationResult<MemeOrderDto?>> result;
         try
         {
-            if (!ModelState.IsValid)
+            if (
+                !ModelState.IsValid
+                || !MediaPath.IsSafeRelative(MediaPath.Normalize(updateDto.FilePath))
+            )
             {
                 result = Ok(OperationResult<MemeOrderDto?>.Fail("Некорректные данные модели"));
             }
@@ -551,30 +561,41 @@ public class RandomMemeController(
                 }
                 else
                 {
-                    var fullFilePath = ResolveFullPath(memeType.FolderPath, memeOrder.FilePath);
-                    if (!System.IO.File.Exists(fullFilePath))
+                    var relativeFilePath = MediaPath.ResolveInFolder(
+                        memeType.FolderPath,
+                        memeOrder.FilePath
+                    );
+                    if (relativeFilePath is null)
                     {
-                        result = NotFound($"File not found at path: {fullFilePath}");
+                        result = NotFound($"MemeOrder with ID {id} has invalid file path");
                     }
                     else
                     {
-                        // Аудит Stage 3: дата выгрузки не фиксировалась.
-                        await storage.MarkDownloadedAsync(
-                            MediaPath.Combine(memeType.FolderPath, memeOrder.FilePath),
-                            cancellationToken
-                        );
+                        var fullFilePath = ResolveFullPath(memeType.FolderPath, memeOrder.FilePath);
+                        if (fullFilePath is null || !System.IO.File.Exists(fullFilePath))
+                        {
+                            result = NotFound(
+                                $"File not found at path: {fullFilePath ?? relativeFilePath}"
+                            );
+                        }
+                        else
+                        {
+                            // Аудит Stage 3: дата выгрузки не фиксировалась.
+                            await storage.MarkDownloadedAsync(relativeFilePath, cancellationToken);
 
-                        // Аудит: ReadAllBytesAsync + File(byte[]) грузил файл целиком в
-                        // память. Для видео на сотни мегабайт это исчерпывало RAM,
-                        // поэтому отдаём потоком с поддержкой Range-запросов.
-                        var fileName = MediaPath.GetFileName(memeOrder.FilePath);
+                            // Аудит: ReadAllBytesAsync + File(byte[]) грузил файл целиком в
+                            // память. Для видео на сотни мегабайт это исчерпывало RAM,
+                            // поэтому отдаём потоком с поддержкой Range-запросов.
+                            // Без fileDownloadName: иначе браузер скачивает файл вместо
+                            // предпросмотра во вкладке; скачивание инициирует UI.
+                            var fileName = MediaPath.GetFileName(memeOrder.FilePath);
 
-                        result = PhysicalFile(
-                            fullFilePath,
-                            MediaPath.GetContentType(fileName),
-                            fileName,
-                            enableRangeProcessing: true
-                        );
+                            result = PhysicalFile(
+                                fullFilePath,
+                                MediaPath.GetContentType(fileName),
+                                enableRangeProcessing: true
+                            );
+                        }
                     }
                 }
             }
@@ -621,26 +642,39 @@ public class RandomMemeController(
                 }
                 else
                 {
-                    var fullFilePath = ResolveFullPath(memeType.FolderPath, randomMeme.FilePath);
-                    if (!System.IO.File.Exists(fullFilePath))
+                    var relativeFilePath = MediaPath.ResolveInFolder(
+                        memeType.FolderPath,
+                        randomMeme.FilePath
+                    );
+                    if (relativeFilePath is null)
                     {
-                        result = NotFound($"File not found at path: {fullFilePath}");
+                        result = NotFound("Random meme has invalid file path");
                     }
                     else
                     {
-                        await storage.MarkDownloadedAsync(
-                            MediaPath.Combine(memeType.FolderPath, randomMeme.FilePath),
-                            cancellationToken
+                        var fullFilePath = ResolveFullPath(
+                            memeType.FolderPath,
+                            randomMeme.FilePath
                         );
+                        if (fullFilePath is null || !System.IO.File.Exists(fullFilePath))
+                        {
+                            result = NotFound(
+                                $"File not found at path: {fullFilePath ?? relativeFilePath}"
+                            );
+                        }
+                        else
+                        {
+                            await storage.MarkDownloadedAsync(relativeFilePath, cancellationToken);
 
-                        var fileName = MediaPath.GetFileName(randomMeme.FilePath);
+                            var fileName = MediaPath.GetFileName(randomMeme.FilePath);
 
-                        result = PhysicalFile(
-                            fullFilePath,
-                            MediaPath.GetContentType(fileName),
-                            fileName,
-                            enableRangeProcessing: true
-                        );
+                            result = PhysicalFile(
+                                fullFilePath,
+                                MediaPath.GetContentType(fileName),
+                                fileName,
+                                enableRangeProcessing: true
+                            );
+                        }
                     }
                 }
             }
