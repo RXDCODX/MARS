@@ -276,41 +276,41 @@ public class ReleaseWorkflowDispatchTests
     }
 
     /// <summary>
-    /// Мутационный гейт проверяет коммит тега, а не голову события.
+    /// Гейт релиза — обычные тесты и e2e, проверяющие коммит тега.
     /// </summary>
     /// <remarks>
     /// Гейт стоит перед <c>publish</c>, который собирает образы из checkout по
     /// <c>ref</c> тега. Без своего <c>ref</c> он проверял голову <c>main</c> и
-    /// пропускал мутации в другом коммите.
+    /// пропускал поломки в другом коммите. Мутационного гейта в релизе больше
+    /// нет.
     /// </remarks>
     [Fact]
-    public void MutationГейтПроверяетКоммитТега()
+    public void ГейтРелизаПроверяетКоммитТега()
     {
-        var mutation = JobBlock("mutation-testing-release");
+        foreach (var jobName in new[] { "tests", "e2e" })
+        {
+            var job = JobBlock(jobName);
 
-        Assert.Contains("guard", Needs(mutation));
-        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", mutation, StringComparison.Ordinal);
+            Assert.Contains("guard", Needs(job));
+            Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", job, StringComparison.Ordinal);
+        }
+
+        var workflow = ReadWorkflow();
+        Assert.DoesNotContain("mutation-matrix", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("mutation-testing-release", workflow, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Матрица мутаций считается с коммита тега, а не с головы события.
+    /// <c>publish</c> ждёт и тесты, и e2e: провал любого гейта блокирует образы.
     /// </summary>
-    /// <remarks>
-    /// <c>mutation-testing-release</c> исполняет
-    /// <c>run-mutation-tests.py</c> из checkout по тегу, а матрицу формировала
-    /// джоба с checkout по голове события (<c>main</c> при ручном запуске).
-    /// Сервис или таргет, появившийся в <c>main</c> после тега, валил гейт на
-    /// <c>Unknown mutation target(s)</c>; обратный случай молча сужал гейт.
-    /// </remarks>
     [Fact]
-    public void MutationМатрицаСчитаетсяСКоммитаТега()
+    public void PublishЖдётТестыИE2e()
     {
-        var matrix = JobBlock("mutation-matrix");
+        var needs = Needs(JobBlock("publish"));
 
-        // Без guard в needs выражение needs.guard.outputs.tag было бы пустым,
-        // и checkout молча вернулся бы к голове события.
-        Assert.Contains("guard", Needs(matrix));
-        Assert.Contains("ref: ${{ needs.guard.outputs.tag }}", matrix, StringComparison.Ordinal);
+        Assert.Contains("guard", needs);
+        Assert.Contains("tests", needs);
+        Assert.Contains("e2e", needs);
     }
 
     /// <summary>
