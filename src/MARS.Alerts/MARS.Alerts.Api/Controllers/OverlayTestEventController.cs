@@ -57,6 +57,7 @@ public class OverlayTestEventController(
         "FrogRoll",
         "MikuRoll",
         "AdhdConfig",
+        "VipAlert",
     };
 
     /// <summary>Имена событий, которые принимает эндпоинт (для сверки с манифестом).</summary>

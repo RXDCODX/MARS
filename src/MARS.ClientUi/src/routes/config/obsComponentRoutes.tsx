@@ -16,6 +16,9 @@ const AFKScreen = lazy(afkScreenLoader);
 const tekkenOverlayLoader = () => import("@/overlays/Tekken");
 const TekkenOverlay = lazy(tekkenOverlayLoader);
 
+const vipAlertLoader = () => import("@/overlays/VipAlert/VipAlert");
+const VipAlert = lazy(vipAlertLoader);
+
 const chatHorizontalLoader = () =>
   import("@/overlays/ChatHorizontal/ChatHorizontal");
 const ChatHorizontal = lazy(chatHorizontalLoader);
@@ -131,6 +134,7 @@ registerPrefetchComponents([
   frogAlertsLoader,
   mikuAlertsLoader,
   tekkenOverlayLoader,
+  vipAlertLoader,
 ]);
 
 // Массив OBS компонентов (без Layout для интеграции в OBS)
@@ -238,6 +242,18 @@ export const obsComponentRoutes: RouteConfig[] = [
       <OBSComponentWrapper>
         <Suspense fallback={<OBSLazyLoader />}>
           <GaoAlertController />
+        </Suspense>
+      </OBSComponentWrapper>
+    ),
+  },
+  {
+    path: "/vip-alert",
+    name: "VIP Алерт",
+    type: "obs",
+    element: (
+      <OBSComponentWrapper>
+        <Suspense fallback={<OBSLazyLoader />}>
+          <VipAlert />
         </Suspense>
       </OBSComponentWrapper>
     ),

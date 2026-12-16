@@ -108,4 +108,7 @@ public interface IAlertsHub
 
     /// <summary>Конфигурация раскладки ADHD изменилась.</summary>
     Task AdhdConfig(AdhdConfigEvent adhdConfig);
+
+    /// <summary>Зритель получил VIP на канале.</summary>
+    Task VipAlert(VipAlertEvent vipAlert);
 }
