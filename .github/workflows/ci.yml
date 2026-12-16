@@ -226,6 +226,26 @@ jobs:
           - MARS.Videos365.Tests
           - MARS.WaifuGacha.Tests
           - MARS.YouTube.Tests
+          - MARS.Admin.Integration.Tests
+          - MARS.Alerts.Integration.Tests
+          - MARS.AudioController.Integration.Tests
+          - MARS.Commands.Integration.Tests
+          - MARS.Discord.Integration.Tests
+          - MARS.Gateway.Integration.Tests
+          - MARS.MediaStorage.Integration.Tests
+          - MARS.OBS.Integration.Tests
+          - MARS.Scoreboard.Integration.Tests
+          - MARS.Settings.Integration.Tests
+          - MARS.Shikimori.Integration.Tests
+          - MARS.SoundRequest.Integration.Tests
+          - MARS.Steam.Integration.Tests
+          - MARS.Tekken.Integration.Tests
+          - MARS.Telegram.Integration.Tests
+          - MARS.TTS.Integration.Tests
+          - MARS.Twitch.Integration.Tests
+          - MARS.Videos365.Integration.Tests
+          - MARS.WaifuGacha.Integration.Tests
+          - MARS.YouTube.Integration.Tests
 
     steps:
       - name: Checkout
@@ -1226,4 +1246,3 @@ jobs:
           name: coverage-html
           path: coverage-report
           retention-days: 7
-

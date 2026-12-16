@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MARS.YouTube.Tests" />
+    <InternalsVisibleTo Include="MARS.YouTube.Integration.Tests" />
   </ItemGroup>
 
   <ItemGroup>

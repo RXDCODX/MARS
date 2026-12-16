@@ -22,10 +22,10 @@ public class unmutesound_command(IAudioControllerClient audioControllerClient) :
     {
         try
         {
-            var count = await audioControllerClient.UnmuteAsync(cancellationToken);
+            var response = await audioControllerClient.UnmuteAsync(cancellationToken);
 
             return CommandResult.Ok(
-                $"Комплюхтер размучен успешно. Разблокировано сессий: {count}."
+                $"Комплюхтер размучен успешно. Разблокировано сессий: {response.UnmutedSessionCount}."
             );
         }
         catch (AudioControllerUnavailableException)

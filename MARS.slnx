@@ -1,4 +1,4 @@
-<Solution>
+﻿<Solution>
   <Folder Name="/src/" />
   <Folder Name="/src/MARS.Admin/">
     <Project Path="src/MARS.Admin/MARS.Admin.Api/MARS.Admin.Api.csproj" />
@@ -262,5 +262,65 @@
   </Folder>
   <Folder Name="/tests/MARS.YouTube.Tests/">
     <Project Path="tests/MARS.YouTube.Tests/MARS.YouTube.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Admin.Integration.Tests/">
+    <Project Path="tests/MARS.Admin.Integration.Tests/MARS.Admin.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Alerts.Integration.Tests/">
+    <Project Path="tests/MARS.Alerts.Integration.Tests/MARS.Alerts.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.AudioController.Integration.Tests/">
+    <Project Path="tests/MARS.AudioController.Integration.Tests/MARS.AudioController.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Commands.Integration.Tests/">
+    <Project Path="tests/MARS.Commands.Integration.Tests/MARS.Commands.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Discord.Integration.Tests/">
+    <Project Path="tests/MARS.Discord.Integration.Tests/MARS.Discord.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Gateway.Integration.Tests/">
+    <Project Path="tests/MARS.Gateway.Integration.Tests/MARS.Gateway.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.MediaStorage.Integration.Tests/">
+    <Project Path="tests/MARS.MediaStorage.Integration.Tests/MARS.MediaStorage.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.OBS.Integration.Tests/">
+    <Project Path="tests/MARS.OBS.Integration.Tests/MARS.OBS.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Scoreboard.Integration.Tests/">
+    <Project Path="tests/MARS.Scoreboard.Integration.Tests/MARS.Scoreboard.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Settings.Integration.Tests/">
+    <Project Path="tests/MARS.Settings.Integration.Tests/MARS.Settings.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Shikimori.Integration.Tests/">
+    <Project Path="tests/MARS.Shikimori.Integration.Tests/MARS.Shikimori.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.SoundRequest.Integration.Tests/">
+    <Project Path="tests/MARS.SoundRequest.Integration.Tests/MARS.SoundRequest.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Steam.Integration.Tests/">
+    <Project Path="tests/MARS.Steam.Integration.Tests/MARS.Steam.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Tekken.Integration.Tests/">
+    <Project Path="tests/MARS.Tekken.Integration.Tests/MARS.Tekken.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Telegram.Integration.Tests/">
+    <Project Path="tests/MARS.Telegram.Integration.Tests/MARS.Telegram.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.TTS.Integration.Tests/">
+    <Project Path="tests/MARS.TTS.Integration.Tests/MARS.TTS.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Twitch.Integration.Tests/">
+    <Project Path="tests/MARS.Twitch.Integration.Tests/MARS.Twitch.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.Videos365.Integration.Tests/">
+    <Project Path="tests/MARS.Videos365.Integration.Tests/MARS.Videos365.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.WaifuGacha.Integration.Tests/">
+    <Project Path="tests/MARS.WaifuGacha.Integration.Tests/MARS.WaifuGacha.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/MARS.YouTube.Integration.Tests/">
+    <Project Path="tests/MARS.YouTube.Integration.Tests/MARS.YouTube.Integration.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,6 +1,6 @@
 ---
 name: backend-test-helpers
-description: Conventions for writing .NET tests in the MARS microservices repo — PostgreSQL fixtures, reusing helpers, passing CancellationToken, and avoiding network access. Use when adding or fixing any test under tests/.
+description: Conventions for writing .NET tests in the MARS microservices repo — PostgreSQL/RabbitMQ fixtures, real loopback hosts, integration tests to the .env/user-action boundary, passing CancellationToken, and live external tests. Use when adding or fixing any test under tests/.
 ---
 
 # Backend Test Helpers (MARS)
@@ -8,17 +8,26 @@ description: Conventions for writing .NET tests in the MARS microservices repo �
 Используй этот навык при написании **любых** тестов в `tests/MARS.X.Tests` — для
 схемы БД, сервисной логики, RabbitMQ-потребителей и файлового хранилища.
 
-## Главное правило: тест не ходит наружу
+## Главное правило: интеграция проверяется до границы секретов
 
-Ни сети, ни реального git. Всё, что наружу, заменяется заглушкой в самом
-тест-проекте. Тест, требующий `docker compose up` со стендом, считается
-негодным.
+Интеграционные тесты живут в соседних `tests/MARS.<Service>.Integration.Tests`.
+Они запускают настоящий `Program.Main` отдельным процессом на loopback-порту
+через `MARS.TestKit.Hosting.HostProcess`/`ServiceHostScenario`, ходят реальным
+клиентом и поднимают реальные зависимости в Testcontainers: PostgreSQL
+(`MarsPostgres`) и RabbitMQ (`RabbitMqContainerScope`). Тестовая конфигурация
+задаётся явными аргументами, `.env` тест не читает, `docker compose up` не
+нужен.
 
-**Исключение одно, и оно обязательное**: база. Любая проверка работы с БД идёт
-против PostgreSQL, который поднимает Testcontainers. Отдельной базы в
-репозитории нет — ни в compose, ни в `.devcontainer`; контейнер создаёт
-`tests/MARS.TestKit/Postgres/MarsPostgres.cs` при первом обращении к базе и
-убирается сам (Ryuk).
+Заглушка допустима только за границей, где дальше нужен реальный секрет из
+`.env`, вход/OAuth или действие пользователя, либо физическое устройство.
+Отсутствие `.env` — не причина не писать тест. Конкретный блокер фиксируется в
+тесте и в `docs/integration-tests.md`.
+
+Живые тесты внешних сервисов (например, MARS.YouTube с настоящим `yt-dlp` и
+YouTube) обязательны в обычном прогоне, если сервису не нужны `.env` или
+действие пользователя. `Assert.Skip` допустим только при недоступности
+сети/внешнего сервиса/бинарника с конкретной причиной. Обычные unit-тесты без
+внешних интеграций по-прежнему изолируют внешние зависимости заглушками.
 
 ## Провайдер EF: только PostgreSQL
 
@@ -69,6 +78,8 @@ await using var _ = await _factory.CreateDbContextAsync(TestContext.Current.Canc
 | Фикстура | Где | Что даёт |
 |---|---|---|
 | `PostgresTestDbContextFactory<T>` | `tests/MARS.TestKit/Postgres/` | своя база на тест + миграции сервиса |
+| `RabbitMqContainerScope` | `tests/MARS.TestKit/RabbitMq/` | реальный RabbitMQ в Testcontainers, явное удаление |
+| `HostProcess` / `ServiceHostScenario` | `tests/MARS.TestKit/Hosting/` | настоящий host на loopback-порту + БД/RabbitMQ по флагам |
 | `StorageTestContext` | `tests/MARS.MediaStorage.Tests/StorageTestContext.cs` | temp-каталог + PostgreSQL + `RecordingGitService` + `FakeTimeProvider` |
 | `RecordingGitService` | там же | считает коммиты, не ходит в git |
 | `FakeTimeProvider` | там же | управляемое `UtcNow`, `Advance(delta)` |
@@ -105,9 +116,11 @@ await service.DoAsync(ct);
 
 ## Smoke-тест в каждом проекте
 
-Каждый из 17 тестовых проектов содержит `SmokeTests.cs`: он грузит сборку сервиса
-и падает, если проект-ссылка потерялась. Пустой тест-проект иначе собрался бы
-успешно, проверяя себя и ничего.
+Каждый тестовый проект сервиса содержит `SmokeTests.cs`: он грузит сборку
+сервиса и падает, если проект-ссылка потерялась. Пустой тест-проект иначе
+собрался бы успешно, проверяя себя и ничего. В `.Integration.Tests` проверка
+запуска и health обязательна; матрица `docs/integration-tests.md` проверяется
+мета-тестом.
 
 ## Комментарии в тестах — почему, а не что
 

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MARS.AudioController\MARS.AudioController.Host\MARS.AudioController.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Platform\MARS.Platform.Infrastructure.Http\MARS.Platform.Infrastructure.Http.csproj" />
+    <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
+  </ItemGroup>
+</Project>

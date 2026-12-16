@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <InternalsVisibleTo Include="MARS.AudioController.Integration.Tests" />
+    <InternalsVisibleTo Include="MARS.Commands.Integration.Tests" />
+    <InternalsVisibleTo Include="MARS.Alerts.Integration.Tests" />
+    <InternalsVisibleTo Include="MARS.Twitch.Integration.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../MARS.AudioController.Api.Rest/MARS.AudioController.Api.Rest.csproj" />
     <ProjectReference Include="../MARS.AudioController.Application/MARS.AudioController.Application.csproj" />
     <ProjectReference Include="../MARS.AudioController.Infrastructure/MARS.AudioController.Infrastructure.csproj" />

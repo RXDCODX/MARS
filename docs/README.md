@@ -47,6 +47,7 @@
 | [Lavalink](lavalink.md) | Аудио-узел Discord: релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
 | [Подключение бота к Telegram](telegram-bot-connection.md) | Цикл входа и проб живости, таймауты, повтор отправки, метрика `mars_telegram_bot_connected`, алерт и диагностика инцидентов |
 | [Mutation testing](mutation-testing.md) | Запуск и анализ mutation-тестов |
+| [Интеграционные тесты сервисов](integration-tests.md) | Матрица host-сервисов, Testcontainers, `.env`-блокеры и живые проверки |
 
 ### Media Storage
 

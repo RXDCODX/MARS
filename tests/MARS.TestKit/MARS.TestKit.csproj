@@ -47,6 +47,7 @@
          workflow. Фикстура в Postgres/ создаёт базу на тест из этого контейнера и
          применяет настоящие миграции сервиса. -->
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.RabbitMq" />
     <!-- Npgsql напрямую: фикстура создаёт и удаляет базы (CREATE/DROP DATABASE),
          а это делается сырым SQL, вне EF. -->
     <PackageReference Include="Npgsql" />
