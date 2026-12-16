@@ -92,7 +92,6 @@ write_service_dockerfile() {
     esac
 
     cat > "${publish_dir}/${service}/Dockerfile" <<EOF
-# syntax=docker/dockerfile:1
 FROM ${base}
 WORKDIR /app
 COPY . .

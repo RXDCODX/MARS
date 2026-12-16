@@ -1,7 +1,7 @@
 name: E2E cache cleanup
 
-# Еженедельно чистит старые версии GHCR-пакетов, в которые e2e-задача пишет
-# BuildKit-кеш сборки. Актуальный и предыдущий кеш каждого сервиса остаются.
+# Еженедельно чистит старые версии GHCR-пакета кеша образа тестов e2e.
+# Актуальная и предыдущая версии кеша остаются.
 on:
   schedule:
     - cron: '0 3 * * 0'
@@ -20,6 +20,9 @@ jobs:
     name: e2e / cache cleanup
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Удалить старые версии GHCR-кеша
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
