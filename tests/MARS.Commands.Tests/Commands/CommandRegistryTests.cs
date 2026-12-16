@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
+using MARS.Commands.Application.Services.TekkenFrameData;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,6 +96,7 @@ public sealed class CommandRegistryTests
         services.AddSingleton(Mock.Of<IMarsGrpcClient>());
         services.AddSingleton(Mock.Of<IAudioControllerClient>());
         services.AddSingleton(Mock.Of<ICommandService>());
+        services.AddSingleton(Mock.Of<ITekkenFrameDataService>());
         services.AddLogging();
 
         var factory = new CommandFactory(
