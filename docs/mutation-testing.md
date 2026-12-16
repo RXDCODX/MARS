@@ -47,7 +47,8 @@ runner-скриптом (`.github/scripts/run-mutation-tests.sh` /
 1. **Push в `main` и ручной `workflow_dispatch`** — `.github/workflows/ci.yml`.
    На pull request мутационный прогон пропускается: он занимает 15+ минут на
    сервис и не входит в обязательные проверки, поэтому PR-критический путь
-   держится в пределах 12 минут.
+   держится в пределах 12 минут. Подробности и остаточный риск с
+   `cancel-in-progress` — в [`e2e-ci-optimization.md`](e2e-ci-optimization.md).
    - `mutation-matrix` формирует матрицу сервисов из `--list-services` (один
      источник истины — `TARGETS` в runner-скрипте).
    - `mutation-targets` — matrix-job: отдельная джоба на каждый сервис
