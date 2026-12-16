@@ -32,7 +32,6 @@ public sealed class SteamSession
     private static readonly TimeSpan LobbyTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan TicketTimeout = TimeSpan.FromSeconds(10);
     private readonly SemaphoreSlim _ticketGate = new(1, 1);
-    private SteamAuthTicket? _ticketHandler;
 
     // Протоколы не ограничиваем: SteamDirectory больше не выдаёт TCP-серверы,
     // и выбор только Tcp оставляет пустой список кандидатов.
@@ -101,13 +100,7 @@ public sealed class SteamSession
 
         var client = new SteamClient(_configuration);
         var callbacks = new CallbackManager(client);
-        var ticketHandler = new SteamAuthTicket();
-        client.AddHandler(ticketHandler);
-        _ticketHandler = ticketHandler;
-        var probe = new SteamCallbackProbe();
-        probe.PersonaStateReceived += OnPersonaState;
-        probe.LobbyDataReceived += OnLobbyData;
-        client.AddHandler(probe);
+        AttachHandlers(client);
 
         var loggedOn = new TaskCompletionSource<SteamUser.LoggedOnCallback>(
             TaskCreationOptions.RunContinuationsAsynchronously
@@ -332,7 +325,7 @@ public sealed class SteamSession
         await _ticketGate.WaitAsync(cancellationToken);
         try
         {
-            var handler = client.GetHandler<SteamAuthTicket>() ?? _ticketHandler;
+            var handler = client.GetHandler<SteamAuthTicket>();
 
             if (handler is null)
             {
@@ -418,7 +411,6 @@ public sealed class SteamSession
 
         _pump = null;
         Client = null;
-        _ticketHandler = null;
         _presence.Clear();
         Friends.Clear();
 
@@ -433,6 +425,25 @@ public sealed class SteamSession
         }
 
         LobbyWaiters.Clear();
+    }
+
+    /// <summary>
+    /// Добавляет обработчики сессии к клиенту SteamKit2.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="SteamAuthTicket"/> и <see cref="SteamFriends"/> SteamKit2
+    /// регистрирует сам в конструкторе <see cref="SteamClient"/>: повторный
+    /// <see cref="SteamClient.AddHandler"/> того же типа бросает
+    /// <see cref="InvalidOperationException"/>.
+    /// </remarks>
+    internal SteamCallbackProbe AttachHandlers(SteamClient client)
+    {
+        var probe = new SteamCallbackProbe();
+        probe.PersonaStateReceived += OnPersonaState;
+        probe.LobbyDataReceived += OnLobbyData;
+        client.AddHandler(probe);
+
+        return probe;
     }
 
     /// <summary>
