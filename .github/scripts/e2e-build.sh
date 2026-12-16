@@ -130,12 +130,28 @@ EOF
         client_ui_pid=$!
     fi
 
+    local phase_started
+    phase_started="$(date +%s)"
+
+    # Один restore/build решения, затем publish только копирует готовые
+    # артефакты (--no-build). Три проекта вне MARS.slnx нужны публикациям
+    # Shikimori/Twitch/TTS, поэтому их собираем отдельно.
+    dotnet restore MARS.slnx --nologo
+    dotnet build MARS.slnx -c Release --no-restore --nologo
+    for project in \
+        src/MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj \
+        src/MARS.Twitch/MARS.Twitch.Models/MARS.Twitch.Models.csproj \
+        src/MARS.TTS/MARS.TTS.Infrastructure.Onnx/MARS.TTS.Infrastructure.Onnx.csproj; do
+        dotnet restore "$project" --nologo
+        dotnet build "$project" -c Release --no-restore --nologo
+    done
+
     local line service project dll
     while IFS='|' read -r service project dll; do
         [[ -n "$service" ]] || continue
         mkdir -p "${publish_dir}/${service}"
-        dotnet restore "$project" --nologo
-        dotnet publish "$project" -c Release --no-restore -o "${publish_dir}/${service}" --nologo
+        dotnet publish "$project" -c Release --no-restore --no-build \
+            -o "${publish_dir}/${service}" --nologo
     done < <(service_specs)
 
     # TTS читает модели из /app/assets; publish их сам не копирует.
@@ -143,6 +159,8 @@ EOF
         mkdir -p "${publish_dir}/tts/assets"
         cp -a src/MARS.TTS/assets/. "${publish_dir}/tts/assets/"
     fi
+    printf 'build-dotnet\t%s\n' "$(( $(date +%s) - phase_started ))" \
+        >> "${artifacts}/timings.tsv"
 
     if ! wait "$base_pid"; then
         cat "$base_log" >&2 || true
@@ -160,15 +178,21 @@ EOF
         write_service_dockerfile "$service" "$dll"
     done < <(service_specs)
 
-    # Тонкие образы собираются по одному: это только COPY готового publish,
-    # зато нет параллельных передач контекста и конкуренции buildx-сессий.
+    # Тонкие образы — только COPY готового publish; 4 параллельных сборки
+    # сокращают последовательные ~2 минуты, не перегружая 4-ядерный раннер.
     local services=()
     mapfile -t services < <(service_specs | cut -d'|' -f1)
-    for service in "${services[@]}"; do
+    phase_started="$(date +%s)"
+    printf '%s\n' "${services[@]}" | xargs -P 4 -I{} bash -c '
+        set -e
+        service="$1"
+        publish_dir="$2"
         docker build -q -t "mars-e2e-${service}" \
             -f "${publish_dir}/${service}/Dockerfile" \
             "${publish_dir}/${service}"
-    done
+    ' _ {} "$publish_dir"
+    printf 'build-images\t%s\n' "$(( $(date +%s) - phase_started ))" \
+        >> "${artifacts}/timings.tsv"
 
     if ! wait "$tests_pid"; then
         cat "$tests_log" >&2 || true
