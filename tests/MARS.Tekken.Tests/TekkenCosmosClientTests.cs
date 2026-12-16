@@ -68,6 +68,36 @@ public sealed class TekkenCosmosClientTests
     }
 
     [Fact]
+    public async Task GetRankedHistory_ParsesTargetAsFirstAndSecondPlayer()
+    {
+        var history =
+            "{\"replayDetailList\":["
+            + "{\"battleId\":\"b1\",\"battleType\":2,\"winResult\":1,\"battleAt\":1797249223,\"1pPolarisId\":\"2MB5qq2YQ7N8\",\"1pCharaId\":\"chr_0008\",\"2pPolarisId\":\"other\",\"2pPlayerName\":\"Opponent\"},"
+            + "{\"battleId\":\"b2\",\"battleType\":2,\"winResult\":1,\"battleAt\":1797249224,\"1pPolarisId\":\"other\",\"2pPolarisId\":\"2MB5qq2YQ7N8\",\"2pCharaId\":\"chr_0014\"},"
+            + "{\"battleId\":\"b3\",\"battleType\":2,\"winResult\":1,\"battleAt\":1797249225,\"1pPolarisId\":\"other\",\"2pPolarisId\":\"another\"}"
+            + "]}";
+        var handler = new QueueHandler(EncodeAuth("s1", "backend"), EncodeRun(0, "s2", history));
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        var records = await client.GetRankedHistoryAsync(
+            "2MB5qq2YQ7N8",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(2, records.Count);
+        Assert.True(records[0].IsWin);
+        Assert.Equal("chr_0008", records[0].CharaId);
+        Assert.False(records[1].IsWin);
+        Assert.Equal("chr_0014", records[1].CharaId);
+    }
+
+    [Fact]
     public void TekkenJson_EscapesRawControlCharactersInPlayerName()
     {
         using var document = TekkenJson.Parse("{\"playerName\":\"Bad\u0001Name\",\"platform\":3}");
@@ -93,6 +123,10 @@ public sealed class TekkenCosmosClientTests
         Assert.NotNull(decoded);
         var meta = Assert.IsType<Dictionary<string, object?>>(decoded![0]);
         Assert.Equal("s", meta["session"]);
+
+        var binary = MsgPackCodec.Decode([0xc4, 0x02, 0x01, 0x02], out var binaryConsumed);
+        Assert.Equal(new byte[] { 1, 2 }, Assert.IsType<byte[]>(binary));
+        Assert.Equal(4, binaryConsumed);
     }
 
     private static string ProfileJson() =>

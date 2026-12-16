@@ -239,6 +239,48 @@ public sealed class TekkenServiceTests
     }
 
     [Fact]
+    public async Task Overlay_ReturnsTrackingSnapshotAndIdleState()
+    {
+        var fixture = new Fixture();
+        var idle = await fixture.Service.GetOverlayAsync(TestContext.Current.CancellationToken);
+        Assert.False(idle.IsTracking);
+
+        await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
+
+        var overlay = await fixture.Service.GetOverlayAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(overlay.IsTracking);
+        Assert.NotNull(overlay.Target);
+        Assert.NotNull(overlay.Stats);
+    }
+
+    [Fact]
+    public async Task Refresh_PollsImmediatelyAndRejectsMissingTarget()
+    {
+        var fixture = new Fixture();
+        var missing = await fixture.Service.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.False(missing.Success);
+
+        await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
+        fixture.Clock.Advance(TimeSpan.FromSeconds(45));
+        fixture.Api.History = [Battle("fresh", Start.AddHours(1), true)];
+
+        var refreshed = await fixture.Service.RefreshAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(refreshed.Success);
+        Assert.Equal(1, refreshed.Result!.Stats!.Wins);
+    }
+
+    [Fact]
+    public async Task PollSignal_WaitCompletesAfterNotify()
+    {
+        var signal = new TekkenPollSignal();
+        signal.Notify();
+
+        await signal.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DeleteTarget_ClearsStoredData()
     {
         var fixture = new Fixture();
