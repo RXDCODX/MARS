@@ -1135,7 +1135,7 @@ jobs:
       # иначе localhost внутри контейнера — это сам контейнер, и стенд
       # недоступен. --shm-size обязателен: 64 МБ /dev/shm не хватает Chromium, он
       # падает с "Target crashed" без внятной причины.
-      # Тесты идут двумя шардами по trait Shard; TRX и логи остаются в e2e-artifacts.
+      # Тесты идут тремя шардами по trait Shard; TRX и логи остаются в e2e-artifacts.
       - name: Навигационные тесты
         env:
           MARS_CLIENTUI_BASE_URL: http://localhost:7001

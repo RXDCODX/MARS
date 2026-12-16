@@ -108,7 +108,8 @@ build_stand() {
     local tests_log="${artifacts}/build-tests-image.log"
     local base_log="${artifacts}/build-ffmpeg-base.log"
     local client_ui_log="${artifacts}/build-client-ui.log"
-    local tests_pid base_pid client_ui_pid=""
+    local pull_log="${artifacts}/pull-images.log"
+    local tests_pid base_pid client_ui_pid="" pull_pid=""
 
     # Тяжёлые образы стартуют в фоне и перекрываются сборкой .NET.
     build_tests_image > "$tests_log" 2>&1 &
@@ -130,27 +131,33 @@ EOF
         client_ui_pid=$!
     fi
 
+    # Инфраструктурные образы (postgres, rabbitmq и т.д.) тянем заранее в фоне,
+    # чтобы compose up не тратил на это критический путь.
+    if [[ -f .env.production ]]; then
+        docker compose --env-file .env.production -f docker-compose.e2e.yml pull --quiet \
+            > "$pull_log" 2>&1 &
+        pull_pid=$!
+    fi
+
     local phase_started
     phase_started="$(date +%s)"
 
-    # Один restore/build решения, затем publish только копирует готовые
-    # артефакты (--no-build). Три проекта вне MARS.slnx нужны публикациям
-    # Shikimori/Twitch/TTS, поэтому их собираем отдельно.
+    # Один restore решения; три проекта вне MARS.slnx нужны публикациям
+    # Shikimori/Twitch/TTS. Publish собирает только граф конкретного хоста,
+    # поэтому тестовые проекты решения сюда не попадают.
     dotnet restore MARS.slnx --nologo
-    dotnet build MARS.slnx -c Release --no-restore --nologo
     for project in \
         src/MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj \
         src/MARS.Twitch/MARS.Twitch.Models/MARS.Twitch.Models.csproj \
         src/MARS.TTS/MARS.TTS.Infrastructure.Onnx/MARS.TTS.Infrastructure.Onnx.csproj; do
         dotnet restore "$project" --nologo
-        dotnet build "$project" -c Release --no-restore --nologo
     done
 
     local line service project dll
     while IFS='|' read -r service project dll; do
         [[ -n "$service" ]] || continue
         mkdir -p "${publish_dir}/${service}"
-        dotnet publish "$project" -c Release --no-restore --no-build \
+        dotnet publish "$project" -c Release --no-restore \
             -o "${publish_dir}/${service}" --nologo
     done < <(service_specs)
 
@@ -194,6 +201,11 @@ EOF
     printf 'build-images\t%s\n' "$(( $(date +%s) - phase_started ))" \
         >> "${artifacts}/timings.tsv"
 
+    if [[ -n "$pull_pid" ]] && ! wait "$pull_pid"; then
+        cat "$pull_log" >&2 || true
+        echo "::error::Не скачались образы инфраструктуры e2e." >&2
+        exit 1
+    fi
     if ! wait "$tests_pid"; then
         cat "$tests_log" >&2 || true
         echo "::error::Не собрался образ тестов." >&2

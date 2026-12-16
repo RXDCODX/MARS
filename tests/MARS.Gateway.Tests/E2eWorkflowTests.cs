@@ -37,18 +37,20 @@ public sealed partial class E2eWorkflowTests
 
             Assert.True(
                 matches.Count > 0,
-                $"{Path.GetFileName(file)} входит в ClientUiCollection, но не имеет [Trait(\"Shard\", \"A\"|\"B\")]. "
+                $"{Path.GetFileName(file)} входит в ClientUiCollection, но не имеет [Trait(\"Shard\", \"A\"|\"B\"|\"C\")]. "
                     + "Такой класс не попадёт ни в один shard e2e."
             );
-            Assert.True(
-                matches.Select(match => match.Groups["shard"].Value).Distinct().Count() == 1,
-                $"{Path.GetFileName(file)} должен иметь ровно один Shard trait."
-            );
-            shards.Add(matches[0].Groups["shard"].Value);
+            for (var index = 0; index < matches.Count; index++)
+            {
+                shards.Add(matches[index].Groups["shard"].Value);
+            }
         }
 
         Assert.True(classes > 0, "Не найдено ни одного класса навигационных тестов.");
-        Assert.Equal(new[] { "A", "B" }, shards.OrderBy(shard => shard, StringComparer.Ordinal));
+        Assert.Equal(
+            new[] { "A", "B", "C" },
+            shards.OrderBy(shard => shard, StringComparer.Ordinal)
+        );
     }
 
     /// <summary>
@@ -64,6 +66,7 @@ public sealed partial class E2eWorkflowTests
 
         Assert.Contains("-trait \"Shard=A\"", script, StringComparison.Ordinal);
         Assert.Contains("-trait \"Shard=B\"", script, StringComparison.Ordinal);
+        Assert.Contains("-trait \"Shard=C\"", script, StringComparison.Ordinal);
         Assert.Contains("-result-trx", script, StringComparison.Ordinal);
         Assert.DoesNotContain("--filter-trait", script, StringComparison.Ordinal);
         Assert.DoesNotContain("--report-trx", script, StringComparison.Ordinal);
@@ -111,10 +114,15 @@ public sealed partial class E2eWorkflowTests
             Assert.Contains($"{service}|", script, StringComparison.Ordinal);
         }
 
-        Assert.DoesNotContain("docker compose", script, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            script.Split('\n'),
+            line =>
+                line.Contains("docker compose", StringComparison.Ordinal)
+                && line.Contains(" build", StringComparison.Ordinal)
+        );
     }
 
-    [GeneratedRegex(@"\[Trait\(""Shard"", ""(?<shard>[AB])""\)\]")]
+    [GeneratedRegex(@"\[Trait\(""Shard"", ""(?<shard>[ABC])""\)\]")]
     private static partial Regex ShardTrait();
 
     [GeneratedRegex(@"^  (?<service>[a-z0-9-]+):$")]

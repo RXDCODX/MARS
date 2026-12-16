@@ -167,7 +167,7 @@ jobs:
           RABBITMQ_PASSWORD: mars
           FILTER_CLASS: ${{ inputs.filter_class }}
           FILTER_METHOD: ${{ inputs.filter_method }}
-        # Пустые inputs означают полный прогон двумя шардами; фильтры нужны для
+        # Пустые inputs означают полный прогон тремя шардами; фильтры нужны для
         # быстрой проверки одной падающей группы в одном контейнере.
         run: bash .github/scripts/e2e-timed.sh tests bash .github/scripts/e2e-tests.sh
 

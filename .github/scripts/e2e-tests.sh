@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Запускает навигационные тесты в контейнере.
 #
-# Без ручных фильтров тесты делятся на два шарда по trait Shard и идут
+# Без ручных фильтров тесты делятся на три шарда по trait Shard и идут
 # параллельно на одном стенде. Если передан FILTER_CLASS или FILTER_METHOD,
 # запускается один отфильтрованный контейнер — так удобнее отлаживать падение.
 set -euo pipefail
@@ -60,16 +60,21 @@ run_test shard-a -trait "Shard=A" &
 pid_a=$!
 run_test shard-b -trait "Shard=B" &
 pid_b=$!
+run_test shard-c -trait "Shard=C" &
+pid_c=$!
 wait "$pid_a"
 rc_a=$?
 wait "$pid_b"
 rc_b=$?
+wait "$pid_c"
+rc_c=$?
 set -e
 
 print_log shard-a
 print_log shard-b
+print_log shard-c
 
-if [[ "$rc_a" -ne 0 || "$rc_b" -ne 0 ]]; then
-    echo "Шард A: код ${rc_a}, шард B: код ${rc_b}." >&2
+if [[ "$rc_a" -ne 0 || "$rc_b" -ne 0 || "$rc_c" -ne 0 ]]; then
+    echo "Шард A: код ${rc_a}, шард B: код ${rc_b}, шард C: код ${rc_c}." >&2
     exit 1
 fi

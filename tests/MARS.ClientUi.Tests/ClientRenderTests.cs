@@ -27,10 +27,10 @@ namespace MARS.ClientUi.Tests;
 /// при броске. Без этого «зелёный» здесь означал бы «детектор не работает».
 /// </para>
 /// <para>
-/// Один тест на все маршруты, а не <c>[Theory]</c> по маршрутам: страница и контекст
-/// создаются один раз вместо шестидесяти четырёх. Навигация полной перезагрузкой
-/// (<c>GotoAsync</c>) сбрасывает состояние сторов, поэтому утечка между маршрутами
-/// исключена. При такой экономии весь обход укладывается в две с половиной минуты.
+/// Маршруты поделены на две части для разных шардов, а не на <c>[Theory]</c> по
+/// каждому маршруту: страница и контекст создаются один раз на часть вместо
+/// шестидесяти четырёх. Навигация полной перезагрузкой (<c>GotoAsync</c>)
+/// сбрасывает состояние сторов, поэтому утечка между маршрутами исключена.
 /// </para>
 /// <para>
 /// Границы ожидания: не-оверлейные страницы ждут полторы секунды, оверлейные —
@@ -42,7 +42,6 @@ namespace MARS.ClientUi.Tests;
 /// </para>
 /// </remarks>
 [Collection(ClientUiCollection.Name)]
-[Trait("Shard", "B")]
 public class ClientRenderTests(ClientUiFixture fixture)
 {
     /// <summary>Заглушка границы ошибок: её наличие означает упавший рендер.</summary>
@@ -52,7 +51,16 @@ public class ClientRenderTests(ClientUiFixture fixture)
     private const int ObsSettleMs = 3_000;
 
     [Fact]
-    public async Task Каждая_страница_открывается_без_падения_рендера()
+    [Trait("Shard", "B")]
+    public Task Каждая_страница_открывается_без_падения_рендера_часть1() =>
+        RenderPagesAsync(index => index % 2 == 0);
+
+    [Fact]
+    [Trait("Shard", "C")]
+    public Task Каждая_страница_открывается_без_падения_рендера_часть2() =>
+        RenderPagesAsync(index => index % 2 != 0);
+
+    private async Task RenderPagesAsync(Func<int, bool> include)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -85,8 +93,16 @@ public class ClientRenderTests(ClientUiFixture fixture)
 
         try
         {
-            foreach (var route in ClientRoutes.All.Where(route => route.ShouldBeOpened))
+            var routes = ClientRoutes.All.Where(route => route.ShouldBeOpened).ToArray();
+
+            for (var index = 0; index < routes.Length; index++)
             {
+                if (!include(index))
+                {
+                    continue;
+                }
+
+                var route = routes[index];
                 var path = ResolvePath(route.Path);
                 var settleMs = route.Type == "obs" ? ObsSettleMs : SiteSettleMs;
 
@@ -215,6 +231,7 @@ public class ClientRenderTests(ClientUiFixture fixture)
     /// </para>
     /// </remarks>
     [Fact]
+    [Trait("Shard", "A")]
     public void Обходятся_все_маршруты_кроме_корневого()
     {
         var skipped = ClientRoutes.All.Where(route => !route.ShouldBeOpened).ToArray();

@@ -622,7 +622,7 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    `frontend-build`, RabbitMQ на `5672`) без повторных Docker-сборок: `.NET`-
    сервисы публикуются один раз на раннере, а образы получаются тонкими
    (`aspnet` + готовый publish); образ тестов собирается параллельно в фоне.
-   Затем ждёт health checks, запускает Playwright-навигацию по Gateway двумя
+   Затем ждёт health checks, запускает Playwright-навигацию по Gateway тремя
    шардами и гарантированно останавливает стенд после проверки. Логи стенда,
    TRX и тайминги при падении сохраняются артефактом `e2e-diagnostics`; старые
    версии GHCR-кеша образа тестов чистит еженедельный `e2e-cache-cleanup.yml`,
