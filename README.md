@@ -624,9 +624,7 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    (`aspnet` + готовый publish); образ тестов собирается параллельно в фоне.
    Затем ждёт health checks, запускает Playwright-навигацию по Gateway тремя
    шардами и гарантированно останавливает стенд после проверки. Логи стенда,
-   TRX и тайминги при падении сохраняются артефактом `e2e-diagnostics`; старые
-   версии GHCR-кеша образа тестов чистит еженедельный `e2e-cache-cleanup.yml`,
-   оставляя последние две версии.
+   TRX и тайминги при падении сохраняются артефактом `e2e-diagnostics`.
    Mutation testing в PR не запускается (он идёт на push в `main` и вручную),
    чтобы укладывать PR-проверки в 12 минут.
 6. **`tests / backend coverage`** — после успешных backend-тестов объединяет

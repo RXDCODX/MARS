@@ -1037,16 +1037,11 @@ jobs:
     needs: frontend-build
     # Быстрая сборка стенда должна укладываться в минуты; зависание падаем раньше.
     timeout-minutes: 25
-    permissions:
-      contents: read
-      packages: write
     env:
       # Все команды docker compose в этом job используют e2e-entrypoint:
       # client-ui упаковывается из артефакта frontend, а RabbitMQ публикуется на
       # 5672 для сквозных тестов.
       COMPOSE_FILE: "docker-compose.e2e.yml"
-      # GHCR-кеш образа тестов обновляет только main; PR и ветки его лишь читают.
-      E2E_BUILD_CACHE_WRITE: ${{ github.ref == 'refs/heads/main' }}
       POSTGRES_PASSWORD: mars
       RABBITMQ_PASSWORD: mars
       RABBITMQ_USER: mars
@@ -1108,16 +1103,6 @@ jobs:
           # the disposable bind-mounted worktree so LibGit2Sharp accepts it.
           sudo chown -R root:root .e2e-media
           sed -i 's|^MEDIA_STORAGE_HOST_PATH=.*|MEDIA_STORAGE_HOST_PATH=./.e2e-media|' .env.production
-
-      - name: Подготовить Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Войти в GHCR для кеша сборки
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       # Скрипт публикует .NET-сервисы один раз, собирает тонкие образы и в фоне
       # готовит образ тестов; compose up получает уже готовые образы.

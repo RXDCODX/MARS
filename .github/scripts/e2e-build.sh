@@ -3,7 +3,6 @@
 #
 # Сервисы публикуются один раз на раннере, а Docker-образы получаются тонкими:
 # aspnet-база + готовый publish. Образ тестов собирается в фоне параллельно.
-# Кеш GHCR используется только для образа тестов и пишется только из main.
 set -euo pipefail
 
 readonly mode="${1:-}"
@@ -18,33 +17,8 @@ esac
 readonly artifacts="${E2E_ARTIFACTS_DIR:-e2e-artifacts}"
 readonly publish_dir=".e2e-publish"
 
-cache_repo="${E2E_BUILD_CACHE_REPO:-}"
-if [[ -z "$cache_repo" && -n "${GITHUB_REPOSITORY_OWNER:-}" ]]; then
-    owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
-    cache_repo="ghcr.io/${owner}/mars-e2e-cache"
-fi
-cache_write="$(printf '%s' "${E2E_BUILD_CACHE_WRITE:-false}" | tr '[:upper:]' '[:lower:]')"
-
-cache_ref() {
-    printf '%s-%s:main' "$cache_repo" "$1"
-}
-
 build_tests_image() {
-    local args=(
-        buildx build
-        --load
-        -f tests/MARS.ClientUi.Tests/Dockerfile
-        -t mars-clientui-tests
-    )
-
-    if [[ -n "$cache_repo" ]]; then
-        args+=(--cache-from "type=registry,ref=$(cache_ref clientui-tests)")
-        if [[ "$cache_write" == "true" ]]; then
-            args+=(--cache-to "type=registry,ref=$(cache_ref clientui-tests),mode=max,ignore-error=true")
-        fi
-    fi
-
-    docker "${args[@]}" .
+    docker build -q -f tests/MARS.ClientUi.Tests/Dockerfile -t mars-clientui-tests .
 }
 
 service_specs() {
