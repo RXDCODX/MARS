@@ -587,6 +587,23 @@
         "responses": { }
       }
     },
+    "/hubs/overlay/VipAlert": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "vipAlert",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VipAlertEvent"
+            }
+          }
+        ],
+        "responses": { }
+      }
+    },
     "/hubs/overlay/WaifuRoll": {
       "post": {
         "tags": [
@@ -2190,6 +2207,28 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "VipAlertEvent": {
+        "required": [
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string"
           }
         },
         "additionalProperties": false

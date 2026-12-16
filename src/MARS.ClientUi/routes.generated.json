@@ -111,6 +111,11 @@
       "name": "Гао алертс"
     },
     {
+      "path": "/vip-alert",
+      "type": "obs",
+      "name": "VIP Алерт"
+    },
+    {
       "path": "/adhd",
       "type": "obs",
       "name": "ADHD Layout"

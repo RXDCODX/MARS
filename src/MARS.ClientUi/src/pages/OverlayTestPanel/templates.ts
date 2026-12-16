@@ -411,6 +411,13 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     }),
   },
   {
+    event: "VipAlert",
+    title: "Vip Alert",
+    description: "Зритель получил VIP на канале.",
+    overlayRoutes: ["/vip-alert"],
+    buildPayload: () => ({ displayName: pick(names) }),
+  },
+  {
     event: "AdhdConfig",
     title: "ADHD Config",
     description: "Обновление конфигурации ADHD-раскладки.",
