@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SWAGGER_ENTRIES } from "./headerNavigation";
+import { CONTROL_ROOM_PAGES, SWAGGER_ENTRIES } from "./headerNavigation";
 
 /**
  * Документы, которые агрегатор Gateway регистрирует в Swagger UI:
@@ -26,6 +26,14 @@ const EXPECTED_DOC_NAMES = [
 const serviceEntries = SWAGGER_ENTRIES.filter(
   entry => entry.docName !== undefined
 );
+
+describe("CONTROL_ROOM_PAGES", () => {
+  it("содержит страницу Tekken", () => {
+    expect(CONTROL_ROOM_PAGES).toContainEqual(
+      expect.objectContaining({ label: "Tekken", path: "/tekken" })
+    );
+  });
+});
 
 describe("SWAGGER_ENTRIES", () => {
   it("не содержит dev-адресов: все ссылки ведут на агрегатор Gateway", () => {

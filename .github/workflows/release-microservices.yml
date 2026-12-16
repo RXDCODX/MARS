@@ -331,6 +331,8 @@ jobs:
             project: MARS.Settings/MARS.Settings.Host
           - service: steam
             project: MARS.Steam/MARS.Steam.Host
+          - service: tekken
+            project: MARS.Tekken/MARS.Tekken.Host
           - service: admin
             project: MARS.Admin/MARS.Admin.Api
           - service: youtube
@@ -478,7 +480,7 @@ jobs:
           # `ReleaseWorkflowImageListTests` в MARS.Gateway.Tests: сводка релиза
           # однажды разошлась с матрицей на два образа (`client-ui`, `shikimori`),
           # и они публиковались, но в итог не попадали.
-          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs videos365 alerts scoreboard media-storage shikimori settings steam admin youtube"
+          services="gateway client-ui twitch-core waifu-gacha telegram discord commands sound-request tts obs videos365 alerts scoreboard media-storage shikimori settings steam tekken admin youtube"
 
           echo "### Опубликованные образы" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"

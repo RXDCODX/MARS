@@ -46,6 +46,7 @@ public class ComposeDependencyTests
             ["shikimori"] = ["db-init"],
             ["settings"] = ["db-init"],
             ["steam"] = ["db-init"],
+            ["tekken"] = ["db-init"],
             ["alerts"] = ["media-storage", "db-init", "rabbitmq"],
             ["scoreboard"] = ["db-init"],
             ["media-storage"] = ["db-init"],

@@ -1,0 +1,519 @@
+using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
+using MARS.Tekken.Application.Models;
+using MARS.Tekken.Application.Ports;
+using MARS.Tekken.Domain.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace MARS.Tekken.Application.Services;
+
+/// <summary>Сценарии слежки за Tekken ID и расчёт статистики за 24 часа.</summary>
+public sealed class TekkenService(
+    ITekkenRepository repository,
+    ITekkenApiClient api,
+    ISteamProfileClient steamProfiles,
+    TekkenPollSignal signal,
+    IBusinessActivityLogger activity,
+    TimeProvider timeProvider,
+    ILogger<TekkenService> logger
+)
+{
+    private static readonly TimeSpan StatsWindow = TimeSpan.FromHours(24);
+    private readonly SemaphoreSlim _mutationGate = new(1, 1);
+
+    public async Task<TekkenStatusDto> GetStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await repository.GetSettingsAsync(cancellationToken);
+        var target = await repository.GetTargetAsync(cancellationToken);
+
+        return await BuildStatusAsync(settings, target, cancellationToken);
+    }
+
+    public async Task<TekkenOverlayDto> GetOverlayAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var target = await repository.GetTargetAsync(cancellationToken);
+
+        if (target is null)
+        {
+            return new TekkenOverlayDto();
+        }
+
+        var stats = await BuildStatsAsync(target, cancellationToken);
+
+        return new TekkenOverlayDto
+        {
+            IsTracking = true,
+            Target = ToTargetDto(target),
+            Stats = stats,
+            ErrorMessage = target.LastError,
+            LastSuccessAtUtc = target.LastSuccessAtUtc,
+        };
+    }
+
+    public async Task<OperationResult<TekkenTargetPreviewDto>> PreviewAsync(
+        string? tekkenId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var normalized = TekkenId.Normalize(tekkenId);
+
+        if (!TekkenId.IsValid(normalized))
+        {
+            return OperationResult<TekkenTargetPreviewDto>.Fail(
+                "Tekken ID должен состоять из 12 букв и цифр (дефисы можно не вводить)."
+            );
+        }
+
+        try
+        {
+            var preview = await BuildPreviewAsync(normalized, cancellationToken);
+
+            return OperationResult<TekkenTargetPreviewDto>.Ok(preview);
+        }
+        catch (Exception ex) when (ex is TekkenApiException or TekkenSteamException)
+        {
+            return OperationResult<TekkenTargetPreviewDto>.Fail(ex.Message);
+        }
+    }
+
+    public async Task<OperationResult<TekkenStatusDto>> ConfirmAsync(
+        string? tekkenId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var normalized = TekkenId.Normalize(tekkenId);
+
+        if (!TekkenId.IsValid(normalized))
+        {
+            return OperationResult<TekkenStatusDto>.Fail(
+                "Tekken ID должен состоять из 12 букв и цифр (дефисы можно не вводить)."
+            );
+        }
+
+        await _mutationGate.WaitAsync(cancellationToken);
+        try
+        {
+            TekkenTargetPreviewDto preview;
+
+            try
+            {
+                preview = await BuildPreviewAsync(normalized, cancellationToken);
+            }
+            catch (Exception ex) when (ex is TekkenApiException or TekkenSteamException)
+            {
+                return OperationResult<TekkenStatusDto>.Fail(ex.Message);
+            }
+
+            await repository.ClearTargetAndDataAsync(cancellationToken);
+
+            var now = timeProvider.GetUtcNow();
+            var target = new TrackedTarget
+            {
+                PolarisId = preview.TekkenId,
+                DisplayTekkenId = preview.DisplayTekkenId,
+                PlayerName = preview.PlayerName,
+                Platform = preview.Platform,
+                PlatformLabel = preview.PlatformLabel,
+                SteamId64 = preview.SteamId64,
+                SteamNickname = preview.SteamNickname,
+                AvatarUrl = preview.AvatarUrl,
+                MainCharaId = preview.MainCharaId,
+                MainCharaName = preview.MainCharaName,
+                MainCharaRank = preview.MainCharaRank,
+                MainCharaRankName = preview.MainCharaRankName,
+                MainCharaRankPoint = preview.MainCharaRankPoint,
+                TekkenPower = preview.TekkenPower,
+                BaselineCharaId = preview.MainCharaId,
+                BaselineRankPoint = preview.MainCharaRankPoint,
+                TrackingStartedAtUtc = now,
+                LastSuccessAtUtc = now,
+            };
+
+            await repository.SaveTargetAsync(target, cancellationToken);
+            await PollCoreAsync(recordPoints: false, cancellationToken);
+
+            activity.Log(
+                new BusinessActivity
+                {
+                    Category = "tekken-tracking",
+                    Action = "target-confirmed",
+                    Summary = $"Слежка запущена за Tekken ID {target.DisplayTekkenId}",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "admin",
+                    SubjectType = "target",
+                    SubjectId = target.PolarisId,
+                }
+            );
+
+            signal.Notify();
+
+            var saved = await repository.GetTargetAsync(cancellationToken);
+            var settings = await repository.GetSettingsAsync(cancellationToken);
+
+            return OperationResult<TekkenStatusDto>.Ok(
+                await BuildStatusAsync(settings, saved, cancellationToken)
+            );
+        }
+        finally
+        {
+            _mutationGate.Release();
+        }
+    }
+
+    public async Task<OperationResult<TekkenStatusDto>> DeleteTargetAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await _mutationGate.WaitAsync(cancellationToken);
+        try
+        {
+            var target = await repository.GetTargetAsync(cancellationToken);
+            await repository.ClearTargetAndDataAsync(cancellationToken);
+
+            if (target is not null)
+            {
+                activity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "tekken-tracking",
+                        Action = "target-cleared",
+                        Summary = $"Слежка остановлена, данные {target.DisplayTekkenId} очищены",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        SubjectType = "target",
+                        SubjectId = target.PolarisId,
+                    }
+                );
+            }
+
+            signal.Notify();
+
+            var settings = await repository.GetSettingsAsync(cancellationToken);
+            return OperationResult<TekkenStatusDto>.Ok(
+                await BuildStatusAsync(settings, null, cancellationToken)
+            );
+        }
+        finally
+        {
+            _mutationGate.Release();
+        }
+    }
+
+    public async Task<OperationResult<TekkenStatusDto>> SetPollIntervalAsync(
+        int pollIntervalSeconds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (
+            pollIntervalSeconds < TrackerSettings.MinPollIntervalSeconds
+            || pollIntervalSeconds > TrackerSettings.MaxPollIntervalSeconds
+        )
+        {
+            return OperationResult<TekkenStatusDto>.Fail(
+                $"Интервал опроса должен быть от {TrackerSettings.MinPollIntervalSeconds} до {TrackerSettings.MaxPollIntervalSeconds} секунд."
+            );
+        }
+
+        var settings = await repository.GetSettingsAsync(cancellationToken);
+        settings.PollIntervalSeconds = pollIntervalSeconds;
+        await repository.SaveSettingsAsync(settings, cancellationToken);
+        signal.Notify();
+
+        return OperationResult<TekkenStatusDto>.Ok(await GetStatusAsync(cancellationToken));
+    }
+
+    public async Task<OperationResult<TekkenStatusDto>> RefreshAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        await _mutationGate.WaitAsync(cancellationToken);
+        try
+        {
+            var target = await repository.GetTargetAsync(cancellationToken);
+
+            if (target is null)
+            {
+                return OperationResult<TekkenStatusDto>.Fail("Цель слежки ещё не выбрана.");
+            }
+
+            await PollCoreAsync(recordPoints: true, cancellationToken);
+
+            var settings = await repository.GetSettingsAsync(cancellationToken);
+            var saved = await repository.GetTargetAsync(cancellationToken);
+
+            return OperationResult<TekkenStatusDto>.Ok(
+                await BuildStatusAsync(settings, saved, cancellationToken)
+            );
+        }
+        finally
+        {
+            _mutationGate.Release();
+        }
+    }
+
+    /// <summary>Один шаг опроса; вызывается фоновым воркером.</summary>
+    public async Task PollAsync(CancellationToken cancellationToken = default)
+    {
+        await _mutationGate.WaitAsync(cancellationToken);
+        try
+        {
+            var target = await repository.GetTargetAsync(cancellationToken);
+
+            if (target is not null)
+            {
+                await PollCoreAsync(recordPoints: true, cancellationToken);
+            }
+        }
+        finally
+        {
+            _mutationGate.Release();
+        }
+    }
+
+    private async Task<TekkenTargetPreviewDto> BuildPreviewAsync(
+        string polarisId,
+        CancellationToken cancellationToken
+    )
+    {
+        var profile = await api.GetProfileAsync(polarisId, cancellationToken);
+        var platform = profile.Platform ?? 0;
+        var steamId = platform == 3 ? profile.PUserId ?? profile.OnlineId : null;
+        SteamPublicProfile? steam = null;
+
+        if (platform == 3 && !string.IsNullOrWhiteSpace(steamId))
+        {
+            steam = await steamProfiles.GetPublicProfileAsync(steamId, cancellationToken);
+        }
+
+        return new TekkenTargetPreviewDto
+        {
+            TekkenId = polarisId,
+            DisplayTekkenId = TekkenId.Format(polarisId),
+            PlayerName = string.IsNullOrWhiteSpace(profile.PlayerName)
+                ? steam?.Nickname ?? polarisId
+                : profile.PlayerName,
+            Platform = platform,
+            PlatformLabel = TekkenCatalog.PlatformLabel(platform),
+            SteamId64 = steamId,
+            SteamNickname = steam?.Nickname,
+            AvatarUrl = steam?.AvatarUrl,
+            MainCharaId = profile.MainCharaId,
+            MainCharaName = TekkenCatalog.CharacterName(profile.MainCharaId),
+            MainCharaRank = profile.MainCharaRank,
+            MainCharaRankName = TekkenCatalog.RankName(profile.MainCharaRank),
+            MainCharaRankPoint = profile.MainCharaRankPoint,
+            TekkenPower = profile.TekkenPower,
+        };
+    }
+
+    private async Task PollCoreAsync(bool recordPoints, CancellationToken cancellationToken)
+    {
+        var target = await repository.GetTargetAsync(cancellationToken);
+
+        if (target is null)
+        {
+            return;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        target.LastPolledAtUtc = now;
+
+        try
+        {
+            var history = await api.GetRankedHistoryAsync(target.PolarisId, cancellationToken);
+            var profile = await api.GetProfileAsync(target.PolarisId, cancellationToken);
+            var known = await repository.GetKnownBattleIdsAsync(
+                target.PolarisId,
+                cancellationToken
+            );
+            var cutoff = now - StatsWindow;
+
+            var newBattles = history
+                .Where(record => record.BattleAtUtc >= cutoff)
+                .Where(record => !known.Contains(record.BattleId))
+                .GroupBy(record => record.BattleId, StringComparer.Ordinal)
+                .Select(group => group.First())
+                .Select(record => new RankedBattle
+                {
+                    BattleId = record.BattleId,
+                    PolarisId = target.PolarisId,
+                    BattleAtUtc = record.BattleAtUtc,
+                    IsWin = record.IsWin,
+                    CharaId = record.CharaId,
+                    OpponentPolarisId = record.OpponentPolarisId,
+                    OpponentName = record.OpponentName,
+                })
+                .ToList();
+
+            RankPointChange? pointChange = null;
+
+            if (recordPoints)
+            {
+                if (
+                    !string.Equals(
+                        target.BaselineCharaId,
+                        profile.MainCharaId,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    // Персонаж сменился: разница между персонажами — не очки ранга.
+                    target.BaselineCharaId = profile.MainCharaId;
+                    target.BaselineRankPoint = profile.MainCharaRankPoint;
+                }
+                else if (
+                    target.BaselineRankPoint is not null
+                    && profile.MainCharaRankPoint is not null
+                    && target.BaselineRankPoint != profile.MainCharaRankPoint
+                )
+                {
+                    var delta = profile.MainCharaRankPoint.Value - target.BaselineRankPoint.Value;
+
+                    pointChange = new RankPointChange
+                    {
+                        PolarisId = target.PolarisId,
+                        Delta = delta,
+                        CharaId = profile.MainCharaId,
+                        ObservedAtUtc = now,
+                        BattleId = newBattles.Count == 1 ? newBattles[0].BattleId : null,
+                        Kind = newBattles.Count switch
+                        {
+                            1 => "single",
+                            > 1 => "batch",
+                            _ => "profile",
+                        },
+                    };
+
+                    target.BaselineRankPoint = profile.MainCharaRankPoint;
+                }
+            }
+            else
+            {
+                target.BaselineCharaId = profile.MainCharaId;
+                target.BaselineRankPoint = profile.MainCharaRankPoint;
+            }
+
+            ApplyProfile(target, profile);
+            target.LastSuccessAtUtc = now;
+            target.LastError = null;
+
+            await repository.SavePollResultAsync(
+                target,
+                newBattles,
+                pointChange,
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is TekkenApiException or TekkenSteamException)
+        {
+            target.LastError = ex.Message;
+            await repository.SaveTargetAsync(target, CancellationToken.None);
+            logger.LogWarning(ex, "Опрос Tekken ID {PolarisId} не выполнен", target.PolarisId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            target.LastError = "Не удалось получить данные из Tekken API. Попробуйте позже.";
+            await repository.SaveTargetAsync(target, CancellationToken.None);
+            logger.LogError(ex, "Ошибка опроса Tekken ID {PolarisId}", target.PolarisId);
+        }
+    }
+
+    private static void ApplyProfile(TrackedTarget target, TekkenProfile profile)
+    {
+        if (!string.IsNullOrWhiteSpace(profile.PlayerName))
+        {
+            target.PlayerName = profile.PlayerName;
+        }
+
+        target.MainCharaId = profile.MainCharaId;
+        target.MainCharaName = TekkenCatalog.CharacterName(profile.MainCharaId);
+        target.MainCharaRank = profile.MainCharaRank;
+        target.MainCharaRankName = TekkenCatalog.RankName(profile.MainCharaRank);
+        target.MainCharaRankPoint = profile.MainCharaRankPoint;
+        target.TekkenPower = profile.TekkenPower;
+    }
+
+    private async Task<TekkenStatusDto> BuildStatusAsync(
+        TrackerSettings settings,
+        TrackedTarget? target,
+        CancellationToken cancellationToken
+    )
+    {
+        if (target is null)
+        {
+            return new TekkenStatusDto
+            {
+                PollIntervalSeconds = settings.PollIntervalSeconds,
+                IsTracking = false,
+            };
+        }
+
+        return new TekkenStatusDto
+        {
+            Target = ToTargetDto(target),
+            PollIntervalSeconds = settings.PollIntervalSeconds,
+            IsTracking = true,
+            ErrorMessage = target.LastError,
+            LastSuccessAtUtc = target.LastSuccessAtUtc,
+            Stats = await BuildStatsAsync(target, cancellationToken),
+        };
+    }
+
+    private async Task<TekkenStatsDto> BuildStatsAsync(
+        TrackedTarget target,
+        CancellationToken cancellationToken
+    )
+    {
+        var cutoff = timeProvider.GetUtcNow() - StatsWindow;
+        var battles = await repository.GetBattlesSinceAsync(
+            target.PolarisId,
+            cutoff,
+            cancellationToken
+        );
+        var changes = await repository.GetPointChangesSinceAsync(
+            target.PolarisId,
+            cutoff,
+            cancellationToken
+        );
+
+        var wins = battles.Count(battle => battle.IsWin);
+        var losses = battles.Count - wins;
+        var gained = changes.Where(change => change.Delta > 0).Sum(change => (long)change.Delta);
+        var lost = changes.Where(change => change.Delta < 0).Sum(change => (long)-change.Delta);
+
+        return new TekkenStatsDto
+        {
+            Wins = wins,
+            Losses = losses,
+            PointsGained = gained,
+            PointsLost = lost,
+            PointsBalance = gained - lost,
+            CurrentRank = target.MainCharaRank,
+            CurrentRankName = target.MainCharaRankName,
+            CurrentRankPoint = target.MainCharaRankPoint,
+        };
+    }
+
+    private static TekkenTargetDto ToTargetDto(TrackedTarget target) =>
+        new()
+        {
+            TekkenId = target.PolarisId,
+            DisplayTekkenId = target.DisplayTekkenId,
+            PlayerName = target.PlayerName,
+            SteamNickname = target.SteamNickname,
+            Platform = target.Platform,
+            PlatformLabel = target.PlatformLabel,
+            AvatarUrl = target.AvatarUrl,
+            MainCharaId = target.MainCharaId,
+            MainCharaName = target.MainCharaName,
+            MainCharaRank = target.MainCharaRank,
+            MainCharaRankName = target.MainCharaRankName,
+            MainCharaRankPoint = target.MainCharaRankPoint,
+        };
+}

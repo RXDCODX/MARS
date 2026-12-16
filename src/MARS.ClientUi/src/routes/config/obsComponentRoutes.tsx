@@ -13,6 +13,9 @@ import { RouteConfig } from "./RouteConfig";
 const afkScreenLoader = () => import("@/overlays/AFKScreen/AFKScreen");
 const AFKScreen = lazy(afkScreenLoader);
 
+const tekkenOverlayLoader = () => import("@/overlays/Tekken");
+const TekkenOverlay = lazy(tekkenOverlayLoader);
+
 const chatHorizontalLoader = () =>
   import("@/overlays/ChatHorizontal/ChatHorizontal");
 const ChatHorizontal = lazy(chatHorizontalLoader);
@@ -127,6 +130,7 @@ registerPrefetchComponents([
   fumoAlertsLoader,
   frogAlertsLoader,
   mikuAlertsLoader,
+  tekkenOverlayLoader,
 ]);
 
 // Массив OBS компонентов (без Layout для интеграции в OBS)
@@ -414,6 +418,18 @@ export const obsComponentRoutes: RouteConfig[] = [
       <OBSComponentWrapperNoHub>
         <Suspense fallback={<OBSLazyLoader />}>
           <AFKScreen />
+        </Suspense>
+      </OBSComponentWrapperNoHub>
+    ),
+  },
+  {
+    path: "/tekken-overlay",
+    name: "Tekken оверлей",
+    type: "obs",
+    element: (
+      <OBSComponentWrapperNoHub>
+        <Suspense fallback={<OBSLazyLoader />}>
+          <TekkenOverlay />
         </Suspense>
       </OBSComponentWrapperNoHub>
     ),

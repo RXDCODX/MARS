@@ -35,6 +35,7 @@ settings|src/MARS.Settings/MARS.Settings.Host/MARS.Settings.Host.csproj|MARS.Set
 shikimori|src/MARS.Shikimori/MARS.Shikimori.Host/MARS.Shikimori.Host.csproj|MARS.Shikimori.Host.dll
 sound-request|src/MARS.SoundRequest/MARS.SoundRequest.Host/MARS.SoundRequest.Host.csproj|MARS.SoundRequest.Host.dll
 steam|src/MARS.Steam/MARS.Steam.Host/MARS.Steam.Host.csproj|MARS.Steam.Host.dll
+tekken|src/MARS.Tekken/MARS.Tekken.Host/MARS.Tekken.Host.csproj|MARS.Tekken.Host.dll
 telegram|src/MARS.Telegram/MARS.Telegram.Host/MARS.Telegram.Host.csproj|MARS.Telegram.Host.dll
 tts|src/MARS.TTS/MARS.TTS.Host/MARS.TTS.Host.csproj|MARS.TTS.Host.dll
 twitch-core|src/MARS.Twitch/MARS.Twitch.Host/MARS.Twitch.Host.csproj|MARS.Twitch.Host.dll

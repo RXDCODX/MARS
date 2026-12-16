@@ -606,6 +606,7 @@ public partial class EnvironmentFilesTests
         "MARS_SHIKIMORI_PASSWORD",
         "MARS_SETTINGS_PASSWORD",
         "MARS_STEAM_PASSWORD",
+        "MARS_TEKKEN_PASSWORD",
         "MARS_ADMIN_PASSWORD",
         "MARS_ALERTS_PASSWORD",
         "MARS_COMMANDS_PASSWORD",

@@ -219,6 +219,7 @@ jobs:
           - MARS.Settings.Tests
           - MARS.SoundRequest.Tests
           - MARS.Steam.Tests
+          - MARS.Tekken.Tests
           - MARS.Telegram.Tests
           - MARS.TTS.Tests
           - MARS.Twitch.Tests
@@ -1054,6 +1055,7 @@ jobs:
       MARS_SHIKIMORI_PASSWORD: mars
       MARS_SETTINGS_PASSWORD: mars
       MARS_STEAM_PASSWORD: mars
+      MARS_TEKKEN_PASSWORD: mars
       MARS_ADMIN_PASSWORD: mars
       MARS_ALERTS_PASSWORD: mars
       MARS_VIDEOS365_PASSWORD: mars

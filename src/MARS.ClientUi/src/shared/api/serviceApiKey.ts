@@ -41,6 +41,7 @@ const GATEWAY_MANAGED_PATH_PREFIXES = [
   "/api/StreamArchive",
   "/api/ShikimoriRateLimiter",
   "/api/Steam",
+  "/api/Tekken",
 ] as const;
 
 /**
@@ -232,10 +233,7 @@ export function subscribeServiceApiKey(
   addEventListener("storage", handleStorageChange);
 
   return () => {
-    removeEventListener(
-      SERVICE_API_KEY_CHANGED_EVENT,
-      handleLocalChange
-    );
+    removeEventListener(SERVICE_API_KEY_CHANGED_EVENT, handleLocalChange);
     removeEventListener("storage", handleStorageChange);
   };
 }

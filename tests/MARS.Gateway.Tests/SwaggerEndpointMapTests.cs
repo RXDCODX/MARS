@@ -35,6 +35,7 @@ public class SwaggerEndpointMapTests
             "Admin",
             "Settings",
             "Steam",
+            "Tekken",
         };
 
         foreach (var name in expected)

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Moq" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MARS.Tekken\MARS.Tekken.Api\MARS.Tekken.Api.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Tekken\MARS.Tekken.Application\MARS.Tekken.Application.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Tekken\MARS.Tekken.Domain\MARS.Tekken.Domain.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Tekken\MARS.Tekken.Host\MARS.Tekken.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Tekken\MARS.Tekken.Infrastructure\MARS.Tekken.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Tekken\MARS.Tekken.Infrastructure.Postgres\MARS.Tekken.Infrastructure.Postgres.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
+  </ItemGroup>
+</Project>

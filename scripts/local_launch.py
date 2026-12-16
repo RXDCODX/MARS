@@ -338,6 +338,12 @@ def main():
         project_directory = os.path.relpath(directory, sources)
         profile = os.path.join(directory, "Properties", "launchSettings.json")
 
+        # Specs-проекты генерируют OpenAPI и не являются сервисами: у них нет
+        # ServiceEndpoints, метрик и compose-контейнера (так же их отбирает
+        # LocalLaunchSettingsTests).
+        if any(part.endswith(".Specs") for part in project_directory.split(os.sep)):
+            continue
+
         if os.path.isfile(profile):
             targets.append((project_name, project_directory))
 

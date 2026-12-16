@@ -1,0 +1,172 @@
+.card {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 12px;
+  background: rgb(8 10 14 / 86%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  color: #f8fafc;
+  font-family: Bahnschrift, "Segoe UI", sans-serif;
+  line-height: 1.25;
+  pointer-events: none;
+  user-select: none;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatar {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  color: #e2e8f0;
+  object-fit: cover;
+  overflow: hidden;
+
+  svg {
+    width: 55%;
+    height: 55%;
+  }
+}
+
+.identityText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.name {
+  overflow: hidden;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subline {
+  overflow: hidden;
+  color: #cbd5e1;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.record {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.recordSide {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.recordLabel {
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.recordValue {
+  color: #fff;
+  font-size: 25px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.recordDash {
+  color: #94a3b8;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0 0;
+
+  div {
+    min-width: 0;
+  }
+
+  dt {
+    color: #cbd5e1;
+    font-size: 10px;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    color: #fff;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+}
+
+.positive {
+  color: #86efac !important;
+}
+
+.negative {
+  color: #fca5a5 !important;
+}
+
+.error {
+  margin: 10px 0 0;
+  padding: 7px 9px;
+  border: 1px solid rgb(252 165 165 / 45%);
+  border-radius: 8px;
+  background: rgb(127 29 29 / 72%);
+  color: #fee2e2;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.updated {
+  display: block;
+  margin-top: 8px;
+  color: #94a3b8;
+  font-size: 10px;
+  text-align: right;
+}

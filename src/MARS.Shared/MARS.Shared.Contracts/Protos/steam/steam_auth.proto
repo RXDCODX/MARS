@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package mars.steam;
+
+option csharp_namespace = "MARS.Shared.Contracts.Steam";
+
+// Выдача Steam auth session ticket для мобильного/сетевого клиента.
+service SteamAuthService {
+  rpc GetAuthSessionTicket (GetAuthSessionTicketRequest) returns (GetAuthSessionTicketResponse);
+}
+
+message GetAuthSessionTicketRequest {
+  uint32 app_id = 1;
+}
+
+message GetAuthSessionTicketResponse {
+  string steam_id64 = 1;
+  string ticket_hex = 2;
+}

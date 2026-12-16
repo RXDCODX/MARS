@@ -2,6 +2,7 @@ using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Steam.Api.Grpc;
 using MARS.Steam.Api.Hubs;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Application.Services;
@@ -26,6 +27,7 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         builder.AddMarsDefaults("MARS.Steam", "SteamDb");
+        builder.AddMarsGrpcHosting();
 
         builder.Services.AddMarsDbContext<SteamDbContext>(
             builder.Configuration,
@@ -57,6 +59,8 @@ public class Program
         app.UseMarsDefaults();
         app.MapControllers();
         app.MapHub<SteamHub>("/hubs/steam");
+        app.MapGrpcService<SteamAuthGrpcService>()
+            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
         app.MapGet("/", () => "MARS.Steam is running");
         ApplicationBuilt?.Invoke(app);
 

@@ -186,6 +186,11 @@
       "name": "AFK экран"
     },
     {
+      "path": "/tekken-overlay",
+      "type": "obs",
+      "name": "Tekken оверлей"
+    },
+    {
       "path": "/root-state",
       "type": "control panel",
       "name": "RootState"
@@ -214,6 +219,11 @@
       "path": "/steam",
       "type": "control panel",
       "name": "Steam"
+    },
+    {
+      "path": "/tekken",
+      "type": "control panel",
+      "name": "Tekken"
     },
     {
       "path": "/twitch-users",
