@@ -2,7 +2,7 @@ using MARS.Commands.Application.Services.TekkenFrameData;
 using MARS.Commands.Domain.Entities;
 using MARS.Commands.Infrastructure.Postgres.Repositories;
 
-namespace MARS.Commands.Tests;
+namespace MARS.Commands.Tests.Commands;
 
 public sealed class TekkenFrameDataRepositoryTests : IDisposable
 {
