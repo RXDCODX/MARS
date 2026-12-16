@@ -3,12 +3,14 @@ using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Models;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
 namespace MARS.AudioController.Api.Rest.Controllers;
 
 [ApiController]
+[Authorize(Policy = "ServiceApiKey")]
 [Route("api/[controller]")]
 public class MixerController(
     IAudioMixerService audioMixerService,

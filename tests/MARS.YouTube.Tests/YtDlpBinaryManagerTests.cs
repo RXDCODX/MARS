@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using MARS.YouTube.Infrastructure.YtDlp.Binaries;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
 using MARS.YouTube.Tests.Fakes;
@@ -136,6 +137,29 @@ public class YtDlpBinaryManagerTests
 
         Assert.Equal(3, versions.Length);
         Assert.Contains(versions, path => Path.GetFileName(path) == "yt-dlp-5");
+    }
+
+    [Theory]
+    [InlineData("linux", Architecture.X64, "yt-dlp_linux")]
+    [InlineData("linux", Architecture.Arm64, "yt-dlp_linux_aarch64")]
+    [InlineData("linux", Architecture.Arm, "yt-dlp_linux_armv7l")]
+    [InlineData("windows", Architecture.X64, "yt-dlp.exe")]
+    [InlineData("windows", Architecture.X86, "yt-dlp_x86.exe")]
+    [InlineData("macos", Architecture.Arm64, "yt-dlp_macos")]
+    public void ReleaseAssetMatchesOperatingSystemAndArchitecture(
+        string platform,
+        Architecture architecture,
+        string expected
+    )
+    {
+        var os = platform switch
+        {
+            "windows" => OSPlatform.Windows,
+            "macos" => OSPlatform.OSX,
+            _ => OSPlatform.Linux,
+        };
+
+        Assert.Equal(expected, YtDlpBinaryManager.ResolveAssetName(os, architecture));
     }
 
     private static YouTubeOptions CreateOptions(string root) =>

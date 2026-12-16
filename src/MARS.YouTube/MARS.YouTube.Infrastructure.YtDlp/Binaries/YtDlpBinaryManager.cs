@@ -290,12 +290,34 @@ public sealed class YtDlpBinaryManager : IYtDlpBinaryManager
             _ => "yt-dlp/yt-dlp",
         };
 
-        var asset =
-            RuntimeInformation.ProcessArchitecture == Architecture.Arm64
-                ? "yt-dlp_linux_aarch64"
-                : "yt-dlp_linux";
+        var asset = ResolveAssetName(
+            OperatingSystem.IsWindows() ? OSPlatform.Windows
+                : OperatingSystem.IsMacOS() ? OSPlatform.OSX
+                : OSPlatform.Linux,
+            RuntimeInformation.ProcessArchitecture
+        );
 
         return new Uri($"https://github.com/{repository}/releases/latest/download/{asset}");
+    }
+
+    internal static string ResolveAssetName(OSPlatform platform, Architecture architecture)
+    {
+        if (platform == OSPlatform.Windows)
+        {
+            return architecture == Architecture.X86 ? "yt-dlp_x86.exe" : "yt-dlp.exe";
+        }
+
+        if (platform == OSPlatform.OSX)
+        {
+            return "yt-dlp_macos";
+        }
+
+        return architecture switch
+        {
+            Architecture.Arm64 => "yt-dlp_linux_aarch64",
+            Architecture.Arm => "yt-dlp_linux_armv7l",
+            _ => "yt-dlp_linux",
+        };
     }
 
     private string IncomingPath() =>

@@ -1,3 +1,4 @@
+using MARS.AudioController.Api.Rest.Controllers;
 using MARS.AudioController.Application.Configuration;
 using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Infrastructure.Services.Naaudio;
@@ -8,7 +9,10 @@ namespace MARS.AudioController.Host;
 
 public class Program
 {
-    private static async Task Main(string[] args)
+    internal static WebApplication CreateApplication(
+        string[] args,
+        Action<IServiceCollection>? configureServices = null
+    )
     {
         var builder = WebApplication.CreateBuilder(args);
 
@@ -21,13 +25,22 @@ public class Program
         builder.Services.AddSingleton<IAudioDeviceService, NaaudioAudioDeviceService>();
         builder.Services.AddSingleton<IAudioMixerService, NaaudioAudioMixerService>();
 
-        builder.Services.AddControllers();
+        builder.Services.AddControllers().AddApplicationPart(typeof(MicrophoneController).Assembly);
+
+        configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
 
         app.UseMarsDefaults();
         app.MapControllers();
         app.MapGet("/", () => "MARS.AudioController is running");
+
+        return app;
+    }
+
+    private static async Task Main(string[] args)
+    {
+        var app = CreateApplication(args);
 
         await app.RunMarsSchemaMigrationsAsync();
 

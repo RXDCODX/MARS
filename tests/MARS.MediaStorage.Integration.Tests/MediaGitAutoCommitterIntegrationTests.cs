@@ -1,7 +1,7 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
-namespace MARS.MediaStorage.Tests;
+namespace MARS.MediaStorage.Integration.Tests;
 
 /// <summary>
 /// Интеграционные сценарии авто-коммита FileWatcher: настоящий git-сервис,

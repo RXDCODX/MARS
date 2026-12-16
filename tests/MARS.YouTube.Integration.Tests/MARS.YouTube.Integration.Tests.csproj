@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MARS.YouTube\MARS.YouTube.Host\MARS.YouTube.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Platform\MARS.Platform.Infrastructure.YouTube\MARS.Platform.Infrastructure.YouTube.csproj" />
+    <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
+  </ItemGroup>
+</Project>
