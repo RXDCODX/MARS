@@ -109,6 +109,12 @@ coverage` занял 7m27s. Разброс времени `frontend coverage` (7
   с 7-минутным vitest.
 - В `ci.yml` и `e2e-only.yml` e2e-джобы синхронизированы; `COMPOSE_PARALLEL_LIMIT`
   удалён (именно он давал >46m на холодной сборке).
+- `release-microservices.yml` использует тот же быстрый путь: `e2e-build.sh
+  stand`, `e2e-tests.sh` (три шарда) и `e2e-collect-diagnostics.sh`; отдельные
+  `docker compose build` и `docker build` из релизной e2e-джобы удалены.
+  Запущенный на старом ref `v1.2.0` прогон `49804334505` ещё выполнял старую
+  сборку 19 образов из workflow-файла до этого изменения и поэтому занимал
+  20+ минут.
 - `mutation-matrix` и `mutation-targets` пропускаются на `pull_request` и
   запускаются на push в `main` и `workflow_dispatch`. `mutation-frontend` из
   `main` сохранён и работает как раньше. `ci-summary.py` знает про пропуск
