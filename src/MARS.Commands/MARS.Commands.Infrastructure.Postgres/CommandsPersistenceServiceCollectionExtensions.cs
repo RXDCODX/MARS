@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using MARS.Commands.Application.Services;
+using MARS.Commands.Application.Services.TekkenFrameData;
 using MARS.Commands.Infrastructure.Postgres.Data;
 using MARS.Commands.Infrastructure.Postgres.Repositories;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
@@ -14,6 +15,7 @@ public static class CommandsPersistenceServiceCollectionExtensions
     {
         services.AddScoped<ICommandExecutionRepository, CommandExecutionRepository>();
         services.AddScoped<ICommandOutboxRepository, CommandOutboxRepository>();
+        services.AddScoped<ITekkenFrameDataRepository, TekkenFrameDataRepository>();
         return services;
     }
 }

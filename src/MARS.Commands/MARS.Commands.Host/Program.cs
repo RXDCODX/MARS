@@ -1,11 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Adapters;
+using MARS.Commands.Application.Services.TekkenFrameData;
 using MARS.Commands.Host.Services;
 using MARS.Commands.Infrastructure.Postgres;
 using MARS.Commands.Infrastructure.Postgres.Data;
 using MARS.Commands.Infrastructure.Services.Adapters;
 using MARS.Commands.Infrastructure.Services.Messaging;
+using MARS.Commands.Infrastructure.Services.TekkenFrameData;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Http;
@@ -14,6 +16,7 @@ using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MARS.Commands.Host;
 
@@ -48,6 +51,26 @@ public class Program
         // Command executor services
         builder.Services.AddSingleton<CommandFactory>();
         builder.Services.AddSingleton<ICommandService, CommandExecutorService>();
+
+        builder.Services.Configure<TekkenFrameDataOptions>(
+            builder.Configuration.GetSection(TekkenFrameDataOptions.SectionName)
+        );
+        builder.Services.AddHttpClient<ITekkenFrameDataSource, OkizemeFrameDataSource>(
+            (serviceProvider, client) =>
+            {
+                var framedataOptions = serviceProvider
+                    .GetRequiredService<IOptions<TekkenFrameDataOptions>>()
+                    .Value;
+                client.BaseAddress = new Uri(
+                    string.IsNullOrWhiteSpace(framedataOptions.BaseUrl)
+                        ? "https://okizeme.gg"
+                        : framedataOptions.BaseUrl
+                );
+                client.Timeout = framedataOptions.RequestTimeout;
+            }
+        );
+        builder.Services.AddSingleton<ITekkenFrameDataService, TekkenFrameDataService>();
+
         builder.Services.AddScoped<ICommandExecutionLedger, CommandExecutionLedger>();
         builder.Services.AddScoped<ICommandResponseSender, GrpcCommandResponseSender>();
         builder.Services.AddHostedService(sp =>
@@ -55,6 +78,7 @@ public class Program
         );
         builder.Services.AddHostedService<CommandOutboxDispatcher>();
         builder.Services.AddHostedService<MediaDownloadReconciliationWorker>();
+        builder.Services.AddHostedService<TekkenSitemapSyncWorker>();
         builder.Services.AddSingleton<MediaDownloadJobFinalizer>();
 
         // Platform adapters
