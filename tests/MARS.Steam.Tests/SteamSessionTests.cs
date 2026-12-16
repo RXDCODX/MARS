@@ -201,6 +201,22 @@ public sealed class SteamSessionTests
     }
 
     [Fact]
+    public void AttachHandlersKeepsBuiltInAuthTicketHandler()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var client = new SteamClient(
+            SteamConfiguration.Create(configurator =>
+                configurator.WithProtocolTypes(ProtocolTypes.Tcp)
+            )
+        );
+
+        session.AttachHandlers(client);
+
+        Assert.NotNull(client.GetHandler<SteamAuthTicket>());
+        Assert.NotNull(client.GetHandler<SteamCallbackProbe>());
+    }
+
+    [Fact]
     public async Task RefreshFriendsReadsEmptySteamList()
     {
         var session = new SteamSession(NullLogger<SteamSession>.Instance)
