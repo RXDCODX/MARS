@@ -55,6 +55,10 @@ public class Program
         builder.Services.Configure<TekkenFrameDataOptions>(
             builder.Configuration.GetSection(TekkenFrameDataOptions.SectionName)
         );
+        builder.Services.Configure<TekkenRedisOptions>(
+            builder.Configuration.GetSection(TekkenRedisOptions.SectionName)
+        );
+        builder.Services.AddSingleton<ITekkenRedisCache, RedisTekkenCache>();
         builder.Services.AddHttpClient<ITekkenFrameDataSource, OkizemeFrameDataSource>(
             (serviceProvider, client) =>
             {

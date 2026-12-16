@@ -72,12 +72,40 @@ public sealed class TekkenFrameDataRepositoryTests : IDisposable
             Assert.True(move.PowerCrush);
             Assert.Equal(["heat burst", "power crush"], move.Notes ?? []);
 
+            var seededAliases = await repository.GetAliasesAsync(ct);
+            Assert.Contains(seededAliases, alias => alias.Alias == "dj");
+
+            await repository.ReplaceAliasesAsync("jin", ["j", "kazama"], ct);
+            Assert.Equal(
+                ["j", "kazama"],
+                (await repository.GetAliasesAsync(ct))
+                    .Where(alias => alias.CharacterSlug == "jin")
+                    .Select(alias => alias.Alias)
+                    .Order()
+            );
+
+            await repository.SaveImageAsync(
+                new TekkenCharacterImage
+                {
+                    CharacterSlug = "devil-jin",
+                    Bytes = [7, 8, 9],
+                    ContentType = "image/png",
+                    SourceUrl = "https://okizeme.gg/assets/images/devil-jin-portrait.png",
+                    ETag = "\"etag\"",
+                    UpdatedAtUtc = syncedAt,
+                },
+                ct
+            );
+            var savedImage = await repository.GetImageAsync("devil-jin", ct);
+            Assert.NotNull(savedImage);
+            Assert.Equal(new byte[] { 7, 8, 9 }, savedImage.Bytes);
+
             await repository.ReplaceRosterAsync(
                 [
                     new TekkenCharacter
                     {
                         Slug = "devil-jin",
-                        Name = "devil jin",
+                        Name = "Devil Jin",
                         PageUrl = "https://okizeme.gg/database/devil-jin",
                     },
                 ],
@@ -89,6 +117,10 @@ public sealed class TekkenFrameDataRepositoryTests : IDisposable
             Assert.Equal(syncedAt, only.LastSyncedAtUtc);
             Assert.Empty(await repository.GetMovesAsync("jin", ct));
             Assert.Single(await repository.GetMovesAsync("devil-jin", ct));
+            Assert.All(
+                await repository.GetAliasesAsync(ct),
+                alias => Assert.Equal("devil-jin", alias.CharacterSlug)
+            );
 
             await repository.ReplaceMovesAsync(
                 "devil-jin",

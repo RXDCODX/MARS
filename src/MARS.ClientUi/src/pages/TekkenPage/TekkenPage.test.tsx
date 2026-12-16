@@ -37,6 +37,18 @@ vi.mock("@/shared/api/tekken", () => ({
   },
 }));
 
+const framedataMocks = vi.hoisted(() => ({
+  getCharacters: vi.fn().mockResolvedValue([]),
+  getCharacter: vi.fn(),
+  search: vi.fn(),
+  addAlias: vi.fn(),
+  removeAlias: vi.fn(),
+}));
+
+vi.mock("@/shared/api/framedata", () => ({
+  framedataApi: framedataMocks,
+}));
+
 import TekkenPage from "./TekkenPage";
 
 const preview: TekkenTargetPreviewDto = {
@@ -96,12 +108,15 @@ const statusWithTarget: TekkenStatusDto = {
   },
 };
 
-const renderPage = () =>
-  render(
+const renderPage = () => {
+  const result = render(
     <Providers>
       <TekkenPage />
     </Providers>
   );
+  fireEvent.click(screen.getByRole("tab", { name: "Слежение" }));
+  return result;
+};
 
 const findPopconfirm = async () => {
   await waitFor(() => {

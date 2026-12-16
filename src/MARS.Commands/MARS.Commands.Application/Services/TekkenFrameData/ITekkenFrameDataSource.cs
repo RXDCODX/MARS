@@ -14,4 +14,14 @@ public interface ITekkenFrameDataSource
         string slug,
         CancellationToken cancellationToken
     );
+
+    Task<TekkenFrameMetadata> GetMetadataAsync(
+        IReadOnlyCollection<string> rosterSlugs,
+        CancellationToken cancellationToken
+    );
+
+    Task<TekkenFrameSourceImage?> GetImageAsync(
+        string imageUrl,
+        CancellationToken cancellationToken
+    );
 }

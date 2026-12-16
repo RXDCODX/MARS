@@ -16,7 +16,7 @@ partial class CommandsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216091738_AddTekkenFrameData";
+    public override string LastMigrationId => "20261216110426_AddTekkenAliasesAndImages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -214,6 +214,57 @@ partial class CommandsDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TekkenCharacters", "commands");
             });
 
+        modelBuilder.Entity("MARS.Commands.Domain.Entities.TekkenCharacterAlias", b =>
+            {
+                b.Property<string>("CharacterSlug")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("Alias")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.HasKey("CharacterSlug", "Alias");
+
+                b.HasIndex("Alias")
+                    .IsUnique();
+
+                b.ToTable("TekkenCharacterAliases", "commands");
+            });
+
+        modelBuilder.Entity("MARS.Commands.Domain.Entities.TekkenCharacterImage", b =>
+            {
+                b.Property<string>("CharacterSlug")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<byte[]>("Bytes")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("ETag")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<string>("SourceUrl")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("CharacterSlug");
+
+                b.ToTable("TekkenCharacterImages", "commands");
+            });
+
         modelBuilder.Entity("MARS.Commands.Domain.Entities.TekkenMove", b =>
             {
                 b.Property<string>("CharacterSlug")
@@ -307,6 +358,17 @@ partial class CommandsDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ExecutionId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("MARS.Commands.Domain.Entities.TekkenCharacterImage", b =>
+            {
+                b.HasOne("MARS.Commands.Domain.Entities.TekkenCharacter", "Character")
+                    .WithOne()
+                    .HasForeignKey("MARS.Commands.Domain.Entities.TekkenCharacterImage", "CharacterSlug")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Character");
             });
 
         modelBuilder.Entity("MARS.Commands.Domain.Entities.TekkenMove", b =>

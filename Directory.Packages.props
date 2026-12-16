@@ -45,6 +45,8 @@
     <PackageVersion Include="StackExchange.Redis" Version="2.8.37" />
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.16.0" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.15.0" />
+    <PackageVersion Include="AngleSharp" Version="1.11.1" />
+    <PackageVersion Include="Acornima" Version="1.9.4" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
     <!-- Библиотека фикстур (MARS.TestKit) реализует IAsyncLifetime, но не является
          тестовым проектом: xunit.v3 требует OutputType=Exe, поэтому берётся

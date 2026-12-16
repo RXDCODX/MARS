@@ -4,15 +4,20 @@ namespace MARS.Commands.Application.Services.TekkenFrameData;
 
 /// <summary>
 /// Преобразует сырые ответы Okizeme в сохраняемые сущности: нормализует
-/// команды, разбирает notes/tags/стейты и склеивает дубли одинаковых команд.
+/// команды, разбирает notes/tags и сопоставляет стойки из метаданных источника.
 /// </summary>
 internal static class TekkenFrameDataConverter
 {
-    public static TekkenCharacter ToCharacter(TekkenFrameSourceCharacter source) =>
+    public static TekkenCharacter ToCharacter(
+        TekkenFrameSourceCharacter source,
+        string? displayName = null
+    ) =>
         new()
         {
             Slug = source.Slug.Trim().ToLowerInvariant(),
-            Name = TekkenAliases.NormalizeName(source.Name),
+            Name = string.IsNullOrWhiteSpace(displayName)
+                ? FormatFallbackName(source.Slug)
+                : displayName.Trim(),
             PageUrl = source.PageUrl,
             ImageUrl = source.ImageUrl,
         };
@@ -20,7 +25,8 @@ internal static class TekkenFrameDataConverter
     public static IReadOnlyList<TekkenMove> ToMoves(
         string characterSlug,
         string? pageUrl,
-        IReadOnlyList<TekkenFrameSourceMove> sourceMoves
+        IReadOnlyList<TekkenFrameSourceMove> sourceMoves,
+        IReadOnlyList<TekkenStanceDefinition> stances
     )
     {
         var parsed = new List<TekkenMove>();
@@ -56,11 +62,23 @@ internal static class TekkenFrameDataConverter
                 Notes = notes.Length > 0 ? notes : null,
             };
 
-            ParseMoveProperties(move, source.Tags);
+            ParseMoveProperties(move, source.Tags, stances);
             parsed.Add(move);
         }
 
         return Consolidate(parsed);
+    }
+
+    private static string FormatFallbackName(string slug)
+    {
+        var words = slug.Replace('-', ' ').Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        return string.Join(
+            ' ',
+            words.Select(word =>
+                word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..]
+            )
+        );
     }
 
     private static string NormalizeCommand(string command) =>
@@ -107,7 +125,11 @@ internal static class TekkenFrameDataConverter
         return [.. notes.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    private static void ParseMoveProperties(TekkenMove move, string? tags)
+    private static void ParseMoveProperties(
+        TekkenMove move,
+        string? tags,
+        IReadOnlyList<TekkenStanceDefinition> stances
+    )
     {
         var notes = move.Notes is null ? string.Empty : string.Join(' ', move.Notes);
         var normalizedTags = tags?.ToLowerInvariant() ?? string.Empty;
@@ -160,11 +182,61 @@ internal static class TekkenFrameDataConverter
             move.Throw = true;
         }
 
-        if (TekkenAliases.TryGetStance(move.Command, out var stanceCode, out var stanceName))
+        var match = FindStance(move.Command, stances);
+
+        if (match is not null)
         {
-            move.StanceCode = stanceCode;
-            move.StanceName = stanceName;
+            move.StanceCode = match.Abbr;
+            move.StanceName = match.Name;
         }
+    }
+
+    private static TekkenStanceDefinition? FindStance(
+        string command,
+        IReadOnlyList<TekkenStanceDefinition> stances
+    )
+    {
+        if (stances.Count == 0)
+        {
+            return null;
+        }
+
+        var tokens = command.Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+
+        if (tokens.Length == 0)
+        {
+            return null;
+        }
+
+        var candidateTokens = new List<string>();
+
+        if (tokens[0].Equals("h", StringComparison.OrdinalIgnoreCase) && tokens.Length > 1)
+        {
+            candidateTokens.Add(tokens[1]);
+        }
+
+        candidateTokens.Add(tokens[0]);
+
+        foreach (var candidate in candidateTokens)
+        {
+            foreach (var stance in stances)
+            {
+                var parts = stance.Abbr.Split(
+                    '/',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                );
+
+                if (parts.Any(part => part.Equals(candidate, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return stance;
+                }
+            }
+        }
+
+        return null;
     }
 
     private static bool HasTag(string[] tags, string prefix) =>
