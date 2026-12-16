@@ -89,6 +89,9 @@ RUN dotnet publish "MARS.Steam.Host/MARS.Steam.Host.csproj" -c Release -o /app/p
 
 FROM base AS final
 WORKDIR /app
+# Каталог под ключи Data Protection создаётся с владельцем app: новый именованный
+# volume наследует его права, иначе key ring не пишется под USER $APP_UID.
+RUN mkdir -p /app/dataprotection-keys && chown "$APP_UID" /app/dataprotection-keys
 COPY --from=publish /app/publish .
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
 USER $APP_UID
