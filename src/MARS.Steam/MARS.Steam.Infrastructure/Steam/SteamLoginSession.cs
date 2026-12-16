@@ -85,11 +85,11 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         _logger = logger;
         _awaitOutcome = awaitOutcome ?? AwaitOutcome;
 
+        // Протоколы не ограничиваем: SteamDirectory больше не выдаёт TCP-серверы,
+        // и выбор только Tcp оставляет пустой список кандидатов.
         var client = new SteamClient(
             SteamConfiguration.Create(configurator =>
-                configurator
-                    .WithProtocolTypes(ProtocolTypes.Tcp)
-                    .WithConnectionTimeout(ConnectTimeout)
+                configurator.WithConnectionTimeout(ConnectTimeout)
             )
         );
         _client = client;
@@ -246,7 +246,16 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
     {
         ResetCredentials();
         ResetQr();
-        _client.Disconnect();
+
+        try
+        {
+            _client.Disconnect();
+        }
+        catch (Exception ex)
+        {
+            // SteamKit2 3.5.0 падает при закрытии WebSocket, но клиент уже не нужен.
+            _logger.LogDebug(ex, "Ошибка при отключении от Steam");
+        }
     }
 
     /// <summary>

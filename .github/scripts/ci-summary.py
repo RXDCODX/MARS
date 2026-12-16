@@ -246,9 +246,24 @@ def load_mutations(root: Path, status_path: Path) -> list[dict[str, Any]]:
     return sorted(by_target.values(), key=lambda item: item["target"])
 
 
+def load_frontend_mutation(root: Path | None) -> dict[str, Any] | None:
+    if root is None or not root.exists():
+        return None
+    reports = sorted(root.rglob("mutation-report.json"))
+    if not reports:
+        return None
+    result = parse_mutation_report(
+        reports[0],
+        {"test_project": "MARS.ClientUi (unit)", "result": "report found"},
+    )
+    result["target"] = "MARS.ClientUi (unit)"
+    return result
+
+
 def render(args: argparse.Namespace, tests: list[dict[str, Any]],
            test_failures: list[tuple[str, str, str]],
-           mutations: list[dict[str, Any]]) -> str:
+           mutations: list[dict[str, Any]],
+           frontend_mutation: dict[str, Any] | None = None) -> str:
     jobs = {
         "Repository validation": args.repository_validation_result,
         "Build": args.build_result,
@@ -256,6 +271,7 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "Mutation testing": args.mutation_result,
         "Frontend build": args.frontend_build_result,
         "Frontend tests": args.frontend_result,
+        "Frontend mutation": args.frontend_mutation_result,
         "Frontend coverage": args.frontend_coverage_result,
         "Storybook": args.storybook_result,
         "E2E": args.e2e_result,
@@ -367,13 +383,45 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
             "failed before it could produce an artifact."
         )
 
+    lines.extend(["", "## Frontend mutation testing", ""])
+    if args.frontend_mutation_result == "skipped":
+        lines.append(
+            "Frontend mutation testing was **skipped** (frontend tests did not succeed or the job "
+            "was not run)."
+        )
+    elif frontend_mutation:
+        m = frontend_mutation["mutants"]
+        lines.extend([
+            f"**Target:** {code(frontend_mutation['target'])}",
+            f"**Files:** {frontend_mutation['files']}",
+            f"**Mutation score:** **{frontend_mutation['mutation_score']}** "
+            f"({frontend_mutation['valid_mutants']} valid mutants)",
+            f"**Mutants:** {sum(m.values())} total; {m['Killed']} killed, "
+            f"{m['Survived']} survived, {m['Timeout']} timed out, "
+            f"{m['NoCoverage']} without coverage, {m['Ignored']} ignored, "
+            f"{m['CompileError']} compile errors, {m['RuntimeError']} runtime errors.",
+        ])
+    elif args.frontend_mutation_result == "success":
+        lines.append(
+            "No changed production `.ts`/`.tsx` files were found, so StrykerJS was not run "
+            "for this change."
+        )
+    else:
+        lines.append(
+            "No frontend StrykerJS JSON report was found. The job may have failed before "
+            "it could produce an artifact."
+        )
+
     lines.extend([
         "", "### Score interpretation", "",
         "- " + code("n/a") + " means that the run had no valid mutants to score (for example, all generated "
         "mutants were excluded by the incremental " + code("--since") + " filter). It is not 0%.",
         "- Aggregate mutation score is calculated from summed mutant statuses, not an average "
         "of per-project percentages.",
-        "- The current configured break threshold is 0%, so mutation score does not fail CI yet.",
+        "- Backend mutation testing uses break threshold 0%, so backend mutation score does not "
+        "fail CI yet.",
+        "- Frontend mutation testing uses a blocking break threshold: a run with changed "
+        "production files fails CI when its mutation score is below it.",
         "",
     ])
     return "\n".join(lines)
@@ -391,6 +439,8 @@ def main() -> int:
     parser.add_argument("--tests-result", default="unknown")
     parser.add_argument("--mutation-result", default="unknown")
     parser.add_argument("--frontend-build-result", default="unknown")
+    parser.add_argument("--frontend-mutation-results", type=Path, default=None)
+    parser.add_argument("--frontend-mutation-result", default="unknown")
     parser.add_argument("--frontend-result", default="unknown")
     parser.add_argument("--frontend-coverage-result", default="unknown")
     parser.add_argument("--frontend-coverage-thresholds", default="unknown")
@@ -405,7 +455,8 @@ def main() -> int:
 
     tests, failures = load_test_projects(args.test_artifacts)
     mutations = load_mutations(args.mutation_results, args.mutation_status)
-    summary = render(args, tests, failures, mutations)
+    frontend_mutation = load_frontend_mutation(args.frontend_mutation_results)
+    summary = render(args, tests, failures, mutations, frontend_mutation)
 
     args.output_file.parent.mkdir(parents=True, exist_ok=True)
     args.output_file.write_text(summary + "\n", encoding="utf-8")
