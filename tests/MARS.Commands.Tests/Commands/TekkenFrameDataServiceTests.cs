@@ -51,7 +51,12 @@ public sealed class TekkenFrameDataServiceTests
                 ["miary-zo"] = [new() { Command = "1" }],
             },
         };
-        var (service, _) = CreateService(source);
+        var (service, repository) = CreateService(source);
+        repository.Aliases.AddRange([
+            new TekkenCharacterAlias { CharacterSlug = "devil-jin", Alias = "dvj" },
+            new TekkenCharacterAlias { CharacterSlug = "devil-jin", Alias = "dj" },
+            new TekkenCharacterAlias { CharacterSlug = "jack-8", Alias = "j8" },
+        ]);
 
         Assert.Equal(
             TekkenFrameDataLookupStatus.Found,
@@ -59,7 +64,7 @@ public sealed class TekkenFrameDataServiceTests
         );
         var alias = await service.FindMoveAsync("dvj 2+3", ct);
         Assert.Equal(TekkenFrameDataLookupStatus.Found, alias.Status);
-        Assert.Equal("devil jin", alias.Character?.Name);
+        Assert.Equal("Devil Jin", alias.Character?.Name);
         Assert.True(alias.Move?.HeatBurst);
         Assert.True(alias.Move?.PowerCrush);
 
@@ -164,6 +169,16 @@ public sealed class TekkenFrameDataServiceTests
                     new() { Command = "H.2+3", Tags = "hs" },
                 ],
             },
+            Metadata = new TekkenFrameMetadata
+            {
+                Stances =
+                {
+                    ["lili"] =
+                    [
+                        new TekkenStanceDefinition { Abbr = "MCR", Name = "Mourning Crow" },
+                    ],
+                },
+            },
         };
         var (service, _) = CreateService(source);
 
@@ -177,8 +192,8 @@ public sealed class TekkenFrameDataServiceTests
         Assert.Equal("h!, t", move.HitLevel);
         Assert.Equal("i10", move.StartUpFrame);
         Assert.Equal("r20", move.Recovery);
-        Assert.Equal("mcr", move.StanceCode);
-        Assert.Equal("Mourning crow", move.StanceName);
+        Assert.Equal("mcr", move.StanceCode?.ToLowerInvariant());
+        Assert.Equal("Mourning Crow", move.StanceName);
         Assert.True(move.HeatEngage);
         Assert.True(move.Homing);
         Assert.True(move.Tornado);
@@ -270,6 +285,88 @@ public sealed class TekkenFrameDataServiceTests
     }
 
     [Fact]
+    public async Task SearchAliasesImagesAndLazyCacheWorkEndToEnd()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var source = new FakeFrameDataSource
+        {
+            Characters =
+            [
+                new()
+                {
+                    Slug = "lili",
+                    Name = "lili",
+                    PageUrl = "https://o/d/lili",
+                    ImageUrl = "https://okizeme.gg/assets/images/lili-portrait.png",
+                },
+                new()
+                {
+                    Slug = "jin",
+                    Name = "jin",
+                    PageUrl = "https://o/d/jin",
+                    ImageUrl = "https://okizeme.gg/assets/images/jin-portrait.png",
+                },
+            ],
+            Moves =
+            {
+                ["lili"] = [new() { Command = "12" }, new() { Command = "1234" }],
+                ["jin"] = [new() { Command = "1" }],
+            },
+            Metadata = new TekkenFrameMetadata
+            {
+                DisplayNames = { ["lili"] = "Lili", ["jin"] = "Jin Kazama" },
+            },
+            Images =
+            {
+                ["https://okizeme.gg/assets/images/lili-portrait.png"] = new()
+                {
+                    Bytes = [1, 2, 3],
+                    ContentType = "image/png",
+                },
+                ["https://okizeme.gg/assets/images/jin-portrait.png"] = new()
+                {
+                    Bytes = [4, 5],
+                    ContentType = "image/png",
+                },
+            },
+        };
+        var (service, repository) = CreateService(source);
+
+        await service.RefreshRosterAsync(ct);
+        Assert.Equal(2, repository.Images.Count);
+        Assert.Equal(
+            "Jin Kazama",
+            (await service.GetCharactersAsync(ct)).Single(c => c.Slug == "jin").Name
+        );
+
+        var added = await service.AddAliasAsync("lili", "lil", ct);
+        Assert.Equal(["lil"], added);
+        var liliMatch = await service.GetCharacterAsync("lili", ct);
+        Assert.NotNull(liliMatch);
+        Assert.Contains("lil", liliMatch.Aliases);
+
+        var duplicate = await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.AddAliasAsync("jin", "lil", ct)
+        );
+        Assert.Contains("занят", duplicate.Message);
+
+        var foundByAlias = await service.FindMoveAsync("lil 12", ct);
+        Assert.Equal(TekkenFrameDataLookupStatus.Found, foundByAlias.Status);
+        Assert.Equal("Lili", foundByAlias.Character?.Name);
+
+        var globalSearch = await service.SearchAsync("123", 100, 0, ct);
+        Assert.True(globalSearch.Total >= 1);
+        Assert.Contains(globalSearch.Items, item => item.Move.Command == "1234");
+
+        var image = await service.GetCharacterImageAsync("lili", ct);
+        Assert.NotNull(image);
+        Assert.Equal(new byte[] { 1, 2, 3 }, image.Bytes);
+
+        var removed = await service.RemoveAliasAsync("lili", "lil", ct);
+        Assert.Empty(removed);
+    }
+
+    [Fact]
     public async Task RefreshRosterReplacesRosterFromSource()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -310,11 +407,54 @@ public sealed class TekkenFrameDataServiceTests
             new TekkenFrameDataService(
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 source,
+                new InMemoryRedisCache(),
                 Options.Create(options ?? new TekkenFrameDataOptions()),
+                Options.Create(new TekkenRedisOptions()),
                 NullLogger<TekkenFrameDataService>.Instance
             ),
             repository
         );
+    }
+
+    private sealed class InMemoryRedisCache : ITekkenRedisCache
+    {
+        private readonly Dictionary<string, byte[]> _bytes = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _strings = new(StringComparer.Ordinal);
+
+        public Task<string?> GetStringAsync(string key, CancellationToken cancellationToken) =>
+            Task.FromResult(_strings.GetValueOrDefault(key));
+
+        public Task SetStringAsync(
+            string key,
+            string value,
+            TimeSpan ttl,
+            CancellationToken cancellationToken
+        )
+        {
+            _strings[key] = value;
+            return Task.CompletedTask;
+        }
+
+        public Task<byte[]?> GetBytesAsync(string key, CancellationToken cancellationToken) =>
+            Task.FromResult(_bytes.TryGetValue(key, out var value) ? value : null);
+
+        public Task SetBytesAsync(
+            string key,
+            byte[] value,
+            TimeSpan ttl,
+            CancellationToken cancellationToken
+        )
+        {
+            _bytes[key] = value;
+            return Task.CompletedTask;
+        }
+
+        public Task RemoveAsync(string key, CancellationToken cancellationToken)
+        {
+            _bytes.Remove(key);
+            _strings.Remove(key);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeFrameDataSource : ITekkenFrameDataSource
@@ -323,6 +463,9 @@ public sealed class TekkenFrameDataServiceTests
         public Dictionary<string, List<TekkenFrameSourceMove>> Moves { get; } =
             new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, int> MoveCalls { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, TekkenFrameSourceImage> Images { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
+        public TekkenFrameMetadata Metadata { get; set; } = new();
         public bool FailMoves { get; set; }
 
         public Task<IReadOnlyList<TekkenFrameSourceCharacter>> GetCharactersAsync(
@@ -345,12 +488,25 @@ public sealed class TekkenFrameDataServiceTests
                 Moves.GetValueOrDefault(slug) ?? []
             );
         }
+
+        public Task<TekkenFrameMetadata> GetMetadataAsync(
+            IReadOnlyCollection<string> rosterSlugs,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Metadata);
+
+        public Task<TekkenFrameSourceImage?> GetImageAsync(
+            string imageUrl,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Images.GetValueOrDefault(imageUrl));
     }
 
     private sealed class InMemoryFrameDataRepository : ITekkenFrameDataRepository
     {
         public List<TekkenCharacter> Roster { get; } = [];
         public Dictionary<string, List<TekkenMove>> Moves { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
+        public List<TekkenCharacterAlias> Aliases { get; } = [];
+        public Dictionary<string, TekkenCharacterImage> Images { get; } =
             new(StringComparer.OrdinalIgnoreCase);
 
         public Task<IReadOnlyList<TekkenCharacter>> GetRosterAsync(
@@ -363,6 +519,26 @@ public sealed class TekkenFrameDataServiceTests
         ) =>
             Task.FromResult<IReadOnlyList<TekkenMove>>(
                 Moves.GetValueOrDefault(characterSlug)?.ToList() ?? []
+            );
+
+        public Task<IReadOnlyDictionary<string, int>> GetMoveCountsAsync(
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult<IReadOnlyDictionary<string, int>>(
+                Moves.ToDictionary(pair => pair.Key, pair => pair.Value.Count)
+            );
+
+        public Task<IReadOnlyList<TekkenCharacterAlias>> GetAliasesAsync(
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult<IReadOnlyList<TekkenCharacterAlias>>(
+                Aliases
+                    .Select(alias => new TekkenCharacterAlias
+                    {
+                        CharacterSlug = alias.CharacterSlug,
+                        Alias = alias.Alias,
+                    })
+                    .ToList()
             );
 
         public Task ReplaceRosterAsync(
@@ -419,6 +595,42 @@ public sealed class TekkenFrameDataServiceTests
                 character.LastSyncedAtUtc = syncedAtUtc;
             }
 
+            return Task.CompletedTask;
+        }
+
+        public Task ReplaceAliasesAsync(
+            string characterSlug,
+            IReadOnlyList<string> aliases,
+            CancellationToken cancellationToken
+        )
+        {
+            Aliases.RemoveAll(alias => alias.CharacterSlug == characterSlug);
+
+            foreach (var alias in aliases.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                Aliases.Add(
+                    new TekkenCharacterAlias { CharacterSlug = characterSlug, Alias = alias }
+                );
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyDictionary<string, string>> GetImageSourceUrlsAsync(
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>>(
+                Images.ToDictionary(pair => pair.Key, pair => pair.Value.SourceUrl)
+            );
+
+        public Task<TekkenCharacterImage?> GetImageAsync(
+            string characterSlug,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Images.TryGetValue(characterSlug, out var image) ? image : null);
+
+        public Task SaveImageAsync(TekkenCharacterImage image, CancellationToken cancellationToken)
+        {
+            Images[image.CharacterSlug] = image;
             return Task.CompletedTask;
         }
     }

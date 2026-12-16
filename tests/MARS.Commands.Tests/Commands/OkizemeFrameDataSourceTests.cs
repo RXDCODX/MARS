@@ -85,6 +85,75 @@ public sealed class OkizemeFrameDataSourceTests
         Assert.Equal("MCR", move.Transitions);
     }
 
+    [Fact]
+    public async Task MetadataStancesAndDisplayNamesAreExtractedFromAnyChunkByAst()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var chunk = """
+            (self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[999],{
+              777: function(a, b) {
+                b.Z = {
+                  lili: [
+                    {abbr:"MCR", desc:"Mourning Crow", input:"f+3"},
+                    {abbr:"BT", desc:"Back Turn", input:null}
+                  ],
+                  "devil-jin": [{abbr:"MCR", desc:"Mourning Crow", input:"f+3"}]
+                };
+              },
+              555: function(a, b) {
+                b.Z = {"lili":"Lili", "devil-jin":"Devil Jin"};
+              }
+            }]);
+            """;
+        var handler = new StubHttpMessageHandler(
+            new Dictionary<string, string>
+            {
+                ["/database/lili"] =
+                    "<html><body><script src=\"/chunks/random-name.js\"></script></body></html>",
+                ["/chunks/random-name.js"] = chunk,
+            }
+        );
+        var logger = new CapturingLogger();
+        var client = new OkizemeFrameDataSource(
+            new HttpClient(handler) { BaseAddress = new Uri("https://okizeme.gg") },
+            Options.Create(new TekkenFrameDataOptions()),
+            logger: logger
+        );
+
+        var metadata = await client.GetMetadataAsync(["lili", "devil-jin"], ct);
+
+        Assert.True(metadata.DisplayNames.ContainsKey("lili"), string.Join(" | ", logger.Messages));
+
+        Assert.Equal("Lili", metadata.DisplayNames["lili"]);
+        Assert.Equal("Devil Jin", metadata.DisplayNames["devil-jin"]);
+        var liliStances = metadata.Stances["lili"];
+        Assert.Contains(
+            liliStances,
+            stance => stance.Abbr == "MCR" && stance.Name == "Mourning Crow"
+        );
+        Assert.Contains(liliStances, stance => stance.Abbr == "FC" && stance.Name == "Full Crouch");
+        Assert.Contains(liliStances, stance => stance.Abbr == "SS" && stance.Name == "Sidestep");
+    }
+
+    private sealed class CapturingLogger
+        : Microsoft.Extensions.Logging.ILogger<OkizemeFrameDataSource>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Messages.Add($"{logLevel}: {formatter(state, exception)} {exception}");
+    }
+
     private sealed class StubHttpMessageHandler(Dictionary<string, string> responses)
         : HttpMessageHandler
     {

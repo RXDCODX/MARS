@@ -20,6 +20,10 @@ public class CommandsDbContext : DbContext
 
     public DbSet<TekkenMove> TekkenMoves { get; set; } = null!;
 
+    public DbSet<TekkenCharacterAlias> TekkenCharacterAliases { get; set; } = null!;
+
+    public DbSet<TekkenCharacterImage> TekkenCharacterImages { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -93,6 +97,31 @@ public class CommandsDbContext : DbContext
                 .HasOne(x => x.Character)
                 .WithMany(x => x.Moves)
                 .HasForeignKey(x => x.CharacterSlug)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TekkenCharacterAlias>(entity =>
+        {
+            entity.ToTable("TekkenCharacterAliases");
+            entity.HasKey(x => new { x.CharacterSlug, x.Alias });
+            entity.Property(x => x.CharacterSlug).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Alias).IsRequired().HasMaxLength(64);
+            entity.HasIndex(x => x.Alias).IsUnique();
+        });
+
+        modelBuilder.Entity<TekkenCharacterImage>(entity =>
+        {
+            entity.ToTable("TekkenCharacterImages");
+            entity.HasKey(x => x.CharacterSlug);
+            entity.Property(x => x.CharacterSlug).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Bytes).IsRequired();
+            entity.Property(x => x.ContentType).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.SourceUrl).IsRequired().HasMaxLength(512);
+            entity.Property(x => x.ETag).IsRequired().HasMaxLength(128);
+            entity
+                .HasOne(x => x.Character)
+                .WithOne()
+                .HasForeignKey<TekkenCharacterImage>(x => x.CharacterSlug)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

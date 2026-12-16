@@ -475,6 +475,7 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__CommandsDb: "Host=postgres;Database=mars_commands;Username=mars_commands;Password=${MARS_COMMANDS_PASSWORD}"
+      Redis__ConnectionString: "redis:6379"
       # Команды mutesound/unmutesound ходят в MARS.AudioController (Windows-хост).
       AudioController__BaseUrl: "${AUDIO_CONTROLLER_URL:-http://host.docker.internal:30695}"
     extra_hosts:
