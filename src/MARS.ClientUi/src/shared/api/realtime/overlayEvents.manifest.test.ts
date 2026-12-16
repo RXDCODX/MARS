@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,10 +26,35 @@ import { OVERLAY_EVENT_NAMES } from "./overlayEvents";
  * Сборку образа это не затрагивает — vitest в образе не запускается, а
  * проверка контракта живёт в CI-шаге фронтенда, где репозиторий доступен целиком.
  */
-const manifestPath = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../../MARS.Alerts/MARS.Alerts.Presentation.Overlay/Hubs/overlay-hub.manifest.json"
-);
+const manifestRelativePath =
+  "src/MARS.Alerts/MARS.Alerts.Presentation.Overlay/Hubs/overlay-hub.manifest.json";
+
+// Stryker запускает тесты в песочнице внутри src/MARS.ClientUi: фиксированный
+// относительный путь уводит в .stryker-tmp, поэтому ищем корень репозитория вверх.
+function findManifestPath(): string {
+  let directory = dirname(fileURLToPath(import.meta.url));
+
+  for (;;) {
+    const candidate = resolve(directory, manifestRelativePath);
+
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+
+    const parent = dirname(directory);
+
+    if (parent === directory) {
+      return resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../../../../MARS.Alerts/MARS.Alerts.Presentation.Overlay/Hubs/overlay-hub.manifest.json"
+      );
+    }
+
+    directory = parent;
+  }
+}
+
+const manifestPath = findManifestPath();
 
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as string[];
 
