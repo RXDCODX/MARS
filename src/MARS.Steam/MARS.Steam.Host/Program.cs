@@ -10,6 +10,7 @@ using MARS.Steam.Infrastructure.Health;
 using MARS.Steam.Infrastructure.Postgres.Data;
 using MARS.Steam.Infrastructure.Postgres.DependencyInjection;
 using MARS.Steam.Infrastructure.Workers;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace MARS.Steam.Host;
 
@@ -39,8 +40,23 @@ public class Program
         // Grpc:Endpoints, ключ сервиса ставит общий интерсептор.
         builder.Services.AddMarsGrpcClient();
 
-        // Refresh token Steam шифруется ключами Data Protection.
-        builder.Services.AddDataProtection();
+        // Refresh token Steam шифруется ключами Data Protection. Каталог задан
+        // окружением и смонтирован томом: дефолтный key ring живёт в контейнере,
+        // исчезает при пересоздании, и сохранённый токен не расшифровать.
+        var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+        if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+        {
+            var dataProtectionKeysDirectory = new DirectoryInfo(dataProtectionKeysPath);
+            dataProtectionKeysDirectory.Create();
+            builder
+                .Services.AddDataProtection()
+                .SetApplicationName("MARS.Steam")
+                .PersistKeysToFileSystem(dataProtectionKeysDirectory);
+        }
+        else
+        {
+            builder.Services.AddDataProtection();
+        }
 
         builder.Services.AddSingleton<SteamSettingsService>();
         builder.Services.AddSingleton<ISteamStateNotifier, SteamHubNotifier>();

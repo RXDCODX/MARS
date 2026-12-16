@@ -600,6 +600,12 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__SteamDb: "Host=postgres;Database=mars_steam;Username=mars_steam;Password=${MARS_STEAM_PASSWORD:-mars}"
+      # Ключи Data Protection, которыми шифруется refresh token Steam. Каталог
+      # обязан быть на volume: иначе после пересоздания контейнера токен не
+      # расшифровать и вход в Steam слетает.
+      DataProtection__KeysPath: /app/dataprotection-keys
+    volumes:
+      - steam-dataprotection:/app/dataprotection-keys
 
   alerts:
     <<: *service-defaults
@@ -965,6 +971,9 @@ volumes:
   # переживает пересоздание контейнера, поэтому cookie и отрисованные формы
   # остаются валидными после деплоя.
   media-storage-dataprotection:
+  # Ключи Data Protection MARS.Steam (шифрование refresh token). Том переживает
+  # пересоздание контейнера, поэтому вход в Steam не слетает после деплоя.
+  steam-dataprotection:
   # Версии yt-dlp и плагины MARS.YouTube. Том переживает пересоздание
   # контейнера, поэтому самообновление не скачивает бинарь заново.
   youtube_tool:
