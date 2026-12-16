@@ -62,6 +62,7 @@ public partial class ClientUiImageWorkflowTests
     /// </remarks>
     [Theory]
     [InlineData("ci.yml")]
+    [InlineData("e2e-only.yml")]
     [InlineData("auto-format.yml")]
     [InlineData("release-microservices.yml")]
     [InlineData("storybook-pages.yml")]

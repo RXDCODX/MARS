@@ -283,6 +283,9 @@ jobs:
   mutation-matrix:
     name: mutation-matrix
     runs-on: ubuntu-latest
+    # Мутационный хвост занимает 15+ минут на сервис и не входит в required checks.
+    # На PR он не нужен: запускаем на push в main и вручную.
+    if: github.event_name != 'pull_request'
     outputs:
       services: ${{ steps.matrix.outputs.services }}
     steps:
@@ -310,6 +313,7 @@ jobs:
     # gated matrix. The runner script updates dotnet-stryker to the latest stable
     # version before executing targets.
     if: >-
+      github.event_name != 'pull_request' &&
       needs.build.result == 'success' &&
       needs.tests.result == 'success'
     timeout-minutes: 360
@@ -394,7 +398,9 @@ jobs:
       - build
       - tests
       - mutation
+      - frontend-build
       - frontend
+      - mutation-frontend
       - coverage-frontend
       - storybook
       - e2e
@@ -436,6 +442,15 @@ jobs:
             tail -n +2 "$status" >> artifacts/mutation/status.tsv
           done < <(find artifacts/mutation -name status.tsv -not -path 'artifacts/mutation/status.tsv' -print0)
 
+      - name: Скачать результаты frontend-мутаций
+        if: needs['mutation-frontend'].result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-mutation-results
+          path: artifacts/frontend-mutation
+          merge-multiple: false
+
       - name: Сформировать сводку CI
         if: always()
         env:
@@ -443,7 +458,9 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           TESTS_RESULT: ${{ needs.tests.result }}
           MUTATION_RESULT: ${{ needs.mutation.result }}
+          FRONTEND_BUILD_RESULT: ${{ needs['frontend-build'].result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FRONTEND_MUTATION_RESULT: ${{ needs['mutation-frontend'].result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.coverage-frontend.result }}
           FRONTEND_COVERAGE_THRESHOLDS: ${{ needs.coverage-frontend.outputs.thresholds }}
           STORYBOOK_RESULT: ${{ needs.storybook.result }}
@@ -460,6 +477,9 @@ jobs:
             --build-result "$BUILD_RESULT" \
             --tests-result "$TESTS_RESULT" \
             --mutation-result "$MUTATION_RESULT" \
+            --frontend-build-result "$FRONTEND_BUILD_RESULT" \
+            --frontend-mutation-results artifacts/frontend-mutation \
+            --frontend-mutation-result "$FRONTEND_MUTATION_RESULT" \
             --frontend-result "$FRONTEND_RESULT" \
             --frontend-coverage-result "$FRONTEND_COVERAGE_RESULT" \
             --frontend-coverage-thresholds "$FRONTEND_COVERAGE_THRESHOLDS" \
@@ -559,6 +579,45 @@ jobs:
               );
             }
 
+  frontend-build:
+    name: frontend-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      # E2E не должен ждать 7 минут vitest: ему нужна только production-сборка.
+      - name: Собрать клиент
+        working-directory: src/MARS.ClientUi
+        run: yarn build
+
+      - name: Сохранить production-сборку клиента
+        uses: actions/upload-artifact@v4
+        with:
+          name: mars-client-ui-dist
+          path: src/MARS.ClientUi/dist
+          if-no-files-found: error
+          retention-days: 1
+
   frontend:
     name: tests / MARS.ClientUI
     runs-on: ubuntu-latest
@@ -636,16 +695,6 @@ jobs:
       - name: Сборка
         working-directory: src/MARS.ClientUi
         run: yarn build
-
-      # E2E использует этот результат для nginx-образа и больше не запускает
-      # второй yarn install + Vite build внутри Docker.
-      - name: Сохранить production-сборку клиента
-        uses: actions/upload-artifact@v4
-        with:
-          name: mars-client-ui-dist
-          path: src/MARS.ClientUi/dist
-          if-no-files-found: error
-          retention-days: 1
 
   # Покрытие фронтенд-тестов меряется отдельной задачей, а не внутри `frontend`.
   #
@@ -779,6 +828,150 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  mutation-frontend:
+    name: tests / frontend mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    needs:
+      - frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Нужна история для diff-базы инкрементального прогона.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      # В StrykerJS нет `--since`, поэтому набор мутируемых файлов собирается
+      # из git diff и передаётся в `--mutate`. Список исключений должен совпадать
+      # с `mutate` в stryker.config.json.
+      - name: Определить базу и изменённые файлы
+        id: changed
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="origin/$PR_BASE_REF"
+          elif [[ "$EVENT_NAME" == "push" && "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+            base="$PUSH_BEFORE"
+          fi
+          if [[ -z "$base" ]] || ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "base=" >> "$GITHUB_OUTPUT"
+            echo "База diff недоступна — выполняется полный мутационный прогон." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mapfile -t files < <(
+            git diff --name-only --diff-filter=ACMR "$base...HEAD" -- 'src/MARS.ClientUi/src' \
+              | sed 's#^src/MARS.ClientUi/##' \
+              | grep -E '^src/.*\.(ts|tsx)$' \
+              | grep -Ev '\.(test|spec|stories)\.(ts|tsx)$|\.d\.ts$|^src/tests/|^src/shared/api/(types|http-clients)/' || true
+          )
+          if [[ ${#files[@]} -eq 0 ]]; then
+            mkdir -p src/MARS.ClientUi/reports/mutation
+            : > src/MARS.ClientUi/reports/mutation/status.txt
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            echo "base=$base" >> "$GITHUB_OUTPUT"
+            echo "Изменённых production .ts/.tsx файлов нет — Stryker не запускается." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          joined="$(IFS=,; echo "${files[*]}")"
+          {
+            echo "mode=changed"
+            echo "base=$base"
+            echo "files=$joined"
+          } >> "$GITHUB_OUTPUT"
+          echo "Изменённые production-файлы (${#files[@]}): \`${joined}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Мутационное тестирование MARS.ClientUi
+        if: steps.changed.outputs.mode != 'none'
+        working-directory: src/MARS.ClientUi
+        shell: bash
+        env:
+          MUTATION_MODE: ${{ steps.changed.outputs.mode }}
+          MUTATION_FILES: ${{ steps.changed.outputs.files }}
+        run: |
+          if [[ "$MUTATION_MODE" == "changed" ]]; then
+            IFS=',' read -r -a files <<< "$MUTATION_FILES"
+            args=()
+            for file in "${files[@]}"; do
+              args+=(--mutate "$file")
+            done
+            npx stryker run "${args[@]}"
+          else
+            npx stryker run
+          fi
+
+      - name: Сводка мутационного тестирования
+        if: always() && steps.changed.outputs.mode != 'none'
+        shell: bash
+        run: |
+          report="src/MARS.ClientUi/reports/mutation/mutation-report.json"
+          if [ ! -f "$report" ]; then
+            echo "Отчёт StrykerJS не найден: прогон не дошёл до записи mutation-report.json." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - "$report" <<'PY'
+          import json
+          import os
+          import sys
+          from collections import Counter
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          counts = Counter()
+          files = report.get("files") or {}
+          for file_data in files.values():
+              for mutant in file_data.get("mutants", []):
+                  counts[mutant.get("status", "Unknown")] += 1
+          valid = counts["Killed"] + counts["Survived"] + counts["Timeout"] + counts["NoCoverage"]
+          score = f"{(counts['Killed'] + counts['Timeout']) / valid * 100:.2f}%" if valid else "n/a"
+          lines = [
+              "",
+              "## Frontend mutation testing (MARS.ClientUi)",
+              "",
+              f"- Файлов в отчёте: {len(files)}",
+              f"- Мутантов: {sum(counts.values())} всего; killed {counts['Killed']}, "
+              f"survived {counts['Survived']}, timeout {counts['Timeout']}, "
+              f"no coverage {counts['NoCoverage']}, ignored {counts['Ignored']}",
+              f"- Mutation score: **{score}**",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Сохранить отчёты StrykerJS
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-mutation-results
+          path: src/MARS.ClientUi/reports/mutation
+          retention-days: 14
+          if-no-files-found: warn
+
   storybook:
     name: tests / Storybook
     # Playwright 1.58.2 не поддерживает ubuntu26.04, на который сейчас
@@ -842,9 +1035,9 @@ jobs:
   e2e:
     name: tests / e2e
     runs-on: ubuntu-latest
-    needs: frontend
-    # Ограничиваем полный цикл E2E, чтобы зависший Docker/healthcheck не держал CI часами.
-    timeout-minutes: 90
+    needs: frontend-build
+    # Быстрая сборка стенда должна укладываться в минуты; зависание падаем раньше.
+    timeout-minutes: 25
     env:
       # Все команды docker compose в этом job используют e2e-entrypoint:
       # client-ui упаковывается из артефакта frontend, а RabbitMQ публикуется на
@@ -889,6 +1082,10 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            Directory.Packages.props
 
       # Файлы окружений в git не попадают, а compose получает нужный флагом
       # --env-file. Без этого шага compose взял бы дефолтный .env, которого в
@@ -909,48 +1106,48 @@ jobs:
           sudo chown -R root:root .e2e-media
           sed -i 's|^MEDIA_STORAGE_HOST_PATH=.*|MEDIA_STORAGE_HOST_PATH=./.e2e-media|' .env.production
 
-      # Сборку и запуск разделяем: в логах CI теперь видно, тормозит ли Docker build
-      # или ожидание healthcheck. --progress plain сохраняет полный build output.
+      # Скрипт публикует .NET-сервисы один раз, собирает тонкие образы и в фоне
+      # готовит образ тестов; compose up получает уже готовые образы.
       - name: Собрать сервисы стенда
-        timeout-minutes: 60
-        run: docker compose --progress plain --env-file .env.production build
+        timeout-minutes: 15
+        run: bash .github/scripts/e2e-timed.sh build-stand bash .github/scripts/e2e-build.sh stand
 
       # --wait нужен для готовности всех сервисов; --wait-timeout ограничивает
       # ожидание 10 минут. --no-build не запускает незаметную повторную сборку.
       - name: Поднять стенд
-        timeout-minutes: 15
-        run: docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
-
-      # Образ собирается отдельно от стенда: тесты ходят в Gateway localhost:7001,
-      # а Playwright живёт внутри контейнера.
-      - name: Собрать образ тестов
-        run: docker build -f tests/MARS.ClientUi.Tests/Dockerfile -t mars-clientui-tests .
+        timeout-minutes: 10
+        run: bash .github/scripts/e2e-timed.sh stand-up docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
 
       # --network host нужен, чтобы контейнер увидел Gateway на localhost раннера:
       # иначе localhost внутри контейнера — это сам контейнер, и стенд
       # недоступен. --shm-size обязателен: 64 МБ /dev/shm не хватает Chromium, он
       # падает с "Target crashed" без внятной причины.
+      # Тесты идут тремя шардами по trait Shard; TRX и логи остаются в e2e-artifacts.
       - name: Навигационные тесты
         env:
           MARS_CLIENTUI_BASE_URL: http://localhost:7001
           RABBITMQ_USER: mars
           RABBITMQ_PASSWORD: mars
-        run: |
-          docker run --rm \
-            --network host \
-            --shm-size=1g \
-            -e MARS_CLIENTUI_BASE_URL \
-            -e RABBITMQ_USER \
-            -e RABBITMQ_PASSWORD \
-            mars-clientui-tests
+        run: bash .github/scripts/e2e-timed.sh tests bash .github/scripts/e2e-tests.sh
 
       # Снимаем диагностику ДО down -v: после удаления контейнеров их логи потеряются.
       - name: Логи стенда при ошибке
         if: failure()
         continue-on-error: true
-        run: |
-          docker compose --env-file .env.production ps --all
-          docker compose --env-file .env.production logs --no-color --tail 200
+        run: bash .github/scripts/e2e-collect-diagnostics.sh
+
+      - name: Сводка таймингов e2e
+        if: always()
+        run: bash .github/scripts/e2e-timings.sh
+
+      - name: Сохранить диагностику e2e
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-diagnostics
+          path: e2e-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
 
       # always(): стенд гасится и при упавших тестах или healthcheck.
       - name: Погасить стенд

@@ -26,6 +26,24 @@ services:
       context: ./.ci/client-ui
       dockerfile: Dockerfile
 
+  # E2E-тесты не проверяют наблюдаемость, а Grafana на холодном SQLite
+  # периодически падает с «database is locked» и валит весь --wait.
+  # Профиль не даёт поднимать эти сервисы в e2e-стенде.
+  tempo:
+    profiles: ["e2e-disabled"]
+  prometheus:
+    profiles: ["e2e-disabled"]
+  alertmanager:
+    profiles: ["e2e-disabled"]
+  grafana:
+    profiles: ["e2e-disabled"]
+  grafana-acl:
+    profiles: ["e2e-disabled"]
+  loki:
+    profiles: ["e2e-disabled"]
+  alloy:
+    profiles: ["e2e-disabled"]
+
   rabbitmq:
     ports:
       - "5672:5672"
