@@ -112,12 +112,24 @@ public sealed class SteamSession
         var loggedOn = new TaskCompletionSource<SteamUser.LoggedOnCallback>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
+        var connected = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
+        using var connectedSubscription = callbacks.Subscribe<SteamClient.ConnectedCallback>(_ =>
+            connected.TrySetResult()
+        );
         using var logonSubscription = callbacks.Subscribe<SteamUser.LoggedOnCallback>(callback =>
             loggedOn.TrySetResult(callback)
         );
         using var disconnectSubscription = callbacks.Subscribe<SteamClient.DisconnectedCallback>(
-            _ => loggedOn.TrySetException(new InvalidOperationException("Steam закрыл соединение."))
+            _ =>
+            {
+                var error = new InvalidOperationException("Steam закрыл соединение.");
+
+                connected.TrySetException(error);
+                loggedOn.TrySetException(error);
+            }
         );
 
         Client = client;
@@ -143,6 +155,10 @@ public sealed class SteamSession
                 _configuration.ProtocolTypes
             );
             client.Connect(server);
+
+            // WebSocket поднимается асинхронно: LogOn до ConnectedCallback сразу
+            // отдаёт NoConnection, так и не дойдя до Steam.
+            await connected.Task.WaitAsync(LogonTimeout, cancellationToken);
 
             var user = client.GetHandler<SteamUser>();
             user?.LogOn(details);
