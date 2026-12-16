@@ -23,6 +23,7 @@ namespace MARS.ClientUi.Tests;
 /// </para>
 /// </remarks>
 [Collection(ClientUiCollection.Name)]
+[Trait("Shard", "A")]
 public class WelcomePageThemeColorTests(ClientUiFixture fixture)
 {
     private static readonly string[] StatCardIds =

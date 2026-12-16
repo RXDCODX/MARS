@@ -44,15 +44,19 @@ Stryker MTP runner в upstream-документации всё ещё обозн
 runner-скриптом (`.github/scripts/run-mutation-tests.sh` /
 `.github/scripts/run-mutation-tests.py`):
 
-1. **PR / push в `main`** — `.github/workflows/ci.yml`.
+1. **Push в `main` и ручной `workflow_dispatch`** — `.github/workflows/ci.yml`.
+   На pull request мутационный прогон пропускается: он занимает 15+ минут на
+   сервис и не входит в обязательные проверки, поэтому PR-критический путь
+   держится в пределах 12 минут. Подробности и остаточный риск с
+   `cancel-in-progress` — в [`e2e-ci-optimization.md`](e2e-ci-optimization.md).
    - `mutation-matrix` формирует матрицу сервисов из `--list-services` (один
      источник истины — `TARGETS` в runner-скрипте).
    - `mutation-targets` — matrix-job: отдельная джоба на каждый сервис
      (`mutation-testing (Admin)`, `mutation-testing (Alerts)` и т.д.), поэтому
      сервисы тестируются параллельно на разных раннерах. Запускается после
      успешных `build` и `tests`. Инкрементальный режим (`--since`):
-     - pull request: `origin/<base_ref>`;
-     - push в `main`: `github.event.before` (пропускается для all-zero SHA).
+     - push в `main`: `github.event.before` (пропускается для all-zero SHA);
+     - `workflow_dispatch`: без `--since`.
    - `mutation` — агрегирующая джоба с именем `mutation-testing`: сохраняет
      стабильный статус для branch protection и падает, если хотя бы один
      сервис завершился ошибкой.
@@ -83,10 +87,12 @@ runner-скриптом (`.github/scripts/run-mutation-tests.sh` /
 14 дней. Внутри артефакта есть `status.tsv` и отдельные каталоги по каждому
 target.
 
-- Для PR/main `ci-summary` скачивает все `stryker-results-*`, объединяет
-  `status.tsv` в одну таблицу, агрегирует TRX обычных тестов и JSON-отчёты
-  Stryker, пишет Markdown в job summary и сохраняет `ci-summary.md`. Для PR из
-  того же репозитория bot-комментарий создаётся/обновляется.
+- Для `main`/`workflow_dispatch` `ci-summary` скачивает все `stryker-results-*`,
+  объединяет `status.tsv` в одну таблицу, агрегирует TRX обычных тестов и
+  JSON-отчёты Stryker, пишет Markdown в job summary и сохраняет `ci-summary.md`.
+  Для PR мутационные артефакты не загружаются, а сводка явно отмечает
+  ожидаемый пропуск mutation. Для PR из того же репозитория bot-комментарий
+  создаётся/обновляется.
 - Для release каждая сервисная джоба пишет свою сводку (сервис, режим, baseline,
   счётчики по `status.tsv`) в `GITHUB_STEP_SUMMARY`; подробные HTML/JSON отчёты —
   в артефакте.

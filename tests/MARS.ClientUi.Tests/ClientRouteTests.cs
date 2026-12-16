@@ -16,6 +16,7 @@ namespace MARS.ClientUi.Tests;
 /// с неработающим хабом, — снаружи выглядит так же, как рабочий.
 /// </remarks>
 [Collection(ClientUiCollection.Name)]
+[Trait("Shard", "A")]
 public class ClientRouteTests(ClientUiFixture fixture)
 {
     /// <summary>

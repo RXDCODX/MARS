@@ -618,10 +618,20 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    для изменённых production `.ts`/`.tsx` файлов с блокирующим порогом mutation score.
 4. **`frontend`** — Node 24 + Yarn 4: установка lock-файла, проверка TypeScript,
    Vitest и production-сборка Vite.
-5. **`e2e`** — поднимает `docker-compose.e2e.yml` (client-ui из артефакта
-   frontend, RabbitMQ на `5672`), ждёт health checks, затем запускает
-   Playwright-навигацию по Gateway и гарантированно останавливает стенд после
-   проверки.
+5. **`e2e`** — собирает сервисы `docker-compose.e2e.yml` (client-ui из артефакта
+   `frontend-build`, RabbitMQ на `5672`) без повторных Docker-сборок: `.NET`-
+   сервисы публикуются один раз на раннере, а образы получаются тонкими
+   (`aspnet` + готовый publish); образ тестов собирается параллельно в фоне.
+   Наблюдаемость (`tempo`, `prometheus`, `alertmanager`, `grafana`,
+   `grafana-acl`, `loki`, `alloy`) в e2e-стенде не поднимается — профиль
+   `e2e-disabled`; это устраняет флейк Grafana на холодном SQLite. Затем ждёт
+   health checks, запускает Playwright-навигацию по Gateway тремя шардами по
+   trait `Shard` и гарантированно останавливает стенд после проверки. Логи
+   стенда, TRX и тайминги при падении сохраняются артефактом `e2e-diagnostics`.
+   GHCR/BuildKit-кеш не используется. Mutation testing в PR не запускается (он
+   идёт на push в `main` и вручную), чтобы укладывать PR-проверки в 12 минут.
+   Измерения, архитектура и ограничения — в
+   [`docs/e2e-ci-optimization.md`](docs/e2e-ci-optimization.md).
 6. **`tests / backend coverage`** — после успешных backend-тестов объединяет
    Cobertura-отчёты через ReportGenerator, прикладывает HTML-отчёт и проверяет
    порог **98% методов**.
