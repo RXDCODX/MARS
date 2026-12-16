@@ -13,9 +13,13 @@ public sealed class TekkenPollingWorkerTests
     [Fact]
     public async Task Worker_StartsAndStopsCleanlyWithIdleTarget()
     {
+        var settingsRead = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         var repository = new Mock<ITekkenRepository>();
         repository
             .Setup(item => item.GetSettingsAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => settingsRead.TrySetResult())
             .ReturnsAsync(new TrackerSettings());
         repository
             .Setup(item => item.GetTargetAsync(It.IsAny<CancellationToken>()))
@@ -37,7 +41,10 @@ public sealed class TekkenPollingWorkerTests
         );
 
         await worker.StartAsync(TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await settingsRead.Task.WaitAsync(
+            TimeSpan.FromSeconds(30),
+            TestContext.Current.CancellationToken
+        );
         await worker.StopAsync(TestContext.Current.CancellationToken);
 
         repository.Verify(
