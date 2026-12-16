@@ -7,9 +7,9 @@ name: Release Microservices Images
 # с ключами в docker-compose.yml, поэтому локальный стек и релизный registry
 # используют одну и ту же схему имён.
 #
-# Перед публикацией запускается отдельная release-джоба мутационного тестирования
-# (mutation-testing-release). Она гейтит publish: при провале образы не пушатся.
-# PR/main mutation остаётся в ci.yml (job mutation-testing).
+# Перед публикацией запускаются обычные .NET-тесты (джоба tests) и e2e клиента
+# (джоба e2e). Они гейтят publish: при провале образы не пушатся.
+# Мутационное тестирование остаётся в ci.yml (job mutation-testing).
 #
 # Триггер — появление тега. Ручной запуск (workflow_dispatch) нужен, чтобы
 # перевыпустить образы под тем же тегом без создания нового.
@@ -113,62 +113,46 @@ jobs:
             exit 1
           fi
 
-  mutation-matrix:
-    name: mutation-matrix
+  tests:
+    name: tests / ${{ matrix.project }}
     needs: guard
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    outputs:
-      services: ${{ steps.matrix.outputs.services }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          # Матрица считается с того же коммита, с которого работает гейт:
-          # mutation-testing-release исполняет скрипт из checkout по тегу, и
-          # список сервисов, собранный по голове события (main), разъехался бы
-          # с ним. Сервис из main, отсутствующий в теге, уронил бы гейт на
-          # `Unknown mutation target(s)`, а обратный случай молча сузил бы его.
-          ref: ${{ needs.guard.outputs.tag }}
-
-      - name: Сформировать матрицу сервисов
-        id: matrix
-        shell: bash
-        run: |
-          matrix_json="$(python3 .github/scripts/run-mutation-tests.py --list-services)"
-          echo "services=$matrix_json" >> "$GITHUB_OUTPUT"
-
-  mutation-testing-release:
-    name: mutation-testing-release (${{ matrix.label }})
-    needs:
-      - guard
-      - mutation-matrix
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    permissions:
-      contents: read
-    # Each service runs as its own matrix job, so services execute in parallel.
-    # The matrix job as a whole gates image publication: publish waits for every
-    # service. The runner script updates dotnet-stryker to the latest stable
-    # version before executing targets.
     strategy:
+      # Один упавший проект не отменяет остальные: иначе не видно, что именно
+      # сломалось, а список зелёных проверок становится случайным набором.
       fail-fast: false
-      matrix: ${{ fromJson(needs['mutation-matrix'].outputs.services) }}
-    env:
-      STRYKER_TARGETS: ${{ matrix.targets }}
-      # One target process per service job; parallelism comes from the matrix.
-      STRYKER_MAX_PARALLEL: '1'
-
+      matrix:
+        project:
+          - MARS.Admin.Tests
+          - MARS.Alerts.Tests
+          - MARS.AudioController.Tests
+          - MARS.Commands.Tests
+          - MARS.Discord.Tests
+          - MARS.Gateway.Tests
+          - MARS.MediaStorage.Tests
+          - MARS.OBS.Tests
+          - MARS.Platform.Tests
+          - MARS.Scoreboard.Tests
+          - MARS.Shared.Tests
+          - MARS.Shikimori.Tests
+          - MARS.Settings.Tests
+          - MARS.SoundRequest.Tests
+          - MARS.Steam.Tests
+          - MARS.Telegram.Tests
+          - MARS.TTS.Tests
+          - MARS.Twitch.Tests
+          - MARS.Videos365.Tests
+          - MARS.WaifuGacha.Tests
+          - MARS.YouTube.Tests
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Гейт проверяет тот же коммит, что публикуется: раньше checkout брал
-          # голову события (main), а publish — коммит тега.
+          # Проверяется тот же коммит, что публикуется: при ручном запуске
+          # голова события — main, а не коммит тега.
           ref: ${{ needs.guard.outputs.tag }}
-          fetch-depth: 0
-          fetch-tags: true
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -178,106 +162,123 @@ jobs:
           cache-dependency-path: |
             **/*.csproj
             Directory.Packages.props
-            .config/dotnet-tools.json
 
-      - name: Восстановить локальные инструменты
-        run: dotnet tool restore
+      - name: Тесты
+        run: dotnet test "tests/${{ matrix.project }}/${{ matrix.project }}.csproj" -c Release
 
-      - name: Определить базу для инкрементального прогона
-        id: diff-base
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          REF_TYPE: ${{ github.ref_type }}
-          DISPATCH_TAG: ${{ inputs.tag }}
-        run: |
-          current_tag=""
-          if [[ "$REF_TYPE" == "tag" ]]; then
-            current_tag="$REF_NAME"
-          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$DISPATCH_TAG" ]]; then
-            current_tag="$DISPATCH_TAG"
-          fi
-
-          if [[ -n "$current_tag" ]]; then
-            previous_tag="$(git describe --tags --abbrev=0 "${current_tag}^" 2>/dev/null || true)"
-            if [[ -n "$previous_tag" ]]; then
-              echo "ref=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "mode=incremental-from-previous-tag" >> "$GITHUB_OUTPUT"
-              echo "base=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: previous tag $previous_tag"
-            else
-              echo "mode=full-no-previous-tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: no previous tag found, running full mutation suite."
-            fi
-          else
-            previous_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-            if [[ -n "$previous_tag" ]]; then
-              echo "ref=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "mode=incremental-from-last-reachable-tag" >> "$GITHUB_OUTPUT"
-              echo "base=$previous_tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: last reachable tag $previous_tag"
-            else
-              echo "mode=full-no-tag" >> "$GITHUB_OUTPUT"
-              echo "Mutation baseline: no reachable tag found, running full mutation suite."
-            fi
-          fi
-
-      - name: Мутационное тестирование сервиса ${{ matrix.label }}
-        env:
-          STRYKER_SINCE: ${{ steps.diff-base.outputs.ref }}
-          STRYKER_OUTPUT: ${{ runner.temp }}/stryker
-        run: bash .github/scripts/run-mutation-tests.sh
-
-      - name: Сохранить отчёты Stryker
-        if: always()
-        uses: actions/upload-artifact@v4
+  e2e:
+    name: e2e
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      COMPOSE_FILE: 'docker-compose.e2e.yml'
+      # Сборка двадцати сервисов в параллель на 4-ядерном раннере упирается в
+      # память, и агент GitHub теряет связь с сервером.
+      COMPOSE_PARALLEL_LIMIT: '4'
+      POSTGRES_PASSWORD: mars
+      RABBITMQ_PASSWORD: mars
+      RABBITMQ_USER: mars
+      MARS_TWITCH_PASSWORD: mars
+      MARS_WAIFU_PASSWORD: mars
+      MARS_CHAT_PASSWORD: mars
+      MARS_MEDIA_PASSWORD: mars
+      MARS_SCOREBOARD_PASSWORD: mars
+      MARS_MEDIASTORAGE_PASSWORD: mars
+      MARS_SHIKIMORI_PASSWORD: mars
+      MARS_SETTINGS_PASSWORD: mars
+      MARS_STEAM_PASSWORD: mars
+      MARS_ADMIN_PASSWORD: mars
+      MARS_ALERTS_PASSWORD: mars
+      MARS_VIDEOS365_PASSWORD: mars
+      MARS_COMMANDS_PASSWORD: mars
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          name: stryker-results-${{ matrix.service }}
-          path: ${{ runner.temp }}/stryker
-          retention-days: 14
-          if-no-files-found: warn
+          ref: ${{ needs.guard.outputs.tag }}
+          lfs: true
 
-      - name: Сформировать сводку мутационного тестирования
-        if: always()
-        shell: bash
-        env:
-          MUTATION_SERVICE: ${{ matrix.label }}
-          MUTATION_MODE: ${{ steps.diff-base.outputs.mode }}
-          MUTATION_BASE: ${{ steps.diff-base.outputs.base }}
-          STRYKER_OUTPUT: ${{ runner.temp }}/stryker
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      - name: Собрать клиент
+        working-directory: src/MARS.ClientUi
+        run: yarn build
+
+      - name: Подготовить минимальный Docker context для client-ui
+        run: bash .github/scripts/prepare-client-ui-e2e-image.sh
+
+      - name: Подготовить файл окружения
+        run: cp .env.production.example .env.production
+
+      - name: Подготовить локальный media repository
         run: |
-          {
-            echo "## Mutation testing (release): ${MUTATION_SERVICE}"
-            echo ""
-            echo "- Mode: ${MUTATION_MODE:-unknown}"
-            if [[ -n "${MUTATION_BASE:-}" ]]; then
-              echo "- Baseline: ${MUTATION_BASE}"
-            else
-              echo "- Baseline: full run (no --since)"
-            fi
-            echo ""
-            if [[ -f "$STRYKER_OUTPUT/status.tsv" ]]; then
-              total=$(awk -F'\t' 'NR>1 {count++} END {print count+0}' "$STRYKER_OUTPUT/status.tsv")
-              ok=$(awk -F'\t' 'NR>1 && $3=="success" {count++} END {print count+0}' "$STRYKER_OUTPUT/status.tsv")
-              failed=$((total - ok))
-              echo "- Targets: ${total}"
-              echo "- Succeeded: ${ok}"
-              echo "- Failed: ${failed}"
-              echo ""
-              echo "| Target | Test project | Result | Exit code |"
-              echo "| --- | --- | --- | ---: |"
-              awk -F'\t' 'NR>1 {printf("| %s | %s | %s | %s |\n", $1, $2, $3, $4)}' "$STRYKER_OUTPUT/status.tsv"
-            else
-              echo "No mutation status file was found."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir .e2e-media
+          git -C .e2e-media init --initial-branch=master
+          git -C .e2e-media remote add origin https://github.com/RXDCODX/random-memes.git
+          sudo chown -R root:root .e2e-media
+          sed -i 's|^MEDIA_STORAGE_HOST_PATH=.*|MEDIA_STORAGE_HOST_PATH=./.e2e-media|' .env.production
 
+      - name: Собрать сервисы стенда
+        timeout-minutes: 60
+        run: docker compose --progress plain --env-file .env.production build
+
+      - name: Поднять стенд
+        timeout-minutes: 15
+        run: docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
+
+      - name: Собрать образ тестов
+        run: docker build -f tests/MARS.ClientUi.Tests/Dockerfile -t mars-clientui-tests .
+
+      - name: Навигационные тесты
+        env:
+          MARS_CLIENTUI_BASE_URL: http://localhost:7001
+          RABBITMQ_USER: mars
+          RABBITMQ_PASSWORD: mars
+        run: |
+          docker run --rm \
+            --network host \
+            --shm-size=1g \
+            -e MARS_CLIENTUI_BASE_URL \
+            -e RABBITMQ_USER \
+            -e RABBITMQ_PASSWORD \
+            mars-clientui-tests
+
+      - name: Логи стенда при ошибке
+        if: failure()
+        continue-on-error: true
+        run: |
+          docker compose --env-file .env.production ps --all
+          docker compose --env-file .env.production logs --no-color --tail 200
+
+      - name: Погасить стенд
+        if: always()
+        run: docker compose --env-file .env.production down -v --remove-orphans
   publish:
     name: ${{ matrix.service }}
     needs:
       - guard
-      - mutation-testing-release
+      - tests
+      - e2e
     runs-on: ubuntu-latest
     permissions:
       contents: read
