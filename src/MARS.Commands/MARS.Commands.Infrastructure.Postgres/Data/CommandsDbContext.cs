@@ -16,6 +16,10 @@ public class CommandsDbContext : DbContext
 
     public DbSet<CommandOutboxMessage> CommandOutboxMessages { get; set; } = null!;
 
+    public DbSet<TekkenCharacter> TekkenCharacters { get; set; } = null!;
+
+    public DbSet<TekkenMove> TekkenMoves { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -54,6 +58,41 @@ public class CommandsDbContext : DbContext
                 .HasOne<CommandExecution>()
                 .WithMany()
                 .HasForeignKey(x => x.ExecutionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TekkenCharacter>(entity =>
+        {
+            entity.ToTable("TekkenCharacters");
+            entity.HasKey(x => x.Slug);
+            entity.Property(x => x.Slug).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(128);
+            entity.Property(x => x.PageUrl).HasMaxLength(512);
+            entity.Property(x => x.ImageUrl).HasMaxLength(512);
+            entity.HasIndex(x => x.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<TekkenMove>(entity =>
+        {
+            entity.ToTable("TekkenMoves");
+            entity.HasKey(x => new { x.CharacterSlug, x.Command });
+            entity.Property(x => x.CharacterSlug).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Command).IsRequired().HasMaxLength(128);
+            entity.Property(x => x.Name).HasMaxLength(256);
+            entity.Property(x => x.HitLevel).HasMaxLength(64);
+            entity.Property(x => x.Damage).HasMaxLength(128);
+            entity.Property(x => x.StartUpFrame).HasMaxLength(128);
+            entity.Property(x => x.BlockFrame).HasMaxLength(128);
+            entity.Property(x => x.HitFrame).HasMaxLength(128);
+            entity.Property(x => x.CounterHitFrame).HasMaxLength(128);
+            entity.Property(x => x.Recovery).HasMaxLength(128);
+            entity.Property(x => x.VideoUrl).HasMaxLength(1024);
+            entity.Property(x => x.StanceCode).HasMaxLength(16);
+            entity.Property(x => x.StanceName).HasMaxLength(128);
+            entity
+                .HasOne(x => x.Character)
+                .WithMany(x => x.Moves)
+                .HasForeignKey(x => x.CharacterSlug)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
