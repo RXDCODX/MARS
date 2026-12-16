@@ -170,14 +170,11 @@ jobs:
     name: e2e
     needs: guard
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 25
     permissions:
       contents: read
     env:
       COMPOSE_FILE: 'docker-compose.e2e.yml'
-      # Сборка двадцати сервисов в параллель на 4-ядерном раннере упирается в
-      # память, и агент GitHub теряет связь с сервером.
-      COMPOSE_PARALLEL_LIMIT: '4'
       POSTGRES_PASSWORD: mars
       RABBITMQ_PASSWORD: mars
       RABBITMQ_USER: mars
@@ -224,6 +221,15 @@ jobs:
         working-directory: src/MARS.ClientUi
         run: yarn build
 
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            Directory.Packages.props
+
       - name: Подготовить минимальный Docker context для client-ui
         run: bash .github/scripts/prepare-client-ui-e2e-image.sh
 
@@ -238,37 +244,36 @@ jobs:
           sudo chown -R root:root .e2e-media
           sed -i 's|^MEDIA_STORAGE_HOST_PATH=.*|MEDIA_STORAGE_HOST_PATH=./.e2e-media|' .env.production
 
+      # Скрипт публикует .NET-сервисы один раз, собирает тонкие образы,
+      # готовит образ тестов в фоне и заранее тянет инфраструктуру compose.
       - name: Собрать сервисы стенда
-        timeout-minutes: 60
-        run: docker compose --progress plain --env-file .env.production build
+        timeout-minutes: 15
+        run: bash .github/scripts/e2e-build.sh stand
 
       - name: Поднять стенд
-        timeout-minutes: 15
+        timeout-minutes: 10
         run: docker compose --env-file .env.production up -d --wait --wait-timeout 600 --no-build
-
-      - name: Собрать образ тестов
-        run: docker build -f tests/MARS.ClientUi.Tests/Dockerfile -t mars-clientui-tests .
 
       - name: Навигационные тесты
         env:
           MARS_CLIENTUI_BASE_URL: http://localhost:7001
           RABBITMQ_USER: mars
           RABBITMQ_PASSWORD: mars
-        run: |
-          docker run --rm \
-            --network host \
-            --shm-size=1g \
-            -e MARS_CLIENTUI_BASE_URL \
-            -e RABBITMQ_USER \
-            -e RABBITMQ_PASSWORD \
-            mars-clientui-tests
+        run: bash .github/scripts/e2e-tests.sh
 
       - name: Логи стенда при ошибке
         if: failure()
         continue-on-error: true
-        run: |
-          docker compose --env-file .env.production ps --all
-          docker compose --env-file .env.production logs --no-color --tail 200
+        run: bash .github/scripts/e2e-collect-diagnostics.sh
+
+      - name: Сохранить диагностику e2e
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-e2e-diagnostics
+          path: e2e-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Погасить стенд
         if: always()

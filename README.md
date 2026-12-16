@@ -688,6 +688,11 @@ dotnet csharpier check .    # только проверить
 
 ## Публикация образов
 
+E2E-джоба релизного workflow использует тот же быстрый путь, что и CI:
+`e2e-build.sh stand`, три шарда `e2e-tests.sh` и диагностику
+`e2e-collect-diagnostics.sh` вместо повторной сборки всех образов из исходников
+(см. [`docs/e2e-ci-optimization.md`](docs/e2e-ci-optimization.md)).
+
 Workflow `.github/workflows/release-microservices.yml` по тегу `v*` собирает
 каждый сервис отдельной задачей и пушит в `ghcr.io/rxdcodx/mars-<service>`.
 
