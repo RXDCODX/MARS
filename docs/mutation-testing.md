@@ -1,7 +1,9 @@
-# Mutation testing (Stryker.NET)
+# Mutation testing (Stryker.NET и StrykerJS)
 
 В репозитории используется [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/)
-для мутационного тестирования backend-проектов.
+для мутационного тестирования backend-проектов и
+[StrykerJS](https://stryker-mutator.io/docs/stryker-js/) для unit-тестов
+`MARS.ClientUi`.
 
 ## Конфигурация
 
@@ -42,15 +44,19 @@ Stryker MTP runner в upstream-документации всё ещё обозн
 runner-скриптом (`.github/scripts/run-mutation-tests.sh` /
 `.github/scripts/run-mutation-tests.py`):
 
-1. **PR / push в `main`** — `.github/workflows/ci.yml`.
+1. **Push в `main` и ручной `workflow_dispatch`** — `.github/workflows/ci.yml`.
+   На pull request мутационный прогон пропускается: он занимает 15+ минут на
+   сервис и не входит в обязательные проверки, поэтому PR-критический путь
+   держится в пределах 12 минут. Подробности и остаточный риск с
+   `cancel-in-progress` — в [`e2e-ci-optimization.md`](e2e-ci-optimization.md).
    - `mutation-matrix` формирует матрицу сервисов из `--list-services` (один
      источник истины — `TARGETS` в runner-скрипте).
    - `mutation-targets` — matrix-job: отдельная джоба на каждый сервис
      (`mutation-testing (Admin)`, `mutation-testing (Alerts)` и т.д.), поэтому
      сервисы тестируются параллельно на разных раннерах. Запускается после
      успешных `build` и `tests`. Инкрементальный режим (`--since`):
-     - pull request: `origin/<base_ref>`;
-     - push в `main`: `github.event.before` (пропускается для all-zero SHA).
+     - push в `main`: `github.event.before` (пропускается для all-zero SHA);
+     - `workflow_dispatch`: без `--since`.
    - `mutation` — агрегирующая джоба с именем `mutation-testing`: сохраняет
      стабильный статус для branch protection и падает, если хотя бы один
      сервис завершился ошибкой.
@@ -81,10 +87,12 @@ runner-скриптом (`.github/scripts/run-mutation-tests.sh` /
 14 дней. Внутри артефакта есть `status.tsv` и отдельные каталоги по каждому
 target.
 
-- Для PR/main `ci-summary` скачивает все `stryker-results-*`, объединяет
-  `status.tsv` в одну таблицу, агрегирует TRX обычных тестов и JSON-отчёты
-  Stryker, пишет Markdown в job summary и сохраняет `ci-summary.md`. Для PR из
-  того же репозитория bot-комментарий создаётся/обновляется.
+- Для `main`/`workflow_dispatch` `ci-summary` скачивает все `stryker-results-*`,
+  объединяет `status.tsv` в одну таблицу, агрегирует TRX обычных тестов и
+  JSON-отчёты Stryker, пишет Markdown в job summary и сохраняет `ci-summary.md`.
+  Для PR мутационные артефакты не загружаются, а сводка явно отмечает
+  ожидаемый пропуск mutation. Для PR из того же репозитория bot-комментарий
+  создаётся/обновляется.
 - Для release каждая сервисная джоба пишет свою сводку (сервис, режим, baseline,
   счётчики по `status.tsv`) в `GITHUB_STEP_SUMMARY`; подробные HTML/JSON отчёты —
   в артефакте.
@@ -141,13 +149,65 @@ dotnet stryker \
   --open-report:html
 ```
 
+## Frontend (StrykerJS)
+
+Frontend-мутации проверяют только unit-проект `MARS.ClientUi` (Vitest, jsdom).
+Браузерный проект Storybook/Playwright в прогон не входит: Vitest-runner
+StrykerJS не поддерживает browser mode. Для него заведён отдельный
+`src/MARS.ClientUi/vitest.stryker.config.ts`.
+
+Конфиг расположен в `src/MARS.ClientUi/stryker.config.json`:
+
+| Параметр | Значение | Назначение |
+|---|---|---|
+| `testRunner` | `vitest` | Unit-тесты через `@stryker-mutator/vitest-runner` |
+| `vitest.configFile` | `vitest.stryker.config.ts` | Только jsdom unit-проект |
+| `mutate` | `src/**/*.{ts,tsx}` + исключения | Тесты, spec, stories, `.d.ts`, `src/tests/**`, сгенерированные `src/shared/api/types/**` и `src/shared/api/http-clients/**` не мутируются |
+| `coverageAnalysis` | `perTest` | Runner всегда использует per-test покрытие |
+| `ignoreStatic` | `true` | Статические мутанты без per-test покрытия игнорируются: иначе каждый прогонял бы весь набор unit-тестов |
+| `reporters` | `html`, `json`, `clear-text`, `progress` | Отчёты в `reports/mutation/`, JSON — `mutation-report.json` |
+| `thresholds` | `high: 80`, `low: 60`, `break: 40` | Блокирующий порог mutation score |
+| `concurrency` | `1` | Один worker: при `concurrency > 1` dry-run Vitest-runner в текущем наборе тестов зависает |
+
+Порог `break` выставлен по локальному baseline-замеру представительного файла
+`src/shared/utils/MIME_types.ts` на `main` (2026-12-16: 43.75%, 28 killed из 64
+мутантов) с небольшим запасом вниз. Полный прогон по всему `MARS.ClientUi` —
+это 622 файла и 41 783 мутанта; один файл занимает около 7 минут, поэтому
+полный baseline выполняется отдельно и долго. Порог можно поднимать только
+после подтверждённого роста score; опускать нельзя.
+
+В CI работает отдельная job `tests / frontend mutation` после успешных
+`frontend`-тестов. В StrykerJS нет `--since`, поэтому для PR (`origin/<base_ref>`)
+и push в `main` (`github.event.before`) из `git diff` собираются изменённые
+production `.ts`/`.tsx` файлы (с теми же исключениями, что в `mutate`) и
+передаются в `--mutate`. Если база diff недоступна, выполняется полный прогон.
+Если изменены только тестовые файлы, StrykerJS не запускается и job завершается
+успешно с пометкой в summary; такие изменения проверяются обычными unit-тестами.
+
+Отчёты сохраняются артефактом `frontend-mutation-results` на 14 дней, выводятся
+в job summary и в общую сводку `ci-summary` / комментарий PR.
+
+Локальный запуск:
+
+```bash
+cd src/MARS.ClientUi
+corepack enable
+yarn install --immutable
+yarn mutation
+
+# только конкретные файлы
+yarn stryker run --mutate src/shared/utils/MIME_types.ts
+```
+
 ## Порог mutation score
 
-На первом этапе CI **не блокирует слияние по mutation score**:
+Backend на первом этапе CI **не блокирует слияние по mutation score**:
 
 - пороги в конфиге сохранены как ориентир (`high/low`);
 - `break` установлен в `0`, чтобы не валить пайплайн только из-за процента.
 
-Ошибки сборки, первоначального запуска тестов и самого Stryker по-прежнему
-завершают соответствующий mutation job с ошибкой. Для релизного workflow это
-также блокирует публикацию образов.
+Frontend, наоборот, использует блокирующий `break`: при изменённых production
+файлах mutation score ниже порога валит job. Ошибки сборки, первоначального
+запуска тестов и самого Stryker/StrykerJS в обоих случаях завершают
+соответствующий mutation job с ошибкой. Для релизного workflow это также
+блокирует публикацию образов.
