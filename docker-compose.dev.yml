@@ -327,3 +327,5 @@ volumes:
   # DevComposeTests.DevСервисыИспользуютТолькоОбъявленныеИменованныеТома
   # сверяет объявления томов именно dev-файла.
   media-storage-dataprotection:
+  # То же для MARS.Steam: ключи шифрования refresh token переживают пересоздание.
+  steam-dataprotection:
