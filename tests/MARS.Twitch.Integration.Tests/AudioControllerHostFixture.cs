@@ -1,9 +1,10 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Host;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Twitch.Integration.Tests.Fakes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Host;
+using MARS.AudioController.Integration.Tests.Fakes;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using Microsoft.AspNetCore.Builder;

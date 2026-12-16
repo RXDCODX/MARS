@@ -1,5 +1,6 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
+using MARS.Alerts.Integration.Tests.Fakes;
 using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Host;
 using MARS.Platform.Infrastructure.Http;

@@ -3,7 +3,7 @@ using MARS.TestKit.Postgres;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 
-namespace MARS.Steam.Tests;
+namespace MARS.Steam.Integration.Tests;
 
 /// <summary>
 /// Запуск хоста: <c>Program.Main</c> собирает приложение, применяет миграции и
