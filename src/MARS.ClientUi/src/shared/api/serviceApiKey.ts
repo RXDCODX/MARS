@@ -42,6 +42,7 @@ const GATEWAY_MANAGED_PATH_PREFIXES = [
   "/api/ShikimoriRateLimiter",
   "/api/Steam",
   "/api/Tekken",
+  "/api/Framedata",
 ] as const;
 
 /**

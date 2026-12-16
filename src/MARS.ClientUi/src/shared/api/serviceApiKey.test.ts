@@ -102,6 +102,9 @@ describe("serviceApiKey", () => {
       ).toBe(false);
       expect(shouldAttachServiceApiKey("/api/Steam/account")).toBe(false);
       expect(shouldAttachServiceApiKey("/api/Tekken/status")).toBe(false);
+      expect(shouldAttachServiceApiKey("/api/Framedata/characters")).toBe(
+        false
+      );
     });
 
     it("skips non-API traffic such as hubs and static files", () => {
