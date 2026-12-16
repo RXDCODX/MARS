@@ -47,6 +47,12 @@ public static class SteamIntegrationExtensions
         // Одна сессия Steam на процесс: параллельные входы под одним токеном
         // Steam воспринимает как вторую сессию и выбивает первую.
         services.AddSingleton<ISteamSession, SteamSession>();
+        services.AddSingleton<ISteamAuthTicketProvider>(provider =>
+            provider.GetRequiredService<ISteamSession>() as ISteamAuthTicketProvider
+            ?? throw new InvalidOperationException(
+                "ISteamSession должен реализовывать ISteamAuthTicketProvider."
+            )
+        );
 
         // Данные лобби спрашивает та же сессия: отдельного подключения к Steam
         // для этого не нужно.

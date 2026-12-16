@@ -23,6 +23,9 @@ const LinkRulesPage = lazy(linkRulesPageLoader);
 const steamPageLoader = () => import("@/pages/SteamPage");
 const SteamPage = lazy(steamPageLoader);
 
+const tekkenPageLoader = () => import("@/pages/TekkenPage");
+const TekkenPage = lazy(tekkenPageLoader);
+
 const rootStatePageLoader = () =>
   import("@/pages").then(m => ({
     default: m.RootStatePage,
@@ -95,6 +98,7 @@ registerPrefetchComponents([
   telegramDiscordBridgePageLoader,
   linkRulesPageLoader,
   steamPageLoader,
+  tekkenPageLoader,
   environmentVariablesPageLoader,
   rootStatePageLoader,
   commandsPageLoader,
@@ -178,6 +182,18 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <SteamPage />
+        </Suspense>
+      </Layout>
+    ),
+  },
+  {
+    path: "/tekken",
+    name: "Tekken",
+    type: "control panel",
+    element: (
+      <Layout>
+        <Suspense fallback={<PageLoader />}>
+          <TekkenPage />
         </Suspense>
       </Layout>
     ),

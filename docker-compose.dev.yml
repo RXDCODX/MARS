@@ -247,6 +247,19 @@ services:
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_STEAM}:8080"
+      - "${MARS_PORT_STEAM_GRPC}:8081"
+
+  tekken:
+    <<: *dev-defaults
+    build:
+      context: .
+      dockerfile: src/MARS.Tekken/MARS.Tekken.Host/Dockerfile
+      target: final
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_ROLL_FORWARD: latestMajor
+    ports:
+      - "${MARS_PORT_TEKKEN}:8080"
 
   youtube:
     <<: *dev-defaults

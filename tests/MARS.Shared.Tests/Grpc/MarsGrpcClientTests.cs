@@ -1,6 +1,7 @@
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Grpc.Settings;
+using MARS.Platform.Infrastructure.Grpc.Steam;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.Alerts.Control;
@@ -10,6 +11,7 @@ using MARS.Shared.Contracts.MediaStorage;
 using MARS.Shared.Contracts.Settings.Control;
 using MARS.Shared.Contracts.Shikimori;
 using MARS.Shared.Contracts.SoundRequest.Control;
+using MARS.Shared.Contracts.Steam;
 using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Shared.Contracts.TelegramLog;
 using MARS.Shared.Contracts.TelegramMessage;
@@ -83,6 +85,32 @@ public class MarsGrpcClientTests
         Assert.Contains("self-call", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("MARS.Steam")]
+    [InlineData("Steam")]
+    public void SteamAliasesCannotCallSteamAuthFacade(string serviceName)
+    {
+        var identity = new ServiceIdentity(serviceName);
+        var client = new MarsGrpcClient(null!, identity);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => _ = client.SteamAuth);
+
+        Assert.Contains("self-call", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DifferentService_CanAccessSteamAuthFacade()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IServiceIdentity>(new ServiceIdentity("MARS.Tekken"));
+        services.AddMarsGrpcClient();
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IMarsGrpcClient>();
+
+        Assert.IsAssignableFrom<ISteamAuthApi>(client.SteamAuth);
+    }
+
     [Fact]
     public void DifferentService_CanAccessSettingsFacade()
     {
@@ -110,6 +138,7 @@ public class MarsGrpcClientTests
     [InlineData(typeof(SoundRequestControlService.SoundRequestControlServiceClient))]
     [InlineData(typeof(TtsControlService.TtsControlServiceClient))]
     [InlineData(typeof(LinkRulesService.LinkRulesServiceClient))]
+    [InlineData(typeof(SteamAuthService.SteamAuthServiceClient))]
     public void EveryGrpcFacadeHasRegisteredGeneratedClient(Type clientType)
     {
         var services = new ServiceCollection();

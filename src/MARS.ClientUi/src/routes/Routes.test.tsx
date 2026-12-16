@@ -93,29 +93,32 @@ afterEach(() => {
 });
 
 describe("Routes PrivateRoutes", () => {
-  it.each(["/", "/commands", "/pyroalerts", "/scoreboard-admin"])(
-    "рендерит путь %s без падения",
-    async path => {
-      window.history.pushState({}, "", path);
-      const { container } = render(
-        <Providers>
-          <PrivateRoutes />
-        </Providers>
-      );
+  it.each([
+    "/",
+    "/commands",
+    "/pyroalerts",
+    "/scoreboard-admin",
+    "/tekken",
+    "/tekken-overlay",
+  ])("рендерит путь %s без падения", async path => {
+    window.history.pushState({}, "", path);
+    const { container } = render(
+      <Providers>
+        <PrivateRoutes />
+      </Providers>
+    );
 
-      expect(window.location.pathname).toBe(path);
-      // Lazy-страница или её спиннер: дерево маршрутов смонтировано.
-      expect(container.innerHTML.length).toBeGreaterThan(0);
+    expect(window.location.pathname).toBe(path);
+    // Lazy-страница или её спиннер: дерево маршрутов смонтировано.
+    expect(container.innerHTML.length).toBeGreaterThan(0);
 
-      await act(async () => {
-        await Promise.resolve();
-      });
-      await waitFor(
-        () => expect(container.querySelector("div")).not.toBeNull(),
-        { timeout: 3000 }
-      );
-    }
-  );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(container.querySelector("div")).not.toBeNull(), {
+      timeout: 3000,
+    });
+  });
 
   it("неизвестный путь уводит на главную (Navigate to /)", async () => {
     window.history.pushState({}, "", "/точно-не-существует-404");

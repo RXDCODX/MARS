@@ -27,6 +27,7 @@ const SERVICE_DIRECTORIES = new Set(["__storybook__"]);
 const STORY_NAME_OVERRIDES = new Map([
   ["ScreenParticles", "Manager"],
   ["SoundRequest", "Launcher"],
+  ["Tekken", "TekkenOverlay"],
 ]);
 
 function collectStoryFiles(directory: string): string[] {

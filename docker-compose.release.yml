@@ -58,6 +58,9 @@ services:
   steam:
     image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-steam:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
     build: !reset null
+  tekken:
+    image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-tekken:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
+    build: !reset null
   alerts:
     image: ${MARS_IMAGE_REGISTRY:-ghcr.io/rxdcodx}/mars-alerts:${MARS_IMAGE_TAG:?MARS_IMAGE_TAG is required}
     build: !reset null

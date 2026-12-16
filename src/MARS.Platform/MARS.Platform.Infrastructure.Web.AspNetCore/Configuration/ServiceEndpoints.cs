@@ -19,4 +19,5 @@ public class ServiceEndpoints
     public string MediaStorage { get; set; } = "http://media-storage:8080";
     public string Admin { get; set; } = "http://admin:8080";
     public string Steam { get; set; } = "http://steam:8080";
+    public string Tekken { get; set; } = "http://tekken:8080";
 }

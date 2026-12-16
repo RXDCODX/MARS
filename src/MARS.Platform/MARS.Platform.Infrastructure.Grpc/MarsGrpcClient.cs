@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using Grpc.Net.ClientFactory;
 using MARS.Platform.Infrastructure.Grpc.Alerts;
 using MARS.Platform.Infrastructure.Grpc.Commands;
@@ -8,6 +8,7 @@ using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Grpc.Settings;
 using MARS.Platform.Infrastructure.Grpc.Shikimori;
 using MARS.Platform.Infrastructure.Grpc.SoundRequest;
+using MARS.Platform.Infrastructure.Grpc.Steam;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Platform.Infrastructure.Grpc.Tts;
 using MARS.Platform.Infrastructure.Grpc.Twitch;
@@ -40,6 +41,7 @@ public sealed class MarsGrpcClient(
     );
     private readonly Lazy<ITtsApi> _tts = new(() => new TtsApi(clientFactory));
     private readonly Lazy<ILinkRulesApi> _settings = new(() => new LinkRulesApi(clientFactory));
+    private readonly Lazy<ISteamAuthApi> _steamAuth = new(() => new SteamAuthApi(clientFactory));
 
     public IWaifuGachaApi WaifuGacha
     {
@@ -142,6 +144,15 @@ public sealed class MarsGrpcClient(
         {
             ThrowIfSelf("Settings");
             return _settings.Value;
+        }
+    }
+
+    public ISteamAuthApi SteamAuth
+    {
+        get
+        {
+            ThrowIfSelf("Steam");
+            return _steamAuth.Value;
         }
     }
 

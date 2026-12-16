@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using MARS.Platform.Infrastructure.Grpc.Alerts;
 using MARS.Platform.Infrastructure.Grpc.Commands;
 using MARS.Platform.Infrastructure.Grpc.CommandsCatalog;
@@ -7,6 +7,7 @@ using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Grpc.Settings;
 using MARS.Platform.Infrastructure.Grpc.Shikimori;
 using MARS.Platform.Infrastructure.Grpc.SoundRequest;
+using MARS.Platform.Infrastructure.Grpc.Steam;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Platform.Infrastructure.Grpc.Tts;
 using MARS.Platform.Infrastructure.Grpc.Twitch;
@@ -39,4 +40,6 @@ public interface IMarsGrpcClient
     ITtsApi Tts { get; }
 
     ILinkRulesApi Settings { get; }
+
+    ISteamAuthApi SteamAuth { get; }
 }

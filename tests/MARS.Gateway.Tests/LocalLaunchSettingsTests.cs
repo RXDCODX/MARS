@@ -58,6 +58,7 @@ public sealed partial class LocalLaunchSettingsTests
             "MARS.Discord" => Path.Combine("MARS.Discord", "MARS.Discord.Host"),
             "MARS.Scoreboard" => Path.Combine("MARS.Scoreboard", "MARS.Scoreboard.Host"),
             "MARS.Steam" => Path.Combine("MARS.Steam", "MARS.Steam.Host"),
+            "MARS.Tekken" => Path.Combine("MARS.Tekken", "MARS.Tekken.Host"),
             "MARS.SoundRequest" => Path.Combine("MARS.SoundRequest", "MARS.SoundRequest.Host"),
             "MARS.TTS" => Path.Combine("MARS.TTS", "MARS.TTS.Host"),
             "MARS.Videos365" => Path.Combine("MARS.Videos365", "MARS.Videos365.Host"),

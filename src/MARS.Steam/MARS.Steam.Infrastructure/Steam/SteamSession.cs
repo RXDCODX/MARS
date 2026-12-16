@@ -23,10 +23,16 @@ namespace MARS.Steam.Infrastructure.Steam;
 /// ошибка: сообщение уходит с пустыми полями.
 /// </para>
 /// </remarks>
-public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
+public sealed class SteamSession
+    : ISteamSession,
+        ISteamLobbyDetailsProvider,
+        ISteamAuthTicketProvider
 {
     private static readonly TimeSpan LogonTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan LobbyTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan TicketTimeout = TimeSpan.FromSeconds(10);
+    private readonly SemaphoreSlim _ticketGate = new(1, 1);
+    private SteamAuthTicket? _ticketHandler;
 
     // Протоколы не ограничиваем: SteamDirectory больше не выдаёт TCP-серверы,
     // и выбор только Tcp оставляет пустой список кандидатов.
@@ -95,6 +101,9 @@ public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
 
         var client = new SteamClient(_configuration);
         var callbacks = new CallbackManager(client);
+        var ticketHandler = new SteamAuthTicket();
+        client.AddHandler(ticketHandler);
+        _ticketHandler = ticketHandler;
         var probe = new SteamCallbackProbe();
         probe.PersonaStateReceived += OnPersonaState;
         probe.LobbyDataReceived += OnLobbyData;
@@ -289,6 +298,81 @@ public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
         }
     }
 
+    public async Task<SteamAuthTicketResult> GetAuthSessionTicketAsync(
+        uint appId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var client = Client;
+
+        if (client is null || !IsConnected)
+        {
+            return new SteamAuthTicketResult(
+                SteamAuthTicketStatus.NotConnected,
+                Error: "MARS.Steam не подключён к Steam."
+            );
+        }
+
+        await _ticketGate.WaitAsync(cancellationToken);
+        try
+        {
+            var handler = client.GetHandler<SteamAuthTicket>() ?? _ticketHandler;
+
+            if (handler is null)
+            {
+                return new SteamAuthTicketResult(
+                    SteamAuthTicketStatus.Failed,
+                    Error: "Обработчик Steam-тикетов не инициализирован."
+                );
+            }
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TicketTimeout);
+
+            try
+            {
+                using var info = await handler.GetAuthSessionTicket(appId).WaitAsync(timeout.Token);
+
+                if (info.Ticket is null || info.Ticket.Length == 0)
+                {
+                    return new SteamAuthTicketResult(
+                        SteamAuthTicketStatus.NoAccess,
+                        Error: "Steam не выдал тикет для указанной игры."
+                    );
+                }
+
+                return new SteamAuthTicketResult(
+                    SteamAuthTicketStatus.Ok,
+                    SteamId64,
+                    Convert.ToHexString(info.Ticket)
+                );
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+            {
+                return new SteamAuthTicketResult(
+                    SteamAuthTicketStatus.Failed,
+                    Error: "Steam не выдал тикет за 10 секунд."
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось получить Steam-тикет для AppID {AppId}", appId);
+                return new SteamAuthTicketResult(
+                    SteamAuthTicketStatus.NoAccess,
+                    Error: "Steam отклонил выдачу тикета: проверьте доступ к игре."
+                );
+            }
+        }
+        finally
+        {
+            _ticketGate.Release();
+        }
+    }
+
     public async Task DisconnectAsync()
     {
         _pumpCancellation?.Cancel();
@@ -318,6 +402,7 @@ public sealed class SteamSession : ISteamSession, ISteamLobbyDetailsProvider
 
         _pump = null;
         Client = null;
+        _ticketHandler = null;
         _presence.Clear();
         Friends.Clear();
 

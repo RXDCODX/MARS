@@ -95,6 +95,8 @@ public sealed partial class PortAllocationTests
         ("EGRESS_PROXY", 39, 7890),
         ("SETTINGS", 40, 8080),
         ("SETTINGS_GRPC", 41, 8081),
+        ("STEAM_GRPC", 42, 8081),
+        ("TEKKEN", 43, 8080),
     ];
 
     /// <summary>Шаблоны сред: в каждом набор портов обязан быть одним и тем же.</summary>

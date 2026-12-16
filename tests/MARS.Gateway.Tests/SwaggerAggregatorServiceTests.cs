@@ -374,6 +374,7 @@ public class SwaggerAggregatorServiceTests
             MediaStorage = string.Empty,
             Admin = string.Empty,
             Steam = string.Empty,
+            Tekken = string.Empty,
             OBS = "http://obs:8080",
             TTS = "http://tts:8080",
         };

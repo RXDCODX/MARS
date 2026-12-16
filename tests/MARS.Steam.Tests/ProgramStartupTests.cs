@@ -41,6 +41,8 @@ public sealed class ProgramStartupTests
             var run = Program.Main([
                 "--urls=http://127.0.0.1:0",
                 "--environment=Production",
+                "--Grpc:HttpPort=0",
+                "--Grpc:GrpcPort=0",
                 $"--ConnectionStrings:SteamDb={connectionString}",
             ]);
 

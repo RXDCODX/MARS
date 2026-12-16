@@ -101,6 +101,7 @@ describe("serviceApiKey", () => {
         shouldAttachServiceApiKey("/api/ShikimoriRateLimiter/status")
       ).toBe(false);
       expect(shouldAttachServiceApiKey("/api/Steam/account")).toBe(false);
+      expect(shouldAttachServiceApiKey("/api/Tekken/status")).toBe(false);
     });
 
     it("skips non-API traffic such as hubs and static files", () => {

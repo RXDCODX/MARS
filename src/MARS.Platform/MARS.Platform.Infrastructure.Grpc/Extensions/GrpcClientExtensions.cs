@@ -18,6 +18,7 @@ using MARS.Shared.Contracts.MediaStorage;
 using MARS.Shared.Contracts.Settings.Control;
 using MARS.Shared.Contracts.Shikimori;
 using MARS.Shared.Contracts.SoundRequest.Control;
+using MARS.Shared.Contracts.Steam;
 using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Shared.Contracts.TelegramLog;
 using MARS.Shared.Contracts.TelegramMessage;
@@ -214,6 +215,19 @@ public static class GrpcClientExtensions
                         .GetRequiredService<IOptions<GrpcOptions>>()
                         .Value;
                     options.Address = new Uri(ResolveEndpoint(endpoints, "Settings"));
+                }
+            )
+            .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
+
+        services
+            .AddGrpcClient<SteamAuthService.SteamAuthServiceClient>(
+                "Steam",
+                (serviceProvider, options) =>
+                {
+                    var endpoints = serviceProvider
+                        .GetRequiredService<IOptions<GrpcOptions>>()
+                        .Value;
+                    options.Address = new Uri(ResolveEndpoint(endpoints, "Steam"));
                 }
             )
             .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
