@@ -8,18 +8,3 @@ public interface ISteamAuthTicketProvider
         CancellationToken cancellationToken = default
     );
 }
-
-public enum SteamAuthTicketStatus
-{
-    Ok,
-    NotConnected,
-    NoAccess,
-    Failed,
-}
-
-public sealed record SteamAuthTicketResult(
-    SteamAuthTicketStatus Status,
-    string? SteamId64 = null,
-    string? TicketHex = null,
-    string? Error = null
-);

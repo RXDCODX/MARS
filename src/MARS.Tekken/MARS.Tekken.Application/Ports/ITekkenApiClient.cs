@@ -14,6 +14,3 @@ public interface ITekkenApiClient
         CancellationToken cancellationToken = default
     );
 }
-
-/// <summary>Ошибка Cosmos API с текстом, пригодным для показа администратору.</summary>
-public sealed class TekkenApiException(string message) : Exception(message);
