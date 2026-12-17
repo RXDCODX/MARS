@@ -89,7 +89,7 @@ describe("SteamAccountCard", () => {
     mocks.deleteAccount.mockResolvedValue(undefined);
   });
 
-  it("не подключён: вкладка QR предлагает получить код, клик показывает QR", async () => {
+  it("не подключён: вкладка QR предлагает получить код, клик показывает QR и запускает опрос", async () => {
     renderCard();
 
     expect(screen.getByText("Не подключён")).toBeTruthy();
@@ -101,8 +101,11 @@ describe("SteamAccountCard", () => {
     expect(
       await screen.findByRole("img", { name: "QR-код для входа в Steam" })
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Проверить вход/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Новый QR-код" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Проверить вход/ })).toBeNull();
+    expect(
+      await screen.findByText("Ожидаем подтверждение входа.")
+    ).toBeTruthy();
   });
 
   it("падение startQr показывает тост с ошибкой", async () => {
@@ -116,11 +119,9 @@ describe("SteamAccountCard", () => {
     });
   });
 
-  it("проверка QR в pending показывает статус ожидания", async () => {
+  it("открытый QR опрашивается автоматически и показывает ожидание", async () => {
     useSteamStore.setState({ qrChallengeUrl: "https://qr.example/x" });
     renderCard();
-
-    fireEvent.click(screen.getByRole("button", { name: /Проверить вход/ }));
 
     await waitFor(() => {
       expect(mocks.pollQr).toHaveBeenCalledTimes(1);
@@ -130,7 +131,7 @@ describe("SteamAccountCard", () => {
     });
   });
 
-  it("успешная проверка QR подключает аккаунт", async () => {
+  it("успешный автоматический опрос QR подключает аккаунт", async () => {
     useSteamStore.setState({ qrChallengeUrl: "https://qr.example/x" });
     mocks.pollQr.mockResolvedValue({
       status: "succeeded",
@@ -139,13 +140,21 @@ describe("SteamAccountCard", () => {
     });
     renderCard();
 
-    fireEvent.click(screen.getByRole("button", { name: /Проверить вход/ }));
-
     expect(await screen.findByText("Подключён")).toBeTruthy();
     expect(screen.getByText(/Аккаунт подключён/)).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: /Получить QR-код/ })
     ).toBeNull();
+  });
+
+  it("ошибка автоматического опроса QR показывает тост", async () => {
+    useSteamStore.setState({ qrChallengeUrl: "https://qr.example/x" });
+    mocks.pollQr.mockRejectedValue(new Error("QR сервис недоступен"));
+    renderCard();
+
+    await waitFor(() => {
+      expect(document.body.textContent).toContain("QR сервис недоступен");
+    });
   });
 
   it.each([
