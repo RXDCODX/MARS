@@ -40,7 +40,7 @@ public class LeaderboardCommandsTests
             new LeaderboardEntry("2", null, 3, 3, 0),
         ]);
 
-        var command = new MGLeadersCommand(BuildClient(top, null).Object);
+        var command = new MgLeadersCommand(BuildClient(top, null).Object);
 
         var result = await command.ExecuteAsync(NoParameters(), cancellationToken: ct);
 
@@ -59,7 +59,7 @@ public class LeaderboardCommandsTests
         var ct = TestContext.Current.CancellationToken;
         var top = new LeaderboardTop([new LeaderboardEntry("77", null, 1, 1, 0)]);
 
-        var command = new MGLeadersCommand(BuildClient(top, null).Object);
+        var command = new MgLeadersCommand(BuildClient(top, null).Object);
 
         var result = await command.ExecuteAsync(NoParameters(), cancellationToken: ct);
 
@@ -70,7 +70,7 @@ public class LeaderboardCommandsTests
     public async Task MGLeaders_ReportsEmptyTopAsSuccess()
     {
         var ct = TestContext.Current.CancellationToken;
-        var command = new MGLeadersCommand(BuildClient(new LeaderboardTop([]), null).Object);
+        var command = new MgLeadersCommand(BuildClient(new LeaderboardTop([]), null).Object);
 
         var result = await command.ExecuteAsync(NoParameters(), cancellationToken: ct);
 
@@ -86,7 +86,7 @@ public class LeaderboardCommandsTests
     public async Task MGLeaders_ReportsUnreachableService()
     {
         var ct = TestContext.Current.CancellationToken;
-        var command = new MGLeadersCommand(BuildClient(null, null).Object);
+        var command = new MgLeadersCommand(BuildClient(null, null).Object);
 
         var result = await command.ExecuteAsync(NoParameters(), cancellationToken: ct);
 

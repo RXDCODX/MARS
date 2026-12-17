@@ -11,21 +11,13 @@ using MARS.Shared.Contracts.MediaStorage;
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class GetAllKeyWordsForAlertsCommand : BaseCommand
+public class GetAllKeyWordsForAlertsCommand(IMarsGrpcClient grpcClient) : BaseCommand
 {
     public override string CommandName => "getAllKeyWordsForAlerts";
     public override string Description => "Получить все ключевые слова для активации алертов";
     public override bool IsAdminCommand => true;
 
     public override Platform[] AvailablePlatforms => [Platform.Telegram, Platform.Api];
-
-    public GetAllKeyWordsForAlertsCommand(IMarsGrpcClient grpcClient)
-        : base()
-    {
-        _grpcClient = grpcClient;
-    }
-
-    private readonly IMarsGrpcClient _grpcClient;
 
     public override async Task<CommandResult> ExecuteAsync(
         Dictionary<string, object> parameters,
@@ -35,7 +27,7 @@ public class GetAllKeyWordsForAlertsCommand : BaseCommand
     {
         try
         {
-            var alerts = await _grpcClient.MediaStorage.GetAllAlertsAsync(cancellationToken) ?? [];
+            var alerts = await grpcClient.MediaStorage.GetAllAlertsAsync(cancellationToken) ?? [];
             var keywords = alerts
                 .Select(alert => alert.TextInfo?.TriggerWord)
                 .Where(word => !string.IsNullOrWhiteSpace(word))
