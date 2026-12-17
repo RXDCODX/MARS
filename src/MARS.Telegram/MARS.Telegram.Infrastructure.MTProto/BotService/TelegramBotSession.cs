@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Models;
@@ -852,7 +853,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
 
         try
         {
-            var json = System.Text.Json.JsonSerializer.Serialize(_updateManager.State);
+            var json = JsonSerializer.Serialize(_updateManager.State);
             await using var context = await _dbContextFactory.CreateDbContextAsync(
                 cancellationToken
             );

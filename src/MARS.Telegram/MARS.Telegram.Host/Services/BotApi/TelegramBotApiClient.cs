@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Telegram.Host.Services.BotApi;

@@ -15,7 +15,7 @@ public class FumoCommand(IMarsGrpcClient grpcClient) : BaseCommand
 {
     public override string CommandName => "fumo";
 
-    public override string Description => "Отправляет фумо в чат";
+    public override string Description => "Отправляет фумо";
 
     public override bool IsAdminCommand => true;
 
