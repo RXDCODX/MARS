@@ -207,6 +207,7 @@ public sealed class SteamControllerTests
                 _targets,
                 _profiles,
                 TimeProvider.System,
+                new RecordingActivityLogger(),
                 NullLogger<SteamSettingsService>.Instance
             ),
             _login,

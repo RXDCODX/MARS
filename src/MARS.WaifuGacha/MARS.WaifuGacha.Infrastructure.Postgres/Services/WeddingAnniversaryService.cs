@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,8 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 /// </summary>
 public class WeddingAnniversaryService(
     IDbContextFactory<WaifuDbContext> dbContextFactory,
-    ILogger<WeddingAnniversaryService> logger
+    ILogger<WeddingAnniversaryService> logger,
+    IBusinessActivityLogger businessActivity
 )
 {
     private static readonly (int Months, string Name)[] AnniversaryDefinitions =
@@ -164,6 +166,24 @@ public class WeddingAnniversaryService(
                         "Отмечена годовщина {Months} месяцев для пользователя {UserId}",
                         months,
                         twitchId
+                    );
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "waifu",
+                            Action = "wedding-anniversary-greeted",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "system",
+                            ActorDisplayName = "MARS.WaifuGacha",
+                            Platform = "Twitch",
+                            SubjectType = "twitch-user",
+                            SubjectId = twitchId,
+                            Summary = $"поздравил с годовщиной {months} месяцев",
+                            Metadata = new Dictionary<string, string?>
+                            {
+                                ["months"] = months.ToString(CultureInfo.InvariantCulture),
+                            },
+                        }
                     );
                 }
             }

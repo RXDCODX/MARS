@@ -94,6 +94,10 @@ public class MediaInfoApiController(IAlertService alerts, ILogger<MediaInfoApiCo
                 );
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при получении файла алерта {Id}", id);

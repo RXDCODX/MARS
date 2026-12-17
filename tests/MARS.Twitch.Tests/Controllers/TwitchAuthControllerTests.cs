@@ -1,5 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Controllers;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Infrastructure.Data;
@@ -35,6 +36,8 @@ public class TwitchAuthControllerTests
 {
     private const string CallbackPath = "/twitch-auth/callback";
 
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
+
     [Fact]
     public async Task Успешный_обмен_редиректит_на_страницу_результата()
     {
@@ -42,6 +45,17 @@ public class TwitchAuthControllerTests
 
         Assert.NotNull(redirect);
         Assert.Equal(CallbackPath + "?status=success", redirect!.Url);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "twitch-auth"
+                        && entry.Action == "oauth-completed"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -59,6 +73,17 @@ public class TwitchAuthControllerTests
             "access_denied",
             Uri.UnescapeDataString(redirect.Url),
             StringComparison.Ordinal
+        );
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "twitch-auth"
+                        && entry.Action == "oauth-failed"
+                        && entry.Outcome == BusinessActivityOutcome.Rejected
+                    )
+                ),
+            Times.Once
         );
     }
 
@@ -127,7 +152,7 @@ public class TwitchAuthControllerTests
         Assert.Equal(expected, result.Result);
     }
 
-    private static async Task<(RedirectResult? Redirect, IActionResult Action)> CallAsync(
+    private async Task<(RedirectResult? Redirect, IActionResult Action)> CallAsync(
         string? code,
         string? error = null,
         bool withAddress = true,
@@ -140,7 +165,7 @@ public class TwitchAuthControllerTests
         return (redirect, actionResult.Result!);
     }
 
-    private static TwitchAuthController CreateController(bool withAddress, bool withExchange)
+    private TwitchAuthController CreateController(bool withAddress, bool withExchange)
     {
         var features = new FeatureCollection();
 
@@ -164,6 +189,7 @@ public class TwitchAuthControllerTests
                 ),
                 null,
                 null,
+                _businessActivity.Object,
                 NullLogger<TwitchAuthController>.Instance
             )
             : new TwitchAuthController(
@@ -175,6 +201,7 @@ public class TwitchAuthControllerTests
                 ),
                 null,
                 null,
+                _businessActivity.Object,
                 NullLogger<TwitchAuthController>.Instance
             );
 
@@ -198,10 +225,18 @@ public class TwitchAuthControllerTests
             TwitchAuthRedirectUriProvider redirectUri,
             ITwitchConnectionState? twitchConnectionState,
             EventSubService? eventSubService,
+            IBusinessActivityLogger businessActivity,
             ILogger<TwitchAuthController> logger
         )
-            : base(tokenService, api, redirectUri, twitchConnectionState, eventSubService, logger)
-        { }
+            : base(
+                tokenService,
+                api,
+                redirectUri,
+                twitchConnectionState,
+                eventSubService,
+                businessActivity,
+                logger
+            ) { }
 
         protected override Task<(
             string AccessToken,

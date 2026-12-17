@@ -373,7 +373,11 @@ public sealed class CommandsControllerTests
     {
         var controller = new CommandsController(
             service,
-            new ApiCommandService(service, NullLogger<ApiCommandService>.Instance),
+            new ApiCommandService(
+                service,
+                Mock.Of<MARS.Shared.Kernel.Observability.IBusinessActivityLogger>(),
+                NullLogger<ApiCommandService>.Instance
+            ),
             NullLogger<CommandsController>.Instance,
             Options.Create(new ServiceAuthOptions())
         );

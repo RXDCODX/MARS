@@ -6,6 +6,7 @@ using DSharpPlus.EventArgs;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Shared.Kernel.Observability;
 using MARS.Shared.Kernel.Text;
 
 namespace MARS.Discord.Infrastructure.Services.LinkRules;
@@ -25,6 +26,7 @@ public sealed class DiscordLinkRuleReplacer(
     IDiscordGatewayService gatewayService,
     ILinkRuleProvider ruleProvider,
     TimeProvider timeProvider,
+    IBusinessActivityLogger businessActivity,
     ILogger<DiscordLinkRuleReplacer> logger
 ) : IHostedService
 {
@@ -112,14 +114,36 @@ public sealed class DiscordLinkRuleReplacer(
 
     /// <summary>
     /// Разово применяет правила к сообщениям, пришедшим пока бот был офлайн:
-    /// только в каналах белого списка, за последние <see cref="BackfillWindow"/>.
+    /// в каналах включённых правил Discord, за последние <see cref="BackfillWindow"/>.
     /// </summary>
     internal async Task<DiscordLinkRuleBackfillReport> BackfillAsync(
         CancellationToken cancellationToken
     )
     {
         var view = await ruleProvider.GetAsync(cancellationToken);
-        var channels = CollectBackfillChannels(view);
+        IReadOnlyList<ulong> guildTextChannelIds = [];
+
+        if (NeedsGuildTextChannels(view))
+        {
+            try
+            {
+                var options = await gatewayService.ListGuildTextChannelsAsync(cancellationToken);
+                guildTextChannelIds = ParseChannelIds(options);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "Не удалось получить текстовые каналы гильдий для догона сообщений замены ссылок"
+                );
+            }
+        }
+
+        var channels = CollectBackfillChannels(view, guildTextChannelIds);
 
         var scanned = 0;
         var matched = 0;
@@ -205,14 +229,46 @@ public sealed class DiscordLinkRuleReplacer(
             report.Answered
         );
 
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "link-rules",
+                Action = "discord-backfill-completed",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.Discord",
+                Platform = "Discord",
+                SubjectType = "link-rules",
+                Summary = "завершил догон сообщений замены ссылок",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["channels"] = report.Channels.ToString(CultureInfo.InvariantCulture),
+                    ["matched"] = report.Matched.ToString(CultureInfo.InvariantCulture),
+                    ["answered"] = report.Answered.ToString(CultureInfo.InvariantCulture),
+                },
+            }
+        );
+
         return report;
     }
 
     /// <summary>
-    /// Каналы догона: только включённые правила Discord с белым списком чатов.
-    /// Правило со scope <c>All</c>/<c>Blacklist</c> покрыло бы весь сервер.
+    /// Каналы догона: объединение по включённым правилам Discord.
+    /// <list type="bullet">
+    /// <item><description><c>Whitelist</c> — явно перечисленные чаты Discord правила
+    /// (даже если их нет в списке каналов гильдий).</description></item>
+    /// <item><description><c>All</c> — все текстовые каналы гильдий бота
+    /// (<paramref name="guildTextChannelIds"/>).</description></item>
+    /// <item><description><c>Blacklist</c> — все текстовые каналы гильдий бота, кроме
+    /// перечисленных в правиле чатов Discord.</description></item>
+    /// </list>
+    /// Отключённые правила, правила без платформы Discord и чаты Telegram
+    /// игнорируются. Каналы с нечисловым или нулевым id отбрасываются.
     /// </summary>
-    internal static IReadOnlyList<ulong> CollectBackfillChannels(LinkRulesView view)
+    internal static IReadOnlyList<ulong> CollectBackfillChannels(
+        LinkRulesView view,
+        IReadOnlyList<ulong> guildTextChannelIds
+    )
     {
         if (!view.MasterEnabled || view.Rules.Count == 0)
         {
@@ -228,26 +284,100 @@ public sealed class DiscordLinkRuleReplacer(
                 continue;
             }
 
-            if (rule.ChatScope != LinkRuleChatScope.Whitelist)
+            if (rule.ChatScope == LinkRuleChatScope.All)
             {
+                foreach (var channelId in guildTextChannelIds)
+                {
+                    if (channelId != 0)
+                    {
+                        channels.Add(channelId);
+                    }
+                }
+
                 continue;
             }
 
-            foreach (var chat in rule.Chats)
+            var listed = ParseDiscordChats(rule.Chats);
+
+            if (rule.ChatScope == LinkRuleChatScope.Blacklist)
             {
-                if (chat.Platform != LinkRulePlatform.Discord)
+                foreach (var channelId in guildTextChannelIds)
                 {
-                    continue;
+                    if (channelId != 0 && !listed.Contains(channelId))
+                    {
+                        channels.Add(channelId);
+                    }
                 }
 
-                if (ulong.TryParse(chat.ExternalId, out var channelId) && channelId != 0)
-                {
-                    channels.Add(channelId);
-                }
+                continue;
+            }
+
+            if (rule.ChatScope == LinkRuleChatScope.Whitelist)
+            {
+                channels.UnionWith(listed);
             }
         }
 
         return [.. channels];
+    }
+
+    private static bool NeedsGuildTextChannels(LinkRulesView view) =>
+        view.MasterEnabled
+        && view.Rules.Any(rule =>
+            rule.IsEnabled
+            && (rule.Platforms & LinkRulePlatform.Discord) != 0
+            && rule.ChatScope is LinkRuleChatScope.All or LinkRuleChatScope.Blacklist
+        );
+
+    private static IReadOnlyList<ulong> ParseChannelIds(IReadOnlyList<DiscordChannelOption> options)
+    {
+        var channels = new SortedSet<ulong>();
+
+        foreach (var option in options)
+        {
+            if (
+                ulong.TryParse(
+                    option.Id,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var id
+                )
+                && id != 0
+            )
+            {
+                channels.Add(id);
+            }
+        }
+
+        return [.. channels];
+    }
+
+    private static HashSet<ulong> ParseDiscordChats(IReadOnlyList<LinkRuleChatRef> chats)
+    {
+        var channels = new HashSet<ulong>();
+
+        foreach (var chat in chats)
+        {
+            if (chat.Platform != LinkRulePlatform.Discord)
+            {
+                continue;
+            }
+
+            if (
+                ulong.TryParse(
+                    chat.ExternalId,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var channelId
+                )
+                && channelId != 0
+            )
+            {
+                channels.Add(channelId);
+            }
+        }
+
+        return channels;
     }
 
     private static DiscordLinkRuleMessage ToMessage(DiscordHistoryMessage message) =>
@@ -330,7 +460,38 @@ public sealed class DiscordLinkRuleReplacer(
             return;
         }
 
-        await ApplyAsync(message, replacement.Text, replacement.Action, cancellationToken);
+        var applied = await ApplyAsync(
+            message,
+            replacement.Text,
+            replacement.Action,
+            cancellationToken
+        );
+
+        if (!applied)
+        {
+            return;
+        }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "link-rules",
+                Action = "discord-replacement-applied",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "user",
+                ActorId = message.AuthorId.ToString(CultureInfo.InvariantCulture),
+                ActorDisplayName = message.DisplayName ?? message.Username,
+                Platform = "Discord",
+                SubjectType = "discord-message",
+                SubjectId = message.MessageId.ToString(CultureInfo.InvariantCulture),
+                Summary = "заменил ссылки в сообщении Discord",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["channelId"] = message.ChannelId.ToString(CultureInfo.InvariantCulture),
+                    ["action"] = replacement.Action.ToString(),
+                },
+            }
+        );
     }
 
     /// <summary>
@@ -467,7 +628,7 @@ public sealed class DiscordLinkRuleReplacer(
         return builder.ToString();
     }
 
-    private async Task ApplyAsync(
+    private async Task<bool> ApplyAsync(
         DiscordLinkRuleMessage message,
         string text,
         LinkRuleAction action,
@@ -495,10 +656,10 @@ public sealed class DiscordLinkRuleReplacer(
 
                     if (action == LinkRuleAction.DeleteElseReply)
                     {
-                        await SendReplyAsync(message, text, cancellationToken);
+                        return await SendReplyAsync(message, text, cancellationToken);
                     }
 
-                    return;
+                    return false;
                 }
 
                 var posted = await gatewayService.SendMessageAsync(
@@ -516,15 +677,14 @@ public sealed class DiscordLinkRuleReplacer(
                     );
                 }
 
-                return;
+                return posted.Success;
 
             default:
-                await SendReplyAsync(message, text, cancellationToken);
-                return;
+                return await SendReplyAsync(message, text, cancellationToken);
         }
     }
 
-    private async Task SendReplyAsync(
+    private async Task<bool> SendReplyAsync(
         DiscordLinkRuleMessage message,
         string text,
         CancellationToken cancellationToken
@@ -545,6 +705,8 @@ public sealed class DiscordLinkRuleReplacer(
                 result.Message
             );
         }
+
+        return result.Success;
     }
 
     private void CleanupSeen(DateTimeOffset now)

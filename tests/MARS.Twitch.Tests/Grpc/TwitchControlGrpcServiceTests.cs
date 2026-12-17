@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Grpc;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.AutoMessages;
@@ -55,6 +56,7 @@ public class TwitchControlGrpcServiceTests
             null, // ITwitchUserEnsureService
             null,
             null,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<TwitchControlGrpcService>.Instance
         );
 

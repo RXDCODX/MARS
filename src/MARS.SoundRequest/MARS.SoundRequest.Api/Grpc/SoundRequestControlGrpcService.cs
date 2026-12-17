@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.Shared.Contracts.SoundRequest.Control;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
@@ -18,6 +19,7 @@ public sealed class SoundRequestControlGrpcService(
     IDbContextFactory<MediaDbContext> dbFactory,
     SoundRequestCommandsService commandsService,
     SpotifyAuthService spotifyAuthService,
+    IBusinessActivityLogger businessActivity,
     ILogger<SoundRequestControlGrpcService> logger
 ) : SoundRequestControlService.SoundRequestControlServiceBase
 {
@@ -32,6 +34,18 @@ public sealed class SoundRequestControlGrpcService(
 
         await stateManager.SetMutedAsync(true);
         logger.LogInformation("Плеер заглушён координатором глушения звука");
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "sound-request",
+                Action = "player-muted-all",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.SoundRequest",
+                SubjectType = "player",
+                Summary = "заглушил плеер по команде координатора",
+            }
+        );
         return new Empty();
     }
 
@@ -46,6 +60,18 @@ public sealed class SoundRequestControlGrpcService(
         }
 
         logger.LogInformation("Mute снят с плеера координатором глушения звука");
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "sound-request",
+                Action = "player-unmuted-all",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.SoundRequest",
+                SubjectType = "player",
+                Summary = "снял глушение с плеера по команде координатора",
+            }
+        );
         return new Empty();
     }
 

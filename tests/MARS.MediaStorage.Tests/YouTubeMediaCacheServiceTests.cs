@@ -1,7 +1,9 @@
 using MARS.MediaStorage.Application.YouTubeCache;
 using MARS.MediaStorage.Domain.Entities;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 
 namespace MARS.MediaStorage.Tests;
 
@@ -21,7 +23,8 @@ public sealed class YouTubeMediaCacheServiceTests
         var repository = new InMemoryRepository(entry);
         var store = CreateStore(budgetBytes: 10);
         var prefetcher = new RecordingPrefetcher();
-        var service = CreateService(repository, store, prefetcher);
+        var activities = new Mock<IBusinessActivityLogger>();
+        var service = CreateService(repository, store, prefetcher, activities.Object);
         var cancellationToken = TestContext.Current.CancellationToken;
 
         store.Write("video-1", YouTubeMediaKind.Audio, CreateBuffer("aaaaaa"), "140", "m4a");
@@ -49,6 +52,17 @@ public sealed class YouTubeMediaCacheServiceTests
         Assert.True(request.WantAudio);
         Assert.False(request.WantVideo);
         Assert.Equal(YouTubeMediaCacheStatus.Queued, entry.AudioStatus);
+        activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "youtube-cache"
+                        && entry.Action == "prefetch-requested"
+                        && entry.SubjectId == "video-1"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -153,7 +167,8 @@ public sealed class YouTubeMediaCacheServiceTests
     private static YouTubeMediaCacheService CreateService(
         IYouTubeMediaCacheRepository repository,
         YouTubeMediaCacheStore store,
-        IYouTubeMediaCachePrefetcher prefetcher
+        IYouTubeMediaCachePrefetcher prefetcher,
+        IBusinessActivityLogger? activity = null
     ) =>
         new(
             repository,
@@ -163,6 +178,7 @@ public sealed class YouTubeMediaCacheServiceTests
                 new YouTubeCacheOptions { PublicPathPrefix = "/api/MediaStorage/cache" }
             ),
             new FakeTimeProvider(Now),
+            activity ?? Mock.Of<IBusinessActivityLogger>(),
             NullLogger<YouTubeMediaCacheService>.Instance
         );
 

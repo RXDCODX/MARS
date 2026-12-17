@@ -24,7 +24,8 @@ public static class WolverineMessagingExtensions
     /// не регистрируется — сервисы без брокера продолжают запускаться автономно.
     /// </summary>
     /// <param name="additionalApplicationAssemblies">
-    /// Дополнительные сборки, в которых нужно искать реализации <see cref="IMarsEventListener{TMessage}"/>.
+    /// Дополнительные сборки, в которых нужно искать реализации <see cref="IMarsEventListener{TMessage}"/>
+    /// и контракты сообщений <see cref="IMarsEventMessage"/> (например, MARS.Shared.Contracts.Alerts).
     /// Используются вместе с основной сборкой приложения.
     /// </param>
     public static WebApplicationBuilder AddMarsWolverine(
@@ -55,7 +56,13 @@ public static class WolverineMessagingExtensions
                 options.ApplicationAssembly = applicationAssembly;
 
                 ConfigureDiscovery(options, applicationAssembly, additionalApplicationAssemblies);
-                ConfigureRabbitMq(options, serviceName, connection);
+                ConfigureRabbitMq(
+                    options,
+                    serviceName,
+                    connection,
+                    applicationAssembly,
+                    additionalApplicationAssemblies
+                );
             });
         }
 
@@ -98,7 +105,9 @@ public static class WolverineMessagingExtensions
     private static void ConfigureRabbitMq(
         WolverineOptions options,
         string serviceName,
-        RabbitMqOptions connection
+        RabbitMqOptions connection,
+        Assembly applicationAssembly,
+        IEnumerable<Assembly> additionalApplicationAssemblies
     )
     {
         options
@@ -131,16 +140,30 @@ public static class WolverineMessagingExtensions
                 }
             );
 
-        ConfigurePublishing(options, typeof(IMarsEventMessage).Assembly);
+        ConfigurePublishing(options, applicationAssembly, additionalApplicationAssemblies);
     }
 
     /// <summary>
     /// Регистрирует исходящий маршрут для каждого конкретного класса-контракта
-    /// из сборки MARS.Shared, реализующего IMarsEventMessage.
+    /// из сборок MARS.Shared.Contracts*, реализующего IMarsEventMessage.
     /// </summary>
-    private static void ConfigurePublishing(WolverineOptions options, Assembly contractsAssembly)
+    private static void ConfigurePublishing(
+        WolverineOptions options,
+        Assembly applicationAssembly,
+        IEnumerable<Assembly> additionalApplicationAssemblies
+    )
     {
-        var contracts = DiscoverMessageContracts(contractsAssembly.GetTypes());
+        var contractTypes = new[] { typeof(IMarsEventMessage).Assembly, applicationAssembly }
+            .Concat(additionalApplicationAssemblies)
+            .Where(assembly =>
+                assembly
+                    .GetName()
+                    .Name?.StartsWith("MARS.Shared.Contracts", StringComparison.Ordinal) == true
+            )
+            .Distinct()
+            .SelectMany(assembly => assembly.GetTypes());
+
+        var contracts = DiscoverMessageContracts(contractTypes);
 
         foreach (var contract in contracts)
         {

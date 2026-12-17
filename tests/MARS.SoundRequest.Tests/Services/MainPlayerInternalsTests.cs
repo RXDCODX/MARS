@@ -2,6 +2,7 @@ using System.Reflection;
 using MARS.Platform.Infrastructure.Events;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Shared.Contracts.SoundRequest;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
@@ -59,6 +60,7 @@ public class MainPlayerInternalsTests : IDisposable
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             Options.Create(new SoundRequestConfiguration()),
             Options.Create(new SpotifySoundRequestConfiguration()),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<MainPlayer>.Instance
         );
     }
@@ -306,6 +308,7 @@ public class MainPlayerInternalsTests : IDisposable
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             Options.Create(configuration),
             Options.Create(new SpotifySoundRequestConfiguration()),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<MainPlayer>.Instance
         );
 }

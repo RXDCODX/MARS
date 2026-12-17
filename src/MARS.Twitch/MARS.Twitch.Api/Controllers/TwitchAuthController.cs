@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.Models;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Connection;
@@ -18,6 +19,7 @@ public class TwitchAuthController(
     TwitchAuthRedirectUriProvider redirectUri,
     ITwitchConnectionState? twitchConnectionState = null,
     EventSubService? eventSubService = null,
+    IBusinessActivityLogger? businessActivity = null,
     ILogger<TwitchAuthController>? logger = null
 ) : ControllerBase
 {
@@ -56,6 +58,20 @@ public class TwitchAuthController(
                     authToken.ExpiresIn
                 );
 
+                businessActivity?.Log(
+                    new BusinessActivity
+                    {
+                        Category = "twitch-auth",
+                        Action = "oauth-completed",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        ActorDisplayName = "MARS.Twitch",
+                        Platform = "Twitch",
+                        SubjectType = "twitch-auth",
+                        Summary = "получил OAuth-токен Twitch",
+                    }
+                );
+
                 return Redirect("/twitch-auth/callback?status=success");
             }
 
@@ -64,6 +80,19 @@ public class TwitchAuthController(
                 // Twitch при отказе пользователя возвращает error=, а не код:
                 // называть это «код не предоставлен» значит отправить искать
                 // причину не туда.
+                businessActivity?.Log(
+                    new BusinessActivity
+                    {
+                        Category = "twitch-auth",
+                        Action = "oauth-failed",
+                        Outcome = BusinessActivityOutcome.Rejected,
+                        ActorType = "system",
+                        ActorDisplayName = "MARS.Twitch",
+                        Platform = "Twitch",
+                        SubjectType = "twitch-auth",
+                        Summary = "Twitch отклонил авторизацию",
+                    }
+                );
                 return Redirect(
                     "/twitch-auth/callback?status=error&message="
                         + Uri.EscapeDataString(
@@ -74,12 +103,38 @@ public class TwitchAuthController(
 
             if (string.IsNullOrWhiteSpace(code))
             {
+                businessActivity?.Log(
+                    new BusinessActivity
+                    {
+                        Category = "twitch-auth",
+                        Action = "oauth-failed",
+                        Outcome = BusinessActivityOutcome.Rejected,
+                        ActorType = "system",
+                        ActorDisplayName = "MARS.Twitch",
+                        Platform = "Twitch",
+                        SubjectType = "twitch-auth",
+                        Summary = "не предоставлен код авторизации Twitch",
+                    }
+                );
                 return Redirect(
                     "/twitch-auth/callback?status=error&message="
                         + Uri.EscapeDataString("Код авторизации не предоставлен")
                 );
             }
 
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-auth",
+                    Action = "oauth-failed",
+                    Outcome = BusinessActivityOutcome.Rejected,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "twitch-auth",
+                    Summary = "не задан адрес обработчика авторизации Twitch",
+                }
+            );
             return Redirect(
                 "/twitch-auth/callback?status=error&message="
                     + Uri.EscapeDataString(
@@ -90,6 +145,21 @@ public class TwitchAuthController(
         catch (Exception ex)
         {
             logger?.LogError(ex, "Ошибка при авторизации Twitch пользователя");
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-auth",
+                    Action = "oauth-failed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "twitch-auth",
+                    Summary = "ошибка авторизации Twitch",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
             return Redirect(
                 "/twitch-auth/callback?status=error&message="
                     + Uri.EscapeDataString("Ошибка при авторизации")

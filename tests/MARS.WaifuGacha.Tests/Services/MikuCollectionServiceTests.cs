@@ -1,6 +1,8 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -14,6 +16,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class MikuCollectionServiceTests
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly MikuCollectionService _service;
 
     public MikuCollectionServiceTests()
@@ -38,7 +41,7 @@ public class MikuCollectionServiceTests
             cleanup.SaveChanges();
         }
 
-        _service = new(_factory);
+        _service = new(_factory, _businessActivity.Object);
     }
 
     [Fact]
@@ -51,6 +54,17 @@ public class MikuCollectionServiceTests
         Assert.True(stats.IsNew);
         Assert.Equal(1, stats.ThisModuleCount);
         Assert.Equal(1, stats.CollectedCount);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "collection-item-obtained"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -79,6 +93,17 @@ public class MikuCollectionServiceTests
 
         Assert.True(stats.GuaranteeTriggered);
         Assert.Equal(102, stats.GuaranteedPageId);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "collection-guarantee-triggered"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]

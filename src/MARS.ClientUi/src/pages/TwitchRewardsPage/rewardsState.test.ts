@@ -3,8 +3,13 @@ import { describe, expect, it } from "vitest";
 import type { ChannelRewardRecord } from "@/shared/api";
 
 import {
+  changedRewardFields,
+  DEFAULT_REWARD_COLOR,
   filterRewards,
   hasUnsavedChanges,
+  isValidRewardColor,
+  isValidRewardTitle,
+  mergeRewardDraft,
   readRewardsPayload,
   sortRewards,
   summarizeRewards,
@@ -120,6 +125,90 @@ describe("drafts", () => {
     expect(hasUnsavedChanges(base, {})).toBe(false);
     expect(hasUnsavedChanges(base, { isEnabled: true })).toBe(false);
     expect(hasUnsavedChanges(base, { isEnabled: false })).toBe(true);
+  });
+
+  it("merges title, prompt and backgroundColor patches", () => {
+    const merged = mergeRewardDraft(reward(), {
+      title: "Новое название",
+      prompt: "Новое описание",
+      backgroundColor: "#00FF00",
+    });
+
+    expect(merged).toMatchObject({
+      title: "Новое название",
+      prompt: "Новое описание",
+      backgroundColor: "#00FF00",
+    });
+  });
+
+  it("counts each metadata field as an unsaved change", () => {
+    const base = reward({ backgroundColor: "#ff0000" });
+
+    expect(changedRewardFields(base, { title: "Другое" })).toEqual(["title"]);
+    expect(changedRewardFields(base, { prompt: "Другое" })).toEqual(["prompt"]);
+    expect(changedRewardFields(base, { prompt: "" })).toEqual(["prompt"]);
+    expect(changedRewardFields(base, { backgroundColor: "#00FF00" })).toEqual([
+      "backgroundColor",
+    ]);
+    expect(changedRewardFields(base, { backgroundColor: "#FF0000" })).toEqual(
+      []
+    );
+    expect(hasUnsavedChanges(base, { title: "Награда" })).toBe(false);
+    expect(hasUnsavedChanges(base, { title: "Награда " })).toBe(false);
+    expect(hasUnsavedChanges(base, { prompt: " Промпт " })).toBe(false);
+    expect(
+      hasUnsavedChanges(reward({ prompt: undefined }), { prompt: "" })
+    ).toBe(false);
+    expect(
+      hasUnsavedChanges(reward({ prompt: undefined }), { prompt: "   " })
+    ).toBe(false);
+    expect(
+      hasUnsavedChanges(reward({ prompt: "Промпт" }), { prompt: " " })
+    ).toBe(true);
+  });
+
+  it("sends title, prompt and backgroundColor in the update dto", () => {
+    const base = reward({ backgroundColor: "#ff0000" });
+
+    expect(
+      toUpdateDto(base, {
+        title: "Новое название",
+        prompt: "Новое описание",
+        backgroundColor: "#00FF00",
+      })
+    ).toMatchObject({
+      title: "Новое название",
+      prompt: "Новое описание",
+      backgroundColor: "#00FF00",
+    });
+  });
+
+  it("omits backgroundColor from the dto when it was not changed or is absent", () => {
+    expect(
+      toUpdateDto(reward({ backgroundColor: "#ff0000" }), { isEnabled: false })
+    ).not.toHaveProperty("backgroundColor");
+    expect(toUpdateDto(reward(), { isEnabled: false })).not.toHaveProperty(
+      "backgroundColor"
+    );
+    expect(DEFAULT_REWARD_COLOR).toBe("#9146FF");
+  });
+
+  it("sends an empty prompt to clear the description", () => {
+    const base = reward({ prompt: "Старое описание" });
+
+    expect(toUpdateDto(base, { prompt: "" })).toMatchObject({ prompt: "" });
+    expect(
+      toUpdateDto(reward({ prompt: undefined }), { isEnabled: false })
+    ).toMatchObject({ prompt: "" });
+  });
+
+  it("validates title and color against Twitch limits", () => {
+    expect(isValidRewardTitle("Награда")).toBe(true);
+    expect(isValidRewardTitle(" ".repeat(3))).toBe(false);
+    expect(isValidRewardTitle("x".repeat(46))).toBe(false);
+    expect(isValidRewardColor("#9147ff")).toBe(true);
+    expect(isValidRewardColor("#9147ff00")).toBe(false);
+    expect(isValidRewardColor("red")).toBe(false);
   });
 
   it("drops limit numbers while the limit is disabled", () => {

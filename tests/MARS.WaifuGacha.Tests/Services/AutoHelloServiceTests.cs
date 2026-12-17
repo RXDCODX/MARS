@@ -1,9 +1,11 @@
 using System.Reflection;
 using MARS.Shared.Kernel.Concurrency;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -18,6 +20,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class AutoHelloServiceTests : IDisposable
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
 
     private readonly AutoHelloService _service;
 
@@ -32,8 +35,13 @@ public class AutoHelloServiceTests : IDisposable
 
         _service = new AutoHelloService(
             _factory,
-            new WeddingAnniversaryService(_factory, NullLogger<WeddingAnniversaryService>.Instance),
+            new WeddingAnniversaryService(
+                _factory,
+                NullLogger<WeddingAnniversaryService>.Instance,
+                _businessActivity.Object
+            ),
             new KeyedAsyncLock(),
+            _businessActivity.Object,
             NullLogger<AutoHelloService>.Instance
         );
     }
@@ -156,6 +164,17 @@ public class AutoHelloServiceTests : IDisposable
 
         Assert.NotNull(message);
         Assert.Contains("поздравляет", message);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "wedding-anniversary-greeted"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -201,6 +220,17 @@ public class AutoHelloServiceTests : IDisposable
 
         Assert.True(enabled);
         Assert.True(await IsAutoHelloEnabledAsync());
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "auto-hello-toggled"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]

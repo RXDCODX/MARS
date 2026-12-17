@@ -5,10 +5,12 @@ using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Host;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 using DiscordConfig = MARS.Discord.Application.Configuration.DiscordConfiguration;
 
 namespace MARS.Discord.Tests.Services;
@@ -25,7 +27,33 @@ namespace MARS.Discord.Tests.Services;
 public class DiscordGatewayServiceTests
 {
     private readonly List<string> _calls = [];
-    private readonly DiscordGatewayService _service = Create(string.Empty);
+    private readonly Mock<IBusinessActivityLogger> _activities = new();
+    private readonly DiscordGatewayService _service;
+
+    public DiscordGatewayServiceTests() => _service = Create(string.Empty, _activities.Object);
+
+    [Fact]
+    public async Task InvalidVoiceJoinIsLoggedAsRejected()
+    {
+        var result = await _service.JoinVoiceChannelAsync(
+            0,
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Null(result);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "discord-voice"
+                        && entry.Action == "join-failed"
+                        && entry.Outcome == BusinessActivityOutcome.Rejected
+                    )
+                ),
+            Times.Once
+        );
+    }
 
     [Fact]
     public async Task MissingTokenDisablesIntegration()
@@ -86,6 +114,7 @@ public class DiscordGatewayServiceTests
         var services = new ServiceCollection();
         services.AddOptions();
         services.AddLogging();
+        services.AddSingleton(Mock.Of<IBusinessActivityLogger>());
         services.AddDiscordGateway();
 
         using var provider = services.BuildServiceProvider();
@@ -296,9 +325,13 @@ public class DiscordGatewayServiceTests
                 .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(_service, [null, null])!;
 
-    private static DiscordGatewayService Create(string token) =>
+    private static DiscordGatewayService Create(
+        string token,
+        IBusinessActivityLogger? activity = null
+    ) =>
         new(
             Options.Create(new DiscordConfig { Token = token }),
+            activity ?? Mock.Of<IBusinessActivityLogger>(),
             NullLogger<DiscordGatewayService>.Instance
         );
 }

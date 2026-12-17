@@ -5,6 +5,7 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Infrastructure.Services.Adapters;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Entitys = MARS.Commands.Application.Services.Entitys;
@@ -23,7 +24,11 @@ public sealed class ApiCommandServiceExecutionTests
     public async Task EmptyCommandNameIsRejectedWithoutCallingExecutor()
     {
         var service = new Mock<ICommandService>(MockBehavior.Strict);
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         var result = await adapter.ExecuteCommandAsync(
             "  ",
@@ -50,7 +55,11 @@ public sealed class ApiCommandServiceExecutionTests
                 )
             )
             .ReturnsAsync(CommandResult.Ok(new string('z', 12_000)));
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         var result = await adapter.ExecuteCommandAsync(
             "catisa",
@@ -77,7 +86,11 @@ public sealed class ApiCommandServiceExecutionTests
                 )
             )
             .ThrowsAsync(new ArgumentException("не хватает параметра"));
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         var result = await adapter.ExecuteCommandAsync(
             "rollfumo",
@@ -88,6 +101,55 @@ public sealed class ApiCommandServiceExecutionTests
         Assert.False(result.Success);
         Assert.Equal(CommandErrorCode.BadArguments, result.ErrorCode);
         Assert.Contains("не хватает параметра", result.Text);
+    }
+
+    [Fact]
+    public async Task BusinessActivityRecordsRequestedAndFailedTransitions()
+    {
+        var service = new Mock<ICommandService>();
+        service
+            .Setup(instance =>
+                instance.ExecuteCommandAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<Entitys.Platform>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new InvalidOperationException("исполнитель упал"));
+        var activity = new Mock<IBusinessActivityLogger>();
+        var adapter = new ApiCommandService(
+            service.Object,
+            activity.Object,
+            NullLogger<ApiCommandService>.Instance
+        );
+
+        await adapter.ExecuteCommandAsync(
+            "help",
+            string.Empty,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        activity.Verify(log =>
+            log.Log(
+                It.Is<BusinessActivity>(entry =>
+                    entry.Category == "command"
+                    && entry.Action == "command-requested"
+                    && entry.Outcome == BusinessActivityOutcome.Accepted
+                )
+            )
+        );
+        activity.Verify(log =>
+            log.Log(
+                It.Is<BusinessActivity>(entry =>
+                    entry.Category == "command"
+                    && entry.Action == "command-failed"
+                    && entry.Outcome == BusinessActivityOutcome.Failed
+                ),
+                It.IsAny<Exception>()
+            )
+        );
     }
 
     [Fact]
@@ -105,7 +167,11 @@ public sealed class ApiCommandServiceExecutionTests
                 )
             )
             .ThrowsAsync(new InvalidOperationException("исполнитель упал"));
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         var result = await adapter.ExecuteCommandAsync(
             "help",
@@ -133,7 +199,11 @@ public sealed class ApiCommandServiceExecutionTests
                 )
             )
             .ReturnsAsync(CommandResult.Ok("admin"));
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         var result = await adapter.ExecuteCommandAsync(
             "systeminfo",
@@ -156,7 +226,11 @@ public sealed class ApiCommandServiceExecutionTests
         service
             .Setup(instance => instance.IsCommandAvailable("shutdown", Entitys.Platform.Api))
             .Returns(false);
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         Assert.True(adapter.IsAdminCommand("shutdown"));
         Assert.False(adapter.IsCommandAvailable("shutdown"));
@@ -191,7 +265,11 @@ public sealed class ApiCommandServiceExecutionTests
                 instance.GetAdminCommandsInfo(It.IsAny<bool>(), It.IsAny<CancellationToken>())
             )
             .Returns([new TitleCommand(Mock.Of<IMarsGrpcClient>())]);
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         Assert.Equal(["help"], adapter.GetUserCommands(Entitys.Platform.Api));
         Assert.Equal(["shutdown"], adapter.GetAdminCommands(Entitys.Platform.Api));
@@ -221,7 +299,11 @@ public sealed class ApiCommandServiceExecutionTests
                 instance.GetAdminCommandsInfo(It.IsAny<bool>(), It.IsAny<CancellationToken>())
             )
             .Returns([twitchCommand, discordCommand]);
-        var adapter = new ApiCommandService(service.Object, NullLogger<ApiCommandService>.Instance);
+        var adapter = new ApiCommandService(
+            service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<ApiCommandService>.Instance
+        );
 
         Assert.Equal([twitchCommand], adapter.GetUserCommandsInfo(Entitys.Platform.Twitch));
         Assert.Equal([discordCommand], adapter.GetUserCommandsInfo(Entitys.Platform.Discord));

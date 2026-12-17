@@ -3,6 +3,7 @@ using MARS.Shared.Kernel;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
+using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ namespace MARS.WaifuGacha.Host.Controllers;
 public class WaifuRollController(
     IDbContextFactory<WaifuDbContext> dbFactory,
     IOptions<ShikimoriSiteOptions> shikimoriSiteOptions,
+    IMergeWaifuService mergeWaifuService,
     ILogger<WaifuRollController> logger
 ) : ControllerBase
 {
@@ -497,39 +499,17 @@ public class WaifuRollController(
     {
         try
         {
-            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-            var host = await db.Husbands.FirstOrDefaultAsync(
-                h => h.TwitchId == twitchId,
-                cancellationToken
-            );
-
-            if (host is not { IsPrivated: true })
+            var result = await mergeWaifuService.UnmergeByTwitchIdAsync(twitchId);
+            var waifu = result?.Result?.Waifu;
+            var host = result?.Result?.Host;
+            if (result is null || !result.Success || waifu is null || host is null)
             {
-                return Ok(OperationResult<object?>.Fail("Муж не найден или не в браке"));
+                var message =
+                    result?.ErrorMessage == "Вайфу не найдена или не в браке"
+                        ? $"Не удалось найти вайфу этого мужа ({twitchId})"
+                        : result?.ErrorMessage ?? "Муж не найден или не в браке";
+                return Ok(OperationResult<object?>.Fail(message));
             }
-
-            var waifu = await db.Waifus.FirstOrDefaultAsync(
-                w => w.ShikiId == host.WaifuBrideId,
-                cancellationToken
-            );
-
-            if (waifu is not { IsPrivated: true })
-            {
-                return Ok(
-                    OperationResult<object?>.Fail(
-                        $"Не удалось найти вайфу этого мужа ({host.TwitchId})"
-                    )
-                );
-            }
-
-            waifu.IsPrivated = false;
-            host.WaifuBrideId = null;
-            host.IsPrivated = false;
-            host.WhenPrivated = null;
-
-            db.Waifus.Update(waifu);
-            db.Husbands.Update(host);
-            await db.SaveChangesAsync(cancellationToken);
 
             var data = new
             {

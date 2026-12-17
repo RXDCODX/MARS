@@ -190,6 +190,38 @@ public sealed class LinkRuleServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RuleCrudLogsOnlySuccessfulChanges()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var created = await _service.CreateAsync(RuleInputs.Valid("Logged"), ct);
+        var updated = await _service.UpdateAsync(
+            created.Result!.Id,
+            RuleInputs.Valid("Logged updated"),
+            ct
+        );
+        var deleted = await _service.DeleteAsync(created.Result.Id, ct);
+
+        Assert.True(updated.Success);
+        Assert.True(deleted.Success);
+        Assert.Contains(
+            _activity.Activities,
+            entry =>
+                entry.Action == "rule-created" && entry.SubjectId == created.Result!.Id.ToString()
+        );
+        Assert.Contains(
+            _activity.Activities,
+            entry =>
+                entry.Action == "rule-updated" && entry.SubjectId == created.Result!.Id.ToString()
+        );
+        Assert.Contains(
+            _activity.Activities,
+            entry =>
+                entry.Action == "rule-deleted" && entry.SubjectId == created.Result!.Id.ToString()
+        );
+    }
+
+    [Fact]
     public async Task WhitelistWithoutChatsIsRejectedBeforeSaving()
     {
         var ct = TestContext.Current.CancellationToken;

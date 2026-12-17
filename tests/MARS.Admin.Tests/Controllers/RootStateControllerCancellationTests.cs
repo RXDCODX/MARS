@@ -2,9 +2,11 @@ using MARS.Admin.Api.Contracts;
 using MARS.Admin.Api.Controllers;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Moq;
 
 namespace MARS.Admin.Tests.Controllers;
 
@@ -20,7 +22,11 @@ public class RootStateControllerCancellationTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         var logger = new RecordingLogger<RootStateController>();
-        var controller = new RootStateController(new ThrowingDbContextFactory(cts.Token), logger);
+        var controller = new RootStateController(
+            new ThrowingDbContextFactory(cts.Token),
+            Mock.Of<IBusinessActivityLogger>(),
+            logger
+        );
 
         var result = await controller.GetKey("SoundRequestOverlayVariant", cts.Token);
 
@@ -36,7 +42,11 @@ public class RootStateControllerCancellationTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         var logger = new RecordingLogger<RootStateController>();
-        var controller = new RootStateController(new ThrowingDbContextFactory(cts.Token), logger);
+        var controller = new RootStateController(
+            new ThrowingDbContextFactory(cts.Token),
+            Mock.Of<IBusinessActivityLogger>(),
+            logger
+        );
 
         var result = await controller.GetAllKeys(cts.Token);
 
@@ -52,7 +62,11 @@ public class RootStateControllerCancellationTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         var logger = new RecordingLogger<RootStateController>();
-        var controller = new RootStateController(new ThrowingDbContextFactory(cts.Token), logger);
+        var controller = new RootStateController(
+            new ThrowingDbContextFactory(cts.Token),
+            Mock.Of<IBusinessActivityLogger>(),
+            logger
+        );
 
         await controller.UpsertKey(new RootState { Name = "Key" }, cts.Token);
         await controller.UpdateValue("Key", new UpdateValueRequest { Value = "v" }, cts.Token);
@@ -66,7 +80,11 @@ public class RootStateControllerCancellationTests
     {
         var token = new CancellationTokenSource().Token;
         var logger = new RecordingLogger<RootStateController>();
-        var controller = new RootStateController(new ThrowingDbContextFactory(token), logger);
+        var controller = new RootStateController(
+            new ThrowingDbContextFactory(token),
+            Mock.Of<IBusinessActivityLogger>(),
+            logger
+        );
 
         await controller.GetKey("Key", token);
 

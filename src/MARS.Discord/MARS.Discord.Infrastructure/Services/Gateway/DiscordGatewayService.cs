@@ -6,6 +6,7 @@ using DSharpPlus.EventArgs;
 using DSharpPlus.Net.Abstractions;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Options;
 using DiscordConfig = MARS.Discord.Application.Configuration.DiscordConfiguration;
 
@@ -14,6 +15,7 @@ namespace MARS.Discord.Infrastructure.Services.Gateway;
 [ExcludeFromCodeCoverage]
 public class DiscordGatewayService(
     IOptions<DiscordConfig> configuration,
+    IBusinessActivityLogger businessActivity,
     ILogger<DiscordGatewayService> logger
 ) : IDiscordGatewayService, IDiscordGatewayStatus, IHostedService
 {
@@ -104,6 +106,28 @@ public class DiscordGatewayService(
                 )
                 .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
 #pragma warning restore DSP0004
+
+            LogVoiceActivity(
+                "left",
+                BusinessActivityOutcome.Succeeded,
+                "вышел из голосового канала",
+                guildId
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LogVoiceActivity(
+                "leave-failed",
+                BusinessActivityOutcome.Failed,
+                "ошибка выхода из голосового канала",
+                guildId,
+                exception: exception
+            );
+            throw;
         }
         finally
         {
@@ -129,6 +153,14 @@ public class DiscordGatewayService(
                 guildId,
                 channelId
             );
+            LogVoiceActivity(
+                "join-failed",
+                BusinessActivityOutcome.Rejected,
+                "не удалось войти в голосовой канал: некорректные параметры",
+                channelId,
+                guildId: guildId,
+                reason: "invalid-parameters"
+            );
             return result;
         }
 
@@ -139,6 +171,14 @@ public class DiscordGatewayService(
                 "Вход в голосовой канал {ChannelId} гильдии {GuildId} невозможен: Discord клиент недоступен",
                 channelId,
                 guildId
+            );
+            LogVoiceActivity(
+                "join-failed",
+                BusinessActivityOutcome.Failed,
+                "не удалось войти в голосовой канал: Discord недоступен",
+                channelId,
+                guildId: guildId,
+                reason: "client-unavailable"
             );
             return result;
         }
@@ -157,11 +197,29 @@ public class DiscordGatewayService(
 
             switch (join.Status)
             {
+                case VoiceJoinCoordinator.VoiceJoinStatus.Joined:
+                    LogVoiceActivity(
+                        "joined",
+                        BusinessActivityOutcome.Succeeded,
+                        "подключился к голосовому каналу",
+                        channelId,
+                        guildId: guildId
+                    );
+                    break;
+
                 case VoiceJoinCoordinator.VoiceJoinStatus.Rejected:
                     logger.LogWarning(
                         "Вход в канал {ChannelId} гильдии {GuildId} отклонён: уже ожидается вход в другой канал этой гильдии",
                         channelId,
                         guildId
+                    );
+                    LogVoiceActivity(
+                        "join-failed",
+                        BusinessActivityOutcome.Rejected,
+                        "не удалось войти в голосовой канал: уже ожидается вход в другой канал",
+                        channelId,
+                        guildId: guildId,
+                        reason: "join-in-progress"
                     );
                     break;
 
@@ -171,6 +229,14 @@ public class DiscordGatewayService(
                         channelId,
                         guildId,
                         VoiceJoinTimeout.TotalSeconds
+                    );
+                    LogVoiceActivity(
+                        "join-failed",
+                        BusinessActivityOutcome.Failed,
+                        "не удалось войти в голосовой канал: истекло время ожидания",
+                        channelId,
+                        guildId: guildId,
+                        reason: "timeout"
                     );
                     break;
             }
@@ -187,9 +253,63 @@ public class DiscordGatewayService(
                 channelId,
                 guildId
             );
+            LogVoiceActivity(
+                "join-failed",
+                BusinessActivityOutcome.Failed,
+                "ошибка входа в голосовой канал",
+                channelId,
+                guildId: guildId,
+                reason: "exception",
+                exception: ex
+            );
         }
 
         return result;
+    }
+
+    private void LogVoiceActivity(
+        string action,
+        BusinessActivityOutcome outcome,
+        string summary,
+        ulong subjectId,
+        ulong? guildId = null,
+        string? reason = null,
+        Exception? exception = null
+    )
+    {
+        var activity = new BusinessActivity
+        {
+            Category = "discord-voice",
+            Action = action,
+            Outcome = outcome,
+            Level =
+                outcome == BusinessActivityOutcome.Failed
+                    ? BusinessActivityLevel.Error
+                    : BusinessActivityLevel.Information,
+            ActorType = "service",
+            ActorDisplayName = "MARS.Discord",
+            Platform = "Discord",
+            SubjectType = "voice-channel",
+            SubjectId = subjectId.ToString(),
+            Summary = summary,
+            Metadata =
+                guildId is null && reason is null
+                    ? null
+                    : new Dictionary<string, string?>
+                    {
+                        ["guildId"] = guildId?.ToString(),
+                        ["reason"] = reason,
+                    },
+        };
+
+        if (exception is null)
+        {
+            businessActivity.Log(activity);
+        }
+        else
+        {
+            businessActivity.Log(activity, exception);
+        }
     }
 
     public void ClearVoiceSessionCache(ulong guildId) =>
@@ -268,6 +388,12 @@ public class DiscordGatewayService(
                 Client = null;
                 _voiceJoinCoordinator.ClearAllSessions();
             }
+
+            LogBotActivity(
+                "disconnected",
+                BusinessActivityOutcome.Succeeded,
+                "отключился от Discord"
+            );
         }
     }
 
@@ -727,6 +853,11 @@ public class DiscordGatewayService(
                     IsConnected = true;
 
                     logger.LogInformation("Discord клиент подключен");
+                    LogBotActivity(
+                        "connected",
+                        BusinessActivityOutcome.Succeeded,
+                        "подключился к Discord"
+                    );
                 }
             }
             catch
@@ -741,6 +872,21 @@ public class DiscordGatewayService(
 
         return result;
     }
+
+    private void LogBotActivity(string action, BusinessActivityOutcome outcome, string summary) =>
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "discord-bot",
+                Action = action,
+                Outcome = outcome,
+                ActorType = "service",
+                ActorDisplayName = "MARS.Discord",
+                Platform = "Discord",
+                SubjectType = "discord-bot",
+                Summary = summary,
+            }
+        );
 
     private async Task HandleMessageCreatedAsync(DiscordClient client, MessageCreatedEventArgs args)
     {

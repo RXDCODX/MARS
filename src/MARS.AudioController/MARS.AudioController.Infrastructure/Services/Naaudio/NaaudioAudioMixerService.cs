@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MARS.AudioController.Application.Ports;
+using MARS.Shared.Kernel.Observability;
 using NAudio.CoreAudioApi;
 
 namespace MARS.AudioController.Infrastructure.Services.Naaudio;
@@ -10,7 +11,8 @@ namespace MARS.AudioController.Infrastructure.Services.Naaudio;
 /// исключений. Работает только на Windows.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-public sealed class NaaudioAudioMixerService : IAudioMixerService
+public sealed class NaaudioAudioMixerService(IBusinessActivityLogger businessActivity)
+    : IAudioMixerService
 {
     private readonly List<AudioSessionControl> _mutedSessions = new();
     private readonly SemaphoreSlim _semaphore = new(1);
@@ -54,6 +56,22 @@ public sealed class NaaudioAudioMixerService : IAudioMixerService
                 }
             }
 
+            if (mutedProcessNames.Count > 0)
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "audio-mixer",
+                        Action = "sessions-muted",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "service",
+                        ActorDisplayName = "MARS.AudioController",
+                        SubjectType = "audio-session",
+                        Summary = $"заглушил аудиосессии: {mutedProcessNames.Count}",
+                    }
+                );
+            }
+
             return mutedProcessNames;
         }
         finally
@@ -83,6 +101,22 @@ public sealed class NaaudioAudioMixerService : IAudioMixerService
             }
 
             _mutedSessions.Clear();
+
+            if (count > 0)
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "audio-mixer",
+                        Action = "sessions-unmuted",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "service",
+                        ActorDisplayName = "MARS.AudioController",
+                        SubjectType = "audio-session",
+                        Summary = $"снял глушение с аудиосессий: {count}",
+                    }
+                );
+            }
 
             return count;
         }

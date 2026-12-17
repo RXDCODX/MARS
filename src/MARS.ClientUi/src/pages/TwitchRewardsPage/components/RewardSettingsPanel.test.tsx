@@ -63,7 +63,10 @@ describe("RewardSettingsPanel", () => {
 
     expect(screen.getByText("Тестовая награда")).toBeTruthy();
     expect(screen.getByText("Включена")).toBeTruthy();
-    expect(screen.getByText("Описание награды")).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "Описание" }) as HTMLTextAreaElement)
+        .value
+    ).toBe("Описание награды");
     expect(screen.getByText("Не требуется")).toBeTruthy();
     expect(screen.getByText("tw-1")).toBeTruthy();
     expect(screen.getByText("100 баллов")).toBeTruthy();
@@ -178,6 +181,77 @@ describe("RewardSettingsPanel", () => {
     expect(
       screen.getByRole("spinbutton", { name: "Cooldown в секундах" })
     ).toBeDisabled();
+  });
+
+  it("поля названия, описания и цвета передают свои patch-и", () => {
+    const callbacks = renderPanel();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Название" }), {
+      target: { value: "Новое название" },
+    });
+    expect(callbacks.onChange).toHaveBeenLastCalledWith({
+      title: "Новое название",
+    });
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Описание" }), {
+      target: { value: "Новое описание" },
+    });
+    expect(callbacks.onChange).toHaveBeenLastCalledWith({
+      prompt: "Новое описание",
+    });
+
+    fireEvent.change(screen.getByLabelText("Цвет награды"), {
+      target: { value: "#00ff00" },
+    });
+    expect(callbacks.onChange).toHaveBeenLastCalledWith({
+      backgroundColor: "#00FF00",
+    });
+  });
+
+  it("показывает дефолтный цвет #9146FF и доступную hex-подпись", () => {
+    renderPanel({ backgroundColor: undefined });
+
+    const colorInput = screen.getByLabelText(
+      "Цвет награды"
+    ) as HTMLInputElement;
+    expect(colorInput.value.toLowerCase()).toBe("#9146ff");
+    expect(screen.getByText("#9146FF").getAttribute("aria-hidden")).toBeNull();
+  });
+
+  it("блокирует сохранение при пустом названии и показывает ошибку", () => {
+    renderPanel({ title: " ".repeat(3) }, { dirty: true });
+
+    expect(screen.getByText(/Название не может быть пустым/)).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Название" })).toHaveAttribute(
+      "aria-invalid",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: /Сохранить/ })).toBeDisabled();
+  });
+
+  it("блокирует сохранение при невалидном цвете и показывает ошибку", () => {
+    renderPanel({ backgroundColor: "red" }, { dirty: true });
+
+    expect(
+      screen.getByText("Цвет должен быть в формате #RRGGBB.")
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Цвет награды")).toHaveAttribute(
+      "aria-invalid",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: /Сохранить/ })).toBeDisabled();
+  });
+
+  it("разрешает сохранить награду с пустым описанием", () => {
+    renderPanel({ prompt: undefined }, { dirty: true });
+
+    const description = screen.getByRole("textbox", {
+      name: "Описание",
+    }) as HTMLTextAreaElement;
+    expect(description.value).toBe("");
+    expect(
+      screen.getByRole("button", { name: /Сохранить/ })
+    ).not.toBeDisabled();
   });
 
   it("кнопки футера: save/reset/disable и их disabled-состояния", async () => {

@@ -7,6 +7,7 @@ using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Api.Controllers;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
@@ -76,6 +77,7 @@ public class SoundRequestControllerTests : IDisposable
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             Options.Create(new SoundRequestConfiguration()),
             Options.Create(new SpotifySoundRequestConfiguration()),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<MainPlayer>.Instance
         );
 
@@ -125,6 +127,7 @@ public class SoundRequestControllerTests : IDisposable
             _stateManager,
             notifier.Object,
             Options.Create(new SoundRequestConfiguration()),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<SoundRequestCommandsService>.Instance
         );
 

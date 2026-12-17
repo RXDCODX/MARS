@@ -1,7 +1,9 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -18,11 +20,16 @@ public class WeddingAnniversaryServiceTests
     private readonly WaifuTestDbContextFactory _factory = new();
     private readonly WeddingAnniversaryService _service = new(
         new WaifuTestDbContextFactory(),
-        NullLogger<WeddingAnniversaryService>.Instance
+        NullLogger<WeddingAnniversaryService>.Instance,
+        Mock.Of<IBusinessActivityLogger>()
     );
 
     public WeddingAnniversaryServiceTests() =>
-        _service = new(_factory, NullLogger<WeddingAnniversaryService>.Instance);
+        _service = new(
+            _factory,
+            NullLogger<WeddingAnniversaryService>.Instance,
+            Mock.Of<IBusinessActivityLogger>()
+        );
 
     [Fact]
     public async Task AnniversaryDueTodayIsReported()

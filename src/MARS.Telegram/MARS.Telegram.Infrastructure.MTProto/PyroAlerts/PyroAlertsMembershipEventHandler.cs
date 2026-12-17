@@ -1,5 +1,3 @@
-using System.Globalization;
-using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.PyroAlerts;
 using MARS.Telegram.Infrastructure.MTProto.BotService;
@@ -20,7 +18,6 @@ namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 public sealed class PyroAlertsMembershipEventHandler(
     IOptions<TelegramConfiguration> options,
     PyroAlertsAccessService accessService,
-    IBusinessActivityLogger activityLogger,
     ILogger<PyroAlertsMembershipEventHandler> logger
 ) : ITelegramChatMembershipHandler
 {
@@ -48,21 +45,6 @@ public sealed class PyroAlertsMembershipEventHandler(
                 name: null,
                 isMember,
                 cancellationToken
-            );
-
-            activityLogger.Log(
-                new BusinessActivity
-                {
-                    Category = "pyro-alerts",
-                    Action = isMember ? "member-joined" : "member-left",
-                    Summary = isMember
-                        ? "Участник вошёл в донатный чат"
-                        : "Участник покинул донатный чат",
-                    ActorType = "user",
-                    ActorId = update.user_id.ToString(CultureInfo.InvariantCulture),
-                    Platform = "telegram",
-                    SubjectType = "pyro-alerts-chat",
-                }
             );
         }
         catch (Exception exception)

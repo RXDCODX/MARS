@@ -739,37 +739,16 @@ public sealed class WaifuGachaGrpcService(
         ServerCallContext context
     )
     {
-        await using var db = await dbFactory.CreateDbContextAsync(context.CancellationToken);
-        var host = await db.Husbands.FirstOrDefaultAsync(
-            h => h.TwitchId == request.TwitchUserId,
-            context.CancellationToken
-        );
-        if (host is not { IsPrivated: true })
+        var result = await mergeWaifuService.UnmergeByTwitchIdAsync(request.TwitchUserId);
+        var waifu = result.Result?.Waifu;
+        if (!result.Success || waifu is null)
         {
-            return new StringResult { Value = "Муж не найден или не в браке", HasValue = false };
+            var message =
+                result.ErrorMessage == "Вайфу не найдена или не в браке"
+                    ? $"Не удалось найти вайфу этого мужа ({request.TwitchUserId})"
+                    : result.ErrorMessage ?? "Муж не найден или не в браке";
+            return new StringResult { Value = message, HasValue = false };
         }
-
-        var waifu = await db.Waifus.FirstOrDefaultAsync(
-            w => w.ShikiId == host.WaifuBrideId,
-            context.CancellationToken
-        );
-        if (waifu is not { IsPrivated: true })
-        {
-            return new StringResult
-            {
-                Value = $"Не удалось найти вайфу этого мужа ({host.TwitchId})",
-                HasValue = false,
-            };
-        }
-
-        waifu.IsPrivated = false;
-        host.WaifuBrideId = null;
-        host.IsPrivated = false;
-        host.WhenPrivated = null;
-
-        db.Waifus.Update(waifu);
-        db.Husbands.Update(host);
-        await db.SaveChangesAsync(context.CancellationToken);
 
         return new StringResult { Value = $"Развод выполнен: {waifu.Name}", HasValue = true };
     }

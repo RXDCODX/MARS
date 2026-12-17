@@ -1,5 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Controllers;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Infrastructure.Services;
@@ -23,6 +24,7 @@ namespace MARS.Twitch.Tests.Controllers;
 public class ChannelRewardsManagerControllerTests
 {
     private readonly TwitchTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly ChannelRewardsManager _manager;
     private readonly ChannelRewardsManagerController _controller;
 
@@ -37,6 +39,7 @@ public class ChannelRewardsManagerControllerTests
         _manager = new ChannelRewardsManager(
             rewards,
             _factory,
+            _businessActivity.Object,
             NullLogger<ChannelRewardsManager>.Instance,
             new ServiceCollection().BuildServiceProvider()
         );
@@ -130,6 +133,17 @@ public class ChannelRewardsManagerControllerTests
 
         Assert.True(result.Success);
         Assert.Equal(100, (await _manager.GetLocalByIdAsync(stored.Id))!.Cost);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "channel-rewards"
+                        && entry.Action == "reward-updated"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -149,6 +163,17 @@ public class ChannelRewardsManagerControllerTests
         var result = Unwrap(await _controller.SoftDeleteLocal(stored!.Id));
 
         Assert.True(result.Success);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "channel-rewards"
+                        && entry.Action == "reward-removed"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     private static ChannelRewardDefinition Definition(string title, int cost) =>

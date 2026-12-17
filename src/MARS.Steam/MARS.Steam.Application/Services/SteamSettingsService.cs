@@ -1,4 +1,6 @@
+using System.Globalization;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Domain.Entities;
@@ -19,6 +21,7 @@ public sealed class SteamSettingsService(
     ISteamTargetRepository targets,
     ISteamProfileResolver profiles,
     TimeProvider timeProvider,
+    IBusinessActivityLogger businessActivity,
     ILogger<SteamSettingsService> logger
 )
 {
@@ -36,6 +39,18 @@ public sealed class SteamSettingsService(
     )
     {
         await accounts.DeleteAsync(cancellationToken);
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-account",
+                Action = "account-unlinked",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "steam-account",
+                Summary = "учётная запись Steam отвязана",
+            }
+        );
 
         return OperationResult.Ok();
     }
@@ -102,6 +117,19 @@ public sealed class SteamSettingsService(
 
         var saved = await streamers.AddAsync(streamer, cancellationToken);
 
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "streamer-created",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "streamer",
+                SubjectId = saved.Id.ToString(CultureInfo.InvariantCulture),
+                Summary = "стример Steam добавлен",
+            }
+        );
+
         return OperationResult<SteamStreamerDto>.Ok(SteamDtoMapper.ToDto(saved));
     }
 
@@ -129,16 +157,47 @@ public sealed class SteamSettingsService(
             return OperationResult<SteamStreamerDto>.Fail("Стример не найден.");
         }
 
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "streamer-updated",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "streamer",
+                SubjectId = streamer.Id.ToString(CultureInfo.InvariantCulture),
+                Summary = "настройки стримера Steam обновлены",
+            }
+        );
+
         return OperationResult<SteamStreamerDto>.Ok(SteamDtoMapper.ToDto(streamer));
     }
 
     public async Task<OperationResult> DeleteStreamerAsync(
         long id,
         CancellationToken cancellationToken = default
-    ) =>
-        await streamers.DeleteAsync(id, cancellationToken)
-            ? OperationResult.Ok()
-            : OperationResult.Fail("Стример не найден.");
+    )
+    {
+        if (!await streamers.DeleteAsync(id, cancellationToken))
+        {
+            return OperationResult.Fail("Стример не найден.");
+        }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "streamer-deleted",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "streamer",
+                SubjectId = id.ToString(CultureInfo.InvariantCulture),
+                Summary = "стример Steam удалён",
+            }
+        );
+
+        return OperationResult.Ok();
+    }
 
     public async Task<OperationResult<SteamTargetDto>> CreateTargetAsync(
         long streamerId,
@@ -177,6 +236,19 @@ public sealed class SteamSettingsService(
             streamerId
         );
 
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "target-created",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "target",
+                SubjectId = saved.Id.ToString(CultureInfo.InvariantCulture),
+                Summary = "цель Steam добавлена",
+            }
+        );
+
         return OperationResult<SteamTargetDto>.Ok(SteamDtoMapper.ToDto(saved));
     }
 
@@ -213,16 +285,47 @@ public sealed class SteamSettingsService(
             return OperationResult<SteamTargetDto>.Fail("Цель не найдена.");
         }
 
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "target-updated",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "target",
+                SubjectId = target.Id.ToString(CultureInfo.InvariantCulture),
+                Summary = "цель Steam обновлена",
+            }
+        );
+
         return OperationResult<SteamTargetDto>.Ok(SteamDtoMapper.ToDto(target));
     }
 
     public async Task<OperationResult> DeleteTargetAsync(
         long id,
         CancellationToken cancellationToken = default
-    ) =>
-        await targets.DeleteAsync(id, cancellationToken)
-            ? OperationResult.Ok()
-            : OperationResult.Fail("Цель не найдена.");
+    )
+    {
+        if (!await targets.DeleteAsync(id, cancellationToken))
+        {
+            return OperationResult.Fail("Цель не найдена.");
+        }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "target-deleted",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "target",
+                SubjectId = id.ToString(CultureInfo.InvariantCulture),
+                Summary = "цель Steam удалена",
+            }
+        );
+
+        return OperationResult.Ok();
+    }
 
     private static bool IsSteamId64(string? value) =>
         value is { Length: 17 } && value.All(char.IsAsciiDigit);

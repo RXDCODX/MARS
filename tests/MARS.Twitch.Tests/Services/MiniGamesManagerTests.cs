@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities.Interfaces;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.Rewards;
@@ -21,12 +22,24 @@ public class MiniGamesManagerTests
     public async Task RedemptionStartsGame()
     {
         var game = new StubGame(cost: 100);
-        var manager = Create(game);
+        var activity = new Mock<IBusinessActivityLogger>();
+        var manager = Create(game, businessActivity: activity.Object);
 
         await InvokeRedemptionAsync(manager, cost: 100);
 
         Assert.Equal(1, game.Starts);
         Assert.True(game.IsGameRunning);
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "twitch-minigame"
+                        && entry.Action == "game-started"
+                        && entry.SubjectId == "stub"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -62,13 +75,25 @@ public class MiniGamesManagerTests
     {
         var game = new StubGame(cost: 100);
         var client = new Mock<ITwitchClient>();
-        var manager = Create(game, client.Object);
+        var activity = new Mock<IBusinessActivityLogger>();
+        var manager = Create(game, client.Object, activity.Object);
         await InvokeRedemptionAsync(manager, cost: 100);
 
         await InvokeRedemptionAsync(manager, cost: 100);
 
         Assert.Equal(1, game.Starts);
         Assert.Equal(0, game.RedeemCalls);
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "twitch-minigame"
+                        && entry.Action == "game-rejected"
+                        && entry.Outcome == BusinessActivityOutcome.Rejected
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -93,7 +118,8 @@ public class MiniGamesManagerTests
             new TestLifetime(),
             Mock.Of<ITwitchClient>(),
             OfflineEventSub.Create(),
-            PassingValidationService.Rejecting("Сервис временно неактивен")
+            PassingValidationService.Rejecting("Сервис временно неактивен"),
+            Mock.Of<IBusinessActivityLogger>()
         )
         {
             IsServiceActive = false,
@@ -151,19 +177,24 @@ public class MiniGamesManagerTests
         await manager.StopAsync(TestContext.Current.CancellationToken);
     }
 
-    private static MiniGamesManager Create(ITwitchMiniGame game, ITwitchClient? client = null) =>
-        Create([game], client);
+    private static MiniGamesManager Create(
+        ITwitchMiniGame game,
+        ITwitchClient? client = null,
+        IBusinessActivityLogger? businessActivity = null
+    ) => Create([game], client, businessActivity);
 
     private static MiniGamesManager Create(
         IEnumerable<ITwitchMiniGame> games,
-        ITwitchClient? client = null
+        ITwitchClient? client = null,
+        IBusinessActivityLogger? businessActivity = null
     ) =>
         new(
             games,
             new TestLifetime(),
             client ?? Mock.Of<ITwitchClient>(),
             OfflineEventSub.Create(),
-            PassingValidationService.Instance
+            PassingValidationService.Instance,
+            businessActivity ?? Mock.Of<IBusinessActivityLogger>()
         );
 
     /// <summary>

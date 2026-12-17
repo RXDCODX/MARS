@@ -17,7 +17,12 @@ public class MediaStorageFileEndpointTests
     {
         var environment = new StubWebHostEnvironment { WebRootPath = ctx.Root };
 
-        return new MediaStorageController(ctx.CreateService(), environment, ctx.Git);
+        return new MediaStorageController(
+            ctx.CreateService(),
+            environment,
+            ctx.Git,
+            ctx.Activity.Object
+        );
     }
 
     [Theory]

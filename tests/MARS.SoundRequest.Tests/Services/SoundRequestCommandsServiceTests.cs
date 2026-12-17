@@ -3,6 +3,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.SoundRequest;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Ports;
@@ -42,6 +43,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
     private readonly SoundRequestCommandsService _commands;
     private readonly EventBroadcaster<SoundRequestEvent> _broadcaster = new();
     private readonly Mock<SoundRequestNotifier> _notifier;
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly Mock<IYouTubeApi> _youTubeApi = new();
     private readonly Mock<IMediaStorageApi> _mediaStorage = new();
     private readonly Mock<IMarsGrpcClient> _grpcClient = new();
@@ -97,6 +99,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
             new Mock<MARS.Platform.Infrastructure.Postgres.Extensions.IMarsSchemaReady<MediaDbContext>>().Object,
             Options.Create(new SoundRequestConfiguration()),
             Options.Create(new SpotifySoundRequestConfiguration()),
+            _businessActivity.Object,
             NullLogger<MainPlayer>.Instance
         );
 
@@ -111,6 +114,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
             _stateManager,
             _notifier.Object,
             Options.Create(new SoundRequestConfiguration()),
+            _businessActivity.Object,
             NullLogger<SoundRequestCommandsService>.Instance
         );
     }
@@ -263,6 +267,29 @@ public class SoundRequestCommandsServiceTests : IDisposable
 
         await _commands.ResumePlaybackAsync(TestContext.Current.CancellationToken);
         Assert.Equal(PlaybackState.Playing, _player.GetState().State);
+
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "sound-request"
+                        && activity.Action == "playback-paused"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "sound-request"
+                        && activity.Action == "playback-resumed"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -275,6 +302,16 @@ public class SoundRequestCommandsServiceTests : IDisposable
 
         Assert.False(string.IsNullOrWhiteSpace(answer));
         Assert.Equal(PlaybackState.Stopped, _player.GetState().State);
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "playback-stopped"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>
@@ -295,6 +332,17 @@ public class SoundRequestCommandsServiceTests : IDisposable
 
         Assert.False(string.IsNullOrWhiteSpace(answer));
         Assert.Single(await _queue.GetQueueAsync());
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "track-cancelled"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                        && activity.ActorId == "viewer"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -443,6 +491,17 @@ public class SoundRequestCommandsServiceTests : IDisposable
 
         Assert.Contains("найденный трек", answer);
         Assert.Equal(2, (await _queue.GetQueueAsync()).Count);
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "track-queued"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                        && activity.ActorId == "viewer"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>

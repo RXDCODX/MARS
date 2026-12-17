@@ -4,6 +4,7 @@ using MARS.MediaStorage.Application.Storage;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Infrastructure.Postgres.Data;
 using MARS.MediaStorage.Models;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -26,6 +27,7 @@ public sealed class MediaStorageService(
     TimeProvider timeProvider,
     TimeSpan trashRetention,
     long maxUploadBytes,
+    IBusinessActivityLogger businessActivity,
     ILogger<MediaStorageService> logger
 ) : IMediaStorageService
 {
@@ -263,6 +265,13 @@ public sealed class MediaStorageService(
         {
             await db.SaveChangesAsync(cancellationToken);
             await CommitAsync($"Удалено в корзину: {succeeded}", changedPaths, cancellationToken);
+
+            LogActivity(
+                "soft-deleted",
+                BusinessActivityOutcome.Succeeded,
+                "перемещено в корзину файлов: " + succeeded,
+                succeeded
+            );
         }
 
         return new BulkOperationResult(ids.Count, succeeded, missing, errors);
@@ -340,6 +349,13 @@ public sealed class MediaStorageService(
                 changedPaths,
                 cancellationToken
             );
+
+            LogActivity(
+                "restored",
+                BusinessActivityOutcome.Succeeded,
+                "восстановлено из корзины файлов: " + restored,
+                restored
+            );
         }
 
         return restored;
@@ -388,6 +404,14 @@ public sealed class MediaStorageService(
                 $"Безвозвратно удалено из корзины: {purged}",
                 changedPaths,
                 cancellationToken
+            );
+
+            LogActivity(
+                "trash-purged",
+                BusinessActivityOutcome.Succeeded,
+                "безвозвратно удалено из корзины файлов: " + purged,
+                purged,
+                actorType: "system"
             );
         }
 
@@ -532,6 +556,14 @@ public sealed class MediaStorageService(
                 $"Загружено в {targetDirectory}: {uploaded}",
                 changedPaths,
                 cancellationToken
+            );
+
+            LogActivity(
+                "uploaded",
+                BusinessActivityOutcome.Succeeded,
+                "загружено в хранилище файлов: " + uploaded,
+                uploaded,
+                failed: files.Count - uploaded
             );
         }
 
@@ -687,11 +719,59 @@ public sealed class MediaStorageService(
                 changedPaths,
                 cancellationToken
             );
+
+            LogActivity(
+                "moved",
+                BusinessActivityOutcome.Succeeded,
+                "перемещено файлов в хранилище: " + moved,
+                moved
+            );
         }
 
         var failed = ids.Count - moved;
 
         return new BulkOperationResult(ids.Count, moved, failed, errors);
+    }
+
+    private void LogActivity(
+        string action,
+        BusinessActivityOutcome outcome,
+        string summary,
+        int count,
+        int? failed = null,
+        string actorType = "admin"
+    )
+    {
+        if (MediaStorageActivityScope.IsSuppressed)
+        {
+            return;
+        }
+
+        var metadata = new Dictionary<string, string?>
+        {
+            ["count"] = count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        if (failed is not null)
+        {
+            metadata["failed"] = failed.Value.ToString(
+                System.Globalization.CultureInfo.InvariantCulture
+            );
+        }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "media-storage",
+                Action = action,
+                Outcome = outcome,
+                ActorType = actorType,
+                ActorDisplayName = "MARS.MediaStorage",
+                Platform = "MediaStorage",
+                SubjectType = "media-storage",
+                Summary = summary,
+                Metadata = metadata,
+            }
+        );
     }
 
     private async Task CommitAsync(

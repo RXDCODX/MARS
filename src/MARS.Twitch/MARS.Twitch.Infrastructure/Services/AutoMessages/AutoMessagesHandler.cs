@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
@@ -17,7 +18,8 @@ public class AutoMessagesHandler(
     ILogger<AutoMessagesHandler> logger,
     IDbContextFactory<TwitchDbContext> dbContextFactory,
     IHostApplicationLifetime applicationLifetime,
-    ITwitchEventValidationService validator
+    ITwitchEventValidationService validator,
+    IBusinessActivityLogger businessActivity
 ) : BackgroundService
 {
     private const string Channel = TwitchConstants.Channel;
@@ -81,6 +83,21 @@ public class AutoMessagesHandler(
 
                     LastPostDateTime = DateTime.Now;
                     MessagesCounter = 0;
+
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "chat",
+                            Action = "auto-message-sent",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "system",
+                            ActorDisplayName = "MARS.Twitch",
+                            Platform = "Twitch",
+                            SubjectType = "channel",
+                            SubjectId = Channel,
+                            Summary = "отправил авто-сообщение в чат",
+                        }
+                    );
                 }
                 else
                 {
@@ -92,6 +109,22 @@ public class AutoMessagesHandler(
             catch (Exception exception)
             {
                 logger.LogException(exception);
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "chat",
+                        Action = "auto-message-sent",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "system",
+                        ActorDisplayName = "MARS.Twitch",
+                        Platform = "Twitch",
+                        SubjectType = "channel",
+                        SubjectId = Channel,
+                        Summary = "не удалось отправить авто-сообщение в чат",
+                        Level = BusinessActivityLevel.Error,
+                    },
+                    exception
+                );
             }
         });
     }

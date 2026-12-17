@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.Shared.Kernel.Observability;
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Application.Services;
@@ -24,7 +25,11 @@ public class YouTubeServiceTests
                 ),
             ],
         };
-        var service = new YouTubeService(runner, new StubStatusSource());
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         var items = await service.SearchAsync("rick", 10, cancellationToken);
 
@@ -61,7 +66,11 @@ public class YouTubeServiceTests
                 ]
             ),
         };
-        var service = new YouTubeService(runner, new StubStatusSource());
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         var formats = await service.GetFormatsAsync("dQw4w9WgXcQ", cancellationToken);
 
@@ -74,7 +83,11 @@ public class YouTubeServiceTests
     public async Task PlaylistVideosRejectsNonYouTubeUrl()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var service = new YouTubeService(new StubRunner(), new StubStatusSource());
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.GetPlaylistVideosAsync("https://example.com/list", 10, cancellationToken)
@@ -89,7 +102,8 @@ public class YouTubeServiceTests
             new StubStatusSource
             {
                 Snapshot = new YouTubeStatusSnapshot(null, "stable", null, null, true),
-            }
+            },
+            new RecordingActivityLogger()
         );
 
         var status = service.GetStatus();
@@ -106,7 +120,8 @@ public class YouTubeServiceTests
             new StubStatusSource
             {
                 Snapshot = new YouTubeStatusSnapshot("2026.01.01", "stable", null, null, false),
-            }
+            },
+            new RecordingActivityLogger()
         );
 
         var status = service.GetStatus();
@@ -131,7 +146,11 @@ public class YouTubeServiceTests
                 []
             ),
         };
-        var service = new YouTubeService(runner, new StubStatusSource());
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         var video = await service.GetVideoAsync("dQw4w9WgXcQ", cancellationToken);
 
@@ -147,7 +166,11 @@ public class YouTubeServiceTests
         {
             PlaylistsResult = [new YtDlpPlaylistItem("PL1", "List", "Owner")],
         };
-        var service = new YouTubeService(runner, new StubStatusSource());
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         var playlists = await service.SearchPlaylistsAsync("lofi", 10, cancellationToken);
 
@@ -164,7 +187,11 @@ public class YouTubeServiceTests
         {
             PlaylistVideosResult = [new YtDlpSearchItem("dQw4w9WgXcQ", "Song", "Artist", 42, null)],
         };
-        var service = new YouTubeService(runner, new StubStatusSource());
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         var items = await service.GetPlaylistVideosAsync(
             "https://www.youtube.com/playlist?list=PL1",
@@ -181,7 +208,11 @@ public class YouTubeServiceTests
     public async Task EmptySearchQueryIsRejected()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var service = new YouTubeService(new StubRunner(), new StubStatusSource());
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.SearchAsync("   ", 10, cancellationToken)
@@ -212,7 +243,11 @@ public class YouTubeServiceTests
         {
             DownloadResult = new YtDlpDownloadResult(path, "/tmp", "Title", "140"),
         };
-        var service = new YouTubeService(runner, new StubStatusSource());
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
 
         var media = await service.DownloadAsync(
             "dQw4w9WgXcQ",
@@ -227,6 +262,70 @@ public class YouTubeServiceTests
         Assert.Equal("Title", media.Title);
     }
 
+    [Fact]
+    public async Task DownloadLogsSuccessAndFailure()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var activity = new RecordingActivityLogger();
+        var runner = new StubRunner
+        {
+            DownloadResult = new YtDlpDownloadResult("/tmp/video.mp4", "/tmp", "Title", "137"),
+        };
+        var service = new YouTubeService(runner, new StubStatusSource(), activity);
+
+        await service.DownloadAsync(
+            "dQw4w9WgXcQ",
+            YouTubeDownloadKind.Video,
+            1080,
+            null,
+            withAudio: false,
+            cancellationToken
+        );
+
+        var success = Assert.Single(activity.Activities);
+        Assert.Equal("youtube", success.Category);
+        Assert.Equal("media-downloaded", success.Action);
+        Assert.Equal(BusinessActivityOutcome.Succeeded, success.Outcome);
+        Assert.Equal("dQw4w9WgXcQ", success.SubjectId);
+        Assert.DoesNotContain("/tmp", success.Summary);
+
+        var failingRunner = new StubRunner
+        {
+            DownloadException = new InvalidOperationException("yt-dlp failed"),
+        };
+        var failingService = new YouTubeService(failingRunner, new StubStatusSource(), activity);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            failingService.DownloadAsync(
+                "dQw4w9WgXcQ",
+                YouTubeDownloadKind.Video,
+                1080,
+                null,
+                withAudio: false,
+                cancellationToken
+            )
+        );
+
+        Assert.Equal(2, activity.Activities.Count);
+        Assert.Equal(BusinessActivityOutcome.Failed, activity.Activities[^1].Outcome);
+        Assert.IsType<InvalidOperationException>(Assert.Single(activity.Exceptions));
+    }
+
+    private sealed class RecordingActivityLogger : IBusinessActivityLogger
+    {
+        public List<BusinessActivity> Activities { get; } = [];
+
+        public List<Exception> Exceptions { get; } = [];
+
+        public void Log(BusinessActivity activity) => Activities.Add(activity);
+
+        public void Log(BusinessActivity activity, Exception exception)
+        {
+            Activities.Add(activity);
+            Exceptions.Add(exception);
+        }
+    }
+
     private sealed class StubRunner : IYtDlpRunner
     {
         public IReadOnlyList<YtDlpSearchItem> SearchResult { get; set; } = [];
@@ -236,6 +335,8 @@ public class YouTubeServiceTests
 
         public YtDlpDownloadResult DownloadResult { get; set; } =
             new("/tmp/video.mp4", "/tmp", "Title", "137");
+
+        public Exception? DownloadException { get; set; }
 
         public IReadOnlyList<YtDlpPlaylistItem> PlaylistsResult { get; set; } = [];
 
@@ -290,7 +391,13 @@ public class YouTubeServiceTests
         public Task<YtDlpDownloadResult> DownloadAsync(
             YtDlpDownloadRequest request,
             CancellationToken cancellationToken
-        ) => Task.FromResult(DownloadResult);
+        )
+        {
+            var exception = DownloadException;
+            return exception is null
+                ? Task.FromResult(DownloadResult)
+                : Task.FromException<YtDlpDownloadResult>(exception);
+        }
     }
 
     private sealed class StubStatusSource : IYouTubeStatusSource

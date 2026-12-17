@@ -2,6 +2,7 @@ using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Models;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,6 +13,7 @@ namespace MARS.AudioController.Api.Rest.Controllers;
 [Route("api/[controller]")]
 public class MicrophoneController(
     IAudioDeviceService audioDeviceService,
+    IBusinessActivityLogger businessActivity,
     ILogger<MicrophoneController> logger
 ) : ControllerBase
 {
@@ -56,6 +58,18 @@ public class MicrophoneController(
     {
         if (volume < 0.0f || volume > 1.0f)
         {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "microphone",
+                    Action = "volume-set",
+                    Outcome = BusinessActivityOutcome.Rejected,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.AudioController",
+                    SubjectType = "microphone",
+                    Summary = "отклонил установку громкости микрофона: значение вне диапазона",
+                }
+            );
             return Ok(
                 OperationResult<MicrophoneVolumeSetResponse>.Fail(
                     "Volume must be between 0.0 and 1.0"
@@ -78,11 +92,37 @@ public class MicrophoneController(
                 Message = $"Microphone volume set to {volume * 100:F0}%",
             };
 
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "microphone",
+                    Action = "volume-set",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.AudioController",
+                    SubjectType = "microphone",
+                    Summary = $"установил громкость микрофона: {volume * 100:F0}%",
+                }
+            );
             return Ok(OperationResult<MicrophoneVolumeSetResponse>.Ok(response));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to set microphone volume to {Volume}", volume);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "microphone",
+                    Action = "volume-set",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.AudioController",
+                    SubjectType = "microphone",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось установить громкость микрофона",
+                },
+                ex
+            );
             return Ok(
                 OperationResult<MicrophoneVolumeSetResponse>.Fail(
                     $"Failed to set microphone volume: {ex.Message}"
@@ -111,11 +151,37 @@ public class MicrophoneController(
                 Message = "Microphone volume set to maximum",
             };
 
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "microphone",
+                    Action = "volume-maxed",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.AudioController",
+                    SubjectType = "microphone",
+                    Summary = "установил максимальную громкость микрофона",
+                }
+            );
             return Ok(OperationResult<MicrophoneVolumeSetResponse>.Ok(response));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to set microphone volume to maximum");
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "microphone",
+                    Action = "volume-maxed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.AudioController",
+                    SubjectType = "microphone",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось установить максимальную громкость микрофона",
+                },
+                ex
+            );
             return Ok(
                 OperationResult<MicrophoneVolumeSetResponse>.Fail(
                     $"Failed to set microphone volume to maximum: {ex.Message}"

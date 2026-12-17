@@ -334,6 +334,55 @@ public sealed partial class ObservabilityStackTests
     }
 
     /// <summary>
+    /// Дашборд сервиса должен показывать бизнес-активности выбранного сервиса:
+    /// Prometheus-панели по счётчику и Loki-ленту последних активностей с
+    /// фильтрами по категории, действию и исходу.
+    /// </summary>
+    [Fact]
+    public void Дашборд_Сервисов_Показывает_БизнесАктивности()
+    {
+        var dashboard = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(
+                "infrastructure",
+                "grafana",
+                "dashboards",
+                "mars-services.json"
+            )
+        );
+
+        Assert.Contains("mars_business_activities", dashboard, StringComparison.Ordinal);
+        Assert.Contains("activity_category", dashboard, StringComparison.Ordinal);
+        Assert.Contains("activity_action", dashboard, StringComparison.Ordinal);
+        Assert.Contains("activity_outcome", dashboard, StringComparison.Ordinal);
+        Assert.Contains("Последние бизнес-активности", dashboard, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Обзорный дашборд обязан показывать рейт бизнес-активностей и ошибок
+    /// в разрезе сервисов по новому Prometheus-счётчику.
+    /// </summary>
+    [Fact]
+    public void Обзорный_Дашборд_Показывает_БизнесАктивности_По_Сервисам()
+    {
+        var dashboard = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(
+                "infrastructure",
+                "grafana",
+                "dashboards",
+                "mars-overview.json"
+            )
+        );
+
+        Assert.Contains("mars_business_activities", dashboard, StringComparison.Ordinal);
+        Assert.Contains(
+            "sum by (service) (rate(mars_business_activities",
+            dashboard,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("outcome=~\\\"rejected|failed\\\"", dashboard, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Tempo пишет производные метрики в Prometheus. Без Remote Write receiver
     /// генератор получал бы HTTP 404 на /api/v1/write.
     /// </summary>

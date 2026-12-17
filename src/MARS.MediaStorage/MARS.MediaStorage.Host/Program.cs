@@ -31,6 +31,7 @@ using MARS.Platform.Infrastructure.SoundCloud;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Telegram;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -240,6 +241,7 @@ public class Program
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<MediaStorageOptions>().TrashRetention,
             provider.GetRequiredService<MediaStorageOptions>().MaxUploadBytes,
+            provider.GetRequiredService<IBusinessActivityLogger>(),
             provider.GetRequiredService<ILogger<MediaStorageService>>()
         ));
 

@@ -114,7 +114,10 @@ describe("TwitchRewardsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Тестовая награда" })
     ).toBeTruthy();
-    expect(screen.getByText("Описание награды")).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "Описание" }) as HTMLTextAreaElement)
+        .value
+    ).toBe("Описание награды");
     expect(screen.getByRole("button", { name: /Вторая награда/ })).toBeTruthy();
   });
 
@@ -200,10 +203,39 @@ describe("TwitchRewardsPage", () => {
         expect.objectContaining({ isEnabled: false })
       );
     });
+    const [, updatePayload] = api.update.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(updatePayload).not.toHaveProperty("backgroundColor");
     expect(api.sync).toHaveBeenCalledTimes(1);
     expect(
       await screen.findByText(/сохранена и синхронизирована/)
     ).toBeTruthy();
+  });
+
+  it("не отправляет backgroundColor при сохранении других полей награды без цвета", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward({ backgroundColor: undefined })];
+
+    renderPage();
+
+    await user.click(
+      await screen.findByRole("switch", { name: "Награда включена" })
+    );
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith(
+        "reward-1",
+        expect.objectContaining({ isEnabled: false })
+      );
+    });
+    const [, updatePayload] = api.update.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(updatePayload).not.toHaveProperty("backgroundColor");
   });
 
   it("disables every reward of the current selection after confirmation", async () => {
@@ -560,6 +592,58 @@ describe("TwitchRewardsPage (фильтры, bulk, панель, синхрон�
           isMaxPerStreamEnabled: true,
           maxPerStream: 5,
         })
+      );
+    });
+  });
+
+  it("правка названия, описания и цвета сразу видна и уходит в payload сохранения", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Тестовая награда" });
+
+    const titleInput = screen.getByRole("textbox", { name: "Название" });
+    await user.clear(titleInput);
+    await user.type(titleInput, "Новая награда");
+    expect(screen.getByRole("heading", { name: "Новая награда" })).toBeTruthy();
+
+    const promptInput = screen.getByRole("textbox", { name: "Описание" });
+    await user.clear(promptInput);
+    await user.type(promptInput, "Новое описание");
+
+    fireEvent.change(screen.getByLabelText("Цвет награды"), {
+      target: { value: "#00ff00" },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith(
+        "reward-1",
+        expect.objectContaining({
+          title: "Новая награда",
+          prompt: "Новое описание",
+          backgroundColor: "#00FF00",
+        })
+      );
+    });
+  });
+
+  it("очищенное описание отправляется пустой строкой", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward()];
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Тестовая награда" });
+
+    await user.clear(screen.getByRole("textbox", { name: "Описание" }));
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith(
+        "reward-1",
+        expect.objectContaining({ prompt: "" })
       );
     });
   });

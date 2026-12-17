@@ -107,6 +107,7 @@ public class WaifuRollAudioUploadTests
         var controller = new WaifuRollController(
             _factory,
             Options.Create(new ShikimoriSiteOptions { ShikimoriSite = "https://shikimori.one" }),
+            ControllerMergeWaifuServiceFactory.Create(_factory),
             NullLogger<WaifuRollController>.Instance
         );
 

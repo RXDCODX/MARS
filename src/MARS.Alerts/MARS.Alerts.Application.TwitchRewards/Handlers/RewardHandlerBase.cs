@@ -49,7 +49,7 @@ public abstract class RewardHandlerBase : IRewardAlertHandler, IRewardDefinition
             Cost,
             AlertDisplayName,
             AlertDescription,
-            ColorTranslator.ToHtml(Color),
+            ToHexColor(Color),
             IsUserInputRequired,
             isActive,
             RewardCode,
@@ -81,8 +81,10 @@ public abstract class RewardHandlerBase : IRewardAlertHandler, IRewardDefinition
             IsGlobalCooldownEnabled = IsGlobalCooldownEnabled ?? false,
             GlobalCooldownSeconds = GlobalCooldownSeconds,
             ShouldRedemptionsSkipRequestQueue = ShouldRedemptionsSkipRequestQueue ?? false,
-            BackgroundColor = ColorTranslator.ToHtml(Color),
+            BackgroundColor = ToHexColor(Color),
         };
+
+    private static string ToHexColor(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 
     #region EventInput
 

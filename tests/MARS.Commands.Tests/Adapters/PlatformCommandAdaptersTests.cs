@@ -4,6 +4,7 @@ using MARS.Commands.Application.Services.Adapters;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Infrastructure.Services.Adapters;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Entitys = MARS.Commands.Application.Services.Entitys;
@@ -89,6 +90,7 @@ public sealed class PlatformCommandAdaptersTests
     {
         var adapter = new ApiCommandService(
             CommandService(["help"]),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ApiCommandService>.Instance
         );
 
@@ -144,7 +146,11 @@ public sealed class PlatformCommandAdaptersTests
         var service = CommandService(["help"]);
 
         Assert.True(
-            new ApiCommandService(service, NullLogger<ApiCommandService>.Instance).IsAdmin("caller")
+            new ApiCommandService(
+                service,
+                Mock.Of<IBusinessActivityLogger>(),
+                NullLogger<ApiCommandService>.Instance
+            ).IsAdmin("caller")
         );
         Assert.False(new TwitchCommandService(service).IsAdmin("streamer"));
         Assert.False(new DiscordCommandService(service).IsAdmin(1UL));
@@ -172,6 +178,7 @@ public sealed class PlatformCommandAdaptersTests
 
         var list = new ApiCommandService(
             service,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ApiCommandService>.Instance
         ).GetCommandsList("caller", includeAdminCommands: false);
 
@@ -186,6 +193,7 @@ public sealed class PlatformCommandAdaptersTests
 
         var list = new ApiCommandService(
             service,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ApiCommandService>.Instance
         ).GetCommandsList("caller", includeAdminCommands: true);
 
@@ -205,6 +213,7 @@ public sealed class PlatformCommandAdaptersTests
 
         var list = new ApiCommandService(
             service.Object,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ApiCommandService>.Instance
         ).GetCommandsList("caller");
 
@@ -218,6 +227,7 @@ public sealed class PlatformCommandAdaptersTests
 
         var list = new ApiCommandService(
             service,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ApiCommandService>.Instance
         ).GetCommandsList("caller", ["zebra", "apple"], ["shutdown"]);
 
@@ -250,9 +260,11 @@ public sealed class PlatformCommandAdaptersTests
 
         Assert.Equal(
             "коротко",
-            new ApiCommandService(service, NullLogger<ApiCommandService>.Instance).ValidateResponse(
-                "коротко"
-            )
+            new ApiCommandService(
+                service,
+                Mock.Of<IBusinessActivityLogger>(),
+                NullLogger<ApiCommandService>.Instance
+            ).ValidateResponse("коротко")
         );
     }
 
@@ -261,6 +273,7 @@ public sealed class PlatformCommandAdaptersTests
     {
         var adapter = new ApiCommandService(
             CommandService(),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ApiCommandService>.Instance
         );
 

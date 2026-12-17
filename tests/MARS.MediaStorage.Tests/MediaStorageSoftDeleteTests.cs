@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.MediaStorage.Tests;
 
@@ -42,6 +43,16 @@ public class MediaStorageSoftDeleteTests
             Assert.Equal(0, result.Failed);
         }
 
+        ctx.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<MARS.Shared.Kernel.Observability.BusinessActivity>(entry =>
+                        entry.Action == "soft-deleted"
+                    )
+                ),
+            Times.Once
+        );
+
         Assert.False(ctx.Exists("Alerts/random_meme/videos/a.mp4"));
         var trash = await TrashFileAsync(ctx);
         Assert.NotNull(trash);
@@ -74,6 +85,15 @@ public class MediaStorageSoftDeleteTests
 
         Assert.Equal(1, result.Succeeded);
         Assert.True(ctx.Exists("Alerts/a.mp4"));
+        ctx.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<MARS.Shared.Kernel.Observability.BusinessActivity>(entry =>
+                        entry.Action == "soft-deleted"
+                    )
+                ),
+            Times.Never
+        );
         await using var check = ctx.Factory.CreateDbContext();
         Assert.False(
             (await check.MediaEntries.SingleAsync(TestContext.Current.CancellationToken)).IsDeleted
@@ -125,6 +145,15 @@ public class MediaStorageSoftDeleteTests
 
         Assert.Equal(1, restored);
         Assert.True(ctx.Exists("Alerts/random_meme/videos/a.mp4"));
+        ctx.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<MARS.Shared.Kernel.Observability.BusinessActivity>(entry =>
+                        entry.Action == "restored"
+                    )
+                ),
+            Times.Once
+        );
         await using var check = ctx.Factory.CreateDbContext();
         var entry = await check.MediaEntries.SingleAsync(TestContext.Current.CancellationToken);
         Assert.False(entry.IsDeleted);

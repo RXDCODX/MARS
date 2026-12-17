@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
@@ -39,6 +40,7 @@ public class TekkenStreamsDiscordForwarderService(
     ITwitchAPI api,
     IMarsGrpcClient grpcClient,
     IDbContextFactory<TwitchDbContext> dbContextFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<TekkenStreamsDiscordForwarderService> logger
 ) : BackgroundService
 {
@@ -157,6 +159,20 @@ public class TekkenStreamsDiscordForwarderService(
             await twitchClient.LeaveChannelAsync(channel);
             _tekkenChannels.TryRemove(channel, out _);
             logger.LogInformation("Выход из чата канала {Channel}, стрим завершён", channel);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "tekken-streams",
+                    Action = "channel-left",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "channel",
+                    SubjectId = channel,
+                    Summary = $"отписался от чата теккен-стрима {channel}",
+                }
+            );
         }
 
         await Task.CompletedTask;
@@ -179,6 +195,20 @@ public class TekkenStreamsDiscordForwarderService(
             await twitchClient.JoinChannelAsync(login);
             _tekkenChannels.TryAdd(login, 0);
             logger.LogInformation("Подключение к чату канала {Channel}", login);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "tekken-streams",
+                    Action = "channel-joined",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "channel",
+                    SubjectId = login,
+                    Summary = $"подключился к чату теккен-стрима {login}",
+                }
+            );
 
             await Task.Delay(TekkenStreamsSyncPolicy.JoinDelay, cancellationToken);
         }

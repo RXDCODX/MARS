@@ -1,10 +1,12 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using MARS.Telegram.Infrastructure.Postgres.Services;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.Telegram.Tests.Services;
 
@@ -19,10 +21,15 @@ namespace MARS.Telegram.Tests.Services;
 public class TelegramDiscordBridgeServiceTests : IDisposable
 {
     private readonly ChatTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _activities = new();
     private readonly TelegramDiscordBridgeService _service;
 
     public TelegramDiscordBridgeServiceTests() =>
-        _service = new(_factory, NullLogger<TelegramDiscordBridgeService>.Instance);
+        _service = new(
+            _factory,
+            _activities.Object,
+            NullLogger<TelegramDiscordBridgeService>.Instance
+        );
 
     public void Dispose()
     {
@@ -46,6 +53,17 @@ public class TelegramDiscordBridgeServiceTests : IDisposable
         Assert.Equal(-100, result.Result!.TelegramChannelId);
         Assert.Equal(42UL, result.Result!.DiscordChannelId);
         Assert.True(result.Result!.IsEnabled);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "telegram-discord-bridge"
+                        && entry.Action == "binding-created"
+                        && entry.SubjectId == result.Result!.Id.ToString()
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -91,6 +109,11 @@ public class TelegramDiscordBridgeServiceTests : IDisposable
 
         var listed = await _service.GetBindingsAsync(Token);
         Assert.False(Assert.Single(listed.Result!).IsEnabled);
+        _activities.Verify(
+            activity =>
+                activity.Log(It.Is<BusinessActivity>(entry => entry.Action == "binding-disabled")),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -110,6 +133,15 @@ public class TelegramDiscordBridgeServiceTests : IDisposable
 
         Assert.True(deleted.Success);
         Assert.Empty((await _service.GetBindingsAsync(Token)).Result!);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "binding-deleted" && entry.SubjectId == id.ToString()
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>

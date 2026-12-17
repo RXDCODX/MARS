@@ -171,6 +171,7 @@ public class WaifuRollControllerImageUrlTests : IDisposable
         new(
             _factory,
             Options.Create(new ShikimoriSiteOptions { ShikimoriSite = Site }),
+            ControllerMergeWaifuServiceFactory.Create(_factory),
             NullLogger<WaifuRollController>.Instance
         );
 

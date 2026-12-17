@@ -1,7 +1,9 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -15,6 +17,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class FumoCollectionServiceTests
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly FumoCollectionService _service;
 
     public FumoCollectionServiceTests()
@@ -39,7 +42,7 @@ public class FumoCollectionServiceTests
             cleanup.SaveChanges();
         }
 
-        _service = new(_factory);
+        _service = new(_factory, _businessActivity.Object);
     }
 
     [Fact]
@@ -53,6 +56,17 @@ public class FumoCollectionServiceTests
         Assert.Equal(1, stats.ThisItemCount);
         Assert.Equal(1, stats.CollectedCount);
         Assert.False(stats.GuaranteeTriggered);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "collection-item-obtained"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -86,6 +100,17 @@ public class FumoCollectionServiceTests
         Assert.Equal(5, stats.ThisItemCount);
         Assert.True(stats.GuaranteeTriggered);
         Assert.Equal(102, stats.GuaranteedItemId);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "collection-guarantee-triggered"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using MARS.Shared.Kernel.Observability;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Domain.Entities;
@@ -38,6 +39,7 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
     private readonly ISteamAccountRepository _accounts;
     private readonly SteamConnectionState _connectionState;
     private readonly TimeProvider _timeProvider;
+    private readonly IBusinessActivityLogger _businessActivity;
     private readonly ILogger<SteamLoginSession> _logger;
     private readonly TimeSpan _awaitOutcome;
     private readonly Func<CancellationToken, Task<SteamQrLogin>> _beginQr;
@@ -59,14 +61,17 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         ISteamAccountRepository accounts,
         SteamConnectionState connectionState,
         TimeProvider timeProvider,
+        IBusinessActivityLogger businessActivity,
         ILogger<SteamLoginSession> logger
     )
-        : this(accounts, connectionState, timeProvider, logger, null, null, null) { }
+        : this(accounts, connectionState, timeProvider, businessActivity, logger, null, null, null)
+    { }
 
     internal SteamLoginSession(
         ISteamAccountRepository accounts,
         SteamConnectionState connectionState,
         TimeProvider timeProvider,
+        IBusinessActivityLogger businessActivity,
         ILogger<SteamLoginSession> logger,
         Func<CancellationToken, Task<SteamQrLogin>>? beginQr,
         Func<
@@ -82,6 +87,7 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         _accounts = accounts;
         _connectionState = connectionState;
         _timeProvider = timeProvider;
+        _businessActivity = businessActivity;
         _logger = logger;
         _awaitOutcome = awaitOutcome ?? AwaitOutcome;
 
@@ -199,6 +205,19 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         catch (AuthenticationException ex)
         {
             _qrSession = null;
+
+            _businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "steam-account",
+                    Action = "account-link-failed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "admin",
+                    SubjectType = "steam-account",
+                    Summary = "не удалось привязать аккаунт Steam через QR",
+                    Level = BusinessActivityLevel.Error,
+                }
+            );
 
             return SteamLoginStatusDto.Failed(ex.Message);
         }
@@ -332,6 +351,19 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
             _connectionState.ReportFailure(ex.Message);
             ResetCredentials();
 
+            _businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "steam-account",
+                    Action = "account-link-failed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "admin",
+                    SubjectType = "steam-account",
+                    Summary = "не удалось привязать аккаунт Steam по логину и паролю",
+                    Level = BusinessActivityLevel.Error,
+                }
+            );
+
             return SteamLoginStatusDto.Failed(ex.Message);
         }
         catch (OperationCanceledException)
@@ -365,6 +397,19 @@ public sealed class SteamLoginSession : ISteamLoginSession, IDisposable
         await _accounts.SaveAsync(account, cancellationToken);
 
         _logger.LogInformation("Вход в Steam выполнен, refresh token сохранён");
+
+        _businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-account",
+                Action = "account-linked",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "steam-account",
+                SubjectId = account.SteamId64,
+                Summary = "учётная запись Steam привязана",
+            }
+        );
 
         return SteamLoginStatusDto.Succeeded(account.SteamId64, account.AccountName);
     }

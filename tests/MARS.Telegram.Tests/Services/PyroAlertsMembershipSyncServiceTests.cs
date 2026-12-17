@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.MTProto.BotService;
@@ -23,6 +24,7 @@ public sealed class PyroAlertsMembershipSyncServiceTests : IDisposable
     private readonly ChatTestDbContextFactory _factory = new();
     private readonly Mock<ITelegramBotSession> _session = new();
     private readonly Mock<ITelegramBotConnection> _connection = new();
+    private readonly Mock<IBusinessActivityLogger> _activities = new();
 
     public PyroAlertsMembershipSyncServiceTests()
     {
@@ -76,6 +78,25 @@ public sealed class PyroAlertsMembershipSyncServiceTests : IDisposable
         Assert.False(leaver?.PyroAlertsChatMember);
         Assert.False(manual?.PyroAlertsChatMember);
         Assert.True(manual?.PyroAlertsAccess);
+
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "member-joined" && entry.ActorId == "1"
+                    )
+                ),
+            Times.Once
+        );
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "member-left" && entry.ActorId == "2"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>
@@ -88,7 +109,7 @@ public sealed class PyroAlertsMembershipSyncServiceTests : IDisposable
         var service = new PyroAlertsMembershipSyncService(
             _session.Object,
             Options.Create(new TelegramConfiguration()),
-            new PyroAlertsAccessService(_factory),
+            new PyroAlertsAccessService(_factory, _activities.Object),
             TimeProvider.System,
             NullLogger<PyroAlertsMembershipSyncService>.Instance
         );
@@ -103,7 +124,7 @@ public sealed class PyroAlertsMembershipSyncServiceTests : IDisposable
     public async Task StoredNameIsReturnedAndUnknownUserYieldsNull()
     {
         await SeedAsync(new TelegramUser { UserId = 5, Name = "зритель" });
-        var access = new PyroAlertsAccessService(_factory);
+        var access = new PyroAlertsAccessService(_factory, _activities.Object);
 
         Assert.Equal("зритель", await access.GetNameAsync(5, Token));
         Assert.Null(await access.GetNameAsync(5 + 1, Token));
@@ -119,7 +140,7 @@ public sealed class PyroAlertsMembershipSyncServiceTests : IDisposable
         new(
             _session.Object,
             Options.Create(new TelegramConfiguration { PyroAlertsChatId = ConfiguredChatId }),
-            new PyroAlertsAccessService(_factory),
+            new PyroAlertsAccessService(_factory, _activities.Object),
             TimeProvider.System,
             NullLogger<PyroAlertsMembershipSyncService>.Instance
         );

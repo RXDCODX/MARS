@@ -5,6 +5,7 @@ using MARS.Platform.Infrastructure.Http.MediaArtifact;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Contracts.Alerts;
 using MARS.Telegram.Api.Rest.Extensions;
 using MARS.Telegram.Application.Booru;
 using MARS.Telegram.Application.Configuration;
@@ -39,7 +40,11 @@ public class Program
         builder.AddMarsDefaults("MARS.Telegram", "ChatDb");
         builder.AddMarsGrpcHosting();
         builder.Services.AddMarsGrpcClient();
-        builder.AddMarsWolverine("MARS.Telegram", typeof(Program).Assembly);
+        builder.AddMarsWolverine(
+            "MARS.Telegram",
+            typeof(Program).Assembly,
+            typeof(RandomMemRequested).Assembly
+        );
 
         // Configuration
         builder.Services.Configure<TelegramConfiguration>(

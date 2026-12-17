@@ -1,5 +1,6 @@
 using MARS.MediaStorage.Domain.Entities;
 using MARS.Shared.Kernel.Concurrency;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -20,6 +21,7 @@ public sealed class YouTubeMediaCacheService(
     IYouTubeMediaCachePrefetcher prefetcher,
     IOptions<YouTubeCacheOptions> options,
     TimeProvider timeProvider,
+    IBusinessActivityLogger businessActivity,
     ILogger<YouTubeMediaCacheService> logger
 ) : IYouTubeMediaCache
 {
@@ -90,6 +92,27 @@ public sealed class YouTubeMediaCacheService(
         {
             prefetcher.Enqueue(
                 new YouTubeCachePrefetchRequest(entry.VideoId, entry.Url, wantAudio, needVideo)
+            );
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "youtube-cache",
+                    Action = "prefetch-requested",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.MediaStorage",
+                    Platform = "YouTube",
+                    SubjectType = "youtube-video",
+                    SubjectId = entry.VideoId,
+                    Summary = "запрошен прогрев YouTube-ролика в кэш",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["audio"] = wantAudio ? "true" : "false",
+                        ["video"] = needVideo ? "true" : "false",
+                        ["new"] = isNew ? "true" : "false",
+                    },
+                }
             );
         }
 

@@ -1,3 +1,5 @@
+using System.Globalization;
+using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +15,10 @@ namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 /// (<see cref="TelegramUser.PyroAlertsChatMember"/>). Выход из чата снимает
 /// только второе поле: ручную выдачу синхронизация не трогает.
 /// </remarks>
-public sealed class PyroAlertsAccessService(IDbContextFactory<ChatDbContext> dbContextFactory)
+public sealed class PyroAlertsAccessService(
+    IDbContextFactory<ChatDbContext> dbContextFactory,
+    IBusinessActivityLogger businessActivity
+)
 {
     public async Task<bool> HasDirectAccessAsync(
         long userId,
@@ -46,8 +51,9 @@ public sealed class PyroAlertsAccessService(IDbContextFactory<ChatDbContext> dbC
 
     /// <summary>
     /// Ставит или снимает членство в чате; имя обновляется, если оно известно.
+    /// Возвращает <c>true</c>, если членство действительно изменилось.
     /// </summary>
-    public async Task ApplyMembershipAsync(
+    public async Task<bool> ApplyMembershipAsync(
         long userId,
         string? name,
         bool isMember,
@@ -64,21 +70,26 @@ public sealed class PyroAlertsAccessService(IDbContextFactory<ChatDbContext> dbC
         {
             if (!isMember)
             {
-                return;
+                return false;
             }
 
-            db.TelegramUsers.Add(
-                new TelegramUser
-                {
-                    UserId = userId,
-                    Name = string.IsNullOrWhiteSpace(name) ? userId.ToString() : name,
-                    PyroAlertsChatMember = true,
-                }
-            );
-            await SaveIgnoringDuplicateAsync(db, cancellationToken);
-            return;
+            var created = new TelegramUser
+            {
+                UserId = userId,
+                Name = string.IsNullOrWhiteSpace(name) ? userId.ToString() : name,
+                PyroAlertsChatMember = true,
+            };
+            db.TelegramUsers.Add(created);
+            if (!await SaveIgnoringDuplicateAsync(db, cancellationToken))
+            {
+                return false;
+            }
+
+            LogMembershipChanged(created);
+            return true;
         }
 
+        var wasMember = user.PyroAlertsChatMember;
         if (!string.IsNullOrWhiteSpace(name))
         {
             user.Name = name;
@@ -86,7 +97,33 @@ public sealed class PyroAlertsAccessService(IDbContextFactory<ChatDbContext> dbC
 
         user.PyroAlertsChatMember = isMember;
         await db.SaveChangesAsync(cancellationToken);
+
+        if (wasMember != isMember)
+        {
+            LogMembershipChanged(user);
+            return true;
+        }
+
+        return false;
     }
+
+    private void LogMembershipChanged(TelegramUser user) =>
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "pyro-alerts",
+                Action = user.PyroAlertsChatMember ? "member-joined" : "member-left",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "user",
+                ActorId = user.UserId.ToString(CultureInfo.InvariantCulture),
+                ActorDisplayName = user.Name,
+                Platform = "telegram",
+                SubjectType = "pyro-alerts-chat",
+                Summary = user.PyroAlertsChatMember
+                    ? "Участник вошёл в донатный чат"
+                    : "Участник покинул донатный чат",
+            }
+        );
 
     /// <summary>Пользователи, которых база считает текущими членами чата.</summary>
     public async Task<IReadOnlyList<long>> GetChatMembersAsync(
@@ -101,7 +138,7 @@ public sealed class PyroAlertsAccessService(IDbContextFactory<ChatDbContext> dbC
             .ToListAsync(cancellationToken);
     }
 
-    private static async Task SaveIgnoringDuplicateAsync(
+    private static async Task<bool> SaveIgnoringDuplicateAsync(
         ChatDbContext db,
         CancellationToken cancellationToken
     )
@@ -109,12 +146,14 @@ public sealed class PyroAlertsAccessService(IDbContextFactory<ChatDbContext> dbC
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            return true;
         }
         catch (DbUpdateException)
         {
             // Два сообщения от нового участника пришли одновременно: строку уже
             // создал соседний обработчик. Для доступа это тот же результат.
             db.ChangeTracker.Clear();
+            return false;
         }
     }
 }

@@ -35,6 +35,13 @@ public sealed class SteamPresenceWorkerTests
             StringComparison.Ordinal
         );
         Assert.Equal(0, _session.LogOnCalls);
+        Assert.Contains(
+            _activity.Entries,
+            entry =>
+                entry.Category == "steam-account"
+                && entry.Action == "logon-failed"
+                && entry.Outcome == MARS.Shared.Kernel.Observability.BusinessActivityOutcome.Failed
+        );
     }
 
     [Fact]
@@ -46,6 +53,13 @@ public sealed class SteamPresenceWorkerTests
 
         Assert.False(started);
         Assert.Equal(0, _session.LogOnCalls);
+        Assert.Contains(
+            _activity.Entries,
+            entry =>
+                entry.Category == "steam-account"
+                && entry.Action == "logon-failed"
+                && entry.Outcome == MARS.Shared.Kernel.Observability.BusinessActivityOutcome.Failed
+        );
     }
 
     [Fact]

@@ -11,8 +11,8 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { KeyRound, LogOut, QrCode, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { KeyRound, LogOut, QrCode } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import type { SteamCredentialsRequest } from "@/shared/api/steam";
 import { messageOf } from "@/shared/types/OperationResult";
@@ -21,6 +21,9 @@ import { useToastModal } from "@/shared/utils/ToastModal";
 import styles from "../SteamPage.module.scss";
 import { useSteamStore } from "../store/useSteamStore";
 import { describeAccount, guardHint, parseGuardMessage } from "../steamUi";
+
+/** Как часто открытый QR-код сверяется со Steam, мс. */
+const QR_POLL_INTERVAL_MS = 3000;
 
 const formatWhen = (value: string | null): string => {
   if (!value) {
@@ -63,13 +66,64 @@ const SteamAccountCard: React.FC = () => {
 
   const [form] = Form.useForm<SteamCredentialsRequest>();
   const [isStartingQr, setIsStartingQr] = useState(false);
-  const [isPollingQr, setIsPollingQr] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
 
   const state = describeAccount(account);
   const guardRequirement = parseGuardMessage(loginStatus);
   const showLoginPanel = state.kind !== "connected";
+  const isQrTerminal =
+    qrStatus?.status === "succeeded" || qrStatus?.status === "failed";
+  const shouldPollQr =
+    showLoginPanel && Boolean(qrChallengeUrl) && !isQrTerminal;
+
+  useEffect(() => {
+    if (!shouldPollQr) {
+      return;
+    }
+
+    let isCancelled = false;
+    let isInFlight = false;
+    let timerId: ReturnType<typeof setInterval> | undefined;
+
+    const poll = async () => {
+      if (isInFlight || isCancelled) {
+        return;
+      }
+
+      isInFlight = true;
+      try {
+        const status = await pollQr();
+
+        if (!isCancelled && status.status === "succeeded") {
+          showToast({ success: true, message: "Steam-аккаунт подключён" });
+        }
+      } catch (error) {
+        if (!isCancelled) {
+          if (timerId !== undefined) {
+            clearInterval(timerId);
+          }
+          showToast({
+            success: false,
+            message: messageOf(error, "Не удалось проверить QR-код"),
+          });
+        }
+      } finally {
+        isInFlight = false;
+      }
+    };
+
+    // Первый опрос сразу показывает ожидание, дальше сверяемся со Steam по таймеру.
+    void poll();
+    timerId = setInterval(() => void poll(), QR_POLL_INTERVAL_MS);
+
+    return () => {
+      isCancelled = true;
+      if (timerId !== undefined) {
+        clearInterval(timerId);
+      }
+    };
+  }, [pollQr, shouldPollQr, showToast]);
 
   const handleStartQr = async () => {
     setIsStartingQr(true);
@@ -82,24 +136,6 @@ const SteamAccountCard: React.FC = () => {
       });
     } finally {
       setIsStartingQr(false);
-    }
-  };
-
-  const handlePollQr = async () => {
-    setIsPollingQr(true);
-    try {
-      const status = await pollQr();
-
-      if (status.status === "succeeded") {
-        showToast({ success: true, message: "Steam-аккаунт подключён" });
-      }
-    } catch (error) {
-      showToast({
-        success: false,
-        message: messageOf(error, "Не удалось проверить QR-код"),
-      });
-    } finally {
-      setIsPollingQr(false);
     }
   };
 
@@ -230,22 +266,10 @@ const SteamAccountCard: React.FC = () => {
                       </div>
                       <Typography.Paragraph className={styles.qrHint}>
                         Откройте Steam на телефоне, выберите «Вход по QR-коду» и
-                        наведите камеру. После подтверждения нажмите «Проверить
-                        вход».
+                        наведите камеру. После подтверждения вход выполнится
+                        автоматически.
                       </Typography.Paragraph>
                       <Space wrap>
-                        <Button
-                          type="primary"
-                          onClick={() => void handlePollQr()}
-                          loading={isPollingQr}
-                          icon={
-                            isPollingQr ? undefined : (
-                              <RefreshCw size={14} aria-hidden="true" />
-                            )
-                          }
-                        >
-                          Проверить вход
-                        </Button>
                         <Button
                           onClick={() => void handleStartQr()}
                           loading={isStartingQr}

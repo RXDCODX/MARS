@@ -2,6 +2,7 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using MARS.Platform.Infrastructure.RabbitMq;
+using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,6 +69,44 @@ public sealed class MarsMessagingInfrastructureTests
 
         Assert.Equal("mars.reward-redeemed", exchangeNameFor(typeof(RewardRedeemedEvent)));
         Assert.Equal("mars.chat-event-message", exchangeNameFor(typeof(ChatEventMessageEvent)));
+    }
+
+    [Fact]
+    public void AddMarsWolverineRegistersPublishRouteForRandomMemRequested()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration["RabbitMq:Host"] = "localhost";
+
+        builder.AddMarsWolverine(
+            "MARS.Probe",
+            typeof(MarsMessagingInfrastructureTests).Assembly,
+            typeof(RandomMemRequested).Assembly
+        );
+
+        using var app = builder.Build();
+        var options = app.Services.GetRequiredService<WolverineOptions>();
+        var endpoints = options.Transports.SelectMany(transport => transport.Endpoints());
+
+        Assert.Contains(
+            endpoints,
+            endpoint =>
+                endpoint.EndpointName == "mars.random-mem-requested"
+                && endpoint.Subscriptions.Any(subscription =>
+                    subscription.Matches(typeof(RandomMemRequested))
+                )
+        );
+    }
+
+    [Fact]
+    public void PublishingDiscoveryFindsContractsFromAlertsAssembly()
+    {
+        var contracts = WolverineMessagingExtensions.DiscoverMessageContracts(
+            typeof(RandomMemRequested).Assembly.GetTypes()
+        );
+
+        var contract = Assert.Single(contracts);
+        Assert.Equal(typeof(RandomMemRequested), contract.Type);
+        Assert.Equal("mars.random-mem-requested", contract.ExchangeName);
     }
 
     private static RabbitMqMessageRoutingConvention FindRabbitMqRoutingConvention(

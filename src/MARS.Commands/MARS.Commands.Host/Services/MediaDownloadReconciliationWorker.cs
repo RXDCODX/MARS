@@ -6,6 +6,7 @@ using MARS.Commands.Application.Services;
 using MARS.Commands.Domain.Entities;
 using MARS.Commands.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -18,6 +19,7 @@ public sealed class MediaDownloadReconciliationWorker(
     IServiceScopeFactory scopeFactory,
     IMarsGrpcClient grpcClient,
     MediaDownloadJobFinalizer finalizer,
+    IBusinessActivityLogger businessActivity,
     ILogger<MediaDownloadReconciliationWorker> logger
 ) : BackgroundService
 {
@@ -61,6 +63,25 @@ public sealed class MediaDownloadReconciliationWorker(
                         if (job.Status is 2 or 3 or 4)
                         {
                             await finalizer.FinalizeFromJobAsync(jobId, job, stoppingToken);
+                            businessActivity.Log(
+                                new BusinessActivity
+                                {
+                                    Category = "media-download",
+                                    Action = "job-reconciled",
+                                    Outcome = BusinessActivityOutcome.Succeeded,
+                                    ActorType = "system",
+                                    Platform = execution.Platform,
+                                    SubjectType = "media-download",
+                                    SubjectId = execution.JobId,
+                                    CorrelationId = execution.Id.ToString(),
+                                    Summary = "зависшая задача загрузки завершена при сверке",
+                                    Metadata = new Dictionary<string, string?>
+                                    {
+                                        ["reason"] = "stale-running",
+                                        ["status"] = job.Status.ToString(),
+                                    },
+                                }
+                            );
                         }
                     }
                     catch (Exception ex)

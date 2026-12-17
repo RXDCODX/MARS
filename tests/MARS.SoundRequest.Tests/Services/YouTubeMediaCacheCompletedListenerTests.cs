@@ -2,6 +2,7 @@ using MARS.Platform.Infrastructure.Events;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.SoundRequest;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
@@ -51,6 +52,7 @@ public class YouTubeMediaCacheCompletedListenerTests : IDisposable
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             Options.Create(new SoundRequestConfiguration()),
             Options.Create(new SpotifySoundRequestConfiguration()),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<MainPlayer>.Instance
         );
         _listener = new YouTubeMediaCacheCompletedListener(

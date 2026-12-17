@@ -4,6 +4,7 @@ using MARS.MediaStorage.Models;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Media;
 using MARS.Telegram.Application.Models;
@@ -37,7 +38,8 @@ public class TelegramRandomMemService(
     IOptions<TelegramConfiguration> config,
     IServiceScopeFactory scopeFactory,
     IMemoryMediaUploader uploader,
-    IHostApplicationLifetime lifetime
+    IHostApplicationLifetime lifetime,
+    IBusinessActivityLogger businessActivity
 ) : BackgroundService, IRandomMemService
 {
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
@@ -384,6 +386,23 @@ public class TelegramRandomMemService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "random-memes",
+                Action = enabled ? "feed-enabled" : "feed-disabled",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                ActorDisplayName = "MARS.Telegram",
+                Platform = "telegram",
+                SubjectType = "random-memes-feed",
+                Summary = enabled
+                    ? "лента случайных мемов включена"
+                    : "лента случайных мемов выключена",
+            }
+        );
+
         return IsEnabled;
     }
 

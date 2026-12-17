@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Shikimori.Application.Ports;
 using MARS.Shikimori.Domain.Entities;
 using MARS.Shikimori.Infrastructure.Data;
@@ -18,6 +19,7 @@ namespace MARS.Shikimori.Infrastructure.Persistence;
 /// </remarks>
 public class ShikimoriCatalog(
     IDbContextFactory<ShikimoriDbContext> dbContextFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<ShikimoriCatalog> logger
 ) : IShikimoriCatalog
 {
@@ -61,6 +63,19 @@ public class ShikimoriCatalog(
             await dbContext.SaveChangesAsync(cancellationToken);
 
             result = ToRef(stored);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "shikimori",
+                    Action = "character-saved",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Shikimori",
+                    SubjectType = "character",
+                    SubjectId = character.Id.ToString(),
+                    Summary = "сохранил персонажа Shikimori",
+                }
+            );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -74,6 +89,21 @@ public class ShikimoriCatalog(
                 ex,
                 "Не удалось сохранить персонажа {CharacterId} в базе",
                 character.Id
+            );
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "shikimori",
+                    Action = "character-saved",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Shikimori",
+                    SubjectType = "character",
+                    SubjectId = character.Id.ToString(),
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось сохранить персонажа Shikimori",
+                },
+                ex
             );
         }
 
@@ -108,6 +138,19 @@ public class ShikimoriCatalog(
             );
 
             await dbContext.SaveChangesAsync(cancellationToken);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "shikimori",
+                    Action = "title-picked",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Shikimori",
+                    SubjectType = kind,
+                    SubjectId = title.Id.ToString(),
+                    Summary = "записал выдачу произведения Shikimori",
+                }
+            );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -116,6 +159,21 @@ public class ShikimoriCatalog(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Не удалось записать выдачу {Kind} #{Id}", kind, title.Id);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "shikimori",
+                    Action = "title-picked",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Shikimori",
+                    SubjectType = kind,
+                    SubjectId = title.Id.ToString(),
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось записать выдачу произведения Shikimori",
+                },
+                ex
+            );
         }
     }
 

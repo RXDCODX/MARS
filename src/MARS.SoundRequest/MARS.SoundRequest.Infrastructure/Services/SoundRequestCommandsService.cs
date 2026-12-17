@@ -1,5 +1,6 @@
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
@@ -26,6 +27,7 @@ public class SoundRequestCommandsService(
     StateManager stateManager,
     SoundRequestNotifier notifier,
     IOptions<SoundRequestConfiguration> soundRequestOptions,
+    IBusinessActivityLogger businessActivity,
     ILogger<SoundRequestCommandsService> logger
 )
 {
@@ -200,6 +202,7 @@ public class SoundRequestCommandsService(
                 var waitTimeText = FormatWaitTime(waitTime);
 
                 result = $"Добавлено: {info.Title} [{durationText}]{waitTimeText}";
+                LogTrackQueued(queueItem, requestedByTwitchId);
             }
             else
             {
@@ -289,6 +292,7 @@ public class SoundRequestCommandsService(
                     : "??:??";
 
             result = $"Добавлено: {track.Title} [{durationText}]";
+            LogTrackQueued(queueItem, requestedByTwitchId);
         }
         else
         {
@@ -407,6 +411,23 @@ public class SoundRequestCommandsService(
             {
                 result += $" (ограничено до {maxTracksToAdd} треков)";
             }
+
+            if (addedTracks > 0)
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "sound-request",
+                        Action = "playlist-queued",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = requestedByTwitchId,
+                        Platform = "Twitch",
+                        SubjectType = "playlist",
+                        Summary = $"добавил плейлист в очередь: треков {addedTracks}",
+                    }
+                );
+            }
         }
         else
         {
@@ -508,6 +529,24 @@ public class SoundRequestCommandsService(
                     {
                         result = $"Отменён плейлист из {itemsToCancel.Count} треков";
                     }
+
+                    var isSingleTrack = itemsToCancel.Count == 1;
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "sound-request",
+                            Action = "track-cancelled",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "user",
+                            ActorId = twitchId,
+                            Platform = "Twitch",
+                            SubjectType = isSingleTrack ? "track" : "playlist",
+                            SubjectId = isSingleTrack ? itemsToCancel[0].TrackId.ToString() : null,
+                            Summary = isSingleTrack
+                                ? "отменил последний трек"
+                                : $"отменил последний плейлист из {itemsToCancel.Count} треков",
+                        }
+                    );
                 }
                 else
                 {
@@ -538,15 +577,43 @@ public class SoundRequestCommandsService(
                 var removedCount = await queue.ClearQueueAsync();
                 await NotifyQueueChangedAsync();
 
-                result =
-                    removedCount > 0
-                        ? $"Очередь очищена, удалено треков: {removedCount}"
-                        : "Очередь уже пуста";
+                if (removedCount > 0)
+                {
+                    result = $"Очередь очищена, удалено треков: {removedCount}";
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "sound-request",
+                            Action = "queue-cleared",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "system",
+                            SubjectType = "queue",
+                            Summary = $"очистил очередь: удалено треков {removedCount}",
+                        }
+                    );
+                }
+                else
+                {
+                    result = "Очередь уже пуста";
+                }
             }
         }
         catch (Exception ex)
         {
             result = $"❌ Исключение: {ex.Message}";
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "queue-cleared",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    SubjectType = "queue",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось очистить очередь",
+                },
+                ex
+            );
         }
 
         return result;
@@ -611,6 +678,18 @@ public class SoundRequestCommandsService(
                             await NotifyQueueChangedAsync();
 
                             result = $"▶️ Сейчас играет: {movedItem.Track!.Title}";
+                            businessActivity.Log(
+                                new BusinessActivity
+                                {
+                                    Category = "sound-request",
+                                    Action = "track-play-now",
+                                    Outcome = BusinessActivityOutcome.Succeeded,
+                                    ActorType = "system",
+                                    SubjectType = "track",
+                                    SubjectId = movedItem.TrackId.ToString(),
+                                    Summary = "запустил трек из очереди сейчас",
+                                }
+                            );
                         }
                         else
                         {
@@ -622,6 +701,20 @@ public class SoundRequestCommandsService(
             catch (Exception ex)
             {
                 result = $"❌ Исключение: {ex.Message}";
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "sound-request",
+                        Action = "track-play-now",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "system",
+                        SubjectType = "track",
+                        SubjectId = queueItemId.ToString(),
+                        Level = BusinessActivityLevel.Error,
+                        Summary = "не удалось запустить трек из очереди",
+                    },
+                    ex
+                );
             }
         }
 
@@ -671,10 +764,34 @@ public class SoundRequestCommandsService(
             await stateManager.StopPlaybackAsync(notify: true);
             await NotifyQueueChangedAsync();
             result = "⏹ Воспроизведение остановлено";
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "playback-stopped",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "system",
+                    SubjectType = "player",
+                    Summary = "остановил воспроизведение",
+                }
+            );
         }
         catch (Exception ex)
         {
             result = $"❌ Исключение: {ex.Message}";
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "playback-stopped",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    SubjectType = "player",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось остановить воспроизведение",
+                },
+                ex
+            );
         }
 
         return result;
@@ -692,6 +809,17 @@ public class SoundRequestCommandsService(
             {
                 await stateManager.SetPausedAsync(false, notify: true);
                 result = "▶️ Воспроизведение возобновлено";
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "sound-request",
+                        Action = "playback-resumed",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        SubjectType = "player",
+                        Summary = "возобновил воспроизведение",
+                    }
+                );
             }
             else if (currentState.State == PlaybackState.Stopped)
             {
@@ -705,6 +833,17 @@ public class SoundRequestCommandsService(
                         first.Track != null
                             ? $"▶️ Сейчас играет: {first.Track.Title}"
                             : "▶️ Воспроизведение запущено";
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "sound-request",
+                            Action = "playback-resumed",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "system",
+                            SubjectType = "player",
+                            Summary = "возобновил воспроизведение из очереди",
+                        }
+                    );
                 }
                 else
                 {
@@ -719,6 +858,19 @@ public class SoundRequestCommandsService(
         catch (Exception ex)
         {
             result = $"❌ Исключение: {ex.Message}";
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "playback-resumed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    SubjectType = "player",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось возобновить воспроизведение",
+                },
+                ex
+            );
         }
 
         return result;
@@ -734,8 +886,24 @@ public class SoundRequestCommandsService(
 
             if (currentState.State != PlaybackState.Stopped)
             {
+                var changed = currentState.State != PlaybackState.Paused;
                 await stateManager.SetPausedAsync(true, notify: true);
                 result = "⏸️ Воспроизведение остановлено";
+
+                if (changed)
+                {
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "sound-request",
+                            Action = "playback-paused",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "system",
+                            SubjectType = "player",
+                            Summary = "поставил воспроизведение на паузу",
+                        }
+                    );
+                }
             }
             else
             {
@@ -745,10 +913,39 @@ public class SoundRequestCommandsService(
         catch (Exception ex)
         {
             result = $"❌ Исключение: {ex.Message}";
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "playback-paused",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    SubjectType = "player",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось поставить воспроизведение на паузу",
+                },
+                ex
+            );
         }
 
         return result;
     }
+
+    private void LogTrackQueued(QueueItem queueItem, string requestedByTwitchId) =>
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "sound-request",
+                Action = "track-queued",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "user",
+                ActorId = requestedByTwitchId,
+                Platform = "Twitch",
+                SubjectType = "track",
+                SubjectId = queueItem.TrackId.ToString(),
+                Summary = "добавил трек в очередь",
+            }
+        );
 
     private async Task NotifyQueueChangedAsync()
     {
