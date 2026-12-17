@@ -25,37 +25,61 @@ public class DiscordLinkRuleBackfillTests
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 9, 30, 0, TimeSpan.Zero);
 
     [Fact]
-    public void CollectsOnlyEnabledDiscordWhitelistChannels()
+    public void CollectsChannelsAcrossEnabledDiscordRules()
     {
         var view = new LinkRulesView(
             true,
             [
-                Rule(chats: [Chat("10")]),
-                Rule(isEnabled: false, chats: [Chat("11")]),
-                Rule(platforms: LinkRulePlatform.Telegram, chats: [Chat("12")]),
-                Rule(chatScope: LinkRuleChatScope.All, chats: [Chat("13")]),
-                Rule(chatScope: LinkRuleChatScope.Blacklist, chats: [Chat("14")]),
                 Rule(
                     chats:
                     [
                         new LinkRuleChatRef(LinkRulePlatform.Telegram, "15", "telegram"),
                         Chat("10"),
                         Chat("16"),
+                        Chat("not-a-number"),
+                        Chat("0"),
+                    ]
+                ),
+                Rule(isEnabled: false, chats: [Chat("11")]),
+                Rule(platforms: LinkRulePlatform.Telegram, chats: [Chat("12")]),
+                Rule(chatScope: LinkRuleChatScope.All, chats: [Chat("13")]),
+                Rule(chatScope: LinkRuleChatScope.Blacklist, chats: [Chat("20")]),
+            ]
+        );
+
+        var channels = DiscordLinkRuleReplacer.CollectBackfillChannels(view, [20UL, 30UL, 40UL]);
+
+        Assert.Equal([10UL, 16UL, 20UL, 30UL, 40UL], channels);
+    }
+
+    [Fact]
+    public void BlacklistCollectsGuildChannelsExceptListedDiscordChats()
+    {
+        var view = new LinkRulesView(
+            true,
+            [
+                Rule(
+                    chatScope: LinkRuleChatScope.Blacklist,
+                    chats:
+                    [
+                        Chat("30"),
+                        new LinkRuleChatRef(LinkRulePlatform.Telegram, "20", "telegram"),
                     ]
                 ),
             ]
         );
 
-        var channels = DiscordLinkRuleReplacer.CollectBackfillChannels(view);
+        var channels = DiscordLinkRuleReplacer.CollectBackfillChannels(view, [20UL, 30UL, 40UL]);
 
-        Assert.Equal([10UL, 16UL], channels);
+        Assert.Equal([20UL, 40UL], channels);
     }
 
     [Fact]
     public void DisabledMasterCollectsNothing()
     {
         var channels = DiscordLinkRuleReplacer.CollectBackfillChannels(
-            new LinkRulesView(false, [Rule()])
+            new LinkRulesView(false, [Rule(chatScope: LinkRuleChatScope.All)]),
+            [20UL]
         );
 
         Assert.Empty(channels);
@@ -64,12 +88,18 @@ public class DiscordLinkRuleBackfillTests
     [Fact]
     public async Task MasterDisabledSkipsBackfill()
     {
-        var context = new Harness(new LinkRulesView(false, [Rule()]));
+        var context = new Harness(
+            new LinkRulesView(false, [Rule(chatScope: LinkRuleChatScope.All)])
+        );
 
         var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(new DiscordLinkRuleBackfillReport(0, 0, 0), report);
         context.VerifyNothing();
+        context.Gateway.Verify(
+            gateway => gateway.ListGuildTextChannelsAsync(It.IsAny<CancellationToken>()),
+            Times.Never
+        );
         context.Gateway.Verify(
             gateway =>
                 gateway.GetChannelMessagesAsync(
@@ -80,6 +110,129 @@ public class DiscordLinkRuleBackfillTests
                 ),
             Times.Never
         );
+    }
+
+    [Fact]
+    public async Task WhitelistOnlyDoesNotListGuildTextChannels()
+    {
+        var context = new Harness(View(Rule()));
+
+        await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        context.Gateway.Verify(
+            gateway => gateway.ListGuildTextChannelsAsync(It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task AllScopeBackfillsUnlistedGuildChannelWithRuleAction()
+    {
+        const ulong unlistedChannelId = 1524029812459573348;
+        const ulong messageId = 1582827450906316851;
+
+        var context = new Harness(
+            View(Rule(LinkRuleAction.DeleteAndPost, chatScope: LinkRuleChatScope.All))
+        );
+        context.GuildChannels =
+        [
+            new DiscordChannelOption("1524029812459573348", "guild / #general"),
+            new DiscordChannelOption("not-a-number", "guild / #broken"),
+            new DiscordChannelOption("0", "guild / #zero"),
+        ];
+        context.MessagesByChannel[unlistedChannelId] =
+        [
+            History(messageId, channelId: unlistedChannelId),
+        ];
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
+        context.Gateway.Verify(
+            gateway => gateway.ListGuildTextChannelsAsync(It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        context.Gateway.Verify(
+            gateway =>
+                gateway.DeleteMessageAsync(
+                    unlistedChannelId,
+                    messageId,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+        context.Gateway.Verify(
+            gateway =>
+                gateway.SendMessageAsync(
+                    unlistedChannelId,
+                    It.Is<string>(text => text.Contains(FixedLink, StringComparison.Ordinal)),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task BlacklistSkipsExcludedChannelAndBackfillsOtherGuildChannel()
+    {
+        const ulong excludedChannelId = 30;
+        const ulong includedChannelId = 40;
+
+        var context = new Harness(
+            View(Rule(chatScope: LinkRuleChatScope.Blacklist, chats: [Chat("30")]))
+        );
+        context.GuildChannels =
+        [
+            new DiscordChannelOption("30", "guild / #excluded"),
+            new DiscordChannelOption("40", "guild / #included"),
+        ];
+        context.MessagesByChannel[excludedChannelId] =
+        [
+            History(MessageId, channelId: excludedChannelId),
+        ];
+        context.MessagesByChannel[includedChannelId] =
+        [
+            History(MessageId + 1, channelId: includedChannelId),
+        ];
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
+        context.Gateway.Verify(
+            gateway =>
+                gateway.GetChannelMessagesAsync(
+                    excludedChannelId,
+                    It.IsAny<ulong>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+        context.Gateway.Verify(
+            gateway =>
+                gateway.SendReplyAsync(
+                    includedChannelId,
+                    It.Is<string>(text => text.Contains(FixedLink, StringComparison.Ordinal)),
+                    MessageId + 1,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task GuildChannelListFailureFallsBackToWhitelistChannels()
+    {
+        var context = new Harness(
+            View(Rule(chatScope: LinkRuleChatScope.All), Rule(chats: [Chat("10")]))
+        );
+        context.ListChannelsFailure = true;
+        context.MessagesByChannel[ChannelId] = [History(MessageId)];
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
+        context.VerifyReply();
     }
 
     [Fact]
@@ -292,6 +445,14 @@ public class DiscordLinkRuleBackfillTests
                     HasOwnReplyFailure ? throw new HttpRequestException("boom") : HasOwnReply
                 );
             Gateway
+                .Setup(gateway => gateway.ListGuildTextChannelsAsync(It.IsAny<CancellationToken>()))
+                .Returns(
+                    (CancellationToken _) =>
+                        ListChannelsFailure
+                            ? throw new HttpRequestException("boom")
+                            : Task.FromResult(GuildChannels)
+                );
+            Gateway
                 .Setup(gateway =>
                     gateway.SendReplyAsync(
                         It.IsAny<ulong>(),
@@ -336,6 +497,10 @@ public class DiscordLinkRuleBackfillTests
 
         public Dictionary<ulong, IReadOnlyList<DiscordHistoryMessage>> MessagesByChannel { get; } =
         [];
+
+        public IReadOnlyList<DiscordChannelOption> GuildChannels { get; set; } = [];
+
+        public bool ListChannelsFailure { get; set; }
 
         public bool HasOwnReply { get; set; }
 
