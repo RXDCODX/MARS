@@ -18,7 +18,7 @@ public class AdhdCommand(IMarsGrpcClient grpcClient) : BaseCommand
     public override bool IsAdminCommand => true;
 
     public override Platform[] AvailablePlatforms =>
-        [Platform.Api, Platform.Telegram, Platform.Twitch];
+        [Platform.Api, Platform.Telegram, Platform.Twitch, Platform.Discord];
 
     public override string[] Aliases => ["adhdactivate", "adhdstart"];
 

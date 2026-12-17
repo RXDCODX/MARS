@@ -219,8 +219,9 @@
 }
 
 .memeAudio {
-  width: 100%;
-  max-width: 400px;
+  /* Chromium схлопывает width: 100% в auto-width flex до меню overflow. */
+  width: 400px;
+  max-width: 100%;
 }
 
 .mediaIcon {
