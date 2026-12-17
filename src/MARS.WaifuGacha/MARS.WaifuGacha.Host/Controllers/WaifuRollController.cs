@@ -15,7 +15,7 @@ namespace MARS.WaifuGacha.Host.Controllers;
 public class WaifuRollController(
     IDbContextFactory<WaifuDbContext> dbFactory,
     IOptions<ShikimoriSiteOptions> shikimoriSiteOptions,
-    MergeWaifuService mergeWaifuService,
+    IMergeWaifuService mergeWaifuService,
     ILogger<WaifuRollController> logger
 ) : ControllerBase
 {
@@ -500,14 +500,14 @@ public class WaifuRollController(
         try
         {
             var result = await mergeWaifuService.UnmergeByTwitchIdAsync(twitchId);
-            var waifu = result.Result?.Waifu;
-            var host = result.Result?.Host;
-            if (!result.Success || waifu is null || host is null)
+            var waifu = result?.Result?.Waifu;
+            var host = result?.Result?.Host;
+            if (result is null || !result.Success || waifu is null || host is null)
             {
                 var message =
-                    result.ErrorMessage == "Вайфу не найдена или не в браке"
+                    result?.ErrorMessage == "Вайфу не найдена или не в браке"
                         ? $"Не удалось найти вайфу этого мужа ({twitchId})"
-                        : result.ErrorMessage ?? "Муж не найден или не в браке";
+                        : result?.ErrorMessage ?? "Муж не найден или не в браке";
                 return Ok(OperationResult<object?>.Fail(message));
             }
 

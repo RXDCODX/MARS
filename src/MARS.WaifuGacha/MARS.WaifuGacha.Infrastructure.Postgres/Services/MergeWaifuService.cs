@@ -13,7 +13,7 @@ public class MergeWaifuService(
     WaifuRollService waifuRollService,
     WaifuRollEnsurenceService waifuDbHelper,
     IBusinessActivityLogger businessActivity
-)
+) : IMergeWaifuService
 {
     private class SemaphoreWrapper
     {
