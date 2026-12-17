@@ -4,7 +4,10 @@ using Grpc.Core;
 using MARS.Alerts.Application.TwitchRewards;
 using MARS.Alerts.Application.TwitchRewards.Handlers;
 using MARS.Alerts.Models;
+using MARS.Alerts.Models.Overlay;
+using MARS.Alerts.Presentation.Overlay.Hubs;
 using MARS.Shared.Contracts.Alerts.Control;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using DomainAlerts = MARS.Shared.Contracts.Alerts;
 using ProtoAlerts = MARS.Shared.Contracts.Alerts.Control;
@@ -14,6 +17,7 @@ namespace MARS.Alerts.Api.Grpc;
 [ExcludeFromCodeCoverage]
 public sealed class AlertsControlGrpcService(
     IEnumerable<IRewardAlertHandler> handlers,
+    IHubContext<AlertsHub, IAlertsHub> hubContext,
     ILogger<AlertsControlGrpcService> logger
 ) : AlertsControlService.AlertsControlServiceBase
 {
@@ -64,6 +68,8 @@ public sealed class AlertsControlGrpcService(
                     request.MikuMonday.DisplayName,
                     request.MikuMonday.IsStreamer
                 ),
+            InvokeAlertCommandRequest.PayloadOneofCase.VipAlert =>
+                new DomainAlerts.VipAlertCommandPayload(request.VipAlert.DisplayName),
             _ => null,
         };
 
@@ -72,6 +78,25 @@ public sealed class AlertsControlGrpcService(
             throw new RpcException(
                 new Status(StatusCode.InvalidArgument, "Команда не поддерживается.")
             );
+        }
+
+        if (payload is DomainAlerts.VipAlertCommandPayload vipAlert)
+        {
+            var displayName = vipAlert.DisplayName.Trim();
+            if (displayName.Length == 0)
+            {
+                throw new RpcException(
+                    new Status(StatusCode.InvalidArgument, "Не указано имя зрителя.")
+                );
+            }
+
+            await hubContext.Clients.All.VipAlert(
+                new DomainAlerts.VipAlertEvent { DisplayName = displayName }
+            );
+            return new InvokeAlertCommandResponse
+            {
+                Result = $"VIP-алерт для {displayName} отправлен.",
+            };
         }
 
         var handler = handlers.FirstOrDefault(h => h.CommandPayloadType == payload.GetType());
