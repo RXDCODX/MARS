@@ -3,6 +3,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Shared.Contracts.SoundRequest;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
@@ -39,6 +40,7 @@ public class MainPlayerTests : IDisposable
     private readonly MainPlayer _player;
     private readonly Mock<IMediaStorageApi> _mediaStorage = new();
     private readonly Mock<IMarsGrpcClient> _grpcClient = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private bool _started;
 
     public MainPlayerTests()
@@ -93,6 +95,7 @@ public class MainPlayerTests : IDisposable
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             Options.Create(new SoundRequestConfiguration()),
             Options.Create(new SpotifySoundRequestConfiguration()),
+            _businessActivity.Object,
             NullLogger<MainPlayer>.Instance,
             _grpcClient.Object
         );
@@ -140,6 +143,16 @@ public class MainPlayerTests : IDisposable
         var state = _player.GetState();
         Assert.Equal(PlaybackState.Playing, state.State);
         Assert.Equal("трек-1", state.CurrentQueueItem!.Track!.TrackName);
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "track-played"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -185,6 +198,26 @@ public class MainPlayerTests : IDisposable
         var state = _player.GetState();
         Assert.False(state.IsMuted);
         Assert.Equal(40f, state.Volume);
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "player-muted"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "player-unmuted"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -356,6 +389,16 @@ public class MainPlayerTests : IDisposable
         await _player.SkipAsync(TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(await _player.GetHistoryAsync());
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "track-skipped"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -369,6 +412,16 @@ public class MainPlayerTests : IDisposable
         await _player.PlayPreviousFromHistoryAsync();
 
         Assert.Equal(PlaybackState.Playing, _player.GetState().State);
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "track-previous"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]

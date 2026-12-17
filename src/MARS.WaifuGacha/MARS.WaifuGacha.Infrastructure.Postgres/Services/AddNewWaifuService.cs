@@ -2,6 +2,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,8 @@ public class AddNewWaifuService(
     IMarsGrpcClient grpcClient,
     WaifuRollService waifuRollService,
     WaifuRollEnsurenceService waifuDbHelper,
-    WaifuRollGuaranteeService guaranteeService
+    WaifuRollGuaranteeService guaranteeService,
+    IBusinessActivityLogger businessActivity
 )
 {
     private readonly IMarsGrpcClient _grpcClient = grpcClient;
@@ -82,6 +84,26 @@ public class AddNewWaifuService(
                     GuaranteeRolls - (guaranteeInfo.Result?.RollCount ?? 0);
             }
         }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "waifu",
+                Action = "spouse-added",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "user",
+                ActorId = userId,
+                ActorDisplayName = displayName,
+                Platform = "Twitch",
+                SubjectType = "waifu",
+                SubjectId = waifu.ShikiId,
+                Summary = $"добавил супруга \"{waifu.Name}\"",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["vipDropped"] = result.VipDropped.ToString(),
+                },
+            }
+        );
 
         return OperationResult<AddNewWaifuResult>.Ok(result);
     }

@@ -5,5 +5,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../MARS.OBS.Application/MARS.OBS.Application.csproj" />
+    <ProjectReference Include="../../MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj" />
   </ItemGroup>
 </Project>

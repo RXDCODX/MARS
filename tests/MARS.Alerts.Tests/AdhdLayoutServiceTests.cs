@@ -2,8 +2,10 @@ using MARS.Modules.Alerts.Infrastructure.Postgres.Data;
 using MARS.Modules.Alerts.Infrastructure.Postgres.Entities;
 using MARS.Modules.Alerts.Infrastructure.Postgres.Services;
 using MARS.Shared.Contracts.Models;
+using MARS.Shared.Kernel.Observability;
 using MARS.TestKit.Postgres;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.Alerts.Tests;
 
@@ -14,6 +16,7 @@ namespace MARS.Alerts.Tests;
 public class AdhdLayoutServiceTests : IDisposable
 {
     private readonly AlertsTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _activity = new();
 
     public void Dispose()
     {
@@ -23,7 +26,7 @@ public class AdhdLayoutServiceTests : IDisposable
 
     private (AdhdLayoutService Service, IDbContextFactory<AlertsDbContext> Factory) Build()
     {
-        return (new AdhdLayoutService(_factory), _factory);
+        return (new AdhdLayoutService(_factory, _activity.Object), _factory);
     }
 
     private static async Task SeedAsync(
@@ -116,6 +119,15 @@ public class AdhdLayoutServiceTests : IDisposable
         Assert.Equal(1, stored.Id);
         Assert.Equal(7, stored.DvdLogosCount);
         Assert.NotNull(stored.UpdatedAt);
+        _activity.Verify(log =>
+            log.Log(
+                It.Is<BusinessActivity>(entry =>
+                    entry.Category == "adhd-layout"
+                    && entry.Action == "updated"
+                    && entry.Outcome == BusinessActivityOutcome.Succeeded
+                )
+            )
+        );
     }
 
     [Fact]

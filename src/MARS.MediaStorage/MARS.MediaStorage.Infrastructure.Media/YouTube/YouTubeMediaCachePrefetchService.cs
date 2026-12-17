@@ -4,6 +4,7 @@ using MARS.MediaStorage.Domain.Entities;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Concurrency;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -41,6 +42,7 @@ public sealed class YouTubeMediaCachePrefetchService
     private readonly IYouTubeMediaCacheRepository _repository;
     private readonly YouTubeMediaCacheStore _store;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IBusinessActivityLogger _businessActivity;
     private readonly ILogger<YouTubeMediaCachePrefetchService> _logger;
 
     public YouTubeMediaCachePrefetchService(
@@ -50,6 +52,7 @@ public sealed class YouTubeMediaCachePrefetchService
         IServiceScopeFactory scopeFactory,
         IOptions<YouTubeCacheOptions> options,
         TimeProvider timeProvider,
+        IBusinessActivityLogger businessActivity,
         ILogger<YouTubeMediaCachePrefetchService> logger
     )
     {
@@ -59,6 +62,7 @@ public sealed class YouTubeMediaCachePrefetchService
         _scopeFactory = scopeFactory;
         _options = options.Value;
         _timeProvider = timeProvider;
+        _businessActivity = businessActivity;
         _logger = logger;
     }
 
@@ -171,6 +175,7 @@ public sealed class YouTubeMediaCachePrefetchService
         }
 
         var failureReason = FallbackFailureReason;
+        Exception? lastException = null;
 
         for (var attempt = 0; attempt <= _options.RetryCount; attempt++)
         {
@@ -216,6 +221,29 @@ public sealed class YouTubeMediaCachePrefetchService
 
                 await PublishAsync(entry, kind, succeeded: true, failureReason: null);
 
+                _businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "youtube-cache",
+                        Action = "prefetched",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "service",
+                        ActorDisplayName = "MARS.MediaStorage",
+                        Platform = "YouTube",
+                        SubjectType = "youtube-video",
+                        SubjectId = entry.VideoId,
+                        Summary =
+                            $"медиа YouTube ({YouTubeCachePaths.KindName(kind)}) загружено в кэш",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["kind"] = YouTubeCachePaths.KindName(kind),
+                            ["bytes"] = downloaded.Buffer.Length.ToString(
+                                System.Globalization.CultureInfo.InvariantCulture
+                            ),
+                        },
+                    }
+                );
+
                 return;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -224,6 +252,7 @@ public sealed class YouTubeMediaCachePrefetchService
             }
             catch (Exception exception)
             {
+                lastException = exception;
                 failureReason = Sanitize(exception.Message);
                 _logger.LogWarning(
                     exception,
@@ -247,6 +276,37 @@ public sealed class YouTubeMediaCachePrefetchService
         await _repository.UpdateAsync(entry, cancellationToken);
 
         await PublishAsync(entry, kind, succeeded: false, failureReason);
+
+        var failedActivity = new BusinessActivity
+        {
+            Category = "youtube-cache",
+            Action = "prefetch-failed",
+            Outcome = BusinessActivityOutcome.Failed,
+            Level = BusinessActivityLevel.Error,
+            ActorType = "service",
+            ActorDisplayName = "MARS.MediaStorage",
+            Platform = "YouTube",
+            SubjectType = "youtube-video",
+            SubjectId = entry.VideoId,
+            Summary =
+                $"не удалось загрузить медиа YouTube ({YouTubeCachePaths.KindName(kind)}) в кэш",
+            Metadata = new Dictionary<string, string?>
+            {
+                ["kind"] = YouTubeCachePaths.KindName(kind),
+                ["attempts"] = entry.AttemptCount.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture
+                ),
+            },
+        };
+
+        if (lastException is null)
+        {
+            _businessActivity.Log(failedActivity);
+        }
+        else
+        {
+            _businessActivity.Log(failedActivity, lastException);
+        }
     }
 
     private async Task<DownloadedMedia> DownloadAsync(

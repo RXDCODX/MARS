@@ -27,19 +27,36 @@
 табло, административное действие. Обычные технические записи, health checks,
 heartbeat-ы и прогресс воспроизведения в этот журнал не пишутся.
 
-Текущее покрытие на момент PR #161:
+Текущее покрытие:
 
 | Сервис | Покрытые действия |
 |---|---|
-| `MARS.Twitch` | отправка сообщения в чат, отказ отправки пустого сообщения |
-| `MARS.Commands` | запрос команды, ошибка выполнения команды |
-| `MARS.WaifuGacha` | успешный и неуспешный ролл вайфу |
-| `MARS.Scoreboard` | обновление табло |
+| `MARS.Twitch` | сообщения в чат и авто-сообщения, редемпшены и возвраты наград, мини-игры, OAuth/обновление токена, синхронизация наград канала, PuntoSwitcher, пересылка Tekken-стримов, hello-video |
+| `MARS.Commands` | запрос/выполнение/отклонение/ошибка команды, durable outbox, пользовательский жизненный цикл скачивания медиа, Tekken frame data |
+| `MARS.WaifuGacha` | роллы вайфу/Miku/Fumo/Frog, брак и развод, добавление супруга и VIP-дроп, коллекции и гарантии, Miku Monday, авто-приветствие, годовщина свадьбы |
+| `MARS.Scoreboard` | обновление табло и смена видимости |
+| `MARS.Alerts` | подтверждение/сбой воспроизведения оверлея, окно массового возврата, возврат награды Miku Monday |
+| `MARS.SoundRequest` | очередь и отмена треков/плейлистов, управление воспроизведением, mute плеера |
+| `MARS.TTS` | озвучка сообщения, mute/громкость, фильтр и переназначение голоса |
+| `MARS.Discord` | TTS-релей, `/play`, голосовые каналы и gateway, правила замены ссылок, пересылка команд |
+| `MARS.Telegram` | метрики бота, PyroAlerts, членство в донатном чате, связки Telegram↔Discord, пауза приёма PyroAlerts, лента случайных мемов |
+| `MARS.MediaStorage` | файловые операции и корзина, замена файла, git-синхронизация, админка случайных мемов, прогрев YouTube-кэша |
+| `MARS.Admin` | изменение/удаление/перезагрузка переменных окружения (без значений), root state |
+| `MARS.Steam` | подключение/отключение аккаунта и ошибки входа, CRUD стримеров и целей |
+| `MARS.Tekken` | трекинг цели, бои/очки ранга/персонаж, ошибки и восстановление опроса, управление интервалом |
+| `MARS.Settings` | CRUD правил замены ссылок и общий выключатель |
+| `MARS.Shikimori` | выдача случайного тайтла и сохранение персонажа |
+| `MARS.YouTube` | скачивание медиа |
+| `MARS.Modules.Alerts` | сохранение ADHD-раскладки |
+| `MARS.OBS` | подключение, скриншот, заморозка и pause-сцена |
+| `MARS.AudioController` | mute/unmute аудио-сессий и громкость микрофона |
 
-С релизом релея TTS через Lavalink у `MARS.Discord` появилась категория
-`discord-tts-relay`: подключение к голосовому каналу и хабу TTS,
-включение/выключение релея, сбой воспроизведения фразы. Текст фразы и WAV в
-журнал не попадают — только действие, результат и причина отказа.
+Жизненный цикл задач скачивания медиа принадлежит `MARS.Commands`, а
+`MARS.MediaStorage` отвечает за файловые операции и исходы прогрева. Переходы
+брака/супругов/VIP логирует `MARS.WaifuGacha`, `MARS.Alerts` пишет только
+уникальные для него события возврата. Членство в донатном чате пишется в
+`PyroAlertsAccessService.ApplyMembershipAsync` один раз при фактическом
+изменении доступа.
 
 Остальные сервисы подключаются к этому API при изменении их кода. Новые
 бизнес-действия в затронутом сервисе должны сопровождаться записью через
@@ -80,7 +97,8 @@ businessActivity.Log(
 Стабильные поля:
 
 - `Category` — широкая предметная область: `chat`, `command`, `reward`, `waifu`,
-  `scoreboard`, `discord-tts-relay`.
+  `scoreboard`, `discord-tts-relay`, `sound-request`, `tts`, `media-storage`,
+  `twitch-reward`, `telegram-discord-bridge` и другие сервисные категории.
 - `Action` — стабильное действие в kebab-case: `message-sent`,
   `command-requested`, `waifu-rolled`.
 - `Outcome` — `Accepted`, `Succeeded`, `Rejected`, `Failed`, `Cancelled`.
@@ -97,6 +115,8 @@ businessActivity.Log(
 - В Loki labels попадают только низкокардинальные поля: `level`,
   `activity_action`, `activity_category`, `activity_platform`, `activity_outcome`,
   `container`, `service.name`.
+- В метки Prometheus-счётчика попадают только низкокардинальные поля:
+  `service`, `category`, `action`, `outcome`, `platform`.
 - `actor_id`, `actor_display_name`, `subject_id`, correlation ID и тексты не
   становятся labels.
 - Бизнес-активность записывается один раз в авторитетной точке перехода
@@ -116,6 +136,24 @@ Loki. После изменений конфигурации Alloy нужно п
 
 Также `LogLevelEnricher` добавляет `level` ко всем записям, поэтому технические
 логи можно фильтровать без разбора текста.
+
+### Prometheus-метрики
+
+`BusinessActivityLogger` рядом с записью в лог инкрементирует счётчик
+`mars_business_activities` (метр `MARS.BusinessActivity`), который через
+`OpenTelemetryPrometheusBridge` попадает в `/metrics` каждого сервиса.
+Метки счётчика: `service` (логическое имя сервиса, совпадает с `service.name`
+в логах), `category`, `action`, `outcome`, `platform`.
+
+Панели Grafana:
+
+- `mars-services` — секция «Бизнес-активности» с рейтом, отказами/ошибками,
+  разрезами по действиям и исходам, таблицей топа действий и Loki-лентой
+  последних активностей выбранного сервиса (`$instance`, `$activity_category`,
+  `$activity_action`, `$activity_outcome`);
+- `mars-overview` — сводные графики рейта бизнес-активностей и
+  отказов/ошибок в разрезе `service`;
+- `mars-logs` — журнал и логи для детального разбора.
 
 ## 6. Dashboard API
 
@@ -162,7 +200,11 @@ Loki хранит логи до 168 часов. Dashboard ограничивае
 - Вызвать бизнес-действие и увидеть его в мини-ленте главной и на `/activity`
   в формате `[MARS.Service][Actor] ...`.
 - Открыть `/grafana` без формы входа: анонимный Viewer видит дашборды
-  `mars-services` и `mars-logs`.
+  `mars-overview`, `mars-services` и `mars-logs`.
+- Проверить в `/metrics` сервиса счётчик `mars_business_activities` с метками
+  `service`, `category`, `action`, `outcome`, `platform` после вызова действия.
+- Открыть `mars-services` для сервиса и увидеть панели «Бизнес-активности» и
+  Loki-ленту последних активностей; на `mars-overview` — графики по сервисам.
 - Проверить, что в Loki появилась метка `activity_category` после рестарта Alloy.
 - При отключении Loki/Prometheus/Alertmanager соответствующие секции показывают
   «недоступно», остальные продолжают работать.

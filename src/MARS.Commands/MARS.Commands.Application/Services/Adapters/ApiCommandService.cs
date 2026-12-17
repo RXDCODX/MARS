@@ -6,13 +6,17 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Adapters;
 
 [ExcludeFromCodeCoverage]
-public class ApiCommandService(ICommandService commandService, ILogger<ApiCommandService> logger)
-    : PlatformCommandServiceBase<string>
+public class ApiCommandService(
+    ICommandService commandService,
+    IBusinessActivityLogger businessActivity,
+    ILogger<ApiCommandService> logger
+) : PlatformCommandServiceBase<string>
 {
     public override Entitys.Platform Platform => Entitys.Platform.Api;
 
@@ -50,6 +54,20 @@ public class ApiCommandService(ICommandService commandService, ILogger<ApiComman
         {
             try
             {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "command",
+                        Action = "command-requested",
+                        Outcome = BusinessActivityOutcome.Accepted,
+                        ActorType = "service",
+                        Platform = Entitys.Platform.Api.ToString(),
+                        SubjectType = "command",
+                        SubjectId = commandName,
+                        Summary = $"команда {commandName} запрошена через API",
+                    }
+                );
+
                 var execution = await commandService.ExecuteCommandAsync(
                     commandName,
                     input,
@@ -73,6 +91,19 @@ public class ApiCommandService(ICommandService commandService, ILogger<ApiComman
             catch (ArgumentException ex)
             {
                 logger.LogWarning(ex, "Ошибка параметров для команды '{CommandName}'", commandName);
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "command",
+                        Action = "command-failed",
+                        Outcome = BusinessActivityOutcome.Rejected,
+                        ActorType = "service",
+                        Platform = Entitys.Platform.Api.ToString(),
+                        SubjectType = "command",
+                        SubjectId = commandName,
+                        Summary = $"команда {commandName} отклонена: неверные параметры",
+                    }
+                );
                 result = CommandResult.Fail(
                     $"Ошибка параметров: {ex.Message}",
                     CommandErrorCode.BadArguments
@@ -84,6 +115,21 @@ public class ApiCommandService(ICommandService commandService, ILogger<ApiComman
                     ex,
                     "Ошибка при выполнении команды '{CommandName}' через API",
                     commandName
+                );
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "command",
+                        Action = "command-failed",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "service",
+                        Platform = Entitys.Platform.Api.ToString(),
+                        SubjectType = "command",
+                        SubjectId = commandName,
+                        Summary = $"команда {commandName} завершилась ошибкой через API",
+                        Level = BusinessActivityLevel.Error,
+                    },
+                    ex
                 );
                 result = CommandResult.Fail(
                     $"Ошибка при выполнении команды '{commandName}': {ex.Message}",

@@ -1,5 +1,7 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.TestKit.Postgres;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.MediaStorage.Tests;
 
@@ -37,6 +39,8 @@ public sealed class StorageTestContext : IDisposable
 
     public RecordingGitService Git { get; }
 
+    public Mock<IBusinessActivityLogger> Activity { get; } = new();
+
     public MediaStorageService CreateService() =>
         new(
             Factory,
@@ -45,6 +49,7 @@ public sealed class StorageTestContext : IDisposable
             Time,
             TimeSpan.FromDays(30),
             MaxUploadBytes,
+            Activity.Object,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaStorageService>.Instance
         );
 

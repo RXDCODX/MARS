@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
@@ -22,6 +23,7 @@ public class TokenService(
     IDbContextFactory<TwitchDbContext> factory,
     IConfiguration configuration,
     ITwitchAuthNotifier authNotifier,
+    IBusinessActivityLogger businessActivity,
     TimeProvider timeProvider
 ) : BackgroundService
 {
@@ -159,11 +161,40 @@ public class TokenService(
 
             await dbContext.SaveChangesAsync();
 
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-auth",
+                    Action = "token-refreshed",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "twitch-token",
+                    Summary = "обновил токен Twitch",
+                }
+            );
+
             return true;
         }
         catch (Exception e)
         {
             logger.LogException(e);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-auth",
+                    Action = "token-refresh-failed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "twitch-token",
+                    Summary = "не удалось обновить токен Twitch",
+                    Level = BusinessActivityLevel.Error,
+                },
+                e
+            );
             return false;
         }
     }
@@ -394,6 +425,26 @@ public class TokenService(
                 FailedAuthRequestRetryInterval
             );
         }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "twitch-auth",
+                Action = "authorization-requested",
+                Outcome = delivered
+                    ? BusinessActivityOutcome.Succeeded
+                    : BusinessActivityOutcome.Failed,
+                ActorType = "system",
+                ActorDisplayName = "MARS.Twitch",
+                Platform = "Twitch",
+                SubjectType = "twitch-auth",
+                Summary = delivered
+                    ? "запросил авторизацию Twitch в Telegram"
+                    : "не удалось доставить запрос авторизации Twitch",
+                Level = delivered ? BusinessActivityLevel.Information : BusinessActivityLevel.Error,
+                Metadata = new Dictionary<string, string?> { ["delivered"] = delivered.ToString() },
+            }
+        );
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services;
@@ -28,6 +29,7 @@ public class ChannelRewardsManagerTests
         _manager = new ChannelRewardsManager(
             CreateRewardsService(),
             _factory,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ChannelRewardsManager>.Instance,
             new ServiceCollection().BuildServiceProvider()
         );

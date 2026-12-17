@@ -57,7 +57,22 @@ public sealed class LinkRuleService(
             Chats = MapChats(input.Chats),
         };
 
-        return OperationResult<LinkRule>.Ok(await repository.CreateAsync(rule, cancellationToken));
+        var created = await repository.CreateAsync(rule, cancellationToken);
+
+        activityLogger.Log(
+            new BusinessActivity
+            {
+                Category = "link-rules",
+                Action = "rule-created",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "link-rule",
+                SubjectId = created.Id.ToString(),
+                Summary = "Правило замены ссылок создано.",
+            }
+        );
+
+        return OperationResult<LinkRule>.Ok(created);
     }
 
     public async Task<OperationResult<LinkRule>> UpdateAsync(
@@ -91,16 +106,50 @@ public sealed class LinkRuleService(
 
         var saved = await repository.UpdateAsync(id, changes, cancellationToken);
 
-        return saved is null
-            ? OperationResult<LinkRule>.Fail("Правило не найдено.")
-            : OperationResult<LinkRule>.Ok(saved);
+        if (saved is null)
+        {
+            return OperationResult<LinkRule>.Fail("Правило не найдено.");
+        }
+
+        activityLogger.Log(
+            new BusinessActivity
+            {
+                Category = "link-rules",
+                Action = "rule-updated",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "link-rule",
+                SubjectId = saved.Id.ToString(),
+                Summary = "Правило замены ссылок обновлено.",
+            }
+        );
+
+        return OperationResult<LinkRule>.Ok(saved);
     }
 
     public async Task<OperationResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         var deleted = await repository.DeleteAsync(id, cancellationToken);
 
-        return deleted ? OperationResult.Ok() : OperationResult.Fail("Правило не найдено.");
+        if (!deleted)
+        {
+            return OperationResult.Fail("Правило не найдено.");
+        }
+
+        activityLogger.Log(
+            new BusinessActivity
+            {
+                Category = "link-rules",
+                Action = "rule-deleted",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "link-rule",
+                SubjectId = id.ToString(),
+                Summary = "Правило замены ссылок удалено.",
+            }
+        );
+
+        return OperationResult.Ok();
     }
 
     public async Task<OperationResult> SetMasterEnabledAsync(

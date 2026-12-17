@@ -1,12 +1,16 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
-public class FrogRollService(IDbContextFactory<WaifuDbContext> factory)
+public class FrogRollService(
+    IDbContextFactory<WaifuDbContext> factory,
+    IBusinessActivityLogger businessActivity
+)
 {
     public async Task<Frog?> RollTheFrog()
     {
@@ -27,11 +31,45 @@ public class FrogRollService(IDbContextFactory<WaifuDbContext> factory)
                 await dbContext.SaveChangesAsync();
 
                 result = frog;
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "frog-rolled",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        ActorDisplayName = "MARS.WaifuGacha",
+                        Platform = "Twitch",
+                        SubjectType = "frog",
+                        SubjectId = frog.Pid.ToString(),
+                        Summary = $"выпала лягушка \"{frog.CommonName}\"",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["orderCount"] = frog.OrderCount.ToString(),
+                        },
+                    }
+                );
             }
         }
-        catch
+        catch (Exception ex)
         {
             // Ошибка при ролле - возвращаем null
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "waifu",
+                    Action = "frog-rolled",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.WaifuGacha",
+                    Platform = "Twitch",
+                    SubjectType = "frog",
+                    Summary = "не удалось выполнить ролл лягушки",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
         }
 
         return result;

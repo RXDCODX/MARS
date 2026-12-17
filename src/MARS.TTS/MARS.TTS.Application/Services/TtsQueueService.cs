@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Models;
@@ -16,9 +17,10 @@ public sealed class TtsQueueService(
     ITtsBroadcaster broadcaster,
     ITtsHubPresence hubPresence,
     IOptions<TtsAssetsOptions> assetsOptions,
-    ILogger<TtsQueueService> logger,
     ISevenTvEmoteService sevenTvEmoteService,
-    IConfiguration configuration
+    IConfiguration configuration,
+    IBusinessActivityLogger businessActivity,
+    ILogger<TtsQueueService> logger
 ) : BackgroundService, ITtsQueue
 {
     private readonly string _onnxDirectory = assetsOptions.Value.OnnxDirectory;
@@ -137,8 +139,10 @@ public sealed class TtsQueueService(
 
     public Task SetMutedAsync(bool isMuted, double volume, CancellationToken ct = default)
     {
+        var wasStopped = false;
         lock (_stateLock)
         {
+            wasStopped = _isStopped;
             _isStopped = isMuted;
             _volume = Math.Clamp(volume, 0.0, 2.0);
         }
@@ -150,17 +154,52 @@ public sealed class TtsQueueService(
         _ = broadcaster.BroadcastStateChangedAsync(isMuted, _volume, ct);
         if (isMuted)
             _ = broadcaster.BroadcastStoppedAsync(ct);
+        if (wasStopped != isMuted)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "tts",
+                    Action = isMuted ? "muted" : "unmuted",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.TTS",
+                    SubjectType = "tts-queue",
+                    Summary = isMuted ? "заглушил TTS" : "снял глушение TTS",
+                }
+            );
+        }
         return Task.CompletedTask;
     }
 
     public Task SetVolumeAsync(double volume, CancellationToken ct = default)
     {
+        var normalizedVolume = Math.Clamp(volume, 0.0, 2.0);
+        var previousVolume = 0.0;
+        var wasStopped = false;
         lock (_stateLock)
         {
-            _volume = Math.Clamp(volume, 0.0, 2.0);
+            previousVolume = _volume;
+            wasStopped = _isStopped;
+            _volume = normalizedVolume;
             _isStopped = false;
         }
         _ = broadcaster.BroadcastStateChangedAsync(false, _volume, ct);
+        if (wasStopped || Math.Abs(previousVolume - normalizedVolume) > 0.0001)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "tts",
+                    Action = "volume-changed",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.TTS",
+                    SubjectType = "tts-queue",
+                    Summary = "изменил громкость TTS",
+                }
+            );
+        }
         return Task.CompletedTask;
     }
 
@@ -221,7 +260,7 @@ public sealed class TtsQueueService(
         if (isNew)
         {
             var greeting = $"Привет, {msg.DisplayName}! Для тебя был выбран голос {voiceName}";
-            await RenderAndPushAsync(msg, greeting, stylePath, ct);
+            await RenderAndPushAsync(msg, greeting, stylePath, ct, isGreeting: true);
         }
         var isConsecutive = userId == _lastSpeakerId;
         _lastSpeakerId = userId;
@@ -267,7 +306,8 @@ public sealed class TtsQueueService(
         ChatEventMessageEvent msg,
         string text,
         string stylePath,
-        CancellationToken ct
+        CancellationToken ct,
+        bool isGreeting = false
     )
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -308,6 +348,24 @@ public sealed class TtsQueueService(
             text,
             ct
         );
+        if (!isGreeting)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "tts",
+                    Action = "message-spoken",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "user",
+                    ActorId = msg.UserId,
+                    ActorDisplayName = displayName,
+                    Platform = "Twitch",
+                    SubjectType = "chat-message",
+                    SubjectId = msg.Id,
+                    Summary = "озвучил сообщение чата",
+                }
+            );
+        }
     }
 
     /// <summary>

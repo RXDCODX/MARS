@@ -2,6 +2,7 @@ using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.LinkRules;
+using MARS.Shared.Kernel.Observability;
 using MARS.Shared.Kernel.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -245,6 +246,16 @@ public class DiscordLinkRuleBackfillTests
 
         Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
         context.VerifyReply();
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "link-rules"
+                        && entry.Action == "discord-backfill-completed"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -485,11 +496,14 @@ public class DiscordLinkRuleBackfillTests
                 Gateway.Object,
                 new StubLinkRuleProvider(view),
                 Clock,
+                Activity.Object,
                 NullLogger<DiscordLinkRuleReplacer>.Instance
             );
         }
 
         public Mock<IDiscordGatewayService> Gateway { get; } = new();
+
+        public Mock<IBusinessActivityLogger> Activity { get; } = new();
 
         public DiscordLinkRuleReplacer Replacer { get; }
 

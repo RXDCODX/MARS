@@ -30,7 +30,12 @@ public class MediaStorageUploadTests
     public async Task UploadWithoutFilesIsRejected()
     {
         using var ctx = new StorageTestContext();
-        var controller = new MediaStorageController(ctx.CreateService(), Environment(ctx), ctx.Git);
+        var controller = new MediaStorageController(
+            ctx.CreateService(),
+            Environment(ctx),
+            ctx.Git,
+            ctx.Activity.Object
+        );
 
         var result = await controller.Upload(null, "Alerts", TestContext.Current.CancellationToken);
 
@@ -48,7 +53,12 @@ public class MediaStorageUploadTests
     public async Task EmptyFileIsReportedAsSkipped()
     {
         using var ctx = new StorageTestContext();
-        var controller = new MediaStorageController(ctx.CreateService(), Environment(ctx), ctx.Git);
+        var controller = new MediaStorageController(
+            ctx.CreateService(),
+            Environment(ctx),
+            ctx.Git,
+            ctx.Activity.Object
+        );
         var files = new FormFileCollection
         {
             new FormFile(new MemoryStream(), 0, 0, "files", "пустой.mp4"),
@@ -99,7 +109,12 @@ public class MediaStorageUploadTests
     public async Task GitStatusReturnsRepositoryState()
     {
         using var ctx = new StorageTestContext();
-        var controller = new MediaStorageController(ctx.CreateService(), Environment(ctx), ctx.Git);
+        var controller = new MediaStorageController(
+            ctx.CreateService(),
+            Environment(ctx),
+            ctx.Git,
+            ctx.Activity.Object
+        );
 
         var action = await controller.GitStatus(TestContext.Current.CancellationToken);
 
@@ -126,7 +141,12 @@ public class MediaStorageUploadTests
         );
         var selected = Assert.Single(entries, entry => entry.Path == "Alerts/selected.mp4");
 
-        var controller = new MediaStorageController(service, Environment(ctx), ctx.Git);
+        var controller = new MediaStorageController(
+            service,
+            Environment(ctx),
+            ctx.Git,
+            ctx.Activity.Object
+        );
         var action = await controller.SyncToGit(
             new MediaGitSyncRequest { Ids = [selected.Id] },
             TestContext.Current.CancellationToken
@@ -140,6 +160,15 @@ public class MediaStorageUploadTests
         Assert.Equal(1, payload.Result!.FilesSelected);
         Assert.Single(ctx.Git.PathSets[^1]);
         Assert.Equal("Alerts/selected.mp4", ctx.Git.PathSets[^1][0]);
+        ctx.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<MARS.Shared.Kernel.Observability.BusinessActivity>(entry =>
+                        entry.Action == "git-synced"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>

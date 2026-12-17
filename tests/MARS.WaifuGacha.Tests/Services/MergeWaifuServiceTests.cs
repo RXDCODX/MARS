@@ -24,6 +24,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class MergeWaifuServiceTests : IDisposable
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly MergeWaifuService _service;
 
     public MergeWaifuServiceTests()
@@ -49,7 +50,7 @@ public class MergeWaifuServiceTests : IDisposable
             )
         );
 
-        _service = new MergeWaifuService(_factory, roll, helper);
+        _service = new MergeWaifuService(_factory, roll, helper, _businessActivity.Object);
     }
 
     public void Dispose()
@@ -95,6 +96,17 @@ public class MergeWaifuServiceTests : IDisposable
         var result = await _service.MergeWaifuAsync("123456789");
 
         Assert.False(result.Success);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "waifu-married"
+                        && entry.Outcome == BusinessActivityOutcome.Rejected
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -135,6 +147,17 @@ public class MergeWaifuServiceTests : IDisposable
         Assert.True(result.Success);
         Assert.False(result.Result!.Waifu!.IsPrivated);
         Assert.False(result.Result.Host!.IsPrivated);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "waifu-divorced"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>

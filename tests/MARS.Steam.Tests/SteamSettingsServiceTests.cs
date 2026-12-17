@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
@@ -15,6 +16,7 @@ public sealed class SteamSettingsServiceTests
     private readonly InMemoryStreamerRepository _streamers = new();
     private readonly InMemoryTargetRepository _targets = new();
     private readonly StubProfileResolver _profiles = new();
+    private readonly RecordingActivityLogger _activity = new();
 
     [Fact]
     public async Task AccountIsReturnedOrNull()
@@ -45,6 +47,13 @@ public sealed class SteamSettingsServiceTests
 
         Assert.True(result.Success);
         Assert.Equal(1, _accounts.DeleteCalls);
+        Assert.Single(
+            _activity.Entries,
+            entry =>
+                entry.Category == "steam-account"
+                && entry.Action == "account-unlinked"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded
+        );
     }
 
     [Fact]
@@ -117,6 +126,10 @@ public sealed class SteamSettingsServiceTests
         Assert.Single(list);
         Assert.Equal("streamer", list[0].TwitchLogin);
         Assert.Equal("channel", list[0].DiscordChannelId);
+        Assert.Contains(
+            _activity.Entries,
+            entry => entry.Category == "steam-settings" && entry.Action == "streamer-created"
+        );
     }
 
     [Fact]
@@ -156,6 +169,10 @@ public sealed class SteamSettingsServiceTests
         );
 
         Assert.False(lost.Success);
+        Assert.Single(
+            _activity.Entries,
+            entry => entry.Category == "steam-settings" && entry.Action == "streamer-updated"
+        );
     }
 
     [Fact]
@@ -179,6 +196,10 @@ public sealed class SteamSettingsServiceTests
                     TestContext.Current.CancellationToken
                 )
             ).Success
+        );
+        Assert.Single(
+            _activity.Entries,
+            entry => entry.Category == "steam-settings" && entry.Action == "streamer-deleted"
         );
     }
 
@@ -224,6 +245,10 @@ public sealed class SteamSettingsServiceTests
         Assert.True(created.Success);
         Assert.Equal([730], created.Result?.AppIds);
         Assert.False(created.Result?.SendNonJoinableLobbies);
+        Assert.Single(
+            _activity.Entries,
+            entry => entry.Category == "steam-settings" && entry.Action == "target-created"
+        );
     }
 
     [Fact]
@@ -276,6 +301,10 @@ public sealed class SteamSettingsServiceTests
         Assert.True(updated.Success);
         Assert.Equal("76561197960287931", updated.Result?.SteamId64);
         Assert.Equal([570], updated.Result?.AppIds);
+        Assert.Single(
+            _activity.Entries,
+            entry => entry.Category == "steam-settings" && entry.Action == "target-updated"
+        );
     }
 
     [Fact]
@@ -323,6 +352,10 @@ public sealed class SteamSettingsServiceTests
         Assert.True(
             (await service.DeleteTargetAsync(7, TestContext.Current.CancellationToken)).Success
         );
+        Assert.Single(
+            _activity.Entries,
+            entry => entry.Category == "steam-settings" && entry.Action == "target-deleted"
+        );
     }
 
     private SteamSettingsService Service(
@@ -335,6 +368,7 @@ public sealed class SteamSettingsServiceTests
             targets ?? _targets,
             _profiles,
             new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)),
+            _activity,
             NullLogger<SteamSettingsService>.Instance
         );
 

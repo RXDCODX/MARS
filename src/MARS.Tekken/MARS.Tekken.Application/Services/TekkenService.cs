@@ -1,3 +1,4 @@
+using System.Globalization;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
 using MARS.Tekken.Application.Models;
@@ -217,9 +218,32 @@ public sealed class TekkenService(
         }
 
         var settings = await repository.GetSettingsAsync(cancellationToken);
+        var previousInterval = settings.PollIntervalSeconds;
         settings.PollIntervalSeconds = pollIntervalSeconds;
         await repository.SaveSettingsAsync(settings, cancellationToken);
         signal.Notify();
+
+        if (previousInterval != pollIntervalSeconds)
+        {
+            activity.Log(
+                new BusinessActivity
+                {
+                    Category = "tekken-tracking",
+                    Action = "poll-interval-changed",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "admin",
+                    SubjectType = "settings",
+                    SubjectId = "tekken",
+                    Summary =
+                        $"интервал опроса Tekken изменён с {previousInterval} на {pollIntervalSeconds} секунд",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["old"] = previousInterval.ToString(CultureInfo.InvariantCulture),
+                        ["new"] = pollIntervalSeconds.ToString(CultureInfo.InvariantCulture),
+                    },
+                }
+            );
+        }
 
         return OperationResult<TekkenStatusDto>.Ok(await GetStatusAsync(cancellationToken));
     }
@@ -237,6 +261,19 @@ public sealed class TekkenService(
             {
                 return OperationResult<TekkenStatusDto>.Fail("Цель слежки ещё не выбрана.");
             }
+
+            activity.Log(
+                new BusinessActivity
+                {
+                    Category = "tekken-tracking",
+                    Action = "refresh-requested",
+                    Outcome = BusinessActivityOutcome.Accepted,
+                    ActorType = "admin",
+                    SubjectType = "target",
+                    SubjectId = target.PolarisId,
+                    Summary = "запрошено обновление статистики Tekken",
+                }
+            );
 
             await PollCoreAsync(recordPoints: true, cancellationToken);
 
@@ -318,6 +355,7 @@ public sealed class TekkenService(
         }
 
         var now = timeProvider.GetUtcNow();
+        var hadError = !string.IsNullOrWhiteSpace(target.LastError);
         target.LastPolledAtUtc = now;
 
         try
@@ -348,6 +386,8 @@ public sealed class TekkenService(
                 .ToList();
 
             RankPointChange? pointChange = null;
+            var previousCharacterId = target.BaselineCharaId;
+            var characterChanged = false;
 
             if (recordPoints)
             {
@@ -360,6 +400,7 @@ public sealed class TekkenService(
                 )
                 {
                     // Персонаж сменился: разница между персонажами — не очки ранга.
+                    characterChanged = true;
                     target.BaselineCharaId = profile.MainCharaId;
                     target.BaselineRankPoint = profile.MainCharaRankPoint;
                 }
@@ -405,6 +446,81 @@ public sealed class TekkenService(
                 pointChange,
                 cancellationToken
             );
+
+            if (newBattles.Count > 0)
+            {
+                activity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "tekken-tracking",
+                        Action = "battles-recorded",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        SubjectType = "target",
+                        SubjectId = target.PolarisId,
+                        Summary = $"записано новых боёв: {newBattles.Count}",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["count"] = newBattles.Count.ToString(CultureInfo.InvariantCulture),
+                        },
+                    }
+                );
+            }
+
+            if (pointChange is not null)
+            {
+                activity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "tekken-tracking",
+                        Action = "rank-points-changed",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        SubjectType = "target",
+                        SubjectId = target.PolarisId,
+                        Summary =
+                            $"очки ранга изменились на {pointChange.Delta.ToString("+0;-0;0", CultureInfo.InvariantCulture)}",
+                        Metadata = new Dictionary<string, string?> { ["kind"] = pointChange.Kind },
+                    }
+                );
+            }
+
+            if (characterChanged)
+            {
+                activity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "tekken-tracking",
+                        Action = "character-changed",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        SubjectType = "target",
+                        SubjectId = target.PolarisId,
+                        Summary = "основной персонаж Tekken изменён",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["previous"] = previousCharacterId,
+                            ["current"] = profile.MainCharaId,
+                        },
+                    }
+                );
+            }
+
+            if (hadError)
+            {
+                activity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "tekken-tracking",
+                        Action = "poll-recovered",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        SubjectType = "target",
+                        SubjectId = target.PolarisId,
+                        Summary = "опрос Tekken ID восстановлен после ошибки",
+                    }
+                );
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -415,13 +531,42 @@ public sealed class TekkenService(
             target.LastError = ex.Message;
             await repository.SaveTargetAsync(target, CancellationToken.None);
             logger.LogWarning(ex, "Опрос Tekken ID {PolarisId} не выполнен", target.PolarisId);
+
+            if (!hadError)
+            {
+                LogPollFailed(target, ex, "api");
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             target.LastError = "Не удалось получить данные из Tekken API. Попробуйте позже.";
             await repository.SaveTargetAsync(target, CancellationToken.None);
             logger.LogError(ex, "Ошибка опроса Tekken ID {PolarisId}", target.PolarisId);
+
+            if (!hadError)
+            {
+                LogPollFailed(target, ex, "system");
+            }
         }
+    }
+
+    private void LogPollFailed(TrackedTarget target, Exception exception, string reason)
+    {
+        activity.Log(
+            new BusinessActivity
+            {
+                Category = "tekken-tracking",
+                Action = "poll-failed",
+                Outcome = BusinessActivityOutcome.Failed,
+                ActorType = "system",
+                SubjectType = "target",
+                SubjectId = target.PolarisId,
+                Summary = "опрос Tekken ID завершился ошибкой",
+                Level = BusinessActivityLevel.Error,
+                Metadata = new Dictionary<string, string?> { ["reason"] = reason },
+            },
+            exception
+        );
     }
 
     private static void ApplyProfile(TrackedTarget target, TekkenProfile profile)

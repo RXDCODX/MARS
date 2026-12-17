@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.Shared.Contracts.Tts.Control;
+using MARS.Shared.Kernel.Observability;
 using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
@@ -15,6 +16,7 @@ public sealed class TtsControlGrpcService(
     ITtsMessageFilterService filterService,
     ITtsQueue queue,
     ITtsHubPresence presence,
+    IBusinessActivityLogger businessActivity,
     ILogger<TtsControlGrpcService> logger
 ) : TtsControlService.TtsControlServiceBase
 {
@@ -50,6 +52,20 @@ public sealed class TtsControlGrpcService(
     {
         filterService.IsFilterEnabled = request?.Enabled ?? false;
         logger.LogInformation("TTS filter enabled: {Enabled}", filterService.IsFilterEnabled);
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "tts-filter",
+                Action = "filter-changed",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.TTS",
+                SubjectType = "tts-filter",
+                Summary = filterService.IsFilterEnabled
+                    ? "включил фильтр TTS"
+                    : "выключил фильтр TTS",
+            }
+        );
         return Task.FromResult(new Empty());
     }
 
@@ -57,6 +73,20 @@ public sealed class TtsControlGrpcService(
     {
         filterService.IsFilterEnabled = !filterService.IsFilterEnabled;
         logger.LogInformation("TTS filter toggled: {Enabled}", filterService.IsFilterEnabled);
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "tts-filter",
+                Action = "filter-changed",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.TTS",
+                SubjectType = "tts-filter",
+                Summary = filterService.IsFilterEnabled
+                    ? "включил фильтр TTS"
+                    : "выключил фильтр TTS",
+            }
+        );
         return Task.FromResult(new BoolResult { Success = filterService.IsFilterEnabled });
     }
 
@@ -68,6 +98,34 @@ public sealed class TtsControlGrpcService(
         if (!string.IsNullOrWhiteSpace(request?.UserId))
         {
             await notifier.BroadcastReassignVoiceAsync(request.UserId, context.CancellationToken);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "tts-voice",
+                    Action = "voice-reassigned",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.TTS",
+                    SubjectType = "user",
+                    SubjectId = request.UserId,
+                    Summary = "переназначил голос пользователю",
+                }
+            );
+        }
+        else
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "tts-voice",
+                    Action = "voice-reassigned",
+                    Outcome = BusinessActivityOutcome.Rejected,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.TTS",
+                    SubjectType = "user",
+                    Summary = "отклонил переназначение голоса: не указан пользователь",
+                }
+            );
         }
 
         return new Empty();

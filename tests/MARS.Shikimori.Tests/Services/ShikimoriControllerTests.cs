@@ -1,5 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Shikimori.Application.Configuration;
 using MARS.Shikimori.Application.Models;
 using MARS.Shikimori.Application.Ports;
@@ -15,6 +16,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 
 namespace MARS.Shikimori.Tests.Services;
 
@@ -42,7 +44,11 @@ public class ShikimoriControllerTests
 
         _controller = new ShikimoriController(
             service,
-            new ShikimoriCatalog(_factory, NullLogger<ShikimoriCatalog>.Instance),
+            new ShikimoriCatalog(
+                _factory,
+                Mock.Of<IBusinessActivityLogger>(),
+                NullLogger<ShikimoriCatalog>.Instance
+            ),
             NullLogger<ShikimoriController>.Instance
         );
     }

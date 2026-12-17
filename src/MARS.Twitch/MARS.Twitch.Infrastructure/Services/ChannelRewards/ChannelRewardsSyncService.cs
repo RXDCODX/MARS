@@ -5,6 +5,7 @@ using Grpc.Core;
 using MARS.Alerts.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
@@ -26,6 +27,7 @@ public class ChannelRewardsSyncService(
     IMarsGrpcClient grpcClient,
     IOptions<TwitchRewardsOptions> options,
     ITelegramRewardNotifier? telegramNotifier,
+    IBusinessActivityLogger businessActivity,
     ILogger<ChannelRewardsSyncService> logger
 ) : BackgroundService
 {
@@ -48,7 +50,63 @@ public class ChannelRewardsSyncService(
         await _syncSemaphore.WaitAsync(cancellationToken);
         try
         {
-            return await SyncOnce(cancellationToken, rewardCodes, fullReconcile, forceDelete);
+            var result = await SyncOnce(cancellationToken, rewardCodes, fullReconcile, forceDelete);
+
+            var hasErrors = result.Errors.Count > 0;
+            var hasChanges = result.Created + result.Updated + result.Deleted > 0;
+            if (hasErrors || (!result.DryRun && hasChanges))
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "channel-rewards",
+                        Action = "rewards-synced",
+                        Outcome = hasErrors
+                            ? BusinessActivityOutcome.Failed
+                            : BusinessActivityOutcome.Succeeded,
+                        ActorType = hasErrors ? "service" : "system",
+                        ActorDisplayName = "MARS.Twitch",
+                        Platform = "Twitch",
+                        SubjectType = "channel-reward-sync",
+                        Summary = hasErrors
+                            ? "синхронизировал награды канала с ошибками"
+                            : "синхронизировал награды канала",
+                        Level = hasErrors
+                            ? BusinessActivityLevel.Error
+                            : BusinessActivityLevel.Information,
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["created"] = result.Created.ToString(),
+                            ["updated"] = result.Updated.ToString(),
+                            ["deleted"] = result.Deleted.ToString(),
+                            ["skipped"] = result.Skipped.ToString(),
+                            ["errors"] = result.Errors.Count.ToString(),
+                            ["dryRun"] = result.DryRun.ToString(),
+                        },
+                    }
+                );
+            }
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "channel-rewards",
+                    Action = "rewards-synced",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "channel-reward-sync",
+                    Summary = "не удалось синхронизировать награды канала",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
+            throw;
         }
         finally
         {

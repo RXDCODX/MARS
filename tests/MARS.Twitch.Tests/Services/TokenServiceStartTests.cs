@@ -1,4 +1,5 @@
 using System.Reflection;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
@@ -55,6 +56,7 @@ public class TokenServiceStartTests
             factory,
             new ConfigurationBuilder().Build(),
             new SilentNotifier(),
+            Mock.Of<IBusinessActivityLogger>(),
             TimeProvider.System
         );
 
@@ -110,18 +112,31 @@ public class TokenServiceStartTests
     {
         using var stopping = new CancellationTokenSource();
         var notifier = new CountingAuthNotifier();
+        var activity = new Mock<IBusinessActivityLogger>();
         var service = Create(
             Configuration(
                 ("Twitch:AccessToken", "access-из-конфигурации"),
                 ("Twitch:RefreshToken", "refresh-из-конфигурации")
             ),
             new CancellingLogger(stopping),
-            notifier: notifier
+            notifier: notifier,
+            businessActivity: activity.Object
         );
 
         await ExecuteAsync(service, stopping.Token);
 
         Assert.Equal(1, notifier.Calls);
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "twitch-auth"
+                        && entry.Action == "authorization-requested"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
         Assert.Null(service.Token);
         await using var db = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
@@ -474,7 +489,8 @@ public class TokenServiceStartTests
         ILogger<TokenService>? logger = null,
         ITwitchAPI? api = null,
         ITwitchAuthNotifier? notifier = null,
-        TimeProvider? timeProvider = null
+        TimeProvider? timeProvider = null,
+        IBusinessActivityLogger? businessActivity = null
     ) =>
         new(
             api ?? CreateApi(new ApiSettings()),
@@ -482,6 +498,7 @@ public class TokenServiceStartTests
             _factory,
             configuration ?? new ConfigurationBuilder().Build(),
             notifier ?? new SilentNotifier(),
+            businessActivity ?? Mock.Of<IBusinessActivityLogger>(),
             timeProvider ?? TimeProvider.System
         );
 

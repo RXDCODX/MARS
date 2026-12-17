@@ -9,6 +9,7 @@ using MARS.Discord.Infrastructure.Services.PlayRequest;
 using MARS.Discord.Infrastructure.Services.YouTube;
 using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Kernel.Observability;
 using MARS.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -482,6 +483,7 @@ public class DiscordPlayRequestServiceTests
             gateway,
             resolver,
             cache,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<DiscordPlayRequestService>.Instance
         );
     }

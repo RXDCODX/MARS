@@ -1,12 +1,16 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
-public class FumoRollService(IDbContextFactory<WaifuDbContext> factory)
+public class FumoRollService(
+    IDbContextFactory<WaifuDbContext> factory,
+    IBusinessActivityLogger businessActivity
+)
 {
     public async Task<Fumo?> RollTheFumo()
     {
@@ -32,11 +36,45 @@ public class FumoRollService(IDbContextFactory<WaifuDbContext> factory)
                 await dbContext.SaveChangesAsync();
 
                 result = fumo;
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "fumo-rolled",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        ActorDisplayName = "MARS.WaifuGacha",
+                        Platform = "Twitch",
+                        SubjectType = "fumo",
+                        SubjectId = fumo.MfcId.ToString(),
+                        Summary = $"выпал фумо \"{fumo.Name}\"",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["orderCount"] = fumo.OrderCount.ToString(),
+                        },
+                    }
+                );
             }
         }
-        catch
+        catch (Exception ex)
         {
             // Ошибка при ролле - возвращаем null
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "waifu",
+                    Action = "fumo-rolled",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.WaifuGacha",
+                    Platform = "Twitch",
+                    SubjectType = "fumo",
+                    Summary = "не удалось выполнить ролл фумо",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
         }
 
         return result;

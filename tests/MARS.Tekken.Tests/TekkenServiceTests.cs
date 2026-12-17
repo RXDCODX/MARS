@@ -89,6 +89,24 @@ public sealed class TekkenServiceTests
         Assert.Equal("win1", change.BattleId);
         Assert.Equal("single", change.Kind);
         Assert.Null(fixture.Repository.Target.LastError);
+        Assert.Contains(
+            fixture.Activity.Entries,
+            entry =>
+                entry.Action == "poll-recovered"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded
+        );
+        Assert.Contains(
+            fixture.Activity.Entries,
+            entry =>
+                entry.Action == "battles-recorded"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded
+        );
+        Assert.Contains(
+            fixture.Activity.Entries,
+            entry =>
+                entry.Action == "rank-points-changed"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded
+        );
     }
 
     [Fact]
@@ -135,6 +153,12 @@ public sealed class TekkenServiceTests
         Assert.Empty(fixture.Repository.PointChanges);
         Assert.Equal("chr_0014", fixture.Repository.Target!.BaselineCharaId);
         Assert.Equal(309_000, fixture.Repository.Target.BaselineRankPoint);
+        Assert.Contains(
+            fixture.Activity.Entries,
+            entry =>
+                entry.Action == "character-changed"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded
+        );
     }
 
     [Fact]
@@ -215,8 +239,14 @@ public sealed class TekkenServiceTests
         fixture.Api.Throw = new TekkenApiException("Нет связи с Tekken API.");
 
         await fixture.Service.PollAsync(TestContext.Current.CancellationToken);
+        await fixture.Service.PollAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("Нет связи с Tekken API.", fixture.Repository.Target!.LastError);
+        Assert.Single(
+            fixture.Activity.Entries,
+            entry =>
+                entry.Action == "poll-failed" && entry.Outcome == BusinessActivityOutcome.Failed
+        );
     }
 
     [Fact]
@@ -236,6 +266,13 @@ public sealed class TekkenServiceTests
         Assert.False(rejected.Success);
         Assert.True(accepted.Success);
         Assert.Equal(90, accepted.Result!.PollIntervalSeconds);
+        Assert.Contains(
+            fixture.Activity.Entries,
+            entry =>
+                entry.Action == "poll-interval-changed"
+                && entry.ActorType == "admin"
+                && entry.Metadata?["new"] == "90"
+        );
     }
 
     [Fact]
@@ -269,6 +306,7 @@ public sealed class TekkenServiceTests
 
         Assert.True(refreshed.Success);
         Assert.Equal(1, refreshed.Result!.Stats!.Wins);
+        Assert.Contains(fixture.Activity.Entries, entry => entry.Action == "refresh-requested");
     }
 
     [Fact]
@@ -325,6 +363,7 @@ public sealed class TekkenServiceTests
         public FakeApi Api { get; } = new();
         public FakeSteamProfiles SteamProfiles { get; } = new();
         public TekkenPollSignal Signal { get; } = new();
+        public RecordingActivityLogger Activity { get; } = new();
         public TekkenService Service { get; }
 
         public Fixture()
@@ -334,7 +373,7 @@ public sealed class TekkenServiceTests
                 Api,
                 SteamProfiles,
                 Signal,
-                new QuietActivityLogger(),
+                Activity,
                 Clock,
                 NullLogger<TekkenService>.Instance
             );
@@ -350,11 +389,13 @@ public sealed class TekkenServiceTests
         public void Advance(TimeSpan delta) => _now += delta;
     }
 
-    private sealed class QuietActivityLogger : IBusinessActivityLogger
+    private sealed class RecordingActivityLogger : IBusinessActivityLogger
     {
-        public void Log(BusinessActivity activity) { }
+        public List<BusinessActivity> Entries { get; } = [];
 
-        public void Log(BusinessActivity activity, Exception exception) { }
+        public void Log(BusinessActivity activity) => Entries.Add(activity);
+
+        public void Log(BusinessActivity activity, Exception exception) => Entries.Add(activity);
     }
 
     private sealed class FakeSteamProfiles : ISteamProfileClient

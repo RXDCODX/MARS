@@ -1,4 +1,5 @@
 using System.Reflection;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 using Moq;
@@ -19,6 +20,33 @@ public class PuntoSwitcherRuntimeTests
 {
     private readonly TwitchTestDbContextFactory _factory = new();
 
+    [Fact]
+    public async Task ToggleFilterLogsActivity()
+    {
+        var activity = new Mock<IBusinessActivityLogger>();
+        var service = new PuntoSwitcherService(
+            Mock.Of<ITwitchClient>(),
+            _factory,
+            PassingValidationService.Instance,
+            activity.Object
+        );
+
+        var enabled = await service.ToggleFilterAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(enabled);
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "punto-switcher"
+                        && entry.Action == "filter-toggled"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+    }
+
     /// <summary>
     /// Выключатель хранится в базе, и после старта сервис обязан его уважать:
     /// иначе отключённый фильтр снова включался бы при каждом перезапуске.
@@ -30,7 +58,8 @@ public class PuntoSwitcherRuntimeTests
         var service = new PuntoSwitcherService(
             Mock.Of<ITwitchClient>(),
             _factory,
-            PassingValidationService.Instance
+            PassingValidationService.Instance,
+            Mock.Of<IBusinessActivityLogger>()
         );
 
         await ExecuteAsync(service);
@@ -48,7 +77,8 @@ public class PuntoSwitcherRuntimeTests
         var service = new PuntoSwitcherService(
             Mock.Of<ITwitchClient>(),
             _factory,
-            PassingValidationService.Instance
+            PassingValidationService.Instance,
+            Mock.Of<IBusinessActivityLogger>()
         );
         await ExecuteAsync(service);
 
@@ -69,7 +99,8 @@ public class PuntoSwitcherRuntimeTests
         var service = new PuntoSwitcherService(
             Mock.Of<ITwitchClient>(),
             _factory,
-            PassingValidationService.Instance
+            PassingValidationService.Instance,
+            Mock.Of<IBusinessActivityLogger>()
         );
         await ExecuteAsync(service);
 
@@ -90,7 +121,8 @@ public class PuntoSwitcherRuntimeTests
         var service = new PuntoSwitcherService(
             Mock.Of<ITwitchClient>(),
             _factory,
-            PassingValidationService.Rejecting("сообщение в чёрном списке")
+            PassingValidationService.Rejecting("сообщение в чёрном списке"),
+            Mock.Of<IBusinessActivityLogger>()
         );
         await ExecuteAsync(service);
 
