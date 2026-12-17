@@ -3,6 +3,7 @@ using MARS.Discord.Host;
 using MARS.Discord.Infrastructure.Services.CommandForwarder;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.PlayRequest;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
@@ -20,6 +21,7 @@ public class DiscordCommandRegistrationTests
         services.AddSingleton<IDiscordGatewayService>(_ => Mock.Of<IDiscordGatewayService>());
         services.AddSingleton<IYouTubeResolver>(_ => Mock.Of<IYouTubeResolver>());
         services.AddSingleton<DiscordPlayAudioCacheService>();
+        services.AddSingleton(Mock.Of<IBusinessActivityLogger>());
         services.AddDiscordCommandServices();
 
         using var provider = services.BuildServiceProvider(

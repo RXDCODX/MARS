@@ -10,6 +10,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -28,7 +29,8 @@ public class AllRefundHandler(
     AllRefundState state,
     ITwitchEventValidationService validator,
     IHostApplicationLifetime lifetime,
-    IRewardEventManager rewardEventManager
+    IRewardEventManager rewardEventManager,
+    IBusinessActivityLogger businessActivity
 ) : RewardHandlerBase
 {
     public override int RewardCost { get; } = 99999;
@@ -80,12 +82,46 @@ public class AllRefundHandler(
 
                     state.Activate(ActiveWindow);
 
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "reward",
+                            Action = "all-refund-activated",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "user",
+                            ActorId = user.TwitchId,
+                            ActorDisplayName = user.DisplayName,
+                            Platform = "Twitch",
+                            SubjectType = "reward",
+                            SubjectId = RewardCode,
+                            Summary = "активировал окно возврата баллов Алармагеддон",
+                            Metadata = new Dictionary<string, string?>
+                            {
+                                ["windowSeconds"] = ((int)ActiveWindow.TotalSeconds).ToString(),
+                            },
+                        }
+                    );
+
                     _ = Task.Run(async () =>
                     {
                         try
                         {
                             await Task.Delay(ActiveWindow, ct);
                             state.Deactivate();
+                            businessActivity.Log(
+                                new BusinessActivity
+                                {
+                                    Category = "reward",
+                                    Action = "all-refund-ended",
+                                    Outcome = BusinessActivityOutcome.Succeeded,
+                                    ActorType = "system",
+                                    ActorDisplayName = "MARS.Alerts",
+                                    Platform = "Twitch",
+                                    SubjectType = "reward",
+                                    SubjectId = RewardCode,
+                                    Summary = "окно возврата баллов Алармагеддон завершено",
+                                }
+                            );
                             await grpcClient.Twitch.SendChatMessageAsync(
                                 new MARS.Shared.Contracts.Twitch.Control.TwitchChatSendRequest
                                 {

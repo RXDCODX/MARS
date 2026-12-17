@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.MediaStorage.Tests;
 
@@ -46,6 +47,15 @@ public class MediaStorageMoveTests
         Assert.True(ctx.Exists("Archive/2026/a.mp4"));
         Assert.True(ctx.Exists("Archive/2026/b.mp4"));
         Assert.False(ctx.Exists("Alerts/videos/a.mp4"));
+        ctx.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<MARS.Shared.Kernel.Observability.BusinessActivity>(entry =>
+                        entry.Action == "moved"
+                    )
+                ),
+            Times.Once
+        );
 
         await using var db = ctx.Factory.CreateDbContext();
         var paths = await db

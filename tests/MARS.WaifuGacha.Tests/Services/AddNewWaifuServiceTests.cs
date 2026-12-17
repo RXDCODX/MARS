@@ -26,6 +26,7 @@ public class AddNewWaifuServiceTests
     private readonly WaifuTestDbContextFactory _factory = new();
     private readonly Mock<IMarsGrpcClient> _grpc = new();
     private readonly Mock<IShikimoriApi> _shikimori = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly AddNewWaifuService _service;
 
     public AddNewWaifuServiceTests()
@@ -53,7 +54,12 @@ public class AddNewWaifuServiceTests
             _grpc.Object,
             roll,
             helper,
-            new WaifuRollGuaranteeService(_factory, NullLogger<WaifuRollGuaranteeService>.Instance)
+            new WaifuRollGuaranteeService(
+                _factory,
+                NullLogger<WaifuRollGuaranteeService>.Instance,
+                _businessActivity.Object
+            ),
+            _businessActivity.Object
         );
     }
 
@@ -81,6 +87,17 @@ public class AddNewWaifuServiceTests
             Times.AtLeastOnce
         );
         Assert.Equal(expectedId.ToString(), result.Result!.Waifu!.ShikiId);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "spouse-added"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Theory]

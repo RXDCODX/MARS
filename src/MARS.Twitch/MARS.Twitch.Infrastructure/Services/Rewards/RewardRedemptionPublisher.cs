@@ -7,6 +7,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
@@ -49,6 +50,7 @@ public class RewardRedemptionPublisher(
     IMarsGrpcClient grpcClient,
     IDbContextFactory<TwitchDbContext> dbContextFactory,
     IHostApplicationLifetime lifetime,
+    IBusinessActivityLogger businessActivity,
     ILogger<RewardRedemptionPublisher> logger
 ) : IHostedService
 {
@@ -82,6 +84,20 @@ public class RewardRedemptionPublisher(
                     "Redemption without Reward.Id ignored (user {UserName})",
                     twitchEvent?.UserName
                 );
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "twitch-reward",
+                        Action = "reward-rejected",
+                        Outcome = BusinessActivityOutcome.Rejected,
+                        ActorType = "user",
+                        ActorId = twitchEvent?.UserId,
+                        ActorDisplayName = twitchEvent?.UserName,
+                        Platform = "Twitch",
+                        SubjectType = "reward",
+                        Summary = "отклонил погашение награды без идентификатора",
+                    }
+                );
                 return;
             }
 
@@ -108,6 +124,21 @@ public class RewardRedemptionPublisher(
 
             if (validation.IsInvalid)
             {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "twitch-reward",
+                        Action = "reward-rejected",
+                        Outcome = BusinessActivityOutcome.Rejected,
+                        ActorType = "user",
+                        ActorId = twitchEvent.UserId,
+                        ActorDisplayName = twitchEvent.UserName,
+                        Platform = "Twitch",
+                        SubjectType = "reward",
+                        SubjectId = twitchEvent.Reward.Id,
+                        Summary = "отклонил погашение награды после проверки",
+                    }
+                );
                 return;
             }
 
@@ -123,6 +154,28 @@ public class RewardRedemptionPublisher(
                 twitchEvent.UserName,
                 rewardEvent.Media is not null
             );
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-reward",
+                    Action = "reward-redeemed",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "user",
+                    ActorId = twitchEvent.UserId,
+                    ActorDisplayName = twitchEvent.UserName,
+                    Platform = "Twitch",
+                    SubjectType = "reward",
+                    SubjectId = twitchEvent.Reward.Id,
+                    Summary = $"погасил награду \"{twitchEvent.Reward.Title}\"",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["rewardCode"] = rewardEvent.RewardCode,
+                        ["cost"] = twitchEvent.Reward.Cost.ToString(),
+                        ["hasMedia"] = (rewardEvent.Media is not null).ToString(),
+                    },
+                }
+            );
         }
         catch (OperationCanceledException) when (_stoppingToken.IsCancellationRequested)
         {
@@ -131,6 +184,21 @@ public class RewardRedemptionPublisher(
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to publish reward redemption event");
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-reward",
+                    Action = "reward-redeemed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "reward",
+                    Summary = "не удалось опубликовать погашение награды",
+                    Level = BusinessActivityLevel.Error,
+                },
+                exception
+            );
         }
     }
 

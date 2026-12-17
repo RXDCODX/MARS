@@ -15,6 +15,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Contracts.Models;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
@@ -31,6 +32,7 @@ public sealed class MikuMondayAlertHandler(
     IHostApplicationLifetime lifetime,
     IRewardEventManager rewardEventManager,
     RickRollerService rickRollerService,
+    IBusinessActivityLogger businessActivity,
     TimeProvider? timeProvider = null
 ) : RewardHandlerBase
 {
@@ -231,16 +233,62 @@ public sealed class MikuMondayAlertHandler(
 
         try
         {
-            await grpcClient.Twitch.RefundRewardAsync(
+            var refunded = await grpcClient.Twitch.RefundRewardAsync(
                 rewardEvent.RewardId,
                 new[] { rewardEvent.MessageId },
                 "Miku Monday Alert already activated",
                 ct
             );
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "reward",
+                    Action = "redemption-refunded",
+                    Outcome = refunded
+                        ? BusinessActivityOutcome.Succeeded
+                        : BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Alerts",
+                    Platform = "Twitch",
+                    SubjectType = "redemption",
+                    SubjectId = rewardEvent.MessageId,
+                    Summary = refunded
+                        ? "вернул баллы за повторное погашение Miku Monday Alert"
+                        : "не удалось вернуть баллы за повторное погашение Miku Monday Alert",
+                    Level = refunded
+                        ? BusinessActivityLevel.Information
+                        : BusinessActivityLevel.Error,
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["rewardId"] = rewardEvent.RewardId,
+                    },
+                }
+            );
         }
         catch (RpcException ex)
         {
             logger.LogWarning(ex, "Failed to refund Miku Monday Alert redemption");
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "reward",
+                    Action = "redemption-refunded",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Alerts",
+                    Platform = "Twitch",
+                    SubjectType = "redemption",
+                    SubjectId = rewardEvent.MessageId,
+                    Summary = "не удалось вернуть баллы за повторное погашение Miku Monday Alert",
+                    Level = BusinessActivityLevel.Error,
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["rewardId"] = rewardEvent.RewardId,
+                    },
+                },
+                ex
+            );
         }
     }
 

@@ -10,7 +10,12 @@ public sealed class MediaStoragePreviewTests
     private static MediaStorageController CreateController(StorageTestContext context)
     {
         var environment = new StubWebHostEnvironment { WebRootPath = context.Root };
-        return new MediaStorageController(context.CreateService(), environment, context.Git)
+        return new MediaStorageController(
+            context.CreateService(),
+            environment,
+            context.Git,
+            context.Activity.Object
+        )
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };

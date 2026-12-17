@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
@@ -42,6 +43,7 @@ internal static class TwitchTokenServiceStub
             factory,
             configuration ?? new ConfigurationBuilder().Build(),
             notifier ?? new SilentAuthNotifier(),
+            Mock.Of<IBusinessActivityLogger>(),
             TimeProvider.System
         );
     }

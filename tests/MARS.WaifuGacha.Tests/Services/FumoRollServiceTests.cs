@@ -1,6 +1,8 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -14,6 +16,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class FumoRollServiceTests
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly FumoRollService _service;
 
     public FumoRollServiceTests()
@@ -38,7 +41,7 @@ public class FumoRollServiceTests
             cleanup.SaveChanges();
         }
 
-        _service = new(_factory);
+        _service = new(_factory, _businessActivity.Object);
     }
 
     [Fact]
@@ -49,6 +52,17 @@ public class FumoRollServiceTests
         var fumo = await _service.RollTheFumo();
 
         Assert.Equal(101, fumo!.MfcId);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "fumo-rolled"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]

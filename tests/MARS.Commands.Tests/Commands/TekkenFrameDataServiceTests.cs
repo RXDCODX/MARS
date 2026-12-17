@@ -1,8 +1,10 @@
 using MARS.Commands.Application.Services.TekkenFrameData;
 using MARS.Commands.Domain.Entities;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 
 namespace MARS.Commands.Tests.Commands;
 
@@ -393,10 +395,54 @@ public sealed class TekkenFrameDataServiceTests
         Assert.Equal("jin", only.Slug);
     }
 
+    [Fact]
+    public async Task RefreshRosterAndAliasesLogBusinessActivity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var source = new FakeFrameDataSource
+        {
+            Characters = [new() { Slug = "jin", Name = "jin" }],
+        };
+        var activity = new Mock<IBusinessActivityLogger>();
+        var (service, _) = CreateService(source, activity: activity.Object);
+
+        await service.RefreshRosterAsync(ct);
+        await service.AddAliasAsync("jin", "j", ct);
+        await service.RemoveAliasAsync("jin", "j", ct);
+
+        activity.Verify(log =>
+            log.Log(
+                It.Is<BusinessActivity>(entry =>
+                    entry.Category == "tekken-framedata"
+                    && entry.Action == "roster-synced"
+                    && entry.Outcome == BusinessActivityOutcome.Succeeded
+                )
+            )
+        );
+        activity.Verify(log =>
+            log.Log(
+                It.Is<BusinessActivity>(entry =>
+                    entry.Category == "tekken-framedata" && entry.Action == "alias-added"
+                )
+            )
+        );
+        activity.Verify(log =>
+            log.Log(
+                It.Is<BusinessActivity>(entry =>
+                    entry.Category == "tekken-framedata" && entry.Action == "alias-removed"
+                )
+            )
+        );
+    }
+
     private static (
         TekkenFrameDataService Service,
         InMemoryFrameDataRepository Repository
-    ) CreateService(ITekkenFrameDataSource source, TekkenFrameDataOptions? options = null)
+    ) CreateService(
+        ITekkenFrameDataSource source,
+        TekkenFrameDataOptions? options = null,
+        IBusinessActivityLogger? activity = null
+    )
     {
         var repository = new InMemoryFrameDataRepository();
         var services = new ServiceCollection();
@@ -410,6 +456,7 @@ public sealed class TekkenFrameDataServiceTests
                 new InMemoryRedisCache(),
                 Options.Create(options ?? new TekkenFrameDataOptions()),
                 Options.Create(new TekkenRedisOptions()),
+                activity ?? Mock.Of<IBusinessActivityLogger>(),
                 NullLogger<TekkenFrameDataService>.Instance
             ),
             repository

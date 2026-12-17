@@ -4,6 +4,7 @@ using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Models;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ namespace MARS.AudioController.Tests.Controllers;
 public class MicrophoneControllerTests
 {
     private readonly Mock<IAudioDeviceService> _audioDeviceServiceMock = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly AudioControllerConfiguration _configuration = new();
 
     private MicrophoneController CreateController()
@@ -22,6 +24,7 @@ public class MicrophoneControllerTests
 
         return new MicrophoneController(
             _audioDeviceServiceMock.Object,
+            _businessActivity.Object,
             NullLogger<MicrophoneController>.Instance
         );
     }
@@ -142,6 +145,60 @@ public class MicrophoneControllerTests
         Assert.Equal(1.0f, envelope.Result!.CurrentVolume);
         Assert.Equal("100%", envelope.Result.CurrentVolumePercent);
         Assert.Equal("Microphone volume set to maximum", envelope.Result.Message);
+    }
+
+    [Fact]
+    public async Task MicrophoneChangesAreLogged()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _audioDeviceServiceMock
+            .Setup(service => service.GetVolumeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0.5f);
+        _audioDeviceServiceMock
+            .Setup(service => service.SetVolumeAsync(0.7f, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        _audioDeviceServiceMock
+            .Setup(service => service.SetVolumeToMaxAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var controller = CreateController();
+
+        await controller.SetVolume(0.7f, ct);
+        await controller.SetVolume(1.5f, ct);
+        await controller.SetVolumeToMax(ct);
+
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "microphone"
+                        && activity.Action == "volume-set"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "microphone"
+                        && activity.Action == "volume-set"
+                        && activity.Outcome == BusinessActivityOutcome.Rejected
+                    )
+                ),
+            Times.Once
+        );
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "microphone"
+                        && activity.Action == "volume-maxed"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]

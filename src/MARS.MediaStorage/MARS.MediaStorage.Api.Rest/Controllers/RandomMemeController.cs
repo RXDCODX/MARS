@@ -600,6 +600,10 @@ public class RandomMemeController(
                 }
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error occurred while getting meme file with ID {Id}", id);
@@ -678,6 +682,10 @@ public class RandomMemeController(
                     }
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

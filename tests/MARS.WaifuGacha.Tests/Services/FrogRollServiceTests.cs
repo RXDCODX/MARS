@@ -1,6 +1,8 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -10,6 +12,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class FrogRollServiceTests
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly FrogRollService _service;
 
     public FrogRollServiceTests()
@@ -20,7 +23,7 @@ public class FrogRollServiceTests
             cleanup.SaveChanges();
         }
 
-        _service = new(_factory);
+        _service = new(_factory, _businessActivity.Object);
     }
 
     [Fact]
@@ -31,6 +34,17 @@ public class FrogRollServiceTests
         var frog = await _service.RollTheFrog();
 
         Assert.Equal(1, frog!.Pid);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "frog-rolled"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]

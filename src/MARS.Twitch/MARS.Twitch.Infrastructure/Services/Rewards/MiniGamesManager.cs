@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities.Interfaces;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.Validation;
@@ -14,7 +15,8 @@ public class MiniGamesManager(
     IHostApplicationLifetime lifetime,
     ITwitchClient client,
     EventSubWebsocketClient wsClient,
-    ITwitchEventValidationService validator
+    ITwitchEventValidationService validator,
+    IBusinessActivityLogger businessActivity
 ) : IHostedService
 {
     public bool IsServiceActive { get; set; } = true;
@@ -85,6 +87,26 @@ public class MiniGamesManager(
                 await client.SendMessageToMainTwitchAsync(
                     @$"@{name}, прости но уже другая игра происходит!"
                 );
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "twitch-minigame",
+                        Action = "game-rejected",
+                        Outcome = BusinessActivityOutcome.Rejected,
+                        ActorType = "user",
+                        ActorId = userId,
+                        ActorDisplayName = name,
+                        Platform = "Twitch",
+                        SubjectType = "minigame",
+                        SubjectId = activeGame.Name,
+                        Summary = "отклонил запуск мини-игры: уже идёт другая игра",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["cost"] = cost.ToString(),
+                            ["runningGame"] = runningGame.Name,
+                        },
+                    }
+                );
             }
             else
             {
@@ -96,18 +118,54 @@ public class MiniGamesManager(
             game.IsGameRunning = true;
             _activeGames[cost] = game;
             await game.GameStart(name, userId, _cancellationToken);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-minigame",
+                    Action = "game-started",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "user",
+                    ActorId = userId,
+                    ActorDisplayName = name,
+                    Platform = "Twitch",
+                    SubjectType = "minigame",
+                    SubjectId = game.Name,
+                    Summary = $"запустил мини-игру \"{game.Name}\"",
+                    Metadata = new Dictionary<string, string?> { ["cost"] = cost.ToString() },
+                }
+            );
         }
     }
 
     public async Task CancelAllGamesAsync()
     {
+        var cancelled = 0;
         foreach (var game in _activeGames.Values)
         {
             if (game.IsGameRunning)
             {
                 await game.CancelAsync();
+                cancelled++;
             }
         }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "twitch-minigame",
+                Action = "games-cancelled",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "system",
+                ActorDisplayName = "MARS.Twitch",
+                Platform = "Twitch",
+                SubjectType = "minigame",
+                Summary = "отменил активные мини-игры",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["cancelledCount"] = cancelled.ToString(),
+                },
+            }
+        );
     }
 
     public void RemoveCompletedGames()

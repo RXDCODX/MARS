@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Infrastructure.Steam;
 using MARS.Steam.Tests.Fakes;
@@ -23,6 +24,7 @@ public sealed class SteamLoginSessionTests
             new InMemoryAccountRepository(),
             new SteamConnectionState(),
             TimeProvider.System,
+            new RecordingActivityLogger(),
             NullLogger<SteamLoginSession>.Instance
         );
 
@@ -33,9 +35,11 @@ public sealed class SteamLoginSessionTests
     public async Task QrLoginStoresTokenAndAccountName()
     {
         var accounts = new InMemoryAccountRepository();
+        var activity = new RecordingActivityLogger();
         var polls = 0;
         using var session = Create(
             accounts,
+            activity: activity,
             beginQr: _ =>
                 Task.FromResult(
                     new SteamQrLogin(
@@ -67,6 +71,13 @@ public sealed class SteamLoginSessionTests
         Assert.Equal("refresh-token", accounts.Account!.RefreshToken);
         Assert.Equal("mars", accounts.Account.AccountName);
         Assert.Null(accounts.Account.SteamId64);
+        Assert.Contains(
+            activity.Entries,
+            entry =>
+                entry.Category == "steam-account"
+                && entry.Action == "account-linked"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded
+        );
     }
 
     [Fact]
@@ -83,8 +94,10 @@ public sealed class SteamLoginSessionTests
     [Fact]
     public async Task QrRejectionIsReportedAndClearsSession()
     {
+        var activity = new RecordingActivityLogger();
         using var session = Create(
             new InMemoryAccountRepository(),
+            activity: activity,
             beginQr: _ =>
                 Task.FromResult(
                     new SteamQrLogin(
@@ -99,6 +112,13 @@ public sealed class SteamLoginSessionTests
 
         Assert.Equal("failed", result.Status);
         Assert.Equal("QR истёк", result.Message);
+        Assert.Contains(
+            activity.Entries,
+            entry =>
+                entry.Category == "steam-account"
+                && entry.Action == "account-link-failed"
+                && entry.Outcome == BusinessActivityOutcome.Failed
+        );
     }
 
     [Fact]
@@ -179,9 +199,11 @@ public sealed class SteamLoginSessionTests
     public async Task CredentialsRejectionRecordsError()
     {
         var state = new SteamConnectionState();
+        var activity = new RecordingActivityLogger();
         using var session = Create(
             new InMemoryAccountRepository(),
             state: state,
+            activity: activity,
             beginCredentials: (_, _, _, _) =>
                 Task.FromResult(
                     new SteamCredentialsLogin(
@@ -202,6 +224,13 @@ public sealed class SteamLoginSessionTests
         Assert.Equal("failed", result.Status);
         Assert.Equal("Неверный пароль", result.Message);
         Assert.Equal("Неверный пароль", state.LastError);
+        Assert.Contains(
+            activity.Entries,
+            entry =>
+                entry.Category == "steam-account"
+                && entry.Action == "account-link-failed"
+                && entry.Outcome == BusinessActivityOutcome.Failed
+        );
     }
 
     [Fact]
@@ -325,12 +354,14 @@ public sealed class SteamLoginSessionTests
             CancellationToken,
             Task<SteamCredentialsLogin>
         >? beginCredentials = null,
-        SteamConnectionState? state = null
+        SteamConnectionState? state = null,
+        RecordingActivityLogger? activity = null
     ) =>
         new(
             accounts,
             state ?? new SteamConnectionState(),
             TimeProvider.System,
+            activity ?? new RecordingActivityLogger(),
             NullLogger<SteamLoginSession>.Instance,
             beginQr is null ? null : ct => beginQr(ct),
             beginCredentials,

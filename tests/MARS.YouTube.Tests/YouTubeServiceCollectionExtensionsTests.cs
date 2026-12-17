@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Application.Services;
 using MARS.YouTube.Infrastructure.YtDlp.Binaries;
@@ -26,6 +27,7 @@ public class YouTubeServiceCollectionExtensionsTests
             )
             .Build();
         var services = new ServiceCollection().AddLogging();
+        services.AddSingleton<IBusinessActivityLogger>(new RecordingActivityLogger());
         services.AddYouTubeYtDlp(configuration);
 
         using var provider = services.BuildServiceProvider();
@@ -41,5 +43,12 @@ public class YouTubeServiceCollectionExtensionsTests
         Assert.NotNull(provider.GetRequiredService<IYouTubeStatusSource>());
         Assert.NotNull(provider.GetRequiredService<IYouTubeService>());
         Assert.NotNull(provider.GetRequiredService<IHttpClientFactory>());
+    }
+
+    private sealed class RecordingActivityLogger : IBusinessActivityLogger
+    {
+        public void Log(BusinessActivity activity) { }
+
+        public void Log(BusinessActivity activity, Exception exception) { }
     }
 }

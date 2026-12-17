@@ -20,8 +20,9 @@ public class ChannelRewardsSyncServiceTests
         var record = Record(prompt: null);
         var remote = Remote(prompt: "старое описание");
 
-        var request = ChannelRewardsSyncService.BuildUpdateRequest(record, remote, Definition());
+        var request = ChannelRewardUpdateDiff.BuildUpdateRequest(record, remote, Definition());
 
+        Assert.NotNull(request);
         Assert.Equal(string.Empty, request.Prompt);
         Assert.Null(request.Title);
         Assert.Null(request.Cost);
@@ -37,9 +38,39 @@ public class ChannelRewardsSyncServiceTests
         var record = Record(prompt: localPrompt);
         var remote = Remote(prompt: remotePrompt);
 
-        var request = ChannelRewardsSyncService.BuildUpdateRequest(record, remote, Definition());
+        var request = ChannelRewardUpdateDiff.BuildUpdateRequest(record, remote, Definition());
 
-        Assert.Null(request.Prompt);
+        Assert.Null(request);
+    }
+
+    [Fact]
+    public void DefinitionMetadataDoesNotOverwriteEditedMetadataOfExistingRecord()
+    {
+        var record = Record(prompt: null);
+        record.Title = "правленое имя";
+        record.BackgroundColor = "#112233";
+        var def = new RewardDefinitionSnapshot(
+            200,
+            "награда из Alerts",
+            "описание из Alerts",
+            "#9146FF",
+            true,
+            true,
+            "code-1"
+        );
+
+        var changed = ChannelRewardUpdateDiff.ApplyDefinitionMetadata(
+            record,
+            def,
+            preserveMetadata: true
+        );
+
+        Assert.True(changed);
+        Assert.Equal("правленое имя", record.Title);
+        Assert.Null(record.Prompt);
+        Assert.Equal("#112233", record.BackgroundColor);
+        Assert.Equal(200, record.Cost);
+        Assert.True(record.IsUserInputRequired);
     }
 
     private static ChannelRewardRecord Record(string? prompt) =>

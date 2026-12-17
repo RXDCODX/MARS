@@ -1,4 +1,5 @@
 using MARS.Shared.Kernel.Concurrency;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public class AutoHelloService(
     IDbContextFactory<WaifuDbContext> factory,
     WeddingAnniversaryService anniversaryService,
     KeyedAsyncLock keyedLock,
+    IBusinessActivityLogger businessActivity,
     ILogger<AutoHelloService> logger
 )
 {
@@ -115,6 +117,25 @@ public class AutoHelloService(
                             cancellationToken
                         );
                 }
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "auto-hello-toggled",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = twitchId,
+                        Platform = "Twitch",
+                        SubjectType = "twitch-user",
+                        SubjectId = twitchId,
+                        Summary = result ? "включил авто-приветствие" : "выключил авто-приветствие",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["enabled"] = result.ToString(),
+                        },
+                    }
+                );
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -126,6 +147,22 @@ public class AutoHelloService(
                     exception,
                     "Ошибка при переключении auto-hello для {TwitchId}",
                     twitchId
+                );
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "auto-hello-toggled",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "user",
+                        ActorId = twitchId,
+                        Platform = "Twitch",
+                        SubjectType = "twitch-user",
+                        SubjectId = twitchId,
+                        Summary = "не удалось переключить авто-приветствие",
+                        Level = BusinessActivityLevel.Error,
+                    },
+                    exception
                 );
                 result = false;
             }

@@ -9,6 +9,7 @@ using MARS.Commands.Domain.Entities;
 using MARS.Commands.Domain.Enums;
 using MARS.Commands.Infrastructure.Postgres.Data;
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -21,6 +22,7 @@ namespace MARS.Commands.Host.Services;
 public sealed class CommandOutboxDispatcher(
     IServiceScopeFactory scopeFactory,
     ICommandService commandService,
+    IBusinessActivityLogger businessActivity,
     ILogger<CommandOutboxDispatcher> logger
 ) : BackgroundService
 {
@@ -141,6 +143,21 @@ public sealed class CommandOutboxDispatcher(
                 await outboxRepository.MarkCompletedAsync(message.Id, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "command-outbox",
+                        Action = "durable-command-completed",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "service",
+                        Platform = invocation.Platform,
+                        SubjectType = "command",
+                        SubjectId = invocation.CommandName,
+                        CorrelationId = message.ExecutionId.ToString(),
+                        Summary = $"отложенная команда {invocation.CommandName} выполнена",
+                    }
+                );
             }
             catch (Exception ex)
             {
@@ -173,6 +190,25 @@ public sealed class CommandOutboxDispatcher(
                     ex.Message,
                     DateTimeOffset.UtcNow.AddSeconds(needsReview ? 3600 : 5),
                     cancellationToken
+                );
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "command-outbox",
+                        Action = needsReview ? "command-needs-review" : "durable-command-failed",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "service",
+                        Platform = invocation?.Platform,
+                        SubjectType = "command",
+                        SubjectId = invocation?.CommandName ?? message.ExecutionId.ToString(),
+                        CorrelationId = message.ExecutionId.ToString(),
+                        Summary = needsReview
+                            ? $"отложенная команда {invocation!.CommandName} требует проверки"
+                            : "отложенная команда завершилась ошибкой",
+                        Level = BusinessActivityLevel.Error,
+                    },
+                    ex
                 );
             }
         }

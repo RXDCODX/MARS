@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services.AutoMessages;
 using MARS.Twitch.Infrastructure.Services.Validation;
@@ -29,7 +30,8 @@ public class AutoMessagesHandlerTests
             NullLogger<AutoMessagesHandler>.Instance,
             factory.Object,
             lifetime,
-            validator
+            validator,
+            Mock.Of<IBusinessActivityLogger>()
         );
 
         var cts = new CancellationTokenSource();

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,9 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 public class MergeWaifuService(
     IDbContextFactory<WaifuDbContext> factory,
     WaifuRollService waifuRollService,
-    WaifuRollEnsurenceService waifuDbHelper
-)
+    WaifuRollEnsurenceService waifuDbHelper,
+    IBusinessActivityLogger businessActivity
+) : IMergeWaifuService
 {
     private class SemaphoreWrapper
     {
@@ -97,6 +99,21 @@ public class MergeWaifuService(
 
                         // Ссылка на картинку приходит абсолютной из MARS.Shikimori: склеивать её с
 
+                        businessActivity.Log(
+                            new BusinessActivity
+                            {
+                                Category = "waifu",
+                                Action = "waifu-married",
+                                Outcome = BusinessActivityOutcome.Succeeded,
+                                ActorType = "user",
+                                ActorId = userId,
+                                Platform = "Twitch",
+                                SubjectType = "waifu",
+                                SubjectId = waifu.ShikiId,
+                                Summary = $"женился на вайфу \"{waifu.Name}\"",
+                            }
+                        );
+
                         return OperationResult<MergeWaifuResult>.Ok(
                             new MergeWaifuResult
                             {
@@ -109,6 +126,20 @@ public class MergeWaifuService(
                 }
                 else if (waifu is { IsPrivated: true })
                 {
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "waifu",
+                            Action = "waifu-married",
+                            Outcome = BusinessActivityOutcome.Rejected,
+                            ActorType = "user",
+                            ActorId = userId,
+                            Platform = "Twitch",
+                            SubjectType = "waifu",
+                            SubjectId = waifu.ShikiId,
+                            Summary = "попытался жениться на уже занятой вайфу",
+                        }
+                    );
                     return OperationResult<MergeWaifuResult>.Fail("Твоя любовь уже занята :-(");
                 }
                 else
@@ -162,45 +193,34 @@ public class MergeWaifuService(
     public async Task<OperationResult<UnmergeResult>> UnmergeAsync(string nickname)
     {
         await using var dbContext = await factory.CreateDbContextAsync();
-        var host = await dbContext
-            .Husbands.Include(e => e.HusbandCoolDown)
-            .FirstOrDefaultAsync(e =>
+        var twitchId = await dbContext
+            .Husbands.Where(e =>
                 e.TwitchId != null && EF.Functions.ILike(e.TwitchId, $"%{nickname}%")
-            );
+            )
+            .Select(e => e.TwitchId)
+            .FirstOrDefaultAsync();
 
-        if (host is { IsPrivated: true })
+        if (string.IsNullOrWhiteSpace(twitchId))
         {
-            var waifu = await dbContext.Waifus.SingleOrDefaultAsync(e =>
-                e.ShikiId == host.WaifuBrideId
-            );
-
-            if (waifu is { IsPrivated: true })
-            {
-                waifu.IsPrivated = false;
-                host.WaifuBrideId = null;
-                host.IsPrivated = false;
-                host.WhenPrivated = null;
-
-                dbContext.Waifus.Update(waifu);
-                dbContext.Husbands.Update(host);
-                await dbContext.SaveChangesAsync();
-
-                return OperationResult<UnmergeResult>.Ok(
-                    new UnmergeResult { Waifu = waifu, Host = host }
-                );
-            }
-
-            return OperationResult<UnmergeResult>.Fail("Вайфу не найдена или не в браке");
+            return OperationResult<UnmergeResult>.Fail("Муж не найден или не в браке");
         }
 
-        return OperationResult<UnmergeResult>.Fail("Муж не найден или не в браке");
+        return await UnmergeByTwitchIdAsync(twitchId);
     }
 
-    public async Task<OperationResult<UnmergeResult>> UnmergeByIdAsync(int id)
+    public Task<OperationResult<UnmergeResult>> UnmergeByIdAsync(int id) =>
+        UnmergeByTwitchIdAsync(id.ToString());
+
+    /// <summary>
+    /// Единственная точка развода: освобождает вайфу и мужа и пишет бизнес-активность.
+    /// </summary>
+    public async Task<OperationResult<UnmergeResult>> UnmergeByTwitchIdAsync(string twitchId)
     {
         await using var dbContext = await factory.CreateDbContextAsync();
 
-        var host = await dbContext.Husbands.SingleOrDefaultAsync(e => e.TwitchId == id.ToString());
+        var host = await dbContext
+            .Husbands.Include(e => e.HusbandCoolDown)
+            .FirstOrDefaultAsync(e => e.TwitchId == twitchId);
 
         if (host is { IsPrivated: true })
         {
@@ -218,6 +238,21 @@ public class MergeWaifuService(
                 dbContext.Waifus.Update(waifu);
                 dbContext.Husbands.Update(host);
                 await dbContext.SaveChangesAsync();
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "waifu-divorced",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = host.TwitchId,
+                        Platform = "Twitch",
+                        SubjectType = "waifu",
+                        SubjectId = waifu.ShikiId,
+                        Summary = $"развёлся с вайфу \"{waifu.Name}\"",
+                    }
+                );
 
                 return OperationResult<UnmergeResult>.Ok(
                     new UnmergeResult { Waifu = waifu, Host = host }

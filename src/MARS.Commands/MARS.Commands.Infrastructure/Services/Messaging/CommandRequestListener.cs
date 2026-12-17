@@ -96,6 +96,12 @@ public sealed class CommandRequestListener(
                 $"Команда '{commandName}' недоступна на этой платформе.",
                 cancellationToken
             );
+            LogRejected(
+                message,
+                commandName,
+                "unavailable",
+                $"команда {prefix}{commandName} недоступна на этой платформе"
+            );
             return;
         }
 
@@ -116,6 +122,12 @@ public sealed class CommandRequestListener(
                 $"Не хватает параметра '{missing.Name}'. Использование: {prefix}{commandName} {string.Join(" ", requiredParams.Select(p => $"<{p.Name}>"))}",
                 cancellationToken
             );
+            LogRejected(
+                message,
+                commandName,
+                "missing-parameter",
+                $"команда {prefix}{commandName} отклонена: не хватает параметра"
+            );
             return;
         }
 
@@ -125,6 +137,12 @@ public sealed class CommandRequestListener(
                 message,
                 $"Команда '{commandName}' доступна только администраторам.",
                 cancellationToken
+            );
+            LogRejected(
+                message,
+                commandName,
+                "admin-required",
+                $"команда {prefix}{commandName} отклонена: нужны права администратора"
             );
             return;
         }
@@ -167,6 +185,24 @@ public sealed class CommandRequestListener(
                     ex,
                     "Failed to accept durable command '{CommandName}'",
                     commandName
+                );
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "command",
+                        Action = "command-failed",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "user",
+                        ActorId = message.UserId,
+                        ActorDisplayName = message.DisplayName,
+                        Platform = message.Platform.ToString(),
+                        SubjectType = "command",
+                        SubjectId = commandName,
+                        CorrelationId = message.RequestId,
+                        Summary = $"команда {prefix}{commandName} завершилась ошибкой",
+                        Level = BusinessActivityLevel.Error,
+                    },
+                    ex
                 );
                 await DeliverAsync(
                     message,
@@ -236,6 +272,32 @@ public sealed class CommandRequestListener(
                 cancellationToken
             );
         }
+    }
+
+    private void LogRejected(
+        CommandExecuteRequestedEvent message,
+        string commandName,
+        string reason,
+        string summary
+    )
+    {
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "command",
+                Action = "command-rejected",
+                Outcome = BusinessActivityOutcome.Rejected,
+                ActorType = "user",
+                ActorId = message.UserId,
+                ActorDisplayName = message.DisplayName,
+                Platform = message.Platform.ToString(),
+                SubjectType = "command",
+                SubjectId = commandName,
+                CorrelationId = message.RequestId,
+                Summary = summary,
+                Metadata = new Dictionary<string, string?> { ["reason"] = reason },
+            }
+        );
     }
 
     private static Entitys.Platform MapPlatform(CommandPlatform platform) =>

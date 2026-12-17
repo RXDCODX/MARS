@@ -1,5 +1,7 @@
+using System.Globalization;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Domain.Entities;
@@ -11,6 +13,7 @@ namespace MARS.Telegram.Infrastructure.Postgres.Services;
 
 public class TelegramDiscordBridgeService(
     IDbContextFactory<ChatDbContext> dbFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<TelegramDiscordBridgeService> logger
 ) : ITelegramDiscordBridgeService
 {
@@ -84,6 +87,29 @@ public class TelegramDiscordBridgeService(
                     UpdatedAtUtc = entity.UpdatedAtUtc,
                 }
             );
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "telegram-discord-bridge",
+                    Action = "binding-created",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "admin",
+                    Platform = "telegram",
+                    SubjectType = "telegram-discord-binding",
+                    SubjectId = entity.Id.ToString(),
+                    Summary = "создал связь Telegram и Discord",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["telegramChannelId"] = entity.TelegramChannelId.ToString(
+                            CultureInfo.InvariantCulture
+                        ),
+                        ["discordChannelId"] = entity.DiscordChannelId.ToString(
+                            CultureInfo.InvariantCulture
+                        ),
+                    },
+                }
+            );
         }
         catch (Exception ex)
         {
@@ -111,6 +137,20 @@ public class TelegramDiscordBridgeService(
                 db.TelegramDiscordChannelBindings.Remove(entity);
                 await db.SaveChangesAsync(cancellationToken);
                 result = OperationResult.Ok();
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "telegram-discord-bridge",
+                        Action = "binding-deleted",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        Platform = "telegram",
+                        SubjectType = "telegram-discord-binding",
+                        SubjectId = id.ToString(),
+                        Summary = "удалил связь Telegram и Discord",
+                    }
+                );
             }
             else
             {
@@ -156,6 +196,22 @@ public class TelegramDiscordBridgeService(
                         IsEnabled = entity.IsEnabled,
                         CreatedAtUtc = entity.CreatedAtUtc,
                         UpdatedAtUtc = entity.UpdatedAtUtc,
+                    }
+                );
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "telegram-discord-bridge",
+                        Action = isEnabled ? "binding-enabled" : "binding-disabled",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        Platform = "telegram",
+                        SubjectType = "telegram-discord-binding",
+                        SubjectId = id.ToString(),
+                        Summary = isEnabled
+                            ? "включил связь Telegram и Discord"
+                            : "выключил связь Telegram и Discord",
                     }
                 );
             }

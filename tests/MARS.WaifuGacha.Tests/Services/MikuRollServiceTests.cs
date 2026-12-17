@@ -1,6 +1,8 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -10,6 +12,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class MikuRollServiceTests
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly MikuRollService _service;
 
     public MikuRollServiceTests()
@@ -34,7 +37,7 @@ public class MikuRollServiceTests
             cleanup.SaveChanges();
         }
 
-        _service = new(_factory);
+        _service = new(_factory, _businessActivity.Object);
     }
 
     [Fact]
@@ -45,6 +48,17 @@ public class MikuRollServiceTests
         var module = await _service.RollTheMiku();
 
         Assert.Equal(101, module!.PageId);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "miku-rolled"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]

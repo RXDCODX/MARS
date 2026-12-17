@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
@@ -21,6 +22,7 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
     private readonly ITwitchClient? _twitchClient;
     private readonly IDbContextFactory<TwitchDbContext>? _dbContextFactory;
     private readonly ITwitchEventValidationService? _validator;
+    private readonly IBusinessActivityLogger? _businessActivity;
 
     public bool IsFilterEnabled { get; set; } = true;
 
@@ -56,6 +58,26 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        _businessActivity?.Log(
+            new BusinessActivity
+            {
+                Category = "punto-switcher",
+                Action = "filter-toggled",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "user",
+                Platform = "Twitch",
+                SubjectType = "channel",
+                SubjectId = TwitchConstants.Channel,
+                Summary = IsFilterEnabled
+                    ? "включил фильтр PuntoSwitcher"
+                    : "выключил фильтр PuntoSwitcher",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["enabled"] = IsFilterEnabled.ToString(),
+                },
+            }
+        );
+
         return IsFilterEnabled;
     }
 
@@ -64,12 +86,14 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
     public PuntoSwitcherService(
         ITwitchClient twitchClient,
         IDbContextFactory<TwitchDbContext> dbContextFactory,
-        ITwitchEventValidationService validator
+        ITwitchEventValidationService validator,
+        IBusinessActivityLogger? businessActivity = null
     )
     {
         _twitchClient = twitchClient;
         _dbContextFactory = dbContextFactory;
         _validator = validator;
+        _businessActivity = businessActivity;
     }
 
     private static readonly HashSet<string> ProtectedTokens =

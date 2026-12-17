@@ -1,7 +1,9 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
@@ -15,9 +17,11 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class WaifuRollGuaranteeServiceTests
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly WaifuRollGuaranteeService _service = new(
         new WaifuTestDbContextFactory(),
-        NullLogger<WaifuRollGuaranteeService>.Instance
+        NullLogger<WaifuRollGuaranteeService>.Instance,
+        Mock.Of<IBusinessActivityLogger>()
     );
 
     public WaifuRollGuaranteeServiceTests() => Service = Create(_factory);
@@ -60,6 +64,17 @@ public class WaifuRollGuaranteeServiceTests
         Assert.True(result.Result!.IsVipDropped);
         Assert.Equal("Гарант", result.Result.DropReason);
         Assert.Null(await GuaranteeAsync("123456789"));
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "vip-guarantee-dropped"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -136,8 +151,8 @@ public class WaifuRollGuaranteeServiceTests
         Assert.False((await Service.DeleteGuaranteeAsync(twitchId)).Success);
     }
 
-    private static WaifuRollGuaranteeService Create(WaifuTestDbContextFactory factory) =>
-        new(factory, NullLogger<WaifuRollGuaranteeService>.Instance);
+    private WaifuRollGuaranteeService Create(WaifuTestDbContextFactory factory) =>
+        new(factory, NullLogger<WaifuRollGuaranteeService>.Instance, _businessActivity.Object);
 
     private async Task<WaifuRollGuarantee?> GuaranteeAsync(string twitchId)
     {

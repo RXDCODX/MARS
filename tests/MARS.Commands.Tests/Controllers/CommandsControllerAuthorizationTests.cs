@@ -7,11 +7,13 @@ using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Adapters;
 using MARS.Commands.Infrastructure.Services.Adapters;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 
 namespace MARS.Commands.Tests.Controllers;
 
@@ -159,6 +161,7 @@ public sealed class CommandsControllerAuthorizationTests
             (CommandExecutorService)sp.GetRequiredService<ICommandService>()
         );
         builder.Services.AddSingleton<ApiCommandService>();
+        builder.Services.AddSingleton(Mock.Of<IBusinessActivityLogger>());
 
         var app = builder.Build();
 

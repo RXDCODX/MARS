@@ -2,6 +2,7 @@ using Grpc.Core;
 using MARS.Alerts.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
@@ -17,6 +18,7 @@ namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 public class ChannelRewardsManager(
     ChannelRewardsService channelRewardsService,
     IDbContextFactory<TwitchDbContext> dbContextFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<ChannelRewardsManager> logger,
     IServiceProvider serviceProvider,
     IMarsGrpcClient? grpcClient = null
@@ -170,11 +172,44 @@ public class ChannelRewardsManager(
                 db.Update(rec);
                 await db.SaveChangesAsync();
                 result = true;
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "channel-rewards",
+                        Action = "reward-removed",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        Platform = "Twitch",
+                        SubjectType = "channel-reward",
+                        SubjectId = rec.Id.ToString(),
+                        Summary = $"удалил локальную награду \"{rec.Title}\"",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["rewardCode"] = rec.RewardCode,
+                        },
+                    }
+                );
             }
         }
         catch (Exception ex)
         {
             logger.LogException(ex);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "channel-rewards",
+                    Action = "reward-removed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "admin",
+                    Platform = "Twitch",
+                    SubjectType = "channel-reward",
+                    SubjectId = localId.ToString(),
+                    Summary = "не удалось удалить локальную награду",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
         }
 
         return result;
@@ -255,11 +290,45 @@ public class ChannelRewardsManager(
                 db.Update(rec);
                 await db.SaveChangesAsync();
                 result = true;
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "channel-rewards",
+                        Action = "reward-updated",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        Platform = "Twitch",
+                        SubjectType = "channel-reward",
+                        SubjectId = rec.Id.ToString(),
+                        Summary = $"обновил локальную награду \"{rec.Title}\"",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["rewardCode"] = rec.RewardCode,
+                            ["enabled"] = rec.IsEnabled.ToString(),
+                        },
+                    }
+                );
             }
         }
         catch (Exception ex)
         {
             logger.LogException(ex);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "channel-rewards",
+                    Action = "reward-updated",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "admin",
+                    Platform = "Twitch",
+                    SubjectType = "channel-reward",
+                    SubjectId = localId.ToString(),
+                    Summary = "не удалось обновить локальную награду",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
         }
 
         return result;

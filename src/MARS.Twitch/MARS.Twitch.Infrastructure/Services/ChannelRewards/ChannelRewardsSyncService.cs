@@ -5,6 +5,7 @@ using Grpc.Core;
 using MARS.Alerts.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
@@ -16,7 +17,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TwitchLib.Api.Helix.Models.ChannelPoints;
 using TwitchLib.Api.Helix.Models.ChannelPoints.CreateCustomReward;
-using TwitchLib.Api.Helix.Models.ChannelPoints.UpdateCustomReward;
 
 namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 
@@ -27,6 +27,7 @@ public class ChannelRewardsSyncService(
     IMarsGrpcClient grpcClient,
     IOptions<TwitchRewardsOptions> options,
     ITelegramRewardNotifier? telegramNotifier,
+    IBusinessActivityLogger businessActivity,
     ILogger<ChannelRewardsSyncService> logger
 ) : BackgroundService
 {
@@ -49,7 +50,63 @@ public class ChannelRewardsSyncService(
         await _syncSemaphore.WaitAsync(cancellationToken);
         try
         {
-            return await SyncOnce(cancellationToken, rewardCodes, fullReconcile, forceDelete);
+            var result = await SyncOnce(cancellationToken, rewardCodes, fullReconcile, forceDelete);
+
+            var hasErrors = result.Errors.Count > 0;
+            var hasChanges = result.Created + result.Updated + result.Deleted > 0;
+            if (hasErrors || (!result.DryRun && hasChanges))
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "channel-rewards",
+                        Action = "rewards-synced",
+                        Outcome = hasErrors
+                            ? BusinessActivityOutcome.Failed
+                            : BusinessActivityOutcome.Succeeded,
+                        ActorType = hasErrors ? "service" : "system",
+                        ActorDisplayName = "MARS.Twitch",
+                        Platform = "Twitch",
+                        SubjectType = "channel-reward-sync",
+                        Summary = hasErrors
+                            ? "синхронизировал награды канала с ошибками"
+                            : "синхронизировал награды канала",
+                        Level = hasErrors
+                            ? BusinessActivityLevel.Error
+                            : BusinessActivityLevel.Information,
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["created"] = result.Created.ToString(),
+                            ["updated"] = result.Updated.ToString(),
+                            ["deleted"] = result.Deleted.ToString(),
+                            ["skipped"] = result.Skipped.ToString(),
+                            ["errors"] = result.Errors.Count.ToString(),
+                            ["dryRun"] = result.DryRun.ToString(),
+                        },
+                    }
+                );
+            }
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "channel-rewards",
+                    Action = "rewards-synced",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "channel-reward-sync",
+                    Summary = "не удалось синхронизировать награды канала",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
+            throw;
         }
         finally
         {
@@ -153,6 +210,7 @@ public class ChannelRewardsSyncService(
         }
 
         var dryRun = result.DryRun;
+        var dirtyRecords = new HashSet<ChannelRewardRecord>();
         var protectedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var desiredRemoteIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var toDelete = new List<CustomReward>();
@@ -181,7 +239,7 @@ public class ChannelRewardsSyncService(
                 continue;
             }
 
-            var record = FindOrCreateLocalRecord(db, local, def);
+            var record = FindOrCreateLocalRecord(db, local, def, out var created);
             if (record is null)
             {
                 result.Errors.Add($"Не удалось подготовить локальную запись для {def.RewardCode}");
@@ -189,7 +247,20 @@ public class ChannelRewardsSyncService(
                 continue;
             }
 
-            MergeSettings(record, def);
+            var recordChanged = ChannelRewardUpdateDiff.ApplyDefinitionMetadata(
+                record,
+                def,
+                preserveMetadata: !created
+            );
+            if (MergeSettings(record, def))
+            {
+                recordChanged = true;
+            }
+
+            if (recordChanged)
+            {
+                dirtyRecords.Add(record);
+            }
 
             if (!def.IsActive || !record.IsEnabled)
             {
@@ -353,9 +424,42 @@ public class ChannelRewardsSyncService(
             }
         }
 
+        var unchanged = 0;
         foreach (var (record, remoteReward, def) in toUpdate)
         {
-            var updateRequest = BuildUpdateRequest(record, remoteReward, def);
+            var updateRequest = ChannelRewardUpdateDiff.BuildUpdateRequest(
+                record,
+                remoteReward,
+                def
+            );
+            if (updateRequest is null)
+            {
+                unchanged++;
+                if (
+                    !string.Equals(
+                        record.TwitchRewardId,
+                        remoteReward.Id,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    record.TwitchRewardId = remoteReward.Id;
+                    dirtyRecords.Add(record);
+                }
+
+                if (dirtyRecords.Remove(record) || db.Entry(record).State == EntityState.Modified)
+                {
+                    if (db.Entry(record).State != EntityState.Added)
+                    {
+                        db.ChannelRewards.Update(record);
+                    }
+
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+
+                continue;
+            }
+
             var updated = await channelRewardsService.UpdateRewardAsync(
                 remoteReward.Id,
                 updateRequest
@@ -364,7 +468,6 @@ public class ChannelRewardsSyncService(
             {
                 result.Updated++;
                 record.TwitchRewardId = remoteReward.Id;
-                record.IsUserInputRequired = def.IsUserInputRequired;
                 record.IsEnabled = record.IsEnabled && def.IsActive;
                 if (db.Entry(record).State != EntityState.Added)
                 {
@@ -372,6 +475,7 @@ public class ChannelRewardsSyncService(
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
+                dirtyRecords.Remove(record);
                 await channelRewardsService.RewardsCacheService.InvalidateCacheAsync();
             }
             else
@@ -382,6 +486,11 @@ public class ChannelRewardsSyncService(
             }
         }
 
+        if (unchanged > 0)
+        {
+            logger.LogDebug("Награды Twitch без изменений: {Count}", unchanged);
+        }
+
         foreach (var (record, def) in toCreate)
         {
             var createRequest = BuildCreateRequest(record, def);
@@ -390,7 +499,6 @@ public class ChannelRewardsSyncService(
             {
                 result.Created++;
                 record.TwitchRewardId = id;
-                record.IsUserInputRequired = def.IsUserInputRequired;
                 record.IsEnabled = record.IsEnabled && def.IsActive;
                 record.BindingStatus = "Bound";
                 if (db.Entry(record).State != EntityState.Added)
@@ -399,6 +507,7 @@ public class ChannelRewardsSyncService(
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
+                dirtyRecords.Remove(record);
                 await channelRewardsService.RewardsCacheService.InvalidateCacheAsync();
             }
             else
@@ -415,9 +524,11 @@ public class ChannelRewardsSyncService(
     private ChannelRewardRecord? FindOrCreateLocalRecord(
         TwitchDbContext db,
         List<ChannelRewardRecord> local,
-        RewardDefinitionSnapshot def
+        RewardDefinitionSnapshot def,
+        out bool created
     )
     {
+        created = false;
         var record = local.FirstOrDefault(r =>
             !r.IsDeleted && string.Equals(r.RewardCode, def.RewardCode, StringComparison.Ordinal)
         );
@@ -463,45 +574,76 @@ public class ChannelRewardsSyncService(
 
         db.ChannelRewards.Add(newRecord);
         local.Add(newRecord);
+        created = true;
         return newRecord;
     }
 
-    private static void MergeSettings(ChannelRewardRecord record, RewardDefinitionSnapshot def)
+    private static bool MergeSettings(ChannelRewardRecord record, RewardDefinitionSnapshot def)
     {
-        if (def.IsMaxPerStreamEnabled.HasValue)
+        var changed = false;
+
+        if (
+            def.IsMaxPerStreamEnabled.HasValue
+            && record.IsMaxPerStreamEnabled != def.IsMaxPerStreamEnabled.Value
+        )
         {
             record.IsMaxPerStreamEnabled = def.IsMaxPerStreamEnabled.Value;
+            changed = true;
         }
 
-        if (def.MaxPerStream.HasValue)
+        if (def.MaxPerStream.HasValue && record.MaxPerStream != def.MaxPerStream)
         {
             record.MaxPerStream = def.MaxPerStream;
+            changed = true;
         }
 
-        if (def.IsMaxPerUserPerStreamEnabled.HasValue)
+        if (
+            def.IsMaxPerUserPerStreamEnabled.HasValue
+            && record.IsMaxPerUserPerStreamEnabled != def.IsMaxPerUserPerStreamEnabled.Value
+        )
         {
             record.IsMaxPerUserPerStreamEnabled = def.IsMaxPerUserPerStreamEnabled.Value;
+            changed = true;
         }
 
-        if (def.MaxPerUserPerStream.HasValue)
+        if (
+            def.MaxPerUserPerStream.HasValue
+            && record.MaxPerUserPerStream != def.MaxPerUserPerStream
+        )
         {
             record.MaxPerUserPerStream = def.MaxPerUserPerStream;
+            changed = true;
         }
 
-        if (def.IsGlobalCooldownEnabled.HasValue)
+        if (
+            def.IsGlobalCooldownEnabled.HasValue
+            && record.IsGlobalCooldownEnabled != def.IsGlobalCooldownEnabled.Value
+        )
         {
             record.IsGlobalCooldownEnabled = def.IsGlobalCooldownEnabled.Value;
+            changed = true;
         }
 
-        if (def.GlobalCooldownSeconds.HasValue)
+        if (
+            def.GlobalCooldownSeconds.HasValue
+            && record.GlobalCooldownSeconds != def.GlobalCooldownSeconds
+        )
         {
             record.GlobalCooldownSeconds = def.GlobalCooldownSeconds;
+            changed = true;
         }
 
-        if (def.ShouldRedemptionsSkipRequestQueue.HasValue)
+        if (
+            def.ShouldRedemptionsSkipRequestQueue.HasValue
+            && record.ShouldRedemptionsSkipRequestQueue
+                != def.ShouldRedemptionsSkipRequestQueue.Value
+        )
         {
             record.ShouldRedemptionsSkipRequestQueue = def.ShouldRedemptionsSkipRequestQueue.Value;
+            changed = true;
         }
+
+        return changed;
     }
 
     private bool ValidateDefinition(RewardDefinitionSnapshot def, RewardSyncResult result)
@@ -557,88 +699,6 @@ public class ChannelRewardsSyncService(
             GlobalCooldownSeconds = record.GlobalCooldownSeconds ?? 0,
             ShouldRedemptionsSkipRequestQueue = record.ShouldRedemptionsSkipRequestQueue,
         };
-    }
-
-    internal static UpdateCustomRewardRequest BuildUpdateRequest(
-        ChannelRewardRecord record,
-        CustomReward remote,
-        RewardDefinitionSnapshot def
-    )
-    {
-        var request = new UpdateCustomRewardRequest
-        {
-            IsEnabled = record.IsEnabled && def.IsActive,
-        };
-
-        if (remote.Title != record.Title)
-        {
-            request.Title = record.Title;
-        }
-
-        if ((remote.Prompt ?? string.Empty) != (record.Prompt ?? string.Empty))
-        {
-            request.Prompt = record.Prompt ?? string.Empty;
-        }
-
-        if (remote.Cost != record.Cost)
-        {
-            request.Cost = record.Cost;
-        }
-
-        if (remote.IsUserInputRequired != record.IsUserInputRequired)
-        {
-            request.IsUserInputRequired = record.IsUserInputRequired;
-        }
-
-        if (
-            !string.Equals(
-                remote.BackgroundColor,
-                record.BackgroundColor,
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
-        {
-            request.BackgroundColor = record.BackgroundColor ?? "#9146FF";
-        }
-
-        if (
-            remote.GlobalCooldownSetting.IsEnabled != record.IsGlobalCooldownEnabled
-            || remote.GlobalCooldownSetting.GlobalCooldownSeconds
-                != (record.GlobalCooldownSeconds ?? 0)
-        )
-        {
-            request.IsGlobalCooldownEnabled = record.IsGlobalCooldownEnabled;
-            request.GlobalCooldownSeconds = record.GlobalCooldownSeconds ?? 0;
-        }
-
-        if (remote.MaxPerStreamSetting.IsEnabled != record.IsMaxPerStreamEnabled)
-        {
-            request.IsMaxPerStreamEnabled = record.IsMaxPerStreamEnabled;
-        }
-
-        if (remote.MaxPerStreamSetting.MaxPerStream != record.MaxPerStream)
-        {
-            request.MaxPerStream = record.MaxPerStream;
-        }
-
-        if (remote.MaxPerUserPerStreamSetting.IsEnabled != record.IsMaxPerUserPerStreamEnabled)
-        {
-            request.IsMaxPerUserPerStreamEnabled = record.IsMaxPerUserPerStreamEnabled;
-        }
-
-        if (remote.MaxPerUserPerStreamSetting.MaxPerUserPerStream != record.MaxPerUserPerStream)
-        {
-            request.MaxPerUserPerStream = record.MaxPerUserPerStream;
-        }
-
-        if (remote.ShouldRedemptionsSkipQueue != record.ShouldRedemptionsSkipRequestQueue)
-        {
-            request.ShouldRedemptionsSkipRequestQueue = record.ShouldRedemptionsSkipRequestQueue;
-        }
-
-        if (remote.IsEnabled != (record.IsEnabled && def.IsActive)) { }
-
-        return request;
     }
 
     private async Task NotifyIssueAsync(string message, CancellationToken cancellationToken)

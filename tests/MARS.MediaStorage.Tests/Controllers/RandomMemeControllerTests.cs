@@ -268,6 +268,51 @@ public class RandomMemeControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task GetMemeFile_RethrowsCancellationWithoutSwallowingIt()
+    {
+        var orderId = Guid.NewGuid();
+        var memeService = new Mock<IRandomMemeService>();
+        memeService
+            .Setup(service => service.GetMemeOrderByIdAsync(orderId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var controller = new RandomMemeController(
+            memeService.Object,
+            Mock.Of<IRandomMemePlaybackService>(),
+            Mock.Of<IMediaStorageService>(),
+            new StubWebHostEnvironment(_webRoot),
+            NullLogger<RandomMemeController>.Instance
+        );
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            controller.GetMemeFile(orderId, cts.Token)
+        );
+    }
+
+    [Fact]
+    public async Task GetRandomMemeFile_RethrowsCancellationWithoutSwallowingIt()
+    {
+        var memeService = new Mock<IRandomMemeService>();
+        memeService
+            .Setup(service => service.GetRandomMemeAsync(null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var controller = new RandomMemeController(
+            memeService.Object,
+            Mock.Of<IRandomMemePlaybackService>(),
+            Mock.Of<IMediaStorageService>(),
+            new StubWebHostEnvironment(_webRoot),
+            NullLogger<RandomMemeController>.Instance
+        );
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            controller.GetRandomMemeFile(null, cts.Token)
+        );
+    }
+
+    [Fact]
     public async Task UpdateMemeOrder_RejectsUnsafeFilePath()
     {
         var memeService = new Mock<IRandomMemeService>();

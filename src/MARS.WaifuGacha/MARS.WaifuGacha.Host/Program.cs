@@ -75,6 +75,9 @@ public class Program
             );
         builder.Services.AddScoped<WaifuRollGuaranteeService>();
         builder.Services.AddScoped<MergeWaifuService>();
+        builder.Services.AddScoped<IMergeWaifuService>(sp =>
+            sp.GetRequiredService<MergeWaifuService>()
+        );
         builder.Services.AddScoped<AddNewWaifuService>();
         builder.Services.AddScoped<FumoRollService>();
         builder.Services.AddScoped<FrogRollService>();

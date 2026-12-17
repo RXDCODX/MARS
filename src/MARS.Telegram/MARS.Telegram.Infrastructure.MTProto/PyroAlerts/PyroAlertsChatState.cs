@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,10 @@ namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 /// Пауза ленты PyroAlerts. Состояние лежит в <c>TelegramRootState</c> рядом с
 /// флагом RandomMem, поэтому переживает рестарт и не требует схемы БД.
 /// </summary>
-public sealed class PyroAlertsChatState(IDbContextFactory<ChatDbContext> dbContextFactory)
+public sealed class PyroAlertsChatState(
+    IDbContextFactory<ChatDbContext> dbContextFactory,
+    IBusinessActivityLogger businessActivity
+)
 {
     public const string StopStateName = "PyroAlertsChatIsStopped";
 
@@ -53,6 +57,23 @@ public sealed class PyroAlertsChatState(IDbContextFactory<ChatDbContext> dbConte
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "pyro-alerts",
+                Action = stopped ? "feed-paused" : "feed-resumed",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                ActorDisplayName = "MARS.Telegram",
+                Platform = "telegram",
+                SubjectType = "pyro-alerts-chat",
+                Summary = stopped
+                    ? "приём медиа из донатного чата остановлен"
+                    : "приём медиа из донатного чата возобновлён",
+            }
+        );
+
         return stopped;
     }
 }

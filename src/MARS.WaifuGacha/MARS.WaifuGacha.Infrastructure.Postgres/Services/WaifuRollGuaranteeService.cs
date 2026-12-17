@@ -1,5 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Application.Models;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
@@ -9,7 +10,8 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 public class WaifuRollGuaranteeService(
     IDbContextFactory<WaifuDbContext> dbContextFactory,
-    ILogger<WaifuRollGuaranteeService> logger
+    ILogger<WaifuRollGuaranteeService> logger,
+    IBusinessActivityLogger businessActivity
 )
 {
     private const int GuaranteeRolls = 200;
@@ -38,6 +40,22 @@ public class WaifuRollGuaranteeService(
                 vipResponse.DropReason = "Гарант";
                 await DeleteGuaranteeAsync(twitchId);
 
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "vip-guarantee-dropped",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = twitchId,
+                        Platform = "Twitch",
+                        SubjectType = "vip-status",
+                        SubjectId = twitchId,
+                        Summary = "выпал VIP по гарантии",
+                        Metadata = new Dictionary<string, string?> { ["reason"] = "guarantee" },
+                    }
+                );
+
                 return OperationResult<VipDropResponse>.Ok(vipResponse);
             }
 
@@ -48,6 +66,22 @@ public class WaifuRollGuaranteeService(
             {
                 vipResponse.DropReason = "Случайность";
                 await ResetRollCountAsync(twitchId);
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "vip-guarantee-dropped",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = twitchId,
+                        Platform = "Twitch",
+                        SubjectType = "vip-status",
+                        SubjectId = twitchId,
+                        Summary = "выпал VIP случайно",
+                        Metadata = new Dictionary<string, string?> { ["reason"] = "random" },
+                    }
+                );
             }
             else
             {

@@ -7,13 +7,17 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.MediaStorage;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class DownloadCommand(IMarsGrpcClient grpcClient, ILogger<DownloadCommand> logger)
-    : BaseCommand
+public class DownloadCommand(
+    IMarsGrpcClient grpcClient,
+    IBusinessActivityLogger businessActivity,
+    ILogger<DownloadCommand> logger
+) : BaseCommand
 {
     public override string CommandName => "download";
 
@@ -77,6 +81,23 @@ public class DownloadCommand(IMarsGrpcClient grpcClient, ILogger<DownloadCommand
                 response.ArtifactKind == 2
                     ? $"✅ Загрузка аудио начата: {title}\n⏳ Скачивание может занять время...\n🆔 Job: {shortJobId}\nСтатус и отмена: Commands UI."
                     : $"✅ Видео начинает обрабатываться: {title}\n⏳ Скачивание может занять время...\n🆔 Job: {shortJobId}\nСтатус и отмена: Commands UI.";
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "media-download",
+                    Action = "download-requested",
+                    Outcome = BusinessActivityOutcome.Accepted,
+                    ActorType = "user",
+                    ActorId = parameters.TryGetValue("userId", out var actorId)
+                        ? actorId?.ToString()
+                        : null,
+                    Platform = platform.ToString(),
+                    SubjectType = "media-download",
+                    SubjectId = response.JobId,
+                    Summary = "запрошена загрузка медиа",
+                }
+            );
 
             return CommandResult.Accepted(ack, response.JobId);
         }

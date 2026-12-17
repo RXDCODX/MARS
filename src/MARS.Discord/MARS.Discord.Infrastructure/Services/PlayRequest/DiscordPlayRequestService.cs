@@ -8,6 +8,7 @@ using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Kernel.Observability;
 
 namespace MARS.Discord.Infrastructure.Services.PlayRequest;
 
@@ -16,6 +17,7 @@ public class DiscordPlayRequestService(
     IDiscordGatewayService gatewayService,
     IYouTubeResolver youTubeResolver,
     DiscordPlayAudioCacheService audioCacheService,
+    IBusinessActivityLogger businessActivity,
     ILogger<DiscordPlayRequestService> logger
 ) : IHostedService
 {
@@ -220,6 +222,12 @@ public class DiscordPlayRequestService(
         CancellationToken cancellationToken
     )
     {
+        var author = args.Author;
+        if (author is null)
+        {
+            return;
+        }
+
         var track = await youTubeResolver.ResolveVideoAsync(videoUrl, cancellationToken);
 
         if (track is not null)
@@ -240,6 +248,8 @@ public class DiscordPlayRequestService(
                 statusMessage.Id,
                 track,
                 attachmentLimit,
+                author.Id,
+                author.GlobalName ?? author.Username,
                 cancellationToken
             );
         }
@@ -310,6 +320,8 @@ public class DiscordPlayRequestService(
                     originalMessage.Id,
                     track,
                     attachmentLimit,
+                    interaction.User.Id,
+                    interaction.User.GlobalName ?? interaction.User.Username,
                     CancellationToken.None
                 );
             }
@@ -422,6 +434,8 @@ public class DiscordPlayRequestService(
                 args.Message.Id,
                 selectedTrack,
                 attachmentLimit,
+                session.UserId,
+                args.User.GlobalName ?? args.User.Username,
                 CancellationToken.None
             );
         }
@@ -445,6 +459,8 @@ public class DiscordPlayRequestService(
         ulong replyMessageId,
         BaseTrackInfo track,
         long attachmentLimit,
+        ulong userId,
+        string? userName,
         CancellationToken cancellationToken
     )
     {
@@ -471,6 +487,15 @@ public class DiscordPlayRequestService(
                 builder.AddFile(preparedAudioResult.Data.FileName, fileStream, true);
 
                 await client.SendMessageAsync(channel, builder);
+
+                LogPlayActivity(
+                    "track-delivered",
+                    BusinessActivityOutcome.Succeeded,
+                    "доставил трек по запросу /play",
+                    userId,
+                    userName,
+                    track.VideoId
+                );
             }
             catch (Exception ex)
             {
@@ -478,6 +503,17 @@ public class DiscordPlayRequestService(
                     ex,
                     "Ошибка отправки Discord play аудиофайла для {VideoId}",
                     track.VideoId
+                );
+
+                LogPlayActivity(
+                    "play-failed",
+                    BusinessActivityOutcome.Failed,
+                    "ошибка доставки трека по запросу /play",
+                    userId,
+                    userName,
+                    track.VideoId,
+                    "send-failed",
+                    exception: ex
                 );
 
                 if (interaction is not null)
@@ -500,6 +536,16 @@ public class DiscordPlayRequestService(
         }
         else
         {
+            LogPlayActivity(
+                "play-failed",
+                BusinessActivityOutcome.Rejected,
+                "не удалось подготовить трек по запросу /play",
+                userId,
+                userName,
+                track.VideoId,
+                "prepare-failed"
+            );
+
             var errorMessage = string.IsNullOrWhiteSpace(preparedAudioResult.Message)
                 ? "Не удалось подготовить файл для отправки."
                 : preparedAudioResult.Message;
@@ -516,6 +562,48 @@ public class DiscordPlayRequestService(
             {
                 await channel.SendMessageAsync(errorMessage);
             }
+        }
+    }
+
+    private void LogPlayActivity(
+        string action,
+        BusinessActivityOutcome outcome,
+        string summary,
+        ulong userId,
+        string? userName,
+        string? videoId,
+        string? reason = null,
+        Exception? exception = null
+    )
+    {
+        var activity = new BusinessActivity
+        {
+            Category = "discord-play",
+            Action = action,
+            Outcome = outcome,
+            Level =
+                outcome == BusinessActivityOutcome.Failed
+                    ? BusinessActivityLevel.Error
+                    : BusinessActivityLevel.Information,
+            ActorType = "user",
+            ActorId = userId.ToString(CultureInfo.InvariantCulture),
+            ActorDisplayName = userName,
+            Platform = "Discord",
+            SubjectType = "track",
+            SubjectId = videoId,
+            Summary = summary,
+            Metadata = reason is null
+                ? null
+                : new Dictionary<string, string?> { ["reason"] = reason },
+        };
+
+        if (exception is null)
+        {
+            businessActivity.Log(activity);
+        }
+        else
+        {
+            businessActivity.Log(activity, exception);
         }
     }
 

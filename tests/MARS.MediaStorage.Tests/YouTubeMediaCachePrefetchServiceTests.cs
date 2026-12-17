@@ -3,6 +3,7 @@ using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Infrastructure.Media.YouTube;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -37,7 +38,15 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         var events = new List<YouTubeMediaCacheCompletedEvent>();
         var bus = CreateBus(events);
         var store = CreateStore(workDirectory);
-        var service = CreateService(api, repository, store, bus, workDirectory);
+        var activities = new Mock<IBusinessActivityLogger>();
+        var service = CreateService(
+            api,
+            repository,
+            store,
+            bus,
+            workDirectory,
+            activity: activities.Object
+        );
 
         try
         {
@@ -68,6 +77,17 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         Assert.Equal(new[] { "audio", "video" }, events.Select(item => item.Kind));
         Assert.EndsWith("/video-1/audio.m4a", events[0].MediaUrl);
         Assert.EndsWith("/video-1/video.mp4", events[1].MediaUrl);
+        activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "youtube-cache"
+                        && entry.Action == "prefetched"
+                        && entry.SubjectId == "video-1"
+                    )
+                ),
+            Times.Exactly(2)
+        );
     }
 
     /// <summary>
@@ -293,13 +313,15 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
             )
         );
         var events = new List<YouTubeMediaCacheCompletedEvent>();
+        var activities = new Mock<IBusinessActivityLogger>();
         var service = CreateService(
             api,
             repository,
             CreateStore(workDirectory),
             CreateBus(events),
             workDirectory,
-            retryCount: 0
+            retryCount: 0,
+            activity: activities.Object
         );
 
         try
@@ -325,6 +347,18 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         Assert.Null(completed.MediaUrl);
         Assert.NotNull(completed.FailureReason);
         Assert.DoesNotContain("token", completed.FailureReason);
+        activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "youtube-cache"
+                        && entry.Action == "prefetch-failed"
+                        && entry.Outcome == BusinessActivityOutcome.Failed
+                    ),
+                    It.IsAny<InvalidOperationException>()
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -506,6 +540,7 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
                 }
             )
         );
+        services.AddSingleton(Mock.Of<IBusinessActivityLogger>());
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
         services.AddScoped(_ => bus.Object);
         services.AddSingleton<YouTubeMediaCachePrefetchService>();
@@ -629,6 +664,7 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
         YouTubeMediaCacheStore store,
         Mock<IMessageBus> bus,
         string workDirectory,
+        IBusinessActivityLogger? activity = null,
         int retryCount = 0
     )
     {
@@ -654,6 +690,7 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
                 }
             ),
             new FakeTimeProvider(Now),
+            activity ?? Mock.Of<IBusinessActivityLogger>(),
             NullLogger<YouTubeMediaCachePrefetchService>.Instance
         );
     }
@@ -688,6 +725,7 @@ public sealed class YouTubeMediaCachePrefetchServiceTests
                 new YouTubeCacheOptions { PublicPathPrefix = "/api/MediaStorage/cache" }
             ),
             new FakeTimeProvider(Now),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<YouTubeMediaCacheService>.Instance
         );
 

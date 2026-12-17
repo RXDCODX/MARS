@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using MARS.Commands.Domain.Entities;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -19,6 +20,7 @@ public sealed class TekkenFrameDataService(
     ITekkenRedisCache redisCache,
     IOptions<TekkenFrameDataOptions> options,
     IOptions<TekkenRedisOptions> redisOptions,
+    IBusinessActivityLogger businessActivity,
     ILogger<TekkenFrameDataService> logger
 ) : ITekkenFrameDataService
 {
@@ -139,60 +141,98 @@ public sealed class TekkenFrameDataService(
 
         try
         {
-            var sourceCharacters = await source.GetCharactersAsync(cancellationToken);
-            var rosterSlugs = sourceCharacters
-                .Select(character => character.Slug.Trim().ToLowerInvariant())
-                .Where(slug => slug.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            TekkenFrameMetadata metadata;
-
             try
             {
-                metadata = await source.GetMetadataAsync(rosterSlugs, cancellationToken);
-            }
-            catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
-            {
-                logger.LogWarning(ex, "Не удалось загрузить метаданные Okizeme");
-                metadata = new TekkenFrameMetadata();
-            }
-
-            var incoming = sourceCharacters
-                .Select(character =>
-                    TekkenFrameDataConverter.ToCharacter(
-                        character,
-                        metadata.DisplayNames.GetValueOrDefault(character.Slug)
-                    )
-                )
-                .Where(character => character.Slug.Length > 0)
-                .GroupBy(character => character.Slug, StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .ToList();
-
-            IReadOnlyList<TekkenCharacter> roster;
-
-            using (var scope = scopeFactory.CreateScope())
-            {
-                var repository =
-                    scope.ServiceProvider.GetRequiredService<ITekkenFrameDataRepository>();
-                await repository.ReplaceRosterAsync(incoming, cancellationToken);
-                roster = await repository.GetRosterAsync(cancellationToken);
+                var sourceCharacters = await source.GetCharactersAsync(cancellationToken);
+                var rosterSlugs = sourceCharacters
+                    .Select(character => character.Slug.Trim().ToLowerInvariant())
+                    .Where(slug => slug.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                TekkenFrameMetadata metadata;
 
                 try
                 {
-                    await SyncImagesAsync(repository, roster, cancellationToken);
+                    metadata = await source.GetMetadataAsync(rosterSlugs, cancellationToken);
                 }
                 catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
                 {
-                    logger.LogWarning(ex, "Не удалось синхронизировать изображения персонажей");
+                    logger.LogWarning(ex, "Не удалось загрузить метаданные Okizeme");
+                    metadata = new TekkenFrameMetadata();
                 }
-            }
 
-            lock (_cacheGate)
+                var incoming = sourceCharacters
+                    .Select(character =>
+                        TekkenFrameDataConverter.ToCharacter(
+                            character,
+                            metadata.DisplayNames.GetValueOrDefault(character.Slug)
+                        )
+                    )
+                    .Where(character => character.Slug.Length > 0)
+                    .GroupBy(character => character.Slug, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => group.First())
+                    .ToList();
+
+                IReadOnlyList<TekkenCharacter> roster;
+
+                using (var scope = scopeFactory.CreateScope())
+                {
+                    var repository =
+                        scope.ServiceProvider.GetRequiredService<ITekkenFrameDataRepository>();
+                    await repository.ReplaceRosterAsync(incoming, cancellationToken);
+                    roster = await repository.GetRosterAsync(cancellationToken);
+
+                    try
+                    {
+                        await SyncImagesAsync(repository, roster, cancellationToken);
+                    }
+                    catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
+                    {
+                        logger.LogWarning(ex, "Не удалось синхронизировать изображения персонажей");
+                    }
+                }
+
+                lock (_cacheGate)
+                {
+                    _rosterCache = new RosterCache(roster, DateTimeOffset.UtcNow);
+                    _aliasesCache = null;
+                    _movesCache.Clear();
+                }
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "tekken-framedata",
+                        Action = "roster-synced",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        SubjectType = "roster",
+                        SubjectId = "tekken8",
+                        Summary = $"список персонажей Tekken 8 обновлён: {roster.Count}",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["characters"] = roster.Count.ToString(),
+                        },
+                    }
+                );
+            }
+            catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
             {
-                _rosterCache = new RosterCache(roster, DateTimeOffset.UtcNow);
-                _aliasesCache = null;
-                _movesCache.Clear();
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "tekken-framedata",
+                        Action = "roster-synced",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "system",
+                        SubjectType = "roster",
+                        SubjectId = "tekken8",
+                        Summary = "не удалось обновить список персонажей Tekken 8",
+                        Level = BusinessActivityLevel.Error,
+                    },
+                    ex
+                );
+                throw;
             }
         }
         finally
@@ -477,6 +517,18 @@ public sealed class TekkenFrameDataService(
             normalizedAlias,
             character.Slug
         );
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "tekken-framedata",
+                Action = "alias-added",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "character",
+                SubjectId = character.Slug,
+                Summary = $"добавлен алиас персонажа {character.Name}",
+            }
+        );
         return updated;
     }
 
@@ -515,6 +567,18 @@ public sealed class TekkenFrameDataService(
             "Удалён алиас {Alias} у персонажа {CharacterSlug}",
             normalizedAlias,
             character.Slug
+        );
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "tekken-framedata",
+                Action = "alias-removed",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "character",
+                SubjectId = character.Slug,
+                Summary = $"удалён алиас персонажа {character.Name}",
+            }
         );
         return updated;
     }

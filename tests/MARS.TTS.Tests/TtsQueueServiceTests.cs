@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using MARS.TTS.Application.Models;
 using MARS.TTS.Application.Ports;
 using MARS.TTS.Application.Services;
@@ -81,13 +82,15 @@ public class TtsQueueServiceTests
             )
             .ReturnsAsync(Rendered);
         var broadcaster = CreateBroadcaster();
-        var queue = CreateQueue(presence, synthesizer, broadcaster);
+        var businessActivity = new Mock<IBusinessActivityLogger>();
+        var queue = CreateQueue(presence, synthesizer, broadcaster, businessActivity);
 
         await queue.StartAsync(ct);
         try
         {
             await queue.EnqueueAsync(CreateMessage("m2"), ct);
             await WaitUntilAsync(() => synthesizer.Invocations.Count > 0, ct);
+            await WaitUntilAsync(() => businessActivity.Invocations.Count > 0, ct);
         }
         finally
         {
@@ -107,6 +110,67 @@ public class TtsQueueServiceTests
                     It.IsAny<CancellationToken>()
                 ),
             Times.AtLeastOnce
+        );
+        businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "tts"
+                        && activity.Action == "message-spoken"
+                        && activity.SubjectId == "m2"
+                        && activity.ActorId == "42"
+                    )
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task MuteAndVolumeChangesAreLogged()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var presence = new FakeTtsHubPresence();
+        var synthesizer = new Mock<ITtsSynthesizer>();
+        var broadcaster = CreateBroadcaster();
+        var businessActivity = new Mock<IBusinessActivityLogger>();
+        var queue = CreateQueue(presence, synthesizer, broadcaster, businessActivity);
+
+        await queue.SetMutedAsync(true, 1.0, ct);
+        await queue.SetMutedAsync(false, 1.0, ct);
+        await queue.SetVolumeAsync(0.5, ct);
+
+        businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "tts"
+                        && activity.Action == "muted"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+        businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "tts"
+                        && activity.Action == "unmuted"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+        businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "tts"
+                        && activity.Action == "volume-changed"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
         );
     }
 
@@ -319,7 +383,8 @@ public class TtsQueueServiceTests
     private static TtsQueueService CreateQueue(
         ITtsHubPresence presence,
         Mock<ITtsSynthesizer> synthesizer,
-        Mock<ITtsBroadcaster> broadcaster
+        Mock<ITtsBroadcaster> broadcaster,
+        Mock<IBusinessActivityLogger>? businessActivity = null
     )
     {
         var configuration = new ConfigurationBuilder()
@@ -336,9 +401,10 @@ public class TtsQueueServiceTests
             broadcaster.Object,
             presence,
             Options.Create(new TtsAssetsOptions()),
-            NullLogger<TtsQueueService>.Instance,
             emotes.Object,
-            configuration
+            configuration,
+            businessActivity?.Object ?? Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<TtsQueueService>.Instance
         );
     }
 
