@@ -6,6 +6,7 @@ using DSharpPlus.EventArgs;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Shared.Kernel.Observability;
 using MARS.Shared.Kernel.Text;
 
 namespace MARS.Discord.Infrastructure.Services.LinkRules;
@@ -25,6 +26,7 @@ public sealed class DiscordLinkRuleReplacer(
     IDiscordGatewayService gatewayService,
     ILinkRuleProvider ruleProvider,
     TimeProvider timeProvider,
+    IBusinessActivityLogger businessActivity,
     ILogger<DiscordLinkRuleReplacer> logger
 ) : IHostedService
 {
@@ -205,6 +207,26 @@ public sealed class DiscordLinkRuleReplacer(
             report.Answered
         );
 
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "link-rules",
+                Action = "discord-backfill-completed",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.Discord",
+                Platform = "Discord",
+                SubjectType = "link-rules",
+                Summary = "завершил догон сообщений замены ссылок",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["channels"] = report.Channels.ToString(CultureInfo.InvariantCulture),
+                    ["matched"] = report.Matched.ToString(CultureInfo.InvariantCulture),
+                    ["answered"] = report.Answered.ToString(CultureInfo.InvariantCulture),
+                },
+            }
+        );
+
         return report;
     }
 
@@ -330,7 +352,38 @@ public sealed class DiscordLinkRuleReplacer(
             return;
         }
 
-        await ApplyAsync(message, replacement.Text, replacement.Action, cancellationToken);
+        var applied = await ApplyAsync(
+            message,
+            replacement.Text,
+            replacement.Action,
+            cancellationToken
+        );
+
+        if (!applied)
+        {
+            return;
+        }
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "link-rules",
+                Action = "discord-replacement-applied",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "user",
+                ActorId = message.AuthorId.ToString(CultureInfo.InvariantCulture),
+                ActorDisplayName = message.DisplayName ?? message.Username,
+                Platform = "Discord",
+                SubjectType = "discord-message",
+                SubjectId = message.MessageId.ToString(CultureInfo.InvariantCulture),
+                Summary = "заменил ссылки в сообщении Discord",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["channelId"] = message.ChannelId.ToString(CultureInfo.InvariantCulture),
+                    ["action"] = replacement.Action.ToString(),
+                },
+            }
+        );
     }
 
     /// <summary>
@@ -467,7 +520,7 @@ public sealed class DiscordLinkRuleReplacer(
         return builder.ToString();
     }
 
-    private async Task ApplyAsync(
+    private async Task<bool> ApplyAsync(
         DiscordLinkRuleMessage message,
         string text,
         LinkRuleAction action,
@@ -495,10 +548,10 @@ public sealed class DiscordLinkRuleReplacer(
 
                     if (action == LinkRuleAction.DeleteElseReply)
                     {
-                        await SendReplyAsync(message, text, cancellationToken);
+                        return await SendReplyAsync(message, text, cancellationToken);
                     }
 
-                    return;
+                    return false;
                 }
 
                 var posted = await gatewayService.SendMessageAsync(
@@ -516,15 +569,14 @@ public sealed class DiscordLinkRuleReplacer(
                     );
                 }
 
-                return;
+                return posted.Success;
 
             default:
-                await SendReplyAsync(message, text, cancellationToken);
-                return;
+                return await SendReplyAsync(message, text, cancellationToken);
         }
     }
 
-    private async Task SendReplyAsync(
+    private async Task<bool> SendReplyAsync(
         DiscordLinkRuleMessage message,
         string text,
         CancellationToken cancellationToken
@@ -545,6 +597,8 @@ public sealed class DiscordLinkRuleReplacer(
                 result.Message
             );
         }
+
+        return result.Success;
     }
 
     private void CleanupSeen(DateTimeOffset now)

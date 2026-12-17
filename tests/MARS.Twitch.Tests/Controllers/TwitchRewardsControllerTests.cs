@@ -1,3 +1,4 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Controllers;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
@@ -33,6 +34,7 @@ public class TwitchRewardsControllerTests
             factory.Object,
             configuration,
             authNotifier,
+            Mock.Of<IBusinessActivityLogger>(),
             TimeProvider.System
         );
 

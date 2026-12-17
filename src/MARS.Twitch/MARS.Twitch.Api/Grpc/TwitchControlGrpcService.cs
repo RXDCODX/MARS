@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.Shared.Contracts.Clients;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services;
@@ -42,6 +43,7 @@ public sealed class TwitchControlGrpcService(
     ITwitchUserEnsureService? twitchUserEnsureService = null,
     TwitchUserInfoService? twitchUserInfoService = null,
     IDbContextFactory<TwitchDbContext>? twitchDbContextFactory = null,
+    IBusinessActivityLogger? businessActivity = null,
     ILogger<TwitchControlGrpcService> logger = null!
 ) : ProtoTwitch.TwitchControlService.TwitchControlServiceBase
 {
@@ -242,6 +244,19 @@ public sealed class TwitchControlGrpcService(
         )
         {
             logger?.LogWarning("Reward refund has no reward/redemption ids, skipped");
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-reward",
+                    Action = "reward-refunded",
+                    Outcome = BusinessActivityOutcome.Rejected,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "reward",
+                    Summary = "пропустил возврат награды без идентификаторов",
+                }
+            );
             return new ProtoTwitch.BoolResult { Success = true };
         }
 
@@ -249,6 +264,21 @@ public sealed class TwitchControlGrpcService(
         if (string.IsNullOrWhiteSpace(accessToken))
         {
             logger?.LogWarning("Reward refund: no access token available");
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-reward",
+                    Action = "reward-refunded",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "reward",
+                    SubjectId = request.RewardId,
+                    Summary = "не удалось вернуть награду: нет токена Twitch",
+                    Level = BusinessActivityLevel.Error,
+                }
+            );
             return new ProtoTwitch.BoolResult { Success = false };
         }
 
@@ -271,11 +301,45 @@ public sealed class TwitchControlGrpcService(
                 request.RewardId,
                 request.Reason
             );
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-reward",
+                    Action = "reward-refunded",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "reward",
+                    SubjectId = request.RewardId,
+                    Summary = $"вернул {request.RedemptionIds.Count} погашений награды",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["redemptionCount"] = request.RedemptionIds.Count.ToString(),
+                    },
+                }
+            );
             return new ProtoTwitch.BoolResult { Success = true };
         }
         catch (Exception ex)
         {
             logger?.LogError(ex, "Twitch operation failed");
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-reward",
+                    Action = "reward-refunded",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "reward",
+                    SubjectId = request.RewardId,
+                    Summary = "не удалось вернуть награду",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
             return new ProtoTwitch.BoolResult { Success = false };
         }
     }
@@ -288,6 +352,19 @@ public sealed class TwitchControlGrpcService(
         if (request is null || string.IsNullOrWhiteSpace(request.UserId))
         {
             logger?.LogWarning("MiniGame result has no user id, skipped");
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-minigame",
+                    Action = "win-recorded",
+                    Outcome = BusinessActivityOutcome.Rejected,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.Twitch",
+                    Platform = "Twitch",
+                    SubjectType = "minigame",
+                    Summary = "отклонил запись победы без пользователя",
+                }
+            );
             return new ProtoTwitch.BoolResult { Success = true };
         }
 
@@ -314,11 +391,47 @@ public sealed class TwitchControlGrpcService(
                     break;
             }
 
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-minigame",
+                    Action = "win-recorded",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "user",
+                    ActorId = request.UserId,
+                    ActorDisplayName = request.UserName,
+                    Platform = "Twitch",
+                    SubjectType = "minigame",
+                    SubjectId = request.Game,
+                    Summary = $"записал победу в мини-игре {request.Game}",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["withWaifu"] = request.WithWaifu.ToString(),
+                    },
+                }
+            );
             return new ProtoTwitch.BoolResult { Success = true };
         }
         catch (Exception ex)
         {
             logger?.LogError(ex, "Failed to record mini-game result");
+            businessActivity?.Log(
+                new BusinessActivity
+                {
+                    Category = "twitch-minigame",
+                    Action = "win-recorded",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "user",
+                    ActorId = request.UserId,
+                    ActorDisplayName = request.UserName,
+                    Platform = "Twitch",
+                    SubjectType = "minigame",
+                    SubjectId = request.Game,
+                    Summary = "не удалось записать победу в мини-игре",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
             return new ProtoTwitch.BoolResult { Success = false };
         }
     }

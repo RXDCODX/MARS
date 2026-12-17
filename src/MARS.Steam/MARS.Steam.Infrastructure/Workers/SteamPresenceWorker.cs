@@ -36,6 +36,7 @@ public sealed class SteamPresenceWorker(
     public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
     private string? _rejectedToken;
+    private bool _missingAccountLogged;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -74,8 +75,28 @@ public sealed class SteamPresenceWorker(
         {
             connectionState.ReportFailure("Учётная запись Steam не подключена.");
 
+            if (!_missingAccountLogged)
+            {
+                _missingAccountLogged = true;
+                activity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "steam-account",
+                        Action = "logon-failed",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        ActorType = "system",
+                        SubjectType = "steam-account",
+                        SubjectId = account?.Id.ToString(CultureInfo.InvariantCulture),
+                        Summary = "Вход в Steam не выполнен: учётная запись не подключена",
+                        Level = BusinessActivityLevel.Error,
+                    }
+                );
+            }
+
             return false;
         }
+
+        _missingAccountLogged = false;
 
         if (string.Equals(_rejectedToken, account.RefreshToken, StringComparison.Ordinal))
         {

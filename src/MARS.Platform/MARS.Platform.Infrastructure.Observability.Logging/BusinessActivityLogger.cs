@@ -21,10 +21,15 @@ public sealed class BusinessActivityLogger : IBusinessActivityLogger
     );
 
     private readonly ILogger<BusinessActivityLogger> _logger;
+    private readonly string _serviceName;
 
-    public BusinessActivityLogger(ILogger<BusinessActivityLogger> logger)
+    public BusinessActivityLogger(
+        ILogger<BusinessActivityLogger> logger,
+        string? serviceName = null
+    )
     {
         _logger = logger;
+        _serviceName = serviceName ?? string.Empty;
     }
 
     public void Log(BusinessActivity activity)
@@ -48,6 +53,15 @@ public sealed class BusinessActivityLogger : IBusinessActivityLogger
         var platform = NormalizePlatform(activity.Platform);
         var summary = NormalizeSummary(activity.Summary);
         var level = MapLevel(activity.Level, activity.Outcome);
+
+        BusinessActivityMetrics.Activities.Add(
+            1,
+            new KeyValuePair<string, object?>("service", _serviceName),
+            new KeyValuePair<string, object?>("category", category),
+            new KeyValuePair<string, object?>("action", action),
+            new KeyValuePair<string, object?>("outcome", outcome),
+            new KeyValuePair<string, object?>("platform", platform ?? string.Empty)
+        );
 
         var properties = new Dictionary<string, object?>(StringComparer.Ordinal)
         {

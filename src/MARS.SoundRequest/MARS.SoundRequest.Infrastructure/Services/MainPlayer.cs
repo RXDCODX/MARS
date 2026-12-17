@@ -2,6 +2,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Ports;
@@ -29,6 +30,7 @@ public class MainPlayer(
     IMarsSchemaReady<MediaDbContext> schemaReady,
     IOptions<SoundRequestConfiguration> soundRequestOptions,
     IOptions<SpotifySoundRequestConfiguration> spotifyOptions,
+    IBusinessActivityLogger businessActivity,
     ILogger<MainPlayer> logger,
     IMarsGrpcClient? grpcClient = null
 ) : IPlayerController, IHostedService, IDisposable
@@ -179,6 +181,18 @@ public class MainPlayer(
             await UpdateQueueItemLastPlayedAsync(queueItem);
 
             logger.LogInformation("Трек успешно запущен: {TrackName}", queueItem.Track.TrackName);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "track-played",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "system",
+                    SubjectType = "track",
+                    SubjectId = queueItem.TrackId.ToString(),
+                    Summary = "запустил трек",
+                }
+            );
         }
         catch (Exception ex)
         {
@@ -186,6 +200,20 @@ public class MainPlayer(
                 ex,
                 "Ошибка при воспроизведении трека: {TrackName}",
                 queueItem.Track!.TrackName
+            );
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "track-played",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    SubjectType = "track",
+                    SubjectId = queueItem.TrackId.ToString(),
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось запустить трек",
+                },
+                ex
             );
             await TrackEventRelayOnError(queueItem.Track);
         }
@@ -232,6 +260,22 @@ public class MainPlayer(
         }
 
         await PlayNextFromQueueAsync();
+
+        if (currentTrack != null)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "track-skipped",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "system",
+                    SubjectType = "track",
+                    SubjectId = currentTrack.Id.ToString(),
+                    Summary = "пропустил текущий трек",
+                }
+            );
+        }
     }
 
     public async Task SetVolumeAsync(float volume, CancellationToken ct)
@@ -252,6 +296,17 @@ public class MainPlayer(
         }
 
         await stateManager.SetMutedAsync(true, notify: true);
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "sound-request",
+                Action = "player-muted",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "system",
+                SubjectType = "player",
+                Summary = "заглушил плеер",
+            }
+        );
     }
 
     public async Task UnmuteAsync(CancellationToken ct)
@@ -266,6 +321,17 @@ public class MainPlayer(
         }
 
         await stateManager.SetMutedAsync(false, notify: true);
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "sound-request",
+                Action = "player-unmuted",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "system",
+                SubjectType = "player",
+                Summary = "снял глушение с плеера",
+            }
+        );
     }
 
     public async Task SetVideoDisplayAsync(VideoDisplay videoDisplay, CancellationToken ct)
@@ -338,6 +404,18 @@ public class MainPlayer(
             }
 
             await PlayAsync(previousQueueItem, _cancellationToken);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "track-previous",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "system",
+                    SubjectType = "track",
+                    SubjectId = previousQueueItem.TrackId.ToString(),
+                    Summary = "включил предыдущий трек из истории",
+                }
+            );
         }
         else
         {

@@ -3,6 +3,7 @@ using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
@@ -29,6 +30,7 @@ public class RewardRedemptionPublisherTests
 {
     private readonly TwitchTestDbContextFactory _factory = new();
     private readonly Mock<IMessageBus> _bus = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly List<object> _published = [];
     private readonly RewardRedemptionPublisher _publisher;
 
@@ -53,6 +55,7 @@ public class RewardRedemptionPublisherTests
             new Mock<IMarsGrpcClient>().Object,
             _factory,
             new TestLifetime(),
+            _businessActivity.Object,
             NullLogger<RewardRedemptionPublisher>.Instance
         );
     }
@@ -72,6 +75,17 @@ public class RewardRedemptionPublisherTests
         var published = Assert.Single(_published);
         var rewardEvent = Assert.IsType<RewardRedeemedEvent>(published);
         Assert.Equal("Аяка", rewardEvent.RewardTitle);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "twitch-reward"
+                        && entry.Action == "reward-redeemed"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>
@@ -181,12 +195,24 @@ public class RewardRedemptionPublisherTests
             new Mock<IMarsGrpcClient>().Object,
             _factory,
             new TestLifetime(),
+            _businessActivity.Object,
             NullLogger<RewardRedemptionPublisher>.Instance
         );
 
         await PublishAsync(publisher, Redemption("reward-1", "Аяка"));
 
         Assert.Empty(_published);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "twitch-reward"
+                        && entry.Action == "reward-rejected"
+                        && entry.Outcome == BusinessActivityOutcome.Rejected
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -205,6 +231,7 @@ public class RewardRedemptionPublisherTests
             storage,
             _factory,
             new TestLifetime(),
+            _businessActivity.Object,
             NullLogger<RewardRedemptionPublisher>.Instance
         );
 

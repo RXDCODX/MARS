@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Models;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 /// </summary>
 public class MikuMondayService(
     IDbContextFactory<WaifuDbContext> factory,
+    IBusinessActivityLogger businessActivity,
     ILogger<MikuMondayService> logger
 )
 {
@@ -119,6 +121,28 @@ public class MikuMondayService(
                 displayName,
                 selected.Number,
                 selected.TrackName
+            );
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "waifu",
+                    Action = "miku-monday-track-picked",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "user",
+                    ActorId = twitchUserId,
+                    ActorDisplayName = displayName,
+                    Platform = "Twitch",
+                    SubjectType = "miku-monday-track",
+                    SubjectId = selected.BaseTrackInfoId.ToString(),
+                    Summary = $"выбрал трек Miku Monday #{selected.Number}",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["trackNumber"] = selected.Number.ToString(),
+                        ["year"] = weekInfo.Year.ToString(CultureInfo.InvariantCulture),
+                        ["week"] = weekInfo.WeekOfYear.ToString(CultureInfo.InvariantCulture),
+                    },
+                }
             );
         }
         catch (Exception ex)

@@ -154,10 +154,15 @@ public class ScoreboardService(
 
         if (currentState != null)
         {
+            var changed = currentState.IsVisible != isVisible;
             currentState.IsVisible = isVisible;
             currentState.UpdatedAt = DateTime.Now;
             await context.SaveChangesAsync();
             logger.LogInformation("Scoreboard visibility set to: {IsVisible}", isVisible);
+            if (changed)
+            {
+                LogVisibilityChanged(isVisible);
+            }
             var visibleDto = await GetCurrentStateAsync();
             await _broadcaster.BroadcastAsync(
                 new ScoreboardContractEvent
@@ -178,6 +183,7 @@ public class ScoreboardService(
         context.ScoreboardStates.Add(newState);
         await context.SaveChangesAsync();
         logger.LogInformation("Scoreboard state created with visibility: {IsVisible}", isVisible);
+        LogVisibilityChanged(isVisible);
         var createdDto = await GetCurrentStateAsync();
         await _broadcaster.BroadcastAsync(
             new ScoreboardContractEvent
@@ -278,6 +284,25 @@ public class ScoreboardService(
             }
         );
         return true;
+    }
+
+    private void LogVisibilityChanged(bool isVisible)
+    {
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "scoreboard",
+                Action = "visibility-changed",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "user",
+                SubjectType = "scoreboard",
+                Summary = isVisible ? "табло показано" : "табло скрыто",
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["isVisible"] = isVisible ? "true" : "false",
+                },
+            }
+        );
     }
 
     private static ScoreboardDto CreateDefaultState()

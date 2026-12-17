@@ -48,6 +48,34 @@ public sealed class PyroAlertsMembershipEventHandlerTests : IDisposable
         Assert.True(joined?.PyroAlertsChatMember);
         Assert.False(left?.PyroAlertsChatMember);
         Assert.False(kicked?.PyroAlertsChatMember);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "member-joined" && entry.ActorId == "1"
+                    )
+                ),
+            Times.Once
+        );
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "member-left" && entry.ActorId == "2"
+                    )
+                ),
+            Times.Once
+        );
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "member-left" && entry.ActorId == "3"
+                    )
+                ),
+            Times.Once
+        );
+        _activities.VerifyNoOtherCalls();
     }
 
     /// <summary>
@@ -116,8 +144,7 @@ public sealed class PyroAlertsMembershipEventHandlerTests : IDisposable
     private PyroAlertsMembershipEventHandler CreateHandler() =>
         new(
             Options.Create(new TelegramConfiguration { PyroAlertsChatId = ConfiguredChatId }),
-            new PyroAlertsAccessService(_factory),
-            _activities.Object,
+            new PyroAlertsAccessService(_factory, _activities.Object),
             NullLogger<PyroAlertsMembershipEventHandler>.Instance
         );
 

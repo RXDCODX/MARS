@@ -1,5 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,10 @@ using Microsoft.EntityFrameworkCore;
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-public class MikuRollService(IDbContextFactory<WaifuDbContext> factory)
+public class MikuRollService(
+    IDbContextFactory<WaifuDbContext> factory,
+    IBusinessActivityLogger businessActivity
+)
 {
     public async Task<MikuModule?> RollTheMiku()
     {
@@ -30,11 +34,45 @@ public class MikuRollService(IDbContextFactory<WaifuDbContext> factory)
                 await dbContext.SaveChangesAsync();
 
                 result = module;
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "miku-rolled",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "system",
+                        ActorDisplayName = "MARS.WaifuGacha",
+                        Platform = "Twitch",
+                        SubjectType = "miku-module",
+                        SubjectId = module.PageId.ToString(),
+                        Summary = $"выпал Miku-модуль \"{module.Title}\"",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["orderCount"] = module.OrderCount.ToString(),
+                        },
+                    }
+                );
             }
         }
-        catch
+        catch (Exception ex)
         {
             // Ошибка при ролле - возвращаем null
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "waifu",
+                    Action = "miku-rolled",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    ActorDisplayName = "MARS.WaifuGacha",
+                    Platform = "Twitch",
+                    SubjectType = "miku-module",
+                    Summary = "не удалось выполнить ролл Miku-модуля",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
+            );
         }
 
         return result;

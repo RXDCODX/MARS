@@ -1,7 +1,9 @@
 using MARS.Shared.Contracts.Clients;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Xunit;
 
 namespace MARS.WaifuGacha.Tests.Services;
@@ -9,6 +11,7 @@ namespace MARS.WaifuGacha.Tests.Services;
 public class MikuMondayServiceTests : IAsyncLifetime
 {
     private readonly WaifuTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly MikuMondayService _service;
 
     public MikuMondayServiceTests()
@@ -20,7 +23,11 @@ public class MikuMondayServiceTests : IAsyncLifetime
             cleanup.SaveChanges();
         }
 
-        _service = new MikuMondayService(_factory, NullLogger<MikuMondayService>.Instance);
+        _service = new MikuMondayService(
+            _factory,
+            _businessActivity.Object,
+            NullLogger<MikuMondayService>.Instance
+        );
     }
 
     public async ValueTask InitializeAsync()
@@ -70,6 +77,17 @@ public class MikuMondayServiceTests : IAsyncLifetime
         var first = await _service.GetRandomTrackForUserAsync("u1", "User1", ct);
         Assert.True(first.IsSuccess);
         Assert.NotNull(first.Track);
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "waifu"
+                        && entry.Action == "miku-monday-track-picked"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
 
         var second = await _service.GetRandomTrackForUserAsync("u1", "User1", ct);
         Assert.False(second.IsSuccess);

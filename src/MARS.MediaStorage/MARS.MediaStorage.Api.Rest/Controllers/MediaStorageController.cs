@@ -5,6 +5,7 @@ using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.Storage;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MARS.MediaStorage.Api.Rest.Controllers;
@@ -24,6 +25,7 @@ public class MediaStorageController(
     IMediaStorageService storage,
     IWebHostEnvironment webHostEnvironment,
     IMediaGitService gitService,
+    IBusinessActivityLogger businessActivity,
     IMediaStorageBrowserService? browser = null,
     IMediaGitStatusCache? gitStatusCache = null
 ) : ControllerBase
@@ -256,6 +258,8 @@ public class MediaStorageController(
 
         try
         {
+            using var suppressSteps = MediaStorageActivityScope.Suppress();
+
             await storage.IndexAsync(cancellationToken);
             var parent = GetParentDirectory(relative);
             var entries = await storage.ListDirectoryAsync(parent, cancellationToken);
@@ -297,6 +301,21 @@ public class MediaStorageController(
 
             if (uploaded.Succeeded == 1)
             {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "media-storage",
+                        Action = "replaced",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        ActorDisplayName = "MARS.MediaStorage",
+                        Platform = "MediaStorage",
+                        SubjectType = "media-storage",
+                        SubjectId = existing.Id.ToString(),
+                        Summary = "заменил файл в хранилище",
+                    }
+                );
+
                 return Ok(
                     OperationResult<BulkOperationResultDto>.Ok(new BulkOperationResultDto(uploaded))
                 );
@@ -559,6 +578,27 @@ public class MediaStorageController(
                     )
                 );
             }
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "media-storage",
+                    Action = "git-synced",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "admin",
+                    ActorDisplayName = "MARS.MediaStorage",
+                    Platform = "MediaStorage",
+                    SubjectType = "media-storage",
+                    Summary = "синхронизировал файлы хранилища с git",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["files"] = paths.Count.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture
+                        ),
+                        ["committed"] = result.Committed ? "true" : "false",
+                    },
+                }
+            );
 
             return Ok(
                 OperationResult<MediaGitSyncResultDto>.Ok(

@@ -1,4 +1,6 @@
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.MediaStorage.Tests.Services;
 
@@ -14,12 +16,17 @@ namespace MARS.MediaStorage.Tests.Services;
 public class RandomMemeServiceTests : IDisposable
 {
     private readonly TestDbContextFactory _factory;
+    private readonly Mock<IBusinessActivityLogger> _activities = new();
     private readonly RandomMemeService _service;
 
     public RandomMemeServiceTests()
     {
         _factory = new TestDbContextFactory();
-        _service = new RandomMemeService(_factory, NullLogger<RandomMemeService>.Instance);
+        _service = new RandomMemeService(
+            _factory,
+            _activities.Object,
+            NullLogger<RandomMemeService>.Instance
+        );
     }
 
     public void Dispose()
@@ -43,6 +50,17 @@ public class RandomMemeServiceTests : IDisposable
         );
         Assert.NotNull(stored);
         Assert.Equal("коты", stored!.Name);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "random-memes"
+                        && entry.Action == "type-created"
+                        && entry.SubjectId == created.Id.ToString()
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -249,6 +267,15 @@ public class RandomMemeServiceTests : IDisposable
 
         Assert.Equal("кот2.mp4", updated.FilePath);
         Assert.Equal(5, updated.Order);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "order-updated" && entry.SubjectId == order.Id.ToString()
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -467,6 +494,17 @@ public class RandomMemeServiceTests : IDisposable
         );
         Assert.False(
             await _service.SetFileNotConvertableAsync(Guid.Empty, true, cancellationToken)
+        );
+
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "order-convertability-changed"
+                        && entry.SubjectId == order.Id.ToString()
+                    )
+                ),
+            Times.Exactly(2)
         );
     }
 

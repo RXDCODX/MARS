@@ -3,6 +3,7 @@ using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Infrastructure.Postgres.Data;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -10,6 +11,7 @@ namespace MARS.MediaStorage.Infrastructure.Postgres.RandomMemes;
 
 public class RandomMemeService(
     IDbContextFactory<MediaStorageDbContext> contextFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<RandomMemeService> logger
 ) : IRandomMemeService
 {
@@ -65,6 +67,14 @@ public class RandomMemeService(
                 entity.Name,
                 entity.Id
             );
+
+            LogActivity(
+                "type-created",
+                "random-meme-type",
+                entity.Id.ToString(),
+                $"создан тип мемов: {entity.Name}"
+            );
+
             result = entity;
         }
 
@@ -99,6 +109,14 @@ public class RandomMemeService(
                 await context.SaveChangesAsync(cancellationToken);
 
                 logger.LogInformation("Updated MemeType with ID: {Id}", memeType.Id);
+
+                LogActivity(
+                    "type-updated",
+                    "random-meme-type",
+                    memeType.Id.ToString(),
+                    $"обновлён тип мемов: {existingEntity.Name}"
+                );
+
                 result = existingEntity;
             }
         }
@@ -135,6 +153,14 @@ public class RandomMemeService(
                     await context.SaveChangesAsync(cancellationToken);
 
                     logger.LogInformation("Deleted MemeType with ID: {Id}", id);
+
+                    LogActivity(
+                        "type-deleted",
+                        "random-meme-type",
+                        id.ToString(),
+                        $"удалён тип мемов: {entity.Name}"
+                    );
+
                     result = true;
                 }
             }
@@ -232,6 +258,19 @@ public class RandomMemeService(
                 entity.FilePath,
                 entity.Order
             );
+
+            LogActivity(
+                "order-created",
+                "random-meme-order",
+                entity.Id.ToString(),
+                "создан мем в очереди",
+                new Dictionary<string, string?>
+                {
+                    ["typeId"] = entity.MemeTypeId.ToString(),
+                    ["order"] = entity.Order.ToString(),
+                }
+            );
+
             result = entity;
         }
 
@@ -267,6 +306,19 @@ public class RandomMemeService(
                 await context.SaveChangesAsync(cancellationToken);
 
                 logger.LogInformation("Updated MemeOrder with ID: {Id}", memeOrder.Id);
+
+                LogActivity(
+                    "order-updated",
+                    "random-meme-order",
+                    memeOrder.Id.ToString(),
+                    "обновлён мем в очереди",
+                    new Dictionary<string, string?>
+                    {
+                        ["typeId"] = existingEntity.MemeTypeId.ToString(),
+                        ["order"] = existingEntity.Order.ToString(),
+                    }
+                );
+
                 result = existingEntity;
             }
         }
@@ -312,6 +364,17 @@ public class RandomMemeService(
             isFileNotConvertable
         );
 
+        LogActivity(
+            "order-convertability-changed",
+            "random-meme-order",
+            id.ToString(),
+            "изменён флаг конвертации мема",
+            new Dictionary<string, string?>
+            {
+                ["isFileNotConvertable"] = isFileNotConvertable ? "true" : "false",
+            }
+        );
+
         return true;
     }
 
@@ -339,6 +402,18 @@ public class RandomMemeService(
                 await ReorderMemeOrdersAsync(entity.MemeTypeId ?? 0, cancellationToken);
 
                 logger.LogInformation("Deleted MemeOrder with ID: {Id}", id);
+
+                LogActivity(
+                    "order-deleted",
+                    "random-meme-order",
+                    id.ToString(),
+                    "удалён мем из очереди",
+                    new Dictionary<string, string?>
+                    {
+                        ["typeId"] = (entity.MemeTypeId ?? 0).ToString(),
+                    }
+                );
+
                 result = true;
             }
         }
@@ -516,4 +591,27 @@ public class RandomMemeService(
     }
 
     #endregion
+
+    private void LogActivity(
+        string action,
+        string subjectType,
+        string subjectId,
+        string summary,
+        IReadOnlyDictionary<string, string?>? metadata = null
+    ) =>
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "random-memes",
+                Action = action,
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                ActorDisplayName = "MARS.MediaStorage",
+                Platform = "MediaStorage",
+                SubjectType = subjectType,
+                SubjectId = subjectId,
+                Summary = summary,
+                Metadata = metadata,
+            }
+        );
 }

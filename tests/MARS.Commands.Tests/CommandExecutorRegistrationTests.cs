@@ -2,9 +2,11 @@ using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Adapters;
 using MARS.Commands.Host;
 using MARS.Commands.Infrastructure.Services.Adapters;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Moq;
 
 namespace MARS.Commands.Tests;
 
@@ -23,6 +25,7 @@ public sealed class CommandExecutorRegistrationTests
     {
         using var provider = new ServiceCollection()
             .AddLogging()
+            .AddSingleton(Mock.Of<IBusinessActivityLogger>())
             .AddCommandExecutorServices()
             .BuildServiceProvider();
 
@@ -38,6 +41,7 @@ public sealed class CommandExecutorRegistrationTests
     {
         using var provider = new ServiceCollection()
             .AddLogging()
+            .AddSingleton(Mock.Of<IBusinessActivityLogger>())
             .AddCommandExecutorServices()
             .BuildServiceProvider();
 

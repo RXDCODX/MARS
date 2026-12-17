@@ -11,6 +11,7 @@ using MARS.Commands.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.MediaStorage;
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,7 @@ namespace MARS.Commands.Host.Services;
 [ExcludeFromCodeCoverage]
 public sealed class MediaDownloadJobFinalizer(
     IServiceScopeFactory scopeFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<MediaDownloadJobFinalizer> logger
 )
 {
@@ -187,6 +189,48 @@ public sealed class MediaDownloadJobFinalizer(
 
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
+            var (action, outcome, summary) = execution.Status switch
+            {
+                CommandExecutionStatus.Completed => (
+                    "job-completed",
+                    BusinessActivityOutcome.Succeeded,
+                    "загрузка медиа завершена"
+                ),
+                CommandExecutionStatus.Cancelled => (
+                    "job-cancelled",
+                    BusinessActivityOutcome.Cancelled,
+                    "загрузка медиа отменена"
+                ),
+                _ => (
+                    "job-failed",
+                    BusinessActivityOutcome.Failed,
+                    "загрузка медиа завершилась ошибкой"
+                ),
+            };
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "media-download",
+                    Action = action,
+                    Outcome = outcome,
+                    ActorType = "system",
+                    Platform = execution.Platform,
+                    SubjectType = "media-download",
+                    SubjectId = message.JobId.ToString(),
+                    CorrelationId = execution.Id.ToString(),
+                    Summary = summary,
+                    Level =
+                        outcome == BusinessActivityOutcome.Failed
+                            ? BusinessActivityLevel.Error
+                            : BusinessActivityLevel.Information,
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["failureCategory"] = message.FailureCategory,
+                    },
+                }
+            );
         }
         catch (Exception ex)
         {
@@ -195,6 +239,22 @@ public sealed class MediaDownloadJobFinalizer(
                 "Failed to finalize download execution {ExecutionId} for job {JobId}",
                 execution.Id,
                 message.JobId
+            );
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "media-download",
+                    Action = "job-failed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    Platform = execution.Platform,
+                    SubjectType = "media-download",
+                    SubjectId = message.JobId.ToString(),
+                    CorrelationId = execution.Id.ToString(),
+                    Summary = "не удалось зафиксировать результат загрузки медиа",
+                    Level = BusinessActivityLevel.Error,
+                },
+                ex
             );
         }
     }

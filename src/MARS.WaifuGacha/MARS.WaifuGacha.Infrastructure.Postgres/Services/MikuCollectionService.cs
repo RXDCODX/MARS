@@ -1,13 +1,17 @@
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
-public class MikuCollectionService(IDbContextFactory<WaifuDbContext> factory)
+public class MikuCollectionService(
+    IDbContextFactory<WaifuDbContext> factory,
+    IBusinessActivityLogger businessActivity
+)
 {
     private const int SameItemGuaranteeThreshold = 5;
     private const int UniqueItemGuaranteeThreshold = 20;
@@ -77,6 +81,45 @@ public class MikuCollectionService(IDbContextFactory<WaifuDbContext> factory)
             {
                 guaranteedPageId = await FindNewModuleAsync(dbContext, twitchUserId);
                 guaranteeTriggered = guaranteedPageId is not null;
+            }
+
+            if (isNew)
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "collection-item-obtained",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = twitchUserId,
+                        Platform = "Twitch",
+                        SubjectType = "miku-module",
+                        SubjectId = mikuPageId.ToString(),
+                        Summary = $"получил новый Miku-модуль в коллекцию (id {mikuPageId})",
+                        Metadata = new Dictionary<string, string?> { ["collection"] = "miku" },
+                    }
+                );
+            }
+
+            if (guaranteeTriggered)
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "collection-guarantee-triggered",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = twitchUserId,
+                        Platform = "Twitch",
+                        SubjectType = "miku-module",
+                        SubjectId = guaranteedPageId?.ToString(),
+                        Summary =
+                            $"сработала гарантия коллекции Miku: выдан модуль #{guaranteedPageId}",
+                        Metadata = new Dictionary<string, string?> { ["collection"] = "miku" },
+                    }
+                );
             }
 
             return new MikuCollectionStats

@@ -15,7 +15,13 @@ public sealed class MediaStorageBrowseTests
         var environment = new StubWebHostEnvironment { WebRootPath = context.Root };
         var storage = context.CreateService();
         var browser = new FileSystemMediaStorageBrowserService(environment, storage);
-        return new MediaStorageController(storage, environment, context.Git, browser);
+        return new MediaStorageController(
+            storage,
+            environment,
+            context.Git,
+            context.Activity.Object,
+            browser
+        );
     }
 
     [Fact]

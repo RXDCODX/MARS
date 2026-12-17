@@ -2,6 +2,7 @@ using MARS.Admin.Api.Contracts;
 using MARS.Admin.Application.Services;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ namespace MARS.Admin.Api.Controllers;
 [Route("api/[controller]")]
 public class EnvironmentVariableController(
     IDbContextFactory<AdminDbContext> dbContextFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<EnvironmentVariableController> logger
 ) : ControllerBase
 {
@@ -169,6 +171,21 @@ public class EnvironmentVariableController(
                 await dbContext.SaveChangesAsync(cancellationToken);
                 Environment.SetEnvironmentVariable(key, value);
 
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "admin-env",
+                        Action = "variable-set",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        ActorDisplayName = "MARS.Admin",
+                        Platform = "Admin",
+                        SubjectType = "environment-variable",
+                        SubjectId = key,
+                        Summary = $"установлена переменная окружения {key}",
+                    }
+                );
+
                 result = Ok(AdminOperationResult.Ok("Переменная окружения успешно установлена"));
             }
         }
@@ -224,6 +241,21 @@ public class EnvironmentVariableController(
 
                     Environment.SetEnvironmentVariable(key, null);
 
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "admin-env",
+                            Action = "variable-deleted",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "admin",
+                            ActorDisplayName = "MARS.Admin",
+                            Platform = "Admin",
+                            SubjectType = "environment-variable",
+                            SubjectId = key,
+                            Summary = $"удалена переменная окружения {key}",
+                        }
+                    );
+
                     result = Ok(AdminOperationResult.Ok("Переменная окружения успешно удалена"));
                 }
             }
@@ -260,6 +292,26 @@ public class EnvironmentVariableController(
                     Environment.SetEnvironmentVariable(variable.Key, variable.Value);
                 }
             }
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "admin-env",
+                    Action = "variables-reloaded",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "admin",
+                    ActorDisplayName = "MARS.Admin",
+                    Platform = "Admin",
+                    SubjectType = "environment-variable",
+                    Summary = "переменные окружения перезагружены",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["count"] = variables.Count.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture
+                        ),
+                    },
+                }
+            );
 
             result = Ok(AdminOperationResult.Ok("Переменные окружения успешно перезагружены"));
         }

@@ -1,6 +1,5 @@
 using MARS.Platform.Infrastructure.Events;
 using MARS.Platform.Infrastructure.Events.Extensions;
-using MARS.Platform.Infrastructure.Observability.Logging;
 using MARS.Scoreboard.Api.Hubs;
 using MARS.Scoreboard.Infrastructure.Postgres.Data;
 using MARS.Shared.Contracts.Scoreboard;
@@ -33,6 +32,7 @@ namespace MARS.Scoreboard.Tests.Hubs;
 public class ScoreboardHubTests : IAsyncLifetime
 {
     private readonly TestDbContextFactory _factory;
+    private readonly List<BusinessActivity> _activities = [];
     private ScoreboardService _service = null!;
 
     public ScoreboardHubTests()
@@ -45,7 +45,7 @@ public class ScoreboardHubTests : IAsyncLifetime
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton<IDbContextFactory<ScoreboardDbContext>>(_factory);
-        services.AddSingleton<IBusinessActivityLogger, BusinessActivityLogger>();
+        services.AddSingleton<IBusinessActivityLogger>(new RecordingActivityLogger(_activities));
         services.AddMarsEventBroadcaster<ScoreboardEvent>();
         services.AddScoped<ScoreboardService>();
         var provider = services.BuildServiceProvider();
@@ -94,11 +94,28 @@ public class ScoreboardHubTests : IAsyncLifetime
     public async Task SetVisibilityAsync_ReturnsServiceResult()
     {
         var hub = new ScoreboardHub(_service);
+        await hub.UpdateState(BuildSnapshot(isVisible: true));
 
         var hidden = await hub.SetVisibility(false);
 
         Assert.True(hidden);
         Assert.False((await _service.GetCurrentStateAsync()).IsVisible);
+        Assert.Contains(
+            _activities,
+            entry =>
+                entry.Category == "scoreboard"
+                && entry.Action == "visibility-changed"
+                && entry.Metadata?["isVisible"] == "false"
+        );
+
+        Assert.True(await hub.SetVisibility(true));
+        Assert.Contains(
+            _activities,
+            entry =>
+                entry.Category == "scoreboard"
+                && entry.Action == "visibility-changed"
+                && entry.Metadata?["isVisible"] == "true"
+        );
     }
 
     [Fact]
@@ -135,5 +152,13 @@ public class ScoreboardHubTests : IAsyncLifetime
 
         Assert.False(scoreResult);
         Assert.False(finalResult);
+    }
+
+    private sealed class RecordingActivityLogger(List<BusinessActivity> entries)
+        : IBusinessActivityLogger
+    {
+        public void Log(BusinessActivity activity) => entries.Add(activity);
+
+        public void Log(BusinessActivity activity, Exception exception) => entries.Add(activity);
     }
 }

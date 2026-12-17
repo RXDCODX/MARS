@@ -3,6 +3,7 @@ using MARS.Admin.Application.Services;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ namespace MARS.Admin.Api.Controllers;
 [Route("api/[controller]")]
 public class RootStateController(
     IDbContextFactory<AdminDbContext> dbContextFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<RootStateController> logger
 ) : ControllerBase
 {
@@ -139,6 +141,28 @@ public class RootStateController(
                 }
 
                 await dbContext.SaveChangesAsync(cancellationToken);
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "admin-root-state",
+                        Action = "upserted",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        ActorDisplayName = "MARS.Admin",
+                        Platform = "Admin",
+                        SubjectType = "root-state",
+                        SubjectId = request.Name,
+                        Summary = existingState is not null
+                            ? $"обновлена переменная состояния {request.Name}"
+                            : $"создана переменная состояния {request.Name}",
+                        Metadata = new Dictionary<string, string?>
+                        {
+                            ["operation"] = existingState is not null ? "updated" : "created",
+                        },
+                    }
+                );
+
                 result = AdminOperationResult<RootState>.Ok(
                     existingState is not null
                         ? $"Переменная '{request.Name}' обновлена"
@@ -193,6 +217,22 @@ public class RootStateController(
                     state.Value = request.Value ?? string.Empty;
                     dbContext.RootState.Update(state);
                     await dbContext.SaveChangesAsync(cancellationToken);
+
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "admin-root-state",
+                            Action = "value-updated",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "admin",
+                            ActorDisplayName = "MARS.Admin",
+                            Platform = "Admin",
+                            SubjectType = "root-state",
+                            SubjectId = name,
+                            Summary = $"обновлено значение переменной состояния {name}",
+                        }
+                    );
+
                     result = AdminOperationResult<RootState>.Ok(
                         $"Значение переменной '{name}' обновлено",
                         state
@@ -250,6 +290,22 @@ public class RootStateController(
                 {
                     dbContext.RootState.Remove(state);
                     await dbContext.SaveChangesAsync(cancellationToken);
+
+                    businessActivity.Log(
+                        new BusinessActivity
+                        {
+                            Category = "admin-root-state",
+                            Action = "deleted",
+                            Outcome = BusinessActivityOutcome.Succeeded,
+                            ActorType = "admin",
+                            ActorDisplayName = "MARS.Admin",
+                            Platform = "Admin",
+                            SubjectType = "root-state",
+                            SubjectId = name,
+                            Summary = $"удалена переменная состояния {name}",
+                        }
+                    );
+
                     result = AdminOperationResult.Ok($"Переменная '{name}' удалена");
                 }
                 else

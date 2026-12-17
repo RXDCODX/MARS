@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.OBS.Application.Models;
 using MARS.OBS.Application.Ports;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -13,6 +14,7 @@ namespace MARS.OBS.Infrastructure.Services;
 
 public class HttpObsService(
     IHttpClientFactory factory,
+    IBusinessActivityLogger businessActivity,
     ILogger<HttpObsService> logger,
     IHostEnvironment environment
 ) : IObsService
@@ -26,11 +28,44 @@ public class HttpObsService(
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
-        using var httpClient = factory.CreateClient("ObsConnector");
-        httpClient.BaseAddress = _baseAddress;
-        var response = await httpClient.PostAsync("/api/obs/connect", null, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        await RefreshStatusAsync(cancellationToken);
+        try
+        {
+            using var httpClient = factory.CreateClient("ObsConnector");
+            httpClient.BaseAddress = _baseAddress;
+            var response = await httpClient.PostAsync("/api/obs/connect", null, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            await RefreshStatusAsync(cancellationToken);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "obs",
+                    Action = "connected",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.OBS",
+                    SubjectType = "obs",
+                    Summary = "подключился к OBS",
+                }
+            );
+        }
+        catch (Exception ex)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "obs",
+                    Action = "connected",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.OBS",
+                    SubjectType = "obs",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось подключиться к OBS",
+                },
+                ex
+            );
+            throw;
+        }
     }
 
     public async Task DisconnectAsync(CancellationToken cancellationToken = default)
@@ -46,10 +81,36 @@ public class HttpObsService(
             );
             response.EnsureSuccessStatusCode();
             await RefreshStatusAsync(cancellationToken);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "obs",
+                    Action = "disconnected",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.OBS",
+                    SubjectType = "obs",
+                    Summary = "отключился от OBS",
+                }
+            );
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to disconnect from OBS via AudioController");
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "obs",
+                    Action = "disconnected",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.OBS",
+                    SubjectType = "obs",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось отключиться от OBS",
+                },
+                ex
+            );
         }
     }
 
@@ -58,41 +119,99 @@ public class HttpObsService(
         CancellationToken cancellationToken = default
     )
     {
-        using var httpClient = factory.CreateClient("ObsConnector");
-        httpClient.BaseAddress = _baseAddress;
-        var url = $"/api/obs/screenshot?sourceName={sourceName ?? string.Empty}";
-        var response = await httpClient.PostAsync(url, null, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        try
+        {
+            using var httpClient = factory.CreateClient("ObsConnector");
+            httpClient.BaseAddress = _baseAddress;
+            var url = $"/api/obs/screenshot?sourceName={sourceName ?? string.Empty}";
+            var response = await httpClient.PostAsync(url, null, cancellationToken);
+            response.EnsureSuccessStatusCode();
 
-        var dto = await response.Content.ReadFromJsonAsync<ScreenshotResponse>(
-            cancellationToken: cancellationToken
-        );
+            var dto = await response.Content.ReadFromJsonAsync<ScreenshotResponse>(
+                cancellationToken: cancellationToken
+            );
 
-        return dto?.ScreenshotPath ?? string.Empty;
+            var path = dto?.ScreenshotPath ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "obs",
+                        Action = "screenshot-taken",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "service",
+                        ActorDisplayName = "MARS.OBS",
+                        SubjectType = "obs",
+                        Summary = "сделал скриншот OBS",
+                    }
+                );
+            }
+
+            return path;
+        }
+        catch (Exception ex)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "obs",
+                    Action = "screenshot-taken",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.OBS",
+                    SubjectType = "obs",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось сделать скриншот OBS",
+                },
+                ex
+            );
+            throw;
+        }
     }
 
     public async Task<ObsPauseResult> FreezeAsync(CancellationToken cancellationToken = default)
     {
-        return await PostPauseCommandAsync("/api/obs/freeze", cancellationToken);
+        return await PostPauseCommandAsync(
+            "/api/obs/freeze",
+            "frozen",
+            "заморозил кадр OBS",
+            cancellationToken
+        );
     }
 
     public async Task<ObsPauseResult> UnfreezeAsync(CancellationToken cancellationToken = default)
     {
-        return await PostPauseCommandAsync("/api/obs/unfreeze", cancellationToken);
+        return await PostPauseCommandAsync(
+            "/api/obs/unfreeze",
+            "unfrozen",
+            "снял заморозку кадра OBS",
+            cancellationToken
+        );
     }
 
     public async Task<ObsPauseResult> SwitchToPauseSceneAsync(
         CancellationToken cancellationToken = default
     )
     {
-        return await PostPauseCommandAsync("/api/obs/pause-scene", cancellationToken);
+        return await PostPauseCommandAsync(
+            "/api/obs/pause-scene",
+            "pause-scene-shown",
+            "показал сцену паузы OBS",
+            cancellationToken
+        );
     }
 
     public async Task<ObsPauseResult> SwitchFromPauseSceneAsync(
         CancellationToken cancellationToken = default
     )
     {
-        return await PostPauseCommandAsync("/api/obs/unpause-scene", cancellationToken);
+        return await PostPauseCommandAsync(
+            "/api/obs/unpause-scene",
+            "pause-scene-hidden",
+            "скрыл сцену паузы OBS",
+            cancellationToken
+        );
     }
 
     public async Task<ObsPauseResult> TogglePauseAsync(
@@ -101,11 +220,18 @@ public class HttpObsService(
     )
     {
         var url = $"/api/obs/toggle?mode={(int)mode}";
-        return await PostPauseCommandAsync(url, cancellationToken);
+        return await PostPauseCommandAsync(
+            url,
+            "pause-toggled",
+            "переключил паузу OBS",
+            cancellationToken
+        );
     }
 
     private async Task<ObsPauseResult> PostPauseCommandAsync(
         string url,
+        string action,
+        string summary,
         CancellationToken cancellationToken
     )
     {
@@ -122,14 +248,53 @@ public class HttpObsService(
             if (response.IsSuccessStatusCode && dto?.Success == true)
             {
                 await RefreshStatusAsync(cancellationToken);
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "obs",
+                        Action = action,
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "service",
+                        ActorDisplayName = "MARS.OBS",
+                        SubjectType = "obs",
+                        Summary = summary,
+                    }
+                );
                 return ObsPauseResult.Ok(dto.IsPaused, dto.ScreenshotPath);
             }
 
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "obs",
+                    Action = action,
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.OBS",
+                    SubjectType = "obs",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "команда OBS не выполнена",
+                }
+            );
             return ObsPauseResult.Fail(dto?.Error ?? "Unknown error");
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "OBS command failed: {Url}", url);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "obs",
+                    Action = action,
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.OBS",
+                    SubjectType = "obs",
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "команда OBS завершилась ошибкой",
+                },
+                ex
+            );
             return ObsPauseResult.Fail(ex.Message);
         }
     }

@@ -3,6 +3,7 @@ using MARS.Modules.Alerts.Infrastructure.Postgres.Data;
 using MARS.Modules.Alerts.Infrastructure.Postgres.Entities;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.Modules.Alerts.Infrastructure.Postgres.Services;
@@ -18,8 +19,10 @@ namespace MARS.Modules.Alerts.Infrastructure.Postgres.Services;
 /// сторона (хаб оверлея) отвечает панели признаком записи.
 /// </remarks>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-public sealed class AdhdLayoutService(IDbContextFactory<AlertsDbContext> factory)
-    : IAdhdLayoutService
+public sealed class AdhdLayoutService(
+    IDbContextFactory<AlertsDbContext> factory,
+    IBusinessActivityLogger businessActivity
+) : IAdhdLayoutService
 {
     /// <summary>Ключ единственной строки настройки.</summary>
     private const int SingletonConfigId = 1;
@@ -81,6 +84,19 @@ public sealed class AdhdLayoutService(IDbContextFactory<AlertsDbContext> factory
                 stored.UpdatedAt = DateTime.UtcNow;
 
                 await context.SaveChangesAsync(cancellationToken);
+
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "adhd-layout",
+                        Action = "updated",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "admin",
+                        SubjectType = "adhd-layout",
+                        SubjectId = SingletonConfigId.ToString(),
+                        Summary = "раскладка ADHD-экрана обновлена",
+                    }
+                );
 
                 result = OperationResult<AdhdLayoutConfigDto>.Ok(config);
             }

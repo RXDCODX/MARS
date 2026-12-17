@@ -172,13 +172,24 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
     [Fact]
     public async Task PausedFeedIgnoresMessages()
     {
-        var state = new PyroAlertsChatState(_factory);
+        var state = new PyroAlertsChatState(_factory, _activity.Object);
         await state.SetStoppedAsync(true, Token);
         var handler = CreateHandler();
 
         await handler.HandleAsync(_client.Object, ChatMessage(MemberId, "пауза"), Token);
 
         Assert.Empty(_publisher.Alerts);
+        _activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "pyro-alerts"
+                        && entry.Action == "feed-paused"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -204,9 +215,9 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
         new(
             Options.Create(_configuration),
             new PyroAlertsMediaFactory(_uploader, NullLogger<PyroAlertsMediaFactory>.Instance),
-            new PyroAlertsAccessService(_factory),
+            new PyroAlertsAccessService(_factory, _activity.Object),
             new PyroAlertsRateLimiter(Options.Create(_configuration), _time),
-            new PyroAlertsChatState(_factory),
+            new PyroAlertsChatState(_factory, _activity.Object),
             _publisher,
             _activity.Object,
             NullLogger<PyroAlertsMessageHandler>.Instance

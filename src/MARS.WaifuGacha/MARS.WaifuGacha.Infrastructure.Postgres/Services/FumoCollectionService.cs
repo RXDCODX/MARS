@@ -1,13 +1,17 @@
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
-public class FumoCollectionService(IDbContextFactory<WaifuDbContext> factory)
+public class FumoCollectionService(
+    IDbContextFactory<WaifuDbContext> factory,
+    IBusinessActivityLogger businessActivity
+)
 {
     private const int SameItemGuaranteeThreshold = 5;
     private const int UniqueItemGuaranteeThreshold = 20;
@@ -77,6 +81,45 @@ public class FumoCollectionService(IDbContextFactory<WaifuDbContext> factory)
             {
                 guaranteedItemId = await FindNewFumoAsync(dbContext, twitchUserId);
                 guaranteeTriggered = guaranteedItemId is not null;
+            }
+
+            if (isNew)
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "collection-item-obtained",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = twitchUserId,
+                        Platform = "Twitch",
+                        SubjectType = "fumo",
+                        SubjectId = fumoMfcId.ToString(),
+                        Summary = $"получил новый фумо в коллекцию (id {fumoMfcId})",
+                        Metadata = new Dictionary<string, string?> { ["collection"] = "fumo" },
+                    }
+                );
+            }
+
+            if (guaranteeTriggered)
+            {
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "waifu",
+                        Action = "collection-guarantee-triggered",
+                        Outcome = BusinessActivityOutcome.Succeeded,
+                        ActorType = "user",
+                        ActorId = twitchUserId,
+                        Platform = "Twitch",
+                        SubjectType = "fumo",
+                        SubjectId = guaranteedItemId?.ToString(),
+                        Summary =
+                            $"сработала гарантия коллекции фумо: выдан предмет #{guaranteedItemId}",
+                        Metadata = new Dictionary<string, string?> { ["collection"] = "fumo" },
+                    }
+                );
             }
 
             return new FumoCollectionStats

@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Adapters;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.Commands.Tests.Adapters;
 
@@ -45,6 +47,7 @@ public sealed class ApiCommandServiceTests
 
         return new ApiCommandService(
             new CommandExecutorService(factory),
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<ApiCommandService>.Instance
         );
     }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
+using Moq;
 
 namespace MARS.MediaStorage.Tests;
 
@@ -13,7 +14,12 @@ public sealed class MediaStorageFileActionTests
     private static MediaStorageController CreateController(StorageTestContext context)
     {
         var environment = new StubWebHostEnvironment { WebRootPath = context.Root };
-        return new MediaStorageController(context.CreateService(), environment, context.Git)
+        return new MediaStorageController(
+            context.CreateService(),
+            environment,
+            context.Git,
+            context.Activity.Object
+        )
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
@@ -92,6 +98,29 @@ public sealed class MediaStorageFileActionTests
         Assert.Contains(
             entries,
             entry => entry.IsDeleted && entry.OriginalPath == "Alerts/original.mp4"
+        );
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<MARS.Shared.Kernel.Observability.BusinessActivity>(entry =>
+                        entry.Category == "media-storage"
+                        && entry.Action == "replaced"
+                        && entry.Outcome
+                            == MARS.Shared.Kernel.Observability.BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<MARS.Shared.Kernel.Observability.BusinessActivity>(entry =>
+                        entry.Action == "uploaded"
+                        || entry.Action == "soft-deleted"
+                        || entry.Action == "restored"
+                    )
+                ),
+            Times.Never
         );
     }
 

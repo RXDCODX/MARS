@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.Shared.Kernel.Observability;
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Application.Ports;
 
@@ -8,8 +9,11 @@ namespace MARS.YouTube.Application.Services;
 /// Прикладные сценарии шлюза: валидация запроса, адреса YouTube и маппинг
 /// результатов yt-dlp в REST-контракт.
 /// </summary>
-public sealed class YouTubeService(IYtDlpRunner runner, IYouTubeStatusSource statusSource)
-    : IYouTubeService
+public sealed class YouTubeService(
+    IYtDlpRunner runner,
+    IYouTubeStatusSource statusSource,
+    IBusinessActivityLogger businessActivity
+) : IYouTubeService
 {
     private const int DefaultSearchLimit = 10;
     private const int MaxSearchLimit = 50;
@@ -78,16 +82,51 @@ public sealed class YouTubeService(IYtDlpRunner runner, IYouTubeStatusSource sta
     )
     {
         var request = new YtDlpDownloadRequest(videoId, kind, maxHeight, formatId, withAudio);
-        var result = await runner.DownloadAsync(request, cancellationToken);
-
-        return new YouTubeMediaFile(
-            result.FilePath,
-            result.DirectoryPath,
-            ResolveContentType(result.FilePath, kind),
-            videoId,
-            result.FormatId,
-            result.Title
-        );
+        try
+        {
+            var result = await runner.DownloadAsync(request, cancellationToken);
+            var media = new YouTubeMediaFile(
+                result.FilePath,
+                result.DirectoryPath,
+                ResolveContentType(result.FilePath, kind),
+                videoId,
+                result.FormatId,
+                result.Title
+            );
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "youtube",
+                    Action = "media-downloaded",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.YouTube",
+                    SubjectType = "video",
+                    SubjectId = videoId,
+                    Summary = "скачал медиа YouTube",
+                }
+            );
+            return media;
+        }
+        catch (Exception ex)
+        {
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "youtube",
+                    Action = "media-downloaded",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "service",
+                    ActorDisplayName = "MARS.YouTube",
+                    SubjectType = "video",
+                    SubjectId = videoId,
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось скачать медиа YouTube",
+                },
+                ex
+            );
+            throw;
+        }
     }
 
     public async Task<IReadOnlyList<YouTubePlaylistItemDto>> SearchPlaylistsAsync(

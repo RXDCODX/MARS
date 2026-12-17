@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services.AutoMessages;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,7 @@ public class AutoMessagesHandlerTests
 {
     private readonly TwitchTestDbContextFactory _factory = new();
     private readonly Mock<ITwitchClient> _client = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly AutoMessagesHandler _handler;
 
     public AutoMessagesHandlerTests()
@@ -49,7 +51,8 @@ public class AutoMessagesHandlerTests
             NullLogger<AutoMessagesHandler>.Instance,
             _factory,
             new TestLifetime(),
-            PassingValidationService.Instance
+            PassingValidationService.Instance,
+            _businessActivity.Object
         );
     }
 
@@ -76,6 +79,17 @@ public class AutoMessagesHandlerTests
                     It.IsAny<string>(),
                     It.Is<string>(text => text == "привет, чат"),
                     default
+                ),
+            Times.Once
+        );
+        _businessActivity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "chat"
+                        && entry.Action == "auto-message-sent"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
                 ),
             Times.Once
         );
@@ -119,7 +133,8 @@ public class AutoMessagesHandlerTests
             NullLogger<AutoMessagesHandler>.Instance,
             _factory,
             new TestLifetime(),
-            PassingValidationService.Rejecting("чёрный список")
+            PassingValidationService.Rejecting("чёрный список"),
+            _businessActivity.Object
         );
 
         await handler.OnMessageReceived(null, Message());

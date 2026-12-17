@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using MARS.OBS.Application.Models;
 using MARS.OBS.Application.Ports;
 using MARS.OBS.Infrastructure.Services;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -266,6 +267,78 @@ public class HttpObsServiceTests
     }
 
     [Fact]
+    public async Task BusinessTransitionsAreLogged()
+    {
+        var activity = new Mock<IBusinessActivityLogger>();
+        var handler = new RecordingHandler(request =>
+        {
+            if (request.Path.Contains("status", StringComparison.Ordinal))
+            {
+                return Json("""{"isConnected":true,"isPaused":true}""");
+            }
+
+            if (request.Path.Contains("freeze", StringComparison.Ordinal))
+            {
+                return Json("""{"success":true,"isPaused":true}""");
+            }
+
+            return Json("""{"isConnected":true,"isPaused":false}""");
+        });
+        var service = Create(handler, businessActivity: activity.Object);
+
+        await service.ConnectAsync(TestContext.Current.CancellationToken);
+        await service.FreezeAsync(TestContext.Current.CancellationToken);
+
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(item =>
+                        item.Category == "obs"
+                        && item.Action == "connected"
+                        && item.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(item =>
+                        item.Category == "obs"
+                        && item.Action == "frozen"
+                        && item.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task UnsuccessfulCommandIsLoggedAsFailed()
+    {
+        var activity = new Mock<IBusinessActivityLogger>();
+        var handler = new RecordingHandler(_ =>
+            Json("""{"success":false,"error":"сцена не найдена"}""")
+        );
+
+        var result = await Create(handler, businessActivity: activity.Object)
+            .FreezeAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(item =>
+                        item.Action == "frozen"
+                        && item.Outcome == BusinessActivityOutcome.Failed
+                        && item.Level == BusinessActivityLevel.Error
+                    )
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
     public async Task EmptyStatusBodyKeepsPreviousState()
     {
         var handler = new RecordingHandler(_ => Json("null"));
@@ -276,7 +349,11 @@ public class HttpObsServiceTests
         Assert.False(handler.Requests[1].Path.Contains("null", StringComparison.Ordinal));
     }
 
-    private static HttpObsService Create(RecordingHandler handler, bool development = false)
+    private static HttpObsService Create(
+        RecordingHandler handler,
+        bool development = false,
+        IBusinessActivityLogger? businessActivity = null
+    )
     {
         var environment = new Mock<IHostEnvironment>();
         environment
@@ -289,6 +366,7 @@ public class HttpObsServiceTests
 
         return new HttpObsService(
             factory.Object,
+            businessActivity ?? Mock.Of<IBusinessActivityLogger>(),
             NullLogger<HttpObsService>.Instance,
             environment.Object
         );

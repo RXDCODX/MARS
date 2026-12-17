@@ -66,9 +66,12 @@ public static class WebApplicationBuilderExtensions
             (ctx, lc) => lc.AddMarsLogging(ctx.Configuration, serviceName, telegramLogSink)
         );
 
-        // Единый журнал бизнес-активностей. Сервис подставляется через Serilog
-        // (ServiceName), поэтому здесь регистрируется только реализация.
-        builder.Services.AddSingleton<IBusinessActivityLogger, BusinessActivityLogger>();
+        // Единый журнал бизнес-активностей. Имя сервиса нужно и для метки
+        // Prometheus-счётчика, поэтому передаётся в конструктор реализации.
+        builder.Services.AddSingleton<IBusinessActivityLogger>(sp => new BusinessActivityLogger(
+            sp.GetRequiredService<ILogger<BusinessActivityLogger>>(),
+            serviceName
+        ));
         // Telemetry
         builder.Services.AddMarsTelemetry(builder.Configuration, serviceName);
 

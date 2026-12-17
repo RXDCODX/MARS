@@ -1,9 +1,11 @@
+using MARS.Shared.Kernel.Observability;
 using MARS.Shikimori.Domain.Entities;
 using MARS.Shikimori.Infrastructure.Data;
 using MARS.Shikimori.Infrastructure.Persistence;
 using MARS.Shikimori.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.Shikimori.Tests;
 
@@ -18,10 +20,15 @@ namespace MARS.Shikimori.Tests;
 public class ShikimoriCatalogTests : IDisposable
 {
     private readonly ShikimoriTestDbContextFactory _factory = new();
+    private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly ShikimoriCatalog _catalog;
 
     public ShikimoriCatalogTests() =>
-        _catalog = new ShikimoriCatalog(_factory, NullLogger<ShikimoriCatalog>.Instance);
+        _catalog = new ShikimoriCatalog(
+            _factory,
+            _businessActivity.Object,
+            NullLogger<ShikimoriCatalog>.Instance
+        );
 
     public void Dispose()
     {
@@ -60,6 +67,18 @@ public class ShikimoriCatalogTests : IDisposable
         Assert.Equal("Naruto", stored.Name);
         Assert.Equal("Описание", stored.Description);
         Assert.Equal("https://shikimori.one/images/42/original.jpg", stored.ImageUrl);
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "shikimori"
+                        && activity.Action == "character-saved"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                        && activity.SubjectId == "42"
+                    )
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>
@@ -94,8 +113,10 @@ public class ShikimoriCatalogTests : IDisposable
     [Fact]
     public async Task SaveCharacterAsync_ReturnsTheCharacter_EvenWhenStorageFails()
     {
+        var activity = new Mock<IBusinessActivityLogger>();
         var catalog = new ShikimoriCatalog(
             new FailingDbContextFactory(),
+            activity.Object,
             NullLogger<ShikimoriCatalog>.Instance
         );
         var ct = TestContext.Current.CancellationToken;
@@ -104,6 +125,17 @@ public class ShikimoriCatalogTests : IDisposable
 
         Assert.Equal(42, result.Id);
         Assert.Equal("Naruto", result.Name);
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(item =>
+                        item.Action == "character-saved"
+                        && item.Outcome == BusinessActivityOutcome.Failed
+                    ),
+                    It.IsAny<Exception>()
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -140,6 +172,17 @@ public class ShikimoriCatalogTests : IDisposable
         Assert.Equal(2, picks.Count);
         Assert.Equal(["anime", "manga"], picks.Select(pick => pick.Kind));
         Assert.Equal(2010, picks[0].Year);
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "shikimori"
+                        && activity.Action == "title-picked"
+                        && activity.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Exactly(2)
+        );
     }
 
     [Fact]

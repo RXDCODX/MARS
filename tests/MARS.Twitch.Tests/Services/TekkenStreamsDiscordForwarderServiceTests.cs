@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Discord;
+using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.TekkenStreams;
@@ -57,6 +58,7 @@ public class TekkenStreamsDiscordForwarderServiceTests
             Mock.Of<ITwitchAPI>(),
             _grpc.Object,
             _factory,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<TekkenStreamsDiscordForwarderService>.Instance
         );
     }
@@ -189,6 +191,7 @@ public class TekkenStreamsDiscordForwarderServiceTests
             api.Object,
             grpc.Object,
             _factory,
+            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<TekkenStreamsDiscordForwarderService>.Instance
         );
 

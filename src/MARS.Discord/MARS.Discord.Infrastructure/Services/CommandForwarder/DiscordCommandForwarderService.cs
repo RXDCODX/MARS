@@ -6,6 +6,7 @@ using MARS.Discord.Application.Configuration;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.PlayRequest;
 using MARS.Shared.Contracts.Messaging;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Wolverine;
@@ -23,6 +24,7 @@ public sealed class DiscordCommandForwarderService(
     IOptions<ServerDiscordConfiguration> options,
     DiscordPlayRequestService playRequestService,
     IServiceScopeFactory scopeFactory,
+    IBusinessActivityLogger businessActivity,
     ILogger<DiscordCommandForwarderService> logger
 ) : IHostedService
 {
@@ -102,10 +104,47 @@ public sealed class DiscordCommandForwarderService(
                     SourceMessageId = args.Message.Id.ToString(),
                 }
             );
+
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "discord-commands",
+                    Action = "forwarded",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = "user",
+                    ActorId = args.Author.Id.ToString(),
+                    ActorDisplayName = args.Author.Username,
+                    Platform = "Discord",
+                    SubjectType = "command",
+                    SubjectId = commandName,
+                    Summary = $"переслал команду /{commandName}",
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["channelId"] = args.Channel.Id.ToString(),
+                    },
+                }
+            );
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Не удалось опубликовать запрос команды '{Command}'", commandName);
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "discord-commands",
+                    Action = "forward-failed",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    Level = BusinessActivityLevel.Error,
+                    ActorType = "user",
+                    ActorId = args.Author.Id.ToString(),
+                    ActorDisplayName = args.Author.Username,
+                    Platform = "Discord",
+                    SubjectType = "command",
+                    SubjectId = commandName,
+                    Summary = $"не удалось переслать команду /{commandName}",
+                },
+                ex
+            );
         }
     }
 }
