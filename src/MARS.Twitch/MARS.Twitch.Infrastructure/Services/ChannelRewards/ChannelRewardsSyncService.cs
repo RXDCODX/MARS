@@ -559,7 +559,7 @@ public class ChannelRewardsSyncService(
         };
     }
 
-    private static UpdateCustomRewardRequest BuildUpdateRequest(
+    internal static UpdateCustomRewardRequest BuildUpdateRequest(
         ChannelRewardRecord record,
         CustomReward remote,
         RewardDefinitionSnapshot def
@@ -575,9 +575,9 @@ public class ChannelRewardsSyncService(
             request.Title = record.Title;
         }
 
-        if (remote.Prompt != record.Prompt)
+        if ((remote.Prompt ?? string.Empty) != (record.Prompt ?? string.Empty))
         {
-            request.Prompt = record.Prompt;
+            request.Prompt = record.Prompt ?? string.Empty;
         }
 
         if (remote.Cost != record.Cost)
