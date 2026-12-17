@@ -24,7 +24,10 @@ public class ChannelRewardsManager(
     IMarsGrpcClient? grpcClient = null
 )
 {
-    public async Task<ChannelRewardRecord?> UpsertLocalAsync(ChannelRewardDefinition definition)
+    public async Task<ChannelRewardRecord?> UpsertLocalAsync(
+        ChannelRewardDefinition definition,
+        bool preserveMetadata = false
+    )
     {
         ChannelRewardRecord? result = null;
 
@@ -67,10 +70,14 @@ public class ChannelRewardsManager(
             }
             else
             {
-                existing.Title = definition.Title;
+                if (!preserveMetadata)
+                {
+                    existing.Title = definition.Title;
+                    existing.Prompt = definition.Prompt;
+                    existing.BackgroundColor = definition.BackgroundColor;
+                }
+
                 existing.Cost = definition.Cost;
-                existing.Prompt = definition.Prompt;
-                existing.BackgroundColor = definition.BackgroundColor;
                 existing.IsUserInputRequired = definition.IsUserInputRequired;
                 existing.RewardCode = definition.RewardCode ?? existing.RewardCode;
 
@@ -213,11 +220,61 @@ public class ChannelRewardsManager(
         var result = false;
         try
         {
+            string? title = null;
+            if (dto.Title is not null)
+            {
+                var trimmed = dto.Title.Trim();
+                if (trimmed.Length == 0 || trimmed.Length > 45)
+                {
+                    return false;
+                }
+
+                title = trimmed;
+            }
+
+            var promptProvided = dto.Prompt is not null;
+            string? prompt = null;
+            if (dto.Prompt is not null)
+            {
+                var trimmed = dto.Prompt.Trim();
+                if (trimmed.Length > 200)
+                {
+                    return false;
+                }
+
+                prompt = trimmed.Length == 0 ? null : trimmed;
+            }
+
+            string? backgroundColor = null;
+            if (dto.BackgroundColor is not null)
+            {
+                if (!IsValidHexColor(dto.BackgroundColor))
+                {
+                    return false;
+                }
+
+                backgroundColor = dto.BackgroundColor.ToUpperInvariant();
+            }
+
             await using var db = await dbContextFactory.CreateDbContextAsync();
             var rec = await db.ChannelRewards.FirstOrDefaultAsync(e => e.Id == localId);
             if (rec != null)
             {
-                // Метаданные определения управляются MARS.Alerts и не меняются из UI.
+                if (title is not null)
+                {
+                    rec.Title = title;
+                }
+
+                if (promptProvided)
+                {
+                    rec.Prompt = prompt;
+                }
+
+                if (backgroundColor is not null)
+                {
+                    rec.BackgroundColor = backgroundColor;
+                }
+
                 rec.IsEnabled = dto.IsEnabled ?? rec.IsEnabled;
                 rec.IsMaxPerStreamEnabled = dto.IsMaxPerStreamEnabled ?? rec.IsMaxPerStreamEnabled;
                 rec.MaxPerStream = dto.MaxPerStream ?? rec.MaxPerStream;
@@ -275,6 +332,24 @@ public class ChannelRewardsManager(
         }
 
         return result;
+    }
+
+    private static bool IsValidHexColor(string value)
+    {
+        if (value.Length != 7 || value[0] != '#')
+        {
+            return false;
+        }
+
+        foreach (var ch in value.AsSpan(1))
+        {
+            if (!char.IsAsciiHexDigit(ch))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -336,7 +411,8 @@ public class ChannelRewardsManager(
                     IsGlobalCooldownEnabled = def.IsGlobalCooldownEnabled,
                     GlobalCooldownSeconds = def.GlobalCooldownSeconds,
                     ShouldRedemptionsSkipRequestQueue = def.ShouldRedemptionsSkipRequestQueue,
-                }
+                },
+                preserveMetadata: true
             );
             if (record is not null)
             {

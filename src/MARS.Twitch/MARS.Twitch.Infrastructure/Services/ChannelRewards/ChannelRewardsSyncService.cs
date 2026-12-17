@@ -239,7 +239,7 @@ public class ChannelRewardsSyncService(
                 continue;
             }
 
-            var record = FindOrCreateLocalRecord(db, local, def);
+            var record = FindOrCreateLocalRecord(db, local, def, out var created);
             if (record is null)
             {
                 result.Errors.Add($"Не удалось подготовить локальную запись для {def.RewardCode}");
@@ -247,7 +247,11 @@ public class ChannelRewardsSyncService(
                 continue;
             }
 
-            var recordChanged = ChannelRewardUpdateDiff.ApplyDefinitionMetadata(record, def);
+            var recordChanged = ChannelRewardUpdateDiff.ApplyDefinitionMetadata(
+                record,
+                def,
+                preserveMetadata: !created
+            );
             if (MergeSettings(record, def))
             {
                 recordChanged = true;
@@ -280,12 +284,22 @@ public class ChannelRewardsSyncService(
 
             var candidates = remote
                 .Where(r =>
-                    string.Equals(
-                        NormalizeTitle(r.Title),
-                        NormalizeTitle(def.Title),
-                        StringComparison.Ordinal
+                    r.Cost == def.Cost
+                    && (
+                        string.Equals(
+                            NormalizeTitle(r.Title),
+                            NormalizeTitle(def.Title),
+                            StringComparison.Ordinal
+                        )
+                        || (
+                            string.IsNullOrWhiteSpace(record.TwitchRewardId)
+                            && string.Equals(
+                                NormalizeTitle(r.Title),
+                                NormalizeTitle(record.Title),
+                                StringComparison.Ordinal
+                            )
+                        )
                     )
-                    && r.Cost == def.Cost
                 )
                 .ToList();
 
@@ -510,9 +524,11 @@ public class ChannelRewardsSyncService(
     private ChannelRewardRecord? FindOrCreateLocalRecord(
         TwitchDbContext db,
         List<ChannelRewardRecord> local,
-        RewardDefinitionSnapshot def
+        RewardDefinitionSnapshot def,
+        out bool created
     )
     {
+        created = false;
         var record = local.FirstOrDefault(r =>
             !r.IsDeleted && string.Equals(r.RewardCode, def.RewardCode, StringComparison.Ordinal)
         );
@@ -558,6 +574,7 @@ public class ChannelRewardsSyncService(
 
         db.ChannelRewards.Add(newRecord);
         local.Add(newRecord);
+        created = true;
         return newRecord;
     }
 

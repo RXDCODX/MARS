@@ -16,27 +16,31 @@ internal static class ChannelRewardUpdateDiff
 
     internal static bool ApplyDefinitionMetadata(
         ChannelRewardRecord record,
-        RewardDefinitionSnapshot def
+        RewardDefinitionSnapshot def,
+        bool preserveMetadata = false
     )
     {
         var changed = false;
 
-        if (!string.Equals(record.Title, def.Title, StringComparison.Ordinal))
+        if (!preserveMetadata)
         {
-            record.Title = def.Title;
-            changed = true;
-        }
+            if (!string.Equals(record.Title, def.Title, StringComparison.Ordinal))
+            {
+                record.Title = def.Title;
+                changed = true;
+            }
 
-        if (
-            !string.Equals(
-                record.Prompt ?? string.Empty,
-                def.Prompt ?? string.Empty,
-                StringComparison.Ordinal
+            if (
+                !string.Equals(
+                    record.Prompt ?? string.Empty,
+                    def.Prompt ?? string.Empty,
+                    StringComparison.Ordinal
+                )
             )
-        )
-        {
-            record.Prompt = def.Prompt;
-            changed = true;
+            {
+                record.Prompt = def.Prompt;
+                changed = true;
+            }
         }
 
         if (record.Cost != def.Cost)
@@ -45,11 +49,14 @@ internal static class ChannelRewardUpdateDiff
             changed = true;
         }
 
-        var normalizedColor = NormalizeColor(def.BackgroundColor);
-        if (!string.Equals(record.BackgroundColor, normalizedColor, StringComparison.Ordinal))
+        if (!preserveMetadata)
         {
-            record.BackgroundColor = normalizedColor;
-            changed = true;
+            var normalizedColor = NormalizeColor(def.BackgroundColor);
+            if (!string.Equals(record.BackgroundColor, normalizedColor, StringComparison.Ordinal))
+            {
+                record.BackgroundColor = normalizedColor;
+                changed = true;
+            }
         }
 
         if (record.IsUserInputRequired != def.IsUserInputRequired)
