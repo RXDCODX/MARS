@@ -8,362 +8,313 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace MARS.Telegram.Infrastructure.Postgres.Migrations
+namespace MARS.Telegram.Infrastructure.Postgres.Migrations;
+
+[DbContext(typeof(ChatDbContext))]
+partial class ChatDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(ChatDbContext))]
-    partial class ChatDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261217225520_DropTelegramDiscordBridgeTables";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasDefaultSchema("chat")
-                .HasAnnotation("ProductVersion", "10.0.10")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+        modelBuilder
+            .HasDefaultSchema("chat")
+            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.BooruAutoPostConfig", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.BooruAutoPostConfig", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CronExpression")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("CronExpression")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<string>("DiscordChannelId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                b.Property<string>("DiscordChannelId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("boolean");
 
-                    b.Property<DateTime?>("LastExecutedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime?>("LastExecutedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Message")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<int>("PlanningHorizonDays")
-                        .HasColumnType("integer");
+                b.Property<int>("PlanningHorizonDays")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("integer");
+                b.Property<int>("Source")
+                    .HasColumnType("integer");
 
-                    b.Property<int?>("SpecificPostId")
-                        .HasColumnType("integer");
+                b.Property<int?>("SpecificPostId")
+                    .HasColumnType("integer");
 
-                    b.Property<string>("Tags")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Tags")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<int>("TargetPlatform")
-                        .HasColumnType("integer");
+                b.Property<int>("TargetPlatform")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("TargetPostCount")
-                        .HasColumnType("integer");
+                b.Property<int>("TargetPostCount")
+                    .HasColumnType("integer");
 
-                    b.Property<long?>("TelegramChannelId")
-                        .HasColumnType("bigint");
+                b.Property<long?>("TelegramChannelId")
+                    .HasColumnType("bigint");
 
-                    b.Property<int>("TelegramParseMode")
-                        .HasColumnType("integer");
+                b.Property<int>("TelegramParseMode")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.ToTable("BooruAutoPostConfigs", "chat");
-                });
+                b.ToTable("BooruAutoPostConfigs", "chat");
+            });
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.BooruScheduledPost", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.BooruScheduledPost", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("ConfigId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("ConfigId")
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("ErrorMessage")
-                        .HasColumnType("text");
+                b.Property<string>("ErrorMessage")
+                    .HasColumnType("text");
 
-                    b.Property<DateTime?>("PostedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime?>("PostedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("ScheduledAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime>("ScheduledAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("integer");
+                b.Property<int>("Source")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("ConfigId");
+                b.HasIndex("ConfigId");
 
-                    b.ToTable("BooruScheduledPosts", "chat");
-                });
+                b.ToTable("BooruScheduledPosts", "chat");
+            });
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.ChannelProcessingState", b =>
-                {
-                    b.Property<long>("ChannelId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.ChannelProcessingState", b =>
+            {
+                var channelId = b.Property<long>("ChannelId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ChannelId"));
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(channelId);
 
-                    b.Property<DateTime>("LastUpdated")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime>("LastUpdated")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<long?>("MessagesHash")
-                        .HasColumnType("bigint");
+                b.Property<long?>("MessagesHash")
+                    .HasColumnType("bigint");
 
-                    b.Property<int>("OffsetId")
-                        .HasColumnType("integer");
+                b.Property<int>("OffsetId")
+                    .HasColumnType("integer");
 
-                    b.HasKey("ChannelId");
+                b.HasKey("ChannelId");
 
-                    b.ToTable("ChannelProcessingStates", "chat");
-                });
+                b.ToTable("ChannelProcessingStates", "chat");
+            });
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.PostedImageRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.PostedImageRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal>("DiscordChannelId")
-                        .HasColumnType("numeric(20,0)");
+                b.Property<decimal>("DiscordChannelId")
+                    .HasColumnType("numeric(20,0)");
 
-                    b.Property<int>("ImageId")
-                        .HasColumnType("integer");
+                b.Property<int>("ImageId")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTime>("PostedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime>("PostedAtUtc")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("Source", "ImageId", "DiscordChannelId")
-                        .IsUnique();
+                b.HasIndex("Source", "ImageId", "DiscordChannelId")
+                    .IsUnique();
 
-                    b.ToTable("PostedImageRecords", "chat");
-                });
+                b.ToTable("PostedImageRecords", "chat");
+            });
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramRootState", b =>
-                {
-                    b.Property<string>("Name")
-                        .HasColumnType("text");
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramChatReadState", b =>
+            {
+                var chatId = b.Property<long>("ChatId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(chatId);
 
-                    b.Property<string>("TypeDescription")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<DateTimeOffset>("LastReadAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Value")
-                        .IsRequired()
-                        .HasColumnType("text");
+                b.Property<int>("LastReadMessageId")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Name");
+                b.Property<int>("PeerKind")
+                    .HasColumnType("integer");
 
-                    b.ToTable("TelegramRootState", "chat");
-                });
+                b.HasKey("ChatId");
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramChatReadState", b =>
-                {
-                    b.Property<long>("ChatId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
+                b.ToTable("TelegramChatReadStates", "chat");
+            });
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ChatId"));
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramPeer", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
 
-                    b.Property<DateTimeOffset>("LastReadAt")
-                        .HasColumnType("timestamp with time zone");
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                    b.Property<int>("LastReadMessageId")
-                        .HasColumnType("integer");
+                b.Property<long>("AccessHash")
+                    .HasColumnType("bigint");
 
-                    b.Property<int>("PeerKind")
-                        .HasColumnType("integer");
+                b.Property<int>("PeerKind")
+                    .HasColumnType("integer");
 
-                    b.HasKey("ChatId");
+                b.Property<string>("Title")
+                    .HasColumnType("text");
 
-                    b.ToTable("TelegramChatReadStates", "chat");
-                });
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramDiscordChannelBinding", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                b.Property<string>("Username")
+                    .HasColumnType("text");
 
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.HasKey("Id");
 
-                    b.Property<string>("DiscordChannelId")
-                        .IsRequired()
-                        .HasColumnType("character varying(64)");
+                b.ToTable("TelegramPeers", "chat");
+            });
 
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramRootState", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("text");
 
-                    b.Property<string>("LastError")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<long>("TelegramChannelId")
-                        .HasColumnType("bigint");
+                b.Property<string>("TypeDescription")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    b.HasKey("Id");
+                b.HasKey("Name");
 
-                    b.HasIndex("TelegramChannelId", "DiscordChannelId")
-                        .IsUnique();
+                b.ToTable("TelegramRootState", "chat");
+            });
 
-                    b.ToTable("TelegramDiscordChannelBindings", "chat");
-                });
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramUser", b =>
+            {
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint");
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramDiscordChannelState", b =>
-                {
-                    b.Property<long>("TelegramChannelId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
+                b.Property<DateTime>("ByeByeLastMessageTime")
+                    .HasColumnType("timestamp with time zone");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TelegramChannelId"));
+                b.Property<bool>("ByeByeServiceNotification")
+                    .HasColumnType("boolean");
 
-                    b.Property<int>("LastProcessedMessageId")
-                        .HasColumnType("integer");
+                b.Property<bool>("GenshinImpactDailyNotif")
+                    .HasColumnType("boolean");
 
-                    b.Property<DateTime>("LastUpdatedUtc")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<bool>("HonkaiNotifications")
+                    .HasColumnType("boolean");
 
-                    b.HasKey("TelegramChannelId");
+                b.Property<bool>("IsRandomMemeSendler")
+                    .HasColumnType("boolean");
 
-                    b.ToTable("TelegramDiscordChannelStates", "chat");
-                });
+                b.Property<DateTime>("LastTimeMessage")
+                    .HasColumnType("timestamp with time zone");
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramPeer", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+                b.Property<bool>("PyroAlertsAccess")
+                    .HasColumnType("boolean");
 
-                    b.Property<long>("AccessHash")
-                        .HasColumnType("bigint");
+                b.Property<bool>("PyroAlertsChatMember")
+                    .HasColumnType("boolean");
 
-                    b.Property<int>("PeerKind")
-                        .HasColumnType("integer");
+                b.Property<bool>("RaidHelper")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("Title")
-                        .HasColumnType("text");
+                b.Property<bool>("StreamUpNotifications")
+                    .HasColumnType("boolean");
 
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<bool>("ZenlessZoneZeroDailyNotif")
+                    .HasColumnType("boolean");
 
-                    b.Property<string>("Username")
-                        .HasColumnType("text");
+                b.HasKey("UserId");
 
-                    b.HasKey("Id");
+                b.ToTable("TelegramUsers", "chat");
+            });
 
-                    b.ToTable("TelegramPeers", "chat");
-                });
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.WTelegramSession", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("text");
 
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramUser", b =>
-                {
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint");
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("bytea");
 
-                    b.Property<DateTime>("ByeByeLastMessageTime")
-                        .HasColumnType("timestamp with time zone");
+                b.HasKey("Name");
 
-                    b.Property<bool>("ByeByeServiceNotification")
-                        .HasColumnType("boolean");
+                b.ToTable("WTelegramSessions", "chat");
+            });
 
-                    b.Property<bool>("GenshinImpactDailyNotif")
-                        .HasColumnType("boolean");
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.BooruScheduledPost", b =>
+            {
+                b.HasOne("MARS.Telegram.Domain.Entities.BooruAutoPostConfig", "Config")
+                    .WithMany()
+                    .HasForeignKey("ConfigId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Property<bool>("HonkaiNotifications")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsRandomMemeSendler")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime>("LastTimeMessage")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("PyroAlertsAccess")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("PyroAlertsChatMember")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("RaidHelper")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("StreamUpNotifications")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("ZenlessZoneZeroDailyNotif")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("UserId");
-
-                    b.ToTable("TelegramUsers", "chat");
-                });
-
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.WTelegramSession", b =>
-                {
-                    b.Property<string>("Name")
-                        .HasColumnType("text");
-
-                    b.Property<byte[]>("Data")
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.HasKey("Name");
-
-                    b.ToTable("WTelegramSessions", "chat");
-                });
-
-            modelBuilder.Entity("MARS.Telegram.Domain.Entities.BooruScheduledPost", b =>
-                {
-                    b.HasOne("MARS.Telegram.Domain.Entities.BooruAutoPostConfig", "Config")
-                        .WithMany()
-                        .HasForeignKey("ConfigId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Config");
-                });
+                b.Navigation("Config");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

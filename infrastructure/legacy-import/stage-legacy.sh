@@ -42,7 +42,7 @@ TARGET_PGUSER="${TARGET_PGUSER:-${PGUSER:-postgres}}"
 DATABASES=(
   "mars_twitch|AutoMessages ChannelRewards FollowersEntitys FumoUsers HelloVideosUsers Husbands RollCooldowns RootState SevenTvEmotes TwitchLeaderboardUsers TwitchToken TwitchUsers"
   "mars_waifu|AutoHelloMessages Frogs Fumos HusbandAutoHelloCooldowns HusbandCoolDowns Husbands MikuModules MikuMondayActivations MikuMondayTracks RollCooldowns RootState UserFumoCollections UserMikuCollections WaifuRollAudios WaifuRollGuarantees Waifus"
-  "mars_chat|BooruAutoPostConfigs BooruScheduledPosts ChannelProcessingStates RootState TelegramDiscordChannelBindings TelegramDiscordChannelStates TelegramUpdateReceiverOffset TelegramUsers WTelegramSessions"
+  "mars_chat|BooruAutoPostConfigs BooruScheduledPosts ChannelProcessingStates RootState TelegramUpdateReceiverOffset TelegramUsers WTelegramSessions"
   "mars_media|SoundRequestBaseTrackInfos SoundRequestPlayerState SoundRequestQueueItems RootState"
   "mars_scoreboard|ScoreboardLayouts ScoreboardPlayers ScoreboardStates"
   "mars_mediastorage|Alerts RandomMemeOrder RandomMemeType"

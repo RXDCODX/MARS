@@ -262,8 +262,6 @@
 - [x] **AB4. Модели Telegram BotService (5)** — *полностью*. `src/MARS.Telegram/Entities/VerificationCodeRequest.cs`, `WTelegramClientStatus.cs`, `WTelegramOperationResult.cs`, `TelegramUpdateReceiverOffset.cs`, `TelegramUser.cs`; `ChatDbContext` + миграции `20260922000612_InitialCreate` + `20260930192816_SeedLegacyChat`.
 - [ ] **AB5. `TelegramProxyHelper`** — **заблокировано вопросом владельца**, см. `MIGRATION_QUESTIONS.md` (вопрос 1). В монолите класс мёртвый: `internal static`, ссылок ноль, в `StartupExstensions.cs` не регистрируется, единственный потенциальный потребитель `TelegramProxyConfiguration` лежит вне `Services/` и тоже не используется. Переносить 500 строк неиспользуемого сетевого кода или пометить исключённым — решает владелец.
 - [x] **AB6. Буфер обмена (4 файла)** — *полностью*. `src/MARS.Telegram/Services/ClipboardCopy/` (`ClipboardRequestFiles`, `MediaGroupBuffer`, `TriggerWaitBuffer`) + `Services/TelegramClipboardCopyService.cs` + `Controllers/TelegramClipboardCopyController.cs`.
-- [x] **AB7. `ITelegramDiscordBridgeService` / `TelegramDiscordBridgeService`** — *полностью*. `src/MARS.Telegram/Services/TelegramDiscordBridgeService.cs` + `Controllers/TelegramDiscordBridgeController.cs`.
-- [x] **AB8. Модели DiscordBridge (7)** — *полностью*. `src/MARS.Telegram/Entities/TelegramDiscordChannelBinding|ChannelState|ChannelStateDto|BindingDto|BindingCreateRequest|BindingSetEnabledRequest.cs`, `DiscordChannelOptionDto.cs`, `TelegramChannelOptionDto.cs`; таблицы в `ChatDbContext`.
 - [x] **AB9. Google Photos (3)** — *полностью*. `src/MARS.Telegram/Services/GooglePhotos/GooglePhotosApiClient.cs`, `TelegramGooglePhotosService.cs`, `Services/GooglePhotosAuthService.cs`, `IGooglePhotosAuthService.cs`; конфиг `Configuration/GooglePhotosConfiguration.cs`, токены `Entities/GooglePhotosTokens.cs`, контроллер `Controllers/GooglePhotosController.cs`.
 - [x] **AB10. `ITelegramusService`** — *заменено*. SignalR-хаб выпилен; оверлей обслуживается через server-streaming gRPC: `src/MARS.Shared/Grpc/Services/TelegramusGrpcService.cs`, контракт `src/MARS.Shared/Protos/telegramus.proto`, `Grpc/GrpcEventBroadcaster.cs`. Тесты — `tests/MARS.Shared.Tests/Grpc/TelegramusGrpcServiceTests.cs`.
 - [x] **AB11. `TelegramChannelsResenderService` + `ChannelProcessingState`** — *полностью*. `src/MARS.Telegram/Services/PrivateChannelsResender/`, `Entities/ChannelProcessingState.cs`.
@@ -457,7 +455,6 @@
 | `telegram` | telegram | AB3 `UpdateHandler` |
 | `telegram-wtelegram` | telegram | AB12 `WTelegramClientService` |
 | `telegram-clipboard-copy` | telegram | AB6 `TelegramClipboardCopyService` |
-| `telegram-discord-bridge` | telegram | AB7 `TelegramDiscordBridgeService` |
 | `telegram-google` | telegram | AB9 Google Photos |
 | `discord` | discord | L1 `DiscordGatewayService` |
 | `commands` | commands | J2 `CommandExecutorService` |
@@ -562,7 +559,7 @@
 | `src/MARS.CinemaQueue/Configuration/`, `Controllers/`, `Data/` | `KinopoiskConfiguration.cs`, `CinemaQueueController.cs`, `CinemaDbContext.cs`, `DesignTime/CinemaDbContextFactory.cs` | I4, I2, §6.1 (`cinema-queue`) |
 | `src/MARS.Discord/Configuration/`, `Controllers/` | `DiscordConfiguration.cs`, `DiscordController.cs` | L1, §6.1 (`discord`) |
 | `src/MARS.Scoreboard/Controllers/`, `Data/`, `Grpc/` | `ScoreboardController.cs`, `ScoreboardDbContext.cs`, `DesignTime/ScoreboardDbContextFactory.cs`, `Grpc/ScoreboardGrpcService.cs`, `Grpc/ScoreboardGrpcMapper.cs` | T1, T2, §6.1 (`scoreboard`) |
-| `src/MARS.Telegram/GlobalUsings.cs`, `Configuration/`, `Controllers/`, `Data/` | `GooglePhotosConfiguration.cs`, `TelegramConfiguration.cs`, `GooglePhotosController.cs`, `TelegramClipboardCopyController.cs`, `TelegramController.cs`, `TelegramDiscordBridgeController.cs`, `WTelegramController.cs`, `ChatDbContext.cs`, `DesignTime/ChatDbContextFactory.cs` | AB9, AB3, AB6, AB7, AB12, AB4 |
+| `src/MARS.Telegram/GlobalUsings.cs`, `Configuration/`, `Controllers/`, `Data/` | `GooglePhotosConfiguration.cs`, `TelegramConfiguration.cs`, `GooglePhotosController.cs`, `TelegramClipboardCopyController.cs`, `TelegramController.cs`, `WTelegramController.cs`, `ChatDbContext.cs`, `DesignTime/ChatDbContextFactory.cs` | AB9, AB3, AB6, AB12, AB4 |
 | `src/MARS.Telegram/Entities/RootState.cs` | глобальное состояние | D1 (замена `AppStateService`), §6.4 |
 | `src/MARS.Telegram/Services/` | `IGooglePhotosAuthService.cs`, `ITelegramClipboardCopyService.cs`, `IWTelegramClientService.cs` | AB9, AB6, AB12 |
 | `src/MARS.Telegram/Services/ClipboardCopy/` | `ClipboardRequestFiles.cs`, `MediaGroupBuffer.cs`, `TriggerWaitBuffer.cs` | AB6 |
@@ -1123,16 +1120,6 @@ J7 было перечислено 56 команд вместо 61. Оба ис�
 | 278 | `Telegram/ClipboardCopy/MediaGroupBuffer.cs` | AB6 |
 | 279 | `Telegram/ClipboardCopy/TelegramClipboardCopyService.cs` | AB6 |
 | 280 | `Telegram/ClipboardCopy/TriggerWaitBuffer.cs` | AB6 |
-| 281 | `Telegram/DiscordBridge/Entities/TelegramDiscordChannelBinding.cs` | AB8 |
-| 282 | `Telegram/DiscordBridge/Entities/TelegramDiscordChannelState.cs` | AB8 |
-| 283 | `Telegram/DiscordBridge/Entitys/DiscordChannelOptionDto.cs` | AB8 |
-| 284 | `Telegram/DiscordBridge/Entitys/TelegramChannelOptionDto.cs` | AB8 |
-| 285 | `Telegram/DiscordBridge/Entitys/TelegramDiscordBindingCreateRequest.cs` | AB8 |
-| 286 | `Telegram/DiscordBridge/Entitys/TelegramDiscordBindingDto.cs` | AB8 |
-| 287 | `Telegram/DiscordBridge/Entitys/TelegramDiscordBindingSetEnabledRequest.cs` | AB8 |
-| 288 | `Telegram/DiscordBridge/Entitys/TelegramDiscordChannelStateDto.cs` | AB8 |
-| 289 | `Telegram/DiscordBridge/ITelegramDiscordBridgeService.cs` | AB7 |
-| 290 | `Telegram/DiscordBridge/TelegramDiscordBridgeService.cs` | AB7 |
 | 291 | `Telegram/GooglePhotos/GooglePhotosApiClient.cs` | AB9 |
 | 292 | `Telegram/GooglePhotos/GooglePhotosAuthService.cs` | AB9 |
 | 293 | `Telegram/GooglePhotos/TelegramGooglePhotosService.cs` | AB9 |
