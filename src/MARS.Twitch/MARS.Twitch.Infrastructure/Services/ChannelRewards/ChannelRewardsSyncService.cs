@@ -213,12 +213,22 @@ public class ChannelRewardsSyncService(
 
             var candidates = remote
                 .Where(r =>
-                    string.Equals(
-                        NormalizeTitle(r.Title),
-                        NormalizeTitle(def.Title),
-                        StringComparison.Ordinal
+                    r.Cost == def.Cost
+                    && (
+                        string.Equals(
+                            NormalizeTitle(r.Title),
+                            NormalizeTitle(def.Title),
+                            StringComparison.Ordinal
+                        )
+                        || (
+                            string.IsNullOrWhiteSpace(record.TwitchRewardId)
+                            && string.Equals(
+                                NormalizeTitle(r.Title),
+                                NormalizeTitle(record.Title),
+                                StringComparison.Ordinal
+                            )
+                        )
                     )
-                    && r.Cost == def.Cost
                 )
                 .ToList();
 
@@ -354,9 +364,6 @@ public class ChannelRewardsSyncService(
             {
                 result.Updated++;
                 record.TwitchRewardId = remoteReward.Id;
-                record.Title = def.Title;
-                record.Prompt = def.Prompt;
-                record.BackgroundColor = def.BackgroundColor;
                 record.IsUserInputRequired = def.IsUserInputRequired;
                 record.IsEnabled = record.IsEnabled && def.IsActive;
                 if (db.Entry(record).State != EntityState.Added)
@@ -383,9 +390,6 @@ public class ChannelRewardsSyncService(
             {
                 result.Created++;
                 record.TwitchRewardId = id;
-                record.Title = def.Title;
-                record.Prompt = def.Prompt;
-                record.BackgroundColor = def.BackgroundColor;
                 record.IsUserInputRequired = def.IsUserInputRequired;
                 record.IsEnabled = record.IsEnabled && def.IsActive;
                 record.BindingStatus = "Bound";

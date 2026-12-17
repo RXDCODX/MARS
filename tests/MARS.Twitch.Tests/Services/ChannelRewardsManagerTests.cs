@@ -1,3 +1,5 @@
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Alerts;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services;
@@ -133,6 +135,163 @@ public class ChannelRewardsManagerTests
         );
     }
 
+    [Fact]
+    public async Task UpdateSavesTitlePromptAndBackgroundColor()
+    {
+        var stored = await _manager.UpsertLocalAsync(Definition("награда", 100));
+
+        Assert.True(
+            await _manager.UpdateLocalAsync(
+                stored!.Id,
+                new UpdateCustomRewardDto
+                {
+                    Title = "  новое имя  ",
+                    Prompt = "  новое описание  ",
+                    BackgroundColor = "#1122aa",
+                }
+            )
+        );
+
+        var updated = await _manager.GetLocalByIdAsync(stored.Id);
+        Assert.Equal("новое имя", updated!.Title);
+        Assert.Equal("новое описание", updated.Prompt);
+        Assert.Equal("#1122AA", updated.BackgroundColor);
+    }
+
+    [Fact]
+    public async Task UpdateWithoutPromptKeepsExistingPrompt()
+    {
+        var stored = await _manager.UpsertLocalAsync(Definition("награда", 100));
+
+        Assert.True(
+            await _manager.UpdateLocalAsync(
+                stored!.Id,
+                new UpdateCustomRewardDto { Title = "новое имя" }
+            )
+        );
+
+        var updated = await _manager.GetLocalByIdAsync(stored.Id);
+        Assert.Equal("подсказка", updated!.Prompt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task UpdateClearsPromptWhenBlank(string prompt)
+    {
+        var stored = await _manager.UpsertLocalAsync(Definition("награда", 100));
+
+        Assert.True(
+            await _manager.UpdateLocalAsync(
+                stored!.Id,
+                new UpdateCustomRewardDto { Prompt = prompt }
+            )
+        );
+
+        var updated = await _manager.GetLocalByIdAsync(stored.Id);
+        Assert.Null(updated!.Prompt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task UpdateRejectsBlankTitle(string title)
+    {
+        await AssertUpdateRejected(new UpdateCustomRewardDto { Title = title });
+    }
+
+    [Fact]
+    public async Task UpdateRejectsTooLongTitle()
+    {
+        await AssertUpdateRejected(new UpdateCustomRewardDto { Title = new string('а', 46) });
+    }
+
+    [Fact]
+    public async Task UpdateRejectsTooLongPrompt()
+    {
+        await AssertUpdateRejected(new UpdateCustomRewardDto { Prompt = new string('а', 201) });
+    }
+
+    [Theory]
+    [InlineData("9146FF")]
+    [InlineData("#9146F")]
+    [InlineData("#9146FFF")]
+    [InlineData("#GGGGGG")]
+    [InlineData("#9146FF ")]
+    [InlineData("")]
+    public async Task UpdateRejectsInvalidBackgroundColor(string backgroundColor)
+    {
+        await AssertUpdateRejected(new UpdateCustomRewardDto { BackgroundColor = backgroundColor });
+    }
+
+    [Fact]
+    public async Task SyncServicesKeepsEditedMetadataOfExistingRecord()
+    {
+        var grpc = new Mock<IMarsGrpcClient>();
+        var alerts = new Mock<IAlertsApi>();
+        alerts
+            .Setup(api => api.GetRewardDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new MARS.Shared.Contracts.Alerts.Control.RewardDefinitionsResponse
+                {
+                    Definitions =
+                    {
+                        new MARS.Shared.Contracts.Alerts.Control.RewardDefinitionSnapshot
+                        {
+                            Cost = 100,
+                            Title = "награда из Alerts",
+                            Prompt = "описание из Alerts",
+                            BackgroundColor = "#9146FF",
+                            IsActive = true,
+                            RewardCode = "code-1",
+                        },
+                    },
+                }
+            );
+        grpc.SetupGet(client => client.Alerts).Returns(alerts.Object);
+        var manager = new ChannelRewardsManager(
+            CreateRewardsService(),
+            _factory,
+            NullLogger<ChannelRewardsManager>.Instance,
+            new ServiceCollection().BuildServiceProvider(),
+            grpc.Object
+        );
+
+        var stored = await manager.UpsertLocalAsync(Definition("награда", 100, "code-1"));
+        Assert.True(
+            await manager.UpdateLocalAsync(
+                stored!.Id,
+                new UpdateCustomRewardDto
+                {
+                    Title = "правленое имя",
+                    Prompt = "правленое описание",
+                    BackgroundColor = "#112233",
+                }
+            )
+        );
+
+        Assert.Equal(1, await manager.SyncRewardDefinitionsToLocalAsync());
+
+        var reloaded = await manager.GetLocalByIdAsync(stored.Id);
+        Assert.Equal("правленое имя", reloaded!.Title);
+        Assert.Equal("правленое описание", reloaded.Prompt);
+        Assert.Equal("#112233", reloaded.BackgroundColor);
+    }
+
+    private async Task AssertUpdateRejected(UpdateCustomRewardDto invalidDto)
+    {
+        var stored = await _manager.UpsertLocalAsync(Definition("награда", 100));
+        invalidDto.IsEnabled = false;
+
+        Assert.False(await _manager.UpdateLocalAsync(stored!.Id, invalidDto));
+
+        var unchanged = await _manager.GetLocalByIdAsync(stored.Id);
+        Assert.Equal("награда", unchanged!.Title);
+        Assert.Equal("подсказка", unchanged.Prompt);
+        Assert.Equal("#9146FF", unchanged.BackgroundColor);
+        Assert.True(unchanged.IsEnabled);
+    }
+
     /// <summary>
     /// Синхронизация добавляет только недостающие награды: повторный запуск не
     /// должен ни плодить строки, ни затирать правки администратора.
@@ -143,12 +302,17 @@ public class ChannelRewardsManagerTests
             NullLogger<ChannelRewardsService>.Instance
         );
 
-    private static ChannelRewardDefinition Definition(string title, int cost) =>
+    private static ChannelRewardDefinition Definition(
+        string title,
+        int cost,
+        string? rewardCode = null
+    ) =>
         new ProbeRewardService
         {
             Title = title,
             Cost = cost,
             Prompt = "подсказка",
+            RewardCode = rewardCode,
         };
 
     /// <summary>
