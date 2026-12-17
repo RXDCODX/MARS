@@ -208,6 +208,16 @@ describe("RewardSettingsPanel", () => {
     });
   });
 
+  it("показывает дефолтный цвет #9146FF и доступную hex-подпись", () => {
+    renderPanel({ backgroundColor: undefined });
+
+    const colorInput = screen.getByLabelText(
+      "Цвет награды"
+    ) as HTMLInputElement;
+    expect(colorInput.value.toLowerCase()).toBe("#9146ff");
+    expect(screen.getByText("#9146FF").getAttribute("aria-hidden")).toBeNull();
+  });
+
   it("блокирует сохранение при пустом названии и показывает ошибку", () => {
     renderPanel({ title: " ".repeat(3) }, { dirty: true });
 

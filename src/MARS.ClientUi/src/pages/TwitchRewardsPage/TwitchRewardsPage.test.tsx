@@ -203,10 +203,39 @@ describe("TwitchRewardsPage", () => {
         expect.objectContaining({ isEnabled: false })
       );
     });
+    const [, updatePayload] = api.update.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(updatePayload).not.toHaveProperty("backgroundColor");
     expect(api.sync).toHaveBeenCalledTimes(1);
     expect(
       await screen.findByText(/сохранена и синхронизирована/)
     ).toBeTruthy();
+  });
+
+  it("не отправляет backgroundColor при сохранении других полей награды без цвета", async () => {
+    const user = userEvent.setup();
+    rewardsData.rewards = [reward({ backgroundColor: undefined })];
+
+    renderPage();
+
+    await user.click(
+      await screen.findByRole("switch", { name: "Награда включена" })
+    );
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledWith(
+        "reward-1",
+        expect.objectContaining({ isEnabled: false })
+      );
+    });
+    const [, updatePayload] = api.update.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(updatePayload).not.toHaveProperty("backgroundColor");
   });
 
   it("disables every reward of the current selection after confirmation", async () => {

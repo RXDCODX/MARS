@@ -4,6 +4,7 @@ import type { ChannelRewardRecord } from "@/shared/api";
 
 import {
   changedRewardFields,
+  DEFAULT_REWARD_COLOR,
   filterRewards,
   hasUnsavedChanges,
   isValidRewardColor,
@@ -153,9 +154,17 @@ describe("drafts", () => {
       []
     );
     expect(hasUnsavedChanges(base, { title: "Награда" })).toBe(false);
+    expect(hasUnsavedChanges(base, { title: "Награда " })).toBe(false);
+    expect(hasUnsavedChanges(base, { prompt: " Промпт " })).toBe(false);
     expect(
       hasUnsavedChanges(reward({ prompt: undefined }), { prompt: "" })
     ).toBe(false);
+    expect(
+      hasUnsavedChanges(reward({ prompt: undefined }), { prompt: "   " })
+    ).toBe(false);
+    expect(
+      hasUnsavedChanges(reward({ prompt: "Промпт" }), { prompt: " " })
+    ).toBe(true);
   });
 
   it("sends title, prompt and backgroundColor in the update dto", () => {
@@ -172,6 +181,16 @@ describe("drafts", () => {
       prompt: "Новое описание",
       backgroundColor: "#00FF00",
     });
+  });
+
+  it("omits backgroundColor from the dto when it was not changed or is absent", () => {
+    expect(
+      toUpdateDto(reward({ backgroundColor: "#ff0000" }), { isEnabled: false })
+    ).not.toHaveProperty("backgroundColor");
+    expect(toUpdateDto(reward(), { isEnabled: false })).not.toHaveProperty(
+      "backgroundColor"
+    );
+    expect(DEFAULT_REWARD_COLOR).toBe("#9146FF");
   });
 
   it("sends an empty prompt to clear the description", () => {

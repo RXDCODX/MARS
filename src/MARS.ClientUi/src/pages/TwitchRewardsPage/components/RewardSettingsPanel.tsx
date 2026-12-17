@@ -178,7 +178,7 @@ const RewardSettingsPanel: React.FC<RewardSettingsPanelProperties> = ({
                 onChange({ backgroundColor: event.target.value.toUpperCase() })
               }
             />
-            <span className={styles.colorValue} aria-hidden="true">
+            <span className={styles.colorValue}>
               {colorValue.toUpperCase()}
             </span>
           </div>

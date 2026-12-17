@@ -10,7 +10,7 @@ import type { UpdateCustomRewardDto } from "@/shared/api/types/data-contracts";
 
 export const REWARD_TITLE_MAX_LENGTH = 45;
 export const REWARD_PROMPT_MAX_LENGTH = 200;
-export const DEFAULT_REWARD_COLOR = "#9147FF";
+export const DEFAULT_REWARD_COLOR = "#9146FF";
 
 const REWARD_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
@@ -201,8 +201,14 @@ const normalizeFieldValue = (
 ): unknown => {
   const normalized = value ?? undefined;
 
-  if (field === "prompt" && normalized === "") {
-    return undefined;
+  if (field === "title" && typeof normalized === "string") {
+    return normalized.trim();
+  }
+
+  if (field === "prompt") {
+    const trimmed = typeof normalized === "string" ? normalized.trim() : "";
+
+    return trimmed === "" ? undefined : trimmed;
   }
 
   if (field === "backgroundColor" && typeof normalized === "string") {
@@ -251,7 +257,9 @@ export const toUpdateDto = (
   return {
     title: merged.title,
     prompt: merged.prompt ?? "",
-    backgroundColor: merged.backgroundColor ?? DEFAULT_REWARD_COLOR,
+    ...(draft.backgroundColor !== undefined
+      ? { backgroundColor: merged.backgroundColor }
+      : {}),
     isEnabled: merged.isEnabled,
     isMaxPerStreamEnabled: merged.isMaxPerStreamEnabled,
     maxPerStream: merged.isMaxPerStreamEnabled
