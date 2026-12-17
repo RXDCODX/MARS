@@ -1,11 +1,26 @@
-import { Alert, Button, Checkbox, InputNumber, Popconfirm, Switch } from "antd";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  InputNumber,
+  Popconfirm,
+  Switch,
+} from "antd";
 import { Save } from "lucide-react";
 import { useId } from "react";
 
 import type { ChannelRewardRecord } from "@/shared/api";
 
 import type { RewardDraft } from "../rewardsState";
-import { formatCost } from "../rewardsState";
+import {
+  DEFAULT_REWARD_COLOR,
+  formatCost,
+  isValidRewardColor,
+  isValidRewardTitle,
+  REWARD_PROMPT_MAX_LENGTH,
+  REWARD_TITLE_MAX_LENGTH,
+} from "../rewardsState";
 import styles from "../TwitchRewardsPage.module.scss";
 
 interface RewardSettingsPanelProperties {
@@ -37,6 +52,19 @@ const RewardSettingsPanel: React.FC<RewardSettingsPanelProperties> = ({
 }) => {
   const headingId = useId();
   const enabledId = useId();
+  const titleId = useId();
+  const promptId = useId();
+  const colorId = useId();
+  const titleErrorId = useId();
+  const colorErrorId = useId();
+
+  const titleValid = isValidRewardTitle(reward.title);
+  const colorValue = reward.backgroundColor ?? DEFAULT_REWARD_COLOR;
+  const colorValid = isValidRewardColor(colorValue);
+  const colorInputValue = isValidRewardColor(colorValue)
+    ? colorValue
+    : DEFAULT_REWARD_COLOR;
+  const isValid = titleValid && colorValid;
 
   return (
     <section className={styles.panel} aria-labelledby={headingId}>
@@ -97,6 +125,69 @@ const RewardSettingsPanel: React.FC<RewardSettingsPanelProperties> = ({
             className={styles.panelAlert}
           />
         ) : undefined}
+
+        <div className={styles.field}>
+          <label htmlFor={titleId} className={styles.fieldLabel}>
+            Название
+          </label>
+          <Input
+            id={titleId}
+            value={reward.title}
+            maxLength={REWARD_TITLE_MAX_LENGTH}
+            showCount
+            status={titleValid ? undefined : "error"}
+            aria-invalid={!titleValid}
+            aria-describedby={titleValid ? undefined : titleErrorId}
+            onChange={event => onChange({ title: event.target.value })}
+          />
+          {titleValid ? undefined : (
+            <p id={titleErrorId} className={styles.fieldError} role="alert">
+              Название не может быть пустым или длиннее{" "}
+              {REWARD_TITLE_MAX_LENGTH} символов.
+            </p>
+          )}
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={promptId} className={styles.fieldLabel}>
+            Описание
+          </label>
+          <Input.TextArea
+            id={promptId}
+            value={reward.prompt ?? ""}
+            maxLength={REWARD_PROMPT_MAX_LENGTH}
+            showCount
+            rows={3}
+            onChange={event => onChange({ prompt: event.target.value })}
+          />
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={colorId} className={styles.fieldLabel}>
+            Цвет награды
+          </label>
+          <div className={styles.colorRow}>
+            <input
+              id={colorId}
+              type="color"
+              className={styles.colorInput}
+              value={colorInputValue}
+              aria-invalid={!colorValid}
+              aria-describedby={colorValid ? undefined : colorErrorId}
+              onChange={event =>
+                onChange({ backgroundColor: event.target.value.toUpperCase() })
+              }
+            />
+            <span className={styles.colorValue} aria-hidden="true">
+              {colorValue.toUpperCase()}
+            </span>
+          </div>
+          {colorValid ? undefined : (
+            <p id={colorErrorId} className={styles.fieldError} role="alert">
+              Цвет должен быть в формате #RRGGBB.
+            </p>
+          )}
+        </div>
 
         <div className={styles.switchRow}>
           <label htmlFor={enabledId}>Награда включена</label>
@@ -210,7 +301,7 @@ const RewardSettingsPanel: React.FC<RewardSettingsPanelProperties> = ({
             type="primary"
             onClick={onSave}
             loading={isSaving}
-            disabled={!dirty || isBusy}
+            disabled={!dirty || isBusy || !isValid}
           >
             <Save size={16} aria-hidden="true" />
             Сохранить

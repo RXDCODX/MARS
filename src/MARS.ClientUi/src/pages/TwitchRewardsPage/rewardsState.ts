@@ -8,8 +8,26 @@ import type { UpdateCustomRewardDto } from "@/shared/api/types/data-contracts";
  * проверяются тестами без рендера и не тонут в обработчиках компонентов.
  */
 
+export const REWARD_TITLE_MAX_LENGTH = 45;
+export const REWARD_PROMPT_MAX_LENGTH = 200;
+export const DEFAULT_REWARD_COLOR = "#9147FF";
+
+const REWARD_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+
+export const isValidRewardTitle = (value: string): boolean => {
+  const trimmed = value.trim();
+
+  return trimmed.length > 0 && trimmed.length <= REWARD_TITLE_MAX_LENGTH;
+};
+
+export const isValidRewardColor = (value: string): boolean =>
+  REWARD_COLOR_PATTERN.test(value);
+
 /** Поля награды, которые страница разрешает менять. */
 export const EDITABLE_REWARD_FIELDS = [
+  "title",
+  "prompt",
+  "backgroundColor",
   "isEnabled",
   "isMaxPerStreamEnabled",
   "maxPerStream",
@@ -27,9 +45,12 @@ export type EditableRewardField = (typeof EDITABLE_REWARD_FIELDS)[number];
  *
  * `null` у числового поля значит «очищено», и это отличается от «поле не
  * трогали» (`undefined`): пустое ограничение — законное значение, которое нужно
- * уметь сохранить.
+ * уметь сохранить. У промпта «очищено» — это пустая строка.
  */
 export type RewardDraft = Partial<{
+  title: string;
+  prompt: string;
+  backgroundColor: string;
   isEnabled: boolean;
   isMaxPerStreamEnabled: boolean;
   maxPerStream: number | null;
@@ -142,6 +163,11 @@ export const mergeRewardDraft = (
 ): ChannelRewardRecord => {
   const merged: ChannelRewardRecord = { ...reward };
 
+  if (draft.title !== undefined) merged.title = draft.title;
+  if (draft.prompt !== undefined) merged.prompt = draft.prompt;
+  if (draft.backgroundColor !== undefined) {
+    merged.backgroundColor = draft.backgroundColor;
+  }
   if (draft.isEnabled !== undefined) merged.isEnabled = draft.isEnabled;
   if (draft.isMaxPerStreamEnabled !== undefined) {
     merged.isMaxPerStreamEnabled = draft.isMaxPerStreamEnabled;
@@ -170,8 +196,21 @@ export const mergeRewardDraft = (
 };
 
 const normalizeFieldValue = (
+  field: EditableRewardField,
   value: ChannelRewardRecord[keyof ChannelRewardRecord] | null | undefined
-): unknown => value ?? undefined;
+): unknown => {
+  const normalized = value ?? undefined;
+
+  if (field === "prompt" && normalized === "") {
+    return undefined;
+  }
+
+  if (field === "backgroundColor" && typeof normalized === "string") {
+    return normalized.toUpperCase();
+  }
+
+  return normalized;
+};
 
 /** Поля, которые в черновике действительно отличаются от сохранённого значения. */
 export const changedRewardFields = (
@@ -185,7 +224,10 @@ export const changedRewardFields = (
       return false;
     }
 
-    return normalizeFieldValue(next) !== normalizeFieldValue(reward[field]);
+    return (
+      normalizeFieldValue(field, next) !==
+      normalizeFieldValue(field, reward[field])
+    );
   });
 
 export const hasUnsavedChanges = (
@@ -207,6 +249,9 @@ export const toUpdateDto = (
   const merged = mergeRewardDraft(reward, draft);
 
   return {
+    title: merged.title,
+    prompt: merged.prompt ?? "",
+    backgroundColor: merged.backgroundColor ?? DEFAULT_REWARD_COLOR,
     isEnabled: merged.isEnabled,
     isMaxPerStreamEnabled: merged.isMaxPerStreamEnabled,
     maxPerStream: merged.isMaxPerStreamEnabled
