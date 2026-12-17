@@ -21,6 +21,7 @@ message InvokeAlertCommandRequest {
     FrogRollAlertCommandPayload frog_roll = 6;
     MikuRollAlertCommandPayload miku_roll = 7;
     MikuMondayAlertCommandPayload miku_monday = 8;
+    VipAlertCommandPayload vip_alert = 9;
   }
 }
 
@@ -65,6 +66,10 @@ message MikuMondayAlertCommandPayload {
   string twitch_id = 1;
   string display_name = 2;
   bool is_streamer = 3;
+}
+
+message VipAlertCommandPayload {
+  string display_name = 1;
 }
 
 message InvokeAlertCommandResponse {
