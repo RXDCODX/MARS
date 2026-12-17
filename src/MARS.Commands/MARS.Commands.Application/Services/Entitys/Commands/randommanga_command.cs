@@ -1,6 +1,7 @@
 using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
+using MARS.Commands.Application.Services.Shikimori;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shikimori.Models;
 

@@ -1,7 +1,8 @@
 using Grpc.Core;
+using MARS.Commands.Application.Services.Twitch;
 using MARS.Platform.Infrastructure.Grpc;
 
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.Collections;
 
 /// <summary>
 /// Определение пользователя для команд инвентаря.

@@ -1,6 +1,6 @@
 using MARS.Shikimori.Models;
 
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.Shikimori;
 
 /// <summary>
 /// Форматирование ссылки на произведение Shikimori для команд

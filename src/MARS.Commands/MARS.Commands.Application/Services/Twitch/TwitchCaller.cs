@@ -1,4 +1,4 @@
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.Twitch;
 
 /// <summary>
 /// Извлечение Twitch ID вызывающего из параметров команды.

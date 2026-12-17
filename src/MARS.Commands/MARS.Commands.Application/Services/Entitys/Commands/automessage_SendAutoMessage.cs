@@ -18,7 +18,7 @@ public class AutomessageCommand(IMarsGrpcClient grpcClient) : BaseCommand
 
     public override bool IsAdminCommand => true;
 
-    public override Platform[] AvailablePlatforms => [Platform.Twitch];
+    public override Platform[] AvailablePlatforms => [Platform.Twitch, Platform.Api, Platform.Discord];
 
     public override async Task<CommandResult> ExecuteAsync(
         Dictionary<string, object> parameters,

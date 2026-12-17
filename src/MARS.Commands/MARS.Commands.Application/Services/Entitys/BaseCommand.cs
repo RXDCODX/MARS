@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.Entitys;
 
 [ExcludeFromCodeCoverage]
 public abstract class BaseCommand

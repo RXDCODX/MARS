@@ -1,9 +1,8 @@
 using System.Text;
 using MARS.Commands.Application.Services.Entitys;
-using MARS.Commands.Application.Services.TekkenFrameData;
 using MARS.Commands.Domain.Entities;
 
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.TekkenFrameData;
 
 internal static class TekkenFrameDataCommandText
 {

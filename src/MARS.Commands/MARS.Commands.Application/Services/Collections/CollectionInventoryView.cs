@@ -1,6 +1,6 @@
 using MARS.Shared.Contracts.Clients;
 
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.Collections;
 
 /// <summary>
 /// Инвентарь в том виде, в каком его отдаёт MARS.WaifuGacha.

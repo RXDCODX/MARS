@@ -1,6 +1,6 @@
 using MARS.Platform.Infrastructure.Http;
 
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.Collections;
 
 /// <summary>
 /// Пользователь, для которого команда показывает коллекцию.

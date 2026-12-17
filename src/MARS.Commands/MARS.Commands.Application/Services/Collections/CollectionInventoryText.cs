@@ -1,6 +1,6 @@
 using MARS.Shared.Contracts.Clients;
 
-namespace MARS.Commands.Application.Services.Entitys.Commands;
+namespace MARS.Commands.Application.Services.Collections;
 
 /// <summary>
 /// Текст инвентаря коллекции для команд <c>fumoinv</c> и <c>mikuinv</c>.
