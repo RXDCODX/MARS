@@ -177,25 +177,24 @@ public class ChannelRewardsSyncService(
             var response = await grpcClient.Alerts.GetRewardDefinitionsAsync(cancellationToken);
             definitions =
             [
-                .. response
-                    .Definitions.Select(d => new RewardDefinitionSnapshot(
-                        d.Cost,
-                        d.Title,
-                        d.Prompt,
-                        d.BackgroundColor,
-                        d.IsUserInputRequired,
-                        d.IsActive,
-                        string.IsNullOrWhiteSpace(d.RewardCode) ? string.Empty : d.RewardCode,
-                        d.HasIsMaxPerStreamEnabled ? d.IsMaxPerStreamEnabled : null,
-                        d.HasMaxPerStream ? d.MaxPerStream : null,
-                        d.HasIsMaxPerUserPerStreamEnabled ? d.IsMaxPerUserPerStreamEnabled : null,
-                        d.HasMaxPerUserPerStream ? d.MaxPerUserPerStream : null,
-                        d.HasIsGlobalCooldownEnabled ? d.IsGlobalCooldownEnabled : null,
-                        d.HasGlobalCooldownSeconds ? d.GlobalCooldownSeconds : null,
-                        d.HasShouldRedemptionsSkipRequestQueue
-                            ? d.ShouldRedemptionsSkipRequestQueue
-                            : null
-                    ))
+                .. response.Definitions.Select(d => new RewardDefinitionSnapshot(
+                    d.Cost,
+                    d.Title,
+                    d.Prompt,
+                    d.BackgroundColor,
+                    d.IsUserInputRequired,
+                    d.IsActive,
+                    string.IsNullOrWhiteSpace(d.RewardCode) ? string.Empty : d.RewardCode,
+                    d.HasIsMaxPerStreamEnabled ? d.IsMaxPerStreamEnabled : null,
+                    d.HasMaxPerStream ? d.MaxPerStream : null,
+                    d.HasIsMaxPerUserPerStreamEnabled ? d.IsMaxPerUserPerStreamEnabled : null,
+                    d.HasMaxPerUserPerStream ? d.MaxPerUserPerStream : null,
+                    d.HasIsGlobalCooldownEnabled ? d.IsGlobalCooldownEnabled : null,
+                    d.HasGlobalCooldownSeconds ? d.GlobalCooldownSeconds : null,
+                    d.HasShouldRedemptionsSkipRequestQueue
+                        ? d.ShouldRedemptionsSkipRequestQueue
+                        : null
+                )),
             ];
         }
         catch (RpcException ex)
