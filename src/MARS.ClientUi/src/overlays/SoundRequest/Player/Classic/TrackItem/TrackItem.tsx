@@ -118,54 +118,6 @@ function TrackItemComponent({
     >
       {showInsertAbove && <div className={styles.insertIndicator} />}
 
-      {isQueueItem || canPlayNow ? (
-        <div
-          className={styles.actionsColumn}
-          role="group"
-          aria-label="Действия с треком в очереди"
-        >
-          {isQueueItem && (
-            <button
-              type="button"
-              className={`${styles.actionIconButton} ${styles.dragHandle}`}
-              title="Перетащить"
-              aria-label="Перетащить трек в очереди"
-              {...(attributes || {})}
-              {...(listeners || {})}
-            >
-              <Move size={13} aria-hidden="true" />
-            </button>
-          )}
-
-          {canPlayNow && (
-            <button
-              type="button"
-              className={`${styles.actionIconButton} ${styles.playNowButton}`}
-              onClick={handlePlayNow}
-              title="Воспроизвести сейчас"
-              aria-label="Воспроизвести сейчас"
-              disabled={isPlayNowPending}
-            >
-              <Play size={13} aria-hidden="true" />
-            </button>
-          )}
-
-          {isQueueItem && onDelete && (
-            <button
-              type="button"
-              className={`${styles.actionIconButton} ${styles.removeButton}`}
-              onClick={handleDelete}
-              title="Удалить из очереди"
-              aria-label="Удалить из очереди"
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className={styles.actionsColumn} aria-hidden="true" />
-      )}
-
       <div
         className={`${styles.thumb} ${showPlayingIndicator ? styles.thumbPlaying : ""}`}
       >
@@ -210,6 +162,52 @@ function TrackItemComponent({
           </span>
         </div>
       </div>
+
+      {(isQueueItem || canPlayNow) && (
+        <div
+          className={styles.actionsColumn}
+          role="group"
+          aria-label="Действия с треком в очереди"
+        >
+          {isQueueItem && (
+            <button
+              type="button"
+              className={`${styles.actionIconButton} ${styles.dragHandle}`}
+              title="Перетащить"
+              aria-label="Перетащить трек в очереди"
+              {...(attributes || {})}
+              {...(listeners || {})}
+            >
+              <Move size={13} aria-hidden="true" />
+            </button>
+          )}
+
+          {canPlayNow && (
+            <button
+              type="button"
+              className={`${styles.actionIconButton} ${styles.playNowButton}`}
+              onClick={handlePlayNow}
+              title="Воспроизвести сейчас"
+              aria-label="Воспроизвести сейчас"
+              disabled={isPlayNowPending}
+            >
+              <Play size={13} aria-hidden="true" />
+            </button>
+          )}
+
+          {isQueueItem && onDelete && (
+            <button
+              type="button"
+              className={`${styles.actionIconButton} ${styles.removeButton}`}
+              onClick={handleDelete}
+              title="Удалить из очереди"
+              aria-label="Удалить из очереди"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

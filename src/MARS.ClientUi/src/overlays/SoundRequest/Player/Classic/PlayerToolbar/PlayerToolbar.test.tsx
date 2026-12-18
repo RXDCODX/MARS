@@ -40,6 +40,7 @@ describe("PlayerToolbar", () => {
     renderWithProviders(<PlayerToolbar />);
 
     expect(screen.getByTestId("player-toolbar")).toBeTruthy();
+    expect(screen.getByTestId("player-progress")).toBeTruthy();
     expect(screen.getByTestId("button-play-pause")).toBeTruthy();
     expect(screen.getByTestId("button-skip")).toBeTruthy();
 

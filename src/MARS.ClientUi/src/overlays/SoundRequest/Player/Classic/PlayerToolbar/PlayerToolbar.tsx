@@ -102,6 +102,13 @@ function PlayerToolbarComponent() {
           <VolumeSlider />
         </div>
       </div>
+      <div
+        className={styles.progressTrack}
+        data-testid="player-progress"
+        aria-hidden="true"
+      >
+        <div className={styles.progressFill} />
+      </div>
     </div>
   );
 }
