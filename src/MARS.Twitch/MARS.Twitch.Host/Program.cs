@@ -100,6 +100,9 @@ public class Program
 
         // Core services
         builder.Services.AddSingleton<TokenService>();
+        builder.Services.AddSingleton<ITokenAvailabilityNotifier>(sp =>
+            sp.GetRequiredService<TokenService>()
+        );
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TokenService>());
         // Время для интервала повторной просьбы авторизации: тесту нужен свой
         // ход часов, а ждать сутки в проверке нельзя.

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using MARS.Twitch.Application.Models;
+using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Emotes;
 
 namespace MARS.Twitch.Tests.Services;
@@ -110,6 +111,18 @@ internal sealed class StubHttpMessageHandler(
 internal sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
 {
     public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+}
+
+internal sealed class FakeTokenAvailabilityNotifier : ITokenAvailabilityNotifier
+{
+    public event Action? TokenAvailable;
+
+    public int SubscriberCount => TokenAvailable?.GetInvocationList().Length ?? 0;
+
+    public void Notify()
+    {
+        TokenAvailable?.Invoke();
+    }
 }
 
 internal sealed class FakeEmoteImageDownloader : IEmoteImageDownloader

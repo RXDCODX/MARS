@@ -15,10 +15,12 @@ internal sealed class EmoteCatalogService(
     IEmoteCatalogCache cache,
     IEmoteImageDownloader imageDownloader,
     ILogger<EmoteCatalogService> logger,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ITokenAvailabilityNotifier? tokenNotifier = null
 ) : BackgroundService, ISevenTvEmoteService
 {
     private readonly IReadOnlyList<IEmoteProviderClient> _providers = providers.ToList();
+    private readonly ITokenAvailabilityNotifier? _tokenNotifier = tokenNotifier;
     private readonly Lock _namesLock = new();
     private HashSet<string> _sevenTvNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _syncGate = new(1, 1);
@@ -33,32 +35,61 @@ internal sealed class EmoteCatalogService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        try
+        void HandleTokenAvailable()
         {
-            await HydrateFromDatabaseAsync(stoppingToken);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to hydrate emote catalog from database");
-        }
-
-        _ = SyncDueProvidersSafeAsync(stoppingToken);
-
-        using var timer = new PeriodicTimer(EmoteProviderConstants.RefreshInterval, timeProvider);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            if (stoppingToken.IsCancellationRequested)
             {
-                await SyncDueProvidersSafeAsync(stoppingToken);
+                return;
+            }
+
+            logger.LogInformation("Twitch token became available; retrying emote catalog sync");
+            _ = SyncDueProvidersSafeAsync(stoppingToken);
+        }
+
+        if (_tokenNotifier is not null)
+        {
+            _tokenNotifier.TokenAvailable += HandleTokenAvailable;
+        }
+
+        try
+        {
+            try
+            {
+                await HydrateFromDatabaseAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to hydrate emote catalog from database");
+            }
+
+            _ = SyncDueProvidersSafeAsync(stoppingToken);
+
+            using var timer = new PeriodicTimer(
+                EmoteProviderConstants.RefreshInterval,
+                timeProvider
+            );
+            try
+            {
+                while (await timer.WaitForNextTickAsync(stoppingToken))
+                {
+                    await SyncDueProvidersSafeAsync(stoppingToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Shutdown
             }
         }
-        catch (OperationCanceledException)
+        finally
         {
-            // Shutdown
+            if (_tokenNotifier is not null)
+            {
+                _tokenNotifier.TokenAvailable -= HandleTokenAvailable;
+            }
         }
     }
 

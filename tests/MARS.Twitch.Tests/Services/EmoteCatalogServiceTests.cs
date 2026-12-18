@@ -1,4 +1,5 @@
 using MARS.Twitch.Domain.Entities;
+using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Emotes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -232,10 +233,79 @@ public class EmoteCatalogServiceTests
         Assert.Equal(2, provider.FetchCount);
     }
 
+    [Fact]
+    public async Task TokenAvailableTriggersRetryAfterFailedProviderSync()
+    {
+        var cache = new InMemoryEmoteCatalogCache();
+        var notifier = new FakeTokenAvailabilityNotifier();
+        var tokenAvailable = false;
+        var provider = new FakeEmoteProvider(
+            EmoteProviderConstants.Twitch,
+            () =>
+            {
+                if (!tokenAvailable)
+                {
+                    throw new InvalidOperationException("Twitch access token is not available");
+                }
+
+                return
+                [
+                    new ProviderEmote(
+                        EmoteProviderConstants.Twitch,
+                        EmoteProviderConstants.GlobalScope,
+                        "25",
+                        "Kappa",
+                        0,
+                        false,
+                        false,
+                        null,
+                        null,
+                        ["https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/4.0"]
+                    ),
+                ];
+            }
+        );
+        var service = CreateService(cache, [provider], tokenNotifier: notifier);
+
+        await service.StartAsync(Token);
+        try
+        {
+            await WaitUntilAsync(
+                async () =>
+                {
+                    await using var db = await _factory.CreateDbContextAsync(Token);
+                    var state = await db.EmoteProviderStates.FirstOrDefaultAsync(Token);
+                    return state?.LastError is not null;
+                },
+                "initial sync failure is persisted"
+            );
+            Assert.Equal(1, provider.FetchCount);
+
+            tokenAvailable = true;
+            notifier.Notify();
+
+            await WaitUntilAsync(
+                async () =>
+                {
+                    await using var db = await _factory.CreateDbContextAsync(Token);
+                    return await db.Emotes.AnyAsync(Token);
+                },
+                "emote catalog is synced after token becomes available"
+            );
+            Assert.Equal(2, provider.FetchCount);
+            Assert.Contains("Kappa", cache.Catalog!.Select(entry => entry.Name));
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
     private EmoteCatalogService CreateService(
         InMemoryEmoteCatalogCache cache,
         IEnumerable<IEmoteProviderClient> providers,
-        FakeEmoteImageDownloader? downloader = null
+        FakeEmoteImageDownloader? downloader = null,
+        FakeTokenAvailabilityNotifier? tokenNotifier = null
     ) =>
         new(
             _factory,
@@ -243,8 +313,24 @@ public class EmoteCatalogServiceTests
             cache,
             downloader ?? new FakeEmoteImageDownloader(),
             NullLogger<EmoteCatalogService>.Instance,
-            TimeProvider.System
+            TimeProvider.System,
+            tokenNotifier
         );
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition, string expectation)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            if (await condition())
+            {
+                return;
+            }
+
+            await Task.Delay(50, Token);
+        }
+
+        Assert.Fail($"Timed out waiting until {expectation}");
+    }
 
     private async Task SeedLegacyAsync(params string[] names)
     {
