@@ -1,7 +1,20 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTestMessage } from "@/shared/utils/testMessageUtils";
+
+const emotesState = vi.hoisted(() => ({
+  state: {
+    status: "idle",
+    error: null as string | null,
+    emotes: new Map<string, Record<string, unknown>>(),
+  },
+}));
+
+vi.mock("@/shared/stores/emotesStore", () => ({
+  default: (selector: (state: typeof emotesState.state) => unknown) =>
+    selector(emotesState.state),
+}));
 
 import { Message } from "./Message";
 
@@ -9,6 +22,57 @@ import { Message } from "./Message";
 // поэтому проверяем рендер-ветки через SSR: эффекты не выполняются,
 // но тело компонента и его разметка — те же.
 describe("ChatHorizontal Message (SSR)", () => {
+  beforeEach(() => {
+    emotesState.state = {
+      status: "ready",
+      error: null,
+      emotes: new Map([
+        [
+          "peepoShy",
+          {
+            provider: "7tv",
+            scope: "channel",
+            emoteId: "e1",
+            name: "peepoShy",
+            flags: 0,
+            animated: false,
+            zeroWidth: false,
+            width: null,
+            height: null,
+            imageUrl: "/api/Twitch/emotes/7tv/channel/e1/image",
+          },
+        ],
+      ]),
+    };
+  });
+
+  it("обычный пользователь: эмодзи рендерится картинкой из стора", () => {
+    const message = createTestMessage(
+      "e1",
+      "привет peepoShy",
+      "ViewerEmote",
+      "#ffffff"
+    );
+    const markup = renderToStaticMarkup(<Message message={message} />);
+
+    expect(markup).toContain('alt="peepoShy"');
+    expect(markup).toContain('src="/api/Twitch/emotes/7tv/channel/e1/image"');
+  });
+
+  it("VIP: эмодзи рендерится картинкой внутри градиентной ветки", () => {
+    const message = createTestMessage(
+      "e2",
+      "vip peepoShy",
+      "VipEmote",
+      "#00ff00",
+      true
+    );
+    const markup = renderToStaticMarkup(<Message message={message} />);
+
+    expect(markup).toContain('alt="peepoShy"');
+    expect(markup).toContain('src="/api/Twitch/emotes/7tv/channel/e1/image"');
+  });
+
   it("broadcaster идёт через GradientText-ветку", () => {
     const message = createTestMessage(
       "b1",
