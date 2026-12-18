@@ -5,10 +5,8 @@
         "adhd",
         "autohello",
         "automessage",
-        "byebye",
         "c",
         "catisa",
-        "directory",
         "discord",
         "download",
         "example",
@@ -22,7 +20,6 @@
         "help",
         "info",
         "joinedtwitchchannels",
-        "links",
         "mgleaders",
         "mikubeam",
         "mikuinv",
@@ -74,6 +71,14 @@
     ],
     "decommissioned": [
         {
+            "name": "byebye",
+            "reason": "Removed as unused command."
+        },
+        {
+            "name": "directory",
+            "reason": "Removed as unused command."
+        },
+        {
             "name": "genshin",
             "reason": "No working implementation or owner service."
         },
@@ -84,6 +89,10 @@
         {
             "name": "honkaiusers",
             "reason": "No working implementation or owner service."
+        },
+        {
+            "name": "links",
+            "reason": "Removed as unused command."
         },
         {
             "name": "platformtest",

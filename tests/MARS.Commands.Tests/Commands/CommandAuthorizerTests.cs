@@ -25,7 +25,7 @@ public sealed class CommandAuthorizerTests
         var executor = await CreateExecutorAsync();
 
         var response = await executor.ExecuteCommandAsync(
-            "directory",
+            "fumo",
             string.Empty,
             Entitys.Platform.Twitch,
             isAdmin: false,
@@ -80,7 +80,7 @@ public sealed class CommandAuthorizerTests
         var executor = await CreateExecutorAsync();
 
         var response = await executor.ExecuteCommandAsync(
-            "directory",
+            "fumo",
             string.Empty,
             Entitys.Platform.Twitch,
             isAdmin: true,
