@@ -19,23 +19,16 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import {
-  PROVIDER_SPOTIFY,
-  PROVIDER_YOUTUBE,
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
-  useSoundRequestProvider,
 } from "../../hooks";
-import type { SoundRequestProviderName } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
 
 import { HudQueueStream } from "./HudQueueStream";
 import styles from "./SoundRequestPlayerHud.module.scss";
 
-const PROVIDER_ICONS: Record<SoundRequestProviderName, string> = {
-  [PROVIDER_YOUTUBE]: assetUrl("icons/providers/youtube.svg"),
-  [PROVIDER_SPOTIFY]: assetUrl("icons/providers/spotify.svg"),
-};
+const YOUTUBE_ICON = assetUrl("icons/providers/youtube.svg");
 
 const SPECTRUM_SIZE = 64;
 
@@ -73,7 +66,6 @@ export function SoundRequestPlayerHud() {
 
   const transport = usePlayerTransport();
   const queueSnapshot = usePlayerQueueSnapshot();
-  const provider = useSoundRequestProvider();
   const {
     handleDeleteFromQueue,
     handlePlayNow,
@@ -180,7 +172,9 @@ export function SoundRequestPlayerHud() {
               </span>
             )}
             <span className={styles.targetTag}>
-              {currentQueueItem?.requestedByTwitchId ?? "no-requester"}
+              {currentQueueItem?.requestedByDisplayName?.trim() ||
+                currentQueueItem?.requestedByTwitchId?.trim() ||
+                "no-requester"}
             </span>
           </div>
 
@@ -354,16 +348,12 @@ export function SoundRequestPlayerHud() {
             <button
               type="button"
               className={`${styles.hudButton} ${styles.providerButton}`}
-              onClick={() => void provider.toggle()}
-              disabled={provider.isDisabled}
-              title={`Провайдер: ${provider.provider}. Переключить`}
+              onClick={openAddTrackModal}
+              title="Заказать трек с YouTube"
+              data-testid="button-youtube-add-track"
             >
-              <img
-                src={PROVIDER_ICONS[provider.provider]}
-                alt=""
-                aria-hidden="true"
-              />
-              {provider.provider.toUpperCase()}
+              <img src={YOUTUBE_ICON} alt="" aria-hidden="true" />
+              YOUTUBE
             </button>
           </div>
         </section>

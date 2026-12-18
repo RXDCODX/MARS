@@ -72,3 +72,7 @@
   grid-column: 1 / -1;
   color: #a78bfa;
 }
+
+.root[data-video-state="no-video"] .stage {
+  background: transparent;
+}

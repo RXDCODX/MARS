@@ -67,6 +67,7 @@ function UserColumnComponent({
                 currentQueueItem?.requestedByTwitchId + "_" + current.id
               }`}
               requestedByTwitchId={currentQueueItem?.requestedByTwitchId}
+              requestedByDisplayName={currentQueueItem?.requestedByDisplayName}
               lastTimePlays={current.lastTimePlays}
               trackId={current.id}
               isCurrent
@@ -81,6 +82,7 @@ function UserColumnComponent({
               <UserItem
                 key={`queue-user-${q.id}`}
                 requestedByTwitchId={q.requestedByTwitchId}
+                requestedByDisplayName={q.requestedByDisplayName}
                 lastTimePlays={q.requestedAt}
                 trackId={q.track.id}
                 onMouseEnter={() => handleItemHover(q.track?.id, true)}
@@ -93,30 +95,22 @@ function UserColumnComponent({
       }
 
       case StreamerConsoleViewMode.WithHistory: {
-        // С историей: история -> текущий трек -> очередь (ограниченная)
-        // Ограничиваем общее количество треков, чтобы не выталкивать тулбар
-        const MAX_QUEUE_IN_HISTORY_MODE = 4;
-        // С историей: заглушки для истории -> текущий -> очередь
-        [...history]
-          .reverse()
-          .slice(0, MAX_QUEUE_IN_HISTORY_MODE)
-          .forEach((item, index) => {
+        // История -> текущий трек -> вся очередь
+        history.toReversed().forEach((item, index) => {
+          if (item.track) {
             userItems.push(
-              <div
+              <UserItem
                 key={`history-user-${item.id}-${index}`}
-                className={styles.userRow}
-                style={{ opacity: 0, pointerEvents: "none" }}
-              >
-                <div className={styles.avatar}>
-                  <div className={styles.avatarPlaceholder} />
-                </div>
-                <div className={styles.userBody}>
-                  <div className={styles.userName}>-</div>
-                  <div className={styles.userMeta}>-</div>
-                </div>
-              </div>
+                requestedByTwitchId={item.requestedByTwitchId}
+                requestedByDisplayName={item.requestedByDisplayName}
+                lastTimePlays={item.requestedAt}
+                trackId={item.track.id}
+                onMouseEnter={() => handleItemHover(item.track?.id, true)}
+                onMouseLeave={() => handleItemHover(item.track?.id, false)}
+              />
             );
-          });
+          }
+        });
         if (current) {
           userItems.push(
             <UserItem
@@ -124,6 +118,7 @@ function UserColumnComponent({
                 currentQueueItem?.requestedByTwitchId + "_" + current.id
               }`}
               requestedByTwitchId={currentQueueItem?.requestedByTwitchId}
+              requestedByDisplayName={currentQueueItem?.requestedByDisplayName}
               lastTimePlays={current.lastTimePlays}
               trackId={current.id}
               isCurrent
@@ -132,12 +127,13 @@ function UserColumnComponent({
             />
           );
         }
-        queueWithoutCurrent.slice(0, MAX_QUEUE_IN_HISTORY_MODE).forEach(q => {
+        queueWithoutCurrent.forEach(q => {
           if (q.track) {
             userItems.push(
               <UserItem
                 key={`queue-user-${q.id}`}
                 requestedByTwitchId={q.requestedByTwitchId}
+                requestedByDisplayName={q.requestedByDisplayName}
                 lastTimePlays={q.requestedAt}
                 trackId={q.track.id}
                 onMouseEnter={() => handleItemHover(q.track?.id, true)}
@@ -150,24 +146,22 @@ function UserColumnComponent({
       }
 
       case StreamerConsoleViewMode.Reversed: {
-        // Обратный режим: пустые UserItem для истории -> текущий пользователь
-        // Не разворачиваем, так как column-reverse сделает за нас
-        history.forEach((item, index) => {
-          userItems.push(
-            <div
-              key={`history-user-${item.id}-${index}`}
-              className={styles.userRow}
-              style={{ opacity: 0, pointerEvents: "none" }}
-            >
-              <div className={styles.avatar}>
-                <div className={styles.avatarPlaceholder} />
-              </div>
-              <div className={styles.userBody}>
-                <div className={styles.userName}>-</div>
-                <div className={styles.userMeta}>-</div>
-              </div>
-            </div>
-          );
+        // Обратный режим: история -> текущий пользователь; column-reverse
+        // переворачивает визуальный порядок так же, как в колонке треков.
+        history.toReversed().forEach((item, index) => {
+          if (item.track) {
+            userItems.push(
+              <UserItem
+                key={`history-user-${item.id}-${index}`}
+                requestedByTwitchId={item.requestedByTwitchId}
+                requestedByDisplayName={item.requestedByDisplayName}
+                lastTimePlays={item.requestedAt}
+                trackId={item.track.id}
+                onMouseEnter={() => handleItemHover(item.track?.id, true)}
+                onMouseLeave={() => handleItemHover(item.track?.id, false)}
+              />
+            );
+          }
         });
         if (current) {
           userItems.push(
@@ -176,6 +170,7 @@ function UserColumnComponent({
                 currentQueueItem?.requestedByTwitchId + "_" + current.id
               }`}
               requestedByTwitchId={currentQueueItem?.requestedByTwitchId}
+              requestedByDisplayName={currentQueueItem?.requestedByDisplayName}
               lastTimePlays={current.lastTimePlays}
               trackId={current.id}
               isCurrent

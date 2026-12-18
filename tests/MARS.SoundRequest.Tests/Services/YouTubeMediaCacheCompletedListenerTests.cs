@@ -7,10 +7,8 @@ using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Host.Services.Messaging;
-using MARS.SoundRequest.Infrastructure.Configuration.Spotify;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
-using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -48,10 +46,7 @@ public class YouTubeMediaCacheCompletedListenerTests : IDisposable
             _queue,
             _factory,
             _lifetime,
-            (SpotifyPlaybackService)Stub.Resolve(typeof(SpotifyPlaybackService))!,
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
-            Options.Create(new SoundRequestConfiguration()),
-            Options.Create(new SpotifySoundRequestConfiguration()),
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<MainPlayer>.Instance
         );
@@ -351,7 +346,6 @@ public class YouTubeMediaCacheCompletedListenerTests : IDisposable
             ((IHostedService)_player).StopAsync(CancellationToken.None).GetAwaiter().GetResult();
         }
 
-        _player.Dispose();
         _stateManager.Dispose();
         GC.SuppressFinalize(this);
     }

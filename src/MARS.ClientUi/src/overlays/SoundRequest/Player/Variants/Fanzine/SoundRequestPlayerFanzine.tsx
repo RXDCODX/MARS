@@ -19,22 +19,19 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import {
-  PROVIDER_SPOTIFY,
-  PROVIDER_YOUTUBE,
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
-  useSoundRequestProvider,
 } from "../../hooks";
-import type { SoundRequestProviderName } from "../../hooks";
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerFanzine.module.scss";
 
-const PROVIDER_ICONS: Record<SoundRequestProviderName, string> = {
-  [PROVIDER_YOUTUBE]: assetUrl("icons/providers/youtube.svg"),
-  [PROVIDER_SPOTIFY]: assetUrl("icons/providers/spotify.svg"),
-};
+const YOUTUBE_ICON = assetUrl("icons/providers/youtube.svg");
 
 /**
  * Раскладка «Brutalist Fanzine».
@@ -49,7 +46,6 @@ export function SoundRequestPlayerFanzine() {
 
   const transport = usePlayerTransport();
   const queueSnapshot = usePlayerQueueSnapshot();
-  const provider = useSoundRequestProvider();
   const {
     handleDeleteFromQueue,
     handlePlayNow,
@@ -126,10 +122,15 @@ export function SoundRequestPlayerFanzine() {
             {currentTrack
               ? getAuthorsString(currentTrack.authors)
               : "добавьте первый трек"}
-            {currentQueueItem?.requestedByTwitchId ? (
+            {currentQueueItem?.requestedByDisplayName?.trim() ||
+            currentQueueItem?.requestedByTwitchId?.trim() ? (
               <span className={styles.bylineReq}>
                 {" "}
-                / заказ: {currentQueueItem.requestedByTwitchId}
+                / заказ:{" "}
+                {getRequestedByString(
+                  currentQueueItem.requestedByDisplayName,
+                  currentQueueItem.requestedByTwitchId
+                )}
               </span>
             ) : null}
           </p>
@@ -256,7 +257,10 @@ export function SoundRequestPlayerFanzine() {
                       </span>
                       <span className={styles.queueMeta}>
                         {getAuthorsString(track?.authors)} ·{" "}
-                        {item.requestedByTwitchId}
+                        {getRequestedByString(
+                          item.requestedByDisplayName,
+                          item.requestedByTwitchId
+                        )}
                       </span>
                     </span>
 
@@ -401,16 +405,12 @@ export function SoundRequestPlayerFanzine() {
           <button
             type="button"
             className={`${styles.smallChunk} ${styles.providerChunk}`}
-            onClick={() => void provider.toggle()}
-            disabled={provider.isDisabled}
-            title={`Провайдер: ${provider.provider}. Переключить`}
+            onClick={openAddTrackModal}
+            title="Заказать трек с YouTube"
+            data-testid="button-youtube-add-track"
           >
-            <img
-              src={PROVIDER_ICONS[provider.provider]}
-              alt=""
-              aria-hidden="true"
-            />
-            {provider.provider}
+            <img src={YOUTUBE_ICON} alt="" aria-hidden="true" />
+            YouTube
           </button>
         </div>
 

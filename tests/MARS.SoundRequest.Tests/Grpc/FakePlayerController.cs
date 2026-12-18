@@ -5,7 +5,7 @@ using MARS.SoundRequest.Domain.Entities;
 namespace MARS.SoundRequest.Tests.Grpc;
 
 /// <summary>
-/// Заглушка плеера: MainPlayer тянет Spotify, SoundBar и очередь, а проверять
+/// Заглушка плеера: MainPlayer тянет очередь, а проверять
 /// нужно только то, что вызовы до него доходят.
 /// </summary>
 public sealed class FakePlayerController : IPlayerController

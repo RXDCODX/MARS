@@ -35,6 +35,7 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
                 .HasForeignKey(e => e.TrackId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.Property(e => e.RequestedByTwitchId).HasMaxLength(50);
+            entity.Property(e => e.RequestedByDisplayName).HasMaxLength(256);
         });
 
         modelBuilder.Entity<PlayerState>(entity =>

@@ -4,6 +4,5 @@ public class SoundRequestConfiguration
 {
     public const string SectionName = "SoundRequest";
 
-    public SoundRequestProvider Provider { get; set; } = SoundRequestProvider.YouTube;
-    public string[] EnabledPlatforms { get; set; } = ["YouTube", "Spotify", "SoundCloud"];
+    public string[] EnabledPlatforms { get; set; } = ["YouTube", "SoundCloud"];
 }

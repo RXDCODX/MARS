@@ -244,7 +244,7 @@ export function subscribeServiceApiKey(
  *
  * Схема отвечает `WWW-Authenticate: ServiceApiKey` на 401. Для 403 заголовка
  * нет, поэтому сверяем путь с теми маршрутами, где ключ требует Gateway.
- * Остальные 401 в приложении (Twitch, Spotify, OAuth) ключа не касаются.
+ * Остальные 401 в приложении (Twitch, OAuth) ключа не касаются.
  */
 export function isServiceApiKeyRejection(input: {
   status: number;

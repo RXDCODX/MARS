@@ -48,6 +48,9 @@ public static class SoundRequestHubMapper
                 {
                     Id = state.CurrentQueueItem.Id,
                     Track = ToHubTrack(state.CurrentQueueItem.Track),
+                    RequestedByTwitchId = state.CurrentQueueItem.RequestedByTwitchId,
+                    RequestedByDisplayName = state.CurrentQueueItem.RequestedByDisplayName,
+                    RequestedAt = state.CurrentQueueItem.RequestedAt,
                 },
         };
 

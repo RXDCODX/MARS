@@ -93,5 +93,8 @@ export const getAuthorsString = (authors?: string[]): string =>
  * @param displayName - отображаемое имя пользователя
  * @returns строка с именем пользователя
  */
-export const getRequestedByString = (displayName?: string): string =>
-  displayName || "Неизвестный пользователь";
+export const getRequestedByString = (
+  displayName?: string,
+  fallbackTwitchId?: string
+): string =>
+  displayName?.trim() || fallbackTwitchId?.trim() || "Неизвестный пользователь";

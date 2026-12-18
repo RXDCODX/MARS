@@ -27,20 +27,19 @@ This file contains the full list of route-level components where `data-test-id` 
 
 ## Admin routes
 
-| Path                       | Route name                | Component                   |
-| -------------------------- | ------------------------- | --------------------------- |
-| `/logs`                    | Панель логов              | `LogsPage`                  |
-| `/activity`                | Бизнес-активности         | `ActivityPage`              |
-| `/environment-variables`   | Переменные окружения      | `EnvironmentVariablesPage`  |
-| `/root-state`              | RootState                 | `RootStatePage`             |
-| `/twitch-users`            | Пользователи Twitch       | `TwitchUsersPage`           |
-| `/twitch-users/create`     | Создание пользователя     | `TwitchUserCreatePage`      |
-| `/twitch-users/:id/edit`   | Редактирование            | `TwitchUserEditPage`        |
-| `/twitch-rewards`          | Twitch награды            | `TwitchRewardsPage`         |
-| `/auto-messages`           | Автосообщения             | `AutoMessagesPage`          |
-| `/tts-voice`               | Голоса TTS                | `TtsVoicePage`              |
-| `/commands`                | Команды                   | `CommandsPage`              |
-| `/spotify`                 | Spotify                   | `SpotifyAuthManager`        |
+| Path                     | Route name            | Component                  |
+| ------------------------ | --------------------- | -------------------------- |
+| `/logs`                  | Панель логов          | `LogsPage`                 |
+| `/activity`              | Бизнес-активности     | `ActivityPage`             |
+| `/environment-variables` | Переменные окружения  | `EnvironmentVariablesPage` |
+| `/root-state`            | RootState             | `RootStatePage`            |
+| `/twitch-users`          | Пользователи Twitch   | `TwitchUsersPage`          |
+| `/twitch-users/create`   | Создание пользователя | `TwitchUserCreatePage`     |
+| `/twitch-users/:id/edit` | Редактирование        | `TwitchUserEditPage`       |
+| `/twitch-rewards`        | Twitch награды        | `TwitchRewardsPage`        |
+| `/auto-messages`         | Автосообщения         | `AutoMessagesPage`         |
+| `/tts-voice`             | Голоса TTS            | `TtsVoicePage`             |
+| `/commands`              | Команды               | `CommandsPage`             |
 
 ## Special routes
 

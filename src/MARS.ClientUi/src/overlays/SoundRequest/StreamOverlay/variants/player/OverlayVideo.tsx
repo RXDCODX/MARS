@@ -6,6 +6,8 @@ import styles from "./OverlayPrimitives.module.scss";
 
 interface OverlayVideoProperties {
   className?: string;
+  /** В не-видео режимах плеер остаётся смонтированным, чтобы звук не прерывался. */
+  isHidden?: boolean;
 }
 
 /**
@@ -21,6 +23,7 @@ interface OverlayVideoProperties {
  */
 export function OverlayVideo({
   className,
+  isHidden = false,
 }: OverlayVideoProperties): ReactElement | null {
   const {
     currentTrack,
@@ -53,12 +56,19 @@ export function OverlayVideo({
   return (
     <div
       ref={playerContainerRef}
-      className={[className, styles.videoRoot].filter(Boolean).join(" ")}
+      className={[
+        styles.videoRoot,
+        className,
+        isHidden ? styles.hiddenPlayer : null,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       data-testid="overlay-video"
+      data-hidden={isHidden ? "true" : "false"}
     >
       {playerElement}
 
-      {playbackInfo.isWaitingForCache && (
+      {!isHidden && playbackInfo.isWaitingForCache && (
         <div
           className={styles.cachePending}
           role="status"

@@ -79,35 +79,57 @@ describe("StreamOverlayHost", () => {
       selectVariant(variantId);
       seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
 
-      render(<StreamOverlayHost />);
+      const { container } = render(<StreamOverlayHost />);
 
       expect(
         await screen.findByTestId(variantTestId, undefined, { timeout: 5000 })
       ).toHaveAttribute("data-video-state", "video");
-      expect(screen.getByTestId("overlay-video")).toBeInTheDocument();
+      expect(screen.getByTestId("overlay-video")).toHaveAttribute(
+        "data-hidden",
+        "false"
+      );
+      if (variantId !== "blur-stage") {
+        expect(
+          container.querySelector('[data-testid="overlay-backdrop"]')
+        ).toBeNull();
+      }
       expect(screen.getByText(/Nightcall/)).toBeInTheDocument();
       expect(
         screen.getByRole("progressbar", { name: "Прогресс трека" })
       ).toHaveAttribute("aria-valuetext", "1:42 из 4:18");
     });
 
-    it("без видео показывает обложку вместо кадра", async () => {
+    it("без видео держит плеер скрытым для звука и не рисует полноэкранный размытый фон", async () => {
       selectVariant(variantId);
       seedOverlayStore({ videoState: PlayerStateVideoStateEnum.NoVideo });
 
-      render(<StreamOverlayHost />);
+      const { container } = render(<StreamOverlayHost />);
 
       expect(
         await screen.findByTestId(variantTestId, undefined, { timeout: 5000 })
       ).toHaveAttribute("data-video-state", "no-video");
-      expect(screen.queryByTestId("overlay-video")).not.toBeInTheDocument();
-      expect(screen.getAllByTestId("overlay-backdrop").length).toBeGreaterThan(
-        0
+      expect(screen.getByTestId("overlay-video")).toHaveAttribute(
+        "data-hidden",
+        "true"
       );
+      expect(screen.getByTestId("overlay-video").className).toContain(
+        "_hiddenPlayer_"
+      );
+
+      const backdropCount = container.querySelectorAll(
+        '[data-testid="overlay-backdrop"]'
+      ).length;
+      if (variantId === "blur-stage") {
+        // У Blur Stage остаётся только локальная подложка подписи, а не весь кадр.
+        expect(backdropCount).toBe(1);
+      } else {
+        expect(backdropCount).toBe(0);
+      }
+
       expect(screen.getByText(/Nightcall/)).toBeInTheDocument();
     });
 
-    it("в режиме только аудио не рендерит ни одного пикселя", async () => {
+    it("в режиме только аудио оставляет только скрытый плеер без видимого UI", async () => {
       selectVariant(variantId);
       seedOverlayStore({ videoState: PlayerStateVideoStateEnum.AudioOnly });
 
@@ -115,11 +137,14 @@ describe("StreamOverlayHost", () => {
 
       const host = container.querySelector("[data-overlay-variant]");
 
-      await waitFor(() => expect(host?.childElementCount).toBe(0));
-
+      await waitFor(() => expect(host?.childElementCount).toBe(1));
+      expect(screen.getByTestId("overlay-video")).toHaveAttribute(
+        "data-hidden",
+        "true"
+      );
       expect(
-        container.querySelector('[data-testid^="sr-overlay-"]')
-      ).not.toBeInTheDocument();
+        container.querySelector('[data-testid="overlay-backdrop"]')
+      ).toBeNull();
       expect(screen.queryByText(/Nightcall/)).not.toBeInTheDocument();
     });
   });

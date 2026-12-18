@@ -45,6 +45,19 @@
   position: relative;
 }
 
+/* Плеер вне Video остаётся в DOM и продолжает играть звук, но не рисуется. */
+.hiddenPlayer {
+  position: absolute;
+  top: -9999px;
+  left: -9999px;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .cachePending {
   position: absolute;
   inset: 0;

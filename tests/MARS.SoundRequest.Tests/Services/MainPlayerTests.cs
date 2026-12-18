@@ -8,10 +8,8 @@ using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
-using MARS.SoundRequest.Infrastructure.Configuration.Spotify;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
-using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +26,7 @@ namespace MARS.SoundRequest.Tests.Services;
 /// Плеер — самый крупный класс сервиса, и почти всё в нём — переходы состояния:
 /// пауза, снятие с паузы, пропуск, конец трека. Проверять их с заглушками
 /// бессмысленно: заглушка StateManager ничего не хранит, и тест утверждал бы,
-/// что вызов состояние изменил. Состояние и очередь здесь настоящие, Spotify
+/// что вызов состояние изменил. Состояние и очередь здесь настоящие
 /// отключён настройками — с ним не ходим в сеть.
 /// </summary>
 public class MainPlayerTests : IDisposable
@@ -91,10 +89,7 @@ public class MainPlayerTests : IDisposable
             _queue,
             _factory,
             _lifetime,
-            (SpotifyPlaybackService)Stub.Resolve(typeof(SpotifyPlaybackService))!,
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
-            Options.Create(new SoundRequestConfiguration()),
-            Options.Create(new SpotifySoundRequestConfiguration()),
             _businessActivity.Object,
             NullLogger<MainPlayer>.Instance,
             _grpcClient.Object
@@ -108,7 +103,6 @@ public class MainPlayerTests : IDisposable
             ((IHostedService)_player).StopAsync(CancellationToken.None).GetAwaiter().GetResult();
         }
 
-        _player.Dispose();
         _stateManager.Dispose();
         GC.SuppressFinalize(this);
     }

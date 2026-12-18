@@ -50,6 +50,15 @@ public class SrlistCommand(IMarsGrpcClient grpcClient) : BaseCommand
         var userId = parameters.TryGetValue("userId", out var userValue)
             ? userValue?.ToString() ?? string.Empty
             : string.Empty;
+        var displayName = parameters.TryGetValue("displayName", out var displayNameValue)
+            ? displayNameValue?.ToString()?.Trim() ?? string.Empty
+            : string.Empty;
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            displayName = parameters.TryGetValue("username", out var usernameValue)
+                ? usernameValue?.ToString()?.Trim() ?? string.Empty
+                : string.Empty;
+        }
         if (string.IsNullOrWhiteSpace(userId))
         {
             return CommandResult.Fail(
@@ -82,7 +91,8 @@ public class SrlistCommand(IMarsGrpcClient grpcClient) : BaseCommand
                 playlistQuery,
                 userId,
                 tracksCount,
-                cancellationToken
+                cancellationToken,
+                displayName
             );
             return CommandResult.Ok(
                 string.IsNullOrWhiteSpace(text) ? "Плейлист добавлен в очередь." : text

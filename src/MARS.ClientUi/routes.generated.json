@@ -241,11 +241,6 @@
       "name": "Редактирование пользователя Twitch"
     },
     {
-      "path": "/spotify",
-      "type": "control panel",
-      "name": "Spotify"
-    },
-    {
       "path": "/wtelegram",
       "type": "control panel",
       "name": "WTelegram"

@@ -3,7 +3,11 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerTabbed.module.scss";
 
@@ -47,7 +51,10 @@ function TabbedHistoryCardComponent({
         {formatDuration(track?.duration ?? "PT0S")}
       </span>
       <span className={styles.historyRequester}>
-        {item.requestedByTwitchId}
+        {getRequestedByString(
+          item.requestedByDisplayName,
+          item.requestedByTwitchId
+        )}
       </span>
     </li>
   );

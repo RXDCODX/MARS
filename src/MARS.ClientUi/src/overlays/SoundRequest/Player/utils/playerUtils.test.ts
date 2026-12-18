@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDurationToSeconds } from "./playerUtils";
+import { getRequestedByString, parseDurationToSeconds } from "./playerUtils";
 
 /**
  * Разбор длительности в десктопном плеере.
@@ -41,5 +41,18 @@ describe("разбор длительности трека", () => {
     // отрисовку как «-1%».
     expect(parseDurationToSeconds("не время")).toBe(0);
     expect(parseDurationToSeconds("00:xx:00")).toBe(0);
+  });
+});
+
+describe("имя заказчика", () => {
+  it("предпочитает displayName и откатывается к Twitch ID", () => {
+    expect(getRequestedByString("Miku Enjoyer", "785975641")).toBe(
+      "Miku Enjoyer"
+    );
+    expect(getRequestedByString("  ", "785975641")).toBe("785975641");
+    expect(getRequestedByString(undefined, "785975641")).toBe("785975641");
+    expect(getRequestedByString(undefined, undefined)).toBe(
+      "Неизвестный пользователь"
+    );
   });
 });

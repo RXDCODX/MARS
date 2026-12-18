@@ -162,4 +162,28 @@ public class PlayerStateHubBindingTests
 
         Assert.Null(hub.CurrentTrackProgress);
     }
+
+    [Fact]
+    public void Current_queue_item_keeps_requester_identity()
+    {
+        var requestedAt = new DateTime(2026, 12, 18, 12, 30, 0, DateTimeKind.Utc);
+
+        var hub = SoundRequestHubMapper.ToHubState(
+            new PlayerStateSnapshot
+            {
+                CurrentQueueItem = new QueueItemSnapshot
+                {
+                    Id = "queue-1",
+                    RequestedByTwitchId = "785975641",
+                    RequestedByDisplayName = "Miku Enjoyer",
+                    RequestedAt = requestedAt.ToString("O"),
+                },
+            }
+        );
+
+        Assert.NotNull(hub.CurrentQueueItem);
+        Assert.Equal("785975641", hub.CurrentQueueItem.RequestedByTwitchId);
+        Assert.Equal("Miku Enjoyer", hub.CurrentQueueItem.RequestedByDisplayName);
+        Assert.Equal(requestedAt.ToString("O"), hub.CurrentQueueItem.RequestedAt);
+    }
 }

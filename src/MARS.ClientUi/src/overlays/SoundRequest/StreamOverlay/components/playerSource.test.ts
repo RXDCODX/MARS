@@ -37,18 +37,12 @@ describe("источник плеера SoundRequest", () => {
     expect(isWaitingForCache(track)).toBe(true);
   });
 
-  it("Spotify и SoundCloud без videoId играют url даже при cacheStatus none", () => {
-    const spotify = {
-      url: "https://open.spotify.com/track/abc",
-      cacheStatus: "none" as const,
-    };
+  it("SoundCloud без videoId играет url даже при cacheStatus none", () => {
     const soundCloud = {
       url: "https://soundcloud.com/artist/track",
       cacheStatus: "none" as const,
     };
 
-    expect(resolvePlayerSource(spotify)).toBe(spotify.url);
-    expect(isWaitingForCache(spotify)).toBe(false);
     expect(resolvePlayerSource(soundCloud)).toBe(soundCloud.url);
     expect(isWaitingForCache(soundCloud)).toBe(false);
   });
@@ -67,13 +61,13 @@ describe("источник плеера SoundRequest", () => {
   });
 
   it("играет url для трека вне YouTube-кеша", () => {
-    const spotify = {
-      url: "https://open.spotify.com/track/abc",
+    const soundCloud = {
+      url: "https://soundcloud.com/artist/track",
       cacheStatus: "none" as const,
     };
 
-    expect(resolvePlayerSource(spotify)).toBe(spotify.url);
-    expect(isWaitingForCache(spotify)).toBe(false);
+    expect(resolvePlayerSource(soundCloud)).toBe(soundCloud.url);
+    expect(isWaitingForCache(soundCloud)).toBe(false);
   });
 
   it("показывает отдельный текст для сбоя кеша", () => {

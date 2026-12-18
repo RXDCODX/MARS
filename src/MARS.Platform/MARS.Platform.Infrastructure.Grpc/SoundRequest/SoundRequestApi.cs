@@ -95,7 +95,8 @@ internal sealed class SoundRequestApi(GrpcClientFactory clientFactory) : ISoundR
     public async Task<string> AddTrackAsync(
         string query,
         string requestedByTwitchId,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? requestedByDisplayName = null
     )
     {
         var response = await clientFactory
@@ -103,7 +104,12 @@ internal sealed class SoundRequestApi(GrpcClientFactory clientFactory) : ISoundR
                 "SoundRequest"
             )
             .AddTrackAsync(
-                new AddTrackRequest { Query = query, RequestedByTwitchId = requestedByTwitchId },
+                new AddTrackRequest
+                {
+                    Query = query,
+                    RequestedByTwitchId = requestedByTwitchId,
+                    RequestedByDisplayName = requestedByDisplayName ?? string.Empty,
+                },
                 cancellationToken: cancellationToken
             );
         return response.Text;
@@ -113,7 +119,8 @@ internal sealed class SoundRequestApi(GrpcClientFactory clientFactory) : ISoundR
         string playlistUrl,
         string requestedByTwitchId,
         int maxTracks,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? requestedByDisplayName = null
     )
     {
         var response = await clientFactory
@@ -126,6 +133,7 @@ internal sealed class SoundRequestApi(GrpcClientFactory clientFactory) : ISoundR
                     PlaylistUrl = playlistUrl,
                     RequestedByTwitchId = requestedByTwitchId,
                     MaxTracks = maxTracks,
+                    RequestedByDisplayName = requestedByDisplayName ?? string.Empty,
                 },
                 cancellationToken: cancellationToken
             );
@@ -174,22 +182,6 @@ internal sealed class SoundRequestApi(GrpcClientFactory clientFactory) : ISoundR
                 "SoundRequest"
             )
             .SetVolumeAsync(request, cancellationToken: cancellationToken);
-        return response.Text;
-    }
-
-    public async Task<string> StartSpotifyAuthorizationAsync(
-        string redirectUri,
-        CancellationToken cancellationToken = default
-    )
-    {
-        var response = await clientFactory
-            .CreateClient<SoundRequestControlService.SoundRequestControlServiceClient>(
-                "SoundRequest"
-            )
-            .StartSpotifyAuthorizationAsync(
-                new SpotifyAuthStartRequest { RedirectUri = redirectUri },
-                cancellationToken: cancellationToken
-            );
         return response.Text;
     }
 }

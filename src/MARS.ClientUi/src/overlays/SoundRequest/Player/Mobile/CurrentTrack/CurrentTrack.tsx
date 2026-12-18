@@ -60,7 +60,10 @@ function CurrentTrackComponent() {
           {currentQueueItem.requestedByTwitchId && (
             <p className={styles.requestedBy}>
               Запросил:{" "}
-              {getRequestedByString(currentQueueItem.requestedByTwitchId)}
+              {getRequestedByString(
+                currentQueueItem.requestedByDisplayName,
+                currentQueueItem.requestedByTwitchId
+              )}
             </p>
           )}
           <div className={styles.duration}>

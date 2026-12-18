@@ -179,53 +179,85 @@
   }
 }
 
-.controlsColumn {
+.actionsColumn {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  gap: 3px;
+  width: 30px;
+  flex-shrink: 0;
 }
 
-.moveButton {
-  width: 32px;
-  height: 28px;
+.actionIconButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 10%);
   border-radius: 6px;
-  background: rgb(255 255 255 / 6%);
-  border: 1px solid rgb(255 255 255 / 8%);
-  color: var(--bs-light);
+  background: rgb(255 255 255 / 5%);
+  color: rgb(236 244 255 / 62%);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
 
-  &:hover {
-    transform: translateY(-2px);
-    background: rgb(255 255 255 / 10%);
+  &:hover:not(:disabled) {
+    border-color: rgb(255 255 255 / 22%);
+    background: rgb(255 255 255 / 11%);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #5eead4;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: progress;
   }
 }
 
 .dragHandle {
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  background: rgb(255 255 255 / 5%);
-  color: rgb(255 255 255 / 50%);
   cursor: grab;
-  transition: all 0.2s ease;
-
-  &:hover {
-    background: rgb(255 255 255 / 12%);
-    color: #fff;
-  }
 
   &:active {
     cursor: grabbing;
+  }
+}
+
+.playNowButton {
+  border-color: rgb(34 197 94 / 36%);
+  background: rgb(34 197 94 / 12%);
+  color: #86efac;
+
+  &:hover:not(:disabled) {
+    border-color: rgb(34 197 94 / 62%);
+    background: rgb(34 197 94 / 24%);
+    color: #dcfce7;
+  }
+}
+
+.removeButton {
+  border-color: rgb(239 68 68 / 36%);
+  background: rgb(239 68 68 / 12%);
+  color: #fca5a5;
+
+  &:hover:not(:disabled) {
+    border-color: rgb(239 68 68 / 62%);
+    background: rgb(239 68 68 / 24%);
+    color: #fee2e2;
   }
 }
 
@@ -254,52 +286,6 @@
       0 0 30px rgb(0 255 0 / 60%),
       0 2px 8px rgb(0 0 0 / 30%);
   }
-}
-
-.thumbPlayButton {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--bs-success) 90%, transparent);
-  border: 2px solid var(--bs-success);
-  color: var(--bs-success);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-  padding: 0;
-  z-index: 3;
-  opacity: 0;
-  backdrop-filter: blur(4px);
-
-  &:hover {
-    background: color-mix(in srgb, var(--bs-success) 100%, transparent);
-    color: white;
-    box-shadow: 0 0 16px rgb(0 255 0 / 50%);
-    transform: translate(-50%, -50%) scale(1.1);
-  }
-
-  &:active {
-    transform: translate(-50%, -50%) scale(0.95);
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-}
-
-.item:hover .thumbPlayButton {
-  opacity: 1;
-}
-
-.item.current .thumbPlayButton {
-  display: none;
 }
 
 .playingOverlay {
@@ -614,14 +600,11 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to right,
-    #6e6e6e 0%,
-    #6e6e6e var(--track-progress, 0%),
-    transparent var(--track-progress, 0%),
-    transparent 100%
-  );
-  transition: background 0.2s ease;
+  z-index: 0;
+  background: linear-gradient(90deg, #6e6e6e 0%, #8d8d8d 100%);
+  transform: scaleX(var(--track-progress-ratio, 0));
+  transform-origin: left center;
+  will-change: transform;
   pointer-events: none;
 }
 
@@ -814,26 +797,6 @@
       );
       border-color: rgb(255 0 0 / 55%);
       box-shadow: 0 4px 12px rgb(255 0 0 / 30%);
-    }
-  }
-
-  &.spotifyProvider {
-    background: linear-gradient(
-      135deg,
-      rgb(30 215 96 / 18%),
-      rgb(30 160 96 / 18%)
-    );
-    border-color: rgb(30 215 96 / 45%);
-    color: #1ed760;
-
-    &:hover {
-      background: linear-gradient(
-        135deg,
-        rgb(30 215 96 / 28%),
-        rgb(30 160 96 / 28%)
-      );
-      border-color: rgb(30 215 96 / 65%);
-      box-shadow: 0 4px 12px rgb(30 215 96 / 30%);
     }
   }
 }

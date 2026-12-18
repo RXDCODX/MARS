@@ -18,7 +18,6 @@ public sealed class SoundRequestControlGrpcService(
     MainPlayer mainPlayer,
     IDbContextFactory<MediaDbContext> dbFactory,
     SoundRequestCommandsService commandsService,
-    SpotifyAuthService spotifyAuthService,
     IBusinessActivityLogger businessActivity,
     ILogger<SoundRequestControlGrpcService> logger
 ) : SoundRequestControlService.SoundRequestControlServiceBase
@@ -154,58 +153,6 @@ public sealed class SoundRequestControlGrpcService(
         return new StringResult { Text = text, Success = true };
     }
 
-    public override async Task<StringResult> StartSpotifyAuthorization(
-        MARS.Shared.Contracts.SoundRequest.Control.SpotifyAuthStartRequest request,
-        ServerCallContext context
-    )
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(context.CancellationToken);
-        var clientId = await db
-            .SoundRequestRootState.AsNoTracking()
-            .Where(x =>
-                x.Name
-                == MARS.SoundRequest
-                    .Domain
-                    .Entities
-                    .SoundRequestRootStateKeys
-                    .SoundRequestSpotifyClientId
-            )
-            .Select(x => x.Value)
-            .FirstOrDefaultAsync(context.CancellationToken);
-        var clientSecret = await db
-            .SoundRequestRootState.AsNoTracking()
-            .Where(x =>
-                x.Name
-                == MARS.SoundRequest
-                    .Domain
-                    .Entities
-                    .SoundRequestRootStateKeys
-                    .SoundRequestSpotifyClientSecret
-            )
-            .Select(x => x.Value)
-            .FirstOrDefaultAsync(context.CancellationToken);
-
-        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
-        {
-            return new StringResult { Text = "Нужны ClientId и ClientSecret", Success = false };
-        }
-
-        var redirectUri = string.IsNullOrWhiteSpace(request?.RedirectUri)
-            ? "http://localhost/callback"
-            : request.RedirectUri;
-        var result = await spotifyAuthService.StartAuthorizationAsync(
-            clientId,
-            clientSecret,
-            redirectUri,
-            context.CancellationToken
-        );
-        return new StringResult
-        {
-            Text = result.Success ? result.AuthUrl : result.Message,
-            Success = result.Success,
-        };
-    }
-
     public override async Task<StringResult> AddTrack(
         AddTrackRequest request,
         ServerCallContext context
@@ -214,7 +161,8 @@ public sealed class SoundRequestControlGrpcService(
         var text = await commandsService.AddTrackAsync(
             request.Query ?? string.Empty,
             request.RequestedByTwitchId ?? string.Empty,
-            context.CancellationToken
+            context.CancellationToken,
+            request.RequestedByDisplayName ?? string.Empty
         );
         return new StringResult { Text = text, Success = true };
     }
@@ -228,7 +176,8 @@ public sealed class SoundRequestControlGrpcService(
             request.PlaylistUrl ?? string.Empty,
             request.RequestedByTwitchId ?? string.Empty,
             request.MaxTracks <= 0 ? 10 : request.MaxTracks,
-            context.CancellationToken
+            context.CancellationToken,
+            request.RequestedByDisplayName ?? string.Empty
         );
         return new StringResult { Text = text, Success = true };
     }

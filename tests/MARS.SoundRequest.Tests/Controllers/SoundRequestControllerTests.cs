@@ -13,11 +13,9 @@ using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
-using MARS.SoundRequest.Infrastructure.Configuration.Spotify;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
-using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
@@ -73,10 +71,7 @@ public class SoundRequestControllerTests : IDisposable
             _queue,
             _factory,
             _lifetime,
-            (SpotifyPlaybackService)Stub.Resolve(typeof(SpotifyPlaybackService))!,
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
-            Options.Create(new SoundRequestConfiguration()),
-            Options.Create(new SpotifySoundRequestConfiguration()),
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<MainPlayer>.Instance
         );
@@ -119,7 +114,6 @@ public class SoundRequestControllerTests : IDisposable
         var service = new SoundRequestCommandsService(
             _youTubeApi.Object,
             grpcClient.Object,
-            new SpotifyResolver(CreateSpotifyApiClient()),
             new SoundCloudResolver(NullLogger<SoundCloudResolver>.Instance),
             _queue,
             _factory,
@@ -151,7 +145,6 @@ public class SoundRequestControllerTests : IDisposable
             ((IHostedService)_player).StopAsync(CancellationToken.None).GetAwaiter().GetResult();
         }
 
-        _player.Dispose();
         _stateManager.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -505,28 +498,6 @@ public class SoundRequestControllerTests : IDisposable
         Assert.True(result.Success);
         Assert.Equal("downloading", result.Result!.Status);
         Assert.Equal("dQw4w9WgXcQ", result.Result.VideoId);
-    }
-
-    private static SpotifyApiClient CreateSpotifyApiClient()
-    {
-        var httpClientFactory = new Mock<IHttpClientFactory>();
-        httpClientFactory
-            .Setup(instance => instance.CreateClient(It.IsAny<string>()))
-            .Returns(() => new HttpClient(new StubHandler()));
-
-        var auth = new SpotifyAuthService(
-            null!,
-            new ConfigurationBuilder().Build(),
-            httpClientFactory.Object,
-            NullLogger<SpotifyAuthService>.Instance
-        );
-
-        return new SpotifyApiClient(
-            httpClientFactory.Object.CreateClient("spotify"),
-            auth,
-            Options.Create(new SpotifySoundRequestConfiguration()),
-            NullLogger<SpotifyApiClient>.Instance
-        );
     }
 
     private static BaseTrackInfo Track(string name) =>

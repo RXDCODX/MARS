@@ -22,19 +22,21 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import {
-  PROVIDER_SPOTIFY,
-  PROVIDER_YOUTUBE,
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
-  useSoundRequestProvider,
 } from "../../hooks";
-import type { SoundRequestProviderName } from "../../hooks";
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerTabbed.module.scss";
 import { TabbedHistoryCard } from "./TabbedHistoryCard";
 import { TabbedQueueTable } from "./TabbedQueueTable";
+
+const YOUTUBE_ICON = assetUrl("icons/providers/youtube.svg");
 
 type DashboardTab = "now" | "queue" | "history" | "settings";
 
@@ -48,16 +50,6 @@ const TABS: { id: DashboardTab; label: string; icon: typeof ListMusic }[] = [
   { id: "queue", label: "Очередь", icon: ListMusic },
   { id: "history", label: "История", icon: History },
   { id: "settings", label: "Настройки", icon: Settings },
-];
-
-const PROVIDER_ICONS: Record<SoundRequestProviderName, string> = {
-  [PROVIDER_YOUTUBE]: assetUrl("icons/providers/youtube.svg"),
-  [PROVIDER_SPOTIFY]: assetUrl("icons/providers/spotify.svg"),
-};
-
-const PROVIDER_NAMES: SoundRequestProviderName[] = [
-  PROVIDER_YOUTUBE,
-  PROVIDER_SPOTIFY,
 ];
 
 const formatRequestTime = (value: string): string => {
@@ -90,7 +82,6 @@ export function SoundRequestPlayerTabbed({
 
   const transport = usePlayerTransport();
   const queueSnapshot = usePlayerQueueSnapshot();
-  const provider = useSoundRequestProvider();
   const {
     handleDeleteFromQueue,
     handlePlayNow,
@@ -197,16 +188,12 @@ export function SoundRequestPlayerTabbed({
           <button
             type="button"
             className={styles.providerChip}
-            onClick={() => void provider.toggle()}
-            disabled={provider.isDisabled}
-            title={`Провайдер: ${provider.provider}. Переключить`}
+            onClick={openAddTrackModal}
+            title="Заказать трек с YouTube"
+            data-testid="button-youtube-add-track"
           >
-            <img
-              src={PROVIDER_ICONS[provider.provider]}
-              alt=""
-              aria-hidden="true"
-            />
-            {provider.provider}
+            <img src={YOUTUBE_ICON} alt="" aria-hidden="true" />
+            YouTube
           </button>
           <button
             type="button"
@@ -245,8 +232,16 @@ export function SoundRequestPlayerTabbed({
             <div className={styles.stageInfo}>
               <p className={styles.kicker}>
                 Сейчас в эфире
-                {currentQueueItem?.requestedByTwitchId ? (
-                  <> · заказал {currentQueueItem.requestedByTwitchId}</>
+                {currentQueueItem?.requestedByDisplayName?.trim() ||
+                currentQueueItem?.requestedByTwitchId?.trim() ? (
+                  <>
+                    {" "}
+                    · заказал{" "}
+                    {getRequestedByString(
+                      currentQueueItem.requestedByDisplayName,
+                      currentQueueItem.requestedByTwitchId
+                    )}
+                  </>
                 ) : null}
               </p>
 
@@ -390,8 +385,11 @@ export function SoundRequestPlayerTabbed({
                             {item.track?.trackName}
                           </span>
                           <span className={styles.stripMeta}>
-                            {item.requestedByTwitchId} ·{" "}
-                            {formatDuration(item.track?.duration ?? "PT0S")}
+                            {getRequestedByString(
+                              item.requestedByDisplayName,
+                              item.requestedByTwitchId
+                            )}{" "}
+                            · {formatDuration(item.track?.duration ?? "PT0S")}
                           </span>
                         </span>
                       </li>
@@ -417,7 +415,10 @@ export function SoundRequestPlayerTabbed({
                         {requester.twitchId.slice(0, 1).toUpperCase()}
                       </span>
                       <span className={styles.requesterName}>
-                        {requester.twitchId}
+                        {getRequestedByString(
+                          requester.displayName,
+                          requester.twitchId
+                        )}
                       </span>
                       <span className={styles.requesterCount}>
                         {requester.requestCount}
@@ -440,15 +441,11 @@ export function SoundRequestPlayerTabbed({
                 <button
                   type="button"
                   className={styles.quickButton}
-                  onClick={() => void provider.toggle()}
-                  disabled={provider.isDisabled}
+                  onClick={openAddTrackModal}
+                  data-testid="button-youtube-add-track"
                 >
-                  <img
-                    src={PROVIDER_ICONS[provider.provider]}
-                    alt=""
-                    aria-hidden="true"
-                  />
-                  Провайдер: {provider.provider}
+                  <img src={YOUTUBE_ICON} alt="" aria-hidden="true" />
+                  Заказать с YouTube
                 </button>
                 <button
                   type="button"
@@ -518,45 +515,16 @@ export function SoundRequestPlayerTabbed({
           <section className={styles.section}>
             <header className={styles.sectionHeader}>
               <h2 className={styles.sectionTitle}>Настройки пульта</h2>
-              <p className={styles.sectionMeta}>
-                Провайдер, режим показа и громкость
-              </p>
+              <p className={styles.sectionMeta}>Режим показа и громкость</p>
             </header>
 
             <div className={styles.settingsGrid}>
               <article className={styles.settingCard}>
-                <h3 className={styles.settingTitle}>Провайдер треков</h3>
+                <h3 className={styles.settingTitle}>Источник треков</h3>
                 <p className={styles.settingHint}>
-                  Откуда SoundRequest берёт музыку. Переключение действует на
-                  весь пульт.
+                  SoundRequest заказывает треки с YouTube; переключателя
+                  провайдера больше нет.
                 </p>
-                <div className={styles.providerSwitch}>
-                  {PROVIDER_NAMES.map(name => (
-                    <button
-                      key={name}
-                      type="button"
-                      className={`${styles.providerOption} ${
-                        provider.provider === name
-                          ? styles.providerOptionActive
-                          : ""
-                      }`}
-                      onClick={() => {
-                        if (provider.provider !== name) {
-                          void provider.toggle();
-                        }
-                      }}
-                      disabled={provider.isDisabled}
-                      aria-pressed={provider.provider === name}
-                    >
-                      <img
-                        src={PROVIDER_ICONS[name]}
-                        alt=""
-                        aria-hidden="true"
-                      />
-                      {name}
-                    </button>
-                  ))}
-                </div>
               </article>
 
               <article className={styles.settingCard}>

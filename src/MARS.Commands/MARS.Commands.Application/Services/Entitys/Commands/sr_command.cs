@@ -45,6 +45,15 @@ public class SrCommand(IMarsGrpcClient grpcClient) : BaseCommand
         var userId = parameters.TryGetValue("userId", out var userValue)
             ? userValue?.ToString() ?? string.Empty
             : string.Empty;
+        var displayName = parameters.TryGetValue("displayName", out var displayNameValue)
+            ? displayNameValue?.ToString()?.Trim() ?? string.Empty
+            : string.Empty;
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            displayName = parameters.TryGetValue("username", out var usernameValue)
+                ? usernameValue?.ToString()?.Trim() ?? string.Empty
+                : string.Empty;
+        }
 
         if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(userId))
         {
@@ -59,7 +68,8 @@ public class SrCommand(IMarsGrpcClient grpcClient) : BaseCommand
             var text = await grpcClient.SoundRequest.AddTrackAsync(
                 query,
                 userId,
-                cancellationToken
+                cancellationToken,
+                displayName
             );
             return CommandResult.Ok(
                 string.IsNullOrWhiteSpace(text) ? "Трек добавлен в очередь." : text

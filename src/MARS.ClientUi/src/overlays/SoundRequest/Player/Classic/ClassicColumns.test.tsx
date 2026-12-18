@@ -109,12 +109,15 @@ describe("TrackColumn", () => {
     expect(screen.getByText("Third Song")).toBeTruthy();
   });
 
-  it("limits queue in with-history mode and forwards scroll", () => {
+  it("в общем режиме показывает историю, текущий трек и всю очередь, передавая scroll", () => {
     seed(StreamerConsoleViewMode.WithHistory);
     const onScroll = vi.fn();
     const { container } = render(<TrackColumn onScroll={onScroll} />);
+    expect(screen.getByText("History Two")).toBeTruthy();
+    expect(screen.getByText("History One")).toBeTruthy();
     expect(screen.getByText("Current Song")).toBeTruthy();
     expect(screen.getByText("Second Song")).toBeTruthy();
+    expect(screen.getByText("Third Song")).toBeTruthy();
 
     const scrollList = container.firstElementChild?.firstElementChild;
     expect(scrollList).toBeTruthy();
@@ -262,11 +265,13 @@ describe("UserColumn", () => {
     expect(screen.getByText("user-track-2")).toBeTruthy();
   });
 
-  it("renders history placeholders in with-history mode", () => {
+  it("renders history users in with-history mode", () => {
     seed(StreamerConsoleViewMode.WithHistory);
-    const { container } = render(<UserColumn />);
-    expect(container.textContent).toContain("-");
+    render(<UserColumn />);
+    expect(screen.getByTestId("user-item-user-track-h1")).toBeTruthy();
+    expect(screen.getByTestId("user-item-user-track-h2")).toBeTruthy();
     expect(screen.getByTestId("user-item-user-track-current")).toBeTruthy();
+    expect(screen.getByTestId("user-item-user-track-2")).toBeTruthy();
     fireEvent.mouseEnter(screen.getByTestId("user-item-user-track-2"));
     fireEvent.mouseLeave(screen.getByTestId("user-item-user-track-2"));
   });
@@ -469,7 +474,7 @@ describe("TrackColumn: дополнения", () => {
       } as never,
     });
     const { container } = render(<TrackColumn />);
-    const images = [...container.querySelectorAll('img[alt="art"]')];
+    const images = [...container.querySelectorAll("img")];
     expect(
       images.some(img => img.getAttribute("src")?.includes("art.png"))
     ).toBe(true);
@@ -722,17 +727,19 @@ describe("UserColumn: дополнения", () => {
     expect(screen.getByTestId("user-item-user-track-3")).toBeTruthy();
   });
 
-  it("with-history заглушки истории: по две прочерковые строки на элемент истории", () => {
+  it("в общем режиме реальные карточки истории без скрытых заглушек", () => {
     seed(StreamerConsoleViewMode.WithHistory);
     render(<UserColumn />);
-    // 2 элемента истории × (имя "-" + мета "-").
-    expect(screen.getAllByText("-")).toHaveLength(4);
+    expect(screen.getByText("user-track-h1")).toBeTruthy();
+    expect(screen.getByText("user-track-h2")).toBeTruthy();
+    expect(screen.queryByText("-")).toBeNull();
   });
 
-  it("reversed заглушки истории без перестановки списка", () => {
+  it("в reversed режиме реальные карточки истории без перестановки списка", () => {
     seed(StreamerConsoleViewMode.Reversed);
     render(<UserColumn />);
-    expect(screen.getAllByText("-")).toHaveLength(4);
+    expect(screen.getByTestId("user-item-user-track-h1")).toBeTruthy();
+    expect(screen.getByTestId("user-item-user-track-h2")).toBeTruthy();
     expect(screen.getByTestId("user-item-user-track-current")).toBeTruthy();
   });
 
@@ -757,7 +764,7 @@ describe("UserColumn: дополнения", () => {
     expect(onScroll).toHaveBeenCalled();
   });
 
-  it("текущий заказчик без имени показывает «Неизвестно», без даты — пустую мету", () => {
+  it("текущий заказчик без имени показывает «Неизвестный пользователь», без даты — пустую мету", () => {
     seed(StreamerConsoleViewMode.Default);
     usePlayerStore.setState({
       playerState: {
@@ -785,7 +792,7 @@ describe("UserColumn: дополнения", () => {
       history: [],
     });
     render(<UserColumn />);
-    expect(screen.getByText("Неизвестно")).toBeTruthy();
+    expect(screen.getByText("Неизвестный пользователь")).toBeTruthy();
     expect(screen.getByTestId("user-item-unknown")).toBeTruthy();
   });
 });

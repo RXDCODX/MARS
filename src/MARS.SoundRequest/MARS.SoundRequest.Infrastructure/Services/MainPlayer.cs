@@ -3,18 +3,14 @@ using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Kernel.Observability;
-using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Ports;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
-using MARS.SoundRequest.Infrastructure.Configuration.Spotify;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
-using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Infrastructure.Services;
@@ -26,27 +22,16 @@ public class MainPlayer(
     SoundRequestUserQueue queue,
     IDbContextFactory<MediaDbContext> dbFactory,
     IHostApplicationLifetime lifetime,
-    SpotifyPlaybackService spotifyPlaybackService,
     IMarsSchemaReady<MediaDbContext> schemaReady,
-    IOptions<SoundRequestConfiguration> soundRequestOptions,
-    IOptions<SpotifySoundRequestConfiguration> spotifyOptions,
     IBusinessActivityLogger businessActivity,
     ILogger<MainPlayer> logger,
     IMarsGrpcClient? grpcClient = null
-) : IPlayerController, IHostedService, IDisposable
+) : IPlayerController, IHostedService
 {
     private const int MaxHistoryEntries = 1000;
     private readonly CancellationToken _cancellationToken = lifetime.ApplicationStopping;
     private readonly IMarsGrpcClient? _grpcClient = grpcClient;
     private readonly IMarsSchemaReady<MediaDbContext> _schemaReady = schemaReady;
-    private readonly SoundRequestConfiguration _soundRequestConfiguration =
-        soundRequestOptions.Value;
-    private readonly SpotifySoundRequestConfiguration _spotifyConfiguration = spotifyOptions.Value;
-    private readonly SemaphoreSlim _spotifyMonitorTransitionLock = new(1, 1);
-    private Task? _spotifyMonitorTask;
-    private Guid? _lastSpotifyCompletedQueueItemId;
-    private DateTime _lastSpotifyTrackPlayIssuedAtUtc = DateTime.UnixEpoch;
-    private bool _disposed;
 
     #region IHostedService
 
@@ -71,31 +56,12 @@ public class MainPlayer(
         trackEventRelay.OnError += TrackEventRelayOnError;
 
         logger.LogInformation("MainPlayer started");
-
-        if (await IsSpotifyModeAsync(_cancellationToken))
-        {
-            _spotifyMonitorTask = Task.Run(
-                () => MonitorSpotifyPlaybackAsync(_cancellationToken),
-                _cancellationToken
-            );
-        }
     }
 
-    async Task IHostedService.StopAsync(CancellationToken cancellationToken)
+    Task IHostedService.StopAsync(CancellationToken cancellationToken)
     {
-        if (_spotifyMonitorTask != null)
-        {
-            try
-            {
-                await _spotifyMonitorTask;
-            }
-            catch (Exception ex)
-            {
-                logger.LogDebug(ex, "Spotify playback monitor stopped with exception");
-            }
-        }
-
         logger.LogInformation("MainPlayer stopped");
+        return Task.CompletedTask;
     }
 
     #endregion
@@ -159,25 +125,6 @@ public class MainPlayer(
 
             await stateManager.StartPlayingAsync(queueItem, notify: true);
 
-            if (
-                await IsSpotifyModeAsync(_cancellationToken)
-                && spotifyPlaybackService.IsConfigured()
-            )
-            {
-                var started = await spotifyPlaybackService.PlayTrackAsync(
-                    queueItem.Track,
-                    _cancellationToken
-                );
-                if (!started)
-                {
-                    throw new InvalidOperationException(
-                        "Не удалось запустить трек в Spotify клиенте"
-                    );
-                }
-
-                _lastSpotifyTrackPlayIssuedAtUtc = DateTime.Now;
-            }
-
             await UpdateQueueItemLastPlayedAsync(queueItem);
 
             logger.LogInformation("Трек успешно запущен: {TrackName}", queueItem.Track.TrackName);
@@ -221,31 +168,16 @@ public class MainPlayer(
 
     public async Task PauseAsync(CancellationToken ct)
     {
-        if (await IsSpotifyModeAsync(ct) && spotifyPlaybackService.IsConfigured())
-        {
-            await spotifyPlaybackService.PauseAsync(ct);
-        }
-
         await stateManager.SetPausedAsync(true, notify: true);
     }
 
     public async Task ResumeAsync(CancellationToken ct)
     {
-        if (await IsSpotifyModeAsync(ct) && spotifyPlaybackService.IsConfigured())
-        {
-            await spotifyPlaybackService.ResumeAsync(ct);
-        }
-
         await stateManager.SetPausedAsync(false, notify: true);
     }
 
     public async Task StopAsync(CancellationToken ct)
     {
-        if (await IsSpotifyModeAsync(ct) && spotifyPlaybackService.IsConfigured())
-        {
-            await spotifyPlaybackService.StopAsync(ct);
-        }
-
         await stateManager.StopPlaybackAsync(notify: true);
     }
 
@@ -280,21 +212,11 @@ public class MainPlayer(
 
     public async Task SetVolumeAsync(float volume, CancellationToken ct)
     {
-        if (await IsSpotifyModeAsync(ct) && spotifyPlaybackService.IsConfigured())
-        {
-            await spotifyPlaybackService.SetVolumeAsync((int)Math.Clamp(volume, 0f, 100f), ct);
-        }
-
         await stateManager.SetVolumeAsync(volume, notify: true);
     }
 
     public async Task MuteAsync(CancellationToken ct)
     {
-        if (await IsSpotifyModeAsync(ct) && spotifyPlaybackService.IsConfigured())
-        {
-            await spotifyPlaybackService.SetVolumeAsync(0, ct);
-        }
-
         await stateManager.SetMutedAsync(true, notify: true);
         businessActivity.Log(
             new BusinessActivity
@@ -311,15 +233,6 @@ public class MainPlayer(
 
     public async Task UnmuteAsync(CancellationToken ct)
     {
-        if (await IsSpotifyModeAsync(ct) && spotifyPlaybackService.IsConfigured())
-        {
-            var state = await stateManager.GetStateAsync();
-            await spotifyPlaybackService.SetVolumeAsync(
-                (int)Math.Clamp(state.Volume, 0f, 100f),
-                ct
-            );
-        }
-
         await stateManager.SetMutedAsync(false, notify: true);
         businessActivity.Log(
             new BusinessActivity
@@ -873,199 +786,6 @@ public class MainPlayer(
 
     #endregion
 
-    #region Spotify Monitoring
-
-    private async Task MonitorSpotifyPlaybackAsync(CancellationToken ct)
-    {
-        var pollingInterval = Math.Max(750, _spotifyConfiguration.PollingIntervalMs);
-
-        while (!ct.IsCancellationRequested)
-        {
-            try
-            {
-                if (spotifyPlaybackService.IsConfigured())
-                {
-                    await HandleSpotifyPlaybackTickAsync(ct);
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogDebug(ex, "Ошибка Spotify playback monitor tick");
-            }
-
-            try
-            {
-                await Task.Delay(pollingInterval, ct);
-            }
-            catch (TaskCanceledException)
-            {
-                break;
-            }
-        }
-    }
-
-    private async Task HandleSpotifyPlaybackTickAsync(CancellationToken ct)
-    {
-        var state = await stateManager.GetStateAsync();
-        var currentQueueItem = state.CurrentQueueItem;
-
-        if (
-            state.State == PlaybackState.Playing
-            && currentQueueItem?.Track != null
-            && spotifyPlaybackService.IsSpotifyTrack(currentQueueItem.Track)
-        )
-        {
-            var playback = await spotifyPlaybackService.GetCurrentPlaybackAsync(ct);
-
-            if (playback != null)
-            {
-                await stateManager.UpdateCurrentTrackProgressAsync(
-                    TimeSpan.FromMilliseconds(Math.Max(0, playback.ProgressMs)),
-                    notify: false
-                );
-
-                var expectedTrackId = spotifyPlaybackService.GetSpotifyTrackId(
-                    currentQueueItem.Track
-                );
-                var isTrackChangedExternally =
-                    !string.IsNullOrWhiteSpace(playback.TrackId)
-                    && !string.IsNullOrWhiteSpace(expectedTrackId)
-                    && !string.Equals(
-                        playback.TrackId,
-                        expectedTrackId,
-                        StringComparison.OrdinalIgnoreCase
-                    );
-
-                var isTrackAlmostEnded =
-                    playback is { IsPlaying: false, DurationMs: > 0 }
-                    && playback.ProgressMs >= playback.DurationMs - 1200;
-
-                var graceMs = Math.Max(0, _spotifyConfiguration.UserPlaybackPriorityGraceMs);
-                var isInsidePriorityGraceWindow =
-                    graceMs > 0
-                    && DateTime.Now - _lastSpotifyTrackPlayIssuedAtUtc
-                        < TimeSpan.FromMilliseconds(graceMs);
-
-                if (
-                    _spotifyConfiguration.PrioritizeUserPlayback
-                    && isTrackChangedExternally
-                    && playback.IsPlaying
-                    && !isInsidePriorityGraceWindow
-                )
-                {
-                    logger.LogInformation(
-                        "Обнаружено ручное воспроизведение в Spotify (TrackId={TrackId}) - SoundRequest поставлен на паузу",
-                        playback.TrackId ?? "null"
-                    );
-
-                    await stateManager.SetPlaybackStateAsync(PlaybackState.Paused, notify: true);
-                    _lastSpotifyCompletedQueueItemId = null;
-                }
-                else if (isTrackChangedExternally || isTrackAlmostEnded)
-                {
-                    await _spotifyMonitorTransitionLock.WaitAsync(ct);
-                    try
-                    {
-                        if (_lastSpotifyCompletedQueueItemId != currentQueueItem.Id)
-                        {
-                            _lastSpotifyCompletedQueueItemId = currentQueueItem.Id;
-                            await OnTrackEndedAsync(currentQueueItem.Track);
-                        }
-                    }
-                    finally
-                    {
-                        _spotifyMonitorTransitionLock.Release();
-                    }
-                }
-            }
-        }
-        else
-        {
-            _lastSpotifyCompletedQueueItemId = null;
-        }
-    }
-
-    private async Task<bool> IsSpotifyModeAsync(CancellationToken ct)
-    {
-        var provider = _soundRequestConfiguration.Provider;
-        var result = false;
-
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var providerState = await db
-            .SoundRequestRootState.AsNoTracking()
-            .SingleOrDefaultAsync(
-                s => s.Name == SoundRequestRootStateKeys.SoundRequestProvider,
-                ct
-            );
-
-        if (
-            providerState is { Value: not null }
-            && TryParseProvider(providerState.Value, out var parsedProvider)
-        )
-        {
-            provider = parsedProvider;
-        }
-
-        if (
-            provider == SoundRequestProvider.Spotify
-            && _spotifyConfiguration.Enabled
-            && IsPlatformAllowed("Spotify")
-        )
-        {
-            result = true;
-        }
-
-        return result;
-    }
-
-    private static bool TryParseProvider(string rawValue, out SoundRequestProvider provider)
-    {
-        var result = false;
-        provider = SoundRequestProvider.YouTube;
-
-        if (!string.IsNullOrWhiteSpace(rawValue))
-        {
-            var normalizedValue = rawValue.Trim();
-            if (Enum.TryParse<SoundRequestProvider>(normalizedValue, true, out var byName))
-            {
-                provider = byName;
-                result = true;
-            }
-            else if (int.TryParse(normalizedValue, out var numericValue))
-            {
-                if (Enum.IsDefined(typeof(SoundRequestProvider), numericValue))
-                {
-                    provider = (SoundRequestProvider)numericValue;
-                    result = true;
-                }
-            }
-        }
-
-        return result;
-    }
-
-    private bool IsPlatformAllowed(string platformName)
-    {
-        var result = false;
-        var enabledPlatforms = _soundRequestConfiguration.EnabledPlatforms;
-
-        if (enabledPlatforms.Length > 0)
-        {
-            foreach (var enabledPlatform in enabledPlatforms)
-            {
-                if (enabledPlatform.Trim().Equals(platformName, StringComparison.OrdinalIgnoreCase))
-                {
-                    result = true;
-                    break;
-                }
-            }
-        }
-
-        return result;
-    }
-
-    #endregion
-
     #region Database Operations
 
     private async Task UpdateQueueItemLastPlayedAsync(QueueItem queueItem)
@@ -1090,20 +810,6 @@ public class MainPlayer(
         {
             // Non-critical
         }
-    }
-
-    #endregion
-
-    #region IDisposable
-
-    public void Dispose()
-    {
-        if (!_disposed)
-        {
-            _spotifyMonitorTransitionLock.Dispose();
-            _disposed = true;
-        }
-        GC.SuppressFinalize(this);
     }
 
     #endregion

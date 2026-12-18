@@ -1,4 +1,4 @@
-import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
+import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./MinimalChipOverlay.module.scss";
@@ -14,10 +14,6 @@ import styles from "./MinimalChipOverlay.module.scss";
 export function MinimalChipOverlay() {
   const info = useOverlayInfo();
 
-  if (info.isAudioOnly) {
-    return null;
-  }
-
   if (!info.hasTrack) {
     return null;
   }
@@ -28,32 +24,35 @@ export function MinimalChipOverlay() {
       data-testid="sr-overlay-minimal-chip"
       data-video-state={info.isVideoMode ? "video" : "no-video"}
     >
-      {info.isVideoMode ? (
-        <OverlayVideo className={styles.video} />
-      ) : (
-        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={50} />
-      )}
-
-      <div className={styles.chip}>
-        <span className={styles.titleRow}>
-          <span className={styles.dot} aria-hidden="true" />
-          <span className={styles.title}>{info.title}</span>
-        </span>
-
-        <span className={styles.metaRow}>
-          <span className={styles.requester}>{info.requester}</span>
-          <span className={styles.time}>
-            {info.elapsedLabel} / {info.durationLabel}
-          </span>
-        </span>
-      </div>
-
-      <OverlayProgress
-        ratio={info.progressRatio}
-        thickness={6}
-        valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
-        className={styles.progress}
+      <OverlayVideo
+        className={info.isVideoMode ? styles.video : undefined}
+        isHidden={!info.isVideoMode}
       />
+
+      {!info.isAudioOnly && (
+        <>
+          <div className={styles.chip}>
+            <span className={styles.titleRow}>
+              <span className={styles.dot} aria-hidden="true" />
+              <span className={styles.title}>{info.title}</span>
+            </span>
+
+            <span className={styles.metaRow}>
+              <span className={styles.requester}>{info.requester}</span>
+              <span className={styles.time}>
+                {info.elapsedLabel} / {info.durationLabel}
+              </span>
+            </span>
+          </div>
+
+          <OverlayProgress
+            ratio={info.progressRatio}
+            thickness={6}
+            valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
+            className={styles.progress}
+          />
+        </>
+      )}
     </div>
   );
 }

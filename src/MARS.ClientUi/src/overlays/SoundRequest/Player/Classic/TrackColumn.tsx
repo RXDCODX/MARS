@@ -125,7 +125,22 @@ function TrackColumnComponent({
       }
 
       case StreamerConsoleViewMode.WithHistory: {
-        const MAX_QUEUE_IN_HISTORY_MODE = 4;
+        history.toReversed().forEach((item, index) => {
+          if (item.track) {
+            trackItems.push(
+              <TrackItem
+                key={`history-${item.id}-${index}`}
+                track={item.track}
+                queueItemId={item.id}
+                isHistory
+                onMouseEnter={() => handleItemHover(item.track?.id, true)}
+                onMouseLeave={() => handleItemHover(item.track?.id, false)}
+                onPlayNow={handlePlayNow}
+                isPlayNowPending={playingNowId === item.id}
+              />
+            );
+          }
+        });
         if (current) {
           trackItems.push(
             <TrackItem
@@ -138,7 +153,7 @@ function TrackColumnComponent({
             />
           );
         }
-        queueWithoutCurrent.slice(0, MAX_QUEUE_IN_HISTORY_MODE).forEach(q => {
+        queueWithoutCurrent.forEach(q => {
           if (q.track) {
             trackItems.push(
               <TrackItem

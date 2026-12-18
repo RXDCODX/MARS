@@ -5,11 +5,9 @@ using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
-using MARS.SoundRequest.Infrastructure.Configuration.Spotify;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
-using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
@@ -19,7 +17,6 @@ namespace MARS.SoundRequest.Infrastructure.Services;
 public class SoundRequestCommandsService(
     IYouTubeApi youTubeApi,
     IMarsGrpcClient grpcClient,
-    SpotifyResolver spotifyResolver,
     SoundCloudResolver soundCloudResolver,
     SoundRequestUserQueue queue,
     IDbContextFactory<MediaDbContext> dbFactory,
@@ -34,7 +31,8 @@ public class SoundRequestCommandsService(
     public async Task<string> AddTrackAsync(
         string query,
         string requestedByTwitchId,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? requestedByDisplayName = null
     )
     {
         var result = string.Empty;
@@ -55,12 +53,10 @@ public class SoundRequestCommandsService(
 
         var normalizedQuery = NormalizeUrl(query);
         var isSoundCloudUrl = IsSoundCloudUrl(normalizedQuery);
-        var isSpotifyUrl = IsSpotifyUrl(normalizedQuery);
         var isYouTubeAllowed = IsPlatformAllowed("YouTube");
-        var isSpotifyAllowed = IsPlatformAllowed("Spotify");
         var isSoundCloudAllowed = IsPlatformAllowed("SoundCloud");
 
-        if (!isYouTubeAllowed && !isSpotifyAllowed && !isSoundCloudAllowed)
+        if (!isYouTubeAllowed && !isSoundCloudAllowed)
         {
             result = "SoundRequest отключен в конфигурации";
             return result;
@@ -100,13 +96,6 @@ public class SoundRequestCommandsService(
                         cancellationToken
                     );
                 }
-                else if (isSpotifyUrl && isSpotifyAllowed)
-                {
-                    info = await spotifyResolver.ResolveTrackAsync(
-                        normalizedQuery,
-                        cancellationToken
-                    );
-                }
                 else if (isYouTubeAllowed)
                 {
                     info = await ResolveYouTubeVideoAsync(normalizedQuery, cancellationToken);
@@ -115,29 +104,16 @@ public class SoundRequestCommandsService(
         }
         else
         {
-            // Поисковый запрос. Провайдер выбирает источник по умолчанию: при
-            // YouTube-режиме текст не должен уходить в Spotify только потому,
-            // что тот тоже включён в списке платформ.
+            // Текстовый поиск идёт только в YouTube: SoundCloud разрешается по ссылке.
             if (isYouTubeAllowed && YouTubeVideoId.TryExtract(query, out _))
             {
                 // Голый 11-символьный id — уже точный выбор. Текстовый поиск
                 // здесь лишний и мог вернуть другое видео.
                 info = await ResolveYouTubeVideoAsync(query, cancellationToken);
             }
-            else if (
-                soundRequestOptions.Value.Provider == SoundRequestProvider.Spotify
-                && isSpotifyAllowed
-            )
-            {
-                info = await spotifyResolver.ResolveQueryAsync(query, cancellationToken);
-            }
             else if (isYouTubeAllowed)
             {
                 info = await SearchYouTubeAsync(query, cancellationToken);
-            }
-            else if (isSpotifyAllowed)
-            {
-                info = await spotifyResolver.ResolveQueryAsync(query, cancellationToken);
             }
         }
 
@@ -170,7 +146,12 @@ public class SoundRequestCommandsService(
             var queueCountBefore = await queue.GetQueueCountAsync();
 
             var requestedAt = DateTime.Now;
-            var queueItem = await queue.AddToQueueAsync(info, requestedByTwitchId, requestedAt);
+            var queueItem = await queue.AddToQueueAsync(
+                info,
+                requestedByTwitchId,
+                requestedAt,
+                requestedByDisplayName
+            );
 
             if (queueItem != null)
             {
@@ -217,12 +198,6 @@ public class SoundRequestCommandsService(
                     ? "не удалось распознать трек SoundCloud по ссылке"
                     : "SoundCloud отключен в конфигурации SoundRequest";
             }
-            else if (isSpotifyUrl)
-            {
-                result = isSpotifyAllowed
-                    ? "не удалось распознать трек Spotify по запросу"
-                    : "Spotify отключен в конфигурации SoundRequest";
-            }
             else
             {
                 result = isYouTubeAllowed
@@ -237,7 +212,8 @@ public class SoundRequestCommandsService(
     public async Task<string> AddTrackAsync(
         BaseTrackInfo track,
         string requestedByTwitchId,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? requestedByDisplayName = null
     )
     {
         var result = string.Empty;
@@ -271,7 +247,12 @@ public class SoundRequestCommandsService(
         var queueCountBefore = await queue.GetQueueCountAsync();
 
         var requestedAt = DateTime.Now;
-        var queueItem = await queue.AddToQueueAsync(track, requestedByTwitchId, requestedAt);
+        var queueItem = await queue.AddToQueueAsync(
+            track,
+            requestedByTwitchId,
+            requestedAt,
+            requestedByDisplayName
+        );
 
         if (queueItem != null)
         {
@@ -306,7 +287,8 @@ public class SoundRequestCommandsService(
         string playlistUrl,
         string requestedByTwitchId,
         int maxTracksToAdd = 10,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? requestedByDisplayName = null
     )
     {
         string result;
@@ -368,7 +350,12 @@ public class SoundRequestCommandsService(
                     info.CacheStatus = "queued";
                 }
 
-                var queueItem = await queue.AddToQueueAsync(info, requestedByTwitchId, requestedAt);
+                var queueItem = await queue.AddToQueueAsync(
+                    info,
+                    requestedByTwitchId,
+                    requestedAt,
+                    requestedByDisplayName
+                );
                 firstQueueItem ??= queueItem;
                 addedTracks++;
 
@@ -1063,7 +1050,6 @@ public class SoundRequestCommandsService(
                     trimmedUrl.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
                     || trimmedUrl.Contains("youtube.com", StringComparison.OrdinalIgnoreCase)
                     || trimmedUrl.Contains("youtu.be", StringComparison.OrdinalIgnoreCase)
-                    || trimmedUrl.Contains("spotify.com", StringComparison.OrdinalIgnoreCase)
                 )
             )
             {
@@ -1073,22 +1059,6 @@ public class SoundRequestCommandsService(
             {
                 result = trimmedUrl;
             }
-        }
-
-        return result;
-    }
-
-    private static bool IsSpotifyUrl(string url)
-    {
-        var result = false;
-
-        if (!string.IsNullOrWhiteSpace(url))
-        {
-            result =
-                url.Contains("spotify.com", StringComparison.OrdinalIgnoreCase)
-                || url.StartsWith("spotify:track:", StringComparison.OrdinalIgnoreCase)
-                || url.StartsWith("spotify:album:", StringComparison.OrdinalIgnoreCase)
-                || url.StartsWith("spotify:playlist:", StringComparison.OrdinalIgnoreCase);
         }
 
         return result;
@@ -1115,14 +1085,6 @@ public class SoundRequestCommandsService(
         if (IsSoundCloudUrl(normalizedQuery) && IsPlatformAllowed("SoundCloud"))
         {
             result = $"soundcloud:{normalizedQuery}";
-        }
-        else if (IsSpotifyUrl(normalizedQuery) && IsPlatformAllowed("Spotify"))
-        {
-            var spotifyTrackId = spotifyResolver.ExtractTrackId(normalizedQuery);
-            if (!string.IsNullOrWhiteSpace(spotifyTrackId))
-            {
-                result = $"spotify:{spotifyTrackId}";
-            }
         }
         else
         {

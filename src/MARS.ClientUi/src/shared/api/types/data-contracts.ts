@@ -848,6 +848,7 @@ export interface QueueItem {
    * @maxLength 50
    */
   requestedByTwitchId: string;
+  requestedByDisplayName?: string;
   /** @format date-time */
   requestedAt: string;
   /** Дублируются на уровне элемента для клиентов, которые не читают track. */
@@ -861,39 +862,6 @@ export interface QueueReorderRequest {
   queueItemId: string;
   /** @format int32 */
   newPosition: number;
-}
-
-export interface SpotifyAuthCompleteResult {
-  success: boolean;
-  message: string;
-  displayName?: string;
-  product?: string;
-}
-
-export interface SpotifyAuthStartRequest {
-  clientId: string;
-  clientSecret: string;
-  redirectUri?: string;
-}
-
-export interface SpotifyAuthStartResult {
-  success: boolean;
-  message: string;
-  authUrl: string;
-  state: string;
-}
-
-export interface SpotifyAuthStatusResult {
-  isLinked: boolean;
-  hasClientCredentials: boolean;
-  displayName?: string;
-  userId?: string;
-  avatarUrl?: string;
-  product?: string;
-  deviceId?: string;
-  /** @format date-time */
-  accessTokenExpiresAtUtc?: string;
-  message: string;
 }
 
 export interface TtsMuteStateRequest {
@@ -1312,21 +1280,6 @@ export const PlayerStateOperationResultStatusCodeEnum = HttpStatusCode;
 export type QueueItemListOperationResultStatusCodeEnum = HttpStatusCode;
 export const QueueItemListOperationResultStatusCodeEnum = HttpStatusCode;
 
-export type SpotifyAuthCompleteResultOperationResultStatusCodeEnum =
-  HttpStatusCode;
-export const SpotifyAuthCompleteResultOperationResultStatusCodeEnum =
-  HttpStatusCode;
-
-export type SpotifyAuthStartResultOperationResultStatusCodeEnum =
-  HttpStatusCode;
-export const SpotifyAuthStartResultOperationResultStatusCodeEnum =
-  HttpStatusCode;
-
-export type SpotifyAuthStatusResultOperationResultStatusCodeEnum =
-  HttpStatusCode;
-export const SpotifyAuthStatusResultOperationResultStatusCodeEnum =
-  HttpStatusCode;
-
 export type OverlayFireResultOperationResultStatusCodeEnum = HttpStatusCode;
 export const OverlayFireResultOperationResultStatusCodeEnum = HttpStatusCode;
 
@@ -1567,6 +1520,9 @@ export interface PrizesEvent {
 export interface QueueItemHubDto {
   id: string;
   track?: TrackInfoHubDto;
+  requestedByTwitchId?: string;
+  requestedByDisplayName?: string;
+  requestedAt?: string;
 }
 
 export interface QueueItemSnapshot {
@@ -1575,6 +1531,7 @@ export interface QueueItemSnapshot {
   queueOrder: number;
   requestedAt?: string;
   requestedByTwitchId?: string;
+  requestedByDisplayName?: string;
   track?: TrackInfo;
   trackId?: string;
 }

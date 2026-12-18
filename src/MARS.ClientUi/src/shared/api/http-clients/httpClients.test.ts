@@ -31,7 +31,6 @@ import { ServerStats } from "./ServerStats";
 import { Shikimori } from "./Shikimori";
 import { ShikimoriRateLimiter } from "./ShikimoriRateLimiter";
 import { SoundRequest } from "./SoundRequest";
-import { SpotifyAuth } from "./SpotifyAuth";
 import { StreamArchive } from "./StreamArchive";
 import { Telegram } from "./Telegram";
 import { TelegramClipboardCopy } from "./TelegramClipboardCopy";
@@ -73,7 +72,6 @@ const clients: Array<[string, ClientCtor]> = [
   ["Shikimori", Shikimori],
   ["ShikimoriRateLimiter", ShikimoriRateLimiter],
   ["SoundRequest", SoundRequest],
-  ["SpotifyAuth", SpotifyAuth],
   ["StreamArchive", StreamArchive],
   ["Telegram", Telegram],
   ["TelegramClipboardCopy", TelegramClipboardCopy],

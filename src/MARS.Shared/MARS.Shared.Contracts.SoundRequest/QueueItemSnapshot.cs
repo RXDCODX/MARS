@@ -7,5 +7,6 @@ public class QueueItemSnapshot
     public TrackInfo? Track { get; set; }
     public int QueueOrder { get; set; }
     public string RequestedByTwitchId { get; set; } = "";
+    public string RequestedByDisplayName { get; set; } = "";
     public string RequestedAt { get; set; } = "";
 }

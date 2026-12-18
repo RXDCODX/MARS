@@ -1,4 +1,4 @@
-﻿# Матрица «модуль монолита × микросервис»
+# Матрица «модуль монолита × микросервис»
 
 Производное представление исторического переноса из [SERVICE_MIGRATION_CHECKLIST.md](SERVICE_MIGRATION_CHECKLIST.md) —
 не источник истины и не актуальная матрица runtime-связей. Правки вносятся в чеклист, матрица перегенерируется.
@@ -210,10 +210,6 @@
 | `Y7` | `InSignalRHubService` | [x] | заменено | `MARS.Shared` + `MARS.SoundRequest` | коду |
 | `Y8` | `OutSignalRHubService` | [x] | заменено | `MARS.SoundRequest` | коду |
 | `Y9` | `SoundCloudResolver` | [x] | полностью | `MARS.SoundRequest` | коду |
-| `Y10` | `SpotifyApiClient` | [x] | полностью | `MARS.SoundRequest` | коду |
-| `Y11` | `SpotifyAuthService` | [x] | полностью | `MARS.SoundRequest` | коду |
-| `Y12` | `SpotifyPlaybackService` + `SpotifyPlaybackSnapshot` | [x] | полностью | `MARS.SoundRequest` | коду |
-| `Y13` | `SpotifyResolver` | [x] | полностью | `MARS.SoundRequest` | коду |
 | `Z1` | Модели StreamArchive (6) | [x] | полностью | `MARS.Admin` | коду |
 | `Z2` | `IStreamArchiveService` / `StreamArchiveService` | [ ] | — | `MARS.Admin` | по объявлению модуля |
 | `Z3` | `StreamArchiveWorker` | [ ] | — | `MARS.Admin` | по объявлению модуля |

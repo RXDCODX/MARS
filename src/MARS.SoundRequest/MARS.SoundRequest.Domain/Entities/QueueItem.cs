@@ -23,5 +23,8 @@ public class QueueItem
     [Required]
     public required string RequestedByTwitchId { get; set; }
 
+    [MaxLength(256)]
+    public string RequestedByDisplayName { get; set; } = string.Empty;
+
     public DateTime RequestedAt { get; set; } = DateTime.Now;
 }

@@ -30,7 +30,6 @@ export { ServerStats } from "./http-clients/ServerStats";
 export { Shikimori } from "./http-clients/Shikimori";
 export { ShikimoriRateLimiter } from "./http-clients/ShikimoriRateLimiter";
 export { SoundRequest } from "./http-clients/SoundRequest";
-export { SpotifyAuth } from "./http-clients/SpotifyAuth";
 export { StreamArchive } from "./http-clients/StreamArchive";
 export { Telegram } from "./http-clients/Telegram";
 export { TelegramClipboardCopy } from "./http-clients/TelegramClipboardCopy";

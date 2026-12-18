@@ -3,7 +3,11 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerTabbed.module.scss";
 
@@ -63,6 +67,10 @@ function TabbedQueueTableComponent({
         <tbody>
           {items.map((item, index) => {
             const track = item.track;
+            const requester = getRequestedByString(
+              item.requestedByDisplayName,
+              item.requestedByTwitchId
+            );
 
             return (
               <tr
@@ -93,9 +101,9 @@ function TabbedQueueTableComponent({
                 <td className={styles.colRequester}>
                   <span className={styles.requesterChip}>
                     <span className={styles.requesterAvatar} aria-hidden="true">
-                      {item.requestedByTwitchId.slice(0, 1).toUpperCase()}
+                      {requester.slice(0, 1).toUpperCase()}
                     </span>
-                    {item.requestedByTwitchId}
+                    {requester}
                   </span>
                 </td>
                 <td className={styles.colRequested}>

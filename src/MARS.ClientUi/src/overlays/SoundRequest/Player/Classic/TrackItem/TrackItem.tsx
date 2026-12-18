@@ -45,12 +45,17 @@ function TrackItemComponent({
   showInsertAbove = false,
 }: TrackItemProperties) {
   const showPlayingIndicator = isCurrent && isPlaying;
+  const isQueueItem = Boolean(queueItemId) && !isCurrent && !isHistory;
+  const canPlayNow = Boolean(queueItemId) && !isCurrent && Boolean(onPlayNow);
 
-  const aa = useSortable({ id: queueItemId! });
+  const aa = useSortable({
+    id: queueItemId ?? "non-sortable",
+    disabled: !isQueueItem,
+  });
 
   // dnd-kit sortable
-  const sortable = queueItemId ? aa : null;
-  const setNodeReference = sortable ? sortable.setNodeRef : undefined;
+  const sortable = isQueueItem ? aa : null;
+  const setNodeReference = sortable ? sortable.setNodeRef : aa.setNodeRef;
   const transform = sortable ? sortable.transform : undefined;
   const transition = sortable ? sortable.transition : undefined;
   const isDragging = sortable ? sortable.isDragging : false;
@@ -113,37 +118,59 @@ function TrackItemComponent({
     >
       {showInsertAbove && <div className={styles.insertIndicator} />}
 
-      <div className={styles.controlsColumn}>
-        {/* <button
-          className={styles.moveButton}
-          onClick={handleMoveUp}
-          title="Переместить выше"
-          type="button"
-        >
-          <ChevronUp size={16} />
-        </button>
-        <button
-          className={styles.moveButton}
-          onClick={handleMoveDown}
-          title="Переместить ниже"
-          type="button"
-        >
-          <ChevronDown size={16} />
-        </button> */}
+      {isQueueItem || canPlayNow ? (
         <div
-          className={styles.dragHandle}
-          title="Перетащить"
-          {...(attributes || {})}
-          {...(listeners || {})}
+          className={styles.actionsColumn}
+          role="group"
+          aria-label="Действия с треком в очереди"
         >
-          <Move size={14} />
+          {isQueueItem && (
+            <button
+              type="button"
+              className={`${styles.actionIconButton} ${styles.dragHandle}`}
+              title="Перетащить"
+              aria-label="Перетащить трек в очереди"
+              {...(attributes || {})}
+              {...(listeners || {})}
+            >
+              <Move size={13} aria-hidden="true" />
+            </button>
+          )}
+
+          {canPlayNow && (
+            <button
+              type="button"
+              className={`${styles.actionIconButton} ${styles.playNowButton}`}
+              onClick={handlePlayNow}
+              title="Воспроизвести сейчас"
+              aria-label="Воспроизвести сейчас"
+              disabled={isPlayNowPending}
+            >
+              <Play size={13} aria-hidden="true" />
+            </button>
+          )}
+
+          {isQueueItem && onDelete && (
+            <button
+              type="button"
+              className={`${styles.actionIconButton} ${styles.removeButton}`}
+              onClick={handleDelete}
+              title="Удалить из очереди"
+              aria-label="Удалить из очереди"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
         </div>
-      </div>
+      ) : (
+        <div className={styles.actionsColumn} aria-hidden="true" />
+      )}
+
       <div
         className={`${styles.thumb} ${showPlayingIndicator ? styles.thumbPlaying : ""}`}
       >
         {track.artworkUrl ? (
-          <img src={track.artworkUrl} alt="art" />
+          <img src={track.artworkUrl} alt="" />
         ) : (
           <div className={styles.thumbPlaceholder} />
         )}
@@ -158,28 +185,7 @@ function TrackItemComponent({
             </div>
           </div>
         )}
-        {!isCurrent && queueItemId && onPlayNow && (
-          <button
-            className={`${styles.thumbPlayButton}`}
-            onClick={handlePlayNow}
-            title="Воспроизвести сейчас"
-            type="button"
-            disabled={isPlayNowPending}
-          >
-            <Play size={24} />
-          </button>
-        )}
       </div>
-      {!isCurrent && queueItemId && onDelete && (
-        <button
-          className={`${styles.actionButton} ${styles.deleteButton}`}
-          onClick={handleDelete}
-          title="Удалить из очереди"
-          type="button"
-        >
-          <X size={18} />
-        </button>
-      )}
       <div className={styles.itemBody}>
         <div className={styles.itemTitle}>
           <span className={styles.trackName}>{track.trackName}</span>

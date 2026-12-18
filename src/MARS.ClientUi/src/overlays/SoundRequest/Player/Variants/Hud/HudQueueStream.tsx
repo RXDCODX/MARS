@@ -3,7 +3,11 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerHud.module.scss";
 
@@ -58,7 +62,11 @@ function HudQueueStreamComponent({
             <span className={styles.streamBody}>
               <span className={styles.streamName}>{track?.trackName}</span>
               <span className={styles.streamMeta}>
-                {getAuthorsString(track?.authors)} · {item.requestedByTwitchId}
+                {getAuthorsString(track?.authors)} ·{" "}
+                {getRequestedByString(
+                  item.requestedByDisplayName,
+                  item.requestedByTwitchId
+                )}
               </span>
             </span>
 

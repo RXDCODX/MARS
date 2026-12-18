@@ -35,9 +35,6 @@ const mocks = vi.hoisted(() => ({
   queueReorderCreate: vi.fn(),
   searchList: vi.fn(),
   addTrackCreate: vi.fn(),
-  spotifyStatus: vi.fn(),
-  rootStateDetail: vi.fn(),
-  rootStateCreate: vi.fn(),
 }));
 
 vi.mock("@/shared/api/realtime/hubConnections", () => ({
@@ -76,22 +73,11 @@ vi.mock("@/shared/api", async importOriginal => {
     soundRequestSearchList = mocks.searchList;
     soundRequestAddTrackCreate = mocks.addTrackCreate;
   }
-  class SpotifyAuthStub {
-    spotifyAuthStatusList = mocks.spotifyStatus;
-  }
   return {
     ...actual,
     SoundRequest: SoundRequestStub,
-    SpotifyAuth: SpotifyAuthStub,
   };
 });
-
-vi.mock("@/shared/api/http-clients/RootState", () => ({
-  RootState: class RootStateStub {
-    rootStateDetail = mocks.rootStateDetail;
-    rootStateCreate = mocks.rootStateCreate;
-  },
-}));
 
 const makeTrack = (id: string, trackName: string) => ({
   id,
@@ -292,16 +278,14 @@ async function exerciseHistoryPlayNow() {
   );
 }
 
-async function exerciseProviderToggleByTitle() {
-  const button = screen.getByTitle(/Провайдер: YouTube\. Переключить/);
-  await waitFor(() => expect(button).not.toBeDisabled());
+async function exerciseYouTubeButton() {
+  const button = screen.getAllByTestId("button-youtube-add-track")[0]!;
   await click(button);
-  await waitFor(() =>
-    expect(mocks.rootStateCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ value: "Spotify" })
-    )
-  );
-  expect(mocks.spotifyStatus).toHaveBeenCalled();
+  expect(useAddTrackModalStore.getState().isOpen).toBe(true);
+  act(() => {
+    useAddTrackModalStore.getState().close();
+  });
+  await flush();
 }
 
 async function expectAddTrackModalOpens(element: Element) {
@@ -336,15 +320,6 @@ beforeEach(() => {
   mocks.queueReorderCreate.mockResolvedValue(ok(null));
   mocks.searchList.mockResolvedValue(ok([]));
   mocks.addTrackCreate.mockResolvedValue(ok(null));
-  mocks.spotifyStatus.mockResolvedValue({
-    data: { success: true, data: { isLinked: true } },
-  });
-  mocks.rootStateDetail.mockResolvedValue({
-    data: { success: true, message: "", data: { value: "YouTube" } },
-  });
-  mocks.rootStateCreate.mockResolvedValue({
-    data: { success: true, message: "ok", data: { value: "Spotify" } },
-  });
 
   usePlayerStore.setState({
     playerState: null,
@@ -392,7 +367,7 @@ describe("Tabbed: взаимодействие", () => {
     await exerciseHistoryPlayNow();
   });
 
-  it("настройки: сегменты режима показа и провайдер", async () => {
+  it("настройки: сегменты режима показа и статичный источник", async () => {
     const { container } = await renderWithPlayer(
       <SoundRequestPlayerTabbed initialTab="settings" />
     );
@@ -407,16 +382,11 @@ describe("Tabbed: взаимодействие", () => {
     // Слайдер настроек — первый range в DOM на этой вкладке.
     await exerciseVolumeAndMute(container);
 
-    mocks.rootStateCreate.mockClear();
-    await click(screen.getByRole("button", { name: "Spotify" }));
-    await waitFor(() =>
-      expect(mocks.rootStateCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ value: "Spotify" })
-      )
-    );
+    expect(screen.getByText("Источник треков")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Spotify" })).toBeNull();
   });
 
-  it("быстрые действия: переход в настройки, провайдер в шапке, добавление трека", async () => {
+  it("быстрые действия: настройки, YouTube-кнопка и добавление трека", async () => {
     await renderWithPlayer(<SoundRequestPlayerTabbed />);
 
     await click(screen.getByRole("button", { name: /Настройки пульта/ }));
@@ -425,7 +395,7 @@ describe("Tabbed: взаимодействие", () => {
     ).toBeInTheDocument();
 
     await click(screen.getByRole("tab", { name: /Сейчас/ }));
-    await exerciseProviderToggleByTitle();
+    await exerciseYouTubeButton();
 
     await expectAddTrackModalOpens(
       screen.getAllByRole("button", { name: /Добавить трек/ })[0]!
@@ -471,7 +441,7 @@ describe("Fanzine: взаимодействие", () => {
     await click(screen.getByTitle("Переключить режим показа"));
     frontStateCall({ videoState: PlayerStateVideoStateEnum.NoVideo });
 
-    await exerciseProviderToggleByTitle();
+    await exerciseYouTubeButton();
     await expectAddTrackModalOpens(
       screen.getByRole("button", { name: /Добавить трек/ })
     );
@@ -507,7 +477,7 @@ describe("Rail: взаимодействие", () => {
     await click(screen.getByRole("button", { name: "Следующий" }));
     expect(mocks.send).toHaveBeenCalledWith("SkipTrack");
 
-    await exerciseProviderToggleByTitle();
+    await exerciseYouTubeButton();
     await expectAddTrackModalOpens(
       screen.getByTitle("Добавить трек в очередь")
     );
@@ -567,7 +537,7 @@ describe("Bento: взаимодействие", () => {
     await click(screen.getByRole("button", { name: "Аудио" }));
     frontStateCall({ videoState: PlayerStateVideoStateEnum.AudioOnly });
 
-    await exerciseProviderToggleByTitle();
+    await exerciseYouTubeButton();
     await expectAddTrackModalOpens(
       screen.getByRole("button", { name: "Добавить" })
     );
@@ -604,7 +574,7 @@ describe("Deck: взаимодействие", () => {
     );
     frontStateCall({ videoState: PlayerStateVideoStateEnum.NoVideo });
 
-    await exerciseProviderToggleByTitle();
+    await exerciseYouTubeButton();
     await expectAddTrackModalOpens(screen.getByRole("button", { name: "ADD" }));
   });
 
@@ -665,13 +635,8 @@ describe("Hud: взаимодействие", () => {
     );
     frontStateCall({ videoState: PlayerStateVideoStateEnum.NoVideo });
 
-    const providerButton = screen.getByRole("button", { name: "YOUTUBE" });
-    await waitFor(() => expect(providerButton).not.toBeDisabled());
-    await click(providerButton);
-    await waitFor(() =>
-      expect(mocks.rootStateCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ value: "Spotify" })
-      )
+    await expectAddTrackModalOpens(
+      screen.getByRole("button", { name: "YOUTUBE" })
     );
 
     await expectAddTrackModalOpens(

@@ -1,9 +1,11 @@
 import { memo, useMemo } from "react";
 
+import { getRequestedByString } from "../../utils";
 import styles from "../SoundRequestPlayerClassic.module.scss";
 
 interface UserItemProperties {
   requestedByTwitchId?: string;
+  requestedByDisplayName?: string;
   lastTimePlays?: string;
   trackId?: string;
   isCurrent?: boolean;
@@ -13,13 +15,17 @@ interface UserItemProperties {
 
 function UserItemComponent({
   requestedByTwitchId,
+  requestedByDisplayName,
   lastTimePlays: requestedAt,
   trackId,
   isCurrent = false,
   onMouseEnter,
   onMouseLeave,
 }: UserItemProperties) {
-  const displayName = requestedByTwitchId ?? "Неизвестно";
+  const displayName = getRequestedByString(
+    requestedByDisplayName,
+    requestedByTwitchId
+  );
 
   const formattedDate = useMemo(
     () => (requestedAt ? new Date(requestedAt).toLocaleString() : ""),

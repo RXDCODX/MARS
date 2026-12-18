@@ -12,11 +12,9 @@ using MARS.SoundRequest.Api.Hubs;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Ports;
 using MARS.SoundRequest.Application.Services;
-using MARS.SoundRequest.Infrastructure.Configuration.Spotify;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
-using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,9 +41,6 @@ public class Program
         builder.Services.Configure<SoundRequestConfiguration>(
             builder.Configuration.GetSection(SoundRequestConfiguration.SectionName)
         );
-        builder.Services.Configure<SpotifySoundRequestConfiguration>(
-            builder.Configuration.GetSection(SpotifySoundRequestConfiguration.SectionName)
-        );
 
         // Database
         builder.Services.AddMarsDbContext<MediaDbContext>(
@@ -71,9 +66,6 @@ public class Program
         builder.Services.AddMarsSignalR();
         builder.Services.AddHostedService<SoundRequestHubRelay>();
 
-        // HttpClient-ы. Аудит: SpotifyAuthService создавал new HttpClient() на каждый
-        // вызов. Именованный клиент переиспользует сокеты.
-        builder.Services.AddHttpClient("spotify-auth");
         builder.Services.AddYtDlpYouTube();
 
         // Services
@@ -85,19 +77,7 @@ public class Program
         builder.Services.AddSingleton<SoundRequestUserQueue>();
         builder.Services.AddSingleton<TrackEventRelay>();
         builder.Services.AddSingleton<SoundRequestNotifier>();
-        builder.Services.AddSingleton<SpotifyAuthService>();
-        // Аудит: двойная регистрация AddHttpClient<SpotifyApiClient>() + AddSingleton
-        // создавала два разных экземпляра. Typed-клиент transient и теряет кэш
-        // device id, а AddSingleton перекрывал его и конструировался напрямую.
-        // Оставляем единственную transient-регистрацию через фабрику, а потребителям
-        // отдаём один общий экземпляр через обёртку ниже.
-        builder.Services.AddHttpClient<SpotifyApiClient>(client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(20);
-        });
-        builder.Services.AddSingleton<SpotifyPlaybackService>();
         builder.Services.AddSingleton<YouTubeCatalogService>();
-        builder.Services.AddSingleton<SpotifyResolver>();
         builder.Services.AddSingleton<SoundCloudResolver>();
         builder.Services.AddSingleton<MainPlayer>();
         builder.Services.AddSingleton<SoundRequestCommandsService>();

@@ -1,274 +1,211 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-/** Шаг обновления состояния прогресса: 60 fps здесь только греет пульт. */
-const PROGRESS_UI_STEP_MS = 250;
+import { parseDurationToSeconds } from "../utils";
+
+/** Шаг обновления React-состояния для подписей и кольцевых прогрессов. */
+const PROGRESS_UI_STEP_MS = 200;
+/** Дрейф больше этого порога означает перемотку, буферизацию или паузу на сервере. */
+const RESYNC_THRESHOLD_SECONDS = 1.5;
 
 interface UseTrackProgressProperties {
   durationSec: number;
   isPlaying: boolean;
   trackId?: string;
-  initialProgress?: string; // ISO 8601 duration строка (например, PT30S)
+  /** ISO 8601 или hh:mm:ss из состояния сервера. */
+  initialProgress?: string;
+  /** Покадровый callback для прямой записи CSS-переменной без ререндера. */
+  onFrame?: (progressRatio: number) => void;
 }
 
-/**
- * Парсит ISO 8601 duration строку (PT30S) в секунды
- */
-function parseDurationToSeconds(duration?: string): number {
-  if (!duration) return 0;
+interface ProgressAnchor {
+  key: string;
+  ratio: number;
+  atMs: number;
+  playing: boolean;
+  initialProgress: string;
+}
+
+const clampRatio = (ratio: number): number => {
+  if (!Number.isFinite(ratio)) {
+    return 0;
+  }
+
+  return Math.min(Math.max(ratio, 0), 1);
+};
+
+const parseProgressRatio = (
+  durationSec: number,
+  initialProgress?: string
+): number => {
+  if (!initialProgress || !Number.isFinite(durationSec) || durationSec <= 0) {
+    return 0;
+  }
+
   try {
-    // Парсим ISO 8601 duration формат: PT1H2M3S
-    const match = duration.match(
-      /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/
-    );
-    if (!match) return 0;
-
-    const hours = Number.parseFloat(match[1] || "0");
-    const minutes = Number.parseFloat(match[2] || "0");
-    const seconds = Number.parseFloat(match[3] || "0");
-
-    return hours * 3600 + minutes * 60 + seconds;
+    return clampRatio(parseDurationToSeconds(initialProgress) / durationSec);
   } catch {
     return 0;
   }
-}
+};
+
+const computeRatio = (
+  anchor: ProgressAnchor,
+  now: number,
+  durationSec: number
+): number => {
+  if (!anchor.playing || !Number.isFinite(durationSec) || durationSec <= 0) {
+    return clampRatio(anchor.ratio);
+  }
+
+  const elapsedSeconds = Math.max(0, now - anchor.atMs) / 1000;
+  return clampRatio(anchor.ratio + elapsedSeconds / durationSec);
+};
+
+const createEmptyAnchor = (initialProgress = ""): ProgressAnchor => ({
+  key: "",
+  ratio: 0,
+  atMs: Date.now(),
+  playing: false,
+  initialProgress,
+});
 
 export function useTrackProgress({
   durationSec,
   isPlaying,
   trackId,
   initialProgress,
+  onFrame,
 }: UseTrackProgressProperties) {
-  const [progress, setProgress] = useState(0);
-  const startTimeReference = useRef<number>(0);
-  const pausedAtReference = useRef<number>(0);
-  const wasPausedReference = useRef<boolean>(false);
-  const rafReference = useRef<number | null>(null);
-  const lastExternalProgressReference = useRef<number>(0);
-  const lastTrackKeyReference = useRef<string>("");
-  const lastUiUpdateReference = useRef<number>(0);
+  const trackKey =
+    trackId && Number.isFinite(durationSec) && durationSec > 0
+      ? `${trackId}:${durationSec}`
+      : "";
+  const progressText = initialProgress ?? "";
 
-  // Reset/start progress when track changes
+  const initialRatio = useMemo(
+    () => (trackKey ? parseProgressRatio(durationSec, progressText) : 0),
+    [durationSec, progressText, trackKey]
+  );
+
+  const [progress, setProgress] = useState<number>(initialRatio);
+  const anchorReference = useRef<ProgressAnchor>(
+    trackKey
+      ? {
+          key: trackKey,
+          ratio: initialRatio,
+          atMs: Date.now(),
+          playing: isPlaying,
+          initialProgress: progressText,
+        }
+      : createEmptyAnchor(progressText)
+  );
+  const onFrameReference = useRef(onFrame);
+  onFrameReference.current = onFrame;
+
+  // Синхронизация с фактическим прогрессом сервера/трека.
   useEffect(() => {
-    if (!trackId || !durationSec) {
+    const now = Date.now();
+    const previous = anchorReference.current;
+    const isNewTrack = previous.key !== trackKey;
+
+    if (!trackKey) {
+      const empty = createEmptyAnchor(progressText);
+      anchorReference.current = empty;
       setProgress(0);
-      lastExternalProgressReference.current = 0;
-      lastUiUpdateReference.current = 0;
+      onFrameReference.current?.(0);
       return;
     }
 
-    // Если это новый трек, сбрасываем все состояния
-    if (lastTrackKeyReference.current !== trackId) {
-      console.log("🟠 [useTrackProgress] NEW TRACK DETECTED:", {
-        oldTrackKey: lastTrackKeyReference.current,
-        newTrackKey: trackId,
-        initialProgress,
-        durationSec,
-      });
+    const serverRatio = parseProgressRatio(durationSec, progressText);
+    let next: ProgressAnchor;
 
-      lastTrackKeyReference.current = trackId;
-
-      // Парсим начальный прогресс (если есть)
-      const initialProgressSec = parseDurationToSeconds(initialProgress);
-      const initialProgressRatio =
-        durationSec > 0 ? initialProgressSec / durationSec : 0;
-
-      setProgress(initialProgressRatio);
-      lastExternalProgressReference.current = initialProgressRatio;
-      lastUiUpdateReference.current = 0;
-
-      // Устанавливаем startTime с учетом начального прогресса
-      startTimeReference.current = Date.now() - initialProgressSec * 1000;
-
-      wasPausedReference.current = false;
-      pausedAtReference.current = 0;
-
-      if (initialProgressSec > 0) {
-        console.log(
-          `[useTrackProgress] Восстановлен прогресс: ${initialProgressSec}s (${(initialProgressRatio * 100).toFixed(1)}%)`
-        );
-      }
-    }
-  }, [trackId, durationSec, initialProgress]);
-
-  // Умная синхронизация с внешним прогрессом (как в ProgressBar.tsx)
-  useEffect(() => {
-    if (!durationSec || durationSec === 0 || !trackId) return;
-
-    // Конвертируем внешний прогресс из ISO 8601 в проценты
-    const externalProgressSeconds = parseDurationToSeconds(initialProgress);
-    const externalProgress =
-      durationSec > 0 ? externalProgressSeconds / durationSec : 0;
-    const lastProgress = lastExternalProgressReference.current;
-    const progressDiff = externalProgress - lastProgress;
-
-    // Проверяем значительные изменения вперед (перемотка вперед на 3+ секунд)
-    const isSignificantForwardJump = progressDiff > 3 / durationSec;
-
-    // Проверяем значительные изменения назад (перемотка назад на 3+ секунд)
-    const isSignificantBackwardJump = progressDiff < -(3 / durationSec);
-
-    // Проверяем резкие изменения в любом направлении (более 1 секунды)
-    const isRapidChange = Math.abs(progressDiff) > 1 / durationSec;
-
-    // Дополнительная проверка для отмотки назад
-    const isRewindBack =
-      progressDiff < -(0.5 / durationSec) && externalProgress < lastProgress;
-
-    // Проверяем, что изменение не слишком большое (не больше половины трека)
-    const isReasonableChange = Math.abs(progressDiff) < 0.5;
-
-    // Логируем все изменения прогресса для отладки
-    if (Math.abs(progressDiff) > 0.01) {
-      console.log("🟡 [useTrackProgress] PROGRESS CHANGE:", {
-        externalProgressSeconds,
-        externalProgress,
-        lastProgress,
-        progressDiff,
-        isSignificantForwardJump,
-        isSignificantBackwardJump,
-        isRapidChange,
-        isRewindBack,
-        isReasonableChange,
-        willSync:
-          (isSignificantForwardJump ||
-            isSignificantBackwardJump ||
-            isRapidChange ||
-            isRewindBack) &&
-          isReasonableChange,
-        isPlaying,
-        currentInternalProgress: progress,
-        durationSec,
-      });
-    }
-
-    // Синхронизируемся при значительных перемотках, резких изменениях или отмотке назад
-    if (
-      (isSignificantForwardJump ||
-        isSignificantBackwardJump ||
-        isRapidChange ||
-        isRewindBack) &&
-      isReasonableChange
-    ) {
-      console.log("🟢 [useTrackProgress] SYNCING PROGRESS:", {
-        from: progress,
-        to: externalProgress,
-        fromSeconds: progress * durationSec,
-        toSeconds: externalProgressSeconds,
-      });
-      lastExternalProgressReference.current = externalProgress;
-      setProgress(externalProgress);
-
-      // Пересчитываем время начала для корректного продолжения анимации
-      if (isPlaying) {
-        startTimeReference.current =
-          Date.now() - externalProgressSeconds * 1000;
-      }
-    } else if (Math.abs(progressDiff) > 0.01) {
-      // Если изменение незначительное, просто обновляем отслеживаемое значение
-      // но не синхронизируемся, чтобы избежать дрожания
-      lastExternalProgressReference.current = externalProgress;
-    }
-  }, [initialProgress, durationSec, isPlaying, progress, trackId]);
-
-  // Drive progress animation
-  useEffect(() => {
-    if (!trackId || !durationSec) return;
-
-    const loop = () => {
-      const currentTime = Date.now();
-      const elapsedSec = (currentTime - startTimeReference.current) / 1000;
-      const pr = Math.min(elapsedSec / durationSec, 1);
-
-      // Логируем изменения прогресса в анимации (только значительные)
-      if (Math.abs(pr - progress) > 0.01) {
-        console.log("🔵 [useTrackProgress] ANIMATION PROGRESS:", {
-          newProgress: pr,
-          newProgressSeconds: pr * durationSec,
-          currentProgress: progress,
-          currentProgressSeconds: progress * durationSec,
-          elapsed: elapsedSec,
-          durationSec,
-          isPlaying,
-          startTime: startTimeReference.current,
-          currentTime,
-        });
-      }
-
-      // 60 fps нужны только часам расчёта: полосе прогресса достаточно шага
-      // ~250 мс, а состояние React обновляется на каждом кадре впустую и
-      // перерисовывает всё дерево раскладки. CSS-переходы сглаживают шаг.
-      const isUpdateDue =
-        currentTime - lastUiUpdateReference.current >= PROGRESS_UI_STEP_MS;
-
-      if (pr >= 1 || isUpdateDue) {
-        lastUiUpdateReference.current = currentTime;
-        setProgress(pr);
-      }
-
-      if (pr < 1 && isPlaying) {
-        rafReference.current = requestAnimationFrame(loop);
-      }
-    };
-
-    if (isPlaying) {
-      if (wasPausedReference.current) {
-        const pauseDelta = Date.now() - pausedAtReference.current;
-        console.log("▶️ [useTrackProgress] TRACK RESUMED after pause:", {
-          pauseDuration: pauseDelta,
-        });
-        startTimeReference.current += pauseDelta;
-        wasPausedReference.current = false;
-      }
-      rafReference.current = requestAnimationFrame(loop);
+    if (isNewTrack) {
+      next = {
+        key: trackKey,
+        ratio: serverRatio,
+        atMs: now,
+        playing: isPlaying,
+        initialProgress: progressText,
+      };
     } else {
-      if (!wasPausedReference.current && progress > 0) {
-        console.log("⏸️ [useTrackProgress] TRACK PAUSED");
-        wasPausedReference.current = true;
-        pausedAtReference.current = Date.now();
+      const previousRatio = computeRatio(previous, now, durationSec);
+      const progressChanged = previous.initialProgress !== progressText;
+
+      if (progressChanged) {
+        const driftSeconds =
+          Math.abs(previousRatio - serverRatio) * durationSec;
+
+        if (!isPlaying || driftSeconds >= RESYNC_THRESHOLD_SECONDS) {
+          next = {
+            key: trackKey,
+            ratio: serverRatio,
+            atMs: now,
+            playing: isPlaying,
+            initialProgress: progressText,
+          };
+        } else {
+          next = {
+            ...previous,
+            initialProgress: progressText,
+            playing: isPlaying,
+            atMs: isPlaying ? previous.atMs : now,
+            ratio: isPlaying ? previous.ratio : previousRatio,
+          };
+        }
+      } else if (previous.playing !== isPlaying) {
+        // Пауза замораживает на текущей позиции, продолжение стартует с неё же.
+        next = {
+          ...previous,
+          ratio: previousRatio,
+          atMs: now,
+          playing: isPlaying,
+          initialProgress: progressText,
+        };
+      } else {
+        next = previous;
       }
-      if (rafReference.current) cancelAnimationFrame(rafReference.current);
     }
 
-    return () => {
-      if (rafReference.current) cancelAnimationFrame(rafReference.current);
-      rafReference.current = null;
-    };
-  }, [isPlaying, trackId, durationSec, progress]);
+    anchorReference.current = next;
+    const nextRatio = computeRatio(next, now, durationSec);
+    setProgress(nextRatio);
+    onFrameReference.current?.(nextRatio);
+  }, [durationSec, isPlaying, progressText, trackKey]);
 
-  // Очищаем анимацию при размонтировании
-  useEffect(
-    () => () => {
-      if (rafReference.current) {
-        cancelAnimationFrame(rafReference.current);
-      }
-    },
-    []
-  );
-
-  // Логируем критические моменты (близко к завершению)
+  // Плавное движение и покадровая передача прогресса в UI.
   useEffect(() => {
-    const progressPercentage = progress * 100;
-    if (progressPercentage >= 99) {
-      console.log("🔴 [useTrackProgress] PROGRESS 99%+ reached:", {
-        progressPercentage,
-        progress,
-        isPlaying,
-        durationSec,
-        externalProgressSeconds: parseDurationToSeconds(initialProgress),
-        externalProgressPercent:
-          durationSec > 0
-            ? parseDurationToSeconds(initialProgress) / durationSec
-            : 0,
-        lastExternalProgress: lastExternalProgressReference.current,
-        isPaused: wasPausedReference.current,
-        startTime: startTimeReference.current,
-        currentTime: Date.now(),
-        elapsed: (Date.now() - startTimeReference.current) / 1000,
-        trackId,
-        lastTrackKey: lastTrackKeyReference.current,
-      });
+    if (!trackKey || !durationSec) {
+      return;
     }
-  }, [progress, isPlaying, durationSec, initialProgress, trackId]);
+
+    if (!isPlaying) {
+      const frozenRatio = clampRatio(anchorReference.current.ratio);
+      setProgress(frozenRatio);
+      onFrameReference.current?.(frozenRatio);
+      return;
+    }
+
+    let frameId = 0;
+    let lastUiUpdate = 0;
+
+    const tick = () => {
+      const now = Date.now();
+      const ratio = computeRatio(anchorReference.current, now, durationSec);
+
+      onFrameReference.current?.(ratio);
+
+      if (now - lastUiUpdate >= PROGRESS_UI_STEP_MS) {
+        lastUiUpdate = now;
+        setProgress(ratio);
+      }
+
+      frameId = requestAnimationFrame(tick);
+    };
+
+    frameId = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(frameId);
+  }, [durationSec, isPlaying, trackKey]);
 
   return progress;
 }

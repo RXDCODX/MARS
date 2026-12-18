@@ -15,10 +15,6 @@ import styles from "./BlurStageOverlay.module.scss";
 export function BlurStageOverlay() {
   const info = useOverlayInfo();
 
-  if (info.isAudioOnly) {
-    return null;
-  }
-
   if (!info.hasTrack) {
     return null;
   }
@@ -29,41 +25,42 @@ export function BlurStageOverlay() {
       data-testid="sr-overlay-blur-stage"
       data-video-state={info.isVideoMode ? "video" : "no-video"}
     >
-      {info.isVideoMode ? (
-        <OverlayVideo className={styles.video} />
-      ) : (
-        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={54} />
-      )}
+      <OverlayVideo
+        className={info.isVideoMode ? styles.video : undefined}
+        isHidden={!info.isVideoMode}
+      />
 
-      <div className={styles.caption}>
-        <OverlayBackdrop artworkUrl={info.artworkUrl} blur={38} />
+      {!info.isAudioOnly && (
+        <div className={styles.caption}>
+          <OverlayBackdrop artworkUrl={info.artworkUrl} blur={38} />
 
-        <span className={styles.cover}>
-          {info.artworkUrl ? (
-            <img src={info.artworkUrl} alt="" />
-          ) : (
-            <Music size={22} aria-hidden="true" />
-          )}
-        </span>
-
-        <span className={styles.body}>
-          <span className={styles.title}>{info.title}</span>
-          <span className={styles.meta}>
-            {info.authors} · заказал {info.requester}
+          <span className={styles.cover}>
+            {info.artworkUrl ? (
+              <img src={info.artworkUrl} alt="" />
+            ) : (
+              <Music size={22} aria-hidden="true" />
+            )}
           </span>
-        </span>
 
-        <span className={styles.time}>
-          {info.elapsedLabel} / {info.durationLabel}
-        </span>
+          <span className={styles.body}>
+            <span className={styles.title}>{info.title}</span>
+            <span className={styles.meta}>
+              {info.authors} · заказал {info.requester}
+            </span>
+          </span>
 
-        <OverlayProgress
-          ratio={info.progressRatio}
-          thickness={5}
-          valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
-          className={styles.progress}
-        />
-      </div>
+          <span className={styles.time}>
+            {info.elapsedLabel} / {info.durationLabel}
+          </span>
+
+          <OverlayProgress
+            ratio={info.progressRatio}
+            thickness={5}
+            valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
+            className={styles.progress}
+          />
+        </div>
+      )}
     </div>
   );
 }
