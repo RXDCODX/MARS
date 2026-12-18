@@ -203,6 +203,73 @@ public class EmoteCatalogServiceTests
     }
 
     [Fact]
+    public async Task SyncUpdatesExistingEmoteWhenMetadataAndImageChange()
+    {
+        var cache = new InMemoryEmoteCatalogCache();
+        var current = new List<ProviderEmote>
+        {
+            new(
+                EmoteProviderConstants.SevenTv,
+                EmoteProviderConstants.ChannelScope,
+                "e1",
+                "oldName",
+                0,
+                true,
+                true,
+                28,
+                28,
+                ["https://cdn.7tv.app/emote/e1/4x.webp"]
+            ),
+        };
+        var provider = new FakeEmoteProvider(EmoteProviderConstants.SevenTv, () => current);
+        var downloads = 0;
+        var downloader = new FakeEmoteImageDownloader
+        {
+            Handler = _ =>
+            {
+                downloads++;
+                return downloads == 1
+                    ? new DownloadedEmoteImage([1, 2, 3], "image/webp")
+                    : new DownloadedEmoteImage([9, 8, 7], "image/png");
+            },
+        };
+        var service = CreateService(cache, [provider], downloader);
+
+        Assert.True(await service.SyncProviderAsync(provider, Token));
+        current =
+        [
+            new(
+                EmoteProviderConstants.SevenTv,
+                EmoteProviderConstants.ChannelScope,
+                "e1",
+                "newName",
+                2,
+                false,
+                false,
+                56,
+                56,
+                ["https://cdn.7tv.app/emote/e1/4x.png"]
+            ),
+        ];
+        Assert.True(await service.SyncProviderAsync(provider, Token));
+
+        Assert.Equal(2, downloader.Calls);
+        await using var db = await _factory.CreateDbContextAsync(Token);
+        var row = await db.Emotes.SingleAsync(Token);
+        Assert.Equal("newName", row.Name);
+        Assert.Equal(2, row.Flags);
+        Assert.False(row.Animated);
+        Assert.False(row.ZeroWidth);
+        Assert.Equal(56, row.Width);
+        Assert.Equal(56, row.Height);
+        Assert.Equal("image/png", row.ContentType);
+        Assert.Equal([9, 8, 7], row.ImageBytes);
+        var cached = cache.Images[InMemoryEmoteCatalogCache.Key("7tv", "channel", "e1")];
+        Assert.Equal([9, 8, 7], cached.Bytes);
+        Assert.Equal("image/png", cached.ContentType);
+    }
+
+    [Fact]
     public async Task SyncDueProvidersSkipsFreshAndRefreshesStale()
     {
         var cache = new InMemoryEmoteCatalogCache();
@@ -288,7 +355,7 @@ public class EmoteCatalogServiceTests
                 async () =>
                 {
                     await using var db = await _factory.CreateDbContextAsync(Token);
-                    return await db.Emotes.AnyAsync(Token);
+                    return await db.Emotes.AnyAsync(Token) && cache.Catalog is { Count: > 0 };
                 },
                 "emote catalog is synced after token becomes available"
             );

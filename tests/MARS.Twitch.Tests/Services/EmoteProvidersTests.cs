@@ -1,11 +1,20 @@
 using System.Net;
 using MARS.Shared.Kernel.Observability;
+using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Emotes;
 using MARS.Twitch.Infrastructure.Services.Management;
+using MARS.Twitch.Infrastructure.Services.Synthesizer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using TwitchLib.Api;
+using TwitchLib.Api.Core;
+using TwitchLib.Api.Core.Enums;
+using TwitchLib.Api.Core.Interfaces;
 using TwitchLib.Api.Interfaces;
 
 namespace MARS.Twitch.Tests.Services;
@@ -46,6 +55,7 @@ public class EmoteProvidersTests
 
         var emotes = await provider.FetchAsync(Token);
 
+        Assert.Equal("7tv", provider.Provider);
         Assert.Equal(2, emotes.Count);
         var global = Assert.Single(emotes, e => e.Scope == "global");
         Assert.Equal("GlobalSmile", global.Name);
@@ -80,6 +90,7 @@ public class EmoteProvidersTests
 
         var emotes = await provider.FetchAsync(Token);
 
+        Assert.Equal("bttv", provider.Provider);
         Assert.Equal(2, emotes.Count);
         var global = Assert.Single(emotes, e => e.Scope == "global");
         Assert.Equal("LULW", global.Name);
@@ -114,6 +125,7 @@ public class EmoteProvidersTests
 
         var emote = Assert.Single(await provider.FetchAsync(Token));
 
+        Assert.Equal("ffz", provider.Provider);
         Assert.Equal("cat", emote.Name);
         Assert.Equal("global", emote.Scope);
         Assert.True(emote.Animated);
@@ -145,6 +157,103 @@ public class EmoteProvidersTests
     }
 
     [Fact]
+    public async Task TwitchProviderParsesGlobalAndChannelEmotesFromHelix()
+    {
+        var api = new TwitchAPI(
+            NullLoggerFactory.Instance,
+            new NoOpRateLimiter(),
+            new ApiSettings { ClientId = "client-id" },
+            new StubHelixHttpHandler()
+        );
+        var tokenService = await TwitchTokenServiceStub.WithTokenAsync(cancellationToken: Token);
+        var provider = new TwitchEmoteProvider(
+            api,
+            tokenService,
+            NullLogger<TwitchEmoteProvider>.Instance
+        );
+
+        var emotes = await provider.FetchAsync(Token);
+
+        Assert.Equal("twitch", provider.Provider);
+        Assert.Equal(3, emotes.Count);
+
+        var kappa = Assert.Single(emotes, emote => emote.EmoteId == "25");
+        Assert.Equal("global", kappa.Scope);
+        Assert.Equal("Kappa", kappa.Name);
+        Assert.False(kappa.Animated);
+        Assert.Equal(
+            [
+                "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/4.0",
+                "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0",
+                "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/1.0",
+            ],
+            kappa.ImageUrls
+        );
+
+        var animated = Assert.Single(emotes, emote => emote.EmoteId == "26");
+        Assert.True(animated.Animated);
+        Assert.Equal(
+            [
+                "https://static-cdn.jtvnw.net/emoticons/v2/26/default/dark/4.0",
+                "https://static-cdn.jtvnw.net/emoticons/v2/26/default/dark/2.0",
+            ],
+            animated.ImageUrls
+        );
+
+        var channel = Assert.Single(emotes, emote => emote.EmoteId == "c1");
+        Assert.Equal("channel", channel.Scope);
+        Assert.Equal("ChannelSmile", channel.Name);
+        Assert.True(channel.Animated);
+        Assert.Equal(
+            ["https://static-cdn.jtvnw.net/emoticons/v2/c1/default/dark/1.0"],
+            channel.ImageUrls
+        );
+        Assert.DoesNotContain(emotes, emote => emote.EmoteId.Length == 0);
+    }
+
+    [Fact]
+    public void AddEmoteCatalogRegistersProvidersCacheAndHostedService()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton<ITwitchAPI>(Mock.Of<ITwitchAPI>());
+        services.AddSingleton<TwitchTestDbContextFactory>(_factory);
+        services.AddSingleton<IDbContextFactory<TwitchDbContext>>(_factory);
+        var tokenService = TwitchTokenServiceStub.WithoutToken();
+        services.AddSingleton(tokenService);
+        services.AddSingleton<ITokenAvailabilityNotifier>(tokenService);
+        services.AddSingleton(TimeProvider.System);
+        services.AddEmoteCatalog();
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Equal(
+            ["7tv", "bttv", "ffz", "twitch"],
+            provider
+                .GetServices<IEmoteProviderClient>()
+                .Select(client => client.Provider)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray()
+        );
+        var catalog = provider.GetRequiredService<EmoteCatalogService>();
+        Assert.Same(catalog, provider.GetRequiredService<ISevenTvEmoteService>());
+        Assert.Contains(
+            provider.GetServices<IHostedService>(),
+            hostedService => ReferenceEquals(hostedService, catalog)
+        );
+        Assert.IsType<RedisEmoteCatalogCache>(provider.GetRequiredService<IEmoteCatalogCache>());
+        Assert.IsType<EmoteImageDownloader>(provider.GetRequiredService<IEmoteImageDownloader>());
+        Assert.Equal(
+            TimeSpan.FromSeconds(30),
+            provider
+                .GetRequiredService<IHttpClientFactory>()
+                .CreateClient(EmoteProviderConstants.HttpClientName)
+                .Timeout
+        );
+    }
+
+    [Fact]
     public async Task ImageDownloaderSkipsNonImageAndFallsBackToNextUrl()
     {
         var requested = new List<string>();
@@ -170,5 +279,130 @@ public class EmoteProvidersTests
         Assert.Equal("image/webp", result.ContentType);
         Assert.Equal(2, requested.Count);
         Assert.Null(await downloader.DownloadAsync(["ftp://example.com/a.png"], Token));
+    }
+
+    private sealed class StubHelixHttpHandler : IHttpCallHandler
+    {
+        private const string GlobalEmotesJson = """
+            {
+              "data": [
+                {
+                  "id": "25",
+                  "name": "Kappa",
+                  "images": {
+                    "url_1x": "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/1.0",
+                    "url_2x": "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0",
+                    "url_4x": "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/4.0"
+                  },
+                  "format": ["static"],
+                  "scale": ["1.0", "2.0", "4.0"],
+                  "theme_mode": ["light", "dark"],
+                  "template": "https://static-cdn.jtvnw.net/emoticons/v2/{{id}}/{{format}}/{{theme_mode}}/{{scale}}"
+                },
+                {
+                  "id": "",
+                  "name": "Broken",
+                  "images": { "url_1x": "https://static-cdn.jtvnw.net/broken" }
+                },
+                {
+                  "id": "26",
+                  "name": "Animated",
+                  "images": {
+                    "url_1x": null,
+                    "url_2x": "//static-cdn.jtvnw.net/emoticons/v2/26/default/dark/2.0",
+                    "url_4x": "https://static-cdn.jtvnw.net/emoticons/v2/26/default/dark/4.0"
+                  },
+                  "format": ["animated"],
+                  "scale": ["2.0", "4.0"],
+                  "theme_mode": ["dark"],
+                  "template": "https://static-cdn.jtvnw.net/emoticons/v2/{{id}}/{{format}}/{{theme_mode}}/{{scale}}"
+                }
+              ],
+              "template": "https://static-cdn.jtvnw.net/emoticons/v2/{{id}}/{{format}}/{{theme_mode}}/{{scale}}"
+            }
+            """;
+
+        private const string ChannelEmotesJson = """
+            {
+              "data": [
+                {
+                  "id": "c1",
+                  "name": "ChannelSmile",
+                  "images": {
+                    "url_1x": "https://static-cdn.jtvnw.net/emoticons/v2/c1/default/dark/1.0",
+                    "url_2x": "",
+                    "url_4x": "ftp://static-cdn.jtvnw.net/emoticons/v2/c1/default/dark/4.0"
+                  },
+                  "format": ["static", "animated"],
+                  "scale": ["1.0"],
+                  "theme_mode": ["dark"],
+                  "template": "https://static-cdn.jtvnw.net/emoticons/v2/{{id}}/{{format}}/{{theme_mode}}/{{scale}}",
+                  "tier": "1000",
+                  "emote_type": "subscriptions",
+                  "emote_set_id": "0"
+                },
+                {
+                  "id": "",
+                  "name": "Broken",
+                  "images": {}
+                }
+              ],
+              "template": "https://static-cdn.jtvnw.net/emoticons/v2/{{id}}/{{format}}/{{theme_mode}}/{{scale}}"
+            }
+            """;
+
+        public Task<KeyValuePair<int, string>> GeneralRequestAsync(
+            string url,
+            string method,
+            string payload = "",
+            ApiVersion api = ApiVersion.Helix,
+            string clientId = "",
+            string accessToken = ""
+        ) =>
+            Task.FromResult(
+                new KeyValuePair<int, string>(
+                    200,
+                    url.Contains("/chat/emotes/global", StringComparison.Ordinal)
+                        ? GlobalEmotesJson
+                        : ChannelEmotesJson
+                )
+            );
+
+        public Task PutBytesAsync(string url, byte[] payload) => Task.CompletedTask;
+
+        public Task<int> RequestReturnResponseCodeAsync(
+            string url,
+            string method,
+            List<KeyValuePair<string, string>> getParams = null!
+        ) => Task.FromResult(200);
+    }
+
+    private sealed class NoOpRateLimiter : IRateLimiter
+    {
+        public Task Perform(Func<Task> perform, CancellationToken cancellationToken) => perform();
+
+        public Task Perform(Func<Task> perform) => perform();
+
+        public Task<T> Perform<T>(Func<Task<T>> perform) => perform();
+
+        public Task<T> Perform<T>(Func<Task<T>> perform, CancellationToken cancellationToken) =>
+            perform();
+
+        public Task Perform(Action perform, CancellationToken cancellationToken)
+        {
+            perform();
+            return Task.CompletedTask;
+        }
+
+        public Task Perform(Action perform)
+        {
+            perform();
+            return Task.CompletedTask;
+        }
+
+        public Task<T> Perform<T>(Func<T> perform) => Task.FromResult(perform());
+
+        public Task<T> Perform<T>(Func<T> perform, CancellationToken cancellationToken) =>
+            Task.FromResult(perform());
     }
 }
