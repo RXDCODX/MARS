@@ -12,20 +12,3 @@ internal sealed record ProviderEmote(
     int? Height,
     IReadOnlyList<string> ImageUrls
 );
-
-internal sealed record DownloadedEmoteImage(byte[] Bytes, string ContentType);
-
-internal interface IEmoteImageDownloader
-{
-    Task<DownloadedEmoteImage?> DownloadAsync(
-        IReadOnlyList<string> imageUrls,
-        CancellationToken cancellationToken
-    );
-}
-
-internal interface IEmoteProviderClient
-{
-    string Provider { get; }
-
-    Task<IReadOnlyList<ProviderEmote>> FetchAsync(CancellationToken cancellationToken);
-}
