@@ -211,11 +211,6 @@
       "name": "Автосообщения"
     },
     {
-      "path": "/telegram-discord-bridge",
-      "type": "control panel",
-      "name": "Telegram ↔ Discord Bridge"
-    },
-    {
       "path": "/link-rules",
       "type": "control panel",
       "name": "Правила ссылок"

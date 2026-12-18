@@ -139,7 +139,6 @@ public class Program
         );
 
         builder.Services.AddScoped<ITelegramUserQueryService, TelegramUserQueryService>();
-        builder.Services.AddScoped<ITelegramDiscordBridgeService, TelegramDiscordBridgeService>();
         builder.Services.AddScoped<IGooglePhotosAuthService, GooglePhotosAuthService>();
         builder.Services.AddScoped<GooglePhotosApiClient>();
         builder.Services.AddScoped<ITelegramusService, TelegramGooglePhotosService>();
