@@ -11,6 +11,7 @@
     <!-- Настоящий TestServer для проверки gRPC-клиента: подменённый HttpHandler
          единственным способом говорит правду о маршрутизации и статусах. -->
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Testcontainers.Redis" />
     <!-- Покрытие кода в CI: единственный сборщик, совместимый с MTP v2. -->
     <PackageReference Include="coverlet.MTP" />
   </ItemGroup>

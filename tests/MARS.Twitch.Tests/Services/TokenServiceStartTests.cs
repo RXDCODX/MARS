@@ -236,6 +236,32 @@ public class TokenServiceStartTests
         Assert.Equal("access-из-oauth", settings.AccessToken);
     }
 
+    [Fact]
+    public async Task Новый_токен_уведомляет_о_доступности_токена()
+    {
+        var service = Create();
+        var notifications = 0;
+        service.TokenAvailable += () => notifications++;
+
+        await service.ApplyNewTokenAsync("access-из-oauth", "refresh-из-oauth", 3600);
+
+        Assert.Equal(1, notifications);
+    }
+
+    [Fact]
+    public async Task Ошибка_подписчика_не_ломает_сохранение_нового_токена()
+    {
+        var service = Create();
+        service.TokenAvailable += () => throw new InvalidOperationException("subscriber failed");
+
+        await service.ApplyNewTokenAsync("access-из-oauth", "refresh-из-oauth", 3600);
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal("access-из-oauth", db.TwitchToken.AsNoTracking().Single().AccessToken);
+    }
+
     /// <summary>
     /// Без токена нигде уходит ссылка на переавторизацию: ждать, пока владелец сам
     /// посмотрит лог, — значит оставить стенд без событий Twitch на неизвестное время.

@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { ChatMessage } from "@/shared/api";
 import { readHighlitePayload } from "@/shared/api/realtime/highlitePayload";
 import { useOverlayEvent } from "@/shared/api/realtime/useOverlayEvent";
+import EmoteText from "@/components/EmoteText";
 import InjectStyles from "@/components/InjectStyles";
 import animate from "@/shared/styles/animate.module.scss";
 import useTwitchStore from "@/shared/stores/twitchStore";
@@ -206,7 +207,10 @@ export default function Message() {
                 mode="multi"
                 className={`${styles.emotes} ${commonStyles.textStrokeShadow}`}
               >
-                {current.message.message}
+                <EmoteText
+                  text={current.message.message}
+                  emoteClassName={`${styles.emote} emote`}
+                />
               </Textfit>
             </div>
             <div

@@ -122,6 +122,11 @@ export const storybookHandlers = [
   http.get("*/api/RxdcodxViewers/all", () =>
     HttpResponse.json({ success: true, result: CREDITS_FOLLOWERS })
   ),
+  // В Storybook бэкенда нет: пустой каталог переводит стор эмодзи в ready,
+  // иначе он повторяет 404-запрос на каждом тексте.
+  http.get("*/api/Twitch/emotes", () =>
+    HttpResponse.json({ success: true, result: [] })
+  ),
   http.get("*/api/TwitchUsers/streamer", () =>
     HttpResponse.json({ success: true, result: STREAMER })
   ),

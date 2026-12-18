@@ -1,17 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import useTwitchStore from "@/shared/stores/twitchStore";
-
 import AlertTemplate from "./AlertTemplate";
 
 describe("AlertTemplate", () => {
   it("вторая часть появляется после loadedMetadata при длинном аудио, ended зовёт callback", () => {
-    const parser = { parse: (t: string) => t };
-    useTwitchStore.setState({
-      parser: parser as never,
-      parseToLink: parser as never,
-    });
     const callback = vi.fn();
     const { container } = render(
       <AlertTemplate
@@ -40,10 +33,6 @@ describe("AlertTemplate", () => {
   });
 
   it("короткое аудио не показывает вторую часть", () => {
-    useTwitchStore.setState({
-      parser: { parse: (t: string) => t } as never,
-      parseToLink: { parse: (t: string) => t } as never,
-    });
     const { container } = render(
       <AlertTemplate
         firstPart={{ audioSrc: "/audio.mp3", durationMs: 10_000 }}

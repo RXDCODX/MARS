@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import useTwitchStore from "@/shared/stores/twitchStore";
 import { createTestMessage } from "@/shared/utils/testMessageUtils";
 
 import { Message } from "./Message";
@@ -11,11 +10,6 @@ import { Message } from "./Message";
 // но тело компонента и его разметка — те же.
 describe("ChatHorizontal Message (SSR)", () => {
   it("broadcaster идёт через GradientText-ветку", () => {
-    const parser = { parse: (t: string) => t };
-    useTwitchStore.setState({
-      parser: parser as never,
-      parseToLink: parser as never,
-    });
     const message = createTestMessage(
       "b1",
       "hello casters",
@@ -33,11 +27,6 @@ describe("ChatHorizontal Message (SSR)", () => {
   });
 
   it("vip тоже идёт через GradientText-ветку", () => {
-    const parser = { parse: (t: string) => t };
-    useTwitchStore.setState({
-      parser: parser as never,
-      parseToLink: parser as never,
-    });
     const message = createTestMessage(
       "v1",
       "vip text",
@@ -50,11 +39,7 @@ describe("ChatHorizontal Message (SSR)", () => {
     expect(markup).toContain("vip text");
   });
 
-  it("без парсеров — упрощённая ветка", () => {
-    useTwitchStore.setState({
-      parser: undefined,
-      parseToLink: undefined,
-    });
+  it("обычный текст без эмодзи рендерится как есть", () => {
     const message = createTestMessage("n1", "plain", "Viewer", "#ffffff");
     const markup = renderToStaticMarkup(<Message message={message} />);
     expect(markup).toContain("Viewer:");

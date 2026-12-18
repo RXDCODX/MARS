@@ -46,7 +46,6 @@
     "@lit/react": "^1.0.8",
     "@lottiefiles/lottie-player": "^2.0.12",
     "@microsoft/signalr": "^8.0.17",
-    "@mkody/twitch-emoticons": "^2.9.4",
     "@redux-devtools/extension": "^3.3.0",
     "@tempestive/timespan.js": "^0.1.6",
     "@twurple/api": "^7.4.0",

@@ -27,14 +27,10 @@ vi.mock("@/shared/utils", () => ({
     top: "100px",
   })),
   getRandomRotation: vi.fn(() => ({})),
-  replaceEmotes: vi.fn(data => data.text),
 }));
 
 vi.mock("@/shared/stores/twitchStore", () => ({
-  default: vi.fn(() => ({
-    parser: null,
-    parseToLink: null,
-  })),
+  default: vi.fn(() => ({})),
 }));
 
 vi.mock("./Media.module.scss", () => ({

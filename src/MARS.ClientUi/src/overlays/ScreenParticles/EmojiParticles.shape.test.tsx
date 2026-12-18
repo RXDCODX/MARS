@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import useTwitchStore from "@/shared/stores/twitchStore";
+import useEmotesStore from "@/shared/stores/emotesStore";
 
 import ConfettiImage, { getBase64 } from "./EmojiParticles";
 
@@ -91,13 +91,26 @@ describe("EmojiParticles shapeFromImage", () => {
     captured.options = null;
     captured.drawArguments = null;
     captured.canvasSize = null;
-    const parser = {
-      parse: (word: string) =>
-        word === "Kappa" ? "https://example.test/kappa.png" : undefined,
-    };
-    useTwitchStore.setState({
-      parser: parser as never,
-      parseToLink: parser as never,
+    useEmotesStore.setState({
+      status: "ready",
+      error: null,
+      emotes: new Map([
+        [
+          "Kappa",
+          {
+            provider: "7tv",
+            scope: "channel",
+            emoteId: "1",
+            name: "Kappa",
+            flags: 0,
+            animated: false,
+            zeroWidth: false,
+            width: null,
+            height: null,
+            imageUrl: "https://example.test/kappa.png",
+          },
+        ],
+      ]),
     });
     vi.stubGlobal("XMLHttpRequest", FakeXhr);
     vi.stubGlobal("Image", FakeImage);
@@ -105,8 +118,6 @@ describe("EmojiParticles shapeFromImage", () => {
   });
 
   afterEach(() => {
-    // Parser is reseeded in beforeEach; clearing it here would re-render a
-    // still-mounted component into its pre-hooks early return.
     vi.unstubAllGlobals();
   });
 

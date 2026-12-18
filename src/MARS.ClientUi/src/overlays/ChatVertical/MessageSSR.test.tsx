@@ -9,14 +9,8 @@ import { Message } from "./Message";
 // У Message есть эффекты (таймер жизни, ResizeObserver), поэтому ветки
 // рендера проверяем через SSR, как в ChatHorizontal/MessageSSR.test.tsx:
 // эффекты не выполняются, но разметка та же.
-const parser = { parse: (text: string) => text };
-
 beforeEach(() => {
-  useTwitchStore.setState({
-    badges: [],
-    parser: parser as never,
-    parseToLink: parser as never,
-  });
+  useTwitchStore.setState({ badges: [] });
 });
 
 describe("ChatVertical Message (SSR)", () => {
@@ -39,11 +33,7 @@ describe("ChatVertical Message (SSR)", () => {
     expect(markup).toContain("ссылка");
   });
 
-  it("broadcaster без парсеров: текст рендерится как строка", () => {
-    useTwitchStore.setState({
-      parser: undefined as never,
-      parseToLink: undefined as never,
-    });
+  it("broadcaster с обычным текстом рендерится как строка", () => {
     const message = createTestMessage(
       "b2",
       "plain caster text",
@@ -77,11 +67,7 @@ describe("ChatVertical Message (SSR)", () => {
     expect(markup).not.toContain("clip.mp4");
   });
 
-  it("обычный пользователь без парсеров: текст как строка", () => {
-    useTwitchStore.setState({
-      parser: undefined as never,
-      parseToLink: undefined as never,
-    });
+  it("обычный пользователь: текст как строка", () => {
     const message = createTestMessage(
       "v2",
       "just text",

@@ -1,7 +1,14 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import useEmotesStore from "@/shared/stores/emotesStore";
 import { Providers } from "@/tests/renderWithProviders";
 
 /**
@@ -14,7 +21,7 @@ const api = vi.hoisted(() => {
 
   return {
     items,
-    list: vi.fn(async () => ({ data: { data: [...items] } })),
+    list: vi.fn(async () => ({ data: { success: true, result: [...items] } })),
     create: vi.fn(async (payload: { message: string }) => {
       items.push({ id: `id-${items.length + 1}`, message: payload.message });
       return { data: { success: true, message: "Создано" } };
@@ -68,6 +75,11 @@ describe("AutoMessagesPage", () => {
     api.create.mockClear();
     api.update.mockClear();
     api.remove.mockClear();
+    useEmotesStore.setState({
+      status: "ready",
+      error: null,
+      emotes: new Map(),
+    });
   });
 
   it("показывает заголовок и пустой список", async () => {
@@ -86,13 +98,13 @@ describe("AutoMessagesPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("рендерит загруженные автосообщения", async () => {
+  it("рендерит загруженные автосообщения и ID", async () => {
     api.items.push({ id: "auto-1", message: "Подпишись на канал" });
 
     renderPage();
 
     expect(await screen.findByText("Подпишись на канал")).toBeTruthy();
-    expect(screen.getByText("auto-1")).toBeTruthy();
+    expect(screen.getByText("ID: auto-1")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Изменить" })
     ).toBeInTheDocument();
@@ -114,13 +126,28 @@ describe("AutoMessagesPage", () => {
     expect(await screen.findByText("Новое автосообщение")).toBeTruthy();
   });
 
-  it("не отправляет пустое автосообщение", async () => {
+  it("не отправляет пустое автосообщение и показывает ошибку", async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText("Автосообщения не найдены");
 
     await user.click(screen.getByRole("button", { name: "Создать" }));
 
+    expect(api.create).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText("Текст сообщения не может быть пустым").length
+    ).toBeGreaterThan(0);
+  });
+
+  it("блокирует сообщение длиннее 500 символов", async () => {
+    renderPage();
+    await screen.findByText("Автосообщения не найдены");
+
+    fireEvent.change(textBox(), { target: { value: "a".repeat(501) } });
+
+    expect(screen.getByText("501/500")).toBeTruthy();
+    expect(screen.getByText(/Сообщение длиннее 500 символов/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Создать" })).toBeDisabled();
     expect(api.create).not.toHaveBeenCalled();
   });
 
@@ -134,7 +161,7 @@ describe("AutoMessagesPage", () => {
     await user.click(screen.getByRole("button", { name: "Изменить" }));
 
     expect(
-      screen.getByRole("heading", { name: "Редактирование", level: 5 })
+      screen.getByRole("heading", { name: "Редактирование", level: 2 })
     ).toBeTruthy();
     expect(textBox()).toHaveValue("Старый текст");
 
@@ -150,33 +177,100 @@ describe("AutoMessagesPage", () => {
     expect(await screen.findByText("Новый текст")).toBeTruthy();
   });
 
-  it("удаляет автосообщение только после подтверждения", async () => {
+  it("ищет автосообщения по тексту", async () => {
+    api.items.push(
+      { id: "auto-1", message: "Подпишись на канал" },
+      { id: "auto-2", message: "Крути рулетку" }
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Подпишись на канал");
+
+    await user.type(screen.getByLabelText("Поиск по автосообщениям"), "рулет");
+
+    expect(screen.queryByText("Подпишись на канал")).not.toBeInTheDocument();
+    expect(screen.getByText("Крути рулетку")).toBeTruthy();
+
+    await user.clear(screen.getByLabelText("Поиск по автосообщениям"));
+    await user.type(
+      screen.getByLabelText("Поиск по автосообщениям"),
+      "нет такого"
+    );
+    expect(screen.getByText("По запросу ничего не найдено")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Сбросить поиск" }));
+    expect(screen.getByText("Подпишись на канал")).toBeTruthy();
+  });
+
+  it("рендерит эмодзи в списке и предпросмотре", async () => {
+    api.items.push({ id: "auto-emoji", message: "Привет pepeLaugh" });
+    useEmotesStore.setState({
+      status: "ready",
+      error: null,
+      emotes: new Map([
+        [
+          "pepeLaugh",
+          {
+            provider: "7tv",
+            scope: "channel",
+            emoteId: "e1",
+            name: "pepeLaugh",
+            flags: 0,
+            animated: false,
+            zeroWidth: false,
+            width: null,
+            height: null,
+            imageUrl: "/api/Twitch/emotes/7tv/channel/e1/image",
+          },
+        ],
+      ]),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(/Привет/);
+
+    await user.type(textBox(), "Смайл pepeLaugh и :pepeLaugh:");
+
+    const preview = screen.getByRole("region", {
+      name: "Предпросмотр сообщения",
+    });
+    expect(preview.textContent).toContain("Смайл");
+    expect(preview.textContent).toContain(" и ");
+    expect(within(preview).getAllByAltText("pepeLaugh")).toHaveLength(2);
+    expect(
+      within(preview).getAllByAltText("pepeLaugh")[0].getAttribute("src")
+    ).toBe("/api/Twitch/emotes/7tv/channel/e1/image");
+  });
+
+  it("удаляет автосообщение только после подтверждения в Popconfirm", async () => {
     api.items.push({ id: "auto-3", message: "Удалить меня" });
-    const confirmMock = vi.spyOn(globalThis, "confirm");
     const user = userEvent.setup();
 
     renderPage();
     await screen.findByText("Удалить меня");
 
-    confirmMock.mockReturnValueOnce(false);
     await user.click(screen.getByRole("button", { name: "Удалить" }));
     expect(api.remove).not.toHaveBeenCalled();
 
-    confirmMock.mockReturnValueOnce(true);
+    await user.click(screen.getByRole("button", { name: "Отмена" }));
+    expect(api.remove).not.toHaveBeenCalled();
+
     await user.click(screen.getByRole("button", { name: "Удалить" }));
+    const confirmButtons = screen.getAllByRole("button", { name: "Удалить" });
+    await user.click(confirmButtons.at(-1)!);
 
     await waitFor(() => {
       expect(api.remove).toHaveBeenCalledWith("auto-3");
     });
     expect(await screen.findByText("Автосообщения не найдены")).toBeTruthy();
-
-    confirmMock.mockRestore();
   });
 
   it("кнопка Обновить перезапрашивает список", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("Управление автосообщениями");
+    await screen.findByRole("heading", {
+      name: "Управление автосообщениями",
+      level: 1,
+    });
     const before = api.list.mock.calls.length;
     await user.click(screen.getByRole("button", { name: "Обновить" }));
     await waitFor(() => {

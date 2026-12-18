@@ -25,8 +25,10 @@ public class TokenService(
     ITwitchAuthNotifier authNotifier,
     IBusinessActivityLogger businessActivity,
     TimeProvider timeProvider
-) : BackgroundService
+) : BackgroundService, ITokenAvailabilityNotifier
 {
+    public event Action? TokenAvailable;
+
     /// <summary>
     /// Аудит №20: семафор был <c>static</c>, поэтому все экземпляры TokenService
     /// (в т.ч. в тест-хосте) делили один лок. Теперь лок принадлежит экземпляру.
@@ -160,6 +162,7 @@ public class TokenService(
             api.Settings.AccessToken = result.AccessToken;
 
             await dbContext.SaveChangesAsync();
+            NotifyTokenAvailable();
 
             businessActivity.Log(
                 new BusinessActivity
@@ -241,6 +244,19 @@ public class TokenService(
         // Настройки API обновляются и здесь: иначе токен, только что полученный
         // обменом кода, не пошёл бы в вызовы TwitchLib до следующего обновления.
         api.Settings.AccessToken = accessToken;
+        NotifyTokenAvailable();
+    }
+
+    private void NotifyTokenAvailable()
+    {
+        try
+        {
+            TokenAvailable?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "TokenAvailable subscriber failed");
+        }
     }
 
     /// <summary>

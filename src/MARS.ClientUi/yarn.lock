@@ -2794,17 +2794,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mkody/twitch-emoticons@npm:^2.9.4":
-  version: 2.9.7
-  resolution: "@mkody/twitch-emoticons@npm:2.9.7"
-  dependencies:
-    "@twurple/api": "npm:^7.4.0"
-    "@twurple/auth": "npm:^7.4.0"
-    axios: "npm:^1.13.6"
-  checksum: 10c0/e2957a4879a04d97d2ceb9ecfea774f3341ef99dc8591337756aa54da4058c4bd8770dbe993bf942117e3e6834494e7409614b38dce21524343a7535e34f6f93
-  languageName: node
-  linkType: hard
-
 "@modelcontextprotocol/sdk@npm:^1.26.0, @modelcontextprotocol/sdk@npm:^1.27.1":
   version: 1.28.0
   resolution: "@modelcontextprotocol/sdk@npm:1.28.0"
@@ -7814,7 +7803,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"axios@npm:^1.13.5, axios@npm:^1.13.6, axios@npm:^1.7.9":
+"axios@npm:^1.13.5, axios@npm:^1.7.9":
   version: 1.14.0
   resolution: "axios@npm:1.14.0"
   dependencies:
@@ -13222,7 +13211,6 @@ __metadata:
     "@lit/react": "npm:^1.0.8"
     "@lottiefiles/lottie-player": "npm:^2.0.12"
     "@microsoft/signalr": "npm:^8.0.17"
-    "@mkody/twitch-emoticons": "npm:^2.9.4"
     "@redux-devtools/extension": "npm:^3.3.0"
     "@storybook/addon-a11y": "npm:^10.5.5"
     "@storybook/addon-docs": "npm:^10.5.5"

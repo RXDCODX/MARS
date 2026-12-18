@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useAnimate } from "react-simple-animate";
 
 import { ChatMessage } from "@/shared/api";
+import EmoteText from "@/components/EmoteText";
 import animateStyles from "@/shared/styles/animate.module.scss";
-import useTwitchStore from "@/shared/stores/twitchStore";
 import {
   getNotWhiteColor,
   getRandomInt,
   isWhiteColor,
   parseContent,
-  replaceEmotes,
 } from "@/shared/utils";
 import GradientText from "@/shared/utils/Animations/GradientText";
 
@@ -25,8 +24,6 @@ interface Properties {
 export const Message = ({ message, callback, slotTop }: Properties) => {
   const [handler, setHandler] = useState(true);
   const divReference = useRef<HTMLDivElement>(null);
-  const parser = useTwitchStore(state => state.parser);
-  const parserToLink = useTwitchStore(state => state.parseToLink);
   const isVip = message.userDetail?.isVip ?? false;
   const isModerator = message.userDetail?.isModerator ?? false;
 
@@ -95,36 +92,6 @@ export const Message = ({ message, callback, slotTop }: Properties) => {
     }
   }, [divReference.current?.offsetWidth, divOffset, play]);
 
-  // Проверяем parser после определения всех переменных
-  if (!parser || !parserToLink) {
-    // Для Storybook используем упрощенный рендер
-    return (
-      handler && (
-        <div
-          ref={divReference}
-          key={message.id}
-          style={style}
-          className={styles.message + " " + animateStyles.animated}
-          onAnimationEnd={callback}
-        >
-          <div
-            id={`${message.id}_nickname`}
-            className={`${styles.nickname} ${commonStyles.textStrokeShadow}`}
-            style={{ color: message.hexColor }}
-          >
-            {message.displayName}:
-          </div>
-          <div
-            style={{ color: "white", marginLeft: "10px" }}
-            className={`${styles.text} ${commonStyles.textStrokeShadow}`}
-          >
-            {message.message}
-          </div>
-        </div>
-      )
-    );
-  }
-
   return (
     handler && (
       <div
@@ -147,29 +114,26 @@ export const Message = ({ message, callback, slotTop }: Properties) => {
         >
           {text?.map((part, index) => {
             if (message.isBroadcaster || isVip || isModerator) {
+              if (part.type !== "text") {
+                return (
+                  <span key={index} className={commonStyles.textStrokeShadow}>
+                    Ссылка
+                  </span>
+                );
+              }
               return (
                 <span key={index} className={commonStyles.textStrokeShadow}>
-                  <GradientText
-                    text={
-                      typeof part.content === "string"
-                        ? part.content
-                        : (message.message ?? "")
-                    }
-                    fontWeight={600}
-                    speed="very-fast"
-                  />
+                  <GradientText fontWeight={600} speed="very-fast">
+                    <EmoteText text={part.content} />
+                  </GradientText>
                 </span>
               );
             }
             switch (part.type) {
               case "text": {
                 return (
-                  <span className={commonStyles.textStrokeShadow}>
-                    {replaceEmotes({
-                      text: message,
-                      parser,
-                      newParser: parserToLink,
-                    })}
+                  <span key={index} className={commonStyles.textStrokeShadow}>
+                    <EmoteText text={part.content} />
                   </span>
                 );
               }

@@ -21,6 +21,7 @@ using MARS.Twitch.Infrastructure.Services.Chat;
 using MARS.Twitch.Infrastructure.Services.Client;
 using MARS.Twitch.Infrastructure.Services.Commands;
 using MARS.Twitch.Infrastructure.Services.Connection;
+using MARS.Twitch.Infrastructure.Services.Emotes;
 using MARS.Twitch.Infrastructure.Services.EventSub;
 using MARS.Twitch.Infrastructure.Services.HelloVideos;
 using MARS.Twitch.Infrastructure.Services.Inbox;
@@ -31,7 +32,6 @@ using MARS.Twitch.Infrastructure.Services.Rewards;
 using MARS.Twitch.Infrastructure.Services.ServerStats;
 using MARS.Twitch.Infrastructure.Services.StreamBotNotifications;
 using MARS.Twitch.Infrastructure.Services.StreamManagement;
-using MARS.Twitch.Infrastructure.Services.Synthesizer;
 using MARS.Twitch.Infrastructure.Services.TekkenStreams;
 using MARS.Twitch.Infrastructure.Services.TwitchFollowers;
 using MARS.Twitch.Infrastructure.Services.UserSync;
@@ -100,6 +100,9 @@ public class Program
 
         // Core services
         builder.Services.AddSingleton<TokenService>();
+        builder.Services.AddSingleton<ITokenAvailabilityNotifier>(sp =>
+            sp.GetRequiredService<TokenService>()
+        );
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TokenService>());
         // Время для интервала повторной просьбы авторизации: тесту нужен свой
         // ход часов, а ждать сутки в проверке нельзя.
@@ -251,12 +254,8 @@ public class Program
         // Имя супруга по TwitchId — из MARS.WaifuGacha
         builder.Services.AddScoped<IWaifuLookupService, WaifuGachaLookupClient>();
 
-        // Synthesizer (7TV emote service)
-        builder.Services.AddSingleton<SevenTvEmoteService>();
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<SevenTvEmoteService>());
-        builder.Services.AddSingleton<ISevenTvEmoteService>(sp =>
-            sp.GetRequiredService<SevenTvEmoteService>()
-        );
+        // Каталог эмодзи: 7TV, BTTV, FFZ, Twitch (PostgreSQL + Redis + REST).
+        builder.Services.AddEmoteCatalog();
 
         // TwitchFollowers
         builder.Services.AddSingleton<FollowerDbService>();
