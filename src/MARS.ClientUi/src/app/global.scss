@@ -171,6 +171,16 @@ html:not([data-storybook]) {
   --bs-text-muted: var(--site-text-muted);
 }
 
+img.emote {
+  display: inline-block;
+  height: 1.2em;
+  width: auto;
+  max-width: none;
+  margin: 0 2px;
+  vertical-align: middle;
+  object-fit: contain;
+}
+
 body {
   font-family:
     system-ui,

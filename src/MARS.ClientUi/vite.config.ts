@@ -133,7 +133,6 @@ export default defineConfig({
       "@twurple/api",
       "@twurple/auth",
       "@twurple/chat",
-      "@mkody/twitch-emoticons",
       // HTML парсер - для предотвращения конфликтов инициализации
       "html-react-parser",
       // UMD-пакет: корректная CJS→ESM конвертация в dev-режиме

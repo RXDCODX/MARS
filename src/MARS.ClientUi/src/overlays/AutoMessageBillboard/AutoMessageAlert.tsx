@@ -1,8 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useRef } from "react";
 
-import useTwitchStore from "@/shared/stores/twitchStore";
-import { replaceEmotes } from "@/shared/utils";
+import EmoteText from "@/components/EmoteText";
 
 import common from "../OBSCommon.module.scss";
 
@@ -33,10 +32,6 @@ const gradientColors = [
 export default function AutoMessageAlert({ message, onComplete }: Properties) {
   const timeoutReference = useRef<NodeJS.Timeout | null>(null);
 
-  // Получаем парсеры для эмодзи
-  const parser = useTwitchStore(state => state.parser);
-  const parserToLink = useTwitchStore(state => state.parseToLink);
-
   // Генерируем случайный градиент для каждого сообщения
   const randomGradient = useMemo(() => {
     const randomIndex = Math.floor(Math.random() * gradientColors.length);
@@ -56,16 +51,6 @@ export default function AutoMessageAlert({ message, onComplete }: Properties) {
       }
     };
   }, [onComplete]);
-
-  // Обрабатываем сообщение с эмодзи
-  const processedMessage =
-    parser && parserToLink
-      ? replaceEmotes({
-          text: message,
-          parser,
-          newParser: parserToLink,
-        })
-      : message;
 
   return (
     <motion.div
@@ -130,7 +115,7 @@ export default function AutoMessageAlert({ message, onComplete }: Properties) {
           fontWeight: 700,
         }}
       >
-        {processedMessage}
+        <EmoteText text={message} />
         <style>{`
           .emote {
             display: inline-block !important;

@@ -4,8 +4,9 @@ import GradientText from "react-bits/src/ts-default/TextAnimations/GradientText/
 import catisaVideo from "@/assets/catisa.mp4";
 import { ChatMessage } from "@/shared/api";
 import ElectricBorder from "@/components/ElectricBorderLegacy";
+import EmoteText from "@/components/EmoteText";
 import useTwitchStore from "@/shared/stores/twitchStore";
-import { parseContent, replaceBadges, replaceEmotes } from "@/shared/utils";
+import { parseContent, replaceBadges } from "@/shared/utils";
 
 import commonStyles from "../OBSCommon.module.scss";
 import { ANIMATION_TIMINGS } from "./animationTimings";
@@ -30,8 +31,6 @@ const messageLifetime = import.meta.env.DEV
 
 export function Message({ message, onRemove }: Properties) {
   const badges = useTwitchStore(state => state.badges);
-  const parser = useTwitchStore(state => state.parser);
-  const parserToLink = useTwitchStore(state => state.parseToLink);
   const [parts] = useState(() => parseContent(message.message));
   const [isMultilineMessage, setIsMultilineMessage] = useState(false);
   const roleColor = getRoleColor(message);
@@ -135,16 +134,6 @@ export function Message({ message, onRemove }: Properties) {
                     if (message.isBroadcaster) {
                       // Стример — всегда градиент
                       if (part.type === "text") {
-                        // Получаем результат с эмодзи
-                        const emoteContent =
-                          parser && parserToLink
-                            ? replaceEmotes({
-                                text: part.content,
-                                parser,
-                                newParser: parserToLink,
-                              })
-                            : part.content;
-                        // Если это строка — старый способ, если массив/ReactNode — новый
                         return (
                           <span key={part.id}>
                             <GradientText
@@ -217,7 +206,7 @@ export function Message({ message, onRemove }: Properties) {
                               ]}
                               animationSpeed={15}
                             >
-                              {emoteContent}
+                              <EmoteText text={part.content} />
                             </GradientText>
                           </span>
                         );
@@ -271,13 +260,7 @@ export function Message({ message, onRemove }: Properties) {
                             style={{ color: "white" }}
                             className={commonStyles.textStrokeShadow}
                           >
-                            {parser && parserToLink
-                              ? replaceEmotes({
-                                  text: part.content,
-                                  parser,
-                                  newParser: parserToLink,
-                                })
-                              : part.content}
+                            <EmoteText text={part.content} />
                           </span>
                         );
                       }

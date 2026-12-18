@@ -1,4 +1,3 @@
-import emoticons from "@mkody/twitch-emoticons";
 import { HelixChatBadgeSet } from "@twurple/api";
 import { ChatMessage as TwitchChatMessage } from "@twurple/chat";
 import parse from "html-react-parser";
@@ -6,8 +5,6 @@ import { v4 as randomUUID } from "uuid";
 
 import { ChatMessage, MediaInfo } from "@/shared/api";
 import { useAlertPlacementStore } from "@/shared/stores/alertPlacementStore";
-
-import { addMimeTypesToImgTags } from "./MIME_types";
 
 export { BigTextBlockForAudio } from "./BigTexts/BigTextBlockForAudio";
 export { BigTextBlockForVoice } from "./BigTexts/BigTextBlockForVoice";
@@ -25,73 +22,6 @@ export { useSiteColors } from "./useSiteColors";
 
 // Экспорт компонента ToastModal
 export * from "./ToastModal";
-
-export function replaceEmotes({
-  text,
-  parser,
-  newParser,
-}: {
-  text?: string | ChatMessage;
-  parser: emoticons.EmoteParser;
-  newParser: emoticons.EmoteParser;
-}) {
-  if (!text) {
-    return;
-  }
-
-  let resultText: string = "";
-
-  if (typeof text === "string") {
-    resultText = text.replaceAll(/[\u{E0000}-\u{E007F}]/gu, "");
-    if (text && parser) {
-      resultText = parser.parse(text, 1);
-      // text = text.replaceAll(new RegExp("https", "g"), "http");
-    }
-  } else if ("message" in text && typeof text.message === "string") {
-    const message = text as ChatMessage;
-
-    if (message.message === undefined) {
-      return;
-    }
-
-    resultText = message.message.replaceAll(/[\u{E0000}-\u{E007F}]/gu, "");
-
-    message.emoteSet?.emotes?.forEach(emote => {
-      if (
-        emote.name === undefined ||
-        emote.imageUrl === undefined ||
-        message.message === undefined
-      ) {
-        return;
-      }
-
-      resultText = resultText.replaceAll(
-        new RegExp(`(?<!<[^>]*)${escapeRegExp(emote.name)}(?![^<]*>)`, "g"),
-        `<img class="emote"
-        srcset="//static-cdn.jtvnw.net/emoticons/v2/${emote.id}/default/dark/1.0 1x, //static-cdn.jtvnw.net/emoticons/v2/${emote.id}/default/light/2.0 2x, //static-cdn.jtvnw.net/emoticons/v2/${emote.id}/default/dark/4.0 4x" alt="${emote.name}" 
-        loading="lazy"
-        decoding="async" />`
-      );
-    });
-
-    function escapeRegExp(string: string) {
-      return string.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-    }
-
-    const parsedText = newParser.parse(resultText);
-    resultText = addMimeTypesToImgTags(parsedText);
-  } else {
-    throw new Error("Invalid message type");
-  }
-
-  if (!text) {
-    return;
-  }
-
-  const result = parse(resultText);
-
-  return result;
-}
 
 export function AddBorderToElement(info: MediaInfo): React.CSSProperties {
   return {
@@ -363,48 +293,6 @@ export function replaceBadges(
   }
 
   return result;
-}
-
-export function getEmojisSrcFromText(
-  text: string | ChatMessage,
-  client: emoticons.EmoteParser,
-  newParser: emoticons.EmoteParser
-) {
-  if (typeof text === "string") {
-    text = text.replaceAll(/[\u{E0000}-\u{E007F}]/gu, "");
-    const messages: string[] = text.split(" ");
-    const result = messages.map(message => client.parse(message, 1));
-    return result;
-  }
-  if ("message" in text && typeof text.message === "string") {
-    const message = text as ChatMessage;
-
-    if (
-      message.message === undefined ||
-      message.emoteSet === undefined ||
-      message.emoteSet.emotes === undefined
-    ) {
-      return;
-    }
-
-    message.message = message.message.replaceAll(/[\u{E0000}-\u{E007F}]/gu, "");
-
-    const urls = message.emoteSet.emotes.map(emote => {
-      if (emote.name !== undefined) {
-        message.message = message.message?.replace(emote.name, "");
-      }
-      return emote.imageUrl;
-    });
-
-    const newMEssages = message.message.trim().split(" ");
-
-    newMEssages.forEach(message => {
-      urls.push(newParser.parse(message, 1));
-    });
-
-    return urls.filter(url => url !== undefined);
-  }
-  throw new Error("text must be string or ChatMessage");
 }
 
 export const isWhiteColor = (color: string) => {

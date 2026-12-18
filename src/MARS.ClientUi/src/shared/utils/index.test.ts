@@ -8,7 +8,6 @@ import {
   arrayExcept,
   clampToViewport,
   getCoordinates,
-  getEmojisSrcFromText,
   getFileExtensionWithoutDot,
   getNotWhiteColor,
   getRandomColor,
@@ -18,7 +17,6 @@ import {
   isWhiteColor,
   parseContent,
   replaceBadges,
-  replaceEmotes,
 } from "./index";
 
 describe("shared utils", () => {
@@ -165,29 +163,7 @@ describe("shared utils", () => {
     expect(random.position).toBe("absolute");
   });
 
-  it("replaceEmotes / getEmojisSrcFromText / replaceBadges (строковые ветки)", () => {
-    const parser = { parse: (t: string) => `P(${t})` } as never;
-    expect(
-      replaceEmotes({ text: "hi there", parser, newParser: parser })
-    ).toBeTruthy();
-    expect(
-      replaceEmotes({ text: undefined, parser, newParser: parser })
-    ).toBeUndefined();
-    expect(getEmojisSrcFromText("a b", parser, parser)).toEqual([
-      "P(a)",
-      "P(b)",
-    ]);
-    expect(
-      getEmojisSrcFromText(
-        {
-          message: "hello emote1 world",
-          emoteSet: { emotes: [{ name: "emote1", imageUrl: "u1" }] },
-        } as never,
-        parser,
-        parser
-      )
-    ).toContain("u1");
-    expect(() => getEmojisSrcFromText({} as never, parser, parser)).toThrow();
+  it("replaceBadges (строковые ветки)", () => {
     expect(
       replaceBadges([], { message: "hi", badges: [] } as never)
     ).toBeTruthy();
@@ -236,49 +212,6 @@ describe("shared utils", () => {
     const busy = getCoordinates(el, info, true, "alert-2");
     expect(busy.position).toBe("absolute");
     useAlertPlacementStore.getState().unregisterAlert("big");
-  });
-
-  it("replaceEmotes для ChatMessage с emoteSet встраивает img-теги", () => {
-    const parser = { parse: (t: string) => t } as never;
-    const message = {
-      message: "hello Kappa world",
-      emoteSet: {
-        emotes: [
-          { id: "25", name: "Kappa", imageUrl: "https://example.com/k.png" },
-          { id: "26" },
-        ],
-      },
-    };
-    const result = replaceEmotes({
-      text: message as never,
-      parser,
-      newParser: parser,
-    });
-    expect(result).toBeTruthy();
-  });
-
-  it("replaceEmotes: невалидный тип бросает, пустая строка возвращает undefined", () => {
-    const parser = { parse: (t: string) => t } as never;
-    expect(() =>
-      replaceEmotes({ text: {} as never, parser, newParser: parser })
-    ).toThrow("Invalid message type");
-    expect(
-      replaceEmotes({ text: "", parser, newParser: parser })
-    ).toBeUndefined();
-  });
-
-  it("getEmojisSrcFromText без emoteSet возвращает undefined", () => {
-    const parser = { parse: (t: string) => t } as never;
-    expect(
-      getEmojisSrcFromText({ message: "hi" } as never, parser, parser)
-    ).toBeUndefined();
-    expect(
-      getEmojisSrcFromText(
-        { message: "hi", emoteSet: {} } as never,
-        parser,
-        parser
-      )
-    ).toBeUndefined();
   });
 
   it("getCoordinates: fallback размеров из positionInfo и клампы центрирования", () => {

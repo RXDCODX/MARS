@@ -7,7 +7,6 @@ import { Textfit } from "react-textfit";
 
 import { MediaDto, Obs } from "@/shared/api";
 import { KeyWordText } from "@/components/KeyWordText";
-import useTwitchStore from "@/shared/stores/twitchStore";
 import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
@@ -35,8 +34,6 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
     textInfo,
     fileInfo,
   } = mediaInfo.mediaInfo;
-  const parser = useTwitchStore(state => state.parser);
-  const parserToLInk = useTwitchStore(state => state.parseToLink);
   const frameStyle = getMediaFrameStyle(mediaInfo);
 
   const [style, setStyle] = useState<React.CSSProperties>(
@@ -98,10 +95,6 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
     }));
   }, [mediaInfo.mediaInfo, Id]);
 
-  if (!parser || !parserToLInk) {
-    return null;
-  }
-
   return (
     <div
       id={Id}
@@ -143,4 +136,3 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
     </div>
   );
 }
-

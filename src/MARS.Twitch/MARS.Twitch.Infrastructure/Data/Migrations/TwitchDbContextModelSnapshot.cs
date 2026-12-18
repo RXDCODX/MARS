@@ -16,7 +16,7 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212021953_HelloVideoPlaybackTracking";
+    public override string LastMigrationId => "20261218000134_AddEmoteCatalog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -123,6 +123,80 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"NormalizedEmoji\" IS NOT NULL");
 
                 b.ToTable("ChannelRewards", "twitch");
+            });
+
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.ChatEmote", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("Scope")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("EmoteId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<bool>("Animated")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int>("Flags")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("Height")
+                    .HasColumnType("integer");
+
+                b.Property<byte[]>("ImageBytes")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("Width")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("ZeroWidth")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Provider", "Scope", "EmoteId");
+
+                b.HasIndex("Provider", "Name");
+
+                b.ToTable("Emotes", "twitch");
+            });
+
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.EmoteProviderState", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<DateTime?>("LastAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTime?>("LastSyncedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Provider");
+
+                b.ToTable("EmoteProviderStates", "twitch");
             });
 
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.FollowerInfo", b =>

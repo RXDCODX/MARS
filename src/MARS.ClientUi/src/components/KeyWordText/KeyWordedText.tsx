@@ -1,3 +1,4 @@
+import EmoteText from "@/components/EmoteText";
 import { getRandomColor } from "@/shared/utils";
 
 interface Properties {
@@ -47,7 +48,11 @@ export function KeyWordedText({
               </span>
             );
           }
-          return <span key={index}>{part}</span>;
+          return (
+            <span key={index}>
+              <EmoteText text={part} />
+            </span>
+          );
         })}
       </div>
     </div>

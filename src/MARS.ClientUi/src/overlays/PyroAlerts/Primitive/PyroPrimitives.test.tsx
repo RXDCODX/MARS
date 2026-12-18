@@ -10,7 +10,6 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MediaDto } from "@/shared/api";
-import useTwitchStore from "@/shared/stores/twitchStore";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -157,7 +156,6 @@ beforeEach(() => {
   })) as never;
   URL.createObjectURL = vi.fn(() => "blob:mock-url");
   URL.revokeObjectURL = vi.fn();
-  useTwitchStore.setState({ parser: {} as never, parseToLink: {} as never });
 });
 
 describe("PyroAlerts Audio", () => {
@@ -756,17 +754,6 @@ describe("PyroAlerts Video", () => {
 });
 
 describe("PyroAlerts TelegramSticker", () => {
-  it("renders nothing without twitch parsers", () => {
-    useTwitchStore.setState({
-      parser: undefined as never,
-      parseToLink: undefined as never,
-    });
-    const callback = vi.fn();
-    const media = makeMedia();
-    render(<TelegramSticker mediaInfo={media} callBack={callback} />);
-    expect(screen.queryByTestId("pyro-alert-sticker")).not.toBeInTheDocument();
-  });
-
   it("renders sticker with text and callbacks after duration", () => {
     vi.useFakeTimers();
     const callback = vi.fn();

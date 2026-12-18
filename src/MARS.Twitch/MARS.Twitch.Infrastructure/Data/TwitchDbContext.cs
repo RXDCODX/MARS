@@ -16,6 +16,8 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
     public DbSet<HelloVideosUsers> HelloVideosUsers { get; set; } = null!;
     public DbSet<TwitchRootState> TwitchRootState { get; set; } = null!;
     public DbSet<SevenTvEmote> SevenTvEmotes { get; set; } = null!;
+    public DbSet<ChatEmote> Emotes { get; set; } = null!;
+    public DbSet<EmoteProviderState> EmoteProviderStates { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -69,6 +71,16 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
         // неуникальным, и дубль TwitchId нельзя было отличить от намеренной
         // записи; воркер всё равно ищет по этому ключу одну строку.
         modelBuilder.Entity<HelloVideosUsers>().HasIndex(e => e.TwitchId).IsUnique();
+
+        modelBuilder
+            .Entity<ChatEmote>()
+            .HasKey(e => new
+            {
+                e.Provider,
+                e.Scope,
+                e.EmoteId,
+            });
+        modelBuilder.Entity<ChatEmote>().HasIndex(e => new { e.Provider, e.Name });
     }
 
     /// <summary>

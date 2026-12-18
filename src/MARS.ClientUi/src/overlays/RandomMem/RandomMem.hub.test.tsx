@@ -22,7 +22,7 @@ vi.mock("@/shared/api", () => ({
 }));
 
 vi.mock("@/shared/stores/twitchStore", () => ({
-  default: vi.fn(() => ({ parser: null, parseToLink: null })),
+  default: vi.fn(() => ({})),
 }));
 
 vi.mock("@/shared/utils/Announce/Announce", () => ({

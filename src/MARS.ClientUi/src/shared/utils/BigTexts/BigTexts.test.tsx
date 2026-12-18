@@ -1,12 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-textfit", () => ({
   Textfit: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-
-import useTwitchStore from "@/shared/stores/twitchStore";
 
 import { BigTextBlockForAudio } from "./BigTextBlockForAudio";
 import { BigTextBlockForVoice } from "./BigTextBlockForVoice";
@@ -83,14 +81,6 @@ describe("BigTextBlockForVoice", () => {
 });
 
 describe("BigTextBlockForAudio", () => {
-  beforeEach(() => {
-    const parser = { parse: (text: string) => text };
-    useTwitchStore.setState({
-      parser: parser as never,
-      parseToLink: parser as never,
-    });
-  });
-
   it("рендерит текст с разделителем", () => {
     const { container } = render(
       <BigTextBlockForAudio content="hello=world" />
@@ -107,12 +97,8 @@ describe("BigTextBlockForAudio", () => {
     error.mockRestore();
   });
 
-  it("без парсеров рендерит пустоту", () => {
-    useTwitchStore.setState({
-      parser: null as never,
-      parseToLink: null as never,
-    });
-    const { container } = render(<BigTextBlockForAudio content="hi" />);
+  it("пустой текст ничего не рендерит", () => {
+    const { container } = render(<BigTextBlockForAudio content="" />);
     expect(container.innerHTML).toBe("");
   });
 });

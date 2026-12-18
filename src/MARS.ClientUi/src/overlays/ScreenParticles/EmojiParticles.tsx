@@ -1,9 +1,9 @@
-import { JSX, useEffect, useState } from "react";
+import { JSX, useEffect, useMemo, useState } from "react";
 import FireworksModule from "react-canvas-confetti/dist/presets/fireworks";
 
 import { ChatMessage } from "@/shared/api";
-import useTwitchStore from "@/shared/stores/twitchStore";
-import { getEmojisSrcFromText } from "@/shared/utils";
+import { getEmoteUrlsFromText } from "@/shared/emotes/emoteText";
+import useEmotesStore from "@/shared/stores/emotesStore";
 import { interopDefault } from "@/shared/utils/interopDefault";
 
 import { randomInRange } from ".";
@@ -88,25 +88,44 @@ export async function getBase64(url: string): Promise<string> {
 
 const ConfettiImage = ({ input, scalar = 10 }: Properties) => {
   const [shapes, setShapes] = useState<Array<any>>([]);
-  const parser = useTwitchStore(state => state.parser);
-  const parserToLink = useTwitchStore(state => state.parseToLink);
-  if (!parser || !parserToLink) {
-    return;
-  }
-  const [images, _] = useState(
-    getEmojisSrcFromText(input, parser, parserToLink)
-  );
+  const emotes = useEmotesStore(state => state.emotes);
+  const ensureLoaded = useEmotesStore(state => state.ensureLoaded);
   const [element, setElement] = useState<JSX.Element | null>(null);
 
   useEffect(() => {
-    if (images?.length && images.length > 0) {
-      images.forEach(async image => {
-        const base64 = await getBase64(image);
-        const aa = await shapeFromImage({ src: base64, scalar });
-        setShapes(previous => [...previous, aa]);
-      });
+    void ensureLoaded();
+  }, [ensureLoaded]);
+
+  const inputText = useMemo(() => {
+    const text = typeof input === "string" ? input : (input.message ?? "");
+    return text.replaceAll(/[\u{E0000}-\u{E007F}]/gu, "");
+  }, [input]);
+  const images = useMemo(
+    () => getEmoteUrlsFromText(inputText, emotes),
+    [emotes, inputText]
+  );
+
+  useEffect(() => {
+    if (images.length === 0) {
+      return;
     }
-  }, [images]);
+
+    let cancelled = false;
+    void Promise.all(
+      images.map(async image => {
+        const base64 = await getBase64(image);
+        return shapeFromImage({ src: base64, scalar });
+      })
+    ).then(newShapes => {
+      if (!cancelled) {
+        setShapes(previous => [...previous, ...newShapes]);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [images, scalar]);
 
   useEffect(() => {
     if (shapes.length > 0) {
