@@ -35,7 +35,6 @@ import { SpotifyAuth } from "./SpotifyAuth";
 import { StreamArchive } from "./StreamArchive";
 import { Telegram } from "./Telegram";
 import { TelegramClipboardCopy } from "./TelegramClipboardCopy";
-import { TelegramDiscordBridge } from "./TelegramDiscordBridge";
 import { TestLogger } from "./TestLogger";
 import { TwitchAuth } from "./TwitchAuth";
 import { TwitchRewards } from "./TwitchRewards";
@@ -78,7 +77,6 @@ const clients: Array<[string, ClientCtor]> = [
   ["StreamArchive", StreamArchive],
   ["Telegram", Telegram],
   ["TelegramClipboardCopy", TelegramClipboardCopy],
-  ["TelegramDiscordBridge", TelegramDiscordBridge],
   ["TestLogger", TestLogger],
   ["TwitchAuth", TwitchAuth],
   ["TwitchRewards", TwitchRewards],

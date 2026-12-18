@@ -12,9 +12,6 @@ public class ChatDbContext : DbContext
 
     public DbSet<TelegramUser> TelegramUsers { get; set; } = null!;
     public DbSet<WTelegramSession> WTelegramSessions { get; set; } = null!;
-    public DbSet<TelegramDiscordChannelBinding> TelegramDiscordChannelBindings { get; set; } =
-        null!;
-    public DbSet<TelegramDiscordChannelState> TelegramDiscordChannelStates { get; set; } = null!;
     public DbSet<ChannelProcessingState> ChannelProcessingStates { get; set; } = null!;
     public DbSet<TelegramRootState> TelegramRootState { get; set; } = null!;
 
@@ -40,18 +37,6 @@ public class ChatDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("chat");
-
-        modelBuilder
-            .Entity<TelegramDiscordChannelBinding>()
-            .HasIndex(e => new { e.TelegramChannelId, e.DiscordChannelId })
-            .IsUnique();
-
-        modelBuilder
-            .Entity<TelegramDiscordChannelBinding>()
-            .Property(e => e.DiscordChannelId)
-            .HasConversion(new NumberToStringConverter<ulong>());
-
-        modelBuilder.Entity<TelegramDiscordChannelState>().HasKey(e => e.TelegramChannelId);
 
         modelBuilder.Entity<BooruAutoPostConfig>(entity =>
         {

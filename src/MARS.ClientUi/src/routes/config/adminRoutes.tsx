@@ -13,10 +13,6 @@ const TwitchRewardsPage = lazy(twitchRewardsPageLoader);
 const autoMessagesPageLoader = () => import("@/pages/AutoMessagesPage");
 const AutoMessagesPage = lazy(autoMessagesPageLoader);
 
-const telegramDiscordBridgePageLoader = () =>
-  import("@/pages/TelegramDiscordBridgePage");
-const TelegramDiscordBridgePage = lazy(telegramDiscordBridgePageLoader);
-
 const linkRulesPageLoader = () => import("@/pages/LinkRulesPage");
 const LinkRulesPage = lazy(linkRulesPageLoader);
 
@@ -95,7 +91,6 @@ const OverlayTestPanel = lazy(overlayTestPanelLoader);
 registerPrefetchComponents([
   twitchRewardsPageLoader,
   autoMessagesPageLoader,
-  telegramDiscordBridgePageLoader,
   linkRulesPageLoader,
   steamPageLoader,
   tekkenPageLoader,
@@ -146,18 +141,6 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <AutoMessagesPage />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/telegram-discord-bridge",
-    name: "Telegram ↔ Discord Bridge",
-    type: "control panel",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <TelegramDiscordBridgePage />
         </Suspense>
       </Layout>
     ),

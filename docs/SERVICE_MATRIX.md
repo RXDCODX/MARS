@@ -227,8 +227,6 @@
 | `AB4` | Модели Telegram BotService (5) | [x] | полностью | `MARS.Telegram` | коду |
 | `AB5` | `TelegramProxyHelper` | [ ] | — | `MARS.Telegram` | по объявлению модуля |
 | `AB6` | Буфер обмена (4 файла) | [x] | полностью | `MARS.Telegram` | коду |
-| `AB7` | `ITelegramDiscordBridgeService` / `TelegramDiscordBridgeService` | [x] | полностью | `MARS.Telegram` | коду |
-| `AB8` | Модели DiscordBridge (7) | [x] | полностью | `MARS.Telegram` | коду |
 | `AB9` | Google Photos (3) | [x] | полностью | `MARS.Telegram` | коду |
 | `AB10` | `ITelegramusService` | [x] | заменено | `MARS.Shared` | коду |
 | `AB11` | `TelegramChannelsResenderService` + `ChannelProcessingState` | [x] | полностью | `MARS.Telegram` | коду |

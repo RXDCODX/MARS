@@ -34,7 +34,6 @@ export { SpotifyAuth } from "./http-clients/SpotifyAuth";
 export { StreamArchive } from "./http-clients/StreamArchive";
 export { Telegram } from "./http-clients/Telegram";
 export { TelegramClipboardCopy } from "./http-clients/TelegramClipboardCopy";
-export { TelegramDiscordBridge } from "./http-clients/TelegramDiscordBridge";
 export { TestLogger } from "./http-clients/TestLogger";
 export { TwitchAuth } from "./http-clients/TwitchAuth";
 export { TwitchRewards } from "./http-clients/TwitchRewards";

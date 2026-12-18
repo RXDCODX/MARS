@@ -61,14 +61,13 @@
 - Scenarios: template event set matches overlay hub manifest, unique event names, payload JSON round-trip, parameterless events return null payload; DocsPage renders four accessible tabs with the first panel active; ContactsPage renders labelled form controls, a polite live region, all contact channels and four FAQ entries.
 - No network access in unit tests; API/store calls are not exercised by the existing template test. Manual verification: `yarn type-check` passes; eslint on changed files reports only pre-existing legacy unicorn rules (directory kebab-case, `no-null`, `name-replacements`).
 
-### Pages group G7 (`src/MARS.ClientUi/src/pages/TelegramDiscordBridgePage`, `AutoMessageBillboardPage`, `WTelegramPage`)
+### Pages group G7 (`AutoMessageBillboardPage`, `WTelegramPage`)
 
-- Type: admin/main and demo pages (routes preserved: `/telegram-discord-bridge`, `/wtelegram`; `AutoMessageBillboardPage` is a demo page exported from `src/pages/index.ts`, not a routed entry).
-- TelegramDiscordBridgePage: initial bindings/states and channel options loaded through `useAsyncResource` with the `AbortSignal` passed into the generated HTTP client; tables use `DataTable` + `StateBlock` loading/empty/error; mutation errors surface in a closable `Alert`; success feedback stays on `showToast(OperationResult)`. Pickers and create form extracted into memoized `ChannelPickerModal` / `BindingFormModal`; picker cards are real buttons with `aria-pressed`, filter inputs have `aria-label`. Existing `data-testid`s (`button-open-*-picker`, `modal-*-picker`, `*-channel-grid`, `*-channel-card-*`) preserved. Page SCSS module replaced with Tailwind utilities.
+- Type: admin/main and demo pages (routes preserved: `/wtelegram`; `AutoMessageBillboardPage` is a demo page exported from `src/pages/index.ts`, not a routed entry).
 - AutoMessageBillboardPage: message sending extracted into `useBillboardDemo` (series timers are cleared on unmount); controls extracted into memoized `DemoControls`; empty input now reports an error and successful sends render feedback in a `role="status" aria-live="polite"` region; form submit works from the keyboard; info list is a semantic `<ul>`. Page SCSS module replaced with Tailwind utilities.
 - WTelegramPage: status polling via `useAsyncResource` re-run by a 3s tick, with `AbortSignal` passed to the client and no spinner flicker once status is known; status and verification-code cards extracted into memoized components; relogin/code submit keep toasts and page-level error `Alert`. Existing testids (`page-wtelegram`, `wtelegram-status-card`, `wtelegram-loading`, `wtelegram-auth-tag`, `wtelegram-code-card`, `input-verification-code`, `button-submit-code`, `button-relogin`) preserved. Page SCSS module replaced with Tailwind utilities.
 - Covered by: no dedicated page tests existed for this group before the refactor, and none were added (the pages are exercised manually). Verification: `yarn type-check` (passes) and ESLint on the changed files.
-- Scenarios to check manually: bridge initial load/empty/error, create binding through both pickers, enable/disable and delete binding, billboard test/series/emote feedback, WTelegram polling continues, verification-code submit, relogin.
+- Scenarios to check manually: billboard test/series/emote feedback, WTelegram polling continues, verification-code submit, relogin.
 - No new network access in tests; all calls still go through the existing generated HTTP clients.
 
 ### Pages group G6 (`src/MARS.ClientUi/src/pages/Layout`, `WelcomePage`)
