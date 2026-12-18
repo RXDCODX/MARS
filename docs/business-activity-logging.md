@@ -39,7 +39,7 @@ heartbeat-ы и прогресс воспроизведения в этот жу
 | `MARS.SoundRequest` | очередь и отмена треков/плейлистов, управление воспроизведением, mute плеера |
 | `MARS.TTS` | озвучка сообщения, mute/громкость, фильтр и переназначение голоса |
 | `MARS.Discord` | TTS-релей, `/play`, голосовые каналы и gateway, правила замены ссылок, пересылка команд |
-| `MARS.Telegram` | метрики бота, PyroAlerts, членство в донатном чате, связки Telegram↔Discord, пауза приёма PyroAlerts, лента случайных мемов |
+| `MARS.Telegram` | метрики бота, PyroAlerts, членство в донатном чате, пауза приёма PyroAlerts, лента случайных мемов |
 | `MARS.MediaStorage` | файловые операции и корзина, замена файла, git-синхронизация, админка случайных мемов, прогрев YouTube-кэша |
 | `MARS.Admin` | изменение/удаление/перезагрузка переменных окружения (без значений), root state |
 | `MARS.Steam` | подключение/отключение аккаунта и ошибки входа, CRUD стримеров и целей |
@@ -98,7 +98,7 @@ businessActivity.Log(
 
 - `Category` — широкая предметная область: `chat`, `command`, `reward`, `waifu`,
   `scoreboard`, `discord-tts-relay`, `sound-request`, `tts`, `media-storage`,
-  `twitch-reward`, `telegram-discord-bridge` и другие сервисные категории.
+  `twitch-reward` и другие сервисные категории.
 - `Action` — стабильное действие в kebab-case: `message-sent`,
   `command-requested`, `waifu-rolled`.
 - `Outcome` — `Accepted`, `Succeeded`, `Rejected`, `Failed`, `Cancelled`.

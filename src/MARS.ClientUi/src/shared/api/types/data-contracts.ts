@@ -710,13 +710,6 @@ export interface ShikimoriRateLimiterInfo {
   secondsToResetMinuteWindow: number;
 }
 
-export interface DiscordChannelOptionDto {
-  id: string;
-  name: string;
-  guildId: string;
-  guildName: string;
-}
-
 export interface TelegramAdminMessageRequest {
   service: string;
   message: string;
@@ -725,45 +718,6 @@ export interface TelegramAdminMessageRequest {
 export interface TelegramAdminMessageResult {
   /** @format int32 */
   recipients: number;
-}
-
-export interface TelegramChannelOptionDto {
-  /** @format int64 */
-  id: number;
-  title: string;
-}
-
-export interface TelegramDiscordBindingCreateRequest {
-  /** @format int64 */
-  telegramChannelId: number;
-  discordChannelId: string;
-}
-
-export interface TelegramDiscordBindingDto {
-  /** @format uuid */
-  id: string;
-  /** @format int64 */
-  telegramChannelId: number;
-  discordChannelId: string;
-  isEnabled: boolean;
-  lastError?: string;
-  /** @format date-time */
-  createdAtUtc: string;
-  /** @format date-time */
-  updatedAtUtc: string;
-}
-
-export interface TelegramDiscordBindingSetEnabledRequest {
-  isEnabled: boolean;
-}
-
-export interface TelegramDiscordChannelStateDto {
-  /** @format int64 */
-  telegramChannelId: number;
-  /** @format int32 */
-  lastProcessedMessageId: number;
-  /** @format date-time */
-  lastUpdatedUtc: string;
 }
 
 export interface TelegramLogEntryRequest {

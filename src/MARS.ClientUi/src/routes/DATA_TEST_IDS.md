@@ -38,7 +38,6 @@ This file contains the full list of route-level components where `data-test-id` 
 | `/twitch-users/:id/edit`   | Редактирование            | `TwitchUserEditPage`        |
 | `/twitch-rewards`          | Twitch награды            | `TwitchRewardsPage`         |
 | `/auto-messages`           | Автосообщения             | `AutoMessagesPage`          |
-| `/telegram-discord-bridge` | Telegram ↔ Discord Bridge | `TelegramDiscordBridgePage` |
 | `/tts-voice`               | Голоса TTS                | `TtsVoicePage`              |
 | `/commands`                | Команды                   | `CommandsPage`              |
 | `/spotify`                 | Spotify                   | `SpotifyAuthManager`        |
