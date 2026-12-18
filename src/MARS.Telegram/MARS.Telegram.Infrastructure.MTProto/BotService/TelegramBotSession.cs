@@ -71,15 +71,18 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
     private readonly ILogger<TelegramBotSession> _logger;
     private readonly TelegramConnectionOwner<IWTelegramBotClient> _owner;
     private readonly WTelegramBotConnection _connection;
-    private readonly Lock _stateSaveLock = new();
+    private readonly TelegramUpdateQueue _updates;
+    private readonly TelegramUpdatesStateSaver _saver;
+    private readonly SemaphoreSlim _peerFlushLock = new(1, 1);
+    private readonly Lock _readStateLock = new();
 
     private TelegramPeerCollector? _peerCollector;
     private global::WTelegram.UpdateManager? _updateManager;
     private Dictionary<long, global::WTelegram.UpdateManager.MBoxState>? _updatesState;
     private IReadOnlyDictionary<long, int> _readState = new Dictionary<long, int>();
-    private DateTimeOffset _lastStateSave = DateTimeOffset.MinValue;
     private long? _botUserId;
     private string? _botUsername;
+    private bool _started;
 
     public TelegramBotSession(
         IWTelegramClientFactory factory,
@@ -105,6 +108,21 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         _readStateStore = readStateStore;
         _timeProvider = timeProvider;
         _logger = logger;
+
+        _updates = new TelegramUpdateQueue(
+            ProcessUpdateAsync,
+            loggerFactory.CreateLogger<TelegramUpdateQueue>(),
+            RequestStateSave
+        );
+        _saver = new TelegramUpdatesStateSaver(
+            TimeSpan.FromSeconds(30),
+            timeProvider,
+            HasPendingUpdates,
+            SerializeUpdatesState,
+            PersistUpdatesStateAsync,
+            FlushPeerCollectorAsync,
+            loggerFactory.CreateLogger<TelegramUpdatesStateSaver>()
+        );
 
         _owner = new TelegramConnectionOwner<IWTelegramBotClient>(
             loggerFactory.CreateLogger<TelegramConnectionOwner<IWTelegramBotClient>>(),
@@ -155,6 +173,9 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
             return Task.CompletedTask;
         }
 
+        _updates.Start();
+        _saver.Start();
+        _started = true;
         _owner.Start();
 
         return Task.CompletedTask;
@@ -163,10 +184,43 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
     /// <summary>Останавливает цикл, сохраняя состояние потока обновлений.</summary>
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _owner.StopAsync();
+        if (!_started)
+        {
+            return;
+        }
 
-        await SaveUpdatesStateAsync(cancellationToken, force: true);
-        await FlushPeerCollectorAsync(CancellationToken.None);
+        // Дожидаемся уже принятых обновлений, пока подключение ещё живо:
+        // обработчикам нужен GetAsync, а состояние сохраняется только после
+        // опустошения очереди.
+        var drained = false;
+        try
+        {
+            drained = await _updates.WaitIdleAsync(
+                TimeSpan.FromSeconds(10),
+                _timeProvider,
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Остановка с истёкшим токеном всё равно закрывает очередь и владельца.
+        }
+
+        _updates.Complete();
+
+        if (drained)
+        {
+            await SaveStateOnStopAsync();
+        }
+
+        await StopSaverAsync();
+
+        if (!drained)
+        {
+            await FlushPeersOnStopAsync();
+        }
+
+        await _owner.StopAsync();
     }
 
     /// <inheritdoc />
@@ -204,7 +258,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         // Метки «прочитано» и состояние потока обновлений грузим до входа:
         // UpdateManager нужно передать состояние при подключении, а поставщики
         // хешей — до первого обновления.
-        _readState = await _readStateStore.LoadAllAsync(cancellationToken);
+        await ReloadReadStateAsync(cancellationToken);
         _updatesState = await LoadUpdatesStateAsync(cancellationToken);
 
         var client = await _factory.LoginAsBotAsync(token, cancellationToken, Configure);
@@ -231,7 +285,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         CancellationToken cancellationToken
     )
     {
-        var collector = _peerCollector;
+        var collector = Volatile.Read(ref _peerCollector);
         if (collector is null)
         {
             return;
@@ -270,18 +324,24 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
 
     private async Task FlushPeerCollectorAsync(CancellationToken cancellationToken)
     {
-        if (_peerCollector is null)
-        {
-            return;
-        }
-
+        await _peerFlushLock.WaitAsync(cancellationToken);
         try
         {
-            await _peerCollector.FlushAsync(cancellationToken);
+            var collector = Volatile.Read(ref _peerCollector);
+            if (collector is null)
+            {
+                return;
+            }
+
+            await collector.FlushAsync(cancellationToken);
         }
         catch (Exception e)
         {
             _logger.LogWarning(e, "Не удалось выгрузить реестр пиров Telegram");
+        }
+        finally
+        {
+            _peerFlushLock.Release();
         }
     }
 
@@ -291,14 +351,16 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         // соединения иначе потерялись бы.
         FlushPeerCollectorAsync(CancellationToken.None).GetAwaiter().GetResult();
 
-        _peerCollector = new TelegramPeerCollector(_peerRegistry, _logger);
+        var collector = new TelegramPeerCollector(_peerRegistry, _logger);
+        Volatile.Write(ref _peerCollector, collector);
 
-        _updateManager = client.WithUpdateManager(
+        var manager = client.WithUpdateManager(
             OnUpdateAsync,
             _updatesState,
-            _peerCollector,
+            collector,
             reentrant: false
         );
+        Volatile.Write(ref _updateManager, manager);
 
         _peerResolver.SetHashProviders(ResolveUserHash, ResolveChannelHash);
 
@@ -314,25 +376,16 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
     }
 
     /// <summary>
-    /// Смена состояния подключения: сохраняет точку догона и оповещает
-    /// подписчиков (метрика, статус). Сеть и файлы здесь не нужны — только строка
-    /// состояния в базе, поэтому ожидание допустимо.
+    /// Смена состояния подключения: просит сохранить точку догона в фоне и
+    /// оповещает подписчиков (метрика, статус). Сохранение синхронное здесь
+    /// нельзя: <c>UpdateManager.State</c> ждёт семафор менеджера, а цикл
+    /// подключения не должен блокироваться на время обрыва.
     /// </summary>
     private void OnStateChanged(TelegramConnectionState state, IWTelegramBotClient? client)
     {
         if (state != TelegramConnectionState.Connected)
         {
-            try
-            {
-                SaveUpdatesStateAsync(CancellationToken.None, force: true).GetAwaiter().GetResult();
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(
-                    exception,
-                    "Не удалось сохранить состояние потока обновлений при разрыве"
-                );
-            }
+            _saver.RequestForceSave();
         }
 
         StateChanged?.Invoke(state);
@@ -390,12 +443,19 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         );
 
     /// <summary>
-    /// Обработчик одного обновления от <c>UpdateManager</c>. Менеджер уже
-    /// обеспечил правильный порядок и дедупликацию по <c>pts</c>; здесь
-    /// остаётся разобрать сообщение, отфильтровать уже прочитанные (per-chat
-    /// метка) и прогнать через обработчики.
+    /// Колбэк <c>UpdateManager</c>: только ставит обновление в очередь.
+    /// Менеджер держит свой семафор, пока ждёт возврата этого метода, поэтому
+    /// обработка и сохранение состояния идут в отдельных фоновых циклах.
     /// </summary>
-    private async Task OnUpdateAsync(TL.Update update)
+    private Task OnUpdateAsync(TL.Update update) => _updates.EnqueueAsync(update);
+
+    /// <summary>
+    /// Разбор одного обновления в воркере очереди. Менеджер уже обеспечил
+    /// правильный порядок и дедупликацию по <c>pts</c>; здесь остаётся разобрать
+    /// сообщение, отфильтровать уже прочитанные (per-chat метка) и прогнать
+    /// через обработчики.
+    /// </summary>
+    private async Task ProcessUpdateAsync(TL.Update update)
     {
         if (update is TL.UpdateBotInlineQuery inlineQuery)
         {
@@ -533,10 +593,7 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         // Дедуп: если это сообщение (или более позднее) уже обработано —
         // пропускаем. Защищает от повторного выполнения команд при replay
         // пропущенных обновлений после сбоя.
-        if (
-            _readState.TryGetValue(normalized.ChatId, out var lastRead)
-            && normalized.MessageId <= lastRead
-        )
+        if (IsAlreadyRead(normalized.ChatId, normalized.MessageId))
         {
             return;
         }
@@ -597,22 +654,12 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
                 DateTimeOffset.UtcNow,
                 CancellationToken.None
             );
-            var updated = new Dictionary<long, int>(_readState)
-            {
-                [normalized.ChatId] = Math.Max(
-                    _readState.TryGetValue(normalized.ChatId, out var prev) ? prev : 0,
-                    normalized.MessageId
-                ),
-            };
-            _readState = updated;
+            RememberRead(normalized.ChatId, normalized.MessageId);
         }
         catch (Exception e)
         {
             _logger.LogError(e, "Не удалось сохранить метку прочитанного сообщения");
         }
-
-        // Дебаунс-сохранение состояния потока обновлений.
-        await MaybeSaveUpdatesStateAsync();
     }
 
     /// <summary>
@@ -781,13 +828,14 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
 
     private long? ResolveUserHash(long userId)
     {
-        if (_peerCollector is null)
+        var collector = Volatile.Read(ref _peerCollector);
+        if (collector is null)
         {
             return null;
         }
 
         if (
-            _peerCollector.Users.TryGetValue(userId, out var user)
+            collector.Users.TryGetValue(userId, out var user)
             && !user.flags.HasFlag(TL.User.Flags.min)
             && user.access_hash != 0
         )
@@ -800,13 +848,14 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
 
     private long? ResolveChannelHash(long nativeChannelId)
     {
-        if (_peerCollector is null)
+        var collector = Volatile.Read(ref _peerCollector);
+        if (collector is null)
         {
             return null;
         }
 
         if (
-            _peerCollector.Chats.TryGetValue(nativeChannelId, out var chat)
+            collector.Chats.TryGetValue(nativeChannelId, out var chat)
             && chat is TL.Channel channel
             && !channel.flags.HasFlag(TL.Channel.Flags.min)
             && channel.access_hash != 0
@@ -818,88 +867,133 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
         return null;
     }
 
-    private async Task MaybeSaveUpdatesStateAsync()
+    private void RequestStateSave() => _saver.RequestSave();
+
+    private bool HasPendingUpdates() => _updates.Outstanding > 0;
+
+    private string? SerializeUpdatesState()
     {
-        if (_updateManager is null)
-        {
-            return;
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        if (now - _lastStateSave < TimeSpan.FromSeconds(30))
-        {
-            return;
-        }
-
-        await SaveUpdatesStateAsync(CancellationToken.None, force: false);
-
-        await FlushPeerCollectorAsync(CancellationToken.None);
+        var manager = Volatile.Read(ref _updateManager);
+        return manager is null ? null : JsonSerializer.Serialize(manager.State);
     }
 
-    private async Task SaveUpdatesStateAsync(CancellationToken cancellationToken, bool force)
+    private async Task PersistUpdatesStateAsync(string json, CancellationToken cancellationToken)
     {
-        if (_updateManager is null)
+        await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var row = await context.TelegramRootState.FirstOrDefaultAsync(
+            r => r.Name == TelegramRootStateKeys.WTelegramBotUpdatesState,
+            cancellationToken
+        );
+
+        if (row is null)
         {
-            return;
+            context.TelegramRootState.Add(
+                new TelegramRootState
+                {
+                    Name = TelegramRootStateKeys.WTelegramBotUpdatesState,
+                    Value = json,
+                    Description = "Состояние потока обновлений MTProto бота (pts/qts/seq).",
+                    TypeDescription = "JSON Dictionary<long, MBoxState>",
+                }
+            );
+        }
+        else
+        {
+            row.Value = json;
         }
 
-        lock (_stateSaveLock)
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task ReloadReadStateAsync(CancellationToken cancellationToken)
+    {
+        var loaded = await _readStateStore.LoadAllAsync(cancellationToken);
+        lock (_readStateLock)
         {
-            if (!force && DateTimeOffset.UtcNow - _lastStateSave < TimeSpan.FromSeconds(5))
+            var merged = new Dictionary<long, int>(loaded);
+            foreach (var (chatId, messageId) in _readState)
             {
-                return;
+                merged[chatId] = Math.Max(merged.GetValueOrDefault(chatId), messageId);
             }
-        }
 
+            _readState = merged;
+        }
+    }
+
+    private bool IsAlreadyRead(long chatId, int messageId)
+    {
+        lock (_readStateLock)
+        {
+            return _readState.TryGetValue(chatId, out var lastRead) && messageId <= lastRead;
+        }
+    }
+
+    private void RememberRead(long chatId, int messageId)
+    {
+        lock (_readStateLock)
+        {
+            var updated = new Dictionary<long, int>(_readState);
+            updated.TryGetValue(chatId, out var previous);
+            updated[chatId] = Math.Max(previous, messageId);
+            _readState = updated;
+        }
+    }
+
+    private async Task SaveStateOnStopAsync()
+    {
         try
         {
-            var json = JsonSerializer.Serialize(_updateManager.State);
-            await using var context = await _dbContextFactory.CreateDbContextAsync(
-                cancellationToken
-            );
-            var row = await context.TelegramRootState.FirstOrDefaultAsync(
-                r => r.Name == TelegramRootStateKeys.WTelegramBotUpdatesState,
-                cancellationToken
-            );
+            var saved = await _saver
+                .ForceSaveAsync(CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(5), _timeProvider, CancellationToken.None);
 
-            if (row is null)
+            if (!saved)
             {
-                context.TelegramRootState.Add(
-                    new TelegramRootState
-                    {
-                        Name = TelegramRootStateKeys.WTelegramBotUpdatesState,
-                        Value = json,
-                        Description = "Состояние потока обновлений MTProto бота (pts/qts/seq).",
-                        TypeDescription = "JSON Dictionary<long, MBoxState>",
-                    }
+                _logger.LogWarning(
+                    "Состояние потока обновлений Telegram не сохранено при остановке: очередь не пуста или запись не удалась"
                 );
             }
-            else
-            {
-                row.Value = json;
-            }
-
-            await context.SaveChangesAsync(cancellationToken);
-            _lastStateSave = DateTimeOffset.UtcNow;
         }
-        catch (Exception e)
+        catch (TimeoutException)
         {
-            _logger.LogWarning(e, "Не удалось сохранить состояние потока обновлений Telegram");
+            _logger.LogWarning(
+                "Сохранение состояния потока обновлений Telegram не завершилось за 5 с"
+            );
+        }
+    }
+
+    private async Task StopSaverAsync()
+    {
+        try
+        {
+            await _saver
+                .StopAsync(CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(5), _timeProvider, CancellationToken.None);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning("Фоновый цикл сохранения состояния Telegram не остановился за 5 с");
+        }
+    }
+
+    private async Task FlushPeersOnStopAsync()
+    {
+        try
+        {
+            await FlushPeerCollectorAsync(CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(5), _timeProvider, CancellationToken.None);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning("Выгрузка реестра пиров Telegram не завершилась за 5 с");
         }
     }
 
     public void Dispose()
     {
-        try
-        {
-            SaveUpdatesStateAsync(CancellationToken.None, force: true).GetAwaiter().GetResult();
-        }
-        catch
-        {
-            // best effort on shutdown
-        }
-
-        FlushPeerCollectorAsync(CancellationToken.None).GetAwaiter().GetResult();
+        _owner.StateChanged -= OnStateChanged;
+        _updates.Dispose();
+        _saver.Dispose();
     }
 
     /// <summary>
