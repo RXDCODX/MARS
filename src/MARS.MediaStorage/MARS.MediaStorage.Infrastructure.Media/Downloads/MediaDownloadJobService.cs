@@ -38,6 +38,18 @@ public sealed class MediaDownloadJobService(IMediaDownloadJobRepository reposito
             throw new InvalidOperationException("У вас уже выполняется загрузка.");
         }
 
+        var sourceKind = ResolveSourceKind(url);
+        if (
+            sourceKind == "soundcloud"
+            && url.Contains("/sets/", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            throw new ArgumentException(
+                "Скачивание плейлистов SoundCloud не поддерживается — укажите один трек.",
+                nameof(request)
+            );
+        }
+
         var cacheKey = ComputeCacheKey(url);
         var reusable = await repository.FindReusableAsync(cacheKey, now, cancellationToken);
         if (reusable is not null)
@@ -55,7 +67,7 @@ public sealed class MediaDownloadJobService(IMediaDownloadJobRepository reposito
             ExecutionId = request.ExecutionId ?? string.Empty,
             CorrelationId = request.CorrelationId ?? string.Empty,
             Status = MediaDownloadJobStatus.Pending,
-            SourceKind = ResolveSourceKind(url),
+            SourceKind = sourceKind,
             Title = url,
             CacheKey = cacheKey,
             PendingDeliveryCount = 1,
@@ -114,7 +126,16 @@ public sealed class MediaDownloadJobService(IMediaDownloadJobRepository reposito
             return "unknown";
         }
 
-        if (url.Contains("soundcloud", StringComparison.OrdinalIgnoreCase))
+        var host = Uri.TryCreate(url, UriKind.Absolute, out var parsed)
+            ? parsed.Host
+            : string.Empty;
+
+        if (
+            host.Equals("soundcloud.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".soundcloud.com", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("snd.sc", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".snd.sc", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return "soundcloud";
         }

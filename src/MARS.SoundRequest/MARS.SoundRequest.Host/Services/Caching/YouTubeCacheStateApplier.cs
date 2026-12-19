@@ -5,6 +5,7 @@ using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
+using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.EntityFrameworkCore;
 using SoundTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
@@ -45,9 +46,18 @@ public sealed class YouTubeCacheStateApplier(
         var status = completion.Succeeded ? "ready" : "failed";
 
         await using var db = await dbFactory.CreateDbContextAsync();
-        var tracks = await db
-            .Tracks.Where(track => track.VideoId == completion.VideoId)
+        var candidates = await db
+            .Tracks.Where(track =>
+                track.VideoId == completion.VideoId
+                || (
+                    track.VideoId != null
+                    && track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
+                )
+            )
             .ToListAsync();
+        var tracks = candidates
+            .Where(track => MediaCacheIdentity.MatchesCacheKey(track, completion.VideoId))
+            .ToList();
 
         if (tracks.Count == 0)
         {
@@ -67,7 +77,7 @@ public sealed class YouTubeCacheStateApplier(
 
         var currentTrack = mainPlayer.GetState().CurrentQueueItem?.Track;
 
-        if (hasChanges && RefersToVideo(currentTrack, completion.VideoId))
+        if (hasChanges && RefersToCacheKey(currentTrack, completion.VideoId))
         {
             await mainPlayer.RefreshCurrentQueueItemAsync();
         }
@@ -78,13 +88,13 @@ public sealed class YouTubeCacheStateApplier(
         currentTrack = mainPlayer.GetState().CurrentQueueItem?.Track;
         if (
             currentTrack is not null
-            && RefersToVideo(currentTrack, completion.VideoId)
+            && RefersToCacheKey(currentTrack, completion.VideoId)
             && string.Equals(currentTrack.CacheStatus, "failed", StringComparison.Ordinal)
             && string.IsNullOrWhiteSpace(currentTrack.MediaUrl)
         )
         {
             logger.LogError(
-                "Кеш YouTube окончательно не подготовлен для текущего трека {TrackName} (VideoId: {VideoId}); пропускаем",
+                "Кеш медиа окончательно не подготовлен для текущего трека {TrackName} (CacheKey: {CacheKey}); пропускаем",
                 currentTrack.TrackName,
                 completion.VideoId
             );
@@ -97,20 +107,33 @@ public sealed class YouTubeCacheStateApplier(
                     Level = BusinessActivityLevel.Error,
                     ActorType = "service",
                     ActorDisplayName = "MARS.SoundRequest",
-                    Platform = "YouTube",
+                    Platform = MediaCacheIdentity.IsSoundCloudTrack(currentTrack)
+                        ? "SoundCloud"
+                        : "YouTube",
                     SubjectType = "track",
                     SubjectId = currentTrack.Id.ToString(),
-                    Summary = "не удалось подготовить YouTube-трек, пропуск",
+                    Summary = "не удалось подготовить трек, пропуск",
                 }
             );
             await mainPlayer.OnTrackErrorAsync(currentTrack);
         }
     }
 
-    private async Task HandleRemovedAsync(string videoId)
+    private async Task HandleRemovedAsync(string cacheKey)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var tracks = await db.Tracks.Where(track => track.VideoId == videoId).ToListAsync();
+        var candidates = await db
+            .Tracks.Where(track =>
+                track.VideoId == cacheKey
+                || (
+                    track.VideoId != null
+                    && track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
+                )
+            )
+            .ToListAsync();
+        var tracks = candidates
+            .Where(track => MediaCacheIdentity.MatchesCacheKey(track, cacheKey))
+            .ToList();
 
         if (tracks.Count == 0)
         {
@@ -141,7 +164,7 @@ public sealed class YouTubeCacheStateApplier(
             await db.SaveChangesAsync();
         }
 
-        if (RefersToVideo(mainPlayer.GetState().CurrentQueueItem?.Track, videoId))
+        if (RefersToCacheKey(mainPlayer.GetState().CurrentQueueItem?.Track, cacheKey))
         {
             await mainPlayer.RefreshCurrentQueueItemAsync();
         }
@@ -150,22 +173,8 @@ public sealed class YouTubeCacheStateApplier(
         await notifier.NotifyAllQueueChangedAsync(queue);
     }
 
-    private static bool RefersToVideo(SoundTrackInfo? track, string videoId)
-    {
-        if (track is null)
-        {
-            return false;
-        }
-
-        return (
-                YouTubeVideoId.TryExtract(track.VideoId, out var byId)
-                && string.Equals(byId, videoId, StringComparison.OrdinalIgnoreCase)
-            )
-            || (
-                YouTubeVideoId.TryExtract(track.Url?.ToString(), out var byUrl)
-                && string.Equals(byUrl, videoId, StringComparison.OrdinalIgnoreCase)
-            );
-    }
+    private static bool RefersToCacheKey(SoundTrackInfo? track, string cacheKey) =>
+        MediaCacheIdentity.MatchesCacheKey(track, cacheKey);
 
     private static bool Apply(SoundTrackInfo track, string kind, string status, string? mediaUrl)
     {

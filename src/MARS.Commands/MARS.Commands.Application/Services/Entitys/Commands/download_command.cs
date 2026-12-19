@@ -79,6 +79,11 @@ public class DownloadCommand(
 
             var ack =
                 response.ArtifactKind == 2
+                || string.Equals(
+                    response.SourceKind,
+                    "soundcloud",
+                    StringComparison.OrdinalIgnoreCase
+                )
                     ? $"✅ Загрузка аудио начата: {title}\n⏳ Скачивание может занять время...\n🆔 Job: {shortJobId}\nСтатус и отмена: Commands UI."
                     : $"✅ Видео начинает обрабатываться: {title}\n⏳ Скачивание может занять время...\n🆔 Job: {shortJobId}\nСтатус и отмена: Commands UI.";
 

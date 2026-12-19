@@ -284,6 +284,26 @@ public class YouTubeControllerTests
             CancellationToken cancellationToken
         ) => Task.FromResult(PlaylistVideosResult);
 
+        public Task<YtDlpMediaDto> ResolveMediaAsync(
+            string url,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(new YtDlpMediaDto(VideoId, "Title", "Author", 10, null, url, false));
+
+        public Task<IReadOnlyList<YtDlpPlaylistItemDto>> ResolveMediaPlaylistAsync(
+            string url,
+            int limit,
+            CancellationToken cancellationToken
+        ) => Task.FromResult<IReadOnlyList<YtDlpPlaylistItemDto>>([]);
+
+        public Task<YouTubeMediaFile> DownloadMediaAsync(
+            string url,
+            YouTubeDownloadKind kind,
+            int maxHeight,
+            string? formatId,
+            bool withAudio,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Media);
+
         public YouTubeStatusDto GetStatus() => new("2026.01.01", "stable", null, null, false);
     }
 }

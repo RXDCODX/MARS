@@ -12,7 +12,8 @@ namespace MARS.MediaStorage.Api.Rest.Controllers;
 [ExcludeFromCodeCoverage]
 public sealed class MediaDownloadArtifactsController(
     IMediaDownloadJobService downloadJobs,
-    IWebHostEnvironment environment
+    IWebHostEnvironment environment,
+    IConfiguration configuration
 ) : ControllerBase
 {
     [HttpGet("{jobId}/artifact")]
@@ -33,7 +34,12 @@ public sealed class MediaDownloadArtifactsController(
             return NotFound();
         }
 
-        var root = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "media-downloads"));
+        var configuredCacheRoot = configuration["MediaStorage:DownloadJobs:CachePath"];
+        var root = Path.GetFullPath(
+            string.IsNullOrWhiteSpace(configuredCacheRoot)
+                ? Path.Combine(environment.ContentRootPath, "media-downloads")
+                : configuredCacheRoot
+        );
         var fullPath = Path.GetFullPath(job.ArtifactStoragePath);
         if (!fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
         {

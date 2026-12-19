@@ -53,6 +53,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             _cache,
             new Application.Services.YouTubeCacheRelay(),
             new FakeYouTubeApi(),
+            new Mock<IYtDlpMediaApi>().Object,
             options,
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<YouTubeCacheWindowWorker>.Instance
@@ -200,6 +201,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             cache,
             new Application.Services.YouTubeCacheRelay(),
             new FakeYouTubeApi(failAudio: true),
+            new Mock<IYtDlpMediaApi>().Object,
             options,
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<YouTubeCacheWindowWorker>.Instance
@@ -214,6 +216,94 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         Assert.NotNull(status);
         Assert.Equal("failed", status.Status);
         Assert.Equal("video", status.MediaKind);
+    }
+
+    [Fact]
+    public async Task SoundCloudTrackCachesOnlyAudioWithDerivedKey()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await db.QueueItems.ExecuteDeleteAsync(cancellationToken);
+            await db.Tracks.ExecuteDeleteAsync(cancellationToken);
+            var track = new BaseTrackInfo
+            {
+                Id = Guid.NewGuid(),
+                TrackName = "Flickermood",
+                Url = new Uri("https://soundcloud.com/forss/flickermood"),
+                VideoId = "soundcloud:293",
+                Duration = TimeSpan.FromSeconds(213),
+            };
+            db.Tracks.Add(track);
+            db.QueueItems.Add(
+                new QueueItem
+                {
+                    Id = Guid.NewGuid(),
+                    TrackId = track.Id,
+                    Track = track,
+                    QueueOrder = 0,
+                    RequestedByTwitchId = "viewer",
+                }
+            );
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var mediaApi = new Mock<IYtDlpMediaApi>();
+        mediaApi
+            .Setup(api =>
+                api.DownloadAudioAsync(
+                    "https://soundcloud.com/forss/flickermood",
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (string url, string path, CancellationToken cancellationToken) =>
+                {
+                    File.WriteAllBytes(path, Encoding.UTF8.GetBytes("soundcloud-audio"));
+                    return new YouTubeDownloadedAudio("m4a", "hls_aac_160k");
+                }
+            );
+        var options = Options.Create(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "soundcloud"),
+                ChunkSizeBytes = 4,
+                RetryCount = 0,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 2,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+            }
+        );
+        var store = new YouTubeMediaCacheStore();
+        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            new FakeYouTubeApi(),
+            mediaApi.Object,
+            options,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        var row = Assert.Single(await _repository.GetAllAsync(cancellationToken));
+        Assert.Equal("sc-293", row.VideoId);
+        Assert.Equal(YouTubeMediaKind.Audio, row.Kind);
+        Assert.Equal("m4a", row.Container);
+        Assert.Equal("hls_aac_160k", row.FormatId);
+        Assert.Equal("audio/mp4", YouTubeCachePaths.ContentType(row.Kind, row.Container));
+
+        var status = await cache.GetStatusAsync("sc-293", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("ready", status!.Status);
+        Assert.Equal("audio", status.MediaKind);
+        Assert.Equal("/api/SoundRequest/cache/sc-293/audio.m4a", status.MediaUrl);
     }
 
     private Task AddQueueAsync(CancellationToken cancellationToken) =>

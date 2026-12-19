@@ -8,6 +8,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
@@ -132,9 +133,14 @@ public class SoundRequestCommandsService(
             // прийти раньше, чем трек появится в очереди, и потеряется. Пока
             // прогрева ещё не было, старая ссылка снята — мёртвый URL после
             // вытеснения не должен мелькнуть в оверлее.
-            var isYouTubeTrack = TryGetYouTubeVideoId(info, out _);
+            var isCacheableTrack = MediaCacheIdentity.TryGetCacheTarget(
+                info,
+                out _,
+                out _,
+                out var isSoundCloudTrack
+            );
 
-            if (isYouTubeTrack)
+            if (isCacheableTrack)
             {
                 info.MediaUrl = null;
                 info.CacheStatus = "queued";
@@ -155,10 +161,14 @@ public class SoundRequestCommandsService(
 
             if (queueItem != null)
             {
-                await EnsureYouTubeCacheAsync(info, wantVideo: true, cancellationToken);
+                await EnsureYouTubeCacheAsync(
+                    info,
+                    wantVideo: !isSoundCloudTrack,
+                    cancellationToken
+                );
                 ApplyTrackMedia(queueItem.Track, info);
 
-                if (isYouTubeTrack)
+                if (isCacheableTrack)
                 {
                     await PersistTrackMediaAsync(queueItem.TrackId, info, cancellationToken);
                 }
@@ -344,9 +354,14 @@ public class SoundRequestCommandsService(
                 // Как и для одиночного трека: сначала вставка, затем Ensure.
                 // Иначе мгновенное событие готовности теряется — трека в
                 // очереди ещё нет, и listener его не найдёт.
-                var isYouTubeTrack = TryGetYouTubeVideoId(info, out _);
+                var isCacheableTrack = MediaCacheIdentity.TryGetCacheTarget(
+                    info,
+                    out _,
+                    out _,
+                    out _
+                );
 
-                if (isYouTubeTrack)
+                if (isCacheableTrack)
                 {
                     info.MediaUrl = null;
                     info.CacheStatus = "queued";
@@ -367,7 +382,7 @@ public class SoundRequestCommandsService(
                 {
                     ApplyTrackMedia(queueItem.Track, info);
 
-                    if (isYouTubeTrack)
+                    if (isCacheableTrack)
                     {
                         await PersistTrackMediaAsync(queueItem.TrackId, info, cancellationToken);
                     }
@@ -1233,16 +1248,26 @@ public class SoundRequestCommandsService(
         CancellationToken cancellationToken
     )
     {
-        if (!TryGetYouTubeVideoId(track, out var videoId))
+        if (
+            !MediaCacheIdentity.TryGetCacheTarget(
+                track,
+                out var cacheKey,
+                out var url,
+                out var isSoundCloud
+            )
+        )
         {
             return;
         }
 
-        var url = track.Url.ToString();
-
         try
         {
-            var info = await youTubeCache.EnsureAsync(videoId, url, wantVideo, cancellationToken);
+            var info = await youTubeCache.EnsureAsync(
+                cacheKey,
+                url,
+                wantVideo && !isSoundCloud,
+                cancellationToken
+            );
 
             // Поля перезаписываются целиком, включая очистку: старый mediaUrl
             // после вытеснения — мёртвая ссылка, и клиент не должен её увидеть.
@@ -1252,7 +1277,7 @@ public class SoundRequestCommandsService(
             {
                 track.MediaKind = info.MediaKind;
             }
-            else if (wantVideo || info.VideoStatus is not ("none" or ""))
+            else if ((wantVideo && !isSoundCloud) || info.VideoStatus is not ("none" or ""))
             {
                 // Пока видео качается, MediaKind показывает, какой вид запрошен:
                 // иначе событие готовности аудио нельзя отличить от видеорежима.
@@ -1275,24 +1300,14 @@ public class SoundRequestCommandsService(
             // явно помечается, чтобы клиент не ждал данные, которых не будет.
             logger.LogError(
                 ex,
-                "Не удалось поставить YouTube-кеш для {VideoId} ({Url})",
-                videoId,
+                "Не удалось поставить кеш медиа для {CacheKey} ({Url})",
+                cacheKey,
                 url
             );
             track.MediaUrl = null;
             track.MediaKind = null;
             track.CacheStatus = "failed";
         }
-    }
-
-    private static bool TryGetYouTubeVideoId(BaseTrackInfo track, out string videoId)
-    {
-        videoId = string.Empty;
-
-        return (
-                !string.IsNullOrWhiteSpace(track.VideoId)
-                && YouTubeVideoId.TryExtract(track.VideoId, out videoId)
-            ) || YouTubeVideoId.TryExtract(track.Url?.ToString(), out videoId);
     }
 
     /// <summary>

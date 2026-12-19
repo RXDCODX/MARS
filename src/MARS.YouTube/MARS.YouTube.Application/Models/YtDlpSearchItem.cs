@@ -8,5 +8,6 @@ public sealed record YtDlpSearchItem(
     string Title,
     string Author,
     double DurationSeconds,
-    string? ThumbnailUrl
+    string? ThumbnailUrl,
+    string? Url = null
 );

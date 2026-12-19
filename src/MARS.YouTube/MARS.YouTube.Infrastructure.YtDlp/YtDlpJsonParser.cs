@@ -44,7 +44,8 @@ public static class YtDlpJsonParser
                     "is_live",
                     StringComparison.Ordinal
                 ),
-            formats
+            formats,
+            ReadString(root, "webpage_url") ?? ReadString(root, "url")
         );
     }
 
@@ -64,7 +65,8 @@ public static class YtDlpJsonParser
                     ?? ReadString(item.Entry, "uploader")
                     ?? string.Empty,
                 ReadDouble(item.Entry, "duration"),
-                ReadThumbnail(item.Entry)
+                ReadThumbnail(item.Entry),
+                ReadString(item.Entry, "webpage_url") ?? ReadString(item.Entry, "url")
             ))
             .ToList();
     }

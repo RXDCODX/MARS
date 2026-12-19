@@ -7,18 +7,31 @@ export interface PlayableTrack {
   videoId?: string;
 }
 
+export interface PlayableTrackIdentity {
+  videoId?: string;
+}
+
+/** SoundCloud-треки получают VideoId вида `soundcloud:{id}`. */
+export function isSoundCloudTrack(
+  track: PlayableTrackIdentity | undefined
+): boolean {
+  return track?.videoId?.startsWith("soundcloud:") ?? false;
+}
+
 /**
  * Трек ещё не готов к воспроизведению из медиакеша.
  *
- * Пока кеш не отдал `mediaUrl`, играть исходный YouTube-адрес нельзя: это и был
- * прежний обходной путь, который на стриме упирался в недоступный iframe.
- * Для YouTube (`videoId` непустой) ждём даже при `cacheStatus === "none"` —
- * так выглядит трек из старой БД до первого Ensure. SoundCloud-треки
- * (`videoId` пуст) играют `url`: это и есть их источник.
+ * SoundCloud-трек тоже ждёт `mediaUrl`: играть страницу SoundCloud в
+ * ReactPlayer нельзя. Для YouTube (`videoId` непустой) ждём даже при
+ * `cacheStatus === "none"` — так выглядит трек из старой БД до первого Ensure.
  */
 export function isWaitingForCache(track: PlayableTrack | undefined): boolean {
   if (!track || track.mediaUrl) {
     return false;
+  }
+
+  if (isSoundCloudTrack(track)) {
+    return true;
   }
 
   if (track.videoId) {

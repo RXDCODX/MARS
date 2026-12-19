@@ -96,7 +96,10 @@ public class SoundRequestCommandsServiceTests : IDisposable
         _commands = new SoundRequestCommandsService(
             _youTubeApi.Object,
             _youTubeCache.Object,
-            new SoundCloudResolver(NullLogger<SoundCloudResolver>.Instance),
+            new SoundCloudResolver(
+                new Mock<IYtDlpMediaApi>().Object,
+                NullLogger<SoundCloudResolver>.Instance
+            ),
             _queue,
             _factory,
             _player,

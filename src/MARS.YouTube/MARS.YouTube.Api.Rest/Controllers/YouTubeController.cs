@@ -107,6 +107,120 @@ public sealed class YouTubeController(IYouTubeService youtube) : ControllerBase
             cancellationToken
         );
 
+        return StreamMedia(media);
+    }
+
+    [HttpGet("media")]
+    public async Task<ActionResult<YtDlpMediaDto>> ResolveMedia(
+        [FromQuery] string? url,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return InvalidRequest("url is required");
+        }
+
+        var media = await youtube.ResolveMediaAsync(url, cancellationToken);
+
+        return Ok(media);
+    }
+
+    [HttpGet("media/playlist")]
+    public async Task<ActionResult<IReadOnlyList<YtDlpPlaylistItemDto>>> ResolveMediaPlaylist(
+        [FromQuery] string? url,
+        [FromQuery] int limit = 200,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return InvalidRequest("url is required");
+        }
+
+        var items = await youtube.ResolveMediaPlaylistAsync(url, limit, cancellationToken);
+
+        return Ok(items);
+    }
+
+    [HttpGet("media/file")]
+    public async Task<IActionResult> GetMediaFile(
+        [FromQuery] string? url,
+        [FromQuery] string? kind = "audio",
+        [FromQuery] int maxHeight = 1080,
+        [FromQuery] string? formatId = null,
+        [FromQuery] bool withAudio = false,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return InvalidRequest("url is required");
+        }
+
+        var downloadKind = ParseKind(kind);
+
+        if (downloadKind is null)
+        {
+            return InvalidRequest("kind must be 'audio' or 'video'");
+        }
+
+        if (maxHeight is < MaxHeightMin or > MaxHeightMax)
+        {
+            return InvalidRequest($"maxHeight must be between {MaxHeightMin} and {MaxHeightMax}");
+        }
+
+        var media = await youtube.DownloadMediaAsync(
+            url,
+            downloadKind.Value,
+            maxHeight,
+            string.IsNullOrWhiteSpace(formatId) ? null : formatId.Trim(),
+            withAudio,
+            cancellationToken
+        );
+
+        return StreamMedia(media);
+    }
+
+    [HttpGet("playlists/search")]
+    public async Task<ActionResult<IReadOnlyList<YouTubePlaylistItemDto>>> SearchPlaylists(
+        [FromQuery] string? query,
+        [FromQuery] int limit = 10,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return InvalidRequest("query is required");
+        }
+
+        var items = await youtube.SearchPlaylistsAsync(query, limit, cancellationToken);
+
+        return Ok(items);
+    }
+
+    [HttpGet("playlists/videos")]
+    public async Task<ActionResult<IReadOnlyList<YouTubeSearchItemDto>>> GetPlaylistVideos(
+        [FromQuery] string? url,
+        [FromQuery] int limit = 200,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return InvalidRequest("url is required");
+        }
+
+        var items = await youtube.GetPlaylistVideosAsync(url, limit, cancellationToken);
+
+        return Ok(items);
+    }
+
+    [HttpGet("status")]
+    public ActionResult<YouTubeStatusDto> GetStatus() => Ok(youtube.GetStatus());
+
+    private IActionResult StreamMedia(YouTubeMediaFile media)
+    {
         FileStream stream;
 
         try
@@ -154,43 +268,6 @@ public sealed class YouTubeController(IYouTubeService youtube) : ControllerBase
 
         return File(stream, media.ContentType, fileName, enableRangeProcessing: true);
     }
-
-    [HttpGet("playlists/search")]
-    public async Task<ActionResult<IReadOnlyList<YouTubePlaylistItemDto>>> SearchPlaylists(
-        [FromQuery] string? query,
-        [FromQuery] int limit = 10,
-        CancellationToken cancellationToken = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            return InvalidRequest("query is required");
-        }
-
-        var items = await youtube.SearchPlaylistsAsync(query, limit, cancellationToken);
-
-        return Ok(items);
-    }
-
-    [HttpGet("playlists/videos")]
-    public async Task<ActionResult<IReadOnlyList<YouTubeSearchItemDto>>> GetPlaylistVideos(
-        [FromQuery] string? url,
-        [FromQuery] int limit = 200,
-        CancellationToken cancellationToken = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return InvalidRequest("url is required");
-        }
-
-        var items = await youtube.GetPlaylistVideosAsync(url, limit, cancellationToken);
-
-        return Ok(items);
-    }
-
-    [HttpGet("status")]
-    public ActionResult<YouTubeStatusDto> GetStatus() => Ok(youtube.GetStatus());
 
     private ObjectResult InvalidRequest(string detail)
     {

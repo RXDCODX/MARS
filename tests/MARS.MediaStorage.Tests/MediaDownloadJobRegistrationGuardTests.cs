@@ -3,21 +3,20 @@ using MARS.TestKit;
 namespace MARS.MediaStorage.Tests;
 
 /// <summary>
-/// Защитный тест: MediaStorage использует IYouTubeApi и ISoundCloudApi в
-/// IMediaDownloadJobProcessor. Их регистрация в Program.cs не должна
-/// случайно исчезнуть при рефакторинге: иначе контейнер остаётся healthy,
-/// а все попытки скачать медиа падают при разрешении зависимости.
+/// Защитный тест: MediaStorage использует IYouTubeApi и IYtDlpMediaApi в
+/// IMediaDownloadJobProcessor. Их регистрация через AddYtDlpYouTube в
+/// Program.cs не должна случайно исчезнуть при рефакторинге.
 /// </summary>
 public class MediaDownloadJobRegistrationGuardTests
 {
     [Fact]
-    public void ProgramCs_RegistersYouTubeAndSoundCloudApis()
+    public void ProgramCs_RegistersYouTubeApis()
     {
         var source = File.ReadAllText(
             RepositoryFile.Find("src/MARS.MediaStorage/MARS.MediaStorage.Host/Program.cs")
         );
 
         Assert.Contains("AddYtDlpYouTube()", source);
-        Assert.Contains("AddSingleton<ISoundCloudApi, SoundCloudApi>()", source);
+        Assert.DoesNotContain("ISoundCloudApi", source);
     }
 }

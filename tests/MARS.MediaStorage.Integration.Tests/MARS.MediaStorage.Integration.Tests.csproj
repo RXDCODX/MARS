@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MARS.MediaStorage\MARS.MediaStorage.Host\MARS.MediaStorage.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.YouTube\MARS.YouTube.Host\MARS.YouTube.Host.csproj" />
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>
 </Project>

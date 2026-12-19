@@ -1,12 +1,13 @@
-using MARS.SoundRequest.Domain.Entities;
-using SoundCloudExplode;
+using MARS.Platform.Infrastructure.YouTube;
+using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Infrastructure.Services.SoundCloud;
 
-public class SoundCloudResolver(ILogger<SoundCloudResolver> logger)
+/// <summary>
+/// Резолвит трек и плейлист SoundCloud через общий yt-dlp-шлюз MARS.YouTube.
+/// </summary>
+public class SoundCloudResolver(IYtDlpMediaApi mediaApi, ILogger<SoundCloudResolver> logger)
 {
-    private readonly SoundCloudClient _client = new();
-
     public async Task<BaseTrackInfo?> ResolveTrackAsync(
         string url,
         CancellationToken cancellationToken
@@ -18,36 +19,15 @@ public class SoundCloudResolver(ILogger<SoundCloudResolver> logger)
         {
             try
             {
-                var track = await _client.Tracks.GetAsync(url, cancellationToken);
-                if (track != null)
+                var media = await mediaApi.ResolveAsync(url, cancellationToken);
+                if (media is not null)
                 {
-                    var artworkUrl = track.ArtworkUrl?.ToString();
-                    var authorName = track.User?.Username;
-                    var sourceId = track.Id.ToString();
-                    var permalinkUrl = track.PermalinkUrl;
-                    var trackTitle = string.IsNullOrWhiteSpace(track.Title)
-                        ? "Unknown SoundCloud Track"
-                        : track.Title;
-                    var duration = track.Duration.HasValue
-                        ? TimeSpan.FromMilliseconds(track.Duration.Value)
-                        : TimeSpan.Zero;
-
-                    if (permalinkUrl != null)
-                    {
-                        result = new BaseTrackInfo
-                        {
-                            Id = Guid.NewGuid(),
-                            Url = permalinkUrl,
-                            VideoId = $"soundcloud:{sourceId}",
-                            TrackName = trackTitle,
-                            Authors = !string.IsNullOrWhiteSpace(authorName) ? [authorName] : null,
-                            Duration = duration,
-                            ArtworkUrl = !string.IsNullOrWhiteSpace(artworkUrl)
-                                ? new Uri(artworkUrl)
-                                : null,
-                        };
-                    }
+                    result = ToTrack(media, "Unknown SoundCloud Track");
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -69,48 +49,15 @@ public class SoundCloudResolver(ILogger<SoundCloudResolver> logger)
         {
             try
             {
-                var tracks = _client.Playlists.GetTracksAsync(playlistUrl, cancellationToken);
-                var items = new List<BaseTrackInfo>();
-
-                await foreach (var track in tracks)
-                {
-                    if (track?.PermalinkUrl == null)
-                    {
-                        continue;
-                    }
-
-                    var artworkUrl = track.ArtworkUrl?.ToString();
-                    var authorName = track.User?.Username;
-                    var sourceId = track.Id.ToString();
-                    var permalinkUrl = track.PermalinkUrl;
-                    var trackTitle = string.IsNullOrWhiteSpace(track.Title)
-                        ? (
-                            string.IsNullOrWhiteSpace(track.PlaylistName)
-                                ? "Unknown SoundCloud Track"
-                                : track.PlaylistName
-                        )
-                        : track.Title;
-                    var duration = track.Duration.HasValue
-                        ? TimeSpan.FromMilliseconds(track.Duration.Value)
-                        : TimeSpan.Zero;
-
-                    items.Add(
-                        new BaseTrackInfo
-                        {
-                            Id = Guid.NewGuid(),
-                            Url = permalinkUrl,
-                            VideoId = $"soundcloud:{sourceId}",
-                            TrackName = trackTitle,
-                            Authors = !string.IsNullOrWhiteSpace(authorName) ? [authorName] : null,
-                            Duration = duration,
-                            ArtworkUrl = !string.IsNullOrWhiteSpace(artworkUrl)
-                                ? new Uri(artworkUrl)
-                                : null,
-                        }
-                    );
-                }
-
-                result = [.. items];
+                var mediaItems = await mediaApi.ResolvePlaylistAsync(
+                    playlistUrl,
+                    cancellationToken
+                );
+                result = [.. mediaItems.Select(ToTrack).OfType<BaseTrackInfo>()];
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -121,4 +68,31 @@ public class SoundCloudResolver(ILogger<SoundCloudResolver> logger)
 
         return result;
     }
+
+    private static BaseTrackInfo? ToTrack(YouTubeResolvedMedia media, string fallbackTitle)
+    {
+        if (
+            string.IsNullOrWhiteSpace(media.Id)
+            || !Uri.TryCreate(media.Url, UriKind.Absolute, out var url)
+        )
+        {
+            return null;
+        }
+
+        return new BaseTrackInfo
+        {
+            Id = Guid.NewGuid(),
+            Url = url,
+            VideoId = string.Concat("soundcloud:", media.Id),
+            TrackName = string.IsNullOrWhiteSpace(media.Title) ? fallbackTitle : media.Title,
+            Authors = !string.IsNullOrWhiteSpace(media.Author) ? [media.Author] : null,
+            Duration = media.Duration ?? TimeSpan.Zero,
+            ArtworkUrl = Uri.TryCreate(media.ThumbnailUrl, UriKind.Absolute, out var artwork)
+                ? artwork
+                : null,
+        };
+    }
+
+    private static BaseTrackInfo? ToTrack(YouTubeResolvedMedia media) =>
+        ToTrack(media, "Unknown SoundCloud Track");
 }

@@ -17,17 +17,24 @@ public sealed class ServiceHostScenario : IAsyncDisposable
     private ServiceHostScenario(
         HostProcess host,
         RabbitMqContainerScope? rabbitMq,
-        string? databaseName
+        string? databaseName,
+        string? connectionString
     )
     {
         Host = host;
         _rabbitMq = rabbitMq;
         _databaseName = databaseName;
+        ConnectionString = connectionString;
     }
 
     public HostProcess Host { get; }
 
     public Uri BaseAddress => Host.BaseAddress;
+
+    public Uri GrpcBaseAddress => Host.GrpcBaseAddress;
+
+    /// <summary>Строка подключения к базе сценария (если используется БД).</summary>
+    public string? ConnectionString { get; }
 
     public static async Task<ServiceHostScenario> StartAsync(
         string relativeHostProject,
@@ -41,6 +48,7 @@ public sealed class ServiceHostScenario : IAsyncDisposable
         var arguments = new List<string>(extraArguments ?? []);
         RabbitMqContainerScope? rabbitMq = null;
         string? databaseName = null;
+        string? connectionString = null;
 
         try
         {
@@ -59,10 +67,11 @@ public sealed class ServiceHostScenario : IAsyncDisposable
                     + connectionName.ToLowerInvariant()
                     + "_"
                     + Guid.NewGuid().ToString("N");
-                var connectionString = await MarsPostgres.CreateDatabaseAsync(
+                var createdConnectionString = await MarsPostgres.CreateDatabaseAsync(
                     databaseName,
                     cancellationToken
                 );
+                connectionString = createdConnectionString;
                 arguments.Add($"--ConnectionStrings:{connectionName}={connectionString}");
             }
 
@@ -89,7 +98,7 @@ public sealed class ServiceHostScenario : IAsyncDisposable
                 arguments,
                 cancellationToken
             );
-            return new ServiceHostScenario(host, rabbitMq, databaseName);
+            return new ServiceHostScenario(host, rabbitMq, databaseName, connectionString);
         }
         catch
         {

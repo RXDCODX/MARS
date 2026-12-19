@@ -12,5 +12,6 @@ public sealed record YtDlpDownloadRequest(
     YouTubeDownloadKind Kind,
     int MaxHeight,
     string? FormatId,
-    bool WithAudio = false
+    bool WithAudio = false,
+    string? SourceUrl = null
 );

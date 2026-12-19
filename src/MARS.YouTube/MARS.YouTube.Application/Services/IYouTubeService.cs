@@ -39,5 +39,22 @@ public interface IYouTubeService
         CancellationToken cancellationToken
     );
 
+    Task<YtDlpMediaDto> ResolveMediaAsync(string url, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<YtDlpPlaylistItemDto>> ResolveMediaPlaylistAsync(
+        string url,
+        int limit,
+        CancellationToken cancellationToken
+    );
+
+    Task<YouTubeMediaFile> DownloadMediaAsync(
+        string url,
+        YouTubeDownloadKind kind,
+        int maxHeight,
+        string? formatId,
+        bool withAudio,
+        CancellationToken cancellationToken
+    );
+
     YouTubeStatusDto GetStatus();
 }
