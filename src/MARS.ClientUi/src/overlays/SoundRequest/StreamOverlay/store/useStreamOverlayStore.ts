@@ -147,6 +147,14 @@ export const useStreamOverlayStore = create<StreamOverlayStoreState>(
         const isNewTrack =
           currentQueueItemId && currentQueueItemId !== previousQueueItemId;
         const shouldResetProgress = isNewTrack || !previousPlayerState;
+        // Смена серверной громкости (ползунок на треклисте) важнее локальной
+        // правки громкости в самом оверлее; событие с той же громкостью
+        // (прогресс, смена трека) локальную правку не затирает.
+        const serverVolumeChanged =
+          !previousPlayerState ||
+          previousPlayerState.volume !== playerState.volume;
+        const preserveLocalVolume =
+          !serverVolumeChanged && state.isVolumeManuallyChanged;
 
         set({
           playerState,
@@ -155,9 +163,12 @@ export const useStreamOverlayStore = create<StreamOverlayStoreState>(
             newProgressSeconds > 0
               ? newProgressSeconds
               : state.currentProgressSeconds,
-          localVolume: state.isVolumeManuallyChanged
+          localVolume: preserveLocalVolume
             ? state.localVolume
             : playerState.volume,
+          isVolumeManuallyChanged: preserveLocalVolume
+            ? state.isVolumeManuallyChanged
+            : false,
         });
       };
 

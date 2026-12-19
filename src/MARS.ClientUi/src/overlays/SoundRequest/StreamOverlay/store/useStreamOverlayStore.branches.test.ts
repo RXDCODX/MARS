@@ -177,7 +177,19 @@ describe("useStreamOverlayStore: обработчик PlayerStateChange", () => 
     expect(useStreamOverlayStore.getState().localVolume).toBe(60);
   });
 
-  it("ручная громкость не перетирается событиями хаба", async () => {
+  it("ручная громкость сохраняется, пока серверная громкость не меняется", async () => {
+    await useStreamOverlayStore.getState().init(false);
+    await vi.waitFor(() =>
+      expect(useStreamOverlayStore.getState().playerState).toBeTruthy()
+    );
+
+    useStreamOverlayStore.getState().setLocalVolume(33);
+    handler()(makePlayerState({ volume: 70 }) as never);
+    expect(useStreamOverlayStore.getState().localVolume).toBe(33);
+    expect(useStreamOverlayStore.getState().isVolumeManuallyChanged).toBe(true);
+  });
+
+  it("изменение громкости с треклиста применяется поверх ручной правки", async () => {
     await useStreamOverlayStore.getState().init(false);
     await vi.waitFor(() =>
       expect(useStreamOverlayStore.getState().playerState).toBeTruthy()
@@ -185,7 +197,13 @@ describe("useStreamOverlayStore: обработчик PlayerStateChange", () => 
 
     useStreamOverlayStore.getState().setLocalVolume(33);
     handler()(makePlayerState({ volume: 80 }) as never);
-    expect(useStreamOverlayStore.getState().localVolume).toBe(33);
+    expect(useStreamOverlayStore.getState().localVolume).toBe(80);
+    expect(useStreamOverlayStore.getState().isVolumeManuallyChanged).toBe(
+      false
+    );
+
+    handler()(makePlayerState({ volume: 55 }) as never);
+    expect(useStreamOverlayStore.getState().localVolume).toBe(55);
   });
 
   it("первое событие без предыдущего состояния берёт прогресс из события, событие без трека не сбрасывает", async () => {

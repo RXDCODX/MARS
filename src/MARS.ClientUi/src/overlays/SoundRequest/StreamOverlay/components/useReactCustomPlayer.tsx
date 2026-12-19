@@ -184,8 +184,18 @@ export function useReactCustomPlayer({
 
     const handleVolumeChange = () => {
       const newVolume = mediaElement.volume;
-      if (typeof newVolume === "number" && newVolume >= 0 && newVolume <= 1) {
-        useStreamOverlayStore.getState().setLocalVolume(newVolume * 100);
+      if (typeof newVolume !== "number" || newVolume < 0 || newVolume > 1) {
+        return;
+      }
+
+      const nextVolume = newVolume * 100;
+      const currentVolume = useStreamOverlayStore.getState().localVolume;
+
+      // Эхо от собственного prop volume (обновление с треклиста) не считаем
+      // ручной правкой, иначе следующие изменения громкости перестанут
+      // применяться к плееру.
+      if (Math.abs(nextVolume - currentVolume) > 0.5) {
+        useStreamOverlayStore.getState().setLocalVolume(nextVolume);
       }
     };
 
