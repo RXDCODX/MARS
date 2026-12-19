@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
+import { useQueueWaitLabels } from "../../hooks";
 
 import styles from "./SoundRequestPlayerDeck.module.scss";
 
@@ -30,6 +29,7 @@ function DeckCueListComponent({
   onMoveUp,
   onMoveDown,
 }: DeckCueListProperties) {
+  const waitFor = useQueueWaitLabels();
   return (
     <section className={styles.cueList} aria-label="Очередь">
       <header className={styles.cueHeader}>
@@ -74,10 +74,11 @@ function DeckCueListComponent({
                 </span>
 
                 <span className={styles.cueRequester}>
-                  {getRequestedByString(
-                    item.requestedByDisplayName,
-                    item.requestedByTwitchId
-                  )}
+                  <RequesterInline
+                    displayName={item.requestedByDisplayName}
+                    twitchId={item.requestedByTwitchId}
+                    waitLabel={waitFor(item)}
+                  />
                 </span>
 
                 <span className={styles.cueDuration}>

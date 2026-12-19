@@ -7,7 +7,11 @@ import {
 } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { useQueueActions } from "../hooks";
+import {
+  usePlayerTransport,
+  useQueueActions,
+  useWaitEstimator,
+} from "../hooks";
 import {
   StreamerConsoleViewMode,
   usePlayerStore,
@@ -43,6 +47,12 @@ function UserColumnComponent({
     }))
   );
 
+  const transport = usePlayerTransport();
+  const waitFor = useWaitEstimator(
+    transport.durationSeconds,
+    transport.elapsedSeconds
+  );
+
   // Получаем обработчики из хука
   const { handleItemHover } = useQueueActions(styles.pairHovered);
 
@@ -68,9 +78,12 @@ function UserColumnComponent({
               }`}
               requestedByTwitchId={currentQueueItem?.requestedByTwitchId}
               requestedByDisplayName={currentQueueItem?.requestedByDisplayName}
-              lastTimePlays={current.lastTimePlays}
+              lastTimePlays={
+                currentQueueItem?.requestedAt ?? current.lastTimePlays
+              }
               trackId={current.id}
               isCurrent
+              waitLabel={waitFor(currentQueueItem)}
               onMouseEnter={() => handleItemHover(current.id, true)}
               onMouseLeave={() => handleItemHover(current.id, false)}
             />
@@ -84,6 +97,7 @@ function UserColumnComponent({
                 requestedByTwitchId={q.requestedByTwitchId}
                 requestedByDisplayName={q.requestedByDisplayName}
                 lastTimePlays={q.requestedAt}
+                waitLabel={waitFor(q)}
                 trackId={q.track.id}
                 onMouseEnter={() => handleItemHover(q.track?.id, true)}
                 onMouseLeave={() => handleItemHover(q.track?.id, false)}
@@ -119,9 +133,12 @@ function UserColumnComponent({
               }`}
               requestedByTwitchId={currentQueueItem?.requestedByTwitchId}
               requestedByDisplayName={currentQueueItem?.requestedByDisplayName}
-              lastTimePlays={current.lastTimePlays}
+              lastTimePlays={
+                currentQueueItem?.requestedAt ?? current.lastTimePlays
+              }
               trackId={current.id}
               isCurrent
+              waitLabel={waitFor(currentQueueItem)}
               onMouseEnter={() => handleItemHover(current.id, true)}
               onMouseLeave={() => handleItemHover(current.id, false)}
             />
@@ -135,6 +152,7 @@ function UserColumnComponent({
                 requestedByTwitchId={q.requestedByTwitchId}
                 requestedByDisplayName={q.requestedByDisplayName}
                 lastTimePlays={q.requestedAt}
+                waitLabel={waitFor(q)}
                 trackId={q.track.id}
                 onMouseEnter={() => handleItemHover(q.track?.id, true)}
                 onMouseLeave={() => handleItemHover(q.track?.id, false)}
@@ -171,9 +189,12 @@ function UserColumnComponent({
               }`}
               requestedByTwitchId={currentQueueItem?.requestedByTwitchId}
               requestedByDisplayName={currentQueueItem?.requestedByDisplayName}
-              lastTimePlays={current.lastTimePlays}
+              lastTimePlays={
+                currentQueueItem?.requestedAt ?? current.lastTimePlays
+              }
               trackId={current.id}
               isCurrent
+              waitLabel={waitFor(currentQueueItem)}
               onMouseEnter={() => handleItemHover(current.id, true)}
               onMouseLeave={() => handleItemHover(current.id, false)}
             />
@@ -191,6 +212,7 @@ function UserColumnComponent({
     queueWithoutCurrent,
     history,
     handleItemHover,
+    waitFor,
   ]);
 
   return (

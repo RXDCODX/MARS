@@ -70,6 +70,10 @@ public class SoundRequestHub(ISoundRequestPlayback players) : Hub<ISoundRequestH
         [SignalRHidden] CancellationToken cancellationToken
     ) => Players.TrackProgressAsync(seconds, null, cancellationToken);
 
+    /// <summary>Перемотка текущего трека на указанную секунду.</summary>
+    public Task SeekTrack(double seconds, [SignalRHidden] CancellationToken cancellationToken) =>
+        Players.SeekAsync(seconds, cancellationToken);
+
     /// <summary>Переключение на следующий трек.</summary>
     public Task SkipTrack([SignalRHidden] CancellationToken cancellationToken) =>
         Players.SkipAsync(cancellationToken);

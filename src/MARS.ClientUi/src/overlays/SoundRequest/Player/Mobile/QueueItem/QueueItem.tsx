@@ -3,11 +3,9 @@ import { memo, useCallback } from "react";
 
 import { QueueItem as QueueItemType } from "@/shared/api";
 
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { RequesterInline } from "../../components/RequesterInline";
+import { useQueueWaitLabels } from "../../hooks";
+import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./QueueItem.module.scss";
 
 interface QueueItemProperties {
@@ -34,6 +32,8 @@ function QueueItemComponent({
   isDeleting = false,
   isLoading = false,
 }: QueueItemProperties) {
+  const waitFor = useQueueWaitLabels();
+
   const handlePlay = useCallback(() => {
     if (onPlay && !isLoading) {
       onPlay(item);
@@ -60,10 +60,12 @@ function QueueItemComponent({
             {getAuthorsString(item.track.authors)}
           </p>
           <p className={styles.requestedBy}>
-            {getRequestedByString(
-              item.requestedByDisplayName,
-              item.requestedByTwitchId
-            )}
+            <RequesterInline
+              displayName={item.requestedByDisplayName}
+              twitchId={item.requestedByTwitchId}
+              waitLabel={waitFor(item)}
+              avatarSize="1.2em"
+            />
           </p>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
+import { RequesterInline } from "../../components/RequesterInline";
 
 import styles from "./MinimalChipOverlay.module.scss";
 
@@ -38,7 +39,14 @@ export function MinimalChipOverlay() {
             </span>
 
             <span className={styles.metaRow}>
-              <span className={styles.requester}>{info.requester}</span>
+              <span className={styles.requester}>
+                <RequesterInline
+                  requester={info.requester}
+                  avatarUrl={info.requesterAvatarUrl}
+                  color={info.requesterColor}
+                  avatarSize="1em"
+                />
+              </span>
               <span className={styles.time}>
                 {info.elapsedLabel} / {info.durationLabel}
               </span>

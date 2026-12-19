@@ -188,7 +188,10 @@ public sealed class YouTubeService(
             status.UpdateChannel,
             status.LastUpdateCheckUtc,
             status.LastUpdatedUtc,
-            status.ProxyConfigured
+            status.ProxyConfigured,
+            status.PoTokenProviderConfigured,
+            status.PoTokenPluginPresent,
+            status.CookiesConfigured
         );
     }
 

@@ -3,20 +3,18 @@ import { useCallback, useEffect } from "react";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 
 import { CommandCarousel, InfoBar } from "./components";
+import { PrimaryPlayerContext } from "./components/PrimaryPlayerContext";
 import { useStreamOverlayStore } from "./store/useStreamOverlayStore";
 import styles from "./StreamOverlay.module.scss";
 import { StreamOverlayHost } from "./variants";
 
 interface Properties {
-  groupName?: string;
+  isPrimary?: boolean;
   className?: string;
 }
 
-export function StreamOverlay({
-  className,
-  groupName = "mainplayer",
-}: Properties) {
-  const isMainPlayer = groupName === "mainplayer";
+export function StreamOverlay({ className, isPrimary = false }: Properties) {
+  const isMainPlayer = isPrimary;
 
   const currentQueueItem = useStreamOverlayStore(
     state => state.playerState?.currentQueueItem ?? null
@@ -111,7 +109,9 @@ export function StreamOverlay({
       style={{ padding: 0 }}
       data-testid="obs-video-screen"
     >
-      <StreamOverlayHost />
+      <PrimaryPlayerContext.Provider value={isMainPlayer}>
+        <StreamOverlayHost />
+      </PrimaryPlayerContext.Provider>
     </div>
   );
 }

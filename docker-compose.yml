@@ -751,9 +751,32 @@ services:
       <<: *service-env
       YouTube__ProxyUrl: "${YTDLP_PROXY_URL:-http://egress-proxy:7890}"
       YouTube__CookiesFile: "${YTDLP_COOKIES_FILE:-}"
-      YouTube__PoTokenProviderUrl: "${YTDLP_PO_TOKEN_PROVIDER:-}"
+      YouTube__PoTokenProviderUrl: "${YTDLP_PO_TOKEN_PROVIDER:-http://bgutil-provider:4416}"
+    depends_on:
+      bgutil-provider:
+        condition: service_healthy
     volumes:
       - youtube_tool:/app/yt-dlp
+      # Cookies необязательны: смонтируйте файл Netscape в контейнер и укажите
+      # путь в YTDLP_COOKIES_FILE, например
+      # - ./youtube-cookies.txt:/run/secrets/youtube-cookies.txt:ro
+
+  bgutil-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
+    restart: unless-stopped
+    expose: ["4416"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4416/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    environment:
+      HTTP_PROXY: "http://egress-proxy:7890"
+      HTTPS_PROXY: "http://egress-proxy:7890"
+      NO_PROXY: "localhost,127.0.0.1,postgres,rabbitmq,redis,gateway,youtube,egress-proxy"
+    networks:
+      - mars-network
 
   # ─── Observability ──────────────────────────────────────────
   # Трейсы. Заменил jaegertracing/all-in-one: health-check datasource Jaeger

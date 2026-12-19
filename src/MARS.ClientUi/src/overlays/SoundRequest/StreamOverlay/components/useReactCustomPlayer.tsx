@@ -78,9 +78,9 @@ export function useReactCustomPlayer({
 
   const isTrackPlaying =
     !isCachePending &&
-    (effectiveLocalPlaybackOverride === null
-      ? isSignalRIsTrackPlaying
-      : effectiveLocalPlaybackOverride);
+    (isMainPlayer && effectiveLocalPlaybackOverride !== null
+      ? effectiveLocalPlaybackOverride
+      : isSignalRIsTrackPlaying);
 
   const playerReference = useRef<HTMLVideoElement>(null);
   const playerContainerReference = useRef<HTMLDivElement>(null);
@@ -196,6 +196,34 @@ export function useReactCustomPlayer({
     };
   }, [resolveMediaElement]);
 
+  useEffect(() => {
+    const progressText = playerState.currentTrackProgress;
+    if (!progressText) {
+      return;
+    }
+
+    const target = parseDurationToSeconds(progressText);
+    const mediaElement = resolveMediaElement();
+    if (!mediaElement || !Number.isFinite(target) || target < 0) {
+      return;
+    }
+
+    const thresholdSeconds = isMainPlayer ? 2.5 : 1.5;
+
+    if (Math.abs(mediaElement.currentTime - target) > thresholdSeconds) {
+      const maximum = maxTrackTimeSeconds > 0 ? maxTrackTimeSeconds : target;
+      mediaElement.currentTime = Math.min(Math.max(target, 0), maximum);
+      progressAppliedReference.current = true;
+    }
+  }, [
+    isMainPlayer,
+    maxTrackTimeSeconds,
+    playerKey,
+    playerState.currentTrackProgress,
+    playerState.state,
+    resolveMediaElement,
+  ]);
+
   const handleReady = useCallback(() => {
     const savedProgressSeconds = parseDurationToSeconds(
       playerState.currentTrackProgress
@@ -218,9 +246,8 @@ export function useReactCustomPlayer({
   ]);
 
   const handleEnded = useCallback(() => {
-    setLocalPlaybackOverrideState({ key: playerKey, value: false });
-
     if (isMainPlayer) {
+      setLocalPlaybackOverrideState({ key: playerKey, value: false });
       void useStreamOverlayStore.getState().notifyEnded(track);
     }
   }, [isMainPlayer, playerKey, track]);
@@ -251,9 +278,9 @@ export function useReactCustomPlayer({
 
   const handlePlay = useCallback(() => {
     ignorePauseUntilReference.current = Date.now() + pauseSuppressionMs;
-    setLocalPlaybackOverrideState({ key: playerKey, value: true });
 
     if (isMainPlayer) {
+      setLocalPlaybackOverrideState({ key: playerKey, value: true });
       void useStreamOverlayStore
         .getState()
         .syncPlaybackState(PlayerStateStateEnum.Playing);
@@ -263,9 +290,9 @@ export function useReactCustomPlayer({
   const handlePlaying = useCallback(() => {
     isBufferingReference.current = false;
     ignorePauseUntilReference.current = Date.now() + pauseSuppressionMs;
-    setLocalPlaybackOverrideState({ key: playerKey, value: true });
 
     if (isMainPlayer) {
+      setLocalPlaybackOverrideState({ key: playerKey, value: true });
       void useStreamOverlayStore
         .getState()
         .syncPlaybackState(PlayerStateStateEnum.Playing);
@@ -281,13 +308,12 @@ export function useReactCustomPlayer({
       return;
     }
 
-    setLocalPlaybackOverrideState({ key: playerKey, value: false });
-
     if (Date.now() < ignorePauseUntilReference.current) {
       return;
     }
 
     if (isMainPlayer) {
+      setLocalPlaybackOverrideState({ key: playerKey, value: false });
       void useStreamOverlayStore
         .getState()
         .syncPlaybackState(PlayerStateStateEnum.Paused);

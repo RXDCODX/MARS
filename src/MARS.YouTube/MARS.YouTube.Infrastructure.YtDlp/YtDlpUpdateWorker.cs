@@ -13,7 +13,8 @@ namespace MARS.YouTube.Infrastructure.YtDlp;
 public sealed class YtDlpUpdateWorker(
     IYtDlpBinaryManager binaryManager,
     IOptions<YouTubeOptions> options,
-    ILogger<YtDlpUpdateWorker> logger
+    ILogger<YtDlpUpdateWorker> logger,
+    IYtDlpPluginInstaller? pluginInstaller = null
 ) : BackgroundService
 {
     private static readonly TimeSpan BootstrapRetryDelay = TimeSpan.FromMinutes(1);
@@ -22,9 +23,28 @@ public sealed class YtDlpUpdateWorker(
     {
         var settings = options.Value;
 
-        WarnIfPoTokenPluginIsMissing(settings);
-
         await BootstrapWithRetryAsync(stoppingToken);
+
+        if (pluginInstaller is not null)
+        {
+            try
+            {
+                await pluginInstaller.EnsureInstalledAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "yt-dlp plugin installation failed; continuing without it."
+                );
+            }
+        }
+
+        WarnIfPoTokenPluginIsMissing(settings);
 
         using var timer = new PeriodicTimer(settings.UpdateInterval);
 

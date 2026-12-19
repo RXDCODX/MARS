@@ -18,16 +18,15 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
+import { RequesterInline } from "../../components/RequesterInline";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
+  useQueueWaitLabels,
+  useSeekableProgress,
 } from "../../hooks";
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { formatDuration, getAuthorsString } from "../../utils";
 
 import styles from "./SoundRequestPlayerFanzine.module.scss";
 
@@ -45,6 +44,11 @@ export function SoundRequestPlayerFanzine() {
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
 
   const transport = usePlayerTransport();
+  const seekHandlers = useSeekableProgress(
+    transport.durationSeconds,
+    () => transport.progressRatio
+  );
+  const waitFor = useQueueWaitLabels();
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
     handleDeleteFromQueue,
@@ -127,10 +131,13 @@ export function SoundRequestPlayerFanzine() {
               <span className={styles.bylineReq}>
                 {" "}
                 / заказ:{" "}
-                {getRequestedByString(
-                  currentQueueItem.requestedByDisplayName,
-                  currentQueueItem.requestedByTwitchId
-                )}
+                {
+                  <RequesterInline
+                    displayName={currentQueueItem.requestedByDisplayName}
+                    twitchId={currentQueueItem.requestedByTwitchId}
+                    waitLabel={waitFor(currentQueueItem)}
+                  />
+                }
               </span>
             ) : null}
           </p>
@@ -153,6 +160,8 @@ export function SoundRequestPlayerFanzine() {
           <div
             className={styles.progress}
             role="progressbar"
+            tabIndex={0}
+            {...seekHandlers}
             aria-label="Прогресс трека"
             aria-valuemin={0}
             aria-valuemax={durationSeconds}
@@ -257,10 +266,12 @@ export function SoundRequestPlayerFanzine() {
                       </span>
                       <span className={styles.queueMeta}>
                         {getAuthorsString(track?.authors)} ·{" "}
-                        {getRequestedByString(
-                          item.requestedByDisplayName,
-                          item.requestedByTwitchId
-                        )}
+                        <RequesterInline
+                          displayName={item.requestedByDisplayName}
+                          twitchId={item.requestedByTwitchId}
+                          waitLabel={waitFor(item)}
+                          avatarSize="1.15em"
+                        />
                       </span>
                     </span>
 

@@ -4,6 +4,7 @@ import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./LowerThirdOverlay.module.scss";
+import { RequesterInline } from "../../components/RequesterInline";
 
 /**
  * Вариант «Lower Third»: видео на весь кадр, плашка с треком прижата к низу.
@@ -43,7 +44,12 @@ export function LowerThirdOverlay() {
           <span className={styles.body}>
             <span className={styles.title}>{info.title}</span>
             <span className={styles.meta}>
-              {info.authors} · заказал {info.requester}
+              {info.authors} · заказал{" "}
+              <RequesterInline
+                requester={info.requester}
+                avatarUrl={info.requesterAvatarUrl}
+                color={info.requesterColor}
+              />
             </span>
             <OverlayProgress
               ratio={info.progressRatio}

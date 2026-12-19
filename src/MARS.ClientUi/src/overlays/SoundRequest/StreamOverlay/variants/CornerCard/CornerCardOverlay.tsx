@@ -4,6 +4,7 @@ import { OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./CornerCardOverlay.module.scss";
+import { RequesterInline } from "../../components/RequesterInline";
 
 const RING_RADIUS = 26;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -75,7 +76,14 @@ export function CornerCardOverlay() {
           <div className={styles.body}>
             <span className={styles.title}>{info.title}</span>
             <span className={styles.meta}>{info.authors}</span>
-            <span className={styles.requester}>заказал {info.requester}</span>
+            <span className={styles.requester}>
+              заказал{" "}
+              <RequesterInline
+                requester={info.requester}
+                avatarUrl={info.requesterAvatarUrl}
+                color={info.requesterColor}
+              />
+            </span>
             <span className={styles.time}>
               {info.elapsedLabel} / {info.durationLabel}
             </span>

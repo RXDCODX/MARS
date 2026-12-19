@@ -3,12 +3,10 @@ import { useShallow } from "zustand/react/shallow";
 
 import { PlayerStateStateEnum } from "@/shared/api";
 
+import { RequesterInline } from "../../components/RequesterInline";
+import { useQueueWaitLabels } from "../../hooks";
 import { usePlayerStore } from "../../stores/usePlayerStore";
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./CurrentTrack.module.scss";
 
 /**
@@ -23,6 +21,7 @@ function CurrentTrackComponent() {
     }))
   );
 
+  const waitFor = useQueueWaitLabels();
   const track = currentQueueItem?.track;
 
   if (!track) {
@@ -59,11 +58,12 @@ function CurrentTrackComponent() {
           </p>
           {currentQueueItem.requestedByTwitchId && (
             <p className={styles.requestedBy}>
-              Запросил:{" "}
-              {getRequestedByString(
-                currentQueueItem.requestedByDisplayName,
-                currentQueueItem.requestedByTwitchId
-              )}
+              <RequesterInline
+                displayName={currentQueueItem.requestedByDisplayName}
+                twitchId={currentQueueItem.requestedByTwitchId}
+                waitLabel={waitFor(currentQueueItem)}
+                avatarSize="1.2em"
+              />
             </p>
           )}
           <div className={styles.duration}>

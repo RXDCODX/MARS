@@ -15,6 +15,8 @@ import { useToastModal } from "@/shared/utils/ToastModal";
 
 import { usePlayerStore } from "../stores/usePlayerStore";
 
+import { parseDurationToSeconds } from "../utils";
+
 import { readQueueItems } from "./queuePayload";
 
 /**
@@ -434,6 +436,26 @@ export const useSoundRequestPlayer = () => {
   }, [showToast, fetchQueue, fetchHistory]);
 
   // Управление громкостью с debounce и игнорированием обновлений от бэкенда
+  const handleSeek = useCallback(async (seconds: number) => {
+    if (!connectionReference.current) {
+      return;
+    }
+
+    const duration = parseDurationToSeconds(
+      playerStateReference.current?.currentQueueItem?.track?.duration
+    );
+    const bounded =
+      duration > 0
+        ? Math.min(Math.max(seconds, 0), duration)
+        : Math.max(seconds, 0);
+
+    try {
+      await connectionReference.current.send("SeekTrack", bounded);
+    } catch (error) {
+      console.error("[useSoundRequestPlayer] Seek failed:", error);
+    }
+  }, []);
+
   const handleVolumeChange = useCallback(
     (newVolume: number) => {
       // Сразу обновляем локальное состояние для UI
@@ -524,6 +546,7 @@ export const useSoundRequestPlayer = () => {
     handleVolumeChange,
     handleToggleVideoState,
     handleSetVideoState,
+    handleSeek,
   });
 
   // Обновляем ref при изменении функций
@@ -536,6 +559,7 @@ export const useSoundRequestPlayer = () => {
     handleVolumeChange,
     handleToggleVideoState,
     handleSetVideoState,
+    handleSeek,
   };
 
   // Регистрируем actions только один раз при монтировании
@@ -554,6 +578,8 @@ export const useSoundRequestPlayer = () => {
         actionsReference.current.handleToggleVideoState(),
       handleSetVideoState: (next: PlayerStateVideoStateEnum) =>
         actionsReference.current.handleSetVideoState(next),
+      handleSeek: (seconds: number) =>
+        actionsReference.current.handleSeek(seconds),
     };
 
     usePlayerStore.getState().registerActions(actionsProxy);
@@ -587,5 +613,6 @@ export const useSoundRequestPlayer = () => {
     // Обработчики управления отображением (стабильные через useCallback)
     handleToggleVideoState,
     handleSetVideoState,
+    handleSeek,
   };
 };

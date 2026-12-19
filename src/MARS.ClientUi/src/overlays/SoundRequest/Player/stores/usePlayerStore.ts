@@ -20,6 +20,8 @@ interface PlayerStore {
   viewMode: StreamerConsoleViewMode;
   volume: number;
   loading: boolean;
+  seekPreviewRatio: number | null;
+  playbackElapsedSeconds: number;
 
   // Player actions (регистрируются из useSoundRequestPlayer)
   actions: PlayerActions | null;
@@ -41,6 +43,8 @@ interface PlayerStore {
 
   // Методы управления состоянием загрузки
   setLoading: (loading: boolean) => void;
+  setSeekPreviewRatio: (ratio: number | null) => void;
+  setPlaybackElapsedSeconds: (seconds: number) => void;
 
   // Методы управления режимом отображения
   setViewMode: (mode: StreamerConsoleViewMode) => void;
@@ -63,6 +67,7 @@ export interface PlayerActions {
   handleToggleVideoState: () => void;
   /** Установить режим показа напрямую, без циклического переключения. */
   handleSetVideoState: (next: PlayerStateVideoStateEnum) => void;
+  handleSeek?: (seconds: number) => void;
 }
 
 export const usePlayerStore = create<PlayerStore>((set, get) => ({
@@ -73,6 +78,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   viewMode: StreamerConsoleViewMode.Default,
   volume: 0,
   loading: false,
+  seekPreviewRatio: null,
+  playbackElapsedSeconds: 0,
   actions: null,
 
   // Установить состояние плеера
@@ -127,6 +134,11 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   // Установить состояние загрузки
   setLoading: loading => set({ loading }),
+
+  setSeekPreviewRatio: seekPreviewRatio => set({ seekPreviewRatio }),
+
+  setPlaybackElapsedSeconds: playbackElapsedSeconds =>
+    set({ playbackElapsedSeconds }),
 
   // Установить режим отображения
   setViewMode: mode => set({ viewMode: mode }),

@@ -62,5 +62,26 @@ public class SoundRequestNotifierTests
         Assert.True(Swallowed());
     }
 
+    /// <summary>
+    /// Изменение темы пульта уходит всем подписчикам широковещателя.
+    /// </summary>
+    [Fact]
+    public async Task RootStateChangeIsBroadcastWithThemeValue()
+    {
+        using var subscription = _broadcaster.Subscribe("клиент");
+
+        await new SoundRequestNotifier(_broadcaster).NotifyRootStateChangedAsync(
+            "SoundRequestLayout",
+            "hud",
+            "updated"
+        );
+
+        var message = await subscription.Reader.ReadAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(message.RootStateChanged);
+        Assert.Equal("SoundRequestLayout", message.RootStateChanged!.Name);
+        Assert.Equal("hud", message.RootStateChanged!.Value);
+        Assert.Equal("updated", message.RootStateChanged!.ChangeKind);
+    }
+
     private bool Swallowed() => _broadcaster.SubscriberCount == 1;
 }

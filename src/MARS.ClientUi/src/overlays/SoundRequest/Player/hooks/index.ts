@@ -12,3 +12,14 @@ export type {
   PlayerTransportSnapshot,
 } from "./usePlayerSnapshot";
 export { formatClock } from "./clock";
+export { useSeekableProgress } from "../Classic/useSeekableProgress";
+export {
+  useTwitchUserProfile,
+  clearTwitchUserProfileCache,
+} from "./useTwitchUserProfile";
+export {
+  useWaitEstimator,
+  estimateWaitSeconds,
+  formatCompactWait,
+} from "./useWaitEstimate";
+export { useQueueWaitLabels, getQueueWaitLabel } from "./useWaitEstimate";

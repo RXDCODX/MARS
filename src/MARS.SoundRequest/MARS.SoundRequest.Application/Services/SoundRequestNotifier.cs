@@ -49,6 +49,27 @@ public class SoundRequestNotifier(EventBroadcaster<SoundRequestEvent> broadcaste
         );
     }
 
+    public Task NotifyRootStateChangedAsync(
+        string name,
+        string value,
+        string changeKind,
+        string? excludeSubscriberId = null
+    )
+    {
+        return broadcaster.BroadcastExceptAsync(
+            excludeSubscriberId,
+            new SoundRequestEvent
+            {
+                RootStateChanged = new RootStateChangedSnapshot
+                {
+                    Name = name,
+                    Value = value,
+                    ChangeKind = changeKind,
+                },
+            }
+        );
+    }
+
     /// <summary>
     /// Уведомить всех клиентов (включая не в группе "player")
     /// </summary>

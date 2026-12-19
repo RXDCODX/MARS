@@ -11,6 +11,8 @@ vi.mock("@/overlays/SoundRequest/Player/hooks", () => ({
     handleDeleteFromQueue: mocks.handleDeleteFromQueue,
     deletingId: mocks.deletingId,
   }),
+  useQueueWaitLabels: () => () => null,
+  useTwitchUserProfile: () => null,
 }));
 
 import { usePlayerStore } from "../../stores/usePlayerStore";

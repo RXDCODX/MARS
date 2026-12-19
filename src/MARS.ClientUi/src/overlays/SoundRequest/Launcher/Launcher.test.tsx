@@ -114,7 +114,7 @@ describe("SoundRequestLauncher", () => {
     );
     expect(screen.getByTestId("link-video-screen")).toHaveAttribute(
       "href",
-      "/sr/player?overlay=ticker"
+      "/sr/player?overlay=ticker&primary"
     );
     expect(window.localStorage.getItem("SoundRequestOverlayVariant")).toBe(
       "ticker"

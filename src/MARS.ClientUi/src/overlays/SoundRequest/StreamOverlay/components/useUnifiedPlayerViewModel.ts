@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { PlayerState, QueueItem } from "@/shared/api";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 
+import { useIsPrimaryPlayer } from "./PrimaryPlayerContext";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 
 interface UseUnifiedPlayerViewModelResult {
@@ -16,13 +17,13 @@ interface UseUnifiedPlayerViewModelResult {
 }
 
 export function useUnifiedPlayerViewModel(): UseUnifiedPlayerViewModelResult {
-  const { playerStateFromStore, hasUserInteracted, localVolume, isMainPlayer } =
+  const isMainPlayer = useIsPrimaryPlayer();
+  const { playerStateFromStore, hasUserInteracted, localVolume } =
     useStreamOverlayStore(
       useShallow(state => ({
         playerStateFromStore: state.playerState,
         hasUserInteracted: state.hasUserInteracted,
         localVolume: state.localVolume,
-        isMainPlayer: state.isMainPlayerContext,
       }))
     );
 

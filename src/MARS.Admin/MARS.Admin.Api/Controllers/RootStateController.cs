@@ -3,10 +3,12 @@ using MARS.Admin.Application.Services;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Wolverine;
 
 namespace MARS.Admin.Api.Controllers;
 
@@ -16,9 +18,16 @@ namespace MARS.Admin.Api.Controllers;
 public class RootStateController(
     IDbContextFactory<AdminDbContext> dbContextFactory,
     IBusinessActivityLogger businessActivity,
-    ILogger<RootStateController> logger
+    ILogger<RootStateController> logger,
+    IMessageBus? messageBus = null
 ) : ControllerBase
 {
+    private static readonly HashSet<string> PublicThemeKeys =
+    [
+        RootStateKeys.SoundRequestLayout,
+        RootStateKeys.SoundRequestOverlayVariant,
+    ];
+
     [HttpGet]
     public async Task<ActionResult<AdminOperationResult<List<RootState>>>> GetAllKeys(
         CancellationToken cancellationToken = default
@@ -141,6 +150,11 @@ public class RootStateController(
                 }
 
                 await dbContext.SaveChangesAsync(cancellationToken);
+                await PublishThemeChangedAsync(
+                    request.Name,
+                    request.Value ?? string.Empty,
+                    existingState is not null ? "updated" : "created"
+                );
 
                 businessActivity.Log(
                     new BusinessActivity
@@ -217,6 +231,7 @@ public class RootStateController(
                     state.Value = request.Value ?? string.Empty;
                     dbContext.RootState.Update(state);
                     await dbContext.SaveChangesAsync(cancellationToken);
+                    await PublishThemeChangedAsync(name, state.Value, "updated");
 
                     businessActivity.Log(
                         new BusinessActivity
@@ -290,6 +305,7 @@ public class RootStateController(
                 {
                     dbContext.RootState.Remove(state);
                     await dbContext.SaveChangesAsync(cancellationToken);
+                    await PublishThemeChangedAsync(name, string.Empty, "deleted");
 
                     businessActivity.Log(
                         new BusinessActivity
@@ -329,5 +345,29 @@ public class RootStateController(
         }
 
         return Ok(result);
+    }
+
+    private async Task PublishThemeChangedAsync(string name, string value, string changeKind)
+    {
+        if (messageBus is null || !PublicThemeKeys.Contains(name))
+        {
+            return;
+        }
+
+        try
+        {
+            await messageBus.PublishAsync(
+                new RootStateChangedEvent
+                {
+                    Name = name,
+                    Value = value,
+                    ChangeKind = changeKind,
+                }
+            );
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось опубликовать изменение RootState {Name}", name);
+        }
     }
 }

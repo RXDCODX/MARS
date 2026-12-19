@@ -34,6 +34,8 @@ public class YtDlpArgumentsTests
         Assert.Contains("--cookies", arguments);
         Assert.Contains("/run/secrets/youtube-cookies.txt", arguments);
         Assert.Contains("youtubepot-bgutilhttp:base_url=http://bgutil:4416", arguments);
+        Assert.Contains("--plugin-dirs", arguments);
+        Assert.Contains(Path.Combine("/app/yt-dlp", "yt-dlp-plugins"), arguments);
     }
 
     [Fact]

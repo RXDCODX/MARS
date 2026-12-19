@@ -1,5 +1,48 @@
 import "@testing-library/jest-dom/vitest";
 
+const hubMock = vi.hoisted(() => {
+  const acquired: Record<string, (payload: unknown) => void>[] = [];
+  const adapter = {
+    status: "connected",
+    subscribeStatus: vi.fn(() => () => {}),
+    connect: vi.fn().mockResolvedValue(undefined),
+    send: vi.fn().mockResolvedValue(undefined),
+    invoke: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn().mockResolvedValue(undefined),
+    on: vi.fn(() => () => {}),
+    off: vi.fn(),
+  };
+  return {
+    acquired,
+    connection: {
+      acquire: vi.fn(
+        (handlers?: Record<string, (payload: unknown) => void>) => {
+          const entry = handlers ?? {};
+          acquired.push(entry);
+          return () => {
+            const index = acquired.indexOf(entry);
+            if (index >= 0) acquired.splice(index, 1);
+          };
+        }
+      ),
+      start: vi.fn().mockResolvedValue(adapter),
+      stop: vi.fn().mockResolvedValue(undefined),
+      current: vi.fn(() => adapter),
+    },
+    emit(name: string, payload: unknown) {
+      for (const handlers of [...acquired]) {
+        handlers[name]?.(payload);
+      }
+    },
+  };
+});
+
+vi.mock("@/shared/api/realtime/hubConnections", () => ({
+  soundRequestConnection: hubMock.connection,
+  scoreboardConnection: hubMock.connection,
+  steamConnection: hubMock.connection,
+}));
+
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,6 +74,8 @@ const resetEnvironment = () => {
   history.replaceState(null, "", "/");
   localStorage.clear();
   transport.reset();
+  hubMock.connection.acquire.mockClear();
+  hubMock.connection.start.mockClear();
 };
 
 describe("тема пульта", () => {
@@ -161,6 +206,62 @@ describe("тема пульта", () => {
       )
     );
   });
+
+  it("live RootStateChanged обновляет тему, адрес и localStorage", async () => {
+    const { result } = renderHook(() => useSelectedLayout());
+
+    act(() => {
+      hubMock.emit("RootStateChanged", {
+        name: "SoundRequestLayout",
+        value: "hud",
+        changeKind: "updated",
+      });
+    });
+
+    expect(result.current.layout).toBe("hud");
+    expect(localStorage.getItem(LAYOUT_STORAGE_KEY)).toBe("hud");
+    expect(new URL(location.href).searchParams.get(LAYOUT_QUERY_KEY)).toBe(
+      "hud"
+    );
+    expect(hubMock.connection.acquire).toHaveBeenCalledWith(
+      expect.objectContaining({ RootStateChanged: expect.any(Function) })
+    );
+  });
+
+  it("live-событие с чужим или неизвестным значением игнорируется", async () => {
+    const { result } = renderHook(() => useSelectedLayout());
+
+    act(() => {
+      hubMock.emit("RootStateChanged", {
+        name: "SoundRequestOverlayVariant",
+        value: "split-panel",
+      });
+      hubMock.emit("RootStateChanged", {
+        name: "SoundRequestLayout",
+        value: "rainbow",
+      });
+    });
+
+    expect(result.current.layout).toBe("classic");
+  });
+
+  it("storage-событие соседней вкладки обновляет тему и адрес", async () => {
+    const { result } = renderHook(() => useSelectedLayout());
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: LAYOUT_STORAGE_KEY,
+          newValue: "deck",
+        })
+      );
+    });
+
+    expect(result.current.layout).toBe("deck");
+    expect(new URL(location.href).searchParams.get(LAYOUT_QUERY_KEY)).toBe(
+      "deck"
+    );
+  });
 });
 
 describe("тема оверлея", () => {
@@ -213,6 +314,22 @@ describe("тема оверлея", () => {
           value: "minimal-chip",
         })
       )
+    );
+  });
+
+  it("live RootStateChanged переключает вариант оверлея", async () => {
+    const { result } = renderHook(() => useSelectedOverlay());
+
+    act(() => {
+      hubMock.emit("RootStateChanged", {
+        name: "SoundRequestOverlayVariant",
+        value: "ticker",
+      });
+    });
+
+    expect(result.current.variant).toBe("ticker");
+    expect(new URL(location.href).searchParams.get(OVERLAY_QUERY_KEY)).toBe(
+      "ticker"
     );
   });
 });

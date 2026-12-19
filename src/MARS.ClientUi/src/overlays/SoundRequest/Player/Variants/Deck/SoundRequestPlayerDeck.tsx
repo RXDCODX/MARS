@@ -22,12 +22,12 @@ import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
+  useSeekableProgress,
 } from "../../hooks";
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { useQueueWaitLabels } from "../../hooks";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
 
 import { DeckCueList } from "./DeckCueList";
 import styles from "./SoundRequestPlayerDeck.module.scss";
@@ -68,6 +68,11 @@ export function SoundRequestPlayerDeck() {
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
 
   const transport = usePlayerTransport();
+  const waitFor = useQueueWaitLabels();
+  const seekHandlers = useSeekableProgress(
+    transport.durationSeconds,
+    () => transport.progressRatio
+  );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
     handleDeleteFromQueue,
@@ -182,6 +187,8 @@ export function SoundRequestPlayerDeck() {
               className={styles.ring}
               viewBox="0 0 200 200"
               role="progressbar"
+              tabIndex={0}
+              {...seekHandlers}
               aria-label="Прогресс трека"
               aria-valuemin={0}
               aria-valuemax={durationSeconds}
@@ -228,12 +235,15 @@ export function SoundRequestPlayerDeck() {
                 : "Добавьте трек в очередь"}
             </p>
             <p className={styles.requester}>
-              {currentQueueItem
-                ? `REQ ${getRequestedByString(
-                    currentQueueItem.requestedByDisplayName,
-                    currentQueueItem.requestedByTwitchId
-                  ).toUpperCase()}`
-                : "REQ —"}
+              {currentQueueItem ? (
+                <RequesterInline
+                  displayName={currentQueueItem.requestedByDisplayName}
+                  twitchId={currentQueueItem.requestedByTwitchId}
+                  waitLabel={waitFor(currentQueueItem)}
+                />
+              ) : (
+                "REQ —"
+              )}
             </p>
           </div>
 
@@ -340,12 +350,15 @@ export function SoundRequestPlayerDeck() {
               <div>
                 <dt>Заказ</dt>
                 <dd>
-                  {nextTrack
-                    ? getRequestedByString(
-                        nextTrack.requestedByDisplayName,
-                        nextTrack.requestedByTwitchId
-                      )
-                    : "—"}
+                  {nextTrack ? (
+                    <RequesterInline
+                      displayName={nextTrack.requestedByDisplayName}
+                      twitchId={nextTrack.requestedByTwitchId}
+                      waitLabel={waitFor(nextTrack)}
+                    />
+                  ) : (
+                    "—"
+                  )}
                 </dd>
               </div>
               <div>

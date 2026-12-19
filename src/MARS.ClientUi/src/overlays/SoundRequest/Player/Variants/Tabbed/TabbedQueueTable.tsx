@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
+import { useQueueWaitLabels } from "../../hooks";
 
 import styles from "./SoundRequestPlayerTabbed.module.scss";
 
@@ -32,6 +31,7 @@ function TabbedQueueTableComponent({
   onMoveUp,
   onMoveDown,
 }: TabbedQueueTableProperties) {
+  const waitFor = useQueueWaitLabels();
   if (items.length === 0) {
     return (
       <p className={styles.emptyNote}>
@@ -67,10 +67,6 @@ function TabbedQueueTableComponent({
         <tbody>
           {items.map((item, index) => {
             const track = item.track;
-            const requester = getRequestedByString(
-              item.requestedByDisplayName,
-              item.requestedByTwitchId
-            );
 
             return (
               <tr
@@ -100,10 +96,11 @@ function TabbedQueueTableComponent({
                 </td>
                 <td className={styles.colRequester}>
                   <span className={styles.requesterChip}>
-                    <span className={styles.requesterAvatar} aria-hidden="true">
-                      {requester.slice(0, 1).toUpperCase()}
-                    </span>
-                    {requester}
+                    <RequesterInline
+                      displayName={item.requestedByDisplayName}
+                      twitchId={item.requestedByTwitchId}
+                      waitLabel={waitFor(item)}
+                    />
                   </span>
                 </td>
                 <td className={styles.colRequested}>

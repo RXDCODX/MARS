@@ -12,12 +12,14 @@ public class SoundRequestEvent : OverlayEventAbstract
 {
     public PlayerStateSnapshot? PlayerStateChange { get; set; }
     public QueueState? QueueChanged { get; set; }
+    public RootStateChangedSnapshot? RootStateChanged { get; set; }
 
     public enum EventOneofCase
     {
         None = 0,
         PlayerStateChange = 1,
         QueueChanged = 2,
+        RootStateChanged = 3,
     }
 
     public EventOneofCase EventCase
@@ -28,6 +30,8 @@ public class SoundRequestEvent : OverlayEventAbstract
                 return EventOneofCase.PlayerStateChange;
             if (QueueChanged is not null)
                 return EventOneofCase.QueueChanged;
+            if (RootStateChanged is not null)
+                return EventOneofCase.RootStateChanged;
             return EventOneofCase.None;
         }
     }

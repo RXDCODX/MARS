@@ -46,6 +46,9 @@ public interface ISoundRequestPlayback
         CancellationToken cancellationToken
     );
 
+    /// <summary>Перемотка текущего трека на указанную секунду.</summary>
+    Task SeekAsync(double seconds, CancellationToken cancellationToken);
+
     /// <summary>Переключение на следующий трек.</summary>
     Task SkipAsync(CancellationToken cancellationToken);
 

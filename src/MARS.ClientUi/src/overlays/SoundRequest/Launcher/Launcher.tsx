@@ -17,7 +17,15 @@ import {
 import styles from "./Launcher.module.scss";
 
 function SoundRequestOverlayPage() {
-  return <StreamOverlay />;
+  const location = useLocation();
+  const parameters = new URLSearchParams(location.search);
+  const primaryValue = parameters.get("primary");
+  const isPrimary =
+    parameters.has("primary") &&
+    primaryValue !== "0" &&
+    primaryValue !== "false";
+
+  return <StreamOverlay isPrimary={isPrimary} />;
 }
 
 function SoundRequestConsolePage() {
@@ -40,7 +48,7 @@ function SoundRequestStartScreen() {
   return (
     <div className={styles["choose-path"]} data-testid="obs-choose-path">
       <Link
-        to={`/sr/player?overlay=${overlayVariant}`}
+        to={`/sr/player?overlay=${overlayVariant}&primary`}
         className={styles.column}
         data-testid="link-video-screen"
       >

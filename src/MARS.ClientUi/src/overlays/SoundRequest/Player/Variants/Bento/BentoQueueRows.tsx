@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
+import { useQueueWaitLabels } from "../../hooks";
 
 import styles from "./SoundRequestPlayerBento.module.scss";
 
@@ -30,6 +29,7 @@ function BentoQueueRowsComponent({
   onMoveUp,
   onMoveDown,
 }: BentoQueueRowsProperties) {
+  const waitFor = useQueueWaitLabels();
   if (items.length === 0) {
     return <p className={styles.tileEmpty}>Очередь пуста.</p>;
   }
@@ -66,10 +66,11 @@ function BentoQueueRowsComponent({
             </span>
 
             <span className={styles.queueRequester}>
-              {getRequestedByString(
-                item.requestedByDisplayName,
-                item.requestedByTwitchId
-              )}
+              <RequesterInline
+                displayName={item.requestedByDisplayName}
+                twitchId={item.requestedByTwitchId}
+                waitLabel={waitFor(item)}
+              />
             </span>
 
             <span className={styles.queueActions}>

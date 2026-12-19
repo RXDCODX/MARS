@@ -10,8 +10,12 @@ internal sealed class FakeYtDlpProcessExecutor : IYtDlpProcessExecutor
 
     public string? LastFileName { get; private set; }
 
+    public int Calls { get; private set; }
+
     /// <summary>Позволяет тесту создать файлы, которые обычно пишет yt-dlp.</summary>
     public Action<IReadOnlyList<string>>? OnExecute { get; set; }
+
+    public Func<int, IReadOnlyList<string>, YtDlpProcessResult>? ResultByCall { get; set; }
 
     public Task<YtDlpProcessResult> ExecuteAsync(
         string fileName,
@@ -22,8 +26,9 @@ internal sealed class FakeYtDlpProcessExecutor : IYtDlpProcessExecutor
     {
         LastFileName = fileName;
         LastArguments.AddRange(arguments);
+        Calls += 1;
         OnExecute?.Invoke(arguments);
 
-        return Task.FromResult(Result);
+        return Task.FromResult(ResultByCall?.Invoke(Calls, arguments) ?? Result);
     }
 }

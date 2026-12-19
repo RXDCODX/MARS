@@ -93,6 +93,79 @@ describe("useReactCustomPlayer", () => {
     expect(props.volume).toBe(0.5);
   });
 
+  it("ведомый плеер muted и не шлёт события в хаб", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    useStreamOverlayStore.setState({
+      connection: { send } as never,
+      playerState: {
+        state: PlayerStateStateEnum.Playing,
+        volume: 50,
+      } as never,
+    });
+    const { result } = renderHook(() =>
+      useReactCustomPlayer({ ...baseParams(), isMainPlayer: false })
+    );
+    const props = () =>
+      (
+        result.current.playerElement as ReactElement<
+          Record<string, (...args: never[]) => void>
+        >
+      ).props;
+    const rawProps = (
+      result.current.playerElement as ReactElement<Record<string, unknown>>
+    ).props;
+
+    expect(rawProps.muted).toBe(true);
+    expect(rawProps.playing).toBe(true);
+
+    await act(async () => {
+      props().onPlay?.();
+      props().onProgress?.({ currentTarget: { currentTime: 42 } } as never);
+      props().onPause?.();
+    });
+
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.playbackInfo.isTrackPlaying).toBe(true);
+  });
+
+  it("ведомый плеер синхронизирует позицию по состоянию хаба", async () => {
+    useStreamOverlayStore.setState({
+      playerState: {
+        state: PlayerStateStateEnum.Paused,
+        volume: 50,
+        currentTrackProgress: "0:10",
+      } as never,
+    });
+    function Harness() {
+      const playerState = useStreamOverlayStore(state => state.playerState);
+      const { playerContainerRef, playerElement } = useReactCustomPlayer({
+        ...baseParams(),
+        playerState: playerState as never,
+        isMainPlayer: false,
+      });
+      return <div ref={playerContainerRef}>{playerElement}</div>;
+    }
+
+    const { container } = render(<Harness />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(video.currentTime).toBeCloseTo(10, 0);
+
+    await act(async () => {
+      useStreamOverlayStore.setState({
+        playerState: {
+          state: PlayerStateStateEnum.Paused,
+          volume: 50,
+          currentTrackProgress: "0:42",
+        } as never,
+      });
+      await Promise.resolve();
+    });
+    expect(video.currentTime).toBeCloseTo(42, 0);
+  });
+
   it("обрабатывает события плеера", async () => {
     const { result } = renderHook(() => useReactCustomPlayer(baseParams()));
     const props = () =>
@@ -274,7 +347,7 @@ describe("useReactCustomPlayer", () => {
     }
   });
 
-  it("не главный плеер: не шлёт события в хаб, но override играет/останавливает локально", async () => {
+  it("не главный плеер: muted, не шлёт события в хаб и следует состоянию хаба", async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     useStreamOverlayStore.setState({
       connection: { send } as never,
@@ -308,7 +381,7 @@ describe("useReactCustomPlayer", () => {
     await act(async () => {
       props().onEnded?.();
     });
-    expect(result.current.playbackInfo.isTrackPlaying).toBe(false);
+    expect(result.current.playbackInfo.isTrackPlaying).toBe(true);
     expect(send).not.toHaveBeenCalled();
   });
 

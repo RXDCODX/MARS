@@ -17,7 +17,7 @@ public class YouTubeOptionsTests
         Assert.Equal(60, options.MetadataTimeoutSeconds);
         Assert.Equal(15, options.DownloadTimeoutMinutes);
         Assert.Equal(Path.Combine("/app/yt-dlp", "versions"), options.VersionsDirectory);
-        Assert.Equal(Path.Combine("/app/yt-dlp", "plugins"), options.PluginsDirectory);
+        Assert.Equal(Path.Combine("/app/yt-dlp", "yt-dlp-plugins"), options.PluginsDirectory);
         Assert.Equal(Path.Combine("/app/yt-dlp", "current"), options.CurrentBinaryPath);
         Assert.Equal(TimeSpan.FromSeconds(60), options.MetadataTimeout);
         Assert.Equal(TimeSpan.FromMinutes(15), options.DownloadTimeout);

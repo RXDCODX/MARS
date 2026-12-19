@@ -80,10 +80,22 @@ describe("StreamOverlay", () => {
     ).toBeInTheDocument();
   });
 
+  it("пробрасывает isPrimary в контекст главного плеера", async () => {
+    seedOverlayStore();
+
+    const { unmount } = render(<StreamOverlay isPrimary={false} />);
+    expect(useStreamOverlayStore.getState().isMainPlayerContext).toBe(false);
+    unmount();
+
+    seedOverlayStore();
+    render(<StreamOverlay isPrimary />);
+    expect(useStreamOverlayStore.getState().isMainPlayerContext).toBe(true);
+  });
+
   it("рендерит играющий трек из seeded стора", async () => {
     seedOverlayStore();
 
-    render(<StreamOverlay />);
+    render(<StreamOverlay isPrimary />);
 
     expect(
       await screen.findByTestId("obs-video-screen", undefined, {

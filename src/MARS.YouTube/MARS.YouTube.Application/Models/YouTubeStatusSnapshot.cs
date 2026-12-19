@@ -8,5 +8,8 @@ public sealed record YouTubeStatusSnapshot(
     string UpdateChannel,
     DateTimeOffset? LastUpdateCheckUtc,
     DateTimeOffset? LastUpdatedUtc,
-    bool ProxyConfigured
+    bool ProxyConfigured,
+    bool PoTokenProviderConfigured = false,
+    bool PoTokenPluginPresent = false,
+    bool CookiesConfigured = false
 );

@@ -18,10 +18,13 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
+import { RequesterInline } from "../../components/RequesterInline";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
+  useQueueWaitLabels,
+  useSeekableProgress,
 } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
 
@@ -65,6 +68,11 @@ export function SoundRequestPlayerHud() {
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
 
   const transport = usePlayerTransport();
+  const seekHandlers = useSeekableProgress(
+    transport.durationSeconds,
+    () => transport.progressRatio
+  );
+  const waitFor = useQueueWaitLabels();
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
     handleDeleteFromQueue,
@@ -172,9 +180,15 @@ export function SoundRequestPlayerHud() {
               </span>
             )}
             <span className={styles.targetTag}>
-              {currentQueueItem?.requestedByDisplayName?.trim() ||
-                currentQueueItem?.requestedByTwitchId?.trim() ||
-                "no-requester"}
+              {currentQueueItem ? (
+                <RequesterInline
+                  displayName={currentQueueItem.requestedByDisplayName}
+                  twitchId={currentQueueItem.requestedByTwitchId}
+                  waitLabel={waitFor(currentQueueItem)}
+                />
+              ) : (
+                "no-requester"
+              )}
             </span>
           </div>
 
@@ -234,6 +248,8 @@ export function SoundRequestPlayerHud() {
           <div
             className={styles.progress}
             role="progressbar"
+            tabIndex={0}
+            {...seekHandlers}
             aria-label="Прогресс трека"
             aria-valuemin={0}
             aria-valuemax={durationSeconds}
