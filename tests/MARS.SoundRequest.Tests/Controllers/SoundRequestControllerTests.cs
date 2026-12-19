@@ -1,7 +1,5 @@
 using System.Net;
 using MARS.Platform.Infrastructure.Events;
-using MARS.Platform.Infrastructure.Grpc;
-using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Models;
@@ -12,6 +10,7 @@ using MARS.SoundRequest.Api.Controllers;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
+using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
@@ -46,7 +45,7 @@ public class SoundRequestControllerTests : IDisposable
     private readonly MainPlayer _player;
     private readonly SoundRequestController _controller;
     private readonly Mock<IYouTubeApi> _youTubeApi = new();
-    private readonly Mock<IMediaStorageApi> _mediaStorage = new();
+    private readonly Mock<IYouTubeMediaCache> _youTubeCache = new();
     private bool _started;
 
     public SoundRequestControllerTests()
@@ -73,22 +72,16 @@ public class SoundRequestControllerTests : IDisposable
             _lifetime,
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             Mock.Of<IBusinessActivityLogger>(),
-            NullLogger<MainPlayer>.Instance
+            NullLogger<MainPlayer>.Instance,
+            _youTubeCache.Object
         );
 
-        var grpcClient = new Mock<IMarsGrpcClient>();
-        grpcClient.SetupGet(client => client.MediaStorage).Returns(_mediaStorage.Object);
-        _mediaStorage
-            .Setup(storage =>
-                storage.GetYouTubeCacheStatusAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
+        _youTubeCache
+            .Setup(cache => cache.GetStatusAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((YouTubeCacheInfo?)null);
-        _mediaStorage
-            .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+        _youTubeCache
+            .Setup(cache =>
+                cache.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
@@ -102,18 +95,15 @@ public class SoundRequestControllerTests : IDisposable
                         "queued",
                         string.Empty,
                         string.Empty,
-                        string.Empty,
-                        0,
-                        null,
                         "queued",
-                        "none",
+                        "queued",
                         null
                     )
             );
 
         var service = new SoundRequestCommandsService(
             _youTubeApi.Object,
-            grpcClient.Object,
+            _youTubeCache.Object,
             new SoundCloudResolver(NullLogger<SoundCloudResolver>.Instance),
             _queue,
             _factory,
@@ -131,7 +121,7 @@ public class SoundRequestControllerTests : IDisposable
             _queue,
             new YouTubeCatalogService(
                 _youTubeApi.Object,
-                grpcClient.Object,
+                _youTubeCache.Object,
                 NullLogger<YouTubeCatalogService>.Instance
             ),
             NullLogger<SoundRequestController>.Instance
@@ -472,19 +462,14 @@ public class SoundRequestControllerTests : IDisposable
     public async Task KnownCacheStatusIsReturned()
     {
         await StartAsync();
-        _mediaStorage
-            .Setup(storage =>
-                storage.GetYouTubeCacheStatusAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>())
-            )
+        _youTubeCache
+            .Setup(cache => cache.GetStatusAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>()))
             .ReturnsAsync(
                 new YouTubeCacheInfo(
                     "dQw4w9WgXcQ",
                     "downloading",
                     string.Empty,
                     string.Empty,
-                    "Начало",
-                    180,
-                    null,
                     "downloading",
                     "none",
                     null

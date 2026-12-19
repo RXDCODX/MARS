@@ -16,7 +16,7 @@ partial class MediaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218135223_AddRequestedByDisplayNameAndRemoveSpotify";
+    public override string LastMigrationId => "20261219145501_AddYouTubeCacheStorage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -175,6 +175,55 @@ partial class MediaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SoundRequestRootState", "media");
             });
 
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.YouTubeCacheChunk", b =>
+            {
+                b.Property<string>("VideoId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer");
+
+                b.Property<int>("ChunkIndex")
+                    .HasColumnType("integer");
+
+                b.Property<byte[]>("Data")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.HasKey("VideoId", "Kind", "ChunkIndex");
+
+                b.ToTable("YouTubeCacheChunks", "media");
+            });
+
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.YouTubeCacheMedia", b =>
+            {
+                b.Property<string>("VideoId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Container")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("FormatId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<long>("TotalBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("VideoId", "Kind");
+
+                b.ToTable("YouTubeCacheMedia", "media");
+            });
+
         modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.PlayerState", b =>
             {
                 b.HasOne("MARS.SoundRequest.Domain.Entities.QueueItem", "CurrentQueueItem")
@@ -194,6 +243,15 @@ partial class MediaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Track");
+            });
+
+        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.YouTubeCacheChunk", b =>
+            {
+                b.HasOne("MARS.SoundRequest.Domain.Entities.YouTubeCacheMedia", null)
+                    .WithMany()
+                    .HasForeignKey("VideoId", "Kind")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

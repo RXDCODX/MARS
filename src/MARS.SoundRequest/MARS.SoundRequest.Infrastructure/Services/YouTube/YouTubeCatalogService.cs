@@ -1,21 +1,16 @@
-using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.SoundRequest.Application.Models;
+using MARS.SoundRequest.Application.YouTubeCache;
 using Microsoft.Extensions.Logging;
 
 namespace MARS.SoundRequest.Infrastructure.Services.YouTube;
 
 /// <summary>
-/// Поиск YouTube и состояние RAM-кеша для REST-формы SoundRequest.
+/// Поиск YouTube и состояние локального кеша для REST-формы SoundRequest.
 /// </summary>
-/// <remarks>
-/// Сервис не запускает yt-dlp сам: поиск идёт через <c>MARS.YouTube</c>, а кеш —
-/// через gRPC MediaStorage. Обе зависимости заменяемы, поэтому REST-тесты не
-/// ходят в сеть.
-/// </remarks>
 public sealed class YouTubeCatalogService(
     IYouTubeApi youTubeApi,
-    IMarsGrpcClient grpcClient,
+    IYouTubeMediaCache youTubeCache,
     ILogger<YouTubeCatalogService> logger
 )
 {
@@ -53,10 +48,7 @@ public sealed class YouTubeCatalogService(
 
         if (!string.IsNullOrWhiteSpace(videoId))
         {
-            var info = await grpcClient.MediaStorage.GetYouTubeCacheStatusAsync(
-                videoId,
-                cancellationToken
-            );
+            var info = await youTubeCache.GetStatusAsync(videoId, cancellationToken);
 
             if (info is not null)
             {

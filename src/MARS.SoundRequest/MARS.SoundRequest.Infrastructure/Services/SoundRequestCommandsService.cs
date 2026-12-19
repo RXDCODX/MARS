@@ -1,9 +1,9 @@
-using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
+using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
@@ -16,7 +16,7 @@ namespace MARS.SoundRequest.Infrastructure.Services;
 
 public class SoundRequestCommandsService(
     IYouTubeApi youTubeApi,
-    IMarsGrpcClient grpcClient,
+    IYouTubeMediaCache youTubeCache,
     SoundCloudResolver soundCloudResolver,
     SoundRequestUserQueue queue,
     IDbContextFactory<MediaDbContext> dbFactory,
@@ -162,6 +162,8 @@ public class SoundRequestCommandsService(
                 {
                     await PersistTrackMediaAsync(queueItem.TrackId, info, cancellationToken);
                 }
+
+                youTubeCache.RequestReconcile();
 
                 if ((wasPlayerStopped || wasPlayerWaiting) && queueCountBefore == 0)
                 {
@@ -386,6 +388,8 @@ public class SoundRequestCommandsService(
                 await NotifyQueueChangedAsync();
             }
 
+            youTubeCache.RequestReconcile();
+
             var addedCount = addedTracks;
             result = $"Добавлено треков: {addedCount}";
 
@@ -507,6 +511,7 @@ public class SoundRequestCommandsService(
                     }
 
                     await NotifyQueueChangedAsync();
+                    youTubeCache.RequestReconcile();
 
                     if (itemsToCancel is [{ Track: not null }])
                     {
@@ -563,6 +568,7 @@ public class SoundRequestCommandsService(
 
                 var removedCount = await queue.ClearQueueAsync();
                 await NotifyQueueChangedAsync();
+                youTubeCache.RequestReconcile();
 
                 if (removedCount > 0)
                 {
@@ -663,6 +669,7 @@ public class SoundRequestCommandsService(
                         {
                             await mainPlayer.PlayAsync(movedItem, cancellationToken);
                             await NotifyQueueChangedAsync();
+                            youTubeCache.RequestReconcile();
 
                             result = $"▶️ Сейчас играет: {movedItem.Track!.Title}";
                             businessActivity.Log(
@@ -731,6 +738,7 @@ public class SoundRequestCommandsService(
             else
             {
                 await NotifyQueueChangedAsync();
+                youTubeCache.RequestReconcile();
                 result = "✅ Позиция обновлена";
             }
         }
@@ -750,6 +758,7 @@ public class SoundRequestCommandsService(
         {
             await stateManager.StopPlaybackAsync(notify: true);
             await NotifyQueueChangedAsync();
+            youTubeCache.RequestReconcile();
             result = "⏹ Воспроизведение остановлено";
             businessActivity.Log(
                 new BusinessActivity
@@ -1233,12 +1242,7 @@ public class SoundRequestCommandsService(
 
         try
         {
-            var info = await grpcClient.MediaStorage.EnsureYouTubeCacheAsync(
-                videoId,
-                url,
-                wantVideo,
-                cancellationToken
-            );
+            var info = await youTubeCache.EnsureAsync(videoId, url, wantVideo, cancellationToken);
 
             // Поля перезаписываются целиком, включая очистку: старый mediaUrl
             // после вытеснения — мёртвая ссылка, и клиент не должен её увидеть.

@@ -20,7 +20,7 @@ public class TrackMediaFieldsMappingTests
             TrackName = "Начало",
             Url = new Uri("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
             VideoId = "dQw4w9WgXcQ",
-            MediaUrl = "/api/MediaStorage/cache/dQw4w9WgXcQ/video.mp4",
+            MediaUrl = "/api/SoundRequest/cache/dQw4w9WgXcQ/video.mp4",
             MediaKind = "video",
             CacheStatus = "ready",
         };

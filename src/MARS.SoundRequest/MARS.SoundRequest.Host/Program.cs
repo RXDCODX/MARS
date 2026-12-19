@@ -12,10 +12,13 @@ using MARS.SoundRequest.Api.Hubs;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Ports;
 using MARS.SoundRequest.Application.Services;
+using MARS.SoundRequest.Application.YouTubeCache;
+using MARS.SoundRequest.Host.Services.Caching;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
+using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -40,6 +43,9 @@ public class Program
         // Configuration
         builder.Services.Configure<SoundRequestConfiguration>(
             builder.Configuration.GetSection(SoundRequestConfiguration.SectionName)
+        );
+        builder.Services.Configure<YouTubeCacheOptions>(
+            builder.Configuration.GetSection(YouTubeCacheOptions.SectionName)
         );
 
         // Database
@@ -79,6 +85,20 @@ public class Program
         builder.Services.AddSingleton<SoundRequestNotifier>();
         builder.Services.AddSingleton<YouTubeCatalogService>();
         builder.Services.AddSingleton<SoundCloudResolver>();
+
+        builder.Services.AddSingleton<YouTubeCacheRepository>();
+        builder.Services.AddSingleton<YouTubeMediaCacheStore>();
+        builder.Services.AddSingleton<YouTubeMediaCacheService>();
+        builder.Services.AddSingleton<IYouTubeMediaCache>(provider =>
+            provider.GetRequiredService<YouTubeMediaCacheService>()
+        );
+        builder.Services.AddSingleton<YouTubeCacheRelay>();
+        builder.Services.AddSingleton<YouTubeCacheStateApplier>();
+        builder.Services.AddSingleton<YouTubeCacheWindowWorker>();
+        builder.Services.AddHostedService(provider =>
+            provider.GetRequiredService<YouTubeCacheStateApplier>()
+        );
+
         builder.Services.AddSingleton<MainPlayer>();
         builder.Services.AddSingleton<SoundRequestCommandsService>();
 
@@ -94,8 +114,10 @@ public class Program
         // SoundBar services удалены: координация mute переехала в MARS.Alerts
         // (SoundMuteCoordinator), который вызывает REST mute/unmute напрямую.
 
-        // Hosted services
+        // Hosted services: сначала подписчик событий кеша, затем плеер (сверяет
+        // текущий трек на старте), затем воркер окна кеша.
         builder.Services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<MainPlayer>());
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<YouTubeCacheWindowWorker>());
 
         builder.Services.AddControllers();
 

@@ -10,6 +10,8 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
     public DbSet<QueueItem> QueueItems => Set<QueueItem>();
     public DbSet<PlayerState> PlayerStates => Set<PlayerState>();
     public DbSet<SoundRequestRootState> SoundRequestRootState => Set<SoundRequestRootState>();
+    public DbSet<YouTubeCacheMedia> YouTubeCacheMedia => Set<YouTubeCacheMedia>();
+    public DbSet<YouTubeCacheChunk> YouTubeCacheChunks => Set<YouTubeCacheChunk>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,6 +54,35 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
         modelBuilder.Entity<SoundRequestRootState>(entity =>
         {
             entity.HasKey(e => e.Name);
+        });
+
+        modelBuilder.Entity<YouTubeCacheMedia>(entity =>
+        {
+            entity.ToTable("YouTubeCacheMedia");
+            entity.HasKey(e => new { e.VideoId, e.Kind });
+            entity.Property(e => e.VideoId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Kind).HasConversion<int>();
+            entity.Property(e => e.Container).HasMaxLength(16);
+            entity.Property(e => e.FormatId).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<YouTubeCacheChunk>(entity =>
+        {
+            entity.ToTable("YouTubeCacheChunks");
+            entity.HasKey(e => new
+            {
+                e.VideoId,
+                e.Kind,
+                e.ChunkIndex,
+            });
+            entity.Property(e => e.VideoId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Kind).HasConversion<int>();
+            entity.Property(e => e.Data).IsRequired();
+            entity
+                .HasOne<YouTubeCacheMedia>()
+                .WithMany()
+                .HasForeignKey(e => new { e.VideoId, e.Kind })
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 
