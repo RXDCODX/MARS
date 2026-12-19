@@ -299,6 +299,65 @@ public class YouTubeServiceTests
     }
 
     [Fact]
+    public async Task ResolveMediaPlaylistMapsItemsAndClampsLimit()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            PlaylistVideosResult =
+            [
+                new YtDlpSearchItem(
+                    "293",
+                    "Flickermood",
+                    "Forss",
+                    213,
+                    "https://i1.sndcdn.com/artworks.jpg",
+                    "https://soundcloud.com/forss/flickermood"
+                ),
+            ],
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        var items = await service.ResolveMediaPlaylistAsync(
+            "https://soundcloud.com/forss/sets/list",
+            900,
+            cancellationToken
+        );
+
+        var item = Assert.Single(items);
+        Assert.Equal("293", item.MediaId);
+        Assert.Equal("Flickermood", item.Title);
+        Assert.Equal("Forss", item.Author);
+        Assert.Equal(213, item.DurationSeconds);
+        Assert.Equal("https://i1.sndcdn.com/artworks.jpg", item.ThumbnailUrl);
+        Assert.Equal("https://soundcloud.com/forss/flickermood", item.Url);
+        Assert.Equal("https://soundcloud.com/forss/sets/list", runner.LastMediaPlaylistUrl);
+        Assert.Equal(500, runner.LastMediaPlaylistLimit);
+    }
+
+    [Fact]
+    public async Task ResolveMediaPlaylistRejectsUnsupportedHost()
+    {
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ResolveMediaPlaylistAsync(
+                "https://example.com/list",
+                10,
+                TestContext.Current.CancellationToken
+            )
+        );
+    }
+
+    [Fact]
     public async Task DownloadMediaPassesSourceUrlToYtDlp()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -461,6 +520,10 @@ public class YouTubeServiceTests
 
         public string LastPlaylistUrl { get; private set; } = string.Empty;
 
+        public string LastMediaPlaylistUrl { get; private set; } = string.Empty;
+
+        public int LastMediaPlaylistLimit { get; private set; }
+
         public YtDlpDownloadRequest? LastDownloadRequest { get; private set; }
 
         public int LastLimit { get; private set; }
@@ -514,7 +577,13 @@ public class YouTubeServiceTests
             string url,
             int limit,
             CancellationToken cancellationToken
-        ) => Task.FromResult(PlaylistVideosResult);
+        )
+        {
+            LastMediaPlaylistUrl = url;
+            LastMediaPlaylistLimit = limit;
+
+            return Task.FromResult(PlaylistVideosResult);
+        }
 
         public Task<YtDlpDownloadResult> DownloadAsync(
             YtDlpDownloadRequest request,

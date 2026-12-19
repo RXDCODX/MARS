@@ -102,6 +102,81 @@ public class YtDlpYouTubeApiTests
     }
 
     [Fact]
+    public async Task ResolvePlaylistMapsItemsAndSendsEncodedUrl()
+    {
+        var (api, handler) = Create(_ =>
+            RecordingHttpMessageHandler.Json(
+                """
+                [
+                  {
+                    "mediaId": "293",
+                    "title": "Flickermood",
+                    "author": "Forss",
+                    "durationSeconds": 213.5,
+                    "thumbnailUrl": "https://i1.sndcdn.com/artworks.jpg",
+                    "url": "https://soundcloud.com/forss/flickermood"
+                  }
+                ]
+                """
+            )
+        );
+
+        var result = await api.ResolvePlaylistAsync(
+            "https://soundcloud.com/forss/sets/list",
+            Token
+        );
+
+        Assert.Equal(
+            "http://youtube:8080/api/YouTube/media/playlist?url=https%3A%2F%2Fsoundcloud.com%2Fforss%2Fsets%2Flist",
+            Assert.Single(handler.Requests)
+        );
+        var item = Assert.Single(result);
+        Assert.Equal("293", item.Id);
+        Assert.Equal("https://soundcloud.com/forss/flickermood", item.Url);
+        Assert.Equal("Flickermood", item.Title);
+        Assert.Equal("Forss", item.Author);
+        Assert.Equal(TimeSpan.FromSeconds(213.5), item.Duration);
+        Assert.Equal("https://i1.sndcdn.com/artworks.jpg", item.ThumbnailUrl);
+        Assert.False(item.IsLive);
+    }
+
+    [Fact]
+    public async Task ResolvePlaylistReturnsEmptyForEmptyPayload()
+    {
+        var (api, handler) = Create(_ => RecordingHttpMessageHandler.Json("[]"));
+
+        var result = await api.ResolvePlaylistAsync(
+            "https://soundcloud.com/forss/sets/list",
+            Token
+        );
+
+        Assert.Empty(result);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task ResolvePlaylistFailureIncludesStatusCodeAndDetail()
+    {
+        var (api, _) = Create(_ =>
+            RecordingHttpMessageHandler.Json(
+                """{"title":"Invalid YouTube request","detail":"url must point to YouTube or SoundCloud"}""",
+                HttpStatusCode.BadRequest
+            )
+        );
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            api.ResolvePlaylistAsync("https://example.com/list", Token)
+        );
+
+        Assert.Contains("400", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "url must point to YouTube or SoundCloud",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public async Task GetVideoMapsPayloadAndUsesExtractedId()
     {
         var (api, handler) = Create(_ =>

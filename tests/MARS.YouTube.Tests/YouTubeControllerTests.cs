@@ -170,6 +170,167 @@ public class YouTubeControllerTests
     }
 
     [Fact]
+    public async Task ResolveMediaValidatesUrlAndMapsPayload()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = new StubService
+        {
+            MediaResult = new YtDlpMediaDto(
+                VideoId,
+                "Track",
+                "Artist",
+                42,
+                "https://i1.sndcdn.com/artworks.jpg",
+                "https://soundcloud.com/artist/track",
+                false
+            ),
+        };
+        var controller = Create(service);
+
+        AssertProblem((await controller.ResolveMedia(" ", cancellationToken)).Result, 400);
+
+        var result = await controller.ResolveMedia(
+            "https://soundcloud.com/artist/track",
+            cancellationToken
+        );
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var media = Assert.IsType<YtDlpMediaDto>(ok.Value);
+        Assert.Equal(VideoId, media.MediaId);
+        Assert.Equal("https://soundcloud.com/artist/track", media.Url);
+    }
+
+    [Fact]
+    public async Task ResolveMediaPlaylistValidatesUrlAndMapsItems()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = new StubService
+        {
+            MediaPlaylistResult =
+            [
+                new YtDlpPlaylistItemDto(
+                    VideoId,
+                    "Track",
+                    "Artist",
+                    42,
+                    null,
+                    "https://soundcloud.com/artist/track"
+                ),
+            ],
+        };
+        var controller = Create(service);
+
+        AssertProblem(
+            (await controller.ResolveMediaPlaylist(null, 10, cancellationToken)).Result,
+            400
+        );
+
+        var result = await controller.ResolveMediaPlaylist(
+            "https://soundcloud.com/artist/sets/list",
+            25,
+            cancellationToken
+        );
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IReadOnlyList<YtDlpPlaylistItemDto>>(ok.Value);
+        Assert.Equal("https://soundcloud.com/artist/track", Assert.Single(items).Url);
+        Assert.Equal(
+            ("https://soundcloud.com/artist/sets/list", 25),
+            service.LastMediaPlaylistRequest
+        );
+    }
+
+    [Fact]
+    public async Task MediaFileStreamsTempFileAndSetsHeaders()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Root, "track.m4a");
+        await File.WriteAllTextAsync(path, "media", cancellationToken);
+        var service = new StubService
+        {
+            Media = new YouTubeMediaFile(
+                path,
+                directory.Root,
+                "audio/mp4",
+                "https://soundcloud.com/artist/track",
+                "hls_aac_160k",
+                "Flickermood"
+            ),
+        };
+        var controller = Create(service);
+
+        var result = await controller.GetMediaFile(
+            "https://soundcloud.com/artist/track",
+            "audio",
+            144,
+            " hls_aac_160k ",
+            withAudio: true,
+            cancellationToken
+        );
+
+        var file = Assert.IsType<FileStreamResult>(result);
+        Assert.Equal("audio/mp4", file.ContentType);
+        Assert.True(file.EnableRangeProcessing);
+        Assert.Equal(
+            "https://soundcloud.com/artist/track",
+            controller.Response.Headers["X-YouTube-Video-Id"]
+        );
+        Assert.Equal("hls_aac_160k", controller.Response.Headers["X-YouTube-Format-Id"]);
+        Assert.Equal(
+            (
+                "https://soundcloud.com/artist/track",
+                YouTubeDownloadKind.Audio,
+                144,
+                "hls_aac_160k",
+                true
+            ),
+            service.LastDownloadMediaRequest
+        );
+
+        file.FileStream.Dispose();
+    }
+
+    [Fact]
+    public async Task MediaFileValidatesUrlKindAndHeight()
+    {
+        var controller = Create(new StubService());
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        AssertProblem(
+            await controller.GetMediaFile(
+                " ",
+                "audio",
+                1080,
+                null,
+                withAudio: false,
+                cancellationToken
+            ),
+            400
+        );
+        AssertProblem(
+            await controller.GetMediaFile(
+                "https://soundcloud.com/artist/track",
+                "other",
+                1080,
+                null,
+                withAudio: false,
+                cancellationToken
+            ),
+            400
+        );
+        AssertProblem(
+            await controller.GetMediaFile(
+                "https://soundcloud.com/artist/track",
+                "audio",
+                4321,
+                null,
+                withAudio: false,
+                cancellationToken
+            ),
+            400
+        );
+    }
+
+    [Fact]
     public async Task PlaylistEndpointsValidateAndMap()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -247,6 +408,21 @@ public class YouTubeControllerTests
         public YouTubeMediaFile Media { get; set; } =
             new("/tmp/video.mp4", "/tmp", "video/mp4", VideoId, "137", "Title");
 
+        public YtDlpMediaDto MediaResult { get; set; } =
+            new(VideoId, "Title", "Author", 10, null, "https://soundcloud.com/a/b", false);
+
+        public IReadOnlyList<YtDlpPlaylistItemDto> MediaPlaylistResult { get; set; } = [];
+
+        public (string Url, int Limit)? LastMediaPlaylistRequest { get; private set; }
+
+        public (
+            string Url,
+            YouTubeDownloadKind Kind,
+            int MaxHeight,
+            string? FormatId,
+            bool WithAudio
+        )? LastDownloadMediaRequest { get; private set; }
+
         public Task<IReadOnlyList<YouTubeSearchItemDto>> SearchAsync(
             string query,
             int limit,
@@ -287,13 +463,18 @@ public class YouTubeControllerTests
         public Task<YtDlpMediaDto> ResolveMediaAsync(
             string url,
             CancellationToken cancellationToken
-        ) => Task.FromResult(new YtDlpMediaDto(VideoId, "Title", "Author", 10, null, url, false));
+        ) => Task.FromResult(MediaResult);
 
         public Task<IReadOnlyList<YtDlpPlaylistItemDto>> ResolveMediaPlaylistAsync(
             string url,
             int limit,
             CancellationToken cancellationToken
-        ) => Task.FromResult<IReadOnlyList<YtDlpPlaylistItemDto>>([]);
+        )
+        {
+            LastMediaPlaylistRequest = (url, limit);
+
+            return Task.FromResult(MediaPlaylistResult);
+        }
 
         public Task<YouTubeMediaFile> DownloadMediaAsync(
             string url,
@@ -302,7 +483,12 @@ public class YouTubeControllerTests
             string? formatId,
             bool withAudio,
             CancellationToken cancellationToken
-        ) => Task.FromResult(Media);
+        )
+        {
+            LastDownloadMediaRequest = (url, kind, maxHeight, formatId, withAudio);
+
+            return Task.FromResult(Media);
+        }
 
         public YouTubeStatusDto GetStatus() => new("2026.01.01", "stable", null, null, false);
     }
