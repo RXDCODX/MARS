@@ -13,6 +13,7 @@ vi.mock("@/shared/api/http-clients/TwitchUsers", () => ({
 
 import {
   clearTwitchUserProfileCache,
+  resolveTwitchDisplayName,
   useTwitchUserProfile,
 } from "./useTwitchUserProfile";
 
@@ -62,5 +63,31 @@ describe("useTwitchUserProfile", () => {
     const { result } = renderHook(() => useTwitchUserProfile("  "));
     expect(result.current).toBeNull();
     expect(mocks.detail).not.toHaveBeenCalled();
+  });
+
+  it("resolveTwitchDisplayName предпочитает сохранённое имя, затем профиль, затем id", () => {
+    const profile = {
+      twitchId: "785975641",
+      userLogin: "rxdcodx",
+      displayName: "RXDCODX",
+    };
+
+    expect(
+      resolveTwitchDisplayName("Мирный Житель", profile as never, "785975641")
+    ).toBe("Мирный Житель");
+    expect(resolveTwitchDisplayName("", profile as never, "785975641")).toBe(
+      "RXDCODX"
+    );
+    expect(
+      resolveTwitchDisplayName(
+        "",
+        { ...profile, displayName: "" } as never,
+        "785975641"
+      )
+    ).toBe("rxdcodx");
+    expect(resolveTwitchDisplayName("", null, "785975641")).toBe("785975641");
+    expect(resolveTwitchDisplayName("", null, undefined)).toBe(
+      "Неизвестный пользователь"
+    );
   });
 });

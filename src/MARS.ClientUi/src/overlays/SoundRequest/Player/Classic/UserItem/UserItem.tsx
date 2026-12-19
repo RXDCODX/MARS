@@ -1,7 +1,6 @@
 import { memo, useMemo, useState } from "react";
 
-import { useTwitchUserProfile } from "../../hooks";
-import { getRequestedByString } from "../../utils";
+import { resolveTwitchDisplayName, useTwitchUserProfile } from "../../hooks";
 import styles from "../SoundRequestPlayerClassic.module.scss";
 
 interface UserItemProperties {
@@ -25,12 +24,12 @@ function UserItemComponent({
   onMouseEnter,
   onMouseLeave,
 }: UserItemProperties) {
-  const displayName = getRequestedByString(
+  const profile = useTwitchUserProfile(requestedByTwitchId);
+  const displayName = resolveTwitchDisplayName(
     requestedByDisplayName,
+    profile,
     requestedByTwitchId
   );
-
-  const profile = useTwitchUserProfile(requestedByTwitchId);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const avatarUrl = avatarFailed ? undefined : profile?.profileImageUrl;
 

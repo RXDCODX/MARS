@@ -14,6 +14,7 @@ export type {
 export { formatClock } from "./clock";
 export { useSeekableProgress } from "../Classic/useSeekableProgress";
 export {
+  resolveTwitchDisplayName,
   useTwitchUserProfile,
   clearTwitchUserProfileCache,
 } from "./useTwitchUserProfile";
