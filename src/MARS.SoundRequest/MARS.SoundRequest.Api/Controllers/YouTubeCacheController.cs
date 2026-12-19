@@ -13,7 +13,16 @@ public sealed class YouTubeCacheController(IYouTubeMediaCache cache) : Controlle
 {
     private const string CacheControlValue = "public,max-age=86400";
 
-    private static readonly string[] AllowedExtensions = ["m4a", "mp4", "webm", "mkv", "opus"];
+    private static readonly string[] AllowedExtensions =
+    [
+        "m4a",
+        "mp4",
+        "webm",
+        "mkv",
+        "opus",
+        "mp3",
+        "flac",
+    ];
 
     [HttpGet("{videoId}/{fileName}")]
     public async Task<IActionResult> GetMedia(
@@ -30,7 +39,10 @@ public sealed class YouTubeCacheController(IYouTubeMediaCache cache) : Controlle
         if (!TryParseFileName(fileName, out var mediaKind))
         {
             return BadRequest(
-                new { error = "Ожидается audio|video с расширением m4a, mp4, webm, mkv или opus." }
+                new
+                {
+                    error = "Ожидается audio|video с расширением m4a, mp4, webm, mkv, opus, mp3 или flac.",
+                }
             );
         }
 

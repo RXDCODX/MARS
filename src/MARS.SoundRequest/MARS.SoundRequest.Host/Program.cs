@@ -17,6 +17,7 @@ using MARS.SoundRequest.Host.Services.Caching;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.AspNetCore.Builder;
@@ -85,6 +86,7 @@ public class Program
         builder.Services.AddSingleton<SoundRequestNotifier>();
         builder.Services.AddSingleton<YouTubeCatalogService>();
         builder.Services.AddSingleton<SoundCloudResolver>();
+        builder.Services.AddSingleton<YandexMusicResolver>();
 
         builder.Services.AddSingleton<YouTubeCacheRepository>();
         builder.Services.AddSingleton<YouTubeMediaCacheStore>();

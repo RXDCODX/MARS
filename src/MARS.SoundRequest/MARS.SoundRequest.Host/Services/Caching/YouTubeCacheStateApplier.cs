@@ -51,7 +51,10 @@ public sealed class YouTubeCacheStateApplier(
                 track.VideoId == completion.VideoId
                 || (
                     track.VideoId != null
-                    && track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
+                    && (
+                        track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
+                        || track.VideoId.StartsWith(MediaCacheIdentity.YandexMusicIdPrefix)
+                    )
                 )
             )
             .ToListAsync();
@@ -107,8 +110,9 @@ public sealed class YouTubeCacheStateApplier(
                     Level = BusinessActivityLevel.Error,
                     ActorType = "service",
                     ActorDisplayName = "MARS.SoundRequest",
-                    Platform = MediaCacheIdentity.IsSoundCloudTrack(currentTrack)
-                        ? "SoundCloud"
+                    Platform =
+                        MediaCacheIdentity.IsYandexMusicTrack(currentTrack) ? "YandexMusic"
+                        : MediaCacheIdentity.IsSoundCloudTrack(currentTrack) ? "SoundCloud"
                         : "YouTube",
                     SubjectType = "track",
                     SubjectId = currentTrack.Id.ToString(),
@@ -127,7 +131,10 @@ public sealed class YouTubeCacheStateApplier(
                 track.VideoId == cacheKey
                 || (
                     track.VideoId != null
-                    && track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
+                    && (
+                        track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
+                        || track.VideoId.StartsWith(MediaCacheIdentity.YandexMusicIdPrefix)
+                    )
                 )
             )
             .ToListAsync();

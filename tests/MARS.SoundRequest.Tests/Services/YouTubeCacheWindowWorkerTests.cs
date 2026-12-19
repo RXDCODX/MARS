@@ -306,6 +306,109 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         Assert.Equal("/api/SoundRequest/cache/sc-293/audio.m4a", status.MediaUrl);
     }
 
+    [Fact]
+    public async Task YandexMusicTrackCachesOnlyAudioWithDerivedKeyAndMp3Container()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string trackUrl = "https://music.yandex.ru/album/39688866/track/143540328";
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await db.QueueItems.ExecuteDeleteAsync(cancellationToken);
+            await db.Tracks.ExecuteDeleteAsync(cancellationToken);
+            var track = new BaseTrackInfo
+            {
+                Id = Guid.NewGuid(),
+                TrackName = "VIBE COP",
+                Url = new Uri(trackUrl),
+                VideoId = "yandexmusic:143540328",
+                Duration = TimeSpan.FromSeconds(173),
+            };
+            db.Tracks.Add(track);
+            db.QueueItems.Add(
+                new QueueItem
+                {
+                    Id = Guid.NewGuid(),
+                    TrackId = track.Id,
+                    Track = track,
+                    QueueOrder = 0,
+                    RequestedByTwitchId = "viewer",
+                }
+            );
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var mediaApi = new Mock<IYtDlpMediaApi>();
+        mediaApi
+            .Setup(api =>
+                api.DownloadAudioAsync(trackUrl, It.IsAny<string>(), It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (string url, string path, CancellationToken cancellation) =>
+                {
+                    File.WriteAllBytes(path, Encoding.UTF8.GetBytes("yandex-audio"));
+                    return new YouTubeDownloadedAudio("mp3", "mp3_320");
+                }
+            );
+        var activity = new Mock<IBusinessActivityLogger>();
+        var options = Options.Create(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "yandex"),
+                ChunkSizeBytes = 4,
+                RetryCount = 0,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 2,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+            }
+        );
+        var store = new YouTubeMediaCacheStore();
+        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            new FakeYouTubeApi(),
+            mediaApi.Object,
+            options,
+            activity.Object,
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        var row = Assert.Single(await _repository.GetAllAsync(cancellationToken));
+        Assert.Equal("ym-143540328", row.VideoId);
+        Assert.Equal(YouTubeMediaKind.Audio, row.Kind);
+        Assert.Equal("mp3", row.Container);
+        Assert.Equal("mp3_320", row.FormatId);
+        Assert.Equal("audio/mpeg", YouTubeCachePaths.ContentType(row.Kind, row.Container));
+
+        var status = await cache.GetStatusAsync("ym-143540328", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("ready", status!.Status);
+        Assert.Equal("audio", status.MediaKind);
+        Assert.Equal("/api/SoundRequest/cache/ym-143540328/audio.mp3", status.MediaUrl);
+
+        mediaApi.Verify(
+            api =>
+                api.DownloadAudioAsync(trackUrl, It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(item =>
+                        item.Action == "prefetched"
+                        && item.Platform == "YandexMusic"
+                        && item.SubjectType == "yandex-music-track"
+                    )
+                ),
+            Times.Once
+        );
+    }
+
     private Task AddQueueAsync(CancellationToken cancellationToken) =>
         AddTracksAsync(count: 5, cancellationToken);
 

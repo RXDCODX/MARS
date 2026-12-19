@@ -8,6 +8,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -19,6 +20,7 @@ public class SoundRequestCommandsService(
     IYouTubeApi youTubeApi,
     IYouTubeMediaCache youTubeCache,
     SoundCloudResolver soundCloudResolver,
+    YandexMusicResolver yandexMusicResolver,
     SoundRequestUserQueue queue,
     IDbContextFactory<MediaDbContext> dbFactory,
     MainPlayer mainPlayer,
@@ -54,10 +56,12 @@ public class SoundRequestCommandsService(
 
         var normalizedQuery = NormalizeUrl(query);
         var isSoundCloudUrl = IsSoundCloudUrl(normalizedQuery);
+        var isYandexMusicUrl = IsYandexMusicUrl(normalizedQuery);
         var isYouTubeAllowed = IsPlatformAllowed("YouTube");
         var isSoundCloudAllowed = IsPlatformAllowed("SoundCloud");
+        var isYandexMusicAllowed = IsPlatformAllowed("YandexMusic");
 
-        if (!isYouTubeAllowed && !isSoundCloudAllowed)
+        if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed)
         {
             result = "SoundRequest отключен в конфигурации";
             return result;
@@ -77,7 +81,7 @@ public class SoundRequestCommandsService(
                     .FirstOrDefaultAsync(t => t.VideoId == sourceTrackId, cancellationToken);
             }
 
-            if (info == null && isSoundCloudUrl)
+            if (info == null && (isSoundCloudUrl || isYandexMusicUrl))
             {
                 await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
                 if (Uri.TryCreate(normalizedQuery, UriKind.Absolute, out var trackUri))
@@ -93,6 +97,13 @@ public class SoundRequestCommandsService(
                 if (isSoundCloudUrl && isSoundCloudAllowed)
                 {
                     info = await soundCloudResolver.ResolveTrackAsync(
+                        normalizedQuery,
+                        cancellationToken
+                    );
+                }
+                else if (isYandexMusicUrl && isYandexMusicAllowed)
+                {
+                    info = await yandexMusicResolver.ResolveTrackAsync(
                         normalizedQuery,
                         cancellationToken
                     );
@@ -137,7 +148,7 @@ public class SoundRequestCommandsService(
                 info,
                 out _,
                 out _,
-                out var isSoundCloudTrack
+                out var isAudioOnlyTrack
             );
 
             if (isCacheableTrack)
@@ -163,7 +174,7 @@ public class SoundRequestCommandsService(
             {
                 await EnsureYouTubeCacheAsync(
                     info,
-                    wantVideo: !isSoundCloudTrack,
+                    wantVideo: !isAudioOnlyTrack,
                     cancellationToken
                 );
                 ApplyTrackMedia(queueItem.Track, info);
@@ -209,6 +220,12 @@ public class SoundRequestCommandsService(
                 result = isSoundCloudAllowed
                     ? "не удалось распознать трек SoundCloud по ссылке"
                     : "SoundCloud отключен в конфигурации SoundRequest";
+            }
+            else if (isYandexMusicUrl)
+            {
+                result = isYandexMusicAllowed
+                    ? "не удалось распознать трек Яндекс.Музыки по ссылке"
+                    : "Яндекс.Музыка отключена в конфигурации SoundRequest";
             }
             else
             {
@@ -318,6 +335,10 @@ public class SoundRequestCommandsService(
         if (IsSoundCloudUrl(playlistUrl))
         {
             items = await soundCloudResolver.ResolvePlaylistAsync(playlistUrl, cancellationToken);
+        }
+        else if (IsYandexMusicPlaylistUrl(playlistUrl))
+        {
+            items = await yandexMusicResolver.ResolvePlaylistAsync(playlistUrl, cancellationToken);
         }
         else
         {
@@ -1072,6 +1093,7 @@ public class SoundRequestCommandsService(
                 && !trimmedUrl.Contains(' ')
                 && (
                     trimmedUrl.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+                    || trimmedUrl.StartsWith("music.yandex.", StringComparison.OrdinalIgnoreCase)
                     || trimmedUrl.Contains("youtube.com", StringComparison.OrdinalIgnoreCase)
                     || trimmedUrl.Contains("youtu.be", StringComparison.OrdinalIgnoreCase)
                 )
@@ -1102,6 +1124,46 @@ public class SoundRequestCommandsService(
         return result;
     }
 
+    private static bool IsYandexMusicUrl(string url) =>
+        Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+        && (
+            string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+        )
+        && (
+            uri.Host.Equals("music.yandex.ru", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("music.yandex.com", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("music.yandex.kz", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("music.yandex.by", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.Equals("music.yandex.ua", StringComparison.OrdinalIgnoreCase)
+        );
+
+    private static bool IsYandexMusicPlaylistUrl(string url)
+    {
+        if (!IsYandexMusicUrl(url) || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var path = uri.AbsolutePath;
+
+        if (
+            path.Contains("/playlists/", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/playlists", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return true;
+        }
+
+        if (path.StartsWith("/artist/", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return path.StartsWith("/album/", StringComparison.OrdinalIgnoreCase)
+            && !path.Contains("/track/", StringComparison.OrdinalIgnoreCase);
+    }
+
     private string? ExtractSourceTrackId(string normalizedQuery)
     {
         string? result = null;
@@ -1109,6 +1171,10 @@ public class SoundRequestCommandsService(
         if (IsSoundCloudUrl(normalizedQuery) && IsPlatformAllowed("SoundCloud"))
         {
             result = $"soundcloud:{normalizedQuery}";
+        }
+        else if (IsYandexMusicUrl(normalizedQuery) && IsPlatformAllowed("YandexMusic"))
+        {
+            result = $"yandexmusic:{normalizedQuery}";
         }
         else
         {
@@ -1253,7 +1319,7 @@ public class SoundRequestCommandsService(
                 track,
                 out var cacheKey,
                 out var url,
-                out var isSoundCloud
+                out var isAudioOnly
             )
         )
         {
@@ -1265,7 +1331,7 @@ public class SoundRequestCommandsService(
             var info = await youTubeCache.EnsureAsync(
                 cacheKey,
                 url,
-                wantVideo && !isSoundCloud,
+                wantVideo && !isAudioOnly,
                 cancellationToken
             );
 
@@ -1277,7 +1343,7 @@ public class SoundRequestCommandsService(
             {
                 track.MediaKind = info.MediaKind;
             }
-            else if ((wantVideo && !isSoundCloud) || info.VideoStatus is not ("none" or ""))
+            else if ((wantVideo && !isAudioOnly) || info.VideoStatus is not ("none" or ""))
             {
                 // Пока видео качается, MediaKind показывает, какой вид запрошен:
                 // иначе событие готовности аудио нельзя отличить от видеорежима.

@@ -86,7 +86,7 @@ public sealed class YouTubeCacheWindowWorker(
         foreach (var item in snapshot.Persistent)
         {
             var rows = mediaByVideo.GetValueOrDefault(item.CacheKey) ?? [];
-            var kinds = item.IsSoundCloud
+            var kinds = item.IsAudioOnly
                 ? new[] { YouTubeMediaKind.Audio }
                 : [YouTubeMediaKind.Audio, YouTubeMediaKind.Video];
 
@@ -274,7 +274,7 @@ public sealed class YouTubeCacheWindowWorker(
                     )
                 );
 
-                var platform = track.IsSoundCloud ? "SoundCloud" : "YouTube";
+                var platform = track.Platform;
                 businessActivity.Log(
                     new BusinessActivity
                     {
@@ -284,7 +284,7 @@ public sealed class YouTubeCacheWindowWorker(
                         ActorType = "service",
                         ActorDisplayName = "MARS.SoundRequest",
                         Platform = platform,
-                        SubjectType = track.IsSoundCloud ? "soundcloud-track" : "youtube-video",
+                        SubjectType = track.SubjectType,
                         SubjectId = cacheKey,
                         Summary = $"медиа ({YouTubeCachePaths.KindName(kind)}) загружено в кэш",
                     }
@@ -332,8 +332,8 @@ public sealed class YouTubeCacheWindowWorker(
             Level = BusinessActivityLevel.Error,
             ActorType = "service",
             ActorDisplayName = "MARS.SoundRequest",
-            Platform = track.IsSoundCloud ? "SoundCloud" : "YouTube",
-            SubjectType = track.IsSoundCloud ? "soundcloud-track" : "youtube-video",
+            Platform = track.Platform,
+            SubjectType = track.SubjectType,
             SubjectId = cacheKey,
             Summary = $"не удалось загрузить медиа ({YouTubeCachePaths.KindName(kind)}) в кэш",
         };
@@ -347,11 +347,15 @@ public sealed class YouTubeCacheWindowWorker(
         CancellationToken cancellationToken
     )
     {
-        if (track.IsSoundCloud)
+        if (track.IsAudioOnly)
         {
             if (kind != YouTubeMediaKind.Audio)
             {
-                throw new InvalidOperationException("Для SoundCloud кешируется только аудио.");
+                throw new InvalidOperationException(
+                    track.IsYandexMusic
+                        ? "Для Яндекс.Музыки кешируется только аудио."
+                        : "Для SoundCloud кешируется только аудио."
+                );
             }
 
             var downloaded = await mediaApi.DownloadAudioAsync(
@@ -503,7 +507,7 @@ public sealed class YouTubeCacheWindowWorker(
                     track,
                     out var cacheKey,
                     out var sourceUrl,
-                    out var isSoundCloud
+                    out var isAudioOnly
                 )
             )
             {
@@ -517,7 +521,14 @@ public sealed class YouTubeCacheWindowWorker(
 
             if (seen.Add(cacheKey))
             {
-                persistent.Add(new WindowTrack(cacheKey, sourceUrl, isSoundCloud));
+                persistent.Add(
+                    new WindowTrack(
+                        cacheKey,
+                        sourceUrl,
+                        MediaCacheIdentity.IsSoundCloudTrack(track),
+                        MediaCacheIdentity.IsYandexMusicTrack(track)
+                    )
+                );
             }
         }
 
@@ -587,7 +598,25 @@ public sealed class YouTubeCacheWindowWorker(
         catch (UnauthorizedAccessException) { }
     }
 
-    private sealed record WindowTrack(string CacheKey, string Url, bool IsSoundCloud);
+    private sealed record WindowTrack(
+        string CacheKey,
+        string Url,
+        bool IsSoundCloud,
+        bool IsYandexMusic
+    )
+    {
+        public bool IsAudioOnly => IsSoundCloud || IsYandexMusic;
+
+        public string Platform =>
+            IsYandexMusic ? "YandexMusic"
+            : IsSoundCloud ? "SoundCloud"
+            : "YouTube";
+
+        public string SubjectType =>
+            IsYandexMusic ? "yandex-music-track"
+            : IsSoundCloud ? "soundcloud-track"
+            : "youtube-video";
+    }
 
     private sealed record WindowSnapshot(List<WindowTrack> Persistent, HashSet<string> MemoryIds);
 

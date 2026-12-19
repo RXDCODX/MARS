@@ -117,6 +117,22 @@ public sealed class YouTubeCacheControllerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("audio.mp3", "audio/mpeg")]
+    [InlineData("audio.flac", "audio/flac")]
+    public async Task ReturnsMp3AndFlacAudio(string fileName, string contentType)
+    {
+        SetMedia(fileName, contentType, "data"u8.ToArray());
+
+        var response = await _client.GetAsync(
+            $"/api/SoundRequest/cache/{VideoId}/{fileName}",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(contentType, response.Content.Headers.ContentType?.MediaType);
+    }
+
     private void SetMedia(string fileName, string contentType, byte[] content)
     {
         _cache

@@ -11,6 +11,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
     private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly Mock<IYouTubeApi> _youTubeApi = new();
     private readonly Mock<IYouTubeMediaCache> _youTubeCache = new();
+    private readonly Mock<IYtDlpMediaApi> _mediaApi = new();
 
     public SoundRequestCommandsServiceTests()
     {
@@ -93,23 +95,24 @@ public class SoundRequestCommandsServiceTests : IDisposable
             _youTubeCache.Object
         );
 
-        _commands = new SoundRequestCommandsService(
+        _commands = CreateCommands(new SoundRequestConfiguration());
+    }
+
+    private SoundRequestCommandsService CreateCommands(SoundRequestConfiguration configuration) =>
+        new(
             _youTubeApi.Object,
             _youTubeCache.Object,
-            new SoundCloudResolver(
-                new Mock<IYtDlpMediaApi>().Object,
-                NullLogger<SoundCloudResolver>.Instance
-            ),
+            new SoundCloudResolver(_mediaApi.Object, NullLogger<SoundCloudResolver>.Instance),
+            new YandexMusicResolver(_mediaApi.Object, NullLogger<YandexMusicResolver>.Instance),
             _queue,
             _factory,
             _player,
             _stateManager,
             _notifier.Object,
-            Options.Create(new SoundRequestConfiguration()),
+            Options.Create(configuration),
             _businessActivity.Object,
             NullLogger<SoundRequestCommandsService>.Instance
         );
-    }
 
     public async ValueTask InitializeAsync()
     {
@@ -198,6 +201,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
     [InlineData("https://youtu.be/dQw4w9WgXcQ")]
     [InlineData("https://soundcloud.com/artist/track")]
+    [InlineData("https://music.yandex.ru/album/39688866/track/143540328")]
     public async Task KnownLinksAreRecognisedAsLinks(string link)
     {
         await InitializeAsync();
@@ -981,6 +985,202 @@ public class SoundRequestCommandsServiceTests : IDisposable
                 Assert.Equal("ready", track.CacheStatus);
                 Assert.Equal("audio", track.MediaKind);
             }
+        );
+    }
+
+    private const string YandexTrackUrl = "https://music.yandex.ru/album/39688866/track/143540328";
+
+    [Fact]
+    public async Task YandexMusicLinkIsResolvedAndQueuedAudioOnly()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        const string artworkUrl = "https://music-avatars.music.yandex.net/album/39688866/400x400";
+        _mediaApi
+            .Setup(api => api.ResolveAsync(YandexTrackUrl, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new YouTubeResolvedMedia(
+                    "143540328",
+                    YandexTrackUrl,
+                    "VIBE COP",
+                    "HEALTH",
+                    TimeSpan.FromSeconds(173),
+                    artworkUrl,
+                    false
+                )
+            );
+
+        var answer = await _commands.AddTrackAsync(
+            YandexTrackUrl,
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+        Assert.Contains("VIBE COP", answer);
+        var added = (await _queue.GetQueueAsync()).Single(item =>
+            item.Track!.VideoId == "yandexmusic:143540328"
+        );
+        Assert.Equal(new Uri(YandexTrackUrl), added.Track!.Url);
+        Assert.Equal(["HEALTH"], added.Track.Authors!);
+        Assert.Equal(new Uri(artworkUrl), added.Track.ArtworkUrl);
+        Assert.Equal("queued", added.Track.CacheStatus);
+        _youTubeCache.Verify(
+            cache =>
+                cache.EnsureAsync(
+                    "ym-143540328",
+                    YandexTrackUrl,
+                    false,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task ExistingYandexMusicTrackIsFoundByUrlWithoutResolve()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var database = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            database.Tracks.Add(
+                new BaseTrackInfo
+                {
+                    Id = Guid.NewGuid(),
+                    TrackName = "Из БД",
+                    Url = new Uri(YandexTrackUrl),
+                    VideoId = "yandexmusic:143540328",
+                    Duration = TimeSpan.FromMinutes(3),
+                    CacheStatus = "queued",
+                }
+            );
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        var answer = await _commands.AddTrackAsync(YandexTrackUrl, "viewer", cancellationToken);
+
+        Assert.Contains("Из БД", answer);
+        _mediaApi.Verify(
+            api => api.ResolveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        _youTubeCache.Verify(
+            cache =>
+                cache.EnsureAsync(
+                    "ym-143540328",
+                    YandexTrackUrl,
+                    false,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task DisabledYandexMusicReportsConfigurationMessage()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var commands = CreateCommands(
+            new SoundRequestConfiguration { EnabledPlatforms = ["YouTube", "SoundCloud"] }
+        );
+
+        var answer = await commands.AddTrackAsync(
+            YandexTrackUrl,
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Яндекс.Музыка отключена в конфигурации SoundRequest", answer);
+    }
+
+    [Fact]
+    public async Task UnrecognizedYandexMusicLinkReportsFailure()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        _mediaApi
+            .Setup(api => api.ResolveAsync(YandexTrackUrl, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((YouTubeResolvedMedia?)null);
+
+        var answer = await _commands.AddTrackAsync(
+            YandexTrackUrl,
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("не удалось распознать трек Яндекс.Музыки по ссылке", answer);
+    }
+
+    [Fact]
+    public async Task AllPlatformsDisabledReportsServiceDisabled()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var commands = CreateCommands(new SoundRequestConfiguration { EnabledPlatforms = [] });
+
+        var answer = await commands.AddTrackAsync(
+            YandexTrackUrl,
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("SoundRequest отключен в конфигурации", answer);
+    }
+
+    [Theory]
+    [InlineData("https://music.yandex.ru/album/39688866")]
+    [InlineData("https://music.yandex.ru/users/login/playlists/123")]
+    [InlineData("https://music.yandex.ru/artist/456/tracks")]
+    public async Task YandexMusicPlaylistUrlsResolveThroughResolver(string playlistUrl)
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        _mediaApi
+            .Setup(api => api.ResolvePlaylistAsync(playlistUrl, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<YouTubeResolvedMedia>());
+
+        var answer = await _commands.AddPlaylistAsync(
+            playlistUrl,
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Не удалось прочитать плейлист", answer);
+        _mediaApi.Verify(
+            api => api.ResolvePlaylistAsync(playlistUrl, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task SingleYandexMusicTrackUrlIsNotPlaylist()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        _youTubeApi
+            .Setup(api => api.GetPlaylistVideosAsync(YandexTrackUrl, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<YouTubeVideoInfo>());
+
+        var answer = await _commands.AddPlaylistAsync(
+            YandexTrackUrl,
+            "viewer",
+            10,
+            cancellationToken
+        );
+
+        Assert.Equal("Не удалось прочитать плейлист", answer);
+        _mediaApi.Verify(
+            api => api.ResolvePlaylistAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        _youTubeApi.Verify(
+            api => api.GetPlaylistVideosAsync(YandexTrackUrl, It.IsAny<CancellationToken>()),
+            Times.Once
         );
     }
 

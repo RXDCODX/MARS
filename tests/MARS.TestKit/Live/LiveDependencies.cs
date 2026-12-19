@@ -37,6 +37,60 @@ public static class LiveDependencies
         }
     }
 
+    public static string? GetLiveYtDlpCookiesFile()
+    {
+        var path = Environment.GetEnvironmentVariable("MARS_LIVE_YTDLP_COOKIES_FILE");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            path = Environment.GetEnvironmentVariable("YTDLP_COOKIES_FILE");
+        }
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        var trimmed = path.Trim();
+
+        return File.Exists(trimmed) ? Path.GetFullPath(trimmed) : null;
+    }
+
+    public static async Task<string?> WaitForYandexMusicPluginAsync(
+        string binaryDirectory,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var pluginsDirectory = Path.Combine(binaryDirectory, "yt-dlp-plugins");
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+
+        while (DateTime.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                if (
+                    Directory.Exists(pluginsDirectory)
+                    && Directory
+                        .EnumerateFiles(pluginsDirectory)
+                        .Any(file =>
+                            Path.GetFileName(file)
+                                .Contains("yandex", StringComparison.OrdinalIgnoreCase)
+                        )
+                )
+                {
+                    return null;
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+
+        return $"yt-dlp Yandex Music plugin was not installed in {pluginsDirectory} within 30 seconds.";
+    }
+
     public static async Task<(string? Directory, string? Error)> EnsureYtDlpBinaryAsync(
         CancellationToken cancellationToken = default
     )

@@ -669,7 +669,7 @@ public class MainPlayer(
                 track,
                 out var cacheKey,
                 out var url,
-                out var isSoundCloud
+                out var isAudioOnly
             )
         )
         {
@@ -681,7 +681,7 @@ public class MainPlayer(
             var info = await _youTubeCache.EnsureAsync(
                 cacheKey,
                 url,
-                wantVideo: !isSoundCloud,
+                wantVideo: !isAudioOnly,
                 cancellationToken
             );
 
@@ -718,7 +718,7 @@ public class MainPlayer(
                 track,
                 out var cacheKey,
                 out var url,
-                out var isSoundCloud
+                out var isAudioOnly
             )
         )
         {
@@ -730,7 +730,7 @@ public class MainPlayer(
             var info = await _youTubeCache.EnsureAsync(
                 cacheKey,
                 url,
-                wantVideo: !isSoundCloud,
+                wantVideo: !isAudioOnly,
                 _cancellationToken
             );
 
