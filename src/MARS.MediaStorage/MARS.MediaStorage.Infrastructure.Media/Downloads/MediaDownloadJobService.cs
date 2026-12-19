@@ -50,6 +50,14 @@ public sealed class MediaDownloadJobService(IMediaDownloadJobRepository reposito
             );
         }
 
+        if (sourceKind == "yandexmusic" && !IsYandexMusicTrackUrl(url))
+        {
+            throw new ArgumentException(
+                "Скачивание плейлистов и альбомов Яндекс.Музыки не поддерживается — укажите один трек.",
+                nameof(request)
+            );
+        }
+
         var cacheKey = ComputeCacheKey(url);
         var reusable = await repository.FindReusableAsync(cacheKey, now, cancellationToken);
         if (reusable is not null)
@@ -141,6 +149,17 @@ public sealed class MediaDownloadJobService(IMediaDownloadJobRepository reposito
         }
 
         if (
+            host.Equals("music.yandex.ru", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("music.yandex.com", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("music.yandex.kz", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("music.yandex.by", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("music.yandex.ua", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return "yandexmusic";
+        }
+
+        if (
             url.Contains("youtube", StringComparison.OrdinalIgnoreCase)
             || url.Contains("youtu.be", StringComparison.OrdinalIgnoreCase)
         )
@@ -150,4 +169,8 @@ public sealed class MediaDownloadJobService(IMediaDownloadJobRepository reposito
 
         return "direct";
     }
+
+    private static bool IsYandexMusicTrackUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.AbsolutePath.Contains("/track/", StringComparison.OrdinalIgnoreCase);
 }
