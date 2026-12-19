@@ -448,6 +448,48 @@ describe("useReactCustomPlayer", () => {
     expect(getter?.()).toBe(0);
   });
 
+  it("эхо программного изменения громкости не блокирует будущие обновления", async () => {
+    playerMode.mode = "video";
+    useStreamOverlayStore.setState({
+      isVolumeManuallyChanged: false,
+      localVolume: 50,
+    });
+    let capturedProps: Record<string, (...args: never[]) => void> | null = null;
+    function Harness() {
+      const { playerContainerRef, playerElement } =
+        useReactCustomPlayer(baseParams());
+      if (playerElement) {
+        capturedProps = playerElement.props as Record<
+          string,
+          (...args: never[]) => void
+        >;
+      }
+      return <div ref={playerContainerRef}>{playerElement}</div>;
+    }
+    const { container } = render(<Harness />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+
+    await act(async () => {
+      capturedProps?.onReady?.();
+    });
+    // Prop volume выставил 0.5; событие volumechange — эхо, не ручная правка.
+    video.volume = 0.5;
+    await act(async () => {
+      video.dispatchEvent(new Event("volumechange"));
+    });
+    expect(useStreamOverlayStore.getState().isVolumeManuallyChanged).toBe(
+      false
+    );
+
+    // Ручное изменение в самом media-элементе по-прежнему отслеживается.
+    video.volume = 0.4;
+    await act(async () => {
+      video.dispatchEvent(new Event("volumechange"));
+    });
+    expect(useStreamOverlayStore.getState().localVolume).toBeCloseTo(40);
+    expect(useStreamOverlayStore.getState().isVolumeManuallyChanged).toBe(true);
+  });
+
   it("resolveMediaElement через getInternalPlayer и повторная настройка volume tracking", async () => {
     playerMode.mode = "internal";
     useStreamOverlayStore.setState({
