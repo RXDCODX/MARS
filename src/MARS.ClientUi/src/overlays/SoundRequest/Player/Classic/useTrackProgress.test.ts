@@ -8,10 +8,10 @@ let rafCallback: FrameRequestCallback | null = null;
 let rafId = 0;
 let cancelAnimationFrameMock: ReturnType<typeof vi.fn>;
 
-const runFrame = () => {
+const runFrame = (time: number) => {
   const callback = rafCallback;
   rafCallback = null;
-  callback?.(0);
+  callback?.(time);
 };
 
 beforeEach(() => {
@@ -19,7 +19,6 @@ beforeEach(() => {
   rafCallback = null;
   rafId = 0;
   vi.spyOn(Date, "now").mockImplementation(() => now);
-  vi.spyOn(console, "log").mockImplementation(() => {});
   cancelAnimationFrameMock = vi.fn();
   vi.stubGlobal(
     "requestAnimationFrame",
@@ -37,21 +36,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("useTrackProgress branches", () => {
-  it("парсинг не-строкового initialProgress попадает в catch и даёт 0", () => {
+describe("useTrackProgress", () => {
+  it("без трека и при некорректном значении возвращает 0", () => {
     const { result } = renderHook(() =>
+      useTrackProgress({
+        durationSec: 0,
+        isPlaying: true,
+        initialProgress: "PT10S",
+      })
+    );
+
+    expect(result.current).toBe(0);
+
+    const { result: invalid } = renderHook(() =>
       useTrackProgress({
         durationSec: 100,
         isPlaying: false,
         trackId: "track-bad",
-        // duration.match у числа отсутствует — TypeError уходит в catch.
         initialProgress: 123 as never,
       })
     );
-    expect(result.current).toBe(0);
+
+    expect(invalid.current).toBe(0);
   });
 
-  it("значительный прыжок прогресса синхронизируется при игре", () => {
+  it("идёт от серверного прогресса и вызывает onFrame на каждом кадре", () => {
+    const onFrame = vi.fn();
+    const { result } = renderHook(() =>
+      useTrackProgress({
+        durationSec: 100,
+        isPlaying: true,
+        trackId: "track-play",
+        initialProgress: "PT10S",
+        onFrame,
+      })
+    );
+
+    expect(result.current).toBeCloseTo(0.1);
+    expect(onFrame).toHaveBeenCalledWith(0.1);
+
+    now += 2000;
+    act(() => runFrame(now));
+
+    expect(onFrame.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12);
+    expect(result.current).toBeCloseTo(0.12);
+  });
+
+  it("на паузе замирает и не запускает кадр", () => {
+    const onFrame = vi.fn();
     const { result, rerender } = renderHook(
       (properties: Parameters<typeof useTrackProgress>[0]) =>
         useTrackProgress(properties),
@@ -59,59 +91,95 @@ describe("useTrackProgress branches", () => {
         initialProps: {
           durationSec: 100,
           isPlaying: true,
-          trackId: "track-sync",
-          initialProgress: "PT10S",
+          trackId: "track-pause",
+          initialProgress: "PT20S",
+          onFrame,
         },
       }
     );
-    expect(result.current).toBeCloseTo(0.1);
+
+    now += 1000;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(0.21);
 
     rerender({
       durationSec: 100,
-      isPlaying: true,
-      trackId: "track-sync",
-      initialProgress: "PT50S",
+      isPlaying: false,
+      trackId: "track-pause",
+      initialProgress: "PT20S",
+      onFrame,
     });
 
-    expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("PROGRESS CHANGE"),
-      expect.anything()
-    );
-    expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("SYNCING PROGRESS"),
-      expect.anything()
-    );
-    expect(result.current).toBeCloseTo(0.5);
+    const frozen = result.current;
+    expect(frozen).toBeCloseTo(0.21);
+
+    now += 5000;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(frozen);
+    expect(onFrame).toHaveBeenLastCalledWith(frozen);
   });
 
-  it("незначительное изменение (>0.01, но не резкое) только обновляет отслеживание", () => {
+  it("при перемотке синхронизируется с новым серверным прогрессом", () => {
     const { result, rerender } = renderHook(
       (properties: Parameters<typeof useTrackProgress>[0]) =>
         useTrackProgress(properties),
       {
         initialProps: {
-          durationSec: 50,
-          isPlaying: false,
-          trackId: "track-small",
-          initialProgress: "PT5S",
+          durationSec: 100,
+          isPlaying: true,
+          trackId: "track-seek",
+          initialProgress: "PT10S",
         },
       }
     );
-    expect(result.current).toBeCloseTo(0.1);
 
-    // diff = 0.75/50 = 0.015: больше 0.01 (лог и else-if), но меньше
-    // порога резкого изменения 1/50 = 0.02 — синхронизации нет.
+    now += 1000;
+    act(() => runFrame(now));
+
     rerender({
-      durationSec: 50,
-      isPlaying: false,
-      trackId: "track-small",
-      initialProgress: "PT5.75S",
+      durationSec: 100,
+      isPlaying: true,
+      trackId: "track-seek",
+      initialProgress: "PT60S",
     });
 
-    expect(result.current).toBeCloseTo(0.1);
+    expect(result.current).toBeCloseTo(0.6);
+
+    now += 1000;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(0.61);
   });
 
-  it("пауза и продолжение сдвигают startTime на длительность паузы", () => {
+  it("небольшой дрейф сервера во время игры не дёргает полосу", () => {
+    const { result, rerender } = renderHook(
+      (properties: Parameters<typeof useTrackProgress>[0]) =>
+        useTrackProgress(properties),
+      {
+        initialProps: {
+          durationSec: 100,
+          isPlaying: true,
+          trackId: "track-drift",
+          initialProgress: "PT10S",
+        },
+      }
+    );
+
+    now += 1000;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(0.11);
+
+    now += 1000;
+    rerender({
+      durationSec: 100,
+      isPlaying: true,
+      trackId: "track-drift",
+      initialProgress: "PT11S",
+    });
+
+    expect(result.current).toBeCloseTo(0.12);
+  });
+
+  it("продолжает с замороженной позиции после снятия паузы", () => {
     const { result, rerender } = renderHook(
       (properties: Parameters<typeof useTrackProgress>[0]) =>
         useTrackProgress(properties),
@@ -119,22 +187,20 @@ describe("useTrackProgress branches", () => {
         initialProps: {
           durationSec: 10,
           isPlaying: true,
-          trackId: "track-pause",
+          trackId: "track-resume",
           initialProgress: "PT1S",
         },
       }
     );
 
     now += 2000;
-    act(() => {
-      runFrame();
-    });
+    act(() => runFrame(now));
     expect(result.current).toBeCloseTo(0.3);
 
     rerender({
       durationSec: 10,
       isPlaying: false,
-      trackId: "track-pause",
+      trackId: "track-resume",
       initialProgress: "PT1S",
     });
 
@@ -142,61 +208,42 @@ describe("useTrackProgress branches", () => {
     rerender({
       durationSec: 10,
       isPlaying: true,
-      trackId: "track-pause",
+      trackId: "track-resume",
       initialProgress: "PT1S",
     });
 
-    expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("TRACK RESUMED"),
-      expect.anything()
-    );
-    // После resume кадр через 0 мс не должен уводить прогресс назад к 0.8:
-    // startTime сдвинулся на 5 с паузы, прошло те же 3 с трека.
-    act(() => {
-      runFrame();
-    });
-    expect(result.current).toBeCloseTo(0.3, 1);
+    expect(result.current).toBeCloseTo(0.3);
+    now += 1000;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(0.4);
   });
 
-  it("прогресс 99%+ логируется, размонтирование отменяет кадр", () => {
-    const { result, unmount } = renderHook(() =>
-      useTrackProgress({
-        durationSec: 10,
-        isPlaying: true,
-        trackId: "track-end",
-        initialProgress: "PT10S",
-      })
-    );
-    expect(result.current).toBe(1);
-    expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("PROGRESS 99%+"),
-      expect.anything()
-    );
-
-    unmount();
-    expect(cancelAnimationFrameMock).toHaveBeenCalled();
-  });
-
-  it("без трека прогресс сбрасывается в 0", () => {
-    const { result, rerender } = renderHook(
+  it("при смене трека сбрасывается на его начальный прогресс и отменяет кадр при размонтировании", () => {
+    const { result, rerender, unmount } = renderHook(
       (properties: Parameters<typeof useTrackProgress>[0]) =>
         useTrackProgress(properties),
       {
         initialProps: {
-          durationSec: 10,
-          isPlaying: false,
-          trackId: "track-once",
-          initialProgress: "PT5S",
-        } as Parameters<typeof useTrackProgress>[0],
+          durationSec: 100,
+          isPlaying: true,
+          trackId: "track-a",
+          initialProgress: "PT50S",
+        },
       }
     );
+
     expect(result.current).toBeCloseTo(0.5);
 
     rerender({
-      durationSec: 10,
-      isPlaying: false,
+      durationSec: 100,
+      isPlaying: true,
+      trackId: "track-b",
       initialProgress: "PT5S",
     });
-    expect(result.current).toBe(0);
+
+    expect(result.current).toBeCloseTo(0.05);
+
+    unmount();
+    expect(cancelAnimationFrameMock).toHaveBeenCalled();
   });
 });

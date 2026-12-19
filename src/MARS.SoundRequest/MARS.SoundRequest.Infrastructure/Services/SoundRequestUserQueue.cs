@@ -17,7 +17,8 @@ public class SoundRequestUserQueue(
     public async Task<QueueItem> AddToQueueAsync(
         BaseTrackInfo track,
         string requestedByTwitchId,
-        DateTime? requestedAt = null
+        DateTime? requestedAt = null,
+        string? requestedByDisplayName = null
     )
     {
         QueueItem result = null!;
@@ -89,6 +90,7 @@ public class SoundRequestUserQueue(
                 Track = existingTrack ?? track,
                 QueueOrder = maxOrder + 1,
                 RequestedByTwitchId = requestedByTwitchId,
+                RequestedByDisplayName = requestedByDisplayName?.Trim() ?? string.Empty,
                 RequestedAt = requestedAt ?? DateTime.Now,
             };
 

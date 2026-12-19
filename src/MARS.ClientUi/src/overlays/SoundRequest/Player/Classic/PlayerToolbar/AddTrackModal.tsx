@@ -1,5 +1,6 @@
 import type { InputRef } from "antd";
 import { Button, Form, Input, Modal, Skeleton } from "antd";
+import { Music2, Plus, Search, X } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
@@ -19,6 +20,7 @@ interface ModalError {
 
 const ADD_FAILED_MESSAGE =
   "Не удалось добавить трек. Попробуйте ещё раз или выберите другой результат.";
+const SEARCH_DEBOUNCE_MS = 400;
 
 function AddTrackModalComponent() {
   const { isOpen, close } = useAddTrackModalStore(
@@ -29,6 +31,8 @@ function AddTrackModalComponent() {
   );
   const { search, addTrack } = useAddTrackModal();
   const inputReference = useRef<InputRef>(null);
+  const requestSequenceReference = useRef(0);
+  const lastSearchedQueryReference = useRef("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<YouTubeSearchResult[]>();
   const [searchedQuery, setSearchedQuery] = useState("");
@@ -41,11 +45,15 @@ function AddTrackModalComponent() {
   const hasResults = results !== undefined && results.length > 0;
   const isEmptyResult =
     !isSearching && !error && results !== undefined && results.length === 0;
+  const trimmedQuery = query.trim();
 
   const resetState = useCallback(() => {
+    requestSequenceReference.current += 1;
+    lastSearchedQueryReference.current = "";
     setQuery("");
     setResults(undefined);
     setSearchedQuery("");
+    setIsSearching(false);
     setError(undefined);
   }, []);
 
@@ -56,7 +64,9 @@ function AddTrackModalComponent() {
 
   const handleAdd = useCallback(
     async (value: string) => {
-      if (!value.trim()) {
+      const trimmed = value.trim();
+
+      if (!trimmed) {
         return;
       }
 
@@ -64,7 +74,7 @@ function AddTrackModalComponent() {
       setError(undefined);
 
       try {
-        const success = await addTrack(value);
+        const success = await addTrack(trimmed);
 
         if (success) {
           finishSuccessfully();
@@ -76,6 +86,43 @@ function AddTrackModalComponent() {
       }
     },
     [addTrack, finishSuccessfully]
+  );
+
+  const runSearch = useCallback(
+    async (value: string, force = false) => {
+      const trimmed = value.trim();
+
+      if (!trimmed) {
+        return;
+      }
+
+      if (!force && lastSearchedQueryReference.current === trimmed) {
+        return;
+      }
+
+      lastSearchedQueryReference.current = trimmed;
+      const requestId = ++requestSequenceReference.current;
+
+      setIsSearching(true);
+      setError(undefined);
+      setResults(undefined);
+      setSearchedQuery(trimmed);
+
+      const outcome = (await search(trimmed)) ?? { results: [] };
+
+      if (requestId !== requestSequenceReference.current) {
+        return;
+      }
+
+      if (outcome.error) {
+        setError({ scope: "search", message: outcome.error });
+      } else {
+        setResults(outcome.results);
+      }
+
+      setIsSearching(false);
+    },
+    [search]
   );
 
   const handleSearch = useCallback(async () => {
@@ -90,21 +137,8 @@ function AddTrackModalComponent() {
       return;
     }
 
-    setIsSearching(true);
-    setError(undefined);
-    setResults(undefined);
-    setSearchedQuery(value);
-
-    const outcome = await search(value);
-
-    if (outcome.error) {
-      setError({ scope: "search", message: outcome.error });
-    } else {
-      setResults(outcome.results);
-    }
-
-    setIsSearching(false);
-  }, [handleAdd, isBusy, query, search]);
+    await runSearch(value, true);
+  }, [handleAdd, isBusy, query, runSearch]);
 
   const handleSelectResult = useCallback(
     async (result: YouTubeSearchResult) => {
@@ -126,17 +160,54 @@ function AddTrackModalComponent() {
     close();
   }, [close, isSubmitting, resetState]);
 
+  const handleQueryChange = useCallback(
+    (value: string) => {
+      setQuery(value);
+      requestSequenceReference.current += 1;
+      lastSearchedQueryReference.current = "";
+      setIsSearching(false);
+
+      if (results !== undefined || error) {
+        setResults(undefined);
+        setError(undefined);
+      }
+    },
+    [error, results]
+  );
+
   useEffect(() => {
     if (!isOpen) {
       return;
     }
 
-    const timeout = setTimeout(() => {
+    const timeout = window.setTimeout(() => {
       inputReference.current?.focus();
     }, 0);
 
-    return () => clearTimeout(timeout);
+    return () => window.clearTimeout(timeout);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || isSubmitting) {
+      return;
+    }
+
+    const value = query.trim();
+
+    if (
+      !value ||
+      isDirectTrackInput(value) ||
+      lastSearchedQueryReference.current === value
+    ) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      void runSearch(value);
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => window.clearTimeout(timeout);
+  }, [isOpen, isSubmitting, query, runSearch]);
 
   const submitLabel = isSearching
     ? "Поиск..."
@@ -149,14 +220,34 @@ function AddTrackModalComponent() {
   return (
     <Modal
       open={isOpen}
-      width={640}
+      width={680}
+      centered
       onCancel={handleClose}
       afterOpenChange={open => {
         if (!open) {
           resetState();
         }
       }}
-      title="Добавить трек"
+      aria-label="Заказать трек"
+      closeIcon={
+        <span className={styles.closeIcon} aria-hidden="true">
+          <X size={18} />
+        </span>
+      }
+      styles={{
+        mask: {
+          background: "rgba(2, 6, 12, 0.72)",
+          backdropFilter: "blur(4px)",
+        },
+        container: {
+          background:
+            "radial-gradient(circle at 12% 0%, rgba(255, 70, 70, 0.1), transparent 36%), #0b1118",
+          border: "1px solid rgba(255, 255, 255, 0.12)",
+          borderRadius: "18px",
+          boxShadow: "0 28px 72px rgba(0, 0, 0, 0.58)",
+          padding: "20px",
+        },
+      }}
       footer={[
         <Button
           key="cancel"
@@ -171,10 +262,11 @@ function AddTrackModalComponent() {
           key="submit"
           className={`${styles.modalButton} ${styles.primary}`}
           type="primary"
+          icon={isDirectInput ? <Plus size={16} /> : <Search size={16} />}
           onClick={() => {
             void handleSearch();
           }}
-          disabled={!query.trim() || isBusy}
+          disabled={!trimmedQuery || isBusy}
           data-testid="button-add-track-submit"
         >
           {submitLabel}
@@ -182,28 +274,35 @@ function AddTrackModalComponent() {
       ]}
       data-testid="modal-add-track"
     >
+      <header className={styles.header}>
+        <span className={styles.headerIcon} aria-hidden="true">
+          <Music2 size={24} />
+        </span>
+        <div className={styles.headerText}>
+          <span className={styles.eyebrow}>YouTube · SoundRequest</span>
+          <h2 className={styles.title}>Заказать трек</h2>
+          <p className={styles.subtitle}>
+            Вставьте ссылку на видео или введите название — подходящие ролики
+            появятся в списке.
+          </p>
+        </div>
+      </header>
+
       <Form
+        className={styles.form}
         onSubmitCapture={event => {
           event.preventDefault();
         }}
       >
-        <Form.Item
-          label="Название трека, ссылка или видео-ID"
-          htmlFor="add-track-query"
-        >
+        <Form.Item label="Ссылка или название" htmlFor="add-track-query">
           <Input
             id="add-track-query"
             ref={inputReference}
-            placeholder="Например: Rick Astley - Never Gonna Give You Up"
+            size="large"
+            prefix={<Search size={17} aria-hidden="true" />}
+            placeholder="Например: Rick Astley — Never Gonna Give You Up"
             value={query}
-            onChange={event => {
-              setQuery(event.target.value);
-
-              if (results !== undefined || error) {
-                setResults(undefined);
-                setError(undefined);
-              }
-            }}
+            onChange={event => handleQueryChange(event.target.value)}
             onPressEnter={event => {
               event.preventDefault();
               void handleSearch();
@@ -223,8 +322,8 @@ function AddTrackModalComponent() {
 
       <p id="add-track-query-hint" className={styles.hint}>
         {isDirectInput
-          ? "Ссылка или ID будет добавлена сразу, без поиска."
-          : "Enter запускает поиск. Можно вставить прямую ссылку или видео-ID."}
+          ? "Ссылка или видео-ID добавятся сразу, без поиска."
+          : "Поиск запускается автоматически через мгновение после ввода. Enter ищет сразу."}
       </p>
 
       {error && (
@@ -256,6 +355,9 @@ function AddTrackModalComponent() {
           role="status"
           data-testid="add-track-search-empty"
         >
+          <span className={styles.emptyIcon} aria-hidden="true">
+            <Music2 size={22} />
+          </span>
           <p className={styles.emptyTitle}>
             По запросу «{searchedQuery}» ничего не найдено.
           </p>
@@ -266,47 +368,53 @@ function AddTrackModalComponent() {
       )}
 
       {hasResults && (
-        <ul
-          className={styles.results}
-          aria-label="Результаты поиска"
-          aria-busy={isSubmitting}
-          data-testid="add-track-search-results"
-        >
-          {results.map(result => (
-            <li key={result.videoId}>
-              <button
-                type="button"
-                className={styles.result}
-                onClick={() => {
-                  void handleSelectResult(result);
-                }}
-                disabled={isBusy}
-                aria-label={`Добавить ${result.title} — ${result.author}, ${formatResultDuration(result.durationSeconds)}`}
-                data-testid="add-track-search-result"
-              >
-                <span className={styles.thumbnail} aria-hidden="true">
-                  {result.thumbnailUrl ? (
-                    <img src={result.thumbnailUrl} alt="" loading="lazy" />
-                  ) : (
-                    <span className={styles.thumbnailFallback}>♪</span>
-                  )}
-                </span>
+        <div className={styles.resultsWrap}>
+          <p className={styles.resultsLabel}>
+            Найдено: {results.length}. Выберите нужный трек.
+          </p>
+          <ul
+            className={styles.results}
+            aria-label="Результаты поиска"
+            aria-busy={isSubmitting}
+            data-testid="add-track-search-results"
+          >
+            {results.map(result => (
+              <li key={result.videoId} className={styles.resultItem}>
+                <button
+                  type="button"
+                  className={styles.result}
+                  onClick={() => {
+                    void handleSelectResult(result);
+                  }}
+                  disabled={isBusy}
+                  aria-label={`Добавить ${result.title} — ${result.author}, ${formatResultDuration(result.durationSeconds)}`}
+                  data-testid="add-track-search-result"
+                >
+                  <span className={styles.thumbnail} aria-hidden="true">
+                    {result.thumbnailUrl ? (
+                      <img src={result.thumbnailUrl} alt="" loading="lazy" />
+                    ) : (
+                      <Music2 size={18} />
+                    )}
+                  </span>
 
-                <span className={styles.resultBody}>
-                  <span className={styles.resultTitle}>{result.title}</span>
-                  <span className={styles.resultMeta}>
-                    {result.author} ·{" "}
+                  <span className={styles.resultBody}>
+                    <span className={styles.resultTitle}>{result.title}</span>
+                    <span className={styles.resultMeta}>{result.author}</span>
+                  </span>
+
+                  <span className={styles.resultDuration}>
                     {formatResultDuration(result.durationSeconds)}
                   </span>
-                </span>
 
-                <span className={styles.resultAction} aria-hidden="true">
-                  {isSubmitting ? "…" : "Добавить"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+                  <span className={styles.resultAction} aria-hidden="true">
+                    {isSubmitting ? "…" : "Добавить"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Modal>
   );

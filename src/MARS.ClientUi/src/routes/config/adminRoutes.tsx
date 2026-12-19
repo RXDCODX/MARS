@@ -41,10 +41,6 @@ const commandsPageLoader = () =>
     default: m.CommandsPage,
   }));
 
-const spotifyAuthManagerLoader = () =>
-  import("@/pages/AdminPanel/sections/SpotifyAuthManager");
-const SpotifyAuthManager = lazy(spotifyAuthManagerLoader);
-
 const twitchUsersPageLoader = () =>
   import("@/pages").then(m => ({
     default: m.TwitchUsersPage,
@@ -97,7 +93,6 @@ registerPrefetchComponents([
   environmentVariablesPageLoader,
   rootStatePageLoader,
   commandsPageLoader,
-  spotifyAuthManagerLoader,
   twitchUsersPageLoader,
   twitchUserCreatePageLoader,
   twitchUserEditPageLoader,
@@ -213,18 +208,6 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <TwitchUserEditPage />
-        </Suspense>
-      </Layout>
-    ),
-  },
-  {
-    path: "/spotify",
-    name: "Spotify",
-    type: "control panel",
-    element: (
-      <Layout>
-        <Suspense fallback={<PageLoader />}>
-          <SpotifyAuthManager />
         </Suspense>
       </Layout>
     ),

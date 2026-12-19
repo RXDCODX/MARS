@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -155,6 +155,39 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     expect(useAddTrackModalStore.getState().isOpen).toBe(true);
   });
 
+  it("автоматически ищет по названию после паузы ввода", async () => {
+    const user = userEvent.setup();
+    hookMocks.search.mockResolvedValue({
+      results: [searchResult],
+    });
+
+    renderModal();
+
+    await user.type(screen.getByTestId("input-add-track-query"), "nightcall");
+
+    await waitFor(
+      () => expect(hookMocks.search).toHaveBeenCalledWith("nightcall"),
+      { timeout: 1500 }
+    );
+    expect(
+      await screen.findByTestId("add-track-search-result")
+    ).toHaveTextContent("Never Gonna Give You Up");
+    expect(hookMocks.addTrack).not.toHaveBeenCalled();
+  });
+
+  it("не запускает автопоиск для прямой ссылки", async () => {
+    const user = userEvent.setup();
+    const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    hookMocks.addTrack.mockResolvedValue(true);
+
+    renderModal();
+
+    await user.type(screen.getByTestId("input-add-track-query"), url);
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    expect(hookMocks.search).not.toHaveBeenCalled();
+  });
+
   it("добавляет прямую ссылку без поиска", async () => {
     const user = userEvent.setup();
     const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
@@ -200,18 +233,26 @@ describe("AddTrackModal: закрытие и submit формы", () => {
     useAddTrackModalStore.setState({ isOpen: false });
   });
 
-  it("кнопка «Отмена» закрывает модалку и сбрасывает запрос", async () => {
-    const user = userEvent.setup();
-    renderModal();
+  it("кнопка «Отмена» закрывает модалку и отменяет отложенный поиск", () => {
+    vi.useFakeTimers();
+    try {
+      renderModal();
 
-    await user.type(screen.getByTestId("input-add-track-query"), "nightcall");
-    await user.click(screen.getByTestId("button-add-track-cancel"));
+      fireEvent.change(screen.getByTestId("input-add-track-query"), {
+        target: { value: "nightcall" },
+      });
+      fireEvent.click(screen.getByTestId("button-add-track-cancel"));
 
-    await waitFor(() =>
-      expect(useAddTrackModalStore.getState().isOpen).toBe(false)
-    );
-    expect(hookMocks.search).not.toHaveBeenCalled();
-    expect(hookMocks.addTrack).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(useAddTrackModalStore.getState().isOpen).toBe(false);
+      expect(hookMocks.search).not.toHaveBeenCalled();
+      expect(hookMocks.addTrack).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("submit формы не перезагружает страницу (onSubmitCapture)", async () => {

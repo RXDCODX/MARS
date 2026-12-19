@@ -28,14 +28,16 @@ public interface ISoundRequestApi
     Task<string> AddTrackAsync(
         string query,
         string requestedByTwitchId,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? requestedByDisplayName = null
     );
 
     Task<string> AddPlaylistAsync(
         string playlistUrl,
         string requestedByTwitchId,
         int maxTracks,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? requestedByDisplayName = null
     );
 
     Task<string> ClearQueueAsync(CancellationToken cancellationToken = default);
@@ -46,9 +48,4 @@ public interface ISoundRequestApi
     );
 
     Task<string> SetVolumeAsync(int? volume, CancellationToken cancellationToken = default);
-
-    Task<string> StartSpotifyAuthorizationAsync(
-        string redirectUri,
-        CancellationToken cancellationToken = default
-    );
 }

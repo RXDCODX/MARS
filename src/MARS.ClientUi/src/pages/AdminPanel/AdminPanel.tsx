@@ -3,10 +3,8 @@ import React, { useCallback, useMemo, useState } from "react";
 
 import styles from "./AdminPanel.module.scss";
 import { AdminPanelProps as AdminPanelProperties } from "./AdminPanel.types";
-import SpotifyAuthManager from "./sections/SpotifyAuthManager";
 
 const menuDefinitions = [
-  { key: "spotify", label: "🎵 Spotify" },
   { key: "servers", label: "Серверы" },
   { key: "logs", label: "Логи" },
   { key: "users", label: "Пользователи" },
@@ -15,15 +13,12 @@ const menuDefinitions = [
 ];
 
 const AdminPanel: React.FC<AdminPanelProperties> = () => {
-  const [activeTab, setActiveTab] = useState("spotify");
+  const [activeTab, setActiveTab] = useState("servers");
 
   const menuItems = useMemo(() => menuDefinitions, []);
 
   const renderContent = useCallback(() => {
     switch (activeTab) {
-      case "spotify": {
-        return <SpotifyAuthManager />;
-      }
       case "servers": {
         return (
           <div className={styles.placeholder}>
@@ -65,7 +60,12 @@ const AdminPanel: React.FC<AdminPanelProperties> = () => {
         );
       }
       default: {
-        return <SpotifyAuthManager />;
+        return (
+          <div className={styles.placeholder}>
+            <h2>🖥️ Управление серверами</h2>
+            <p>Здесь будет интерфейс для управления серверами</p>
+          </div>
+        );
       }
     }
   }, [activeTab]);

@@ -55,6 +55,7 @@ public static class SoundRequestPayloadMapper
             Track = ToPayload(item?.Track),
             QueueOrder = item?.QueueOrder ?? 0,
             RequestedByTwitchId = item?.RequestedByTwitchId ?? string.Empty,
+            RequestedByDisplayName = item?.RequestedByDisplayName ?? string.Empty,
             RequestedAt = item?.RequestedAt.ToString("O") ?? string.Empty,
         };
     }

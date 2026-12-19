@@ -202,13 +202,6 @@ public sealed class ConfigurationKeysBootstrapHostedService(
                     "ID Discord-канала для пересылки сообщений из чатов теккен-стримов; 0 — выключено",
                 TypeDescription = "ulong",
             },
-            RootStateKeys.SoundRequestProvider => new RootState
-            {
-                Name = key,
-                Value = "YouTube",
-                Description = "Активный провайдер SoundRequest (YouTube/Spotify)",
-                TypeDescription = "enum: SoundRequestProvider",
-            },
             RootStateKeys.SoundRequestLayout => new RootState
             {
                 Name = key,

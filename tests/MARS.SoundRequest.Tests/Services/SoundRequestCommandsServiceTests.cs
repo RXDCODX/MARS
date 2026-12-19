@@ -9,11 +9,9 @@ using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Ports;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Domain.Entities;
-using MARS.SoundRequest.Infrastructure.Configuration.Spotify;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
-using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -95,10 +93,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
             _queue,
             _factory,
             _lifetime,
-            (SpotifyPlaybackService)Stub.Resolve(typeof(SpotifyPlaybackService))!,
             new Mock<MARS.Platform.Infrastructure.Postgres.Extensions.IMarsSchemaReady<MediaDbContext>>().Object,
-            Options.Create(new SoundRequestConfiguration()),
-            Options.Create(new SpotifySoundRequestConfiguration()),
             _businessActivity.Object,
             NullLogger<MainPlayer>.Instance
         );
@@ -106,7 +101,6 @@ public class SoundRequestCommandsServiceTests : IDisposable
         _commands = new SoundRequestCommandsService(
             _youTubeApi.Object,
             _grpcClient.Object,
-            new SpotifyResolver(CreateSpotifyApiClient()),
             new SoundCloudResolver(NullLogger<SoundCloudResolver>.Instance),
             _queue,
             _factory,
@@ -129,7 +123,6 @@ public class SoundRequestCommandsServiceTests : IDisposable
 
     public void Dispose()
     {
-        _player.Dispose();
         _stateManager.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -206,7 +199,6 @@ public class SoundRequestCommandsServiceTests : IDisposable
     [Theory]
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
     [InlineData("https://youtu.be/dQw4w9WgXcQ")]
-    [InlineData("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT")]
     [InlineData("https://soundcloud.com/artist/track")]
     public async Task KnownLinksAreRecognisedAsLinks(string link)
     {
@@ -428,49 +420,6 @@ public class SoundRequestCommandsServiceTests : IDisposable
         }
 
         Assert.Equal(SoundRequestEvent.EventOneofCase.QueueChanged, message.EventCase);
-    }
-
-    /// <summary>
-    /// Spotify-цепочка собирается вручную: клиент и сервис авторизации ходят в
-    /// корневую настройку своей БД, а заглушка фабрики контекстов вернула бы
-    /// прокси, который Moq не умеет построить — у DbContext нет конструктора без
-    /// параметров. Настоящая фабрика даёт пустую базу, и путь Spotify доходит до
-    /// «нет учётных данных», что и есть проверяемое поведение.
-    /// </summary>
-    private SpotifyApiClient CreateSpotifyApiClient()
-    {
-        var httpClientFactory = new Mock<IHttpClientFactory>();
-        httpClientFactory
-            .Setup(instance => instance.CreateClient(It.IsAny<string>()))
-            .Returns(() => new HttpClient(new StubHandler()));
-
-        var auth = new SpotifyAuthService(
-            _factory,
-            new ConfigurationBuilder().Build(),
-            httpClientFactory.Object,
-            NullLogger<SpotifyAuthService>.Instance
-        );
-
-        return new SpotifyApiClient(
-            httpClientFactory.Object.CreateClient("spotify"),
-            auth,
-            Options.Create(new SpotifySoundRequestConfiguration()),
-            NullLogger<SpotifyApiClient>.Instance
-        );
-    }
-
-    private sealed class StubHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        ) =>
-            Task.FromResult(
-                new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
-                {
-                    Content = new StringContent("{}"),
-                }
-            );
     }
 
     /// <summary>
@@ -721,12 +670,15 @@ public class SoundRequestCommandsServiceTests : IDisposable
         var answer = await _commands.AddTrackAsync(
             "miku",
             "viewer",
-            TestContext.Current.CancellationToken
+            TestContext.Current.CancellationToken,
+            "Miku Enjoyer"
         );
 
         Assert.Contains(first.Title, answer);
         var added = (await _queue.GetQueueAsync()).Single(item => item.Track!.VideoId == first.Id);
         Assert.Equal(first.Title, added.Track!.TrackName);
+        Assert.Equal("Miku Enjoyer", added.RequestedByDisplayName);
+        Assert.Equal("viewer", added.RequestedByTwitchId);
     }
 
     [Fact]

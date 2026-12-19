@@ -3,7 +3,11 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerDeck.module.scss";
 
@@ -70,7 +74,10 @@ function DeckCueListComponent({
                 </span>
 
                 <span className={styles.cueRequester}>
-                  {item.requestedByTwitchId}
+                  {getRequestedByString(
+                    item.requestedByDisplayName,
+                    item.requestedByTwitchId
+                  )}
                 </span>
 
                 <span className={styles.cueDuration}>

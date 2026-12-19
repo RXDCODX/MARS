@@ -25,7 +25,7 @@
 | `MARS.Scoreboard` | PostgreSQL `ScoreboardDb` | нет | `tests/MARS.Scoreboard.Integration.Tests` — запуск, health, миграции |
 | `MARS.Settings` | PostgreSQL `SettingsDb` | нет | `tests/MARS.Settings.Integration.Tests` — запуск, health, миграции и seed правил |
 | `MARS.Shikimori` | PostgreSQL `ShikimoriDb` | Shikimori API требует клиентских ключей из `.env` | `tests/MARS.Shikimori.Integration.Tests` — запуск, health, миграции |
-| `MARS.SoundRequest` | PostgreSQL `MediaDb`, RabbitMQ | Spotify/YouTube/SoundCloud и воспроизведение требуют ключей и действия пользователя | `tests/MARS.SoundRequest.Integration.Tests` — запуск и health |
+| `MARS.SoundRequest` | PostgreSQL `MediaDb`, RabbitMQ | YouTube/SoundCloud и воспроизведение требуют ключей и действия пользователя | `tests/MARS.SoundRequest.Integration.Tests` — запуск и health |
 | `MARS.Steam` | PostgreSQL `SteamDb` | вход в Steam требует QR/учётных данных пользователя | `tests/MARS.Steam.Integration.Tests` — реальный `Program.Main` и миграции |
 | `MARS.Tekken` | PostgreSQL `TekkenDb` | Cosmos/Steam требуют Steam-тикет и действия пользователя | `tests/MARS.Tekken.Integration.Tests` — запуск, health, миграции |
 | `MARS.Telegram` | PostgreSQL `ChatDb`, RabbitMQ | MTProto/Bot API требуют `TELEGRAM_API_ID`/`TELEGRAM_API_HASH` и входа пользователя | `tests/MARS.Telegram.Integration.Tests` — запуск, health, RabbitMQ |

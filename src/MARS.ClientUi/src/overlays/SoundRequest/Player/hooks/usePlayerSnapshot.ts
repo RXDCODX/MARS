@@ -133,6 +133,7 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
 
 export interface PlayerRequesterSummary {
   twitchId: string;
+  displayName: string;
   requestCount: number;
   lastRequestedAt: string;
 }
@@ -156,10 +157,14 @@ const collectRequesters = (
 
   for (const item of items) {
     const twitchId = item.requestedByTwitchId?.trim() || "неизвестно";
+    const displayName = item.requestedByDisplayName?.trim() || "";
     const existing = aggregated.get(twitchId);
 
     if (existing) {
       existing.requestCount += 1;
+      if (!existing.displayName && displayName) {
+        existing.displayName = displayName;
+      }
       if (item.requestedAt > existing.lastRequestedAt) {
         existing.lastRequestedAt = item.requestedAt;
       }
@@ -168,6 +173,7 @@ const collectRequesters = (
 
     aggregated.set(twitchId, {
       twitchId,
+      displayName,
       requestCount: 1,
       lastRequestedAt: item.requestedAt,
     });

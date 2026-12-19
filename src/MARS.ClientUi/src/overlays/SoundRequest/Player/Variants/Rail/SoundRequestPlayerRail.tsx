@@ -25,9 +25,8 @@ import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
-  useSoundRequestProvider,
 } from "../../hooks";
-import { getAuthorsString } from "../../utils";
+import { getAuthorsString, getRequestedByString } from "../../utils";
 
 import { RailQueueRow } from "./RailQueueRow";
 import styles from "./SoundRequestPlayerRail.module.scss";
@@ -50,10 +49,7 @@ const SECTION_TITLES: Record<RailSection, string> = {
   viewers: "Кто заказывает",
 };
 
-const PROVIDER_ICONS = {
-  YouTube: assetUrl("icons/providers/youtube.svg"),
-  Spotify: assetUrl("icons/providers/spotify.svg"),
-} as const;
+const YOUTUBE_ICON = assetUrl("icons/providers/youtube.svg");
 
 /**
  * Раскладка «Music-Service Rail».
@@ -68,7 +64,6 @@ export function SoundRequestPlayerRail() {
 
   const transport = usePlayerTransport();
   const queueSnapshot = usePlayerQueueSnapshot();
-  const provider = useSoundRequestProvider();
   const {
     handleDeleteFromQueue,
     handlePlayNow,
@@ -129,7 +124,6 @@ export function SoundRequestPlayerRail() {
   }, [videoState]);
 
   const VideoStateIcon = videoStateView.icon;
-  const providerIcon = PROVIDER_ICONS[provider.provider];
 
   const nextUp = queueSnapshot.upNext.slice(0, 3);
   const activeList =
@@ -154,7 +148,12 @@ export function SoundRequestPlayerRail() {
           {queueSnapshot.requesters.map((requester, index) => (
             <li key={requester.twitchId} className={styles.viewerRow}>
               <span className={styles.viewerPlace}>{index + 1}</span>
-              <span className={styles.viewerName}>{requester.twitchId}</span>
+              <span className={styles.viewerName}>
+                {getRequestedByString(
+                  requester.displayName,
+                  requester.twitchId
+                )}
+              </span>
               <span className={styles.viewerCount}>
                 {requester.requestCount}{" "}
                 {requester.requestCount === 1 ? "трек" : "трека"}
@@ -278,17 +277,17 @@ export function SoundRequestPlayerRail() {
           <button
             type="button"
             className={styles.railButton}
-            onClick={() => void provider.toggle()}
-            disabled={provider.isDisabled}
-            title={`Провайдер: ${provider.provider}. Переключить`}
+            onClick={openAddTrackModal}
+            title="Заказать трек с YouTube"
+            data-testid="button-youtube-add-track"
           >
             <img
-              src={providerIcon}
+              src={YOUTUBE_ICON}
               alt=""
               className={styles.railProviderIcon}
               aria-hidden="true"
             />
-            <span className={styles.railLabel}>{provider.provider}</span>
+            <span className={styles.railLabel}>YouTube</span>
           </button>
         </div>
       </nav>
@@ -322,10 +321,15 @@ export function SoundRequestPlayerRail() {
                 aria-hidden="true"
               />
               {transportStateLabel}
-              {currentQueueItem?.requestedByTwitchId ? (
+              {currentQueueItem?.requestedByDisplayName?.trim() ||
+              currentQueueItem?.requestedByTwitchId?.trim() ? (
                 <>
                   <span className={styles.eyebrowDivider} aria-hidden="true" />
-                  заказал {currentQueueItem.requestedByTwitchId}
+                  заказал{" "}
+                  {getRequestedByString(
+                    currentQueueItem.requestedByDisplayName,
+                    currentQueueItem.requestedByTwitchId
+                  )}
                 </>
               ) : null}
             </p>
@@ -513,7 +517,7 @@ export function SoundRequestPlayerRail() {
           </div>
           <div className={styles.statRow}>
             <dt>Провайдер</dt>
-            <dd>{provider.provider}</dd>
+            <dd>YouTube</dd>
           </div>
         </dl>
 

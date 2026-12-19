@@ -60,7 +60,10 @@ function QueueItemComponent({
             {getAuthorsString(item.track.authors)}
           </p>
           <p className={styles.requestedBy}>
-            {getRequestedByString(item.requestedByTwitchId)}
+            {getRequestedByString(
+              item.requestedByDisplayName,
+              item.requestedByTwitchId
+            )}
           </p>
         </div>
       </div>

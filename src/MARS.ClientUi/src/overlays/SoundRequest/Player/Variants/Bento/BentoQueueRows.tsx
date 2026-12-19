@@ -3,7 +3,11 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerBento.module.scss";
 
@@ -62,7 +66,10 @@ function BentoQueueRowsComponent({
             </span>
 
             <span className={styles.queueRequester}>
-              {item.requestedByTwitchId}
+              {getRequestedByString(
+                item.requestedByDisplayName,
+                item.requestedByTwitchId
+              )}
             </span>
 
             <span className={styles.queueActions}>

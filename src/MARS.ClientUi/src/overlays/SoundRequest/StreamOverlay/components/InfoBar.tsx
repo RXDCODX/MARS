@@ -56,7 +56,9 @@ function InfoBarComponent() {
   const currentTrack = currentQueueItem.track;
 
   const userName =
-    currentQueueItem.requestedByTwitchId ?? "Неизвестный пользователь";
+    currentQueueItem.requestedByDisplayName?.trim() ||
+    currentQueueItem.requestedByTwitchId?.trim() ||
+    "Неизвестный пользователь";
   const userAvatar: string | undefined = undefined;
   const userColor: string | undefined = undefined;
   const trackName = currentTrack?.trackName ?? "";

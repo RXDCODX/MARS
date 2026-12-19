@@ -21,7 +21,7 @@ Frontend (mars.client) → Gateway (YARP) → 16 микросервисов
 | Telegram | 6004 | Telegram бот, WTelegram, Google Photos |
 | Discord | 6005 | Discord gateway, голосовые каналы |
 | Commands | 6006 | Кросс-платформенная система команд |
-| SoundRequest | 6007 | Аудиоплеер, Spotify/SoundCloud/YouTube |
+| SoundRequest | 6007 | Аудиоплеер, SoundCloud/YouTube |
 | TTS | 6008 | Text-to-Speech через AudioController |
 | OBS | 6009 | Управление OBS (freeze, screenshot) |
 | Alerts | 6010 | gRPC TelegramusService — шина алертов |
@@ -107,4 +107,3 @@ MARS.Microservices/
 - `twitch_client_secret.txt` — Twitch OAuth secret
 - `telegram_bot_token.txt` — Telegram bot token
 - `discord_bot_token.txt` — Discord bot token
-- `spotify_client_secret.txt` — Spotify client secret

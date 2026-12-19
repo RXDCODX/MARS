@@ -19,23 +19,20 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import {
-  PROVIDER_SPOTIFY,
-  PROVIDER_YOUTUBE,
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
-  useSoundRequestProvider,
 } from "../../hooks";
-import type { SoundRequestProviderName } from "../../hooks";
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import { DeckCueList } from "./DeckCueList";
 import styles from "./SoundRequestPlayerDeck.module.scss";
 
-const PROVIDER_ICONS: Record<SoundRequestProviderName, string> = {
-  [PROVIDER_YOUTUBE]: assetUrl("icons/providers/youtube.svg"),
-  [PROVIDER_SPOTIFY]: assetUrl("icons/providers/spotify.svg"),
-};
+const YOUTUBE_ICON = assetUrl("icons/providers/youtube.svg");
 
 const RING_RADIUS = 92;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -72,7 +69,6 @@ export function SoundRequestPlayerDeck() {
 
   const transport = usePlayerTransport();
   const queueSnapshot = usePlayerQueueSnapshot();
-  const provider = useSoundRequestProvider();
   const {
     handleDeleteFromQueue,
     handlePlayNow,
@@ -149,16 +145,12 @@ export function SoundRequestPlayerDeck() {
           <button
             type="button"
             className={styles.providerButton}
-            onClick={() => void provider.toggle()}
-            disabled={provider.isDisabled}
-            title={`Провайдер: ${provider.provider}. Переключить`}
+            onClick={openAddTrackModal}
+            title="Заказать трек с YouTube"
+            data-testid="button-youtube-add-track"
           >
-            <img
-              src={PROVIDER_ICONS[provider.provider]}
-              alt=""
-              aria-hidden="true"
-            />
-            {provider.provider.toUpperCase()}
+            <img src={YOUTUBE_ICON} alt="" aria-hidden="true" />
+            YOUTUBE
           </button>
           <button
             type="button"
@@ -236,8 +228,11 @@ export function SoundRequestPlayerDeck() {
                 : "Добавьте трек в очередь"}
             </p>
             <p className={styles.requester}>
-              {currentQueueItem?.requestedByTwitchId
-                ? `REQ ${currentQueueItem.requestedByTwitchId.toUpperCase()}`
+              {currentQueueItem
+                ? `REQ ${getRequestedByString(
+                    currentQueueItem.requestedByDisplayName,
+                    currentQueueItem.requestedByTwitchId
+                  ).toUpperCase()}`
                 : "REQ —"}
             </p>
           </div>
@@ -344,7 +339,14 @@ export function SoundRequestPlayerDeck() {
               </div>
               <div>
                 <dt>Заказ</dt>
-                <dd>{nextTrack?.requestedByTwitchId ?? "—"}</dd>
+                <dd>
+                  {nextTrack
+                    ? getRequestedByString(
+                        nextTrack.requestedByDisplayName,
+                        nextTrack.requestedByTwitchId
+                      )
+                    : "—"}
+                </dd>
               </div>
               <div>
                 <dt>Позиция</dt>

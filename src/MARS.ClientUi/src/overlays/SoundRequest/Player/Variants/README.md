@@ -40,8 +40,8 @@ Variants/
 ## Новая раскладка
 
 1. Создайте каталог `Variants/<Раскладка>` и компонент, который читает стор через
-   `usePlayerTransport`, `usePlayerQueueSnapshot`, `useQueueCommands` и
-   `useSoundRequestProvider` из `Player/hooks`.
+   `usePlayerTransport`, `usePlayerQueueSnapshot`, `useQueueCommands` из
+   `Player/hooks`. Кнопка YouTube открывает общую `AddTrackModal`.
 2. Добавьте запись в `Player/layouts/layouts.ts`: идентификатор, подпись,
    подсказку, цвет метки и lazy-импорт компонента. Больше нигде регистрировать
    не нужно — переключатель и экран выбора берут список из реестра.

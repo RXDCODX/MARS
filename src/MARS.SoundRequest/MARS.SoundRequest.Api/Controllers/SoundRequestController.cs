@@ -205,7 +205,8 @@ public class SoundRequestController(
                 var message = await service.AddTrackAsync(
                     processedQuery,
                     "web-user",
-                    cancellationToken
+                    cancellationToken,
+                    "Веб-панель"
                 );
 
                 result = Ok(OperationResult<string>.Ok(message));

@@ -3,7 +3,11 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import styles from "./SoundRequestPlayerRail.module.scss";
 
@@ -55,7 +59,12 @@ function RailQueueRowComponent({
         </div>
       </td>
       <td className={styles.colRequester}>
-        <span className={styles.requester}>{item.requestedByTwitchId}</span>
+        <span className={styles.requester}>
+          {getRequestedByString(
+            item.requestedByDisplayName,
+            item.requestedByTwitchId
+          )}
+        </span>
       </td>
       <td className={styles.colDuration}>
         {formatDuration(track?.duration ?? "PT0S")}

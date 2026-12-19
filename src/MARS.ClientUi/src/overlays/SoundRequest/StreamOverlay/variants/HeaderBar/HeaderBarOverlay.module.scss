@@ -69,3 +69,7 @@
 .video {
   @include card.video-layer;
 }
+
+.root[data-video-state="no-video"] .stage {
+  background: transparent;
+}

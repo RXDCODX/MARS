@@ -19,23 +19,20 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import {
-  PROVIDER_SPOTIFY,
-  PROVIDER_YOUTUBE,
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
-  useSoundRequestProvider,
 } from "../../hooks";
-import type { SoundRequestProviderName } from "../../hooks";
-import { formatDuration, getAuthorsString } from "../../utils";
+import {
+  formatDuration,
+  getAuthorsString,
+  getRequestedByString,
+} from "../../utils";
 
 import { BentoQueueRows } from "./BentoQueueRows";
 import styles from "./SoundRequestPlayerBento.module.scss";
 
-const PROVIDER_ICONS: Record<SoundRequestProviderName, string> = {
-  [PROVIDER_YOUTUBE]: assetUrl("icons/providers/youtube.svg"),
-  [PROVIDER_SPOTIFY]: assetUrl("icons/providers/spotify.svg"),
-};
+const YOUTUBE_ICON = assetUrl("icons/providers/youtube.svg");
 
 /**
  * Раскладка «Bento Grid».
@@ -49,7 +46,6 @@ export function SoundRequestPlayerBento() {
 
   const transport = usePlayerTransport();
   const queueSnapshot = usePlayerQueueSnapshot();
-  const provider = useSoundRequestProvider();
   const {
     handleDeleteFromQueue,
     handlePlayNow,
@@ -104,7 +100,7 @@ export function SoundRequestPlayerBento() {
   );
 
   const stateLabel = isPlaying ? "В эфире" : isPaused ? "Пауза" : "Стоп";
-  const providerIcon = PROVIDER_ICONS[provider.provider];
+  const providerIcon = YOUTUBE_ICON;
 
   return (
     <div className={styles.root} data-testid="sr-layout-bento">
@@ -148,7 +144,12 @@ export function SoundRequestPlayerBento() {
           </div>
           <div className={styles.coverFooter}>
             <span className={styles.coverRequester}>
-              {currentQueueItem?.requestedByTwitchId ?? "нет заказа"}
+              {currentQueueItem
+                ? getRequestedByString(
+                    currentQueueItem.requestedByDisplayName,
+                    currentQueueItem.requestedByTwitchId
+                  )
+                : "нет заказа"}
             </span>
             <span className={styles.coverDuration}>{durationLabel}</span>
           </div>
@@ -171,7 +172,14 @@ export function SoundRequestPlayerBento() {
           <dl className={styles.nowMeta}>
             <div>
               <dt>Заказ</dt>
-              <dd>{currentQueueItem?.requestedByTwitchId ?? "—"}</dd>
+              <dd>
+                {currentQueueItem
+                  ? getRequestedByString(
+                      currentQueueItem.requestedByDisplayName,
+                      currentQueueItem.requestedByTwitchId
+                    )
+                  : "—"}
+              </dd>
             </div>
             <div>
               <dt>Далее</dt>
@@ -320,12 +328,12 @@ export function SoundRequestPlayerBento() {
           <button
             type="button"
             className={styles.providerButton}
-            onClick={() => void provider.toggle()}
-            disabled={provider.isDisabled}
-            title={`Провайдер: ${provider.provider}. Переключить`}
+            onClick={openAddTrackModal}
+            title="Заказать трек с YouTube"
+            data-testid="button-youtube-add-track"
           >
             <img src={providerIcon} alt="" aria-hidden="true" />
-            {provider.provider}
+            YouTube
           </button>
 
           <dl className={styles.controlStats}>
@@ -396,7 +404,10 @@ export function SoundRequestPlayerBento() {
                     </span>
                     <span className={styles.historyMeta}>
                       {formatDuration(item.track?.duration ?? "PT0S")} ·{" "}
-                      {item.requestedByTwitchId}
+                      {getRequestedByString(
+                        item.requestedByDisplayName,
+                        item.requestedByTwitchId
+                      )}
                     </span>
                   </span>
                   <button

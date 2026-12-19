@@ -13,6 +13,9 @@ public sealed class SoundRequestPlayback(
     TrackEventRelay trackEventRelay
 ) : ISoundRequestPlayback
 {
+    private const long ProgressBroadcastIntervalMs = 1000;
+    private long _lastProgressBroadcastAtMs = Environment.TickCount64 - ProgressBroadcastIntervalMs;
+
     public async Task StartedAsync(TrackInfoHubDto track, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -69,12 +72,24 @@ public sealed class SoundRequestPlayback(
         double seconds,
         string? excludeSubscriberId,
         CancellationToken cancellationToken
-    ) =>
+    )
+    {
+        var now = Environment.TickCount64;
+        var last = Interlocked.Read(ref _lastProgressBroadcastAtMs);
+        var shouldNotify = now - last >= ProgressBroadcastIntervalMs;
+
+        if (shouldNotify)
+        {
+            shouldNotify =
+                Interlocked.CompareExchange(ref _lastProgressBroadcastAtMs, now, last) == last;
+        }
+
         await stateManager.UpdateCurrentTrackProgressAsync(
-            TimeSpan.FromSeconds(seconds),
-            notify: false,
+            TimeSpan.FromSeconds(Math.Max(0, seconds)),
+            notify: shouldNotify,
             excludeSubscriberId
         );
+    }
 
     public async Task SkipAsync(CancellationToken cancellationToken) =>
         await playerController.SkipAsync(cancellationToken);

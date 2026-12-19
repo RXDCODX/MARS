@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   height: 90vh;
-  padding: 1rem;
+  padding: 0.75rem;
   width: 80vw;
   position: absolute;
   top: 50%;
@@ -21,7 +21,7 @@
 .container1 {
   flex: 9 1 0;
   display: flex;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
   position: relative;
   z-index: 1;
   min-height: 0;
@@ -30,7 +30,7 @@
 .topSplit {
   display: grid;
   grid-template-columns: 7fr 3fr;
-  gap: 1rem;
+  gap: 0.5rem;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -48,8 +48,12 @@
   background: rgb(255 255 255 / 2%);
   border-radius: 0.75rem;
   border: 1px solid rgb(255 255 255 / 8%);
-  padding: 1rem;
+  padding: 0.6rem;
   box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+}
+
+.leftCol {
+  padding-right: 0.15rem;
 }
 
 .leftCol.reversedMode,
@@ -72,13 +76,13 @@
   overflow-y: scroll;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding-right: 0.5rem;
+  gap: 0.4rem;
+  padding-right: 0;
   scrollbar-gutter: stable;
 
   /* Кастомный скроллбар */
   &::-webkit-scrollbar {
-    width: 8px;
+    width: 6px;
   }
 
   &::-webkit-scrollbar-track {
@@ -101,9 +105,10 @@
 
 .item {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.5rem;
   align-items: center;
   padding: 0.75rem;
+  min-height: 4.6rem;
   border-radius: 0.75rem;
   background: rgb(255 255 255 / 5%);
   border: 1px solid rgb(255 255 255 / 10%);
@@ -179,53 +184,85 @@
   }
 }
 
-.controlsColumn {
+.actionsColumn {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  width: 36px;
+  justify-content: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
-.moveButton {
-  width: 32px;
-  height: 28px;
+.actionIconButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid rgb(255 255 255 / 10%);
   border-radius: 6px;
-  background: rgb(255 255 255 / 6%);
-  border: 1px solid rgb(255 255 255 / 8%);
-  color: var(--bs-light);
+  background: rgb(255 255 255 / 5%);
+  color: rgb(236 244 255 / 62%);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
 
-  &:hover {
-    transform: translateY(-2px);
-    background: rgb(255 255 255 / 10%);
+  &:hover:not(:disabled) {
+    border-color: rgb(255 255 255 / 22%);
+    background: rgb(255 255 255 / 11%);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #5eead4;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: progress;
   }
 }
 
 .dragHandle {
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  background: rgb(255 255 255 / 5%);
-  color: rgb(255 255 255 / 50%);
   cursor: grab;
-  transition: all 0.2s ease;
-
-  &:hover {
-    background: rgb(255 255 255 / 12%);
-    color: #fff;
-  }
 
   &:active {
     cursor: grabbing;
+  }
+}
+
+.playNowButton {
+  border-color: rgb(34 197 94 / 36%);
+  background: rgb(34 197 94 / 12%);
+  color: #86efac;
+
+  &:hover:not(:disabled) {
+    border-color: rgb(34 197 94 / 62%);
+    background: rgb(34 197 94 / 24%);
+    color: #dcfce7;
+  }
+}
+
+.removeButton {
+  border-color: rgb(239 68 68 / 36%);
+  background: rgb(239 68 68 / 12%);
+  color: #fca5a5;
+
+  &:hover:not(:disabled) {
+    border-color: rgb(239 68 68 / 62%);
+    background: rgb(239 68 68 / 24%);
+    color: #fee2e2;
   }
 }
 
@@ -254,52 +291,6 @@
       0 0 30px rgb(0 255 0 / 60%),
       0 2px 8px rgb(0 0 0 / 30%);
   }
-}
-
-.thumbPlayButton {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--bs-success) 90%, transparent);
-  border: 2px solid var(--bs-success);
-  color: var(--bs-success);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-  padding: 0;
-  z-index: 3;
-  opacity: 0;
-  backdrop-filter: blur(4px);
-
-  &:hover {
-    background: color-mix(in srgb, var(--bs-success) 100%, transparent);
-    color: white;
-    box-shadow: 0 0 16px rgb(0 255 0 / 50%);
-    transform: translate(-50%, -50%) scale(1.1);
-  }
-
-  &:active {
-    transform: translate(-50%, -50%) scale(0.95);
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-}
-
-.item:hover .thumbPlayButton {
-  opacity: 1;
-}
-
-.item.current .thumbPlayButton {
-  display: none;
 }
 
 .playingOverlay {
@@ -442,7 +433,11 @@
   font-size: 0.85rem;
   font-weight: 500;
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 45%;
+  flex: 0 1 auto;
 }
 
 .itemMeta {
@@ -450,7 +445,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem;
   min-width: 0;
 }
 
@@ -502,9 +497,10 @@
 
 .userRow {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.5rem;
   align-items: center;
   padding: 0.75rem;
+  min-height: 4.6rem;
   border-radius: 0.75rem;
   background: rgb(255 255 255 / 5%);
   border: 1px solid rgb(255 255 255 / 10%);
@@ -568,7 +564,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 1%;
+  gap: 0.1rem;
   flex: 1;
 }
 
@@ -581,11 +577,16 @@
 }
 
 .userMeta {
-  color: var(--bs-secondary);
-  font-size: 1rem;
+  color: rgb(255 255 255 / 78%);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 
   .current & {
-    color: springgreen;
+    color: rgb(3 43 39 / 88%);
+    font-weight: 500;
   }
 }
 
@@ -610,19 +611,26 @@
     0 0 0 1px rgb(255 255 255 / 10%) inset;
 }
 
-.toolbar::before {
-  content: "";
+.progressTrack {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to right,
-    #6e6e6e 0%,
-    #6e6e6e var(--track-progress, 0%),
-    transparent var(--track-progress, 0%),
-    transparent 100%
-  );
-  transition: background 0.2s ease;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: 4px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 10%);
   pointer-events: none;
+}
+
+.progressFill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #14b8a6, #22d3ee);
+  box-shadow: 0 0 10px rgb(34 211 238 / 45%);
+  transform: scaleX(var(--track-progress-ratio, 0));
+  transform-origin: left center;
+  will-change: transform;
 }
 
 .toolbarInner {
@@ -630,7 +638,7 @@
   z-index: 1;
   height: 100%;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   padding: 0.25rem 0.5rem;
 }
@@ -642,6 +650,8 @@
   justify-self: start;
   grid-column: 1;
   padding-left: 0.5rem;
+  flex-shrink: 0;
+  min-width: max-content;
 }
 
 .controlButtons {
@@ -651,11 +661,13 @@
   justify-content: center;
   grid-column: 2;
   position: relative;
+  flex-shrink: 0;
 }
 
 .tbBtn {
   min-width: 44px;
   height: 44px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -793,7 +805,7 @@
 .providerToggleButton {
   min-width: 132px;
   padding: 0 0.75rem;
-  margin-right: 0.5rem;
+  margin-right: 0;
   font-weight: 700;
   letter-spacing: 0.02em;
 
@@ -814,26 +826,6 @@
       );
       border-color: rgb(255 0 0 / 55%);
       box-shadow: 0 4px 12px rgb(255 0 0 / 30%);
-    }
-  }
-
-  &.spotifyProvider {
-    background: linear-gradient(
-      135deg,
-      rgb(30 215 96 / 18%),
-      rgb(30 160 96 / 18%)
-    );
-    border-color: rgb(30 215 96 / 45%);
-    color: #1ed760;
-
-    &:hover {
-      background: linear-gradient(
-        135deg,
-        rgb(30 215 96 / 28%),
-        rgb(30 160 96 / 28%)
-      );
-      border-color: rgb(30 215 96 / 65%);
-      box-shadow: 0 4px 12px rgb(30 215 96 / 30%);
     }
   }
 }
@@ -858,10 +850,45 @@
   align-items: center;
   justify-self: end;
   grid-column: 3;
-  min-width: 300px;
-  margin: 0 10%;
-  padding: 0.5rem 1rem;
+  width: clamp(200px, 22vw, 280px);
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem;
   gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+@media (width <= 1340px) {
+  .container3 {
+    flex: 0 0 auto;
+  }
+
+  .toolbarInner {
+    height: auto;
+    grid-template-areas:
+      "left volume"
+      "controls controls";
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto);
+    row-gap: 0.35rem;
+    padding: 0.35rem 0.5rem 0.5rem;
+  }
+
+  .leftSection {
+    grid-area: left;
+    padding-left: 0.25rem;
+  }
+
+  .controlButtons {
+    grid-area: controls;
+    justify-self: center;
+  }
+
+  .volumeWrap {
+    grid-area: volume;
+    justify-self: end;
+    width: clamp(180px, 28vw, 260px);
+    padding: 0.25rem;
+  }
 }
 
 @media (width <= 1200px) {
