@@ -290,12 +290,135 @@ public class YouTubeServiceTests
             new RecordingActivityLogger()
         );
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() =>
             service.ResolveMediaAsync(
                 "https://example.com/track",
                 TestContext.Current.CancellationToken
             )
         );
+
+        Assert.Contains(
+            "url must point to YouTube, SoundCloud or Yandex Music",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Theory]
+    [InlineData("https://music.yandex.ru/album/39688866/track/143540328")]
+    [InlineData("https://music.yandex.com/album/39688866/track/143540328")]
+    [InlineData("https://music.yandex.kz/album/39688866/track/143540328")]
+    [InlineData("https://music.yandex.by/album/39688866/track/143540328")]
+    [InlineData("https://music.yandex.ua/album/39688866/track/143540328")]
+    public async Task ResolveMediaAcceptsYandexMusicHosts(string url)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            VideoResult = new YtDlpVideoInfo(
+                "143540328",
+                "VIBE COP",
+                "HEALTH",
+                173.01,
+                "https://music-avatars.music.yandex.net/cover",
+                false,
+                [],
+                url
+            ),
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        var media = await service.ResolveMediaAsync(url, cancellationToken);
+
+        Assert.Equal("143540328", media.MediaId);
+        Assert.Equal("HEALTH", media.Author);
+        Assert.Equal(url, runner.LastMediaUrl);
+    }
+
+    [Theory]
+    [InlineData("https://music.yandex.ru/playlists/abc", true)]
+    [InlineData("https://music.yandex.ru/album/1/track/2", true)]
+    [InlineData("https://music.yandex.com/users/login/playlists/42", true)]
+    [InlineData("https://music.yandex.net/playlists/abc", false)]
+    [InlineData("https://sub.music.yandex.ru/playlists/abc", false)]
+    [InlineData("http://music.yandex.ru/playlists/abc", true)]
+    [InlineData("ftp://music.yandex.ru/playlists/abc", false)]
+    [InlineData("not a url", false)]
+    public void RecognizesYandexMusicUrls(string url, bool expected)
+    {
+        Assert.Equal(expected, YouTubeUrls.IsYandexMusicUrl(url));
+    }
+
+    [Fact]
+    public async Task ResolveMediaPlaylistAcceptsYandexMusicUrl()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var url = "https://music.yandex.ru/users/login/playlists/abc";
+        var runner = new StubRunner
+        {
+            PlaylistVideosResult =
+            [
+                new YtDlpSearchItem(
+                    "143540328",
+                    "VIBE COP",
+                    "HEALTH",
+                    173.01,
+                    "https://music-avatars.music.yandex.net/cover",
+                    url
+                ),
+            ],
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        var items = await service.ResolveMediaPlaylistAsync(url, 10, cancellationToken);
+
+        var item = Assert.Single(items);
+        Assert.Equal("143540328", item.MediaId);
+        Assert.Equal("HEALTH", item.Author);
+        Assert.Equal(url, runner.LastMediaPlaylistUrl);
+        Assert.Equal(10, runner.LastMediaPlaylistLimit);
+    }
+
+    [Fact]
+    public async Task DownloadMediaAcceptsYandexMusicUrl()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var url = "https://music.yandex.com/album/39688866/track/143540328";
+        var runner = new StubRunner
+        {
+            DownloadResult = new YtDlpDownloadResult(
+                "/tmp/track.mp3",
+                "/tmp",
+                "VIBE COP",
+                "mp3-320k"
+            ),
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        var media = await service.DownloadMediaAsync(
+            url,
+            YouTubeDownloadKind.Audio,
+            1080,
+            null,
+            false,
+            cancellationToken
+        );
+
+        Assert.Equal("audio/mpeg", media.ContentType);
+        Assert.Equal(url, runner.LastDownloadRequest?.SourceUrl);
+        Assert.Equal(url, media.VideoId);
     }
 
     [Fact]
@@ -524,6 +647,8 @@ public class YouTubeServiceTests
 
         public int LastMediaPlaylistLimit { get; private set; }
 
+        public string LastMediaUrl { get; private set; } = string.Empty;
+
         public YtDlpDownloadRequest? LastDownloadRequest { get; private set; }
 
         public int LastLimit { get; private set; }
@@ -568,10 +693,12 @@ public class YouTubeServiceTests
             return Task.FromResult(PlaylistVideosResult);
         }
 
-        public Task<YtDlpVideoInfo> FetchMediaAsync(
-            string url,
-            CancellationToken cancellationToken
-        ) => Task.FromResult(VideoResult);
+        public Task<YtDlpVideoInfo> FetchMediaAsync(string url, CancellationToken cancellationToken)
+        {
+            LastMediaUrl = url;
+
+            return Task.FromResult(VideoResult);
+        }
 
         public Task<IReadOnlyList<YtDlpSearchItem>> FetchMediaPlaylistAsync(
             string url,

@@ -10,6 +10,7 @@ namespace MARS.YouTube.Infrastructure.YtDlp;
 public static class YtDlpArguments
 {
     public const string AudioSelector = "bestaudio[ext=m4a]/bestaudio";
+    public const int YandexMusicPlaylistMaxLimit = 25;
 
     public static IReadOnlyList<string> BuildMetadata(string videoUrl, YouTubeOptions options) =>
         WithCommon(options, "--dump-single-json", "--no-playlist", videoUrl);
@@ -46,6 +47,27 @@ public static class YtDlpArguments
         YouTubeOptions options
     ) => WithCommon(options, "--dump-single-json", "--flat-playlist", playlistUrl);
 
+    public static IReadOnlyList<string> BuildMediaPlaylistVideos(
+        string playlistUrl,
+        int limit,
+        YouTubeOptions options
+    )
+    {
+        if (!YouTubeUrls.IsYandexMusicUrl(playlistUrl))
+        {
+            return BuildPlaylistVideos(playlistUrl, options);
+        }
+
+        return WithCommon(
+            options,
+            "--dump-single-json",
+            "--playlist-end",
+            Math.Clamp(limit, 1, YandexMusicPlaylistMaxLimit)
+                .ToString(System.Globalization.CultureInfo.InvariantCulture),
+            playlistUrl
+        );
+    }
+
     public static IReadOnlyList<string> BuildDownload(
         YtDlpDownloadRequest request,
         YouTubeOptions options,
@@ -54,13 +76,17 @@ public static class YtDlpArguments
         string formatIdFilePath
     )
     {
-        var arguments = new List<string>
+        var sourceUrl = request.SourceUrl ?? YouTubeUrls.Watch(request.VideoId);
+        var arguments = new List<string> { "--ignore-config" };
+
+        // smart_preview приходит предупреждением в stderr; --no-warnings его подавит.
+        if (!YouTubeUrls.IsYandexMusicUrl(sourceUrl))
         {
-            "--ignore-config",
-            "--no-warnings",
-            "--no-progress",
-            "--newline",
-        };
+            arguments.Add("--no-warnings");
+        }
+
+        arguments.Add("--no-progress");
+        arguments.Add("--newline");
 
         AddConnectionArguments(arguments, options);
 
@@ -87,7 +113,7 @@ public static class YtDlpArguments
             arguments.Add("mp4");
         }
 
-        arguments.Add(request.SourceUrl ?? YouTubeUrls.Watch(request.VideoId));
+        arguments.Add(sourceUrl);
 
         return arguments;
     }

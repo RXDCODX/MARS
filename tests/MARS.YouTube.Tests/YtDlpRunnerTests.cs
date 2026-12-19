@@ -350,6 +350,178 @@ public class YtDlpRunnerTests
     }
 
     [Fact]
+    public async Task MediaMetadataCallParsesYandexTrack()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string mediaJson = """
+            {
+              "id": "143540328",
+              "title": "VIBE COP",
+              "artist": "HEALTH",
+              "duration": 173.01,
+              "thumbnail": "https://music-avatars.music.yandex.net/cover/1000x1000",
+              "webpage_url": "https://music.yandex.ru/album/39688866/track/143540328",
+              "formats": []
+            }
+            """;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(0, mediaJson, string.Empty, false),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var media = await runner.FetchMediaAsync(
+            "https://music.yandex.ru/album/39688866/track/143540328",
+            cancellationToken
+        );
+
+        Assert.Equal("143540328", media.VideoId);
+        Assert.Equal("VIBE COP", media.Title);
+        Assert.Equal("HEALTH", media.Author);
+        Assert.Equal(173.01, media.DurationSeconds);
+        Assert.Equal("https://music-avatars.music.yandex.net/cover/1000x1000", media.ThumbnailUrl);
+        Assert.Contains("--dump-single-json", executor.LastArguments);
+        Assert.Contains("--no-playlist", executor.LastArguments);
+        Assert.Contains(
+            "https://music.yandex.ru/album/39688866/track/143540328",
+            executor.LastArguments
+        );
+    }
+
+    [Fact]
+    public async Task YandexMediaPlaylistUsesNonFlatArgsAndClampsLimit()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var entries = string.Join(
+            ",",
+            Enumerable
+                .Range(1, 30)
+                .Select(index =>
+                    $"{{\"id\":\"{index}\",\"title\":\"Track {index}\",\"artist\":\"Artist {index}\",\"duration\":{index}}}"
+                )
+        );
+        var playlistJson = "{\"entries\":[" + entries + "]}";
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(0, playlistJson, string.Empty, false),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var items = await runner.FetchMediaPlaylistAsync(
+            "https://music.yandex.ru/playlists/abc",
+            200,
+            cancellationToken
+        );
+
+        Assert.Equal(25, items.Count);
+        Assert.Equal("Artist 1", items[0].Author);
+        var playlistEndIndex = executor.LastArguments.ToList().IndexOf("--playlist-end");
+        Assert.True(playlistEndIndex >= 0);
+        Assert.Equal("25", executor.LastArguments[playlistEndIndex + 1]);
+        Assert.DoesNotContain("--flat-playlist", executor.LastArguments);
+        Assert.DoesNotContain("--no-playlist", executor.LastArguments);
+        Assert.Contains("https://music.yandex.ru/playlists/abc", executor.LastArguments);
+    }
+
+    [Fact]
+    public async Task DownloadWithSmartPreviewWarningThrowsNotFound()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions { WorkDirectory = Path.Combine(directory.Root, "work") };
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                0,
+                "{}",
+                "WARNING: [yandexmusic:track] Track 143540328: server served a 'smart_preview' stream — the Yandex session may be stale.",
+                false
+            ),
+            OnExecute = arguments =>
+            {
+                var list = arguments.ToList();
+                var downloadDirectory = Path.GetDirectoryName(list[list.IndexOf("-o") + 1])!;
+
+                File.WriteAllText(Path.Combine(downloadDirectory, "143540328.mp3"), "media");
+                File.WriteAllText(list[list.IndexOf("after_move:%(title)s") + 1], "VIBE COP");
+                File.WriteAllText(list[list.IndexOf("after_move:%(format_id)s") + 1], "mp3-192k");
+            },
+        };
+        var runner = CreateRunner(executor, options);
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.DownloadAsync(
+                new YtDlpDownloadRequest(
+                    "https://music.yandex.ru/album/39688866/track/143540328",
+                    YouTubeDownloadKind.Audio,
+                    1080,
+                    null,
+                    SourceUrl: "https://music.yandex.ru/album/39688866/track/143540328"
+                ),
+                cancellationToken
+            )
+        );
+
+        Assert.Equal(YtDlpFailureKind.NotFound, exception.Kind);
+        Assert.Contains("preview", exception.Detail);
+        Assert.False(
+            Directory.Exists(options.WorkDirectory)
+                && Directory.EnumerateDirectories(options.WorkDirectory).Any()
+        );
+    }
+
+    [Fact]
+    public async Task DownloadWithPreviewFormatIdThrowsNotFound()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions { WorkDirectory = Path.Combine(directory.Root, "work") };
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            OnExecute = arguments =>
+            {
+                var list = arguments.ToList();
+                var downloadDirectory = Path.GetDirectoryName(list[list.IndexOf("-o") + 1])!;
+
+                File.WriteAllText(Path.Combine(downloadDirectory, "track.mp4"), "media");
+            },
+        };
+        var runner = CreateRunner(executor, options);
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.DownloadAsync(
+                new YtDlpDownloadRequest("track", YouTubeDownloadKind.Audio, 1080, "audio-preview"),
+                cancellationToken
+            )
+        );
+
+        Assert.Equal(YtDlpFailureKind.NotFound, exception.Kind);
+        Assert.Contains("preview", exception.Detail);
+    }
+
+    [Fact]
+    public async Task YandexAlbumNotFoundBecomesNotFound()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: [yandexmusic:album] album 39688866 not found in page",
+                false
+            ),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchMediaAsync("https://music.yandex.ru/album/39688866", cancellationToken)
+        );
+
+        Assert.Equal(YtDlpFailureKind.NotFound, exception.Kind);
+    }
+
+    [Fact]
     public void BinaryUnavailableFactoryKeepsKind()
     {
         var exception = YtDlpException.BinaryUnavailable("missing");

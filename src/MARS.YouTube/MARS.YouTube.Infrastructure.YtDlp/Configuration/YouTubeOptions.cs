@@ -26,6 +26,10 @@ public sealed class YouTubeOptions
     public string PoTokenPluginUrl { get; set; } =
         "https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/2.0.2/bgutil-ytdlp-pot-provider.zip";
 
+    /// <summary>URL wheel-файла плагина yt-dlp-yandex-music.</summary>
+    public string YandexMusicPluginUrl { get; set; } =
+        "https://files.pythonhosted.org/packages/9e/af/1edff75471add8103d32a6634eeebe8ec3e3028b88960ab77444d9e43583/yt_dlp_yandex_music-2026.9.24-py3-none-any.whl";
+
     /// <summary>Интервал фоновой проверки обновлений.</summary>
     public int UpdateIntervalHours { get; set; } = 6;
 
@@ -62,4 +66,6 @@ public sealed class YouTubeOptions
     public bool HasPoTokenProvider => !string.IsNullOrWhiteSpace(PoTokenProviderUrl);
 
     public bool HasPoTokenPluginUrl => !string.IsNullOrWhiteSpace(PoTokenPluginUrl);
+
+    public bool HasYandexMusicPluginUrl => !string.IsNullOrWhiteSpace(YandexMusicPluginUrl);
 }
