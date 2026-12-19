@@ -5,15 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 
-/// <summary>Метаданные одного вида медиа в таблице кеша.</summary>
-public sealed record YouTubeCacheMediaRecord(
-    string VideoId,
-    YouTubeMediaKind Kind,
-    string? Container,
-    string? FormatId,
-    long TotalBytes
-);
-
 /// <summary>Чтение и запись чанков кеша YouTube в PostgreSQL.</summary>
 public sealed class YouTubeCacheRepository(IDbContextFactory<MediaDbContext> dbFactory)
 {
