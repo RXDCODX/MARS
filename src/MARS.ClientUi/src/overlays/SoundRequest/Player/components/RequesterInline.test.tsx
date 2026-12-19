@@ -63,4 +63,40 @@ describe("RequesterInline", () => {
     render(<RequesterInline displayName="Viewer" twitchId="8" />);
     expect(screen.getByText("Viewer")).toBeInTheDocument();
   });
+
+  it("при пустом displayName с бэкенда берёт ник из Twitch-профиля", async () => {
+    mocks.detail.mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          twitchId: "785975641",
+          userLogin: "rxdcodx",
+          displayName: "RXDCODX",
+          profileImageUrl: "https://example.test/avatar.png",
+          chatColor: "#ff0000",
+        },
+      },
+    });
+
+    render(<RequesterInline displayName="" twitchId="785975641" />);
+
+    expect(await screen.findByText("RXDCODX")).toBeInTheDocument();
+    expect(screen.queryByText("785975641")).not.toBeInTheDocument();
+  });
+
+  it("сохранённый displayName важнее профиля", () => {
+    mocks.detail.mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          twitchId: "7",
+          userLogin: "viewer",
+          displayName: "Viewer",
+        },
+      },
+    });
+
+    render(<RequesterInline displayName="Мирный Житель" twitchId="7" />);
+    expect(screen.getByText("Мирный Житель")).toBeInTheDocument();
+  });
 });

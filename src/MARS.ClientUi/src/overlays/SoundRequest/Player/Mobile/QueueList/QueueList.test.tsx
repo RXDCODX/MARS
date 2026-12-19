@@ -13,6 +13,11 @@ vi.mock("@/overlays/SoundRequest/Player/hooks", () => ({
   }),
   useQueueWaitLabels: () => () => null,
   useTwitchUserProfile: () => null,
+  resolveTwitchDisplayName: (
+    displayName?: string,
+    _profile?: unknown,
+    twitchId?: string
+  ) => displayName?.trim() || twitchId?.trim() || "Неизвестный пользователь",
 }));
 
 import { usePlayerStore } from "../../stores/usePlayerStore";

@@ -3,7 +3,10 @@ import { useShallow } from "zustand/react/shallow";
 
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 
-import { useTwitchUserProfile } from "../../Player/hooks/useTwitchUserProfile";
+import {
+  resolveTwitchDisplayName,
+  useTwitchUserProfile,
+} from "../../Player/hooks/useTwitchUserProfile";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { parseDurationToSeconds } from "../utils/parseDuration";
 
@@ -111,10 +114,12 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
     hasTrack: Boolean(track),
     title: track?.trackName ?? "Ничего не играет",
     authors: track?.authors?.join(", ") ?? "Неизвестный автор",
-    requester:
-      currentQueueItem?.requestedByDisplayName?.trim() ||
-      currentQueueItem?.requestedByTwitchId?.trim() ||
-      "аноним",
+    requester: resolveTwitchDisplayName(
+      currentQueueItem?.requestedByDisplayName,
+      requesterProfile,
+      currentQueueItem?.requestedByTwitchId,
+      "аноним"
+    ),
     requesterAvatarUrl: requesterProfile?.profileImageUrl,
     requesterColor: requesterProfile?.chatColor,
     artworkUrl: track?.artworkUrl,

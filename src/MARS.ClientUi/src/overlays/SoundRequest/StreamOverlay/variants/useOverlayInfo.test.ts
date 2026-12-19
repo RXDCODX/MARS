@@ -1,8 +1,17 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ detail: vi.fn() }));
+
+vi.mock("@/shared/api/http-clients/TwitchUsers", () => ({
+  TwitchUsers: class {
+    twitchUsersDetail = mocks.detail;
+  },
+}));
 
 import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
 
+import { clearTwitchUserProfileCache } from "../../Player/hooks/useTwitchUserProfile";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { useOverlayInfo } from "./useOverlayInfo";
 
@@ -42,6 +51,9 @@ const withTrackState = () =>
 
 describe("useOverlayInfo", () => {
   beforeEach(() => {
+    clearTwitchUserProfileCache();
+    mocks.detail.mockReset();
+    mocks.detail.mockResolvedValue({ data: { success: false } });
     useStreamOverlayStore.setState({
       playerState: withTrackState(),
       currentProgressSeconds: 42,
@@ -51,6 +63,7 @@ describe("useOverlayInfo", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    clearTwitchUserProfileCache();
     useStreamOverlayStore.setState({
       playerState: null,
       currentProgressSeconds: 0,
@@ -99,6 +112,28 @@ describe("useOverlayInfo", () => {
     const { result } = renderHook(() => useOverlayInfo());
     act(() => runFrame());
     expect(result.current.elapsedSeconds).toBe(30);
+  });
+
+  it("без профиля показывает ник заказчика по id", () => {
+    const { result } = renderHook(() => useOverlayInfo());
+    expect(result.current.requester).toBe("viewer-1");
+  });
+
+  it("при пустом displayName берёт ник из Twitch-профиля", async () => {
+    mocks.detail.mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          twitchId: "viewer-1",
+          userLogin: "rxdcodx",
+          displayName: "RXDCODX",
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useOverlayInfo());
+
+    await waitFor(() => expect(result.current.requester).toBe("RXDCODX"));
   });
 
   it("без трека возвращает заглушки и не запускает тики", () => {

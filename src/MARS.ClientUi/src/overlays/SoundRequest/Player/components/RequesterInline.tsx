@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react";
 import { useState } from "react";
 
-import { useTwitchUserProfile } from "../hooks";
-import { getRequestedByString } from "../utils";
+import { resolveTwitchDisplayName, useTwitchUserProfile } from "../hooks";
 
 interface RequesterInlineProperties {
   displayName?: string;
@@ -21,7 +20,7 @@ export function RequesterInline({
 }: RequesterInlineProperties) {
   const profile = useTwitchUserProfile(twitchId);
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const name = getRequestedByString(displayName, twitchId);
+  const name = resolveTwitchDisplayName(displayName, profile, twitchId);
   const avatarUrl = avatarFailed ? undefined : profile?.profileImageUrl;
 
   const avatarStyle: CSSProperties = {

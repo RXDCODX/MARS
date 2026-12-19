@@ -4,6 +4,18 @@ import { defaultApiConfig } from "@/shared/api/api-config";
 import { TwitchUsers } from "@/shared/api/http-clients/TwitchUsers";
 import type { TwitchUserDto } from "@/shared/api/types/data-contracts";
 
+export const resolveTwitchDisplayName = (
+  displayName: string | null | undefined,
+  profile: TwitchUserDto | null | undefined,
+  twitchId?: string | null,
+  fallback = "Неизвестный пользователь"
+): string =>
+  displayName?.trim() ||
+  profile?.displayName?.trim() ||
+  profile?.userLogin?.trim() ||
+  twitchId?.trim() ||
+  fallback;
+
 const cache = new Map<string, TwitchUserDto | null>();
 const pending = new Map<string, Promise<TwitchUserDto | null>>();
 const client = new TwitchUsers(defaultApiConfig);

@@ -1,4 +1,7 @@
-import { useTwitchUserProfile } from "../../Player/hooks/useTwitchUserProfile";
+import {
+  resolveTwitchDisplayName,
+  useTwitchUserProfile,
+} from "../../Player/hooks/useTwitchUserProfile";
 import { useSoundRequestCommands } from "../hooks/useSoundRequestCommands";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { CustomMarquee } from "./CustomMarquee";
@@ -57,10 +60,11 @@ function InfoBarComponent() {
   // Has track — track info
   const currentTrack = currentQueueItem.track;
 
-  const userName =
-    currentQueueItem.requestedByDisplayName?.trim() ||
-    currentQueueItem.requestedByTwitchId?.trim() ||
-    "Неизвестный пользователь";
+  const userName = resolveTwitchDisplayName(
+    currentQueueItem.requestedByDisplayName,
+    profile,
+    currentQueueItem.requestedByTwitchId
+  );
   const userAvatar = profile?.profileImageUrl;
   const userColor = profile?.chatColor;
   const trackName = currentTrack?.trackName ?? "";
