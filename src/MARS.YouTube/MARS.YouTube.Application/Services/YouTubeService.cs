@@ -381,6 +381,7 @@ public sealed class YouTubeService(
         return (kind, extension) switch
         {
             (YouTubeDownloadKind.Audio, ".m4a") => "audio/mp4",
+            (YouTubeDownloadKind.Audio, ".flac") => "audio/flac",
             (YouTubeDownloadKind.Audio, ".mp3") => "audio/mpeg",
             (YouTubeDownloadKind.Audio, ".opus") => "audio/ogg",
             (YouTubeDownloadKind.Audio, ".ogg") => "audio/ogg",

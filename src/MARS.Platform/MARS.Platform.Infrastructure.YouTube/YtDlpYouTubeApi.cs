@@ -350,6 +350,7 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
             "video/webm" => "webm",
             "video/x-matroska" => "mkv",
             "audio/mp4" => "m4a",
+            "audio/flac" => "flac",
             "audio/mpeg" => "mp3",
             "audio/ogg" => "opus",
             "audio/webm" => "webm",

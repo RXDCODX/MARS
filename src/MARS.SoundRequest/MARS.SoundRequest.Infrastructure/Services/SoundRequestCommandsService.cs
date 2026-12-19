@@ -322,6 +322,8 @@ public class SoundRequestCommandsService(
     {
         string result;
 
+        var normalizedPlaylistUrl = NormalizeUrl(playlistUrl);
+
         var playerState = await stateManager.GetStateAsync();
 
         if (playerState.State == PlaybackState.Stopped)
@@ -330,19 +332,49 @@ public class SoundRequestCommandsService(
             return result;
         }
 
+        var isYouTubeAllowed = IsPlatformAllowed("YouTube");
+        var isSoundCloudAllowed = IsPlatformAllowed("SoundCloud");
+        var isYandexMusicAllowed = IsPlatformAllowed("YandexMusic");
+
+        if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed)
+        {
+            return "SoundRequest отключен в конфигурации";
+        }
+
         BaseTrackInfo[]? items = null;
 
-        if (IsSoundCloudUrl(playlistUrl))
+        if (IsSoundCloudUrl(normalizedPlaylistUrl))
         {
-            items = await soundCloudResolver.ResolvePlaylistAsync(playlistUrl, cancellationToken);
+            if (!isSoundCloudAllowed)
+            {
+                return "SoundCloud отключен в конфигурации SoundRequest";
+            }
+
+            items = await soundCloudResolver.ResolvePlaylistAsync(
+                normalizedPlaylistUrl,
+                cancellationToken
+            );
         }
-        else if (IsYandexMusicPlaylistUrl(playlistUrl))
+        else if (IsYandexMusicPlaylistUrl(normalizedPlaylistUrl))
         {
-            items = await yandexMusicResolver.ResolvePlaylistAsync(playlistUrl, cancellationToken);
+            if (!isYandexMusicAllowed)
+            {
+                return "Яндекс.Музыка отключена в конфигурации SoundRequest";
+            }
+
+            items = await yandexMusicResolver.ResolvePlaylistAsync(
+                normalizedPlaylistUrl,
+                cancellationToken
+            );
         }
         else
         {
-            items = await ResolveYouTubePlaylistAsync(playlistUrl, cancellationToken);
+            if (!isYouTubeAllowed)
+            {
+                return "YouTube отключен в конфигурации SoundRequest";
+            }
+
+            items = await ResolveYouTubePlaylistAsync(normalizedPlaylistUrl, cancellationToken);
         }
 
         if (items is { Length: > 0 })

@@ -1157,6 +1157,127 @@ public class SoundRequestCommandsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DisabledYandexMusicPlaylistReportsConfigurationMessage()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var commands = CreateCommands(
+            new SoundRequestConfiguration { EnabledPlatforms = ["YouTube"] }
+        );
+
+        var answer = await commands.AddPlaylistAsync(
+            "https://music.yandex.ru/playlists/abc",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Яндекс.Музыка отключена в конфигурации SoundRequest", answer);
+        _mediaApi.Verify(
+            api => api.ResolvePlaylistAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    [Fact]
+    public async Task DisabledSoundCloudPlaylistReportsConfigurationMessage()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var commands = CreateCommands(
+            new SoundRequestConfiguration { EnabledPlatforms = ["YouTube", "YandexMusic"] }
+        );
+
+        var answer = await commands.AddPlaylistAsync(
+            "https://soundcloud.com/artist/sets/playlist",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("SoundCloud отключен в конфигурации SoundRequest", answer);
+        _mediaApi.Verify(
+            api => api.ResolvePlaylistAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    [Fact]
+    public async Task DisabledYouTubePlaylistReportsConfigurationMessage()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var commands = CreateCommands(
+            new SoundRequestConfiguration { EnabledPlatforms = ["SoundCloud", "YandexMusic"] }
+        );
+
+        var answer = await commands.AddPlaylistAsync(
+            "https://youtube.com/playlist?list=PL1",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("YouTube отключен в конфигурации SoundRequest", answer);
+        _youTubeApi.Verify(
+            api => api.GetPlaylistVideosAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    [Fact]
+    public async Task AllPlatformsDisabledPlaylistReportsServiceDisabled()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var commands = CreateCommands(new SoundRequestConfiguration { EnabledPlatforms = [] });
+
+        var answer = await commands.AddPlaylistAsync(
+            "https://music.yandex.ru/playlists/abc",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("SoundRequest отключен в конфигурации", answer);
+        _mediaApi.Verify(
+            api => api.ResolvePlaylistAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+        Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    [Theory]
+    [InlineData("music.yandex.ru/playlists/abc")]
+    [InlineData("music.yandex.ru/users/login/playlists/123")]
+    public async Task YandexMusicPlaylistUrlsWithoutSchemeAreNormalized(string playlistUrl)
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var normalizedUrl = $"https://{playlistUrl}";
+        _mediaApi
+            .Setup(api => api.ResolvePlaylistAsync(normalizedUrl, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<YouTubeResolvedMedia>());
+
+        var answer = await _commands.AddPlaylistAsync(
+            playlistUrl,
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Не удалось прочитать плейлист", answer);
+        _mediaApi.Verify(
+            api => api.ResolvePlaylistAsync(normalizedUrl, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    [Fact]
     public async Task SingleYandexMusicTrackUrlIsNotPlaylist()
     {
         await InitializeAsync();

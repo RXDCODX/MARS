@@ -69,15 +69,8 @@ public static class LiveDependencies
 
             try
             {
-                if (
-                    Directory.Exists(pluginsDirectory)
-                    && Directory
-                        .EnumerateFiles(pluginsDirectory)
-                        .Any(file =>
-                            Path.GetFileName(file)
-                                .Contains("yandex", StringComparison.OrdinalIgnoreCase)
-                        )
-                )
+                var pluginPath = Path.Combine(pluginsDirectory, "yt-dlp-yandex-music.whl");
+                if (File.Exists(pluginPath) && new FileInfo(pluginPath).Length > 0)
                 {
                     return null;
                 }

@@ -528,6 +528,7 @@ public class YouTubeServiceTests
     [Theory]
     [InlineData("/tmp/video.mp4", YouTubeDownloadKind.Video, "video/mp4")]
     [InlineData("/tmp/audio.m4a", YouTubeDownloadKind.Audio, "audio/mp4")]
+    [InlineData("/tmp/audio.flac", YouTubeDownloadKind.Audio, "audio/flac")]
     [InlineData("/tmp/audio.webm", YouTubeDownloadKind.Audio, "audio/webm")]
     public async Task DownloadResolvesContentType(
         string path,
