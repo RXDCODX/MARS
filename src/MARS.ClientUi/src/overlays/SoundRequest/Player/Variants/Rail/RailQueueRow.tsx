@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
+import { useQueueWaitLabels } from "../../hooks";
 
 import styles from "./SoundRequestPlayerRail.module.scss";
 
@@ -34,6 +33,7 @@ function RailQueueRowComponent({
   onMoveUp,
   onMoveDown,
 }: RailQueueRowProperties) {
+  const waitFor = useQueueWaitLabels();
   const track = item.track;
 
   return (
@@ -60,10 +60,11 @@ function RailQueueRowComponent({
       </td>
       <td className={styles.colRequester}>
         <span className={styles.requester}>
-          {getRequestedByString(
-            item.requestedByDisplayName,
-            item.requestedByTwitchId
-          )}
+          <RequesterInline
+            displayName={item.requestedByDisplayName}
+            twitchId={item.requestedByTwitchId}
+            waitLabel={waitFor(item)}
+          />
         </span>
       </td>
       <td className={styles.colDuration}>

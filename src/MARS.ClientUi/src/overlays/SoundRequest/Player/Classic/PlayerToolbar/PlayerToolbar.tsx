@@ -7,6 +7,7 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { usePlayerStore } from "../../stores/usePlayerStore";
 import { parseDurationToSeconds } from "../../utils";
 import styles from "../SoundRequestPlayerClassic.module.scss";
+import { useSeekableProgress } from "../useSeekableProgress";
 import { useTrackProgress } from "../useTrackProgress";
 import { VolumeSlider } from "../VolumeSlider";
 import {
@@ -23,6 +24,7 @@ import { useAddTrackModalStore } from "./stores/useAddTrackModalStore";
 function PlayerToolbarComponent() {
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
   const toolbarReference = useRef<HTMLDivElement>(null);
+  const progressRatioReference = useRef(0);
   const { state, trackId, trackDuration, currentTrackProgress } =
     usePlayerStore(
       useShallow(storeState => ({
@@ -45,12 +47,18 @@ function PlayerToolbarComponent() {
     }
 
     const safeRatio = Math.min(Math.max(ratio, 0), 1);
+    progressRatioReference.current = safeRatio;
     element.style.setProperty(
       "--track-progress",
       `${(safeRatio * 100).toFixed(2)}%`
     );
     element.style.setProperty("--track-progress-ratio", String(safeRatio));
   }, []);
+
+  const seekHandlers = useSeekableProgress(
+    durationSec,
+    () => progressRatioReference.current
+  );
 
   useTrackProgress({
     durationSec,
@@ -105,7 +113,13 @@ function PlayerToolbarComponent() {
       <div
         className={styles.progressTrack}
         data-testid="player-progress"
-        aria-hidden="true"
+        role="slider"
+        tabIndex={0}
+        aria-label="Прогресс трека"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progressRatioReference.current * 100)}
+        {...seekHandlers}
       >
         <div className={styles.progressFill} />
       </div>

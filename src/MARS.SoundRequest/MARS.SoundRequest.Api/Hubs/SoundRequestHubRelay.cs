@@ -100,6 +100,12 @@ public class SoundRequestHubRelay(
                 [notification.QueueChanged],
                 cancellationToken
             ),
+            SoundRequestEvent.EventOneofCase.RootStateChanged =>
+                hubContext.Clients.All.SendCoreAsync(
+                    nameof(ISoundRequestHub.RootStateChanged),
+                    [notification.RootStateChanged],
+                    cancellationToken
+                ),
             // Ветка None: сообщение без события. Отправлять некуда.
             _ => Task.CompletedTask,
         };

@@ -26,6 +26,15 @@ public static class YouTubeServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddHttpClient(
+            YtDlpPluginInstaller.HttpClientName,
+            client =>
+            {
+                client.Timeout = TimeSpan.FromMinutes(1);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("MARS.YouTube/1.0");
+            }
+        );
+
+        services.AddHttpClient(
             HttpYtDlpBinaryDownloader.HttpClientName,
             client =>
             {
@@ -40,6 +49,7 @@ public static class YouTubeServiceCollectionExtensions
         services.AddSingleton<IYtDlpBinaryDownloader, HttpYtDlpBinaryDownloader>();
         services.AddSingleton<IYtDlpProcessExecutor, SystemYtDlpProcessExecutor>();
         services.AddSingleton<IYtDlpBinaryValidator, ProcessYtDlpBinaryValidator>();
+        services.AddSingleton<IYtDlpPluginInstaller, YtDlpPluginInstaller>();
         services.AddSingleton<IYtDlpBinaryManager, YtDlpBinaryManager>();
         services.AddSingleton<IYtDlpRunner, YtDlpRunner>();
         services.AddSingleton<IYouTubeStatusSource, YtDlpStatusSource>();

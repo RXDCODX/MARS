@@ -22,6 +22,10 @@ public sealed class YouTubeOptions
     /// <summary>Адрес bgutil-провайдера PO token. Пусто — без extractor-args.</summary>
     public string PoTokenProviderUrl { get; set; } = string.Empty;
 
+    /// <summary>URL zip-архива плагина bgutil-ytdlp-pot-provider.</summary>
+    public string PoTokenPluginUrl { get; set; } =
+        "https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/2.0.2/bgutil-ytdlp-pot-provider.zip";
+
     /// <summary>Интервал фоновой проверки обновлений.</summary>
     public int UpdateIntervalHours { get; set; } = 6;
 
@@ -39,7 +43,7 @@ public sealed class YouTubeOptions
 
     public string VersionsDirectory => Path.Combine(BinaryDirectory, "versions");
 
-    public string PluginsDirectory => Path.Combine(BinaryDirectory, "plugins");
+    public string PluginsDirectory => Path.Combine(BinaryDirectory, "yt-dlp-plugins");
 
     public string CurrentBinaryPath => Path.Combine(BinaryDirectory, "current");
 
@@ -56,4 +60,6 @@ public sealed class YouTubeOptions
     public bool HasCookies => !string.IsNullOrWhiteSpace(CookiesFile);
 
     public bool HasPoTokenProvider => !string.IsNullOrWhiteSpace(PoTokenProviderUrl);
+
+    public bool HasPoTokenPluginUrl => !string.IsNullOrWhiteSpace(PoTokenPluginUrl);
 }

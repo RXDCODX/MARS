@@ -568,6 +568,18 @@
   flex: 1;
 }
 
+.userWait {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: rgb(255 255 255 / 68%);
+  white-space: nowrap;
+
+  .current & {
+    color: rgb(3 43 39 / 82%);
+  }
+}
+
 .userName {
   color: var(--bs-light);
   font-weight: 600;
@@ -620,7 +632,13 @@
   height: 4px;
   overflow: hidden;
   background: rgb(255 255 255 / 10%);
-  pointer-events: none;
+  cursor: pointer;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: 2px solid #5eead4;
+    outline-offset: -2px;
+  }
 }
 
 .progressFill {

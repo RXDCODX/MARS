@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import {
@@ -52,6 +52,7 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
     volume,
     loading,
     actions,
+    seekPreviewRatio,
     currentTrack,
     currentQueueItem,
     currentQueueItemId,
@@ -66,6 +67,7 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
       volume: storeState.volume,
       loading: storeState.loading,
       actions: storeState.actions,
+      seekPreviewRatio: storeState.seekPreviewRatio,
       currentTrack: storeState.playerState?.currentQueueItem?.track ?? null,
       currentQueueItem: storeState.playerState?.currentQueueItem ?? null,
       currentQueueItemId: storeState.playerState?.currentQueueItem?.id,
@@ -80,13 +82,19 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
 
   const isPlaying = state === PlayerStateStateEnum.Playing;
   const durationSeconds = parseDurationToSeconds(trackDuration);
-  const progressRatio = useTrackProgress({
+  const liveProgressRatio = useTrackProgress({
     durationSec: durationSeconds,
     isPlaying,
     trackId: currentTrack?.id,
     initialProgress: currentTrackProgress,
   });
+  const progressRatio =
+    seekPreviewRatio === null ? liveProgressRatio : seekPreviewRatio;
   const elapsedSeconds = Math.round(progressRatio * durationSeconds);
+
+  useEffect(() => {
+    usePlayerStore.getState().setPlaybackElapsedSeconds(elapsedSeconds);
+  }, [elapsedSeconds]);
 
   return useMemo(
     () => ({
@@ -102,6 +110,7 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
       volume,
       loading,
       actions,
+      seekPreviewRatio,
       durationSeconds,
       elapsedSeconds,
       progressRatio,

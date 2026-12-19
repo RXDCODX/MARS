@@ -4,6 +4,7 @@ import { OverlayBackdrop, OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./BlurStageOverlay.module.scss";
+import { RequesterInline } from "../../components/RequesterInline";
 
 /**
  * Вариант «Blur Stage»: видео на весь кадр, подпись снизу лежит на размытой
@@ -45,7 +46,12 @@ export function BlurStageOverlay() {
           <span className={styles.body}>
             <span className={styles.title}>{info.title}</span>
             <span className={styles.meta}>
-              {info.authors} · заказал {info.requester}
+              {info.authors} · заказал{" "}
+              <RequesterInline
+                requester={info.requester}
+                avatarUrl={info.requesterAvatarUrl}
+                color={info.requesterColor}
+              />
             </span>
           </span>
 

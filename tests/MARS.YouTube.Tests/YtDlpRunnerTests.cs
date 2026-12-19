@@ -229,6 +229,49 @@ public class YtDlpRunnerTests
     }
 
     [Fact]
+    public async Task DownloadRetriesOnceAfter403()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions { WorkDirectory = Path.Combine(directory.Root, "work") };
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            OnExecute = arguments =>
+            {
+                var list = arguments.ToList();
+                var downloadDirectory = Path.GetDirectoryName(list[list.IndexOf("-o") + 1])!;
+                File.WriteAllText(Path.Combine(downloadDirectory, "dQw4w9WgXcQ.mp4"), "media");
+                if (list.Contains("after_move:%(title)s"))
+                {
+                    File.WriteAllText(list[list.IndexOf("after_move:%(title)s") + 1], "Title");
+                }
+                if (list.Contains("after_move:%(format_id)s"))
+                {
+                    File.WriteAllText(list[list.IndexOf("after_move:%(format_id)s") + 1], "140");
+                }
+            },
+            ResultByCall = (call, _) =>
+                call == 1
+                    ? new YtDlpProcessResult(
+                        1,
+                        string.Empty,
+                        "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+                        false
+                    )
+                    : new YtDlpProcessResult(0, string.Empty, string.Empty, false),
+        };
+        var runner = CreateRunner(executor, options);
+
+        var result = await runner.DownloadAsync(
+            new YtDlpDownloadRequest("dQw4w9WgXcQ", YouTubeDownloadKind.Audio, 1080, null),
+            cancellationToken
+        );
+
+        Assert.Equal(2, executor.Calls);
+        Assert.Equal("Title", result.Title);
+    }
+
+    [Fact]
     public void BinaryUnavailableFactoryKeepsKind()
     {
         var exception = YtDlpException.BinaryUnavailable("missing");

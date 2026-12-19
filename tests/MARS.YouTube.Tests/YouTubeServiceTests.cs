@@ -113,6 +113,34 @@ public class YouTubeServiceTests
     }
 
     [Fact]
+    public void StatusMapsDiagnosticsFlags()
+    {
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource
+            {
+                Snapshot = new YouTubeStatusSnapshot(
+                    "2026.01.01",
+                    "stable",
+                    null,
+                    null,
+                    true,
+                    true,
+                    true,
+                    true
+                ),
+            },
+            new RecordingActivityLogger()
+        );
+
+        var status = service.GetStatus();
+
+        Assert.True(status.PoTokenProviderConfigured);
+        Assert.True(status.PoTokenPluginPresent);
+        Assert.True(status.CookiesConfigured);
+    }
+
+    [Fact]
     public void StatusReportsBinaryVersion()
     {
         var service = new YouTubeService(

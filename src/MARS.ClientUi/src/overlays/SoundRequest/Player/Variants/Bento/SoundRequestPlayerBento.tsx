@@ -22,12 +22,12 @@ import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
+  useSeekableProgress,
 } from "../../hooks";
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { useQueueWaitLabels } from "../../hooks";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
 
 import { BentoQueueRows } from "./BentoQueueRows";
 import styles from "./SoundRequestPlayerBento.module.scss";
@@ -45,6 +45,11 @@ export function SoundRequestPlayerBento() {
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
 
   const transport = usePlayerTransport();
+  const waitFor = useQueueWaitLabels();
+  const seekHandlers = useSeekableProgress(
+    transport.durationSeconds,
+    () => transport.progressRatio
+  );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
     handleDeleteFromQueue,
@@ -144,12 +149,15 @@ export function SoundRequestPlayerBento() {
           </div>
           <div className={styles.coverFooter}>
             <span className={styles.coverRequester}>
-              {currentQueueItem
-                ? getRequestedByString(
-                    currentQueueItem.requestedByDisplayName,
-                    currentQueueItem.requestedByTwitchId
-                  )
-                : "нет заказа"}
+              {currentQueueItem ? (
+                <RequesterInline
+                  displayName={currentQueueItem.requestedByDisplayName}
+                  twitchId={currentQueueItem.requestedByTwitchId}
+                  waitLabel={waitFor(currentQueueItem)}
+                />
+              ) : (
+                "нет заказа"
+              )}
             </span>
             <span className={styles.coverDuration}>{durationLabel}</span>
           </div>
@@ -173,12 +181,15 @@ export function SoundRequestPlayerBento() {
             <div>
               <dt>Заказ</dt>
               <dd>
-                {currentQueueItem
-                  ? getRequestedByString(
-                      currentQueueItem.requestedByDisplayName,
-                      currentQueueItem.requestedByTwitchId
-                    )
-                  : "—"}
+                {currentQueueItem ? (
+                  <RequesterInline
+                    displayName={currentQueueItem.requestedByDisplayName}
+                    twitchId={currentQueueItem.requestedByTwitchId}
+                    waitLabel={waitFor(currentQueueItem)}
+                  />
+                ) : (
+                  "—"
+                )}
               </dd>
             </div>
             <div>
@@ -202,6 +213,8 @@ export function SoundRequestPlayerBento() {
             <div
               className={styles.timelineTrack}
               role="progressbar"
+              tabIndex={0}
+              {...seekHandlers}
               aria-label="Прогресс трека"
               aria-valuemin={0}
               aria-valuemax={durationSeconds}
@@ -404,10 +417,13 @@ export function SoundRequestPlayerBento() {
                     </span>
                     <span className={styles.historyMeta}>
                       {formatDuration(item.track?.duration ?? "PT0S")} ·{" "}
-                      {getRequestedByString(
-                        item.requestedByDisplayName,
-                        item.requestedByTwitchId
-                      )}
+                      {
+                        <RequesterInline
+                          displayName={item.requestedByDisplayName}
+                          twitchId={item.requestedByTwitchId}
+                          waitLabel={waitFor(item)}
+                        />
+                      }
                     </span>
                   </span>
                   <button

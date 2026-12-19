@@ -109,42 +109,57 @@ public sealed class YtDlpRunner : IYtDlpRunner
         CancellationToken cancellationToken
     )
     {
-        var directory = Path.Combine(_options.WorkDirectory, $"download-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-
-        var outputTemplate = Path.Combine(directory, "%(id)s.%(ext)s");
-        var titleFilePath = Path.Combine(directory, ".youtube-title.txt");
-        var formatIdFilePath = Path.Combine(directory, ".youtube-format.txt");
-
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            var arguments = YtDlpArguments.BuildDownload(
-                request,
-                _options,
-                outputTemplate,
-                titleFilePath,
-                formatIdFilePath
-            );
+            var directory = Path.Combine(_options.WorkDirectory, $"download-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(directory);
 
-            await ExecuteAsync(arguments, _options.DownloadTimeout, cancellationToken);
+            var outputTemplate = Path.Combine(directory, "%(id)s.%(ext)s");
+            var titleFilePath = Path.Combine(directory, ".youtube-title.txt");
+            var formatIdFilePath = Path.Combine(directory, ".youtube-format.txt");
 
-            var filePath = FindDownloadedFile(directory, titleFilePath, formatIdFilePath);
+            try
+            {
+                var arguments = YtDlpArguments.BuildDownload(
+                    request,
+                    _options,
+                    outputTemplate,
+                    titleFilePath,
+                    formatIdFilePath
+                );
 
-            return new YtDlpDownloadResult(
-                filePath,
-                directory,
-                ReadPrintedValue(titleFilePath) ?? request.VideoId,
-                ReadPrintedValue(formatIdFilePath)
-                    ?? request.FormatId
-                    ?? YtDlpArguments.BuildSelector(request)
-            );
-        }
-        catch
-        {
-            TryDeleteDirectory(directory);
-            throw;
+                await ExecuteAsync(arguments, _options.DownloadTimeout, cancellationToken);
+
+                var filePath = FindDownloadedFile(directory, titleFilePath, formatIdFilePath);
+
+                return new YtDlpDownloadResult(
+                    filePath,
+                    directory,
+                    ReadPrintedValue(titleFilePath) ?? request.VideoId,
+                    ReadPrintedValue(formatIdFilePath)
+                        ?? request.FormatId
+                        ?? YtDlpArguments.BuildSelector(request)
+                );
+            }
+            catch (YtDlpException exception) when (attempt == 0 && IsForbidden(exception.Detail))
+            {
+                _logger.LogWarning(
+                    "yt-dlp download for {VideoId} received 403; retrying once with a fresh extraction.",
+                    request.VideoId
+                );
+                TryDeleteDirectory(directory);
+            }
+            catch
+            {
+                TryDeleteDirectory(directory);
+                throw;
+            }
         }
     }
+
+    private static bool IsForbidden(string detail) =>
+        detail.Contains("HTTP Error 403", StringComparison.OrdinalIgnoreCase)
+        || detail.Contains("403: Forbidden", StringComparison.OrdinalIgnoreCase);
 
     private async Task<string> RunJsonAsync(
         IReadOnlyList<string> arguments,

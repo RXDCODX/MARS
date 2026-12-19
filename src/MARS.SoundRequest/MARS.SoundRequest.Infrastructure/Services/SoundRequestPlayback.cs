@@ -91,6 +91,16 @@ public sealed class SoundRequestPlayback(
         );
     }
 
+    public async Task SeekAsync(double seconds, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await stateManager.UpdateCurrentTrackProgressAsync(
+            TimeSpan.FromSeconds(Math.Max(0, seconds)),
+            notify: true
+        );
+    }
+
     public async Task SkipAsync(CancellationToken cancellationToken) =>
         await playerController.SkipAsync(cancellationToken);
 

@@ -70,6 +70,24 @@
         "responses": {}
       }
     },
+    "/hubs/soundrequest/SeekTrack": {
+      "post": {
+        "tags": [
+          "SoundRequestHub"
+        ],
+        "parameters": [
+          {
+            "name": "seconds",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {}
+      }
+    },
     "/hubs/soundrequest/SkipTrack": {
       "post": {
         "tags": [
@@ -141,6 +159,23 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/QueueState"
+            }
+          }
+        ],
+        "responses": {}
+      }
+    },
+    "/hubs/soundrequest/RootStateChanged": {
+      "post": {
+        "tags": [
+          "SoundRequestHub"
+        ],
+        "parameters": [
+          {
+            "name": "change",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RootStateChangedSnapshot"
             }
           }
         ],
@@ -796,6 +831,26 @@
   },
   "components": {
     "schemas": {
+      "RootStateChangedSnapshot": {
+        "required": [
+          "changeKind",
+          "name",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "changeKind": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PlayerStateHubDto": {
         "required": [
           "id",

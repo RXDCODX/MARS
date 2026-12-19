@@ -36,4 +36,7 @@ public interface ISoundRequestHub
 
     /// <summary>Состав очереди: что добавлено, что удалено, что переехало.</summary>
     Task QueueChanged(QueueState queueChanged);
+
+    /// <summary>Изменение публичного ключа темы в RootState.</summary>
+    Task RootStateChanged(RootStateChangedSnapshot change);
 }

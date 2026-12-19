@@ -1,5 +1,6 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 
+import { useTwitchUserProfile } from "../../hooks";
 import { getRequestedByString } from "../../utils";
 import styles from "../SoundRequestPlayerClassic.module.scss";
 
@@ -9,6 +10,7 @@ interface UserItemProperties {
   lastTimePlays?: string;
   trackId?: string;
   isCurrent?: boolean;
+  waitLabel?: string | null;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }
@@ -19,6 +21,7 @@ function UserItemComponent({
   lastTimePlays: requestedAt,
   trackId,
   isCurrent = false,
+  waitLabel,
   onMouseEnter,
   onMouseLeave,
 }: UserItemProperties) {
@@ -26,6 +29,10 @@ function UserItemComponent({
     requestedByDisplayName,
     requestedByTwitchId
   );
+
+  const profile = useTwitchUserProfile(requestedByTwitchId);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const avatarUrl = avatarFailed ? undefined : profile?.profileImageUrl;
 
   const formattedDate = useMemo(
     () => (requestedAt ? new Date(requestedAt).toLocaleString() : ""),
@@ -42,12 +49,22 @@ function UserItemComponent({
       key={`${requestedByTwitchId ?? "unknown"}+${trackId ?? "track"}`}
     >
       <div className={styles.avatar}>
-        <div className={styles.avatarPlaceholder} />
+        {avatarUrl ? (
+          <img src={avatarUrl} alt="" onError={() => setAvatarFailed(true)} />
+        ) : (
+          <div className={styles.avatarPlaceholder} />
+        )}
       </div>
       <div className={styles.userBody}>
-        <div className={styles.userName}>{displayName}</div>
+        <div
+          className={styles.userName}
+          style={profile?.chatColor ? { color: profile.chatColor } : undefined}
+        >
+          {displayName}
+        </div>
         <div className={styles.userMeta}>{formattedDate}</div>
       </div>
+      {waitLabel && <span className={styles.userWait}>{waitLabel}</span>}
     </div>
   );
 }

@@ -157,4 +157,17 @@ public class SoundRequestHubTests
             Times.Once
         );
     }
+
+    [Fact]
+    public async Task Seek_track_reaches_playback_in_seconds()
+    {
+        var hub = CreateHub();
+
+        await hub.SeekTrack(42.5, TestContext.Current.CancellationToken);
+
+        playback.Verify(
+            service => service.SeekAsync(42.5, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
 }

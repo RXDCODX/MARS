@@ -2,6 +2,7 @@ import { CustomMarquee } from "../../components/CustomMarquee";
 
 import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
+import { RequesterInline } from "../../components/RequesterInline";
 
 import styles from "./TickerOverlay.module.scss";
 
@@ -38,7 +39,14 @@ export function TickerOverlay() {
           <div className={styles.ticker}>
             <CustomMarquee speed={70} trailingGapCount={4}>
               <span className={styles.item}>
-                <span className={styles.requester}>{info.requester}</span>
+                <span className={styles.requester}>
+                  <RequesterInline
+                    requester={info.requester}
+                    avatarUrl={info.requesterAvatarUrl}
+                    color={info.requesterColor}
+                    avatarSize="1em"
+                  />
+                </span>
                 <span className={styles.separator} aria-hidden="true">
                   ●
                 </span>

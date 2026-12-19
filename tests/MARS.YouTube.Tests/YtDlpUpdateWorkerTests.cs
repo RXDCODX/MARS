@@ -1,3 +1,4 @@
+using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Infrastructure.YtDlp;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
 using MARS.YouTube.Tests.Fakes;
@@ -20,15 +21,21 @@ public class YtDlpUpdateWorkerTests
             PoTokenProviderUrl = "http://bgutil:4416",
         };
         var manager = new FakeYtDlpBinaryManager();
+        var installer = new StubPluginInstaller();
         var worker = new YtDlpUpdateWorker(
             manager,
             Options.Create(options),
-            NullLogger<YtDlpUpdateWorker>.Instance
+            NullLogger<YtDlpUpdateWorker>.Instance,
+            installer
         );
 
         await worker.StartAsync(cancellationToken);
 
-        for (var attempt = 0; attempt < 100 && manager.GetExecutablePathCalls == 0; attempt++)
+        for (
+            var attempt = 0;
+            attempt < 100 && (manager.GetExecutablePathCalls == 0 || installer.Calls == 0);
+            attempt++
+        )
         {
             await Task.Delay(10, cancellationToken);
         }
@@ -36,6 +43,18 @@ public class YtDlpUpdateWorkerTests
         await worker.StopAsync(CancellationToken.None);
 
         Assert.Equal(1, manager.GetExecutablePathCalls);
+        Assert.Equal(1, installer.Calls);
+    }
+
+    private sealed class StubPluginInstaller : IYtDlpPluginInstaller
+    {
+        public int Calls { get; private set; }
+
+        public Task EnsureInstalledAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>

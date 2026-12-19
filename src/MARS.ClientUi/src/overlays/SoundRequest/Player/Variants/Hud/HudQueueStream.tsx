@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
+import { useQueueWaitLabels } from "../../hooks";
 
 import styles from "./SoundRequestPlayerHud.module.scss";
 
@@ -30,6 +29,7 @@ function HudQueueStreamComponent({
   onMoveUp,
   onMoveDown,
 }: HudQueueStreamProperties) {
+  const waitFor = useQueueWaitLabels();
   if (items.length === 0) {
     return (
       <p className={styles.streamEmpty}>ПОТОК ПУСТ // заказы не поступали</p>
@@ -63,10 +63,12 @@ function HudQueueStreamComponent({
               <span className={styles.streamName}>{track?.trackName}</span>
               <span className={styles.streamMeta}>
                 {getAuthorsString(track?.authors)} ·{" "}
-                {getRequestedByString(
-                  item.requestedByDisplayName,
-                  item.requestedByTwitchId
-                )}
+                <RequesterInline
+                  displayName={item.requestedByDisplayName}
+                  twitchId={item.requestedByTwitchId}
+                  waitLabel={waitFor(item)}
+                  avatarSize="1.15em"
+                />
               </span>
             </span>
 

@@ -25,12 +25,12 @@ import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
+  useSeekableProgress,
 } from "../../hooks";
-import {
-  formatDuration,
-  getAuthorsString,
-  getRequestedByString,
-} from "../../utils";
+import { useQueueWaitLabels } from "../../hooks";
+import { formatDuration, getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
 
 import styles from "./SoundRequestPlayerTabbed.module.scss";
 import { TabbedHistoryCard } from "./TabbedHistoryCard";
@@ -81,6 +81,11 @@ export function SoundRequestPlayerTabbed({
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
 
   const transport = usePlayerTransport();
+  const waitFor = useQueueWaitLabels();
+  const seekHandlers = useSeekableProgress(
+    transport.durationSeconds,
+    () => transport.progressRatio
+  );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
     handleDeleteFromQueue,
@@ -237,10 +242,13 @@ export function SoundRequestPlayerTabbed({
                   <>
                     {" "}
                     · заказал{" "}
-                    {getRequestedByString(
-                      currentQueueItem.requestedByDisplayName,
-                      currentQueueItem.requestedByTwitchId
-                    )}
+                    {
+                      <RequesterInline
+                        displayName={currentQueueItem.requestedByDisplayName}
+                        twitchId={currentQueueItem.requestedByTwitchId}
+                        waitLabel={waitFor(currentQueueItem)}
+                      />
+                    }
                   </>
                 ) : null}
               </p>
@@ -259,6 +267,8 @@ export function SoundRequestPlayerTabbed({
                 <div
                   className={styles.timelineTrack}
                   role="progressbar"
+                  tabIndex={0}
+                  {...seekHandlers}
                   aria-label="Прогресс трека"
                   aria-valuemin={0}
                   aria-valuemax={transport.durationSeconds}
@@ -385,10 +395,13 @@ export function SoundRequestPlayerTabbed({
                             {item.track?.trackName}
                           </span>
                           <span className={styles.stripMeta}>
-                            {getRequestedByString(
-                              item.requestedByDisplayName,
-                              item.requestedByTwitchId
-                            )}{" "}
+                            {
+                              <RequesterInline
+                                displayName={item.requestedByDisplayName}
+                                twitchId={item.requestedByTwitchId}
+                                waitLabel={waitFor(item)}
+                              />
+                            }{" "}
                             · {formatDuration(item.track?.duration ?? "PT0S")}
                           </span>
                         </span>
@@ -415,10 +428,12 @@ export function SoundRequestPlayerTabbed({
                         {requester.twitchId.slice(0, 1).toUpperCase()}
                       </span>
                       <span className={styles.requesterName}>
-                        {getRequestedByString(
-                          requester.displayName,
-                          requester.twitchId
-                        )}
+                        {
+                          <RequesterInline
+                            displayName={requester.displayName}
+                            twitchId={requester.twitchId}
+                          />
+                        }
                       </span>
                       <span className={styles.requesterCount}>
                         {requester.requestCount}
@@ -652,7 +667,13 @@ export function SoundRequestPlayerTabbed({
 
         <div className={styles.dockProgress}>
           <span className={styles.dockTime}>{elapsedLabel}</span>
-          <div className={styles.dockTrackLine}>
+          <div
+            className={styles.dockTrackLine}
+            role="slider"
+            tabIndex={0}
+            aria-label="Прогресс трека"
+            {...seekHandlers}
+          >
             <span style={{ width: `${Math.round(progressRatio * 100)}%` }} />
           </div>
           <span className={styles.dockTime}>{durationLabel}</span>

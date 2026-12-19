@@ -1,3 +1,4 @@
+import { useTwitchUserProfile } from "../../Player/hooks/useTwitchUserProfile";
 import { useSoundRequestCommands } from "../hooks/useSoundRequestCommands";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { CustomMarquee } from "./CustomMarquee";
@@ -8,6 +9,7 @@ function InfoBarComponent() {
   const commands = useSoundRequestCommands();
   const playerState = useStreamOverlayStore(state => state.playerState);
   const currentQueueItem = playerState?.currentQueueItem;
+  const profile = useTwitchUserProfile(currentQueueItem?.requestedByTwitchId);
 
   const displayCommands =
     commands.length > 0
@@ -59,14 +61,14 @@ function InfoBarComponent() {
     currentQueueItem.requestedByDisplayName?.trim() ||
     currentQueueItem.requestedByTwitchId?.trim() ||
     "Неизвестный пользователь";
-  const userAvatar: string | undefined = undefined;
-  const userColor: string | undefined = undefined;
+  const userAvatar = profile?.profileImageUrl;
+  const userColor = profile?.chatColor;
   const trackName = currentTrack?.trackName ?? "";
   const artistName = currentTrack?.authors?.join(", ") ?? "Неизвестный автор";
   const trackDuration = currentTrack?.duration;
 
   return (
-    <div className={styles.infoBar} style={{ backgroundColor: userColor }}>
+    <div className={styles.infoBar}>
       <div className={styles.silkBackground} />
       <div className={styles.infoBarContent}>
         <div className={styles.mainMarqueeContainer}>
@@ -76,7 +78,12 @@ function InfoBarComponent() {
             )}
 
             <span className={styles.userNameBlock}>
-              <span className={styles.userName}>{userName}</span>
+              <span
+                className={styles.userName}
+                style={userColor ? { color: userColor } : undefined}
+              >
+                {userName}
+              </span>
             </span>
 
             {userAvatar && (

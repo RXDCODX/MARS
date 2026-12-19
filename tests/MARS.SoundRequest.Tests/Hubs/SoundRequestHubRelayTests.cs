@@ -73,6 +73,42 @@ public class SoundRequestHubRelayTests
         Assert.Equal([nameof(ISoundRequestHub.QueueChanged)], sent);
     }
 
+    [Fact]
+    public async Task Root_state_event_reaches_hub()
+    {
+        var sent = new List<string>();
+        var forwarded = NewSignal();
+
+        var broadcaster = new EventBroadcaster<SoundRequestEvent>();
+        var relay = new SoundRequestHubRelay(
+            broadcaster,
+            HubContext(forwarded, sent),
+            NullLogger<SoundRequestHubRelay>.Instance
+        );
+
+        await relay.StartAsync(TestContext.Current.CancellationToken);
+
+        await broadcaster.BroadcastAsync(
+            new SoundRequestEvent
+            {
+                RootStateChanged = new RootStateChangedSnapshot
+                {
+                    Name = "SoundRequestLayout",
+                    Value = "hud",
+                    ChangeKind = "updated",
+                },
+            }
+        );
+
+        await forwarded.Task.WaitAsync(
+            TimeSpan.FromSeconds(60),
+            TestContext.Current.CancellationToken
+        );
+        await relay.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([nameof(ISoundRequestHub.RootStateChanged)], sent);
+    }
+
     /// <summary>
     /// Подписка обязана существовать сразу после возврата StartAsync: начиная с
     /// .NET 8 он не дожидается тела фоновой задачи, и событие, опубликованное

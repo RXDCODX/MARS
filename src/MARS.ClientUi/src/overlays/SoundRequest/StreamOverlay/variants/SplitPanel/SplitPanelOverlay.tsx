@@ -4,6 +4,7 @@ import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./SplitPanelOverlay.module.scss";
+import { RequesterInline } from "../../components/RequesterInline";
 
 /**
  * Вариант «Split Panel»: видео сверху, панель с треком снизу.
@@ -45,7 +46,14 @@ export function SplitPanelOverlay() {
           <div className={styles.info}>
             <span className={styles.title}>{info.title}</span>
             <span className={styles.authors}>{info.authors}</span>
-            <span className={styles.requester}>заказал {info.requester}</span>
+            <span className={styles.requester}>
+              заказал{" "}
+              <RequesterInline
+                requester={info.requester}
+                avatarUrl={info.requesterAvatarUrl}
+                color={info.requesterColor}
+              />
+            </span>
           </div>
 
           <span className={styles.time}>

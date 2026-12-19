@@ -25,8 +25,12 @@ import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
   useQueueCommands,
+  useSeekableProgress,
 } from "../../hooks";
-import { getAuthorsString, getRequestedByString } from "../../utils";
+import { useQueueWaitLabels } from "../../hooks";
+import { getAuthorsString } from "../../utils";
+
+import { RequesterInline } from "../../components/RequesterInline";
 
 import { RailQueueRow } from "./RailQueueRow";
 import styles from "./SoundRequestPlayerRail.module.scss";
@@ -63,6 +67,11 @@ export function SoundRequestPlayerRail() {
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
 
   const transport = usePlayerTransport();
+  const waitFor = useQueueWaitLabels();
+  const seekHandlers = useSeekableProgress(
+    transport.durationSeconds,
+    () => transport.progressRatio
+  );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
     handleDeleteFromQueue,
@@ -149,10 +158,12 @@ export function SoundRequestPlayerRail() {
             <li key={requester.twitchId} className={styles.viewerRow}>
               <span className={styles.viewerPlace}>{index + 1}</span>
               <span className={styles.viewerName}>
-                {getRequestedByString(
-                  requester.displayName,
-                  requester.twitchId
-                )}
+                {
+                  <RequesterInline
+                    displayName={requester.displayName}
+                    twitchId={requester.twitchId}
+                  />
+                }
               </span>
               <span className={styles.viewerCount}>
                 {requester.requestCount}{" "}
@@ -326,10 +337,13 @@ export function SoundRequestPlayerRail() {
                 <>
                   <span className={styles.eyebrowDivider} aria-hidden="true" />
                   заказал{" "}
-                  {getRequestedByString(
-                    currentQueueItem.requestedByDisplayName,
-                    currentQueueItem.requestedByTwitchId
-                  )}
+                  {
+                    <RequesterInline
+                      displayName={currentQueueItem.requestedByDisplayName}
+                      twitchId={currentQueueItem.requestedByTwitchId}
+                      waitLabel={waitFor(currentQueueItem)}
+                    />
+                  }
                 </>
               ) : null}
             </p>
@@ -348,6 +362,8 @@ export function SoundRequestPlayerRail() {
               <div
                 className={styles.progressTrack}
                 role="progressbar"
+                tabIndex={0}
+                {...seekHandlers}
                 aria-label="Прогресс трека"
                 aria-valuemin={0}
                 aria-valuemax={durationSeconds}

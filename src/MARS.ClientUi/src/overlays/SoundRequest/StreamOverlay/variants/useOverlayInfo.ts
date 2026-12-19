@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 
+import { useTwitchUserProfile } from "../../Player/hooks/useTwitchUserProfile";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { parseDurationToSeconds } from "../utils/parseDuration";
 
@@ -11,6 +12,8 @@ export interface OverlayTrackInfo {
   title: string;
   authors: string;
   requester: string;
+  requesterAvatarUrl?: string;
+  requesterColor?: string;
   artworkUrl?: string;
   durationSeconds: number;
   durationLabel: string;
@@ -48,6 +51,9 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
 
   const currentQueueItem = playerState?.currentQueueItem;
   const track = currentQueueItem?.track;
+  const requesterProfile = useTwitchUserProfile(
+    currentQueueItem?.requestedByTwitchId
+  );
   const durationSeconds = parseDurationToSeconds(track?.duration);
   const videoState = playerState?.videoState ?? PlayerStateVideoStateEnum.Video;
 
@@ -109,6 +115,8 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
       currentQueueItem?.requestedByDisplayName?.trim() ||
       currentQueueItem?.requestedByTwitchId?.trim() ||
       "аноним",
+    requesterAvatarUrl: requesterProfile?.profileImageUrl,
+    requesterColor: requesterProfile?.chatColor,
     artworkUrl: track?.artworkUrl,
     durationSeconds,
     durationLabel: formatClock(durationSeconds),
