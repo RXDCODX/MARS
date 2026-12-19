@@ -12,19 +12,46 @@ public sealed class YtDlpPluginInstaller(
 ) : IYtDlpPluginInstaller
 {
     public const string HttpClientName = "MARS.YouTube.Plugin";
-    private const string FileName = "bgutil-ytdlp-pot-provider.zip";
+    private const string PoTokenFileName = "bgutil-ytdlp-pot-provider.zip";
+    private const string YandexMusicFileName = "yt-dlp-yandex-music.whl";
 
     public async Task EnsureInstalledAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
 
-        if (!settings.HasPoTokenPluginUrl)
+        if (settings.HasPoTokenPluginUrl)
         {
-            return;
+            await EnsurePluginInstalledAsync(
+                settings,
+                settings.PoTokenPluginUrl,
+                PoTokenFileName,
+                "PO token plugin",
+                cancellationToken
+            );
         }
 
+        if (settings.HasYandexMusicPluginUrl)
+        {
+            await EnsurePluginInstalledAsync(
+                settings,
+                settings.YandexMusicPluginUrl,
+                YandexMusicFileName,
+                "Yandex Music plugin",
+                cancellationToken
+            );
+        }
+    }
+
+    private async Task EnsurePluginInstalledAsync(
+        YouTubeOptions settings,
+        string pluginUrl,
+        string fileName,
+        string pluginName,
+        CancellationToken cancellationToken
+    )
+    {
         Directory.CreateDirectory(settings.PluginsDirectory);
-        var targetPath = Path.Combine(settings.PluginsDirectory, FileName);
+        var targetPath = Path.Combine(settings.PluginsDirectory, fileName);
 
         if (File.Exists(targetPath) && new FileInfo(targetPath).Length > 0)
         {
@@ -37,7 +64,7 @@ public sealed class YtDlpPluginInstaller(
         {
             var client = httpClientFactory.CreateClient(HttpClientName);
             using var response = await client.GetAsync(
-                settings.PoTokenPluginUrl.Trim(),
+                pluginUrl.Trim(),
                 HttpCompletionOption.ResponseHeadersRead,
                 cancellationToken
             );
@@ -64,7 +91,7 @@ public sealed class YtDlpPluginInstaller(
             }
 
             File.Move(incomingPath, targetPath, overwrite: true);
-            logger.LogInformation("yt-dlp PO token plugin installed at {Path}.", targetPath);
+            logger.LogInformation("yt-dlp {Plugin} installed at {Path}.", pluginName, targetPath);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -74,8 +101,9 @@ public sealed class YtDlpPluginInstaller(
         {
             logger.LogWarning(
                 ex,
-                "Failed to install yt-dlp PO token plugin from {Url}; continuing without it.",
-                settings.PoTokenPluginUrl
+                "Failed to install yt-dlp {Plugin} from {Url}; continuing without it.",
+                pluginName,
+                pluginUrl
             );
         }
         finally

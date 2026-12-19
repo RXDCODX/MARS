@@ -25,6 +25,11 @@ public class YouTubeOptionsTests
         Assert.False(options.HasProxy);
         Assert.False(options.HasCookies);
         Assert.False(options.HasPoTokenProvider);
+        Assert.Equal(
+            "https://files.pythonhosted.org/packages/9e/af/1edff75471add8103d32a6634eeebe8ec3e3028b88960ab77444d9e43583/yt_dlp_yandex_music-2026.9.24-py3-none-any.whl",
+            options.YandexMusicPluginUrl
+        );
+        Assert.True(options.HasYandexMusicPluginUrl);
     }
 
     [Fact]
@@ -52,10 +57,20 @@ public class YouTubeOptionsTests
             ProxyUrl = " http://proxy ",
             CookiesFile = " /cookies.txt ",
             PoTokenProviderUrl = " http://pot ",
+            YandexMusicPluginUrl = " https://plugins.example/yandex.whl ",
         };
 
         Assert.True(options.HasProxy);
         Assert.True(options.HasCookies);
         Assert.True(options.HasPoTokenProvider);
+        Assert.True(options.HasYandexMusicPluginUrl);
+    }
+
+    [Fact]
+    public void EmptyYandexMusicPluginUrlDisablesFlag()
+    {
+        var options = new YouTubeOptions { YandexMusicPluginUrl = " " };
+
+        Assert.False(options.HasYandexMusicPluginUrl);
     }
 }

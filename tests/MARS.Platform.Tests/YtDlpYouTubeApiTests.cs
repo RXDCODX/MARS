@@ -159,7 +159,7 @@ public class YtDlpYouTubeApiTests
     {
         var (api, _) = Create(_ =>
             RecordingHttpMessageHandler.Json(
-                """{"title":"Invalid YouTube request","detail":"url must point to YouTube or SoundCloud"}""",
+                """{"title":"Invalid YouTube request","detail":"url must point to YouTube, SoundCloud or Yandex Music"}""",
                 HttpStatusCode.BadRequest
             )
         );
@@ -170,7 +170,7 @@ public class YtDlpYouTubeApiTests
 
         Assert.Contains("400", exception.Message, StringComparison.Ordinal);
         Assert.Contains(
-            "url must point to YouTube or SoundCloud",
+            "url must point to YouTube, SoundCloud or Yandex Music",
             exception.Message,
             StringComparison.Ordinal
         );

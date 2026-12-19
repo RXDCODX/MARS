@@ -35,7 +35,10 @@ public static class YtDlpJsonParser
         return new YtDlpVideoInfo(
             videoId,
             ReadString(root, "title") ?? videoId,
-            ReadString(root, "uploader") ?? ReadString(root, "channel") ?? string.Empty,
+            ReadString(root, "uploader")
+                ?? ReadString(root, "channel")
+                ?? ReadString(root, "artist")
+                ?? string.Empty,
             ReadDouble(root, "duration"),
             ReadThumbnail(root),
             ReadBoolean(root, "is_live")
@@ -55,7 +58,7 @@ public static class YtDlpJsonParser
         var entries = ReadEntries(document.RootElement);
 
         return entries
-            .Select(entry => new { Id = ReadString(entry, "id"), Entry = entry })
+            .Select(entry => new { Id = ReadEntryId(entry), Entry = entry })
             .Where(item => !string.IsNullOrWhiteSpace(item.Id))
             .Take(Math.Max(0, limit))
             .Select(item => new YtDlpSearchItem(
@@ -63,6 +66,7 @@ public static class YtDlpJsonParser
                 ReadString(item.Entry, "title") ?? item.Id!,
                 ReadString(item.Entry, "channel")
                     ?? ReadString(item.Entry, "uploader")
+                    ?? ReadString(item.Entry, "artist")
                     ?? string.Empty,
                 ReadDouble(item.Entry, "duration"),
                 ReadThumbnail(item.Entry),
@@ -92,6 +96,44 @@ public static class YtDlpJsonParser
                     ?? ReadString(item.Entry, "playlist_channel")
             ))
             .ToList();
+    }
+
+    private static string? ReadEntryId(JsonElement entry)
+    {
+        var id = ReadString(entry, "id");
+
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            return id;
+        }
+
+        return TryReadTrackId(ReadString(entry, "webpage_url") ?? ReadString(entry, "url"));
+    }
+
+    private static string? TryReadTrackId(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        const string marker = "/track/";
+        var start = url.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+
+        if (start < 0)
+        {
+            return null;
+        }
+
+        start += marker.Length;
+        var end = start;
+
+        while (end < url.Length && char.IsAsciiDigit(url[end]))
+        {
+            end++;
+        }
+
+        return end > start ? url[start..end] : null;
     }
 
     private static IEnumerable<YtDlpFormat> ParseFormats(JsonElement formats)

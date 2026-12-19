@@ -92,6 +92,47 @@ public class YtDlpArgumentsTests
     }
 
     [Fact]
+    public void YandexMusicPlaylistIsExtractedNonFlatWithClampedLimit()
+    {
+        var arguments = YtDlpArguments.BuildMediaPlaylistVideos(
+            "https://music.yandex.ru/playlists/abc",
+            200,
+            Options()
+        );
+
+        Assert.Contains("--dump-single-json", arguments);
+        Assert.DoesNotContain("--flat-playlist", arguments);
+        Assert.Equal("25", arguments[arguments.ToList().IndexOf("--playlist-end") + 1]);
+        Assert.Equal("https://music.yandex.ru/playlists/abc", arguments[^1]);
+    }
+
+    [Fact]
+    public void YandexMusicPlaylistHonorsSmallerLimit()
+    {
+        var arguments = YtDlpArguments.BuildMediaPlaylistVideos(
+            "https://music.yandex.com/users/login/playlists/42",
+            10,
+            Options()
+        );
+
+        Assert.Equal("10", arguments[arguments.ToList().IndexOf("--playlist-end") + 1]);
+    }
+
+    [Fact]
+    public void MediaPlaylistForNonYandexHostsStaysFlat()
+    {
+        var arguments = YtDlpArguments.BuildMediaPlaylistVideos(
+            "https://soundcloud.com/forss/sets/list",
+            10,
+            Options()
+        );
+
+        Assert.Contains("--flat-playlist", arguments);
+        Assert.DoesNotContain("--playlist-end", arguments);
+        Assert.Equal("https://soundcloud.com/forss/sets/list", arguments[^1]);
+    }
+
+    [Fact]
     public void DownloadAudioUsesM4aSelector()
     {
         var request = new YtDlpDownloadRequest(
@@ -110,12 +151,38 @@ public class YtDlpArgumentsTests
         );
 
         Assert.Contains("--no-playlist", arguments);
+        Assert.Contains("--no-warnings", arguments);
         Assert.Contains("--merge-output-format", arguments);
         Assert.Contains("mp4", arguments);
         Assert.Contains(YtDlpArguments.AudioSelector, arguments);
         Assert.DoesNotContain("--recode-video", arguments);
         Assert.Contains("after_move:%(title)s", arguments);
         Assert.Contains("after_move:%(format_id)s", arguments);
+    }
+
+    [Fact]
+    public void YandexMusicDownloadKeepsExtractorWarnings()
+    {
+        const string url = "https://music.yandex.ru/album/39688866/track/143540328";
+        var request = new YtDlpDownloadRequest(
+            url,
+            YouTubeDownloadKind.Audio,
+            1080,
+            null,
+            SourceUrl: url
+        );
+
+        var arguments = YtDlpArguments.BuildDownload(
+            request,
+            Options(),
+            "/tmp/video/%(id)s.%(ext)s",
+            "/tmp/video/title.txt",
+            "/tmp/video/format.txt"
+        );
+
+        Assert.DoesNotContain("--no-warnings", arguments);
+        Assert.Contains("--no-progress", arguments);
+        Assert.Equal(url, arguments[^1]);
     }
 
     [Fact]
