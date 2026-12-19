@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPlayerKey,
   getPlayerWaitingLabel,
-  isSoundCloudTrack,
+  isExternalAudioTrack,
   isWaitingForCache,
   resolvePlayerSource,
 } from "./playerSource";
@@ -55,13 +55,37 @@ describe("источник плеера SoundRequest", () => {
       cacheStatus: "queued" as const,
     };
 
-    expect(isSoundCloudTrack(pending)).toBe(true);
+    expect(isExternalAudioTrack(pending)).toBe(true);
     expect(resolvePlayerSource(pending)).toBeUndefined();
     expect(isWaitingForCache(pending)).toBe(true);
 
     const ready = {
       ...pending,
       mediaUrl: "/api/SoundRequest/cache/sc-293/audio.m4a",
+      cacheStatus: "ready" as const,
+    };
+    expect(resolvePlayerSource(ready)).toBe(ready.mediaUrl);
+    expect(isWaitingForCache(ready)).toBe(false);
+  });
+
+  it("Яндекс.Музыка с videoId ждёт mediaUrl и не отдаёт страницу Яндекса", () => {
+    const pending = {
+      url: "https://music.yandex.ru/album/123/track/456",
+      videoId: "yandexmusic:456",
+      cacheStatus: "queued" as const,
+    };
+
+    expect(isExternalAudioTrack(pending)).toBe(true);
+    expect(resolvePlayerSource(pending)).toBeUndefined();
+    expect(isWaitingForCache(pending)).toBe(true);
+    expect(
+      resolvePlayerSource({ ...pending, cacheStatus: "none" })
+    ).toBeUndefined();
+    expect(isWaitingForCache({ ...pending, cacheStatus: "none" })).toBe(true);
+
+    const ready = {
+      ...pending,
+      mediaUrl: "/api/SoundRequest/cache/ym-456/audio.mp3",
       cacheStatus: "ready" as const,
     };
     expect(resolvePlayerSource(ready)).toBe(ready.mediaUrl);
