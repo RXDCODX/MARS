@@ -10,5 +10,6 @@ public sealed record YtDlpVideoInfo(
     double DurationSeconds,
     string? ThumbnailUrl,
     bool IsLive,
-    IReadOnlyList<YtDlpFormat> Formats
+    IReadOnlyList<YtDlpFormat> Formats,
+    string? Url = null
 );

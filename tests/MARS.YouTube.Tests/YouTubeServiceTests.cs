@@ -248,6 +248,152 @@ public class YouTubeServiceTests
     }
 
     [Fact]
+    public async Task ResolveMediaMapsYtDlpSoundCloudPayload()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            VideoResult = new YtDlpVideoInfo(
+                "293",
+                "Flickermood",
+                "Forss",
+                213,
+                "https://i1.sndcdn.com/artworks.jpg",
+                false,
+                [],
+                "https://soundcloud.com/forss/flickermood"
+            ),
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        var media = await service.ResolveMediaAsync(
+            "https://soundcloud.com/forss/flickermood",
+            cancellationToken
+        );
+
+        Assert.Equal("293", media.MediaId);
+        Assert.Equal("Flickermood", media.Title);
+        Assert.Equal("https://soundcloud.com/forss/flickermood", media.Url);
+        Assert.Equal("https://i1.sndcdn.com/artworks.jpg", media.ThumbnailUrl);
+    }
+
+    [Fact]
+    public async Task ResolveMediaRejectsUnsupportedHost()
+    {
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ResolveMediaAsync(
+                "https://example.com/track",
+                TestContext.Current.CancellationToken
+            )
+        );
+    }
+
+    [Fact]
+    public async Task ResolveMediaPlaylistMapsItemsAndClampsLimit()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            PlaylistVideosResult =
+            [
+                new YtDlpSearchItem(
+                    "293",
+                    "Flickermood",
+                    "Forss",
+                    213,
+                    "https://i1.sndcdn.com/artworks.jpg",
+                    "https://soundcloud.com/forss/flickermood"
+                ),
+            ],
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        var items = await service.ResolveMediaPlaylistAsync(
+            "https://soundcloud.com/forss/sets/list",
+            900,
+            cancellationToken
+        );
+
+        var item = Assert.Single(items);
+        Assert.Equal("293", item.MediaId);
+        Assert.Equal("Flickermood", item.Title);
+        Assert.Equal("Forss", item.Author);
+        Assert.Equal(213, item.DurationSeconds);
+        Assert.Equal("https://i1.sndcdn.com/artworks.jpg", item.ThumbnailUrl);
+        Assert.Equal("https://soundcloud.com/forss/flickermood", item.Url);
+        Assert.Equal("https://soundcloud.com/forss/sets/list", runner.LastMediaPlaylistUrl);
+        Assert.Equal(500, runner.LastMediaPlaylistLimit);
+    }
+
+    [Fact]
+    public async Task ResolveMediaPlaylistRejectsUnsupportedHost()
+    {
+        var service = new YouTubeService(
+            new StubRunner(),
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ResolveMediaPlaylistAsync(
+                "https://example.com/list",
+                10,
+                TestContext.Current.CancellationToken
+            )
+        );
+    }
+
+    [Fact]
+    public async Task DownloadMediaPassesSourceUrlToYtDlp()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            DownloadResult = new YtDlpDownloadResult(
+                "/tmp/audio.m4a",
+                "/tmp",
+                "Flickermood",
+                "hls_aac_160k"
+            ),
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        var media = await service.DownloadMediaAsync(
+            "https://soundcloud.com/forss/flickermood",
+            YouTubeDownloadKind.Audio,
+            1080,
+            null,
+            false,
+            cancellationToken
+        );
+
+        Assert.Equal("audio/mp4", media.ContentType);
+        Assert.Equal(
+            "https://soundcloud.com/forss/flickermood",
+            runner.LastDownloadRequest?.SourceUrl
+        );
+        Assert.Equal("https://soundcloud.com/forss/flickermood", media.VideoId);
+    }
+
+    [Fact]
     public void PlaylistSearchUrlMatchesYoutubeFilter()
     {
         var url = YouTubeUrls.PlaylistSearch("lofi hip hop");
@@ -374,6 +520,12 @@ public class YouTubeServiceTests
 
         public string LastPlaylistUrl { get; private set; } = string.Empty;
 
+        public string LastMediaPlaylistUrl { get; private set; } = string.Empty;
+
+        public int LastMediaPlaylistLimit { get; private set; }
+
+        public YtDlpDownloadRequest? LastDownloadRequest { get; private set; }
+
         public int LastLimit { get; private set; }
 
         public Task<YtDlpVideoInfo> FetchVideoAsync(
@@ -416,11 +568,29 @@ public class YouTubeServiceTests
             return Task.FromResult(PlaylistVideosResult);
         }
 
+        public Task<YtDlpVideoInfo> FetchMediaAsync(
+            string url,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(VideoResult);
+
+        public Task<IReadOnlyList<YtDlpSearchItem>> FetchMediaPlaylistAsync(
+            string url,
+            int limit,
+            CancellationToken cancellationToken
+        )
+        {
+            LastMediaPlaylistUrl = url;
+            LastMediaPlaylistLimit = limit;
+
+            return Task.FromResult(PlaylistVideosResult);
+        }
+
         public Task<YtDlpDownloadResult> DownloadAsync(
             YtDlpDownloadRequest request,
             CancellationToken cancellationToken
         )
         {
+            LastDownloadRequest = request;
             var exception = DownloadException;
             return exception is null
                 ? Task.FromResult(DownloadResult)

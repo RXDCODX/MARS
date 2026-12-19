@@ -58,6 +58,22 @@
   pointer-events: none;
 }
 
+.soundCloudCover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: #05070a;
+}
+
+.soundCloudCoverImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .cachePending {
   position: absolute;
   inset: 0;

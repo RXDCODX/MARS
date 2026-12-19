@@ -11,7 +11,8 @@ namespace MARS.Platform.Infrastructure.YouTube;
 /// только передаёт параметры и разбирает JSON.
 /// </summary>
 public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClientOptions> options)
-    : IYouTubeApi
+    : IYouTubeApi,
+        IYtDlpMediaApi
 {
     /// <summary>Имя именованного <see cref="HttpClient"/> в DI.</summary>
     public const string HttpClientName = "mars-youtube";
@@ -152,29 +153,89 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
         ];
     }
 
-    public Task DownloadAsync(
+    public async Task DownloadAsync(
         string videoId,
         YouTubeAudioStream stream,
         string filePath,
         CancellationToken cancellationToken = default
-    ) =>
-        DownloadToFileAsync(
+    )
+    {
+        await DownloadToFileAsync(
             BuildFileUrl(videoId, "audio", stream.FormatId),
             filePath,
             cancellationToken
         );
+    }
 
-    public Task<string?> DownloadVideoAsync(
+    public async Task<YouTubeResolvedMedia?> ResolveAsync(
+        string url,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using var response = await httpClient.GetAsync(
+            $"api/YouTube/media?url={Uri.EscapeDataString(url)}",
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken
+        );
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        EnsureSuccess(response, body);
+
+        var media =
+            JsonSerializer.Deserialize<YtDlpMediaDto>(body, JsonOptions)
+            ?? throw new InvalidOperationException("MARS.YouTube returned an empty media payload.");
+
+        return Map(media);
+    }
+
+    public async Task<IReadOnlyList<YouTubeResolvedMedia>> ResolvePlaylistAsync(
+        string url,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var items = await GetJsonAsync<IReadOnlyList<YtDlpPlaylistItemDto>>(
+            $"api/YouTube/media/playlist?url={Uri.EscapeDataString(url)}",
+            cancellationToken
+        );
+
+        return [.. items.Select(Map)];
+    }
+
+    public async Task<YouTubeDownloadedAudio> DownloadAudioAsync(
+        string url,
+        string filePath,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var downloaded = await DownloadToFileAsync(
+            $"api/YouTube/media/file?url={Uri.EscapeDataString(url)}&kind=audio",
+            filePath,
+            cancellationToken
+        );
+
+        return new YouTubeDownloadedAudio(downloaded.Container, downloaded.FormatId);
+    }
+
+    public async Task<string?> DownloadVideoAsync(
         string videoId,
         YouTubeVideoStream stream,
         string filePath,
         CancellationToken cancellationToken = default
-    ) =>
-        DownloadToFileAsync(
+    )
+    {
+        var downloaded = await DownloadToFileAsync(
             BuildFileUrl(videoId, "video", stream.FormatId, withAudio: !stream.HasAudio),
             filePath,
             cancellationToken
         );
+
+        return downloaded.Container;
+    }
 
     private async Task<YouTubeFormatsDto> GetFormatsAsync(
         string videoId,
@@ -200,7 +261,7 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
             ?? throw new InvalidOperationException("MARS.YouTube returned an empty payload.");
     }
 
-    private async Task<string?> DownloadToFileAsync(
+    private async Task<YouTubeDownloadedAudio> DownloadToFileAsync(
         string relativeUrl,
         string filePath,
         CancellationToken cancellationToken
@@ -241,7 +302,11 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
             fileStarted = true;
             await source.CopyToAsync(destination, cancellationToken);
 
-            return ResolveContainer(response);
+            var formatId = response.Headers.TryGetValues("X-YouTube-Format-Id", out var values)
+                ? values.FirstOrDefault()
+                : null;
+
+            return new YouTubeDownloadedAudio(ResolveContainer(response), formatId);
         }
         catch
         {
@@ -284,6 +349,10 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
             "video/mp4" => "mp4",
             "video/webm" => "webm",
             "video/x-matroska" => "mkv",
+            "audio/mp4" => "m4a",
+            "audio/mpeg" => "mp3",
+            "audio/ogg" => "opus",
+            "audio/webm" => "webm",
             _ => null,
         };
     }
@@ -388,5 +457,27 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
             item.Author,
             TimeSpan.FromSeconds(item.DurationSeconds),
             item.ThumbnailUrl
+        );
+
+    private static YouTubeResolvedMedia Map(YtDlpMediaDto item) =>
+        new(
+            item.MediaId,
+            item.Url,
+            item.Title,
+            item.Author,
+            TimeSpan.FromSeconds(item.DurationSeconds),
+            item.ThumbnailUrl,
+            item.IsLive
+        );
+
+    private static YouTubeResolvedMedia Map(YtDlpPlaylistItemDto item) =>
+        new(
+            item.MediaId,
+            item.Url,
+            item.Title,
+            item.Author,
+            TimeSpan.FromSeconds(item.DurationSeconds),
+            item.ThumbnailUrl,
+            false
         );
 }

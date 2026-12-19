@@ -171,6 +171,84 @@ public class YtDlpRunnerTests
     }
 
     [Fact]
+    public async Task MediaMetadataCallParsesSoundCloudPayload()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string mediaJson = """
+            {
+              "id": "293",
+              "title": "Flickermood",
+              "uploader": "Forss",
+              "duration": 213,
+              "thumbnail": "https://i1.sndcdn.com/artworks.jpg",
+              "webpage_url": "https://soundcloud.com/forss/flickermood",
+              "is_live": false,
+              "formats": []
+            }
+            """;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(0, mediaJson, string.Empty, false),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var media = await runner.FetchMediaAsync(
+            "https://soundcloud.com/forss/flickermood",
+            cancellationToken
+        );
+
+        Assert.Equal("293", media.VideoId);
+        Assert.Equal("Flickermood", media.Title);
+        Assert.Equal("Forss", media.Author);
+        Assert.Equal(213, media.DurationSeconds);
+        Assert.Equal("https://soundcloud.com/forss/flickermood", media.Url);
+        Assert.Contains("--dump-single-json", executor.LastArguments);
+        Assert.Contains("--no-playlist", executor.LastArguments);
+        Assert.Contains("https://soundcloud.com/forss/flickermood", executor.LastArguments);
+    }
+
+    [Fact]
+    public async Task MediaPlaylistCallParsesEntriesAndHonorsLimit()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string playlistJson = """
+            {
+              "entries": [
+                {
+                  "id": "293",
+                  "title": "Flickermood",
+                  "uploader": "Forss",
+                  "duration": 213,
+                  "thumbnail": "https://i1.sndcdn.com/artworks.jpg",
+                  "url": "https://soundcloud.com/forss/flickermood"
+                },
+                { "id": "294", "title": "Second", "uploader": "Forss", "duration": 10 }
+              ]
+            }
+            """;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(0, playlistJson, string.Empty, false),
+        };
+        var runner = CreateRunner(executor, new YouTubeOptions());
+
+        var items = await runner.FetchMediaPlaylistAsync(
+            "https://soundcloud.com/forss/sets/list",
+            1,
+            cancellationToken
+        );
+
+        var item = Assert.Single(items);
+        Assert.Equal("293", item.VideoId);
+        Assert.Equal("Flickermood", item.Title);
+        Assert.Equal("Forss", item.Author);
+        Assert.Equal(213, item.DurationSeconds);
+        Assert.Equal("https://soundcloud.com/forss/flickermood", item.Url);
+        Assert.Contains("--flat-playlist", executor.LastArguments);
+        Assert.Contains("https://soundcloud.com/forss/sets/list", executor.LastArguments);
+    }
+
+    [Fact]
     public async Task DownloadReturnsFileWithPrintedMetadata()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

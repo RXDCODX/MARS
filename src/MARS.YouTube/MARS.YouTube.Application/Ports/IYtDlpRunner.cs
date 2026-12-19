@@ -27,6 +27,14 @@ public interface IYtDlpRunner
         CancellationToken cancellationToken
     );
 
+    Task<YtDlpVideoInfo> FetchMediaAsync(string url, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<YtDlpSearchItem>> FetchMediaPlaylistAsync(
+        string url,
+        int limit,
+        CancellationToken cancellationToken
+    );
+
     Task<YtDlpDownloadResult> DownloadAsync(
         YtDlpDownloadRequest request,
         CancellationToken cancellationToken

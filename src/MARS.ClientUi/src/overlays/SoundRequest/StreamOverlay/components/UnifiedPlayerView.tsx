@@ -3,6 +3,7 @@ import { useInjectStyles } from "@/shared/hooks/useInjectStyles";
 
 import { CommandCarousel } from "./CommandCarousel";
 import { InfoBar } from "./InfoBar";
+import { isSoundCloudTrack } from "./playerSource";
 import styles from "./UnifiedPlayerView.module.scss";
 import { useReactCustomPlayer } from "./useReactCustomPlayer";
 import { useUnifiedPlayerViewModel } from "./useUnifiedPlayerViewModel";
@@ -65,6 +66,10 @@ function UnifiedPlayerViewComponent() {
     playerState.state !== PlayerStateStateEnum.Playing;
 
   const showCachePending = playbackInfo.isWaitingForCache && !isAudioOnlyMode;
+  const showsSoundCloudCover =
+    isVideoMode &&
+    isSoundCloudTrack(currentTrack) &&
+    Boolean(currentTrack.artworkUrl);
 
   // In video mode, show command carousel in the player area when paused/stopped
   const showCommandsInVideoArea = isVideoMode && isNotPlaying && currentTrack;
@@ -74,9 +79,10 @@ function UnifiedPlayerViewComponent() {
     "video-screen-transparent-bg"
   );
 
-  const playerClassName = isVideoMode
-    ? styles.videoPlayer
-    : styles.hiddenPlayer;
+  const playerClassName =
+    isVideoMode && !showsSoundCloudCover
+      ? styles.videoPlayer
+      : styles.hiddenPlayer;
   const containerClassName = isVideoMode
     ? styles.videoContainer
     : isNoVideoMode
@@ -86,6 +92,19 @@ function UnifiedPlayerViewComponent() {
 
   return (
     <div className={containerClassName}>
+      {showsSoundCloudCover && currentTrack?.artworkUrl && (
+        <div
+          className={styles.soundCloudCover}
+          data-testid="player-soundcloud-cover"
+        >
+          <img
+            src={currentTrack.artworkUrl}
+            alt=""
+            className={styles.soundCloudCoverImage}
+          />
+        </div>
+      )}
+
       <div
         className={
           showCommandsInVideoArea ? styles.hiddenPlayer : playerClassName

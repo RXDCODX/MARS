@@ -12,6 +12,10 @@
 - все вызовы `yt-dlp` получают `--plugin-dirs /app/yt-dlp/yt-dlp-plugins`, поэтому плагин находится независимо от расположения символической ссылки `current`;
 - повторная установка не перекачивает уже существующий архив; ошибка установки пишется в лог, сервис продолжает работать без плагина.
 
+## SoundCloud по ссылкам
+
+Тот же контейнер `MARS.YouTube` обслуживает URL-эндпоинты `api/YouTube/media`, `api/YouTube/media/playlist` и `api/YouTube/media/file` (белый список хостов YouTube и SoundCloud: `soundcloud.com`, поддомены, `snd.sc`). `MARS.SoundRequest` кеширует через них `m4a`-аудио и обложку SoundCloud, а `MARS.MediaStorage` использует их для download job с перекодированием в `mp3`. Потоки с `preview` в идентификаторе формата и DRM-защищённые треки считаются недоступными.
+
 ## Cookies
 
 Если YouTube отвечает 403 даже с PO token, можно добавить cookies в формате Netscape. Файл не коммитится, монтируется в контейнер только на чтение:

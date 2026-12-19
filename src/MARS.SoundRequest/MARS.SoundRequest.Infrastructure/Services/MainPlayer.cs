@@ -8,6 +8,7 @@ using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
+using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
@@ -661,18 +662,26 @@ public class MainPlayer(
     {
         var track = queueItem.Track;
 
-        if (track is null || _youTubeCache is null || !TryGetYouTubeVideoId(track, out var videoId))
+        if (
+            track is null
+            || _youTubeCache is null
+            || !MediaCacheIdentity.TryGetCacheTarget(
+                track,
+                out var cacheKey,
+                out var url,
+                out var isSoundCloud
+            )
+        )
         {
             return;
         }
 
         try
         {
-            var url = string.Concat(YouTubeVideoId.WatchBaseUrl, videoId);
             var info = await _youTubeCache.EnsureAsync(
-                videoId,
+                cacheKey,
                 url,
-                wantVideo: true,
+                wantVideo: !isSoundCloud,
                 cancellationToken
             );
 
@@ -703,18 +712,25 @@ public class MainPlayer(
     /// </summary>
     private async Task WarmYouTubeCacheAsync(BaseTrackInfo track)
     {
-        if (_youTubeCache is null || !TryGetYouTubeVideoId(track, out var videoId))
+        if (
+            _youTubeCache is null
+            || !MediaCacheIdentity.TryGetCacheTarget(
+                track,
+                out var cacheKey,
+                out var url,
+                out var isSoundCloud
+            )
+        )
         {
             return;
         }
 
         try
         {
-            var url = string.Concat(YouTubeVideoId.WatchBaseUrl, videoId);
             var info = await _youTubeCache.EnsureAsync(
-                videoId,
+                cacheKey,
                 url,
-                wantVideo: true,
+                wantVideo: !isSoundCloud,
                 _cancellationToken
             );
 

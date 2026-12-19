@@ -13,7 +13,6 @@ using FFMpegCore;
 using FFMpegCore.Enums;
 using MARS.MediaStorage.Application.Downloads;
 using MARS.MediaStorage.Domain.Entities;
-using MARS.Platform.Infrastructure.SoundCloud;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.MediaStorage;
 using MARS.Shared.Contracts.Messaging;
@@ -29,7 +28,7 @@ namespace MARS.MediaStorage.Infrastructure.Media.Downloads;
 public sealed class MediaDownloadJobProcessor(
     IMediaDownloadJobRepository repository,
     IYouTubeApi youTubeApi,
-    ISoundCloudApi soundCloudApi,
+    IYtDlpMediaApi mediaApi,
     DirectHttpMediaSourceDownloader directDownloader,
     IWebHostEnvironment environment,
     IConfiguration configuration,
@@ -233,7 +232,14 @@ public sealed class MediaDownloadJobProcessor(
 
         if (kind == "soundcloud")
         {
-            var track = await soundCloudApi.GetTrackAsync(job.Url, cancellationToken);
+            if (IsSoundCloudPlaylistUrl(job.Url))
+            {
+                throw new InvalidOperationException(
+                    "Скачивание плейлистов SoundCloud не поддерживается — укажите один трек."
+                );
+            }
+
+            var track = await mediaApi.ResolveAsync(job.Url, cancellationToken);
             if (track is null)
             {
                 throw new InvalidOperationException(
@@ -241,15 +247,15 @@ public sealed class MediaDownloadJobProcessor(
                 );
             }
 
-            var audioPath = Path.Combine(workingDirectory, "source_audio.mp3");
-            await soundCloudApi.DownloadAsync(track.Url, audioPath, cancellationToken);
+            var audioPath = Path.Combine(workingDirectory, "source_audio.m4a");
+            await mediaApi.DownloadAudioAsync(job.Url, audioPath, cancellationToken);
             return new MediaSourceDownloadResult(
                 audioPath,
                 null,
                 track.Title,
                 track.Duration ?? TimeSpan.Zero,
                 MediaDownloadArtifactKind.Audio,
-                "audio/mpeg"
+                "audio/mp4"
             );
         }
 
@@ -552,6 +558,16 @@ public sealed class MediaDownloadJobProcessor(
         {
             logger.LogWarning(ex, "Failed to publish completion event for job {JobId}", job.Id);
         }
+    }
+
+    private static bool IsSoundCloudPlaylistUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return uri.AbsolutePath.Contains("/sets/", StringComparison.OrdinalIgnoreCase);
     }
 
     private string GetCacheRoot()

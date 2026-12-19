@@ -41,6 +41,7 @@ public static class YouTubeServiceCollectionExtensions
             );
 
         services.AddHttpClient<IYouTubeApi, YtDlpYouTubeApi>(YtDlpYouTubeApi.HttpClientName);
+        services.AddHttpClient<IYtDlpMediaApi, YtDlpYouTubeApi>(YtDlpYouTubeApi.HttpClientName);
 
         return services;
     }

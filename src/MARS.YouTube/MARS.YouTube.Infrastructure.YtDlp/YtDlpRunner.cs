@@ -27,6 +27,12 @@ public sealed class YtDlpRunner : IYtDlpRunner
         "Incomplete YouTube ID",
         "does not exist",
         "HTTP Error 404",
+        "This video is DRM protected",
+        "DRM protected",
+        "not available in your country",
+        "uploader has not made this sound available",
+        "Track unavailable",
+        "SoundCloud is not available",
     ];
 
     private readonly IYtDlpBinaryManager _binaryManager;
@@ -104,6 +110,33 @@ public sealed class YtDlpRunner : IYtDlpRunner
         return YtDlpJsonParser.ParseEntries(json, limit);
     }
 
+    public async Task<YtDlpVideoInfo> FetchMediaAsync(
+        string url,
+        CancellationToken cancellationToken
+    )
+    {
+        var json = await RunJsonAsync(
+            YtDlpArguments.BuildMetadata(url, _options),
+            cancellationToken
+        );
+
+        return YtDlpJsonParser.ParseVideo(json);
+    }
+
+    public async Task<IReadOnlyList<YtDlpSearchItem>> FetchMediaPlaylistAsync(
+        string url,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var json = await RunJsonAsync(
+            YtDlpArguments.BuildPlaylistVideos(url, _options),
+            cancellationToken
+        );
+
+        return YtDlpJsonParser.ParseEntries(json, limit);
+    }
+
     public async Task<YtDlpDownloadResult> DownloadAsync(
         YtDlpDownloadRequest request,
         CancellationToken cancellationToken
@@ -131,14 +164,23 @@ public sealed class YtDlpRunner : IYtDlpRunner
                 await ExecuteAsync(arguments, _options.DownloadTimeout, cancellationToken);
 
                 var filePath = FindDownloadedFile(directory, titleFilePath, formatIdFilePath);
+                var formatId =
+                    ReadPrintedValue(formatIdFilePath)
+                    ?? request.FormatId
+                    ?? YtDlpArguments.BuildSelector(request);
+
+                if (formatId.Contains("preview", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw YtDlpException.NotFound(
+                        "Доступен только preview-фрагмент трека; полный трек недоступен без подписки."
+                    );
+                }
 
                 return new YtDlpDownloadResult(
                     filePath,
                     directory,
                     ReadPrintedValue(titleFilePath) ?? request.VideoId,
-                    ReadPrintedValue(formatIdFilePath)
-                        ?? request.FormatId
-                        ?? YtDlpArguments.BuildSelector(request)
+                    formatId
                 );
             }
             catch (YtDlpException exception) when (attempt == 0 && IsForbidden(exception.Detail))
