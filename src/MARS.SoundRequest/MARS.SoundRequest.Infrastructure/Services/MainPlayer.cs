@@ -1,11 +1,10 @@
-using MARS.Platform.Infrastructure.Grpc;
-using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Ports;
 using MARS.SoundRequest.Application.Services;
+using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
@@ -25,12 +24,12 @@ public class MainPlayer(
     IMarsSchemaReady<MediaDbContext> schemaReady,
     IBusinessActivityLogger businessActivity,
     ILogger<MainPlayer> logger,
-    IMarsGrpcClient? grpcClient = null
+    IYouTubeMediaCache? youTubeCache = null
 ) : IPlayerController, IHostedService
 {
     private const int MaxHistoryEntries = 1000;
     private readonly CancellationToken _cancellationToken = lifetime.ApplicationStopping;
-    private readonly IMarsGrpcClient? _grpcClient = grpcClient;
+    private readonly IYouTubeMediaCache? _youTubeCache = youTubeCache;
     private readonly IMarsSchemaReady<MediaDbContext> _schemaReady = schemaReady;
 
     #region IHostedService
@@ -43,6 +42,7 @@ public class MainPlayer(
         await _schemaReady.WaitAsync(cancellationToken);
 
         await stateManager.InitializeAsync();
+        await ReconcileCurrentTrackCacheOnStartupAsync();
 
         // Подписываемся на изменения состояния для рассылки подписчикам gRPC
         stateManager.StateChanged += async (state, excludeSubscriberId) =>
@@ -95,11 +95,24 @@ public class MainPlayer(
 
     private async Task TrackEventRelayOnError(BaseTrackInfo arg)
     {
-        logger.LogError(
-            "[player event] Получена ошибка воспроизведения трека: {TrackName} (ID: {TrackId})",
-            arg.TrackName,
-            arg.Id
-        );
+        if (TryGetYouTubeVideoId(arg, out var videoId))
+        {
+            logger.LogCritical(
+                "[player event] Получена ошибка воспроизведения YouTube-трека: {TrackName} (ID: {TrackId}, VideoId: {VideoId}, URL: {Url})",
+                arg.TrackName,
+                arg.Id,
+                videoId,
+                arg.Url
+            );
+        }
+        else
+        {
+            logger.LogError(
+                "[player event] Получена ошибка воспроизведения трека: {TrackName} (ID: {TrackId})",
+                arg.TrackName,
+                arg.Id
+            );
+        }
 
         await OnTrackErrorAsync(arg);
     }
@@ -125,6 +138,7 @@ public class MainPlayer(
 
             await stateManager.StartPlayingAsync(queueItem, notify: true);
 
+            RequestCacheReconcile();
             await UpdateQueueItemLastPlayedAsync(queueItem);
 
             logger.LogInformation("Трек успешно запущен: {TrackName}", queueItem.Track.TrackName);
@@ -162,7 +176,7 @@ public class MainPlayer(
                 },
                 ex
             );
-            await TrackEventRelayOnError(queueItem.Track);
+            await OnTrackErrorAsync(queueItem.Track);
         }
     }
 
@@ -179,6 +193,7 @@ public class MainPlayer(
     public async Task StopAsync(CancellationToken ct)
     {
         await stateManager.StopPlaybackAsync(notify: true);
+        RequestCacheReconcile();
     }
 
     public async Task SkipAsync(CancellationToken ct)
@@ -281,6 +296,8 @@ public class MainPlayer(
             logger.LogInformation("Очередь пуста - переводим плеер в состояние ожидания");
             await stateManager.SetCurrentQueueItemAsync(null, notify: true);
         }
+
+        RequestCacheReconcile();
     }
 
     public async Task PlayPreviousFromHistoryAsync()
@@ -317,6 +334,7 @@ public class MainPlayer(
             }
 
             await PlayAsync(previousQueueItem, _cancellationToken);
+            RequestCacheReconcile();
             businessActivity.Log(
                 new BusinessActivity
                 {
@@ -447,12 +465,14 @@ public class MainPlayer(
             }
 
             await NotifyQueueChangedAsync();
+            RequestCacheReconcile();
         }
     }
 
     public async Task RemoveQueueItemAsync(Guid queueItemId)
     {
         await queue.RemoveFromQueueAsync(queueItemId);
+        RequestCacheReconcile();
     }
 
     public async Task<List<BaseTrackInfo>> GetHistoryAsync(int count = 20)
@@ -561,6 +581,8 @@ public class MainPlayer(
                 await PlayNextFromQueueAsync();
             }
         }
+
+        RequestCacheReconcile();
     }
 
     public async Task OnTrackStartedAsync(BaseTrackInfo track)
@@ -570,12 +592,6 @@ public class MainPlayer(
 
     public async Task OnTrackErrorAsync(BaseTrackInfo track)
     {
-        logger.LogError(
-            "Ошибка воспроизведения трека: {TrackName} (ID: {TrackId})",
-            track.TrackName,
-            track.Id
-        );
-
         await using var db = await dbFactory.CreateDbContextAsync(_cancellationToken);
         var hasNextTracks = await db
             .QueueItems.AsNoTracking()
@@ -589,13 +605,54 @@ public class MainPlayer(
         {
             await PlayNextFromQueueAsync();
         }
+
+        RequestCacheReconcile();
     }
+
+    /// <summary>
+    /// Сверяет кеш восстановленного текущего YouTube-трека на старте: старый
+    /// mediaUrl без записи в локальном кеше снимается до публикации состояния.
+    /// </summary>
+    private async Task ReconcileCurrentTrackCacheOnStartupAsync()
+    {
+        try
+        {
+            var currentState = await stateManager.GetStateAsync();
+            var currentQueueItem = currentState.CurrentQueueItem;
+
+            if (currentQueueItem is null)
+            {
+                return;
+            }
+
+            await EnsureYouTubeCacheBeforePlaybackAsync(currentQueueItem, _cancellationToken);
+            await stateManager.ReplaceCurrentQueueItemAsync(
+                currentQueueItem,
+                notify: false,
+                excludeSubscriberId: null
+            );
+            RequestCacheReconcile();
+        }
+        catch (OperationCanceledException) when (_cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось сверить кеш текущего трека при старте SoundRequest"
+            );
+        }
+    }
+
+    private void RequestCacheReconcile() => _youTubeCache?.RequestReconcile();
 
     /// <summary>
     /// Сверяет RAM-кеш перед стартом YouTube-трека. Ответ применяется к
     /// <paramref name="queueItem"/> до публикации состояния и записывается в БД:
     /// при неготовом кеше старая ссылка снимается, чтобы клиент не начал
-    /// загрузку мёртвого URL после рестарта MediaStorage.
+    /// загрузку мёртвого URL.
     /// </summary>
     private async Task EnsureYouTubeCacheBeforePlaybackAsync(
         QueueItem queueItem,
@@ -604,7 +661,7 @@ public class MainPlayer(
     {
         var track = queueItem.Track;
 
-        if (track is null || _grpcClient is null || !TryGetYouTubeVideoId(track, out var videoId))
+        if (track is null || _youTubeCache is null || !TryGetYouTubeVideoId(track, out var videoId))
         {
             return;
         }
@@ -612,7 +669,7 @@ public class MainPlayer(
         try
         {
             var url = string.Concat(YouTubeVideoId.WatchBaseUrl, videoId);
-            var info = await _grpcClient.MediaStorage.EnsureYouTubeCacheAsync(
+            var info = await _youTubeCache.EnsureAsync(
                 videoId,
                 url,
                 wantVideo: true,
@@ -628,7 +685,7 @@ public class MainPlayer(
         }
         catch (Exception ex)
         {
-            // Сеть до MediaStorage не должна отменять уже принятый трек. Само
+            // Сеть до кеша не должна отменять уже принятый трек. Само
             // состояние кеша остаётся прежним: исходный YouTube-URL клиент не
             // получит, а повторная попытка прогрева идёт по событию Started.
             logger.LogWarning(
@@ -646,7 +703,7 @@ public class MainPlayer(
     /// </summary>
     private async Task WarmYouTubeCacheAsync(BaseTrackInfo track)
     {
-        if (_grpcClient is null || !TryGetYouTubeVideoId(track, out var videoId))
+        if (_youTubeCache is null || !TryGetYouTubeVideoId(track, out var videoId))
         {
             return;
         }
@@ -654,7 +711,7 @@ public class MainPlayer(
         try
         {
             var url = string.Concat(YouTubeVideoId.WatchBaseUrl, videoId);
-            var info = await _grpcClient.MediaStorage.EnsureYouTubeCacheAsync(
+            var info = await _youTubeCache.EnsureAsync(
                 videoId,
                 url,
                 wantVideo: true,

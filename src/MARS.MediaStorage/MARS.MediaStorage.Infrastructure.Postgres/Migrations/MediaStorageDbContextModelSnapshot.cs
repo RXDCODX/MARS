@@ -16,7 +16,7 @@ partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211044732_AddYouTubeCacheXminConcurrencyToken";
+    public override string LastMigrationId => "20261219145509_DropYouTubeMediaCache";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -307,82 +307,6 @@ partial class MediaStorageDbContextModelSnapshot : ModelSnapshot
                         FolderPath = "Alerts/random_meme",
                         Name = "Random Meme"
                     });
-            });
-
-        modelBuilder.Entity("MARS.MediaStorage.Domain.Entities.YouTubeMediaCacheEntry", b =>
-            {
-                b.Property<string>("VideoId")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)");
-
-                b.Property<string>("ArtworkUrl")
-                    .HasColumnType("text");
-
-                b.Property<int>("AttemptCount")
-                    .HasColumnType("integer");
-
-                b.Property<long>("AudioBytes")
-                    .HasColumnType("bigint");
-
-                b.Property<string>("AudioContainer")
-                    .HasColumnType("text");
-
-                b.Property<string>("AudioFormatId")
-                    .HasColumnType("text");
-
-                b.Property<int>("AudioStatus")
-                    .HasColumnType("integer");
-
-                b.Property<string>("Author")
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("CreatedAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<double>("DurationSeconds")
-                    .HasColumnType("double precision");
-
-                b.Property<string>("FailureReason")
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)");
-
-                b.Property<DateTimeOffset>("LastAccessUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("Title")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("UpdatedAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("Url")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<long>("VideoBytes")
-                    .HasColumnType("bigint");
-
-                b.Property<string>("VideoContainer")
-                    .HasColumnType("text");
-
-                b.Property<string>("VideoFormatId")
-                    .HasColumnType("text");
-
-                b.Property<int>("VideoStatus")
-                    .HasColumnType("integer");
-
-                b.Property<uint>("Xmin")
-                    .IsConcurrencyToken()
-                    .ValueGeneratedOnAddOrUpdate()
-                    .HasColumnType("xid")
-                    .HasColumnName("xmin");
-
-                b.HasKey("VideoId");
-
-                b.HasIndex("LastAccessUtc");
-
-                b.ToTable("YouTubeMediaCacheEntries", "mediastorage");
             });
 
         modelBuilder.Entity("MARS.MediaStorage.Models.MediaInfo", b =>

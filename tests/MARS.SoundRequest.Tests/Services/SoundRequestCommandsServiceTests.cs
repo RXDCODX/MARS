@@ -1,6 +1,4 @@
 using MARS.Platform.Infrastructure.Events;
-using MARS.Platform.Infrastructure.Grpc;
-using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.Shared.Kernel.Observability;
@@ -8,6 +6,7 @@ using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Ports;
 using MARS.SoundRequest.Application.Services;
+using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
@@ -43,8 +42,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
     private readonly Mock<SoundRequestNotifier> _notifier;
     private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
     private readonly Mock<IYouTubeApi> _youTubeApi = new();
-    private readonly Mock<IMediaStorageApi> _mediaStorage = new();
-    private readonly Mock<IMarsGrpcClient> _grpcClient = new();
+    private readonly Mock<IYouTubeMediaCache> _youTubeCache = new();
 
     public SoundRequestCommandsServiceTests()
     {
@@ -59,10 +57,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
         }
 
         _notifier = new Mock<SoundRequestNotifier>(_broadcaster);
-        _grpcClient.SetupGet(client => client.MediaStorage).Returns(_mediaStorage.Object);
-        _mediaStorage
-            .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+        _youTubeCache
+            .Setup(cache =>
+                cache.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
@@ -76,9 +73,6 @@ public class SoundRequestCommandsServiceTests : IDisposable
                         "queued",
                         string.Empty,
                         string.Empty,
-                        string.Empty,
-                        0,
-                        null,
                         "queued",
                         "none",
                         null
@@ -95,12 +89,13 @@ public class SoundRequestCommandsServiceTests : IDisposable
             _lifetime,
             new Mock<MARS.Platform.Infrastructure.Postgres.Extensions.IMarsSchemaReady<MediaDbContext>>().Object,
             _businessActivity.Object,
-            NullLogger<MainPlayer>.Instance
+            NullLogger<MainPlayer>.Instance,
+            _youTubeCache.Object
         );
 
         _commands = new SoundRequestCommandsService(
             _youTubeApi.Object,
-            _grpcClient.Object,
+            _youTubeCache.Object,
             new SoundCloudResolver(NullLogger<SoundCloudResolver>.Instance),
             _queue,
             _factory,
@@ -606,24 +601,16 @@ public class SoundRequestCommandsServiceTests : IDisposable
                 api.GetVideoAsync("https://youtu.be/dQw4w9WgXcQ", It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(video);
-        _mediaStorage
-            .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
-                    video.Id,
-                    It.IsAny<string>(),
-                    true,
-                    It.IsAny<CancellationToken>()
-                )
+        _youTubeCache
+            .Setup(cache =>
+                cache.EnsureAsync(video.Id, It.IsAny<string>(), true, It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(
                 new YouTubeCacheInfo(
                     video.Id,
                     "ready",
-                    $"/api/MediaStorage/cache/{video.Id}/audio.m4a",
+                    $"/api/SoundRequest/cache/{video.Id}/audio.m4a",
                     "audio",
-                    video.Title,
-                    180,
-                    video.ThumbnailUrl,
                     "ready",
                     "none",
                     null
@@ -641,18 +628,18 @@ public class SoundRequestCommandsServiceTests : IDisposable
         Assert.Equal("Начало", added.Track!.TrackName);
         Assert.Equal(["Miku"], added.Track.Authors!);
         Assert.Equal(new Uri("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), added.Track.Url);
-        Assert.Equal($"/api/MediaStorage/cache/{video.Id}/audio.m4a", added.Track.MediaUrl);
+        Assert.Equal($"/api/SoundRequest/cache/{video.Id}/audio.m4a", added.Track.MediaUrl);
         Assert.Equal("audio", added.Track.MediaKind);
         Assert.Equal("ready", added.Track.CacheStatus);
-        _mediaStorage.Verify(
-            storage =>
-                storage.EnsureYouTubeCacheAsync(
+        _youTubeCache.Verify(
+            cache =>
+                cache.EnsureAsync(
                     video.Id,
                     It.IsAny<string>(),
                     true,
                     It.IsAny<CancellationToken>()
                 ),
-            Times.Once
+            Times.AtLeastOnce
         );
     }
 
@@ -692,23 +679,16 @@ public class SoundRequestCommandsServiceTests : IDisposable
                 api.GetVideoAsync("https://youtu.be/dQw4w9WgXcQ", It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(video);
-        _mediaStorage
-            .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+        _youTubeCache
+            .Setup(cache =>
+                cache.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(
-                new global::Grpc.Core.RpcException(
-                    new global::Grpc.Core.Status(
-                        global::Grpc.Core.StatusCode.Unavailable,
-                        "yt-dlp down"
-                    )
-                )
-            );
+            .ThrowsAsync(new InvalidOperationException("yt-dlp down"));
 
         var answer = await _commands.AddTrackAsync(
             "https://youtu.be/dQw4w9WgXcQ",
@@ -771,7 +751,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
                     TrackName = "Старый трек",
                     Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
                     VideoId = videoId,
-                    MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                    MediaUrl = $"/api/SoundRequest/cache/{videoId}/audio.m4a",
                     MediaKind = "audio",
                     CacheStatus = "ready",
                 }
@@ -780,9 +760,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
         }
 
         var trackWasInsertedBeforeEnsure = false;
-        _mediaStorage
+        _youTubeCache
             .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+                storage.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
@@ -808,9 +788,6 @@ public class SoundRequestCommandsServiceTests : IDisposable
                         "queued",
                         string.Empty,
                         string.Empty,
-                        string.Empty,
-                        0,
-                        null,
                         "queued",
                         "none",
                         null
@@ -848,7 +825,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
         await InitializeAsync();
         const string videoId = "dQw4w9WgXcQ";
         var cancellationToken = TestContext.Current.CancellationToken;
-        var readyUrl = $"/api/MediaStorage/cache/{videoId}/video.mp4";
+        var readyUrl = $"/api/SoundRequest/cache/{videoId}/video.mp4";
 
         await _stateManager.SetCurrentQueueItemAsync(null, notify: false);
 
@@ -860,7 +837,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
                     TrackName = "Старый трек",
                     Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
                     VideoId = videoId,
-                    MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                    MediaUrl = $"/api/SoundRequest/cache/{videoId}/audio.m4a",
                     MediaKind = "audio",
                     CacheStatus = "ready",
                 }
@@ -868,9 +845,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
             await database.SaveChangesAsync(cancellationToken);
         }
 
-        _mediaStorage
+        _youTubeCache
             .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+                storage.EnsureAsync(
                     videoId,
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
@@ -878,18 +855,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
                 )
             )
             .ReturnsAsync(
-                new YouTubeCacheInfo(
-                    videoId,
-                    "ready",
-                    readyUrl,
-                    "video",
-                    "Старый трек",
-                    180,
-                    null,
-                    "ready",
-                    "ready",
-                    null
-                )
+                new YouTubeCacheInfo(videoId, "ready", readyUrl, "video", "ready", "ready", null)
             );
 
         var answer = await _commands.AddTrackAsync(
@@ -924,9 +890,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
             .ReturnsAsync([first, second]);
 
         var insertedIds = new List<string>();
-        _mediaStorage
+        _youTubeCache
             .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+                storage.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
@@ -955,11 +921,8 @@ public class SoundRequestCommandsServiceTests : IDisposable
                     return new YouTubeCacheInfo(
                         requestedVideoId,
                         "ready",
-                        $"/api/MediaStorage/cache/{requestedVideoId}/audio.m4a",
+                        $"/api/SoundRequest/cache/{requestedVideoId}/audio.m4a",
                         "audio",
-                        string.Empty,
-                        0,
-                        null,
                         "ready",
                         "none",
                         null
@@ -975,9 +938,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
         );
 
         Assert.Contains("2", answer);
-        _mediaStorage.Verify(
+        _youTubeCache.Verify(
             storage =>
-                storage.EnsureYouTubeCacheAsync(
+                storage.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     false,
@@ -985,9 +948,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
                 ),
             Times.Exactly(2)
         );
-        _mediaStorage.Verify(
+        _youTubeCache.Verify(
             storage =>
-                storage.EnsureYouTubeCacheAsync(
+                storage.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     true,
@@ -1011,7 +974,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
             stored,
             track =>
             {
-                Assert.Equal($"/api/MediaStorage/cache/{track.VideoId}/audio.m4a", track.MediaUrl);
+                Assert.Equal($"/api/SoundRequest/cache/{track.VideoId}/audio.m4a", track.MediaUrl);
                 Assert.Equal("ready", track.CacheStatus);
                 Assert.Equal("audio", track.MediaKind);
             }

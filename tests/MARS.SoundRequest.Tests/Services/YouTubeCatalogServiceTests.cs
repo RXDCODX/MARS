@@ -1,6 +1,5 @@
-using MARS.Platform.Infrastructure.Grpc;
-using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -8,12 +7,12 @@ using Moq;
 namespace MARS.SoundRequest.Tests.Services;
 
 /// <summary>
-/// Поиск YouTube и статус RAM-кеша через заменяемые API: сеть в тестах не нужна.
+/// Поиск YouTube и статус локального кеша через заменяемые API: сеть не нужна.
 /// </summary>
 public class YouTubeCatalogServiceTests
 {
     private readonly Mock<IYouTubeApi> _youTubeApi = new();
-    private readonly Mock<IMediaStorageApi> _mediaStorage = new();
+    private readonly Mock<IYouTubeMediaCache> _youTubeCache = new();
 
     [Fact]
     public async Task SearchMapsApiResponse()
@@ -81,10 +80,8 @@ public class YouTubeCatalogServiceTests
     [Fact]
     public async Task MissingCacheEntryIsReportedAsNone()
     {
-        _mediaStorage
-            .Setup(storage =>
-                storage.GetYouTubeCacheStatusAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>())
-            )
+        _youTubeCache
+            .Setup(cache => cache.GetStatusAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>()))
             .ReturnsAsync((YouTubeCacheInfo?)null);
 
         var result = await CreateService()
@@ -98,19 +95,14 @@ public class YouTubeCatalogServiceTests
     [Fact]
     public async Task CacheInfoIsMapped()
     {
-        _mediaStorage
-            .Setup(storage =>
-                storage.GetYouTubeCacheStatusAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>())
-            )
+        _youTubeCache
+            .Setup(cache => cache.GetStatusAsync("dQw4w9WgXcQ", It.IsAny<CancellationToken>()))
             .ReturnsAsync(
                 new YouTubeCacheInfo(
                     "dQw4w9WgXcQ",
                     "ready",
-                    "/api/MediaStorage/cache/dQw4w9WgXcQ/video.mp4",
+                    "/api/SoundRequest/cache/dQw4w9WgXcQ/video.mp4",
                     "video",
-                    "Начало",
-                    185,
-                    null,
                     "ready",
                     "ready",
                     null
@@ -122,18 +114,9 @@ public class YouTubeCatalogServiceTests
 
         Assert.Equal("ready", result.Status);
         Assert.Equal("video", result.MediaKind);
-        Assert.Equal("/api/MediaStorage/cache/dQw4w9WgXcQ/video.mp4", result.MediaUrl);
+        Assert.Equal("/api/SoundRequest/cache/dQw4w9WgXcQ/video.mp4", result.MediaUrl);
     }
 
-    private YouTubeCatalogService CreateService()
-    {
-        var grpcClient = new Mock<IMarsGrpcClient>();
-        grpcClient.SetupGet(client => client.MediaStorage).Returns(_mediaStorage.Object);
-
-        return new YouTubeCatalogService(
-            _youTubeApi.Object,
-            grpcClient.Object,
-            NullLogger<YouTubeCatalogService>.Instance
-        );
-    }
+    private YouTubeCatalogService CreateService() =>
+        new(_youTubeApi.Object, _youTubeCache.Object, NullLogger<YouTubeCatalogService>.Instance);
 }

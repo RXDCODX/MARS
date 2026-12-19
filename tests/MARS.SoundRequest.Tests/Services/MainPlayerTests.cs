@@ -1,12 +1,11 @@
 using MARS.Platform.Infrastructure.Events;
-using MARS.Platform.Infrastructure.Grpc;
-using MARS.Platform.Infrastructure.Grpc.MediaStorage;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
 using MARS.SoundRequest.Application.Services;
+using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
@@ -14,6 +13,7 @@ using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -36,9 +36,9 @@ public class MainPlayerTests : IDisposable
     private readonly StateManager _stateManager;
     private readonly SoundRequestUserQueue _queue;
     private readonly MainPlayer _player;
-    private readonly Mock<IMediaStorageApi> _mediaStorage = new();
-    private readonly Mock<IMarsGrpcClient> _grpcClient = new();
+    private readonly Mock<IYouTubeMediaCache> _youTubeCache = new();
     private readonly Mock<IBusinessActivityLogger> _businessActivity = new();
+    private readonly Mock<ILogger<MainPlayer>> _logger = new();
     private bool _started;
 
     public MainPlayerTests()
@@ -53,10 +53,9 @@ public class MainPlayerTests : IDisposable
             database.SaveChanges();
         }
 
-        _grpcClient.SetupGet(client => client.MediaStorage).Returns(_mediaStorage.Object);
-        _mediaStorage
-            .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+        _youTubeCache
+            .Setup(cache =>
+                cache.EnsureAsync(
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
@@ -70,11 +69,8 @@ public class MainPlayerTests : IDisposable
                         "queued",
                         string.Empty,
                         string.Empty,
-                        string.Empty,
-                        0,
-                        null,
                         "queued",
-                        "none",
+                        "queued",
                         null
                     )
             );
@@ -91,8 +87,8 @@ public class MainPlayerTests : IDisposable
             _lifetime,
             new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
             _businessActivity.Object,
-            NullLogger<MainPlayer>.Instance,
-            _grpcClient.Object
+            _logger.Object,
+            _youTubeCache.Object
         );
     }
 
@@ -490,14 +486,14 @@ public class MainPlayerTests : IDisposable
                 TrackName = "Кешированный трек",
                 Url = new Uri($"https://www.youtube.com/watch?v={videoId}"),
                 VideoId = videoId,
-                MediaUrl = $"/api/MediaStorage/cache/{videoId}/audio.m4a",
+                MediaUrl = $"/api/SoundRequest/cache/{videoId}/audio.m4a",
                 MediaKind = "audio",
                 CacheStatus = "ready",
             }
         );
-        _mediaStorage
-            .Setup(storage =>
-                storage.EnsureYouTubeCacheAsync(
+        _youTubeCache
+            .Setup(cache =>
+                cache.EnsureAsync(
                     videoId,
                     It.IsAny<string>(),
                     It.IsAny<bool>(),
@@ -510,9 +506,6 @@ public class MainPlayerTests : IDisposable
                     "queued",
                     string.Empty,
                     string.Empty,
-                    string.Empty,
-                    0,
-                    null,
                     "queued",
                     "queued",
                     null
@@ -545,7 +538,7 @@ public class MainPlayerTests : IDisposable
     {
         await StartAsync();
         const string videoId = "dQw4w9WgXcQ";
-        const string readyUrl = "/api/MediaStorage/cache/dQw4w9WgXcQ/audio.m4a";
+        const string readyUrl = "/api/SoundRequest/cache/dQw4w9WgXcQ/audio.m4a";
         var queueItem = await AddToQueueAsync(
             new BaseTrackInfo
             {
@@ -574,6 +567,39 @@ public class MainPlayerTests : IDisposable
         Assert.Equal(readyUrl, stored.MediaUrl);
         Assert.Equal("ready", stored.CacheStatus);
         Assert.Equal("audio", stored.MediaKind);
+    }
+
+    /// <summary>
+    /// ErrorPlaying для YouTube-трека — сигнал внутреннего бага управления
+    /// воспроизведением: пишется Critical, затем скип идёт прежним путём.
+    /// </summary>
+    [Fact]
+    public async Task YouTubeErrorPlayingIsLoggedAsCritical()
+    {
+        var track = new BaseTrackInfo
+        {
+            TrackName = "YouTube трек",
+            Url = new Uri("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+            VideoId = "dQw4w9WgXcQ",
+        };
+        var method = typeof(MainPlayer).GetMethod(
+            "TrackEventRelayOnError",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        )!;
+
+        await (Task)method.Invoke(_player, [track])!;
+
+        _logger.Verify(
+            logger =>
+                logger.Log(
+                    LogLevel.Critical,
+                    It.IsAny<EventId>(),
+                    It.IsAny<It.IsAnyType>(),
+                    It.IsAny<Exception?>(),
+                    It.IsAny<Func<It.IsAnyType, Exception?, string>>()
+                ),
+            Times.Once
+        );
     }
 
     /// <summary>
