@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{i as t,n,r,t as i}from"./CSSPlugin-fzOkOq8f.js";var a;function o(){return(o=e((()=>{t(),n(),a=r.registerPlugin(i)||r,a.core.Tween})))()}export{o as n,a as t};
