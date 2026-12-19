@@ -87,7 +87,7 @@ public static class YtDlpArguments
             arguments.Add("mp4");
         }
 
-        arguments.Add(YouTubeUrls.Watch(request.VideoId));
+        arguments.Add(request.SourceUrl ?? YouTubeUrls.Watch(request.VideoId));
 
         return arguments;
     }

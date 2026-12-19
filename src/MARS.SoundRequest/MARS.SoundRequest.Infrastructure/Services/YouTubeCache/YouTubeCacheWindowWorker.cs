@@ -23,12 +23,13 @@ public sealed class YouTubeCacheWindowWorker(
     YouTubeMediaCacheService cache,
     YouTubeCacheRelay relay,
     IYouTubeApi youTubeApi,
+    IYtDlpMediaApi mediaApi,
     IOptions<YouTubeCacheOptions> options,
     IBusinessActivityLogger businessActivity,
     ILogger<YouTubeCacheWindowWorker> logger
 ) : BackgroundService
 {
-    private const string FallbackFailureReason = "Не удалось скачать медиа YouTube.";
+    private const string FallbackFailureReason = "Не удалось скачать медиа.";
     private static readonly TimeSpan ReconcileInterval = TimeSpan.FromSeconds(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -64,7 +65,7 @@ public sealed class YouTubeCacheWindowWorker(
     {
         var snapshot = await LoadWindowAsync(cancellationToken);
         var persistentIds = snapshot
-            .Persistent.Select(item => item.VideoId)
+            .Persistent.Select(item => item.CacheKey)
             .ToHashSet(StringComparer.Ordinal);
         var allMedia = await repository.GetAllAsync(cancellationToken);
         var mediaByVideo = allMedia
@@ -84,25 +85,28 @@ public sealed class YouTubeCacheWindowWorker(
 
         foreach (var item in snapshot.Persistent)
         {
-            var rows = mediaByVideo.GetValueOrDefault(item.VideoId) ?? [];
+            var rows = mediaByVideo.GetValueOrDefault(item.CacheKey) ?? [];
+            var kinds = item.IsSoundCloud
+                ? new[] { YouTubeMediaKind.Audio }
+                : [YouTubeMediaKind.Audio, YouTubeMediaKind.Video];
 
-            foreach (var kind in new[] { YouTubeMediaKind.Audio, YouTubeMediaKind.Video })
+            foreach (var kind in kinds)
             {
-                if (rows.Any(row => row.Kind == kind) || cache.IsFailed(item.VideoId, kind))
+                if (rows.Any(row => row.Kind == kind) || cache.IsFailed(item.CacheKey, kind))
                 {
                     continue;
                 }
 
-                if (!await IsVideoInWindowAsync(item.VideoId, cancellationToken))
+                if (!await IsTrackInWindowAsync(item.CacheKey, cancellationToken))
                 {
                     cache.RequestReconcile();
                     return;
                 }
 
                 await DownloadKindAsync(
-                    item.VideoId,
+                    item,
                     kind,
-                    snapshot.MemoryIds.Contains(item.VideoId),
+                    snapshot.MemoryIds.Contains(item.CacheKey),
                     cancellationToken
                 );
             }
@@ -143,7 +147,7 @@ public sealed class YouTubeCacheWindowWorker(
 
         foreach (var item in snapshot.Persistent)
         {
-            var rows = mediaByVideo.GetValueOrDefault(item.VideoId);
+            var rows = mediaByVideo.GetValueOrDefault(item.CacheKey);
             if (rows is null)
             {
                 continue;
@@ -152,12 +156,12 @@ public sealed class YouTubeCacheWindowWorker(
             foreach (var row in rows.ToList())
             {
                 if (
-                    snapshot.MemoryIds.Contains(item.VideoId)
-                    && !store.Contains(item.VideoId, row.Kind)
+                    snapshot.MemoryIds.Contains(item.CacheKey)
+                    && !store.Contains(item.CacheKey, row.Kind)
                 )
                 {
                     var buffer = await repository.ReadBufferAsync(
-                        item.VideoId,
+                        item.CacheKey,
                         row.Kind,
                         Math.Max(1, options.Value.ChunkSizeBytes),
                         cancellationToken
@@ -165,28 +169,28 @@ public sealed class YouTubeCacheWindowWorker(
 
                     if (buffer is null)
                     {
-                        await repository.DeleteVideoAsync(item.VideoId, cancellationToken);
-                        store.Remove(item.VideoId);
-                        cache.RemoveState(item.VideoId);
+                        await repository.DeleteVideoAsync(item.CacheKey, cancellationToken);
+                        store.Remove(item.CacheKey);
+                        cache.RemoveState(item.CacheKey);
                         rows.Clear();
                         break;
                     }
 
-                    store.Write(item.VideoId, row.Kind, buffer, row.FormatId, row.Container);
+                    store.Write(item.CacheKey, row.Kind, buffer, row.FormatId, row.Container);
                 }
 
-                var changed = cache.MarkReady(item.VideoId, row.Kind, row.Container, row.FormatId);
+                var changed = cache.MarkReady(item.CacheKey, row.Kind, row.Container, row.FormatId);
 
                 if (changed)
                 {
                     completions.Add(
                         new YouTubeCacheCompletion(
-                            item.VideoId,
+                            item.CacheKey,
                             row.Kind,
                             true,
                             YouTubeCachePaths.MediaUrl(
                                 options.Value.PublicPathPrefix,
-                                item.VideoId,
+                                item.CacheKey,
                                 row.Kind,
                                 row.Container
                             ),
@@ -203,36 +207,32 @@ public sealed class YouTubeCacheWindowWorker(
     }
 
     private async Task DownloadKindAsync(
-        string videoId,
+        WindowTrack track,
         YouTubeMediaKind kind,
         bool loadIntoMemory,
         CancellationToken cancellationToken
     )
     {
         var failureReason = FallbackFailureReason;
+        var cacheKey = track.CacheKey;
 
         for (var attempt = 0; attempt <= options.Value.RetryCount; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            cache.MarkDownloading(videoId, kind);
+            cache.MarkDownloading(cacheKey, kind);
 
             var workDirectory = ResolveWorkDirectory();
             Directory.CreateDirectory(workDirectory);
             var tempPath = Path.Combine(
                 workDirectory,
-                $"ytcache-{videoId}-{YouTubeCachePaths.KindName(kind)}-{Guid.NewGuid():N}.download"
+                $"mediacache-{cacheKey}-{YouTubeCachePaths.KindName(kind)}-{Guid.NewGuid():N}.download"
             );
 
             try
             {
-                var downloaded = await DownloadMediaAsync(
-                    videoId,
-                    kind,
-                    tempPath,
-                    cancellationToken
-                );
+                var downloaded = await DownloadMediaAsync(track, kind, tempPath, cancellationToken);
 
-                if (!await IsVideoInWindowAsync(videoId, cancellationToken))
+                if (!await IsTrackInWindowAsync(cacheKey, cancellationToken))
                 {
                     return;
                 }
@@ -244,7 +244,7 @@ public sealed class YouTubeCacheWindowWorker(
                 }
 
                 await repository.SaveAsync(
-                    videoId,
+                    cacheKey,
                     kind,
                     downloaded.Container,
                     downloaded.FormatId,
@@ -255,18 +255,18 @@ public sealed class YouTubeCacheWindowWorker(
 
                 if (buffer is not null)
                 {
-                    store.Write(videoId, kind, buffer, downloaded.FormatId, downloaded.Container);
+                    store.Write(cacheKey, kind, buffer, downloaded.FormatId, downloaded.Container);
                 }
 
-                cache.MarkReady(videoId, kind, downloaded.Container, downloaded.FormatId);
+                cache.MarkReady(cacheKey, kind, downloaded.Container, downloaded.FormatId);
                 await relay.NotifyCompletedAsync(
                     new YouTubeCacheCompletion(
-                        videoId,
+                        cacheKey,
                         kind,
                         true,
                         YouTubeCachePaths.MediaUrl(
                             options.Value.PublicPathPrefix,
-                            videoId,
+                            cacheKey,
                             kind,
                             downloaded.Container
                         ),
@@ -274,6 +274,7 @@ public sealed class YouTubeCacheWindowWorker(
                     )
                 );
 
+                var platform = track.IsSoundCloud ? "SoundCloud" : "YouTube";
                 businessActivity.Log(
                     new BusinessActivity
                     {
@@ -282,11 +283,10 @@ public sealed class YouTubeCacheWindowWorker(
                         Outcome = BusinessActivityOutcome.Succeeded,
                         ActorType = "service",
                         ActorDisplayName = "MARS.SoundRequest",
-                        Platform = "YouTube",
-                        SubjectType = "youtube-video",
-                        SubjectId = videoId,
-                        Summary =
-                            $"медиа YouTube ({YouTubeCachePaths.KindName(kind)}) загружено в кэш",
+                        Platform = platform,
+                        SubjectType = track.IsSoundCloud ? "soundcloud-track" : "youtube-video",
+                        SubjectId = cacheKey,
+                        Summary = $"медиа ({YouTubeCachePaths.KindName(kind)}) загружено в кэш",
                     }
                 );
 
@@ -301,9 +301,9 @@ public sealed class YouTubeCacheWindowWorker(
                 failureReason = Sanitize(exception.Message);
                 logger.LogWarning(
                     exception,
-                    "YouTube cache download {Kind} for {VideoId} failed (attempt {Attempt} of {Total})",
+                    "Media cache download {Kind} for {CacheKey} failed (attempt {Attempt} of {Total})",
                     YouTubeCachePaths.KindName(kind),
-                    videoId,
+                    cacheKey,
                     attempt + 1,
                     options.Value.RetryCount + 1
                 );
@@ -319,9 +319,9 @@ public sealed class YouTubeCacheWindowWorker(
             }
         }
 
-        cache.MarkFailed(videoId, kind, failureReason);
+        cache.MarkFailed(cacheKey, kind, failureReason);
         await relay.NotifyCompletedAsync(
-            new YouTubeCacheCompletion(videoId, kind, false, null, failureReason)
+            new YouTubeCacheCompletion(cacheKey, kind, false, null, failureReason)
         );
 
         var failedActivity = new BusinessActivity
@@ -332,27 +332,45 @@ public sealed class YouTubeCacheWindowWorker(
             Level = BusinessActivityLevel.Error,
             ActorType = "service",
             ActorDisplayName = "MARS.SoundRequest",
-            Platform = "YouTube",
-            SubjectType = "youtube-video",
-            SubjectId = videoId,
-            Summary =
-                $"не удалось загрузить медиа YouTube ({YouTubeCachePaths.KindName(kind)}) в кэш",
+            Platform = track.IsSoundCloud ? "SoundCloud" : "YouTube",
+            SubjectType = track.IsSoundCloud ? "soundcloud-track" : "youtube-video",
+            SubjectId = cacheKey,
+            Summary = $"не удалось загрузить медиа ({YouTubeCachePaths.KindName(kind)}) в кэш",
         };
         businessActivity.Log(failedActivity);
     }
 
     private async Task<DownloadedMedia> DownloadMediaAsync(
-        string videoId,
+        WindowTrack track,
         YouTubeMediaKind kind,
         string tempPath,
         CancellationToken cancellationToken
     )
     {
+        if (track.IsSoundCloud)
+        {
+            if (kind != YouTubeMediaKind.Audio)
+            {
+                throw new InvalidOperationException("Для SoundCloud кешируется только аудио.");
+            }
+
+            var downloaded = await mediaApi.DownloadAudioAsync(
+                track.Url,
+                tempPath,
+                cancellationToken
+            );
+
+            return new DownloadedMedia(
+                downloaded.FormatId,
+                YouTubeCachePaths.NormalizeContainer(downloaded.Container) ?? "m4a"
+            );
+        }
+
         if (kind == YouTubeMediaKind.Video)
         {
-            var stream = await SelectVideoStreamAsync(videoId, cancellationToken);
+            var stream = await SelectVideoStreamAsync(track.CacheKey, cancellationToken);
             var downloadedContainer = await youTubeApi.DownloadVideoAsync(
-                videoId,
+                track.CacheKey,
                 stream,
                 tempPath,
                 cancellationToken
@@ -364,8 +382,8 @@ public sealed class YouTubeCacheWindowWorker(
             return new DownloadedMedia(stream.FormatId, container);
         }
 
-        var audioStream = await SelectAudioStreamAsync(videoId, cancellationToken);
-        await youTubeApi.DownloadAsync(videoId, audioStream, tempPath, cancellationToken);
+        var audioStream = await SelectAudioStreamAsync(track.CacheKey, cancellationToken);
+        await youTubeApi.DownloadAsync(track.CacheKey, audioStream, tempPath, cancellationToken);
 
         return new DownloadedMedia(
             audioStream.FormatId,
@@ -479,27 +497,35 @@ public sealed class YouTubeCacheWindowWorker(
         for (var index = 0; index < items.Count; index++)
         {
             var track = items[index].Track;
-            if (track is null || !TryGetYouTubeVideoId(track, out var videoId))
+            if (
+                track is null
+                || !MediaCacheIdentity.TryGetCacheTarget(
+                    track,
+                    out var cacheKey,
+                    out var sourceUrl,
+                    out var isSoundCloud
+                )
+            )
             {
                 continue;
             }
 
             if (index < Math.Max(0, options.Value.MemoryWindowTracks))
             {
-                memoryIds.Add(videoId);
+                memoryIds.Add(cacheKey);
             }
 
-            if (seen.Add(videoId))
+            if (seen.Add(cacheKey))
             {
-                persistent.Add(new WindowTrack(videoId, track.Url.ToString()));
+                persistent.Add(new WindowTrack(cacheKey, sourceUrl, isSoundCloud));
             }
         }
 
         return new WindowSnapshot(persistent, memoryIds);
     }
 
-    private async Task<bool> IsVideoInWindowAsync(
-        string videoId,
+    private async Task<bool> IsTrackInWindowAsync(
+        string cacheKey,
         CancellationToken cancellationToken
     )
     {
@@ -512,29 +538,7 @@ public sealed class YouTubeCacheWindowWorker(
             .Take(Math.Max(1, options.Value.PersistentWindowTracks))
             .ToListAsync(cancellationToken);
 
-        foreach (var item in items)
-        {
-            if (
-                item.Track is not null
-                && TryGetYouTubeVideoId(item.Track, out var candidate)
-                && string.Equals(candidate, videoId, StringComparison.Ordinal)
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool TryGetYouTubeVideoId(SoundTrackInfo track, out string videoId)
-    {
-        videoId = string.Empty;
-
-        return (
-                !string.IsNullOrWhiteSpace(track.VideoId)
-                && YouTubeVideoId.TryExtract(track.VideoId, out videoId)
-            ) || YouTubeVideoId.TryExtract(track.Url?.ToString(), out videoId);
+        return items.Any(item => MediaCacheIdentity.MatchesCacheKey(item.Track, cacheKey));
     }
 
     private string ResolveWorkDirectory() =>
@@ -583,7 +587,7 @@ public sealed class YouTubeCacheWindowWorker(
         catch (UnauthorizedAccessException) { }
     }
 
-    private sealed record WindowTrack(string VideoId, string Url);
+    private sealed record WindowTrack(string CacheKey, string Url, bool IsSoundCloud);
 
     private sealed record WindowSnapshot(List<WindowTrack> Persistent, HashSet<string> MemoryIds);
 

@@ -13,6 +13,8 @@ import {
   type RootStateTransport,
 } from "@/tests/root-state-transport";
 
+import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
+import { seedOverlayStore } from "./__fixtures__/seedOverlayStore";
 import {
   OVERLAY_ORDER,
   OVERLAY_REGISTRY,
@@ -20,7 +22,6 @@ import {
 } from "./registry";
 import { StreamOverlayHost } from "./StreamOverlayHost";
 import { OVERLAY_STORAGE_KEY } from "./useSelectedOverlay";
-import { seedOverlayStore } from "./__fixtures__/seedOverlayStore";
 
 /** `classic` оставлен на прежней полноэкранной вёрстке — его не переделываем. */
 const CARD_VARIANTS = OVERLAY_ORDER.filter(
@@ -28,7 +29,7 @@ const CARD_VARIANTS = OVERLAY_ORDER.filter(
 ) as Exclude<StreamOverlayVariantId, "classic">[];
 
 const selectVariant = (variantId: StreamOverlayVariantId) => {
-  window.localStorage.setItem(OVERLAY_STORAGE_KEY, variantId);
+  localStorage.setItem(OVERLAY_STORAGE_KEY, variantId);
 };
 
 describe("реестр вариантов оверлея", () => {
@@ -49,6 +50,32 @@ describe("реестр вариантов оверлея", () => {
   });
 });
 
+const seedSoundCloudTrack = () => {
+  const state = useStreamOverlayStore.getState();
+  const playerState = state.playerState!;
+  const queueItem = playerState.currentQueueItem!;
+  const track = queueItem.track!;
+
+  useStreamOverlayStore.setState({
+    playerState: {
+      ...playerState,
+      currentQueueItem: {
+        ...queueItem,
+        track: {
+          ...track,
+          url: "https://soundcloud.com/forss/flickermood",
+          videoId: "soundcloud:293",
+          mediaUrl: "/api/SoundRequest/cache/sc-293/audio.m4a",
+          mediaKind: "audio",
+          cacheStatus: "ready",
+          artworkUrl:
+            "https://i1.sndcdn.com/artworks-000067273316-smsiqx-original.jpg",
+        },
+      },
+    },
+  });
+};
+
 describe("StreamOverlayHost", () => {
   let transport: RootStateTransport;
 
@@ -58,7 +85,24 @@ describe("StreamOverlayHost", () => {
 
   afterEach(() => {
     transport.restore();
-    window.localStorage.clear();
+    localStorage.clear();
+  });
+
+  it("классический вариант для SoundCloud показывает обложку вместо видео", async () => {
+    selectVariant("classic");
+    seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+    seedSoundCloudTrack();
+
+    render(<StreamOverlayHost />);
+
+    expect(
+      await screen.findByText(/Nightcall/, undefined, { timeout: 5000 })
+    ).toBeInTheDocument();
+    const cover = await screen.findByTestId("player-soundcloud-cover");
+    expect(cover.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://i1.sndcdn.com/artworks-000067273316-smsiqx-original.jpg"
+    );
   });
 
   it("рендерит классический вариант с названием трека", async () => {
@@ -93,10 +137,31 @@ describe("StreamOverlayHost", () => {
           container.querySelector('[data-testid="overlay-backdrop"]')
         ).toBeNull();
       }
+      expect(screen.queryByTestId("overlay-soundcloud-cover")).toBeNull();
       expect(screen.getByText(/Nightcall/)).toBeInTheDocument();
       expect(
         screen.getByRole("progressbar", { name: "Прогресс трека" })
       ).toHaveAttribute("aria-valuetext", "1:42 из 4:18");
+    });
+
+    it("SoundCloud в режиме видео показывает обложку вместо видео", async () => {
+      selectVariant(variantId);
+      seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+      seedSoundCloudTrack();
+
+      render(<StreamOverlayHost />);
+
+      expect(
+        await screen.findByTestId(variantTestId, undefined, { timeout: 5000 })
+      ).toHaveAttribute("data-video-state", "video");
+      const cover = await screen.findByTestId("overlay-soundcloud-cover");
+      expect(cover.querySelector("img")).toHaveAttribute(
+        "src",
+        "https://i1.sndcdn.com/artworks-000067273316-smsiqx-original.jpg"
+      );
+      expect(
+        screen.getByTestId("overlay-video").querySelector("video")
+      ).toBeNull();
     });
 
     it("без видео держит плеер скрытым для звука и не рисует полноэкранный размытый фон", async () => {

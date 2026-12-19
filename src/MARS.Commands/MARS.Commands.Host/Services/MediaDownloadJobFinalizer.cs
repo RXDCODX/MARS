@@ -262,9 +262,8 @@ public sealed class MediaDownloadJobFinalizer(
     private static CommandAttachmentKind MapKind(int? kind) =>
         kind switch
         {
-            1 => CommandAttachmentKind.Image,
-            2 => CommandAttachmentKind.Video,
-            3 => CommandAttachmentKind.Audio,
+            1 => CommandAttachmentKind.Video,
+            2 => CommandAttachmentKind.Audio,
             _ => CommandAttachmentKind.File,
         };
 }

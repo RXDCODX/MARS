@@ -16,15 +16,25 @@ public sealed class HostProcess : IAsyncDisposable
     private readonly StringBuilder _output = new();
     private readonly object _outputLock = new();
 
-    private HostProcess(Process process, Uri baseAddress, StringBuilder output, object outputLock)
+    private HostProcess(
+        Process process,
+        Uri baseAddress,
+        Uri grpcBaseAddress,
+        StringBuilder output,
+        object outputLock
+    )
     {
         _process = process;
         BaseAddress = baseAddress;
+        GrpcBaseAddress = grpcBaseAddress;
         _output = output;
         _outputLock = outputLock;
     }
 
     public Uri BaseAddress { get; }
+
+    /// <summary>Адрес gRPC-порта хоста (HTTP/2, loopback).</summary>
+    public Uri GrpcBaseAddress { get; }
 
     /// <summary>
     /// Поднимает host из его проекта. Аргументы конфигурации передаются так же,
@@ -76,6 +86,7 @@ public sealed class HostProcess : IAsyncDisposable
         var port = ReserveFreePort();
         var grpcPort = ReserveOtherFreePort(port);
         var baseAddress = new Uri($"http://127.0.0.1:{port}");
+        var grpcBaseAddress = new Uri($"http://127.0.0.1:{grpcPort}");
         var startInfo = new ProcessStartInfo
         {
             FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
@@ -130,7 +141,7 @@ public sealed class HostProcess : IAsyncDisposable
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        var host = new HostProcess(process, baseAddress, output, outputLock);
+        var host = new HostProcess(process, baseAddress, grpcBaseAddress, output, outputLock);
         var timeout = startupTimeout ?? TimeSpan.FromSeconds(60);
 
         try

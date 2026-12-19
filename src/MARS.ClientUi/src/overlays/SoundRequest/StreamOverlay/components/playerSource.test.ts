@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPlayerKey,
   getPlayerWaitingLabel,
+  isSoundCloudTrack,
   isWaitingForCache,
   resolvePlayerSource,
 } from "./playerSource";
@@ -45,6 +46,26 @@ describe("источник плеера SoundRequest", () => {
 
     expect(resolvePlayerSource(soundCloud)).toBe(soundCloud.url);
     expect(isWaitingForCache(soundCloud)).toBe(false);
+  });
+
+  it("SoundCloud с videoId ждёт mediaUrl и не отдаёт страницу SoundCloud", () => {
+    const pending = {
+      url: "https://soundcloud.com/forss/flickermood",
+      videoId: "soundcloud:293",
+      cacheStatus: "queued" as const,
+    };
+
+    expect(isSoundCloudTrack(pending)).toBe(true);
+    expect(resolvePlayerSource(pending)).toBeUndefined();
+    expect(isWaitingForCache(pending)).toBe(true);
+
+    const ready = {
+      ...pending,
+      mediaUrl: "/api/SoundRequest/cache/sc-293/audio.m4a",
+      cacheStatus: "ready" as const,
+    };
+    expect(resolvePlayerSource(ready)).toBe(ready.mediaUrl);
+    expect(isWaitingForCache(ready)).toBe(false);
   });
 
   it("не отдаёт url, пока кеш не готов", () => {

@@ -14,6 +14,7 @@ public class YtDlpJsonParserTests
               "uploader": "Rick Astley",
               "duration": 212.5,
               "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+              "webpage_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
               "is_live": false,
               "formats": [
                 { "format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "abr": 128, "width": null, "height": null },
@@ -29,6 +30,7 @@ public class YtDlpJsonParserTests
 
         Assert.Equal("dQw4w9WgXcQ", video.VideoId);
         Assert.Equal("Never Gonna Give You Up", video.Title);
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", video.Url);
         Assert.Equal("Rick Astley", video.Author);
         Assert.Equal(212.5, video.DurationSeconds);
         Assert.Equal("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", video.ThumbnailUrl);

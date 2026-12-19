@@ -1,7 +1,6 @@
 using System.Reflection;
 using MARS.MediaStorage.Application.Downloads;
 using MARS.MediaStorage.Infrastructure.Media.Downloads;
-using MARS.Platform.Infrastructure.SoundCloud;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Contracts.Messaging;
 using MARS.TestKit;
@@ -47,7 +46,7 @@ public sealed class MediaDownloadJobScopedPublicationTests
         var processor = new MediaDownloadJobProcessor(
             new Mock<IMediaDownloadJobRepository>().Object,
             new Mock<IYouTubeApi>().Object,
-            new Mock<ISoundCloudApi>().Object,
+            new Mock<IYtDlpMediaApi>().Object,
             new DirectHttpMediaSourceDownloader(
                 new HttpClient(),
                 NullLogger<DirectHttpMediaSourceDownloader>.Instance

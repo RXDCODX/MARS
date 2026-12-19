@@ -179,6 +179,95 @@ public sealed class YouTubeService(
             .ToList();
     }
 
+    public async Task<YtDlpMediaDto> ResolveMediaAsync(
+        string url,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedUrl = RequireSupportedMediaUrl(url);
+        var media = await runner.FetchMediaAsync(normalizedUrl, cancellationToken);
+
+        return new YtDlpMediaDto(
+            media.VideoId,
+            media.Title,
+            media.Author,
+            media.DurationSeconds,
+            media.ThumbnailUrl,
+            media.Url ?? normalizedUrl,
+            media.IsLive
+        );
+    }
+
+    public async Task<IReadOnlyList<YtDlpPlaylistItemDto>> ResolveMediaPlaylistAsync(
+        string url,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedUrl = RequireSupportedMediaUrl(url);
+        var normalizedLimit = Clamp(limit, 1, MaxPlaylistVideosLimit, 200);
+        var items = await runner.FetchMediaPlaylistAsync(
+            normalizedUrl,
+            normalizedLimit,
+            cancellationToken
+        );
+
+        return
+        [
+            .. items.Select(item => new YtDlpPlaylistItemDto(
+                item.VideoId,
+                item.Title,
+                item.Author,
+                item.DurationSeconds,
+                item.ThumbnailUrl,
+                item.Url ?? string.Empty
+            )),
+        ];
+    }
+
+    public async Task<YouTubeMediaFile> DownloadMediaAsync(
+        string url,
+        YouTubeDownloadKind kind,
+        int maxHeight,
+        string? formatId,
+        bool withAudio,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedUrl = RequireSupportedMediaUrl(url);
+        var request = new YtDlpDownloadRequest(
+            normalizedUrl,
+            kind,
+            maxHeight,
+            formatId,
+            withAudio,
+            SourceUrl: normalizedUrl
+        );
+        var result = await runner.DownloadAsync(request, cancellationToken);
+        var media = new YouTubeMediaFile(
+            result.FilePath,
+            result.DirectoryPath,
+            ResolveContentType(result.FilePath, kind),
+            normalizedUrl,
+            result.FormatId,
+            result.Title
+        );
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "youtube",
+                Action = "media-downloaded",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "service",
+                ActorDisplayName = "MARS.YouTube",
+                SubjectType = "media",
+                SubjectId = normalizedUrl,
+                Summary = "скачал медиа по ссылке",
+            }
+        );
+        return media;
+    }
+
     public YouTubeStatusDto GetStatus()
     {
         var status = statusSource.GetStatus();
@@ -226,9 +315,7 @@ public sealed class YouTubeService(
             throw new ArgumentException("url must be an absolute URL", nameof(url));
         }
 
-        var isHttp =
-            string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        var isHttp = IsHttp(uri);
         var host = uri.Host;
         var isYouTube =
             host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
@@ -242,6 +329,36 @@ public sealed class YouTubeService(
 
         return uri.AbsoluteUri;
     }
+
+    private static string RequireSupportedMediaUrl(string url)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || !IsHttp(uri))
+        {
+            throw new ArgumentException("url must be an absolute HTTP(S) URL", nameof(url));
+        }
+
+        var host = uri.Host;
+        var isYouTube =
+            host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase);
+        var isSoundCloud =
+            host.Equals("soundcloud.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".soundcloud.com", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("snd.sc", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".snd.sc", StringComparison.OrdinalIgnoreCase);
+
+        if (!isYouTube && !isSoundCloud)
+        {
+            throw new ArgumentException("url must point to YouTube or SoundCloud", nameof(url));
+        }
+
+        return uri.AbsoluteUri;
+    }
+
+    private static bool IsHttp(Uri uri) =>
+        string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
 
     private static int Clamp(int value, int min, int max, int fallback)
     {

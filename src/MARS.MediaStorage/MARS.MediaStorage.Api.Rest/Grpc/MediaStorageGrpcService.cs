@@ -130,8 +130,16 @@ public sealed class MediaStorageGrpcService(
         ServerCallContext context
     )
     {
-        var job = await downloadJobs.CreateAsync(request, context.CancellationToken);
-        return ToDownloadJobResponse(job);
+        try
+        {
+            var job = await downloadJobs.CreateAsync(request, context.CancellationToken);
+            return ToDownloadJobResponse(job);
+        }
+        catch (Exception exception)
+            when (exception is ArgumentException or InvalidOperationException)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, exception.Message));
+        }
     }
 
     public override async Task<ProtoMedia.DownloadJobResponse> GetDownloadJob(
