@@ -70,7 +70,7 @@
 
 // Ожидание медиакеша: плеер ещё не получил источник, но место занято,
 // чтобы появление файла не сдвигало раскладку.
-.soundCloudCover {
+.audioCover {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -78,7 +78,7 @@
   background: #05070a;
 }
 
-.soundCloudCoverImage {
+.audioCoverImage {
   width: 100%;
   height: 100%;
   object-fit: cover;

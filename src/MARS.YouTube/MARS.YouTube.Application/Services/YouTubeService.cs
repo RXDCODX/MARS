@@ -347,10 +347,14 @@ public sealed class YouTubeService(
             || host.EndsWith(".soundcloud.com", StringComparison.OrdinalIgnoreCase)
             || host.Equals("snd.sc", StringComparison.OrdinalIgnoreCase)
             || host.EndsWith(".snd.sc", StringComparison.OrdinalIgnoreCase);
+        var isYandexMusic = YouTubeUrls.IsYandexMusicHost(host);
 
-        if (!isYouTube && !isSoundCloud)
+        if (!isYouTube && !isSoundCloud && !isYandexMusic)
         {
-            throw new ArgumentException("url must point to YouTube or SoundCloud", nameof(url));
+            throw new ArgumentException(
+                "url must point to YouTube, SoundCloud or Yandex Music",
+                nameof(url)
+            );
         }
 
         return uri.AbsoluteUri;
@@ -377,6 +381,7 @@ public sealed class YouTubeService(
         return (kind, extension) switch
         {
             (YouTubeDownloadKind.Audio, ".m4a") => "audio/mp4",
+            (YouTubeDownloadKind.Audio, ".flac") => "audio/flac",
             (YouTubeDownloadKind.Audio, ".mp3") => "audio/mpeg",
             (YouTubeDownloadKind.Audio, ".opus") => "audio/ogg",
             (YouTubeDownloadKind.Audio, ".ogg") => "audio/ogg",

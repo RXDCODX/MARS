@@ -11,26 +11,33 @@ export interface PlayableTrackIdentity {
   videoId?: string;
 }
 
-/** SoundCloud-треки получают VideoId вида `soundcloud:{id}`. */
-export function isSoundCloudTrack(
+const EXTERNAL_AUDIO_VIDEO_ID_PREFIXES = ["soundcloud:", "yandexmusic:"];
+
+/** Внешние аудио-треки (SoundCloud, Яндекс.Музыка) получают VideoId вида `{источник}:{id}`. */
+export function isExternalAudioTrack(
   track: PlayableTrackIdentity | undefined
 ): boolean {
-  return track?.videoId?.startsWith("soundcloud:") ?? false;
+  const videoId = track?.videoId;
+
+  return (
+    videoId !== undefined &&
+    EXTERNAL_AUDIO_VIDEO_ID_PREFIXES.some(prefix => videoId.startsWith(prefix))
+  );
 }
 
 /**
  * Трек ещё не готов к воспроизведению из медиакеша.
  *
- * SoundCloud-трек тоже ждёт `mediaUrl`: играть страницу SoundCloud в
- * ReactPlayer нельзя. Для YouTube (`videoId` непустой) ждём даже при
- * `cacheStatus === "none"` — так выглядит трек из старой БД до первого Ensure.
+ * Внешний аудио-трек тоже ждёт `mediaUrl`: играть страницу SoundCloud или
+ * Яндекс.Музыки в ReactPlayer нельзя. Для YouTube (`videoId` непустой) ждём
+ * даже при `cacheStatus === "none"` — так выглядит трек из старой БД до первого Ensure.
  */
 export function isWaitingForCache(track: PlayableTrack | undefined): boolean {
   if (!track || track.mediaUrl) {
     return false;
   }
 
-  if (isSoundCloudTrack(track)) {
+  if (isExternalAudioTrack(track)) {
     return true;
   }
 

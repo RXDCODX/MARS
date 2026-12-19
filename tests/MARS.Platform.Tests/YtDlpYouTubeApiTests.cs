@@ -159,7 +159,7 @@ public class YtDlpYouTubeApiTests
     {
         var (api, _) = Create(_ =>
             RecordingHttpMessageHandler.Json(
-                """{"title":"Invalid YouTube request","detail":"url must point to YouTube or SoundCloud"}""",
+                """{"title":"Invalid YouTube request","detail":"url must point to YouTube, SoundCloud or Yandex Music"}""",
                 HttpStatusCode.BadRequest
             )
         );
@@ -170,7 +170,7 @@ public class YtDlpYouTubeApiTests
 
         Assert.Contains("400", exception.Message, StringComparison.Ordinal);
         Assert.Contains(
-            "url must point to YouTube or SoundCloud",
+            "url must point to YouTube, SoundCloud or Yandex Music",
             exception.Message,
             StringComparison.Ordinal
         );
@@ -316,6 +316,39 @@ public class YtDlpYouTubeApiTests
             Assert.Contains("kind=audio", request, StringComparison.Ordinal);
             Assert.Contains("formatId=140", request, StringComparison.Ordinal);
             Assert.DoesNotContain("maxHeight", request, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DownloadAudioContainerFallsBackToFlacContentType()
+    {
+        var (api, _) = Create(_ =>
+        {
+            var content = new ByteArrayContent([13, 14]);
+            content.Headers.ContentType = new("audio/flac");
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        });
+        var directory = Path.Combine(Path.GetTempPath(), $"mars-yt-{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "audio");
+
+        try
+        {
+            var audio = await api.DownloadAudioAsync(
+                "https://music.yandex.ru/album/39688866/track/143540328",
+                path,
+                Token
+            );
+
+            Assert.Equal("flac", audio.Container);
+            Assert.Equal(new byte[] { 13, 14 }, await File.ReadAllBytesAsync(path, Token));
         }
         finally
         {

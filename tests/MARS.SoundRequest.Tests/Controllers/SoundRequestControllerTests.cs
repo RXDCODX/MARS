@@ -15,6 +15,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
@@ -107,6 +108,10 @@ public class SoundRequestControllerTests : IDisposable
             new SoundCloudResolver(
                 new Mock<IYtDlpMediaApi>().Object,
                 NullLogger<SoundCloudResolver>.Instance
+            ),
+            new YandexMusicResolver(
+                new Mock<IYtDlpMediaApi>().Object,
+                NullLogger<YandexMusicResolver>.Instance
             ),
             _queue,
             _factory,

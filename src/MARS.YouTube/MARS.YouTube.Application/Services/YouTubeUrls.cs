@@ -17,4 +17,19 @@ public static class YouTubeUrls
 
     public static string PlaylistSearch(string query) =>
         $"https://www.youtube.com/results?search_query={Uri.EscapeDataString(query)}&sp={PlaylistSearchFilter}";
+
+    public static bool IsYandexMusicHost(string host) =>
+        host.Equals("music.yandex.ru", StringComparison.OrdinalIgnoreCase)
+        || host.Equals("music.yandex.com", StringComparison.OrdinalIgnoreCase)
+        || host.Equals("music.yandex.kz", StringComparison.OrdinalIgnoreCase)
+        || host.Equals("music.yandex.by", StringComparison.OrdinalIgnoreCase)
+        || host.Equals("music.yandex.ua", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsYandexMusicUrl(string url) =>
+        Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+        && (
+            string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+        )
+        && IsYandexMusicHost(uri.Host);
 }

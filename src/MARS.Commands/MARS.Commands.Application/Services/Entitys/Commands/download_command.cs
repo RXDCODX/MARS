@@ -21,7 +21,7 @@ public class DownloadCommand(
 {
     public override string CommandName => "download";
 
-    public override string Description => "Скачать трек/видео (YouTube, SoundCloud)";
+    public override string Description => "Скачать трек/видео (YouTube, SoundCloud, Яндекс.Музыка)";
 
     public override bool IsAdminCommand => true;
 
@@ -36,7 +36,7 @@ public class DownloadCommand(
                 Name = "url",
                 Type = CommandParameterType.String,
                 Required = true,
-                Description = "URL видео с YouTube или SoundCloud",
+                Description = "URL видео с YouTube или SoundCloud, ссылка на трек Яндекс.Музыки",
             },
         ];
 
@@ -82,6 +82,11 @@ public class DownloadCommand(
                 || string.Equals(
                     response.SourceKind,
                     "soundcloud",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || string.Equals(
+                    response.SourceKind,
+                    "yandexmusic",
                     StringComparison.OrdinalIgnoreCase
                 )
                     ? $"✅ Загрузка аудио начата: {title}\n⏳ Скачивание может занять время...\n🆔 Job: {shortJobId}\nСтатус и отмена: Commands UI."

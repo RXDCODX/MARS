@@ -5,7 +5,16 @@ namespace MARS.SoundRequest.Application.YouTubeCache;
 /// </summary>
 public static class YouTubeCachePaths
 {
-    private static readonly string[] AllowedExtensions = ["m4a", "mp4", "webm", "mkv", "opus"];
+    private static readonly string[] AllowedExtensions =
+    [
+        "m4a",
+        "mp4",
+        "webm",
+        "mkv",
+        "opus",
+        "mp3",
+        "flac",
+    ];
 
     public static string DefaultExtension(Domain.Entities.YouTubeMediaKind kind) =>
         kind == Domain.Entities.YouTubeMediaKind.Video ? "mp4" : "m4a";
@@ -34,6 +43,8 @@ public static class YouTubeCachePaths
             "mp4" => "video/mp4",
             "webm" => kind == Domain.Entities.YouTubeMediaKind.Video ? "video/webm" : "audio/webm",
             "opus" => "audio/ogg",
+            "mp3" => "audio/mpeg",
+            "flac" => "audio/flac",
             "mkv" => "video/x-matroska",
             _ => kind == Domain.Entities.YouTubeMediaKind.Video ? "video/mp4" : "audio/mp4",
         };

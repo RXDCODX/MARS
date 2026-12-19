@@ -7,29 +7,35 @@ namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 /// Единое сопоставление трека с ключом локального кеша и URL источника.
 /// </summary>
 /// <remarks>
-/// YouTube-треки хранят 11-символьный id, SoundCloud — <c>soundcloud:{id}</c>.
-/// Ключ кеша должен проходить проверку сегмента URL, поэтому SoundCloud
-/// получает производный ключ <c>sc-{id}</c>; старые записи БД не меняются.
+/// YouTube-треки хранят 11-символьный id, SoundCloud — <c>soundcloud:{id}</c>,
+/// Яндекс.Музыка — <c>yandexmusic:{id}</c>. Ключ кеша должен проходить проверку
+/// сегмента URL, поэтому аудио-источники получают производный ключ
+/// <c>sc-{id}</c> и <c>ym-{id}</c>; старые записи БД не меняются.
 /// </remarks>
 public static class MediaCacheIdentity
 {
     public const string SoundCloudIdPrefix = "soundcloud:";
+    public const string YandexMusicIdPrefix = "yandexmusic:";
 
     public static bool IsSoundCloudTrack(BaseTrackInfo? track) =>
-        track is not null
-        && track.VideoId is not null
-        && track.VideoId.StartsWith(SoundCloudIdPrefix, StringComparison.OrdinalIgnoreCase);
+        HasIdPrefix(track, SoundCloudIdPrefix);
+
+    public static bool IsYandexMusicTrack(BaseTrackInfo? track) =>
+        HasIdPrefix(track, YandexMusicIdPrefix);
+
+    public static bool IsAudioOnlyTrack(BaseTrackInfo? track) =>
+        IsSoundCloudTrack(track) || IsYandexMusicTrack(track);
 
     public static bool TryGetCacheTarget(
         BaseTrackInfo? track,
         out string cacheKey,
         out string sourceUrl,
-        out bool isSoundCloud
+        out bool isAudioOnly
     )
     {
         cacheKey = string.Empty;
         sourceUrl = string.Empty;
-        isSoundCloud = false;
+        isAudioOnly = false;
 
         if (track is null)
         {
@@ -46,19 +52,34 @@ public static class MediaCacheIdentity
             return true;
         }
 
-        if (IsSoundCloudTrack(track))
-        {
-            var sourceId = track.VideoId![SoundCloudIdPrefix.Length..].Trim();
-            if (
-                sourceId.Length > 0
-                && Uri.TryCreate(track.Url?.ToString(), UriKind.Absolute, out var uri)
+        if (
+            IsSoundCloudTrack(track)
+            && TryBuildAudioOnlyTarget(
+                track,
+                SoundCloudIdPrefix,
+                "sc-",
+                out cacheKey,
+                out sourceUrl
             )
-            {
-                cacheKey = BuildSoundCloudCacheKey(sourceId);
-                sourceUrl = uri.AbsoluteUri;
-                isSoundCloud = true;
-                return true;
-            }
+        )
+        {
+            isAudioOnly = true;
+            return true;
+        }
+
+        if (
+            IsYandexMusicTrack(track)
+            && TryBuildAudioOnlyTarget(
+                track,
+                YandexMusicIdPrefix,
+                "ym-",
+                out cacheKey,
+                out sourceUrl
+            )
+        )
+        {
+            isAudioOnly = true;
+            return true;
         }
 
         if (track.Url is not null && YouTubeVideoId.TryExtract(track.Url.ToString(), out youtubeId))
@@ -77,7 +98,37 @@ public static class MediaCacheIdentity
             && string.Equals(candidate, cacheKey, StringComparison.Ordinal);
     }
 
-    private static string BuildSoundCloudCacheKey(string sourceId)
+    private static bool HasIdPrefix(BaseTrackInfo? track, string prefix) =>
+        track is not null
+        && track.VideoId is not null
+        && track.VideoId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+
+    private static bool TryBuildAudioOnlyTarget(
+        BaseTrackInfo track,
+        string idPrefix,
+        string keyPrefix,
+        out string cacheKey,
+        out string sourceUrl
+    )
+    {
+        cacheKey = string.Empty;
+        sourceUrl = string.Empty;
+
+        var sourceId = track.VideoId![idPrefix.Length..].Trim();
+        if (
+            sourceId.Length == 0
+            || !Uri.TryCreate(track.Url?.ToString(), UriKind.Absolute, out var uri)
+        )
+        {
+            return false;
+        }
+
+        cacheKey = BuildDerivedCacheKey(keyPrefix, sourceId);
+        sourceUrl = uri.AbsoluteUri;
+        return true;
+    }
+
+    private static string BuildDerivedCacheKey(string keyPrefix, string sourceId)
     {
         var safeId = new string(
             sourceId
@@ -96,7 +147,7 @@ public static class MediaCacheIdentity
                 .ToLowerInvariant()[..16];
         }
 
-        var key = string.Concat("sc-", safeId);
+        var key = string.Concat(keyPrefix, safeId);
         return key.Length <= 64 ? key : key[..64];
     }
 }

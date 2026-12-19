@@ -124,4 +124,103 @@ public sealed class YouTubeCacheStateApplierTests : IDisposable
 
         await relay.NotifyRemovedAsync("vid00000000");
     }
+
+    [Fact]
+    public async Task FailedYandexMusicCompletionSkipsCurrentTrackAndRemovalResetsFields()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var cleanup = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await cleanup.QueueItems.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.Tracks.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.PlayerStates.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        const string cacheKey = "ym-143540328";
+        var track = new BaseTrackInfo
+        {
+            Id = Guid.NewGuid(),
+            TrackName = "VIBE COP",
+            Url = new Uri("https://music.yandex.ru/album/39688866/track/143540328"),
+            VideoId = "yandexmusic:143540328",
+            CacheStatus = "queued",
+        };
+        var queueItem = new QueueItem
+        {
+            Id = Guid.NewGuid(),
+            TrackId = track.Id,
+            Track = track,
+            QueueOrder = 0,
+            RequestedByTwitchId = "viewer",
+        };
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            db.Tracks.Add(track);
+            db.QueueItems.Add(queueItem);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var queue = new SoundRequestUserQueue(_factory, _lifetime, _stateManager);
+        var activity = new Mock<IBusinessActivityLogger>();
+        var player = new MainPlayer(
+            _stateManager,
+            _notifier,
+            new TrackEventRelay(),
+            queue,
+            _factory,
+            _lifetime,
+            new Mock<IMarsSchemaReady<MediaDbContext>>().Object,
+            activity.Object,
+            NullLogger<MainPlayer>.Instance
+        );
+        await _stateManager.StartPlayingAsync(queueItem, notify: false);
+        var relay = new YouTubeCacheRelay();
+        var applier = new YouTubeCacheStateApplier(
+            _factory,
+            player,
+            _notifier,
+            relay,
+            activity.Object,
+            NullLogger<YouTubeCacheStateApplier>.Instance
+        );
+
+        await applier.StartAsync(cancellationToken);
+        try
+        {
+            await relay.NotifyCompletedAsync(
+                new YouTubeCacheCompletion(
+                    cacheKey,
+                    YouTubeMediaKind.Audio,
+                    false,
+                    null,
+                    "smart_preview"
+                )
+            );
+
+            Assert.Null(player.GetState().CurrentQueueItem);
+            activity.Verify(
+                logger =>
+                    logger.Log(
+                        It.Is<BusinessActivity>(item =>
+                            item.Action == "playback-skipped" && item.Platform == "YandexMusic"
+                        )
+                    ),
+                Times.Once
+            );
+
+            await relay.NotifyRemovedAsync(cacheKey);
+
+            await using var verify = await _factory.CreateDbContextAsync(cancellationToken);
+            var stored = await verify
+                .Tracks.AsNoTracking()
+                .SingleAsync(item => item.Id == track.Id, cancellationToken);
+            Assert.Null(stored.MediaUrl);
+            Assert.Null(stored.MediaKind);
+            Assert.Equal("none", stored.CacheStatus);
+        }
+        finally
+        {
+            await applier.StopAsync(cancellationToken);
+        }
+    }
 }

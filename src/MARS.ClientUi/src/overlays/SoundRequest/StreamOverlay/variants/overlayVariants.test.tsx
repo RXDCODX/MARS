@@ -50,7 +50,33 @@ describe("реестр вариантов оверлея", () => {
   });
 });
 
-const seedSoundCloudTrack = () => {
+interface ExternalAudioTrackSeed {
+  url: string;
+  videoId: string;
+  mediaUrl: string;
+  artworkUrl?: string;
+}
+
+const SOUNDCLOUD_TRACK: ExternalAudioTrackSeed = {
+  url: "https://soundcloud.com/forss/flickermood",
+  videoId: "soundcloud:293",
+  mediaUrl: "/api/SoundRequest/cache/sc-293/audio.m4a",
+  artworkUrl: "https://i1.sndcdn.com/artworks-000067273316-smsiqx-original.jpg",
+};
+
+const YANDEX_MUSIC_TRACK: ExternalAudioTrackSeed = {
+  url: "https://music.yandex.ru/album/123/track/456",
+  videoId: "yandexmusic:456",
+  mediaUrl: "/api/SoundRequest/cache/ym-456/audio.mp3",
+  artworkUrl: "https://music-avatars.music.yandex.net/placeholder/400x400",
+};
+
+const seedExternalAudioTrack = ({
+  url,
+  videoId,
+  mediaUrl,
+  artworkUrl,
+}: ExternalAudioTrackSeed) => {
   const state = useStreamOverlayStore.getState();
   const playerState = state.playerState!;
   const queueItem = playerState.currentQueueItem!;
@@ -63,13 +89,12 @@ const seedSoundCloudTrack = () => {
         ...queueItem,
         track: {
           ...track,
-          url: "https://soundcloud.com/forss/flickermood",
-          videoId: "soundcloud:293",
-          mediaUrl: "/api/SoundRequest/cache/sc-293/audio.m4a",
+          url,
+          videoId,
+          mediaUrl,
           mediaKind: "audio",
           cacheStatus: "ready",
-          artworkUrl:
-            "https://i1.sndcdn.com/artworks-000067273316-smsiqx-original.jpg",
+          artworkUrl,
         },
       },
     },
@@ -88,21 +113,40 @@ describe("StreamOverlayHost", () => {
     localStorage.clear();
   });
 
-  it("классический вариант для SoundCloud показывает обложку вместо видео", async () => {
+  it.each([
+    ["SoundCloud", SOUNDCLOUD_TRACK],
+    ["Яндекс.Музыка", YANDEX_MUSIC_TRACK],
+  ])(
+    "классический вариант для %s показывает обложку вместо видео",
+    async (_provider, audioTrack) => {
+      selectVariant("classic");
+      seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+      seedExternalAudioTrack(audioTrack);
+
+      render(<StreamOverlayHost />);
+
+      expect(
+        await screen.findByText(/Nightcall/, undefined, { timeout: 5000 })
+      ).toBeInTheDocument();
+      const cover = await screen.findByTestId("player-audio-cover");
+      expect(cover.querySelector("img")).toHaveAttribute(
+        "src",
+        audioTrack.artworkUrl
+      );
+    }
+  );
+
+  it("внешний аудио-трек без обложки не показывает подложку в классическом варианте", async () => {
     selectVariant("classic");
     seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
-    seedSoundCloudTrack();
+    seedExternalAudioTrack({ ...YANDEX_MUSIC_TRACK, artworkUrl: undefined });
 
     render(<StreamOverlayHost />);
 
     expect(
       await screen.findByText(/Nightcall/, undefined, { timeout: 5000 })
     ).toBeInTheDocument();
-    const cover = await screen.findByTestId("player-soundcloud-cover");
-    expect(cover.querySelector("img")).toHaveAttribute(
-      "src",
-      "https://i1.sndcdn.com/artworks-000067273316-smsiqx-original.jpg"
-    );
+    expect(screen.queryByTestId("player-audio-cover")).toBeNull();
   });
 
   it("рендерит классический вариант с названием трека", async () => {
@@ -137,32 +181,40 @@ describe("StreamOverlayHost", () => {
           container.querySelector('[data-testid="overlay-backdrop"]')
         ).toBeNull();
       }
-      expect(screen.queryByTestId("overlay-soundcloud-cover")).toBeNull();
+      expect(screen.queryByTestId("overlay-audio-cover")).toBeNull();
       expect(screen.getByText(/Nightcall/)).toBeInTheDocument();
       expect(
         screen.getByRole("progressbar", { name: "Прогресс трека" })
       ).toHaveAttribute("aria-valuetext", "1:42 из 4:18");
     });
 
-    it("SoundCloud в режиме видео показывает обложку вместо видео", async () => {
-      selectVariant(variantId);
-      seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
-      seedSoundCloudTrack();
+    it.each([
+      ["SoundCloud", SOUNDCLOUD_TRACK],
+      ["Яндекс.Музыка", YANDEX_MUSIC_TRACK],
+    ])(
+      "%s в режиме видео показывает обложку вместо видео",
+      async (_provider, audioTrack) => {
+        selectVariant(variantId);
+        seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+        seedExternalAudioTrack(audioTrack);
 
-      render(<StreamOverlayHost />);
+        render(<StreamOverlayHost />);
 
-      expect(
-        await screen.findByTestId(variantTestId, undefined, { timeout: 5000 })
-      ).toHaveAttribute("data-video-state", "video");
-      const cover = await screen.findByTestId("overlay-soundcloud-cover");
-      expect(cover.querySelector("img")).toHaveAttribute(
-        "src",
-        "https://i1.sndcdn.com/artworks-000067273316-smsiqx-original.jpg"
-      );
-      expect(
-        screen.getByTestId("overlay-video").querySelector("video")
-      ).toBeNull();
-    });
+        expect(
+          await screen.findByTestId(variantTestId, undefined, {
+            timeout: 5000,
+          })
+        ).toHaveAttribute("data-video-state", "video");
+        const cover = await screen.findByTestId("overlay-audio-cover");
+        expect(cover.querySelector("img")).toHaveAttribute(
+          "src",
+          audioTrack.artworkUrl
+        );
+        expect(
+          screen.getByTestId("overlay-video").querySelector("video")
+        ).toBeNull();
+      }
+    );
 
     it("без видео держит плеер скрытым для звука и не рисует полноэкранный размытый фон", async () => {
       selectVariant(variantId);

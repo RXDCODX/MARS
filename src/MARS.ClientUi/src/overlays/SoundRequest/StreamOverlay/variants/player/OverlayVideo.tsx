@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { isSoundCloudTrack } from "../../components/playerSource";
+import { isExternalAudioTrack } from "../../components/playerSource";
 import { useReactCustomPlayer } from "../../components/useReactCustomPlayer";
 import { useUnifiedPlayerViewModel } from "../../components/useUnifiedPlayerViewModel";
 import styles from "./OverlayPrimitives.module.scss";
@@ -54,7 +54,7 @@ export function OverlayVideo({
     return null;
   }
 
-  const showsSoundCloudCover = !isHidden && isSoundCloudTrack(currentTrack);
+  const showsAudioCover = !isHidden && isExternalAudioTrack(currentTrack);
 
   return (
     <div
@@ -69,19 +69,16 @@ export function OverlayVideo({
       data-testid="overlay-video"
       data-hidden={isHidden ? "true" : "false"}
     >
-      <div className={showsSoundCloudCover ? styles.hiddenPlayer : undefined}>
+      <div className={showsAudioCover ? styles.hiddenPlayer : undefined}>
         {playerElement}
       </div>
 
-      {showsSoundCloudCover && currentTrack.artworkUrl && (
-        <div
-          className={styles.soundCloudCover}
-          data-testid="overlay-soundcloud-cover"
-        >
+      {showsAudioCover && currentTrack.artworkUrl && (
+        <div className={styles.audioCover} data-testid="overlay-audio-cover">
           <img
             src={currentTrack.artworkUrl}
             alt=""
-            className={styles.soundCloudCoverImage}
+            className={styles.audioCoverImage}
           />
         </div>
       )}

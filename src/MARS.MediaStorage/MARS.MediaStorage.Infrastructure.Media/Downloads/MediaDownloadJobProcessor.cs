@@ -259,6 +259,54 @@ public sealed class MediaDownloadJobProcessor(
             );
         }
 
+        if (kind == "yandexmusic")
+        {
+            if (!IsYandexMusicTrackUrl(job.Url))
+            {
+                throw new InvalidOperationException(
+                    "Скачивание плейлистов и альбомов Яндекс.Музыки не поддерживается — укажите один трек."
+                );
+            }
+
+            var track = await mediaApi.ResolveAsync(job.Url, cancellationToken);
+            if (track is null)
+            {
+                throw new InvalidOperationException(
+                    "Не удалось получить информацию о треке Яндекс.Музыки."
+                );
+            }
+
+            var downloadedPath = Path.Combine(workingDirectory, "source_audio");
+            var audioDownload = await mediaApi.DownloadAudioAsync(
+                job.Url,
+                downloadedPath,
+                cancellationToken
+            );
+            var extension = NormalizeYandexMusicAudioExtension(audioDownload.Container);
+            var audioPath = Path.Combine(workingDirectory, "source_audio." + extension);
+            if (File.Exists(audioPath))
+            {
+                File.Delete(audioPath);
+            }
+
+            File.Move(downloadedPath, audioPath);
+            var mimeType = extension switch
+            {
+                "mp3" => "audio/mpeg",
+                "flac" => "audio/flac",
+                _ => "audio/mp4",
+            };
+
+            return new MediaSourceDownloadResult(
+                audioPath,
+                null,
+                track.Title,
+                track.Duration ?? TimeSpan.Zero,
+                MediaDownloadArtifactKind.Audio,
+                mimeType
+            );
+        }
+
         if (!configuration.GetValue("MediaStorage:DownloadJobs:AllowDirectUrls", true))
         {
             throw new InvalidOperationException("Прямые URL отключены в этом окружении.");
@@ -568,6 +616,16 @@ public sealed class MediaDownloadJobProcessor(
         }
 
         return uri.AbsolutePath.Contains("/sets/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsYandexMusicTrackUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.AbsolutePath.Contains("/track/", StringComparison.OrdinalIgnoreCase);
+
+    private static string NormalizeYandexMusicAudioExtension(string? container)
+    {
+        var normalized = container?.Trim().TrimStart('.').ToLowerInvariant();
+        return normalized is "mp3" or "m4a" or "flac" ? normalized : "m4a";
     }
 
     private string GetCacheRoot()

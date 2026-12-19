@@ -15,6 +15,9 @@ namespace MARS.YouTube.Infrastructure.YtDlp;
 /// </summary>
 public sealed class YtDlpRunner : IYtDlpRunner
 {
+    private const string PreviewUnavailableMessage =
+        "Доступен только preview-фрагмент трека; полный трек недоступен без подписки.";
+
     private static readonly string[] UnavailableMarkers =
     [
         "Video unavailable",
@@ -26,10 +29,11 @@ public sealed class YtDlpRunner : IYtDlpRunner
         "account associated with this video has been terminated",
         "Incomplete YouTube ID",
         "does not exist",
+        "not found in page",
+        "not available",
         "HTTP Error 404",
         "This video is DRM protected",
         "DRM protected",
-        "not available in your country",
         "uploader has not made this sound available",
         "Track unavailable",
         "SoundCloud is not available",
@@ -129,12 +133,15 @@ public sealed class YtDlpRunner : IYtDlpRunner
         CancellationToken cancellationToken
     )
     {
+        var effectiveLimit = YouTubeUrls.IsYandexMusicUrl(url)
+            ? Math.Clamp(limit, 1, YtDlpArguments.YandexMusicPlaylistMaxLimit)
+            : limit;
         var json = await RunJsonAsync(
-            YtDlpArguments.BuildPlaylistVideos(url, _options),
+            YtDlpArguments.BuildMediaPlaylistVideos(url, limit, _options),
             cancellationToken
         );
 
-        return YtDlpJsonParser.ParseEntries(json, limit);
+        return YtDlpJsonParser.ParseEntries(json, effectiveLimit);
     }
 
     public async Task<YtDlpDownloadResult> DownloadAsync(
@@ -161,7 +168,21 @@ public sealed class YtDlpRunner : IYtDlpRunner
                     formatIdFilePath
                 );
 
-                await ExecuteAsync(arguments, _options.DownloadTimeout, cancellationToken);
+                var execution = await ExecuteAsync(
+                    arguments,
+                    _options.DownloadTimeout,
+                    cancellationToken
+                );
+
+                if (
+                    execution.StandardError.Contains(
+                        "smart_preview",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    throw YtDlpException.NotFound(PreviewUnavailableMessage);
+                }
 
                 var filePath = FindDownloadedFile(directory, titleFilePath, formatIdFilePath);
                 var formatId =
@@ -171,9 +192,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
 
                 if (formatId.Contains("preview", StringComparison.OrdinalIgnoreCase))
                 {
-                    throw YtDlpException.NotFound(
-                        "Доступен только preview-фрагмент трека; полный трек недоступен без подписки."
-                    );
+                    throw YtDlpException.NotFound(PreviewUnavailableMessage);
                 }
 
                 return new YtDlpDownloadResult(
