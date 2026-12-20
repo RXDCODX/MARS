@@ -60,6 +60,10 @@ export default function Manager() {
     setMessages(previous => previous.filter(message => message.id !== id));
   }, []);
 
+  const removeEmoji = useCallback((id: number) => {
+    setEmojis(previous => previous.filter(message => message.id !== id));
+  }, []);
+
   return (
     <>
       {messages.length > 0 &&
@@ -85,7 +89,11 @@ export default function Manager() {
         })}
       {emojis.length > 0 &&
         emojis.map(message => (
-          <EmojiParticles key={message.id} input={message.input} />
+          <EmojiParticles
+            key={message.id}
+            input={message.input}
+            callback={() => removeEmoji(message.id)}
+          />
         ))}
     </>
   );

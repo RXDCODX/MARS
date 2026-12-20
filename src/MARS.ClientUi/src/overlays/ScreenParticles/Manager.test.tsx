@@ -28,7 +28,11 @@ vi.mock("./Firework", () => ({
 }));
 
 vi.mock("./EmojiParticles", () => ({
-  default: ({ input }: { input: string }) => <div>emoji:{input}</div>,
+  default: ({ input, callback }: { input: string; callback?: () => void }) => (
+    <button type="button" onClick={callback}>
+      emoji:{input}
+    </button>
+  ),
 }));
 
 import Manager from "./Manager";
@@ -65,11 +69,14 @@ describe("ScreenParticles Manager", () => {
     expect(screen.queryByText(/emoji:/)).toBeNull();
   });
 
-  it("создаёт emoji-частицы по сообщению", () => {
+  it("создаёт emoji-частицы по сообщению и убирает по callback", () => {
     render(<Manager />);
     act(() =>
       captured.handlers.MakeScreenEmojisParticles?.({ message: "hello" })
     );
     expect(screen.getByText("emoji:hello")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("emoji:hello"));
+    expect(screen.queryByText("emoji:hello")).toBeNull();
   });
 });

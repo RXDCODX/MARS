@@ -1,12 +1,16 @@
 import { http, HttpResponse } from "msw";
 
+import { findStoryEmote, storyEmoteCatalog } from "./emotes";
 import { STORY_COLORS, STORY_NAMES } from "./fixtures";
 import { prizeImages, storyMedia } from "./media";
 
 /**
  * Ответ каталога призов в форме `OperationResult<RoulettePrize[]>`.
  */
-function prizeCatalog(images: readonly string[], names: readonly string[]) {
+export function prizeCatalog(
+  images: readonly string[],
+  names: readonly string[]
+) {
   return HttpResponse.json({
     success: true,
     result: images.map((image, index) => ({
@@ -122,10 +126,26 @@ export const storybookHandlers = [
   http.get("*/api/RxdcodxViewers/all", () =>
     HttpResponse.json({ success: true, result: CREDITS_FOLLOWERS })
   ),
-  // В Storybook бэкенда нет: пустой каталог переводит стор эмодзи в ready,
-  // иначе он повторяет 404-запрос на каждом тексте.
+  // В Storybook бэкенда нет: отдаём образцы эмодзи всех провайдеров, чтобы
+  // оверлеи и страница автосообщений рендерили настоящие картинки.
   http.get("*/api/Twitch/emotes", () =>
-    HttpResponse.json({ success: true, result: [] })
+    HttpResponse.json({ success: true, result: storyEmoteCatalog })
+  ),
+  http.get(
+    "*/api/Twitch/emotes/:provider/:scope/:emoteId/image",
+    ({ params }) => {
+      const emote = findStoryEmote(
+        String(params.provider),
+        String(params.scope),
+        String(params.emoteId)
+      );
+
+      if (emote === undefined) {
+        return new HttpResponse(null, { status: 404 });
+      }
+
+      return binaryResponse(emote.assetUrl, emote.contentType);
+    }
   ),
   http.get("*/api/TwitchUsers/streamer", () =>
     HttpResponse.json({ success: true, result: STREAMER })

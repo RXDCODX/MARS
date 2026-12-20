@@ -1,4 +1,4 @@
-﻿# Скриншоты UI-изменений
+# Скриншоты UI-изменений
 
 PNG-файлы для PR, которые меняют интерфейс. Складываются по темам: `screenshots/<тема>/<файл>.png`. Правила съёмки и вставки в PR — в `AGENTS.md`, раздел «Скриншоты UI-изменений».
 
@@ -8,10 +8,10 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `service-api-key/` | Диалог API-ключа сервиса: desktop и mobile, светлая и тёмная тема, reduced motion |
 | `sr-player/` | Варианты оформления плеера SR и их состояния |
 | `sr-state-driven-player/` | Пульт и primary-оверлей SR: свой media-движок, пауза/продолжение без перезагрузки буфера, перемотка и прогресс без рывков |
+| `storybook-emoji-particles/` | Storybook-история EmojiParticlesEffect с эмодзи 7TV, BTTV, FFZ и Twitch |
 | `soundcloud-support/` | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после |
 | `yandex-music-support/` | Обложка Яндекс.Музыки вместо видео в Classic, Header Bar и Blur Stage: пары до/после |
 | `tekken/` | Оверлей и админка Tekken 8 |
 | `twitch-rewards/` | Управление наградами Twitch: desktop, планшет, мобильный |
 | `vip-alert/` | VIP-алерт при выдаче VIP: субтитры, длинный ник, масштабирование 720p/1080p и Storybook |
 | `welcome-git-tag/` | Приветственная страница с тегом Git |
-
