@@ -1,0 +1,371 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.Shared.Kernel;
+using MARS.TestKit.Postgres;
+using MARS.YouTube.Application.Cookies;
+using MARS.YouTube.Host;
+using MARS.YouTube.Infrastructure.Postgres.Data;
+using MARS.YouTube.Infrastructure.YtDlp.Processes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace MARS.YouTube.Integration.Tests;
+
+/// <summary>
+/// Настоящий ASP.NET host MARS.YouTube с реальным PostgreSQL и подменённой
+/// границей процесса yt-dlp: контроллеры, auth, Data Protection и tmpfs-файлы
+/// работают как в production, сеть наружу не нужна.
+/// </summary>
+internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
+{
+    public const string ApiKey = "integration-test-key";
+
+    private readonly WebApplication _application;
+    private readonly string _databaseName;
+    private readonly string _rootDirectory;
+
+    private ManagedCookiesHostFixture(
+        WebApplication application,
+        string baseUrl,
+        string databaseName,
+        string rootDirectory,
+        string connectionString,
+        FakeYtDlpProcessExecutor executor
+    )
+    {
+        _application = application;
+        _databaseName = databaseName;
+        _rootDirectory = rootDirectory;
+        ConnectionString = connectionString;
+        Executor = executor;
+        BaseUrl = baseUrl;
+    }
+
+    public string BaseUrl { get; }
+
+    public string ConnectionString { get; }
+
+    public FakeYtDlpProcessExecutor Executor { get; }
+
+    public string ActiveManagedCookiesFile =>
+        Path.Combine(_rootDirectory, "cookies", "private", "active-cookies.txt");
+
+    public static async Task<ManagedCookiesHostFixture> StartAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var databaseName = "mars_test_youtube_cookies_" + Guid.NewGuid().ToString("N");
+        var connectionString = await MarsPostgres.CreateDatabaseAsync(
+            databaseName,
+            cancellationToken
+        );
+        var rootDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "mars-youtube-cookies-host-" + Guid.NewGuid().ToString("N")
+        );
+        var binaryDirectory = Path.Combine(rootDirectory, "yt-dlp");
+        var workDirectory = Path.Combine(rootDirectory, "work");
+        var cookiesDirectory = Path.Combine(rootDirectory, "cookies");
+        var keysDirectory = Path.Combine(rootDirectory, "dataprotection");
+        var envCookiesFile = Path.Combine(rootDirectory, "env-cookies.txt");
+
+        Directory.CreateDirectory(binaryDirectory);
+        Directory.CreateDirectory(workDirectory);
+        Directory.CreateDirectory(cookiesDirectory);
+        await File.WriteAllTextAsync(
+            Path.Combine(binaryDirectory, "current"),
+            "fake-yt-dlp",
+            cancellationToken
+        );
+        await File.WriteAllTextAsync(
+            envCookiesFile,
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tenv-cookie-value",
+            cancellationToken
+        );
+
+        var port = ReserveFreePort();
+        var baseUrl = $"http://127.0.0.1:{port}";
+        var executor = new FakeYtDlpProcessExecutor();
+
+        var app = Program.CreateApplication(
+            [
+                $"--urls={baseUrl}",
+                "--environment=Production",
+                $"--ServiceAuth:ApiKey={ApiKey}",
+                $"--ConnectionStrings:YouTubeCookiesDb={connectionString}",
+                $"--YouTube:BinaryDirectory={binaryDirectory}",
+                $"--YouTube:WorkDirectory={workDirectory}",
+                $"--YouTube:CookiesDirectory={cookiesDirectory}",
+                $"--YouTube:CookiesFile={envCookiesFile}",
+                "--YouTube:PoTokenProviderUrl=",
+                "--YouTube:PoTokenPluginUrl=",
+                "--YouTube:YandexMusicPluginUrl=",
+                "--YouTube:UpdateIntervalHours=24",
+                "--YouTube:CookieProbeTimeoutSeconds=5",
+                "--YouTube:CookieStorageRetrySeconds=1",
+                "--YouTube:CookieStorageRefreshSeconds=1",
+                $"--DataProtection:KeysPath={keysDirectory}",
+                "--RabbitMq:Host=",
+            ],
+            services =>
+            {
+                services.RemoveAll<IYtDlpProcessExecutor>();
+                services.AddSingleton<IYtDlpProcessExecutor>(executor);
+            }
+        );
+
+        try
+        {
+            await app.StartAsync(cancellationToken);
+
+            var fixture = new ManagedCookiesHostFixture(
+                app,
+                baseUrl,
+                databaseName,
+                rootDirectory,
+                connectionString,
+                executor
+            );
+            await fixture.WaitForDatabaseAsync(cancellationToken);
+
+            return fixture;
+        }
+        catch
+        {
+            await app.StopAsync(CancellationToken.None);
+            await app.DisposeAsync();
+            await MarsPostgres.DropDatabaseAsync(databaseName, CancellationToken.None);
+            TryDeleteDirectory(rootDirectory);
+            throw;
+        }
+    }
+
+    public HttpClient CreateClient()
+    {
+        var client = new HttpClient { BaseAddress = new Uri(BaseUrl) };
+        client.DefaultRequestHeaders.Add("X-Api-Key", ApiKey);
+
+        return client;
+    }
+
+    public async Task<CookieManagementStatusDto> GetStatusAsync(
+        HttpClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        var envelope = await client.GetFromJsonAsync<OperationResult<CookieManagementStatusDto>>(
+            "api/YouTube/cookies",
+            JsonOptions,
+            cancellationToken
+        );
+
+        Assert.NotNull(envelope);
+        Assert.True(envelope!.Success);
+        Assert.NotNull(envelope.Result);
+
+        return envelope.Result!;
+    }
+
+    public async Task<CookieOperationResultDto> UploadAsync(
+        HttpClient client,
+        string provider,
+        string cookies,
+        CancellationToken cancellationToken
+    )
+    {
+        using var form = new MultipartFormDataContent();
+        using var file = new ByteArrayContent(Encoding.UTF8.GetBytes(cookies));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/plain");
+        form.Add(file, "file", "cookies.txt");
+
+        using var response = await client.PutAsync(
+            $"api/YouTube/cookies/{provider}",
+            form,
+            cancellationToken
+        );
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(response.IsSuccessStatusCode, body);
+
+        return ParseOperation(body);
+    }
+
+    public async Task<CookieOperationResultDto> DeleteAsync(
+        HttpClient client,
+        string provider,
+        CancellationToken cancellationToken
+    )
+    {
+        using var response = await client.DeleteAsync(
+            $"api/YouTube/cookies/{provider}",
+            cancellationToken
+        );
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(response.IsSuccessStatusCode, body);
+
+        return ParseOperation(body);
+    }
+
+    public async Task<CookieOperationResultDto> VerifyAsync(
+        HttpClient client,
+        string provider,
+        CancellationToken cancellationToken
+    )
+    {
+        using var response = await client.PostAsync(
+            $"api/YouTube/cookies/{provider}/verify",
+            content: null,
+            cancellationToken
+        );
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(response.IsSuccessStatusCode, body);
+
+        return ParseOperation(body);
+    }
+
+    public async Task<IReadOnlyList<YouTubeCookieEntity>> LoadRowsAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var options = new DbContextOptionsBuilder<YouTubeCookiesDbContext>()
+            .UseNpgsql(ConnectionString)
+            .Options;
+        await using var context = new YouTubeCookiesDbContext(options);
+
+        return await context.CookieJars.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _application.StopAsync(CancellationToken.None);
+        await _application.DisposeAsync();
+        await MarsPostgres.DropDatabaseAsync(_databaseName, CancellationToken.None);
+        TryDeleteDirectory(_rootDirectory);
+    }
+
+    private async Task WaitForDatabaseAsync(CancellationToken cancellationToken)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+        using var client = CreateClient();
+
+        while (DateTime.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var status = await GetStatusAsync(client, cancellationToken);
+
+            if (status.DatabaseAvailable)
+            {
+                return;
+            }
+
+            await Task.Delay(200, cancellationToken);
+        }
+
+        throw new TimeoutException("MARS.YouTube не применил миграции cookies за 60 секунд.");
+    }
+
+    private static CookieOperationResultDto ParseOperation(string body)
+    {
+        var envelope = JsonSerializer.Deserialize<OperationResult<CookieOperationResultDto>>(
+            body,
+            JsonOptions
+        );
+
+        Assert.NotNull(envelope);
+        Assert.NotNull(envelope!.Result);
+
+        return envelope.Result!;
+    }
+
+    private static int ReserveFreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        return port;
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Временный каталог: best effort.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Временный каталог: best effort.
+        }
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+}
+
+internal sealed class FakeYtDlpProcessExecutor : IYtDlpProcessExecutor
+{
+    private readonly Lock _lock = new();
+    private CookieProbeOutcome _probeOutcome = CookieProbeOutcome.Verified;
+
+    public void SetProbeOutcome(CookieProbeOutcome outcome)
+    {
+        lock (_lock)
+        {
+            _probeOutcome = outcome;
+        }
+    }
+
+    public Task<YtDlpProcessResult> ExecuteAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout,
+        CancellationToken cancellationToken
+    )
+    {
+        if (arguments.Contains("--version", StringComparer.Ordinal))
+        {
+            return Task.FromResult(new YtDlpProcessResult(0, "2026.01.01\n", string.Empty, false));
+        }
+
+        CookieProbeOutcome outcome;
+        lock (_lock)
+        {
+            outcome = _probeOutcome;
+        }
+
+        return Task.FromResult(
+            outcome switch
+            {
+                CookieProbeOutcome.Verified => new YtDlpProcessResult(
+                    0,
+                    """{ "id": "dQw4w9WgXcQ", "title": "Reference", "formats": [] }""",
+                    string.Empty,
+                    false
+                ),
+                CookieProbeOutcome.Rejected => new YtDlpProcessResult(
+                    1,
+                    string.Empty,
+                    "ERROR: Sign in to confirm you're not a bot",
+                    false
+                ),
+                _ => new YtDlpProcessResult(-1, string.Empty, string.Empty, true),
+            }
+        );
+    }
+}

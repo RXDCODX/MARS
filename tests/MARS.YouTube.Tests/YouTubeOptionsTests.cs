@@ -19,6 +19,11 @@ public class YouTubeOptionsTests
         Assert.Equal(Path.Combine("/app/yt-dlp", "versions"), options.VersionsDirectory);
         Assert.Equal(Path.Combine("/app/yt-dlp", "yt-dlp-plugins"), options.PluginsDirectory);
         Assert.Equal(Path.Combine("/app/yt-dlp", "current"), options.CurrentBinaryPath);
+        Assert.Equal("/run/cookies", options.CookiesDirectory);
+        Assert.Equal(TimeSpan.FromSeconds(45), options.CookieProbeTimeout);
+        Assert.Equal(2, options.EffectiveCookieProbeMaxConcurrency);
+        Assert.True(options.HasCookieProbeYouTubeUrl);
+        Assert.True(options.HasCookieProbeYandexMusicUrl);
         Assert.Equal(TimeSpan.FromSeconds(60), options.MetadataTimeout);
         Assert.Equal(TimeSpan.FromMinutes(15), options.DownloadTimeout);
         Assert.Equal(TimeSpan.FromHours(6), options.UpdateInterval);

@@ -46,6 +46,7 @@
 | [Бизнес-логирование и MARS Dashboard](business-activity-logging.md) | Единый `IBusinessActivityLogger`, формат бизнес-активностей, Loki labels, Dashboard API, доступ и проверка |
 | [Lavalink](lavalink.md) | Аудио-узел Discord: релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
 | [YouTube: yt-dlp, PO token и cookies](youtube-yt-dlp.md) | Провайдер и плагин PO token, cookies, SoundCloud по URL, диагностика статуса и повтор при 403 |
+| [Управляемые cookies YouTube и Яндекс.Музыки](youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и миграция |
 | [Подключение бота к Telegram](telegram-bot-connection.md) | Цикл входа и проб живости, таймауты, повтор отправки, метрика `mars_telegram_bot_connected`, алерт и диагностика инцидентов |
 | [Mutation testing](mutation-testing.md) | Запуск и анализ mutation-тестов |
 | [Интеграционные тесты сервисов](integration-tests.md) | Матрица host-сервисов, Testcontainers, `.env`-блокеры и живые проверки |

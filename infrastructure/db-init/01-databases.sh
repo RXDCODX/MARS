@@ -45,6 +45,7 @@ DATABASES=(
   "mars_steam|mars_steam|MARS_STEAM_PASSWORD"
   "mars_tekken|mars_tekken|MARS_TEKKEN_PASSWORD"
   "mars_commands|mars_commands|MARS_COMMANDS_PASSWORD"
+  "mars_youtube|mars_youtube|MARS_YOUTUBE_PASSWORD"
 )
 
 # Проверяем пароли до любых изменений: частично созданный стек баз хуже, чем

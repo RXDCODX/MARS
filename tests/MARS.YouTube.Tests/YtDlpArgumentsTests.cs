@@ -253,4 +253,46 @@ public class YtDlpArgumentsTests
         Assert.DoesNotContain("--cookies", arguments);
         Assert.DoesNotContain("--extractor-args", arguments);
     }
+
+    [Fact]
+    public void ExplicitCookieSelectionOverridesEnvironmentFallback()
+    {
+        var options = Options();
+
+        var managed = YtDlpArguments.BuildMetadata(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            options,
+            new CookieFileSelection("/run/cookies/private/active-cookies.txt")
+        );
+        var none = YtDlpArguments.BuildMetadata(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            options,
+            new CookieFileSelection(null)
+        );
+
+        Assert.Equal(
+            "/run/cookies/private/active-cookies.txt",
+            managed[managed.ToList().IndexOf("--cookies") + 1]
+        );
+        Assert.DoesNotContain("--cookies", none);
+    }
+
+    [Fact]
+    public void CookieProbeUsesCandidateCookiesSkipDownloadAndKeepsWarnings()
+    {
+        var arguments = YtDlpArguments.BuildCookieProbe(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            Options(),
+            "/run/cookies/private/probe/candidate.txt"
+        );
+
+        Assert.Contains("--skip-download", arguments);
+        Assert.Contains("--dump-single-json", arguments);
+        Assert.DoesNotContain("--no-warnings", arguments);
+        Assert.Equal(
+            "/run/cookies/private/probe/candidate.txt",
+            arguments[arguments.ToList().IndexOf("--cookies") + 1]
+        );
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", arguments[^1]);
+    }
 }

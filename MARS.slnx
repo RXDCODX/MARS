@@ -178,6 +178,7 @@
   <Folder Name="/src/MARS.YouTube/">
     <Project Path="src/MARS.YouTube/MARS.YouTube.Api.Rest/MARS.YouTube.Api.Rest.csproj" />
     <Project Path="src/MARS.YouTube/MARS.YouTube.Application/MARS.YouTube.Application.csproj" />
+    <Project Path="src/MARS.YouTube/MARS.YouTube.Infrastructure.Postgres/MARS.YouTube.Infrastructure.Postgres.csproj" />
     <Project Path="src/MARS.YouTube/MARS.YouTube.Infrastructure.YtDlp/MARS.YouTube.Infrastructure.YtDlp.csproj" />
     <Project Path="src/MARS.YouTube/MARS.YouTube.Host/MARS.YouTube.Host.csproj" />
   </Folder>

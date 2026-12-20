@@ -4,8 +4,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MARS.YouTube.Integration.Tests" />
+    <InternalsVisibleTo Include="MARS.YouTube.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../MARS.YouTube.Api.Rest/MARS.YouTube.Api.Rest.csproj" />
     <ProjectReference Include="../MARS.YouTube.Application/MARS.YouTube.Application.csproj" />
+    <ProjectReference Include="../MARS.YouTube.Infrastructure.Postgres/MARS.YouTube.Infrastructure.Postgres.csproj" />
     <ProjectReference Include="../MARS.YouTube.Infrastructure.YtDlp/MARS.YouTube.Infrastructure.YtDlp.csproj" />
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj" />
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />

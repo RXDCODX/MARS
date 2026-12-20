@@ -30,14 +30,16 @@
 
 ## Cookies
 
-Если YouTube отвечает 403 даже с PO token, можно добавить cookies в формате Netscape. Файл не коммитится, монтируется в контейнер только на чтение:
+Управляемые cookies можно загружать через Control Room и `API /api/YouTube/cookies`: они проверяются живым yt-dlp, шифруются Data Protection и хранятся в БД `mars_youtube`; расшифрованный общий Netscape-файл живёт только в tmpfs `/run/cookies`. Подробности, контракт API и ограничения — в [youtube-cookies-management.md](youtube-cookies-management.md).
+
+Ручной fallback сохранён: если managed-cookies нет, можно смонтировать Netscape-файл в контейнер только на чтение и указать `YouTube__CookiesFile` (`YTDLP_COOKIES_FILE`):
 
 ```yaml
 volumes:
   - ./youtube-cookies.txt:/run/secrets/youtube-cookies.txt:ro
 ```
 
-После монтирования задайте `YTDLP_COOKIES_FILE=/run/secrets/youtube-cookies.txt` в `.env` (переменная пробрасывается в `YouTube__CookiesFile`). Пустое значение отключает аргумент `--cookies`.
+Пустое значение отключает аргумент `--cookies`. Managed-cookies всегда приоритетнее env-файла и не смешиваются с ним. Без валидной сессии Яндекс.Музыки плагин отдаёт `smart_preview`, и такие cookies отклоняются живой проверкой.
 
 ## Диагностика
 
