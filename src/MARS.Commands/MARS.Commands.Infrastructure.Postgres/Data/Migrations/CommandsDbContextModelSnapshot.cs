@@ -16,7 +16,7 @@ partial class CommandsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216110426_AddTekkenAliasesAndImages";
+    public override string LastMigrationId => "20261220124334_AddCommandDeliveryContext";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -49,6 +49,10 @@ partial class CommandsDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CallerId")
                     .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("CallerUserName")
                     .HasMaxLength(256)
                     .HasColumnType("character varying(256)");
 
@@ -100,6 +104,10 @@ partial class CommandsDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("ProcessingDurationMs")
                     .HasColumnType("integer");
 
+                b.Property<string>("ReplyTo")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
                 b.Property<string>("RequestId")
                     .IsRequired()
                     .HasMaxLength(256)
@@ -110,6 +118,10 @@ partial class CommandsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("bytea");
+
+                b.Property<string>("SourceMessageId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
 
                 b.Property<DateTimeOffset?>("StartedAtUtc")
                     .HasColumnType("timestamp with time zone");

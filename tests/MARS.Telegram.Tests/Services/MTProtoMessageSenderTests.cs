@@ -198,6 +198,38 @@ public class MTProtoMessageSenderTests
         );
     }
 
+    [Fact]
+    public async Task Ответ_На_Сообщение_Уходит_Реплаем()
+    {
+        var connection = Connection();
+        var sender = Create(connection.Object, []);
+
+        var delivered = await sender.SendAsync(123, "ответ", 55, Token);
+
+        Assert.True(delivered);
+        connection.Verify(
+            item =>
+                item.SendReplyTextAsync(
+                    It.IsAny<InputPeer>(),
+                    "ответ",
+                    55,
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+        connection.Verify(
+            item =>
+                item.SendTextAsync(
+                    It.IsAny<InputPeer>(),
+                    It.IsAny<string>(),
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static Mock<ITelegramBotConnection> Connection() => new(MockBehavior.Loose);

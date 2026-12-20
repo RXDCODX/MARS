@@ -188,11 +188,15 @@ public sealed class TelegramMessageGrpcService(
             );
         }
 
-        var delivered = await sender.SendAsync(
-            request.ChatId,
-            request.Text,
-            context.CancellationToken
-        );
+        var delivered =
+            request.ReplyToMessageId > 0
+                ? await sender.SendAsync(
+                    request.ChatId,
+                    request.Text,
+                    request.ReplyToMessageId,
+                    context.CancellationToken
+                )
+                : await sender.SendAsync(request.ChatId, request.Text, context.CancellationToken);
         if (!delivered)
         {
             throw new RpcException(

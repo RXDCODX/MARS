@@ -5,6 +5,14 @@ public interface ITelegramMessageSender
 {
     Task<int> SendToAdminsAsync(string message, CancellationToken cancellationToken);
     Task<bool> SendAsync(long chatId, string message, CancellationToken cancellationToken);
+
+    Task<bool> SendAsync(
+        long chatId,
+        string message,
+        long replyToMessageId,
+        CancellationToken cancellationToken
+    );
+
     Task<int> SendPlainToChatsAsync(
         IReadOnlyList<long> chatIds,
         string message,

@@ -178,6 +178,9 @@ public sealed class TwitchControlGrpcService(
             .Replace("  ", " ")
             .Trim();
 
+        var replyTo = request.ReplyTo?.Trim() ?? string.Empty;
+        var firstChunk = true;
+
         while (normalized.Length > MaxMessageLength)
         {
             var splitAt = normalized.LastIndexOf(' ', MaxMessageLength);
@@ -186,16 +189,32 @@ public sealed class TwitchControlGrpcService(
                 splitAt = MaxMessageLength;
             }
 
-            await client.SendMessageAsync(channel, normalized[..splitAt]);
+            await SendChunkAsync(
+                channel,
+                normalized[..splitAt],
+                firstChunk ? replyTo : string.Empty
+            );
+            firstChunk = false;
             normalized = normalized[splitAt..].TrimStart(' ');
         }
 
         if (normalized.Length > 0)
         {
-            await client.SendMessageAsync(channel, normalized);
+            await SendChunkAsync(channel, normalized, firstChunk ? replyTo : string.Empty);
         }
 
         return new ProtoTwitch.BoolResult { Success = true };
+    }
+
+    private async Task SendChunkAsync(string channel, string message, string replyTo)
+    {
+        if (!string.IsNullOrWhiteSpace(replyTo))
+        {
+            await client.SendReplyAsync(channel, replyTo, message);
+            return;
+        }
+
+        await client.SendMessageAsync(channel, message);
     }
 
     public override async Task<ProtoTwitch.BoolResult> GrantVip(
