@@ -317,7 +317,7 @@ public sealed class YouTubeCacheEvictionTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenMediaFromRamUpdatesDatabaseLastAccess()
+    public async Task OpenMediaFromRamUpdatesDatabaseLastAccessForWholeTrack()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var stack = CreateStack(store: new YouTubeMediaCacheStore(ramMaxBytes: 1024));
@@ -327,8 +327,15 @@ public sealed class YouTubeCacheEvictionTests : IDisposable
             "aaaa"u8.ToArray(),
             cancellationToken
         );
+        await SaveFileAsync(
+            "track-a",
+            YouTubeMediaKind.Video,
+            "vvvv"u8.ToArray(),
+            cancellationToken
+        );
         var old = DateTimeOffset.Parse("2025-01-01T00:00:00Z");
         await SetLastAccessAsync("track-a", YouTubeMediaKind.Audio, old, cancellationToken);
+        await SetLastAccessAsync("track-a", YouTubeMediaKind.Video, old, cancellationToken);
         stack.Store.Write("track-a", YouTubeMediaKind.Audio, CreateBuffer("aaaa"), "140", "m4a");
 
         var opened = await stack.Cache.OpenMediaAsync(
@@ -339,8 +346,9 @@ public sealed class YouTubeCacheEvictionTests : IDisposable
 
         Assert.NotNull(opened);
         Assert.Equal("aaaa", await ReadAllAsync(opened, cancellationToken));
-        var record = Assert.Single(await _repository.GetByVideoAsync("track-a", cancellationToken));
-        Assert.True(record.LastAccessUtc > old);
+        var records = await _repository.GetByVideoAsync("track-a", cancellationToken);
+        Assert.Equal(2, records.Count);
+        Assert.All(records, record => Assert.True(record.LastAccessUtc > old));
     }
 
     [Fact]
@@ -370,6 +378,51 @@ public sealed class YouTubeCacheEvictionTests : IDisposable
         Assert.NotNull(status);
         Assert.Equal("ready", status.Status);
         Assert.Empty(await _repository.GetAllAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task RamOnlyTrackIsNotReadyAfterRestartAndDownloadsOnDemand()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var beforeRestart = CreateStack();
+        beforeRestart.Store.Write(
+            "vid00000000",
+            YouTubeMediaKind.Audio,
+            CreateBuffer("ram-only"),
+            "140",
+            "m4a"
+        );
+        var initial = await beforeRestart.Cache.EnsureAsync(
+            "vid00000000",
+            "https://www.youtube.com/watch?v=vid00000000",
+            wantVideo: false,
+            cancellationToken
+        );
+        Assert.Equal("ready", initial.Status);
+
+        var afterRestart = CreateStack();
+        Assert.Null(await afterRestart.Cache.GetStatusAsync("vid00000000", cancellationToken));
+        Assert.Null(
+            await afterRestart.Cache.OpenMediaAsync(
+                "vid00000000",
+                YouTubeMediaKind.Audio,
+                cancellationToken
+            )
+        );
+
+        await AddQueueAsync(cancellationToken, "vid00000000");
+        await afterRestart.Worker.ReconcileAsync(cancellationToken);
+
+        Assert.Equal(["vid00000000"], afterRestart.Api.AudioDownloads);
+        Assert.Equal(["vid00000000"], afterRestart.Api.VideoDownloads);
+        Assert.Equal(
+            2,
+            (await _repository.GetByVideoAsync("vid00000000", cancellationToken)).Count
+        );
+        var status = await afterRestart.Cache.GetStatusAsync("vid00000000", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("ready", status.Status);
+        Assert.Equal("video", status.MediaKind);
     }
 
     private TestStack CreateStack(

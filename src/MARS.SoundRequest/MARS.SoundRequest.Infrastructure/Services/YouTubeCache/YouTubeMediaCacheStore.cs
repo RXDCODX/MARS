@@ -17,7 +17,7 @@ public sealed class YouTubeMediaCacheStore
     private long _accessSequence;
 
     public YouTubeMediaCacheStore()
-        : this(YouTubeCacheOptions.DefaultRamSizeMb) { }
+        : this(YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte) { }
 
     public YouTubeMediaCacheStore(YouTubeCacheOptions options)
         : this(

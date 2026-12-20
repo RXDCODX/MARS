@@ -9,6 +9,17 @@ namespace MARS.SoundRequest.Tests.Services;
 public sealed class YouTubeMediaCacheStoreTests
 {
     [Fact]
+    public void DefaultRamLimitIs1024Mb()
+    {
+        var store = new YouTubeMediaCacheStore();
+
+        Assert.Equal(
+            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            store.RamMaxBytes
+        );
+    }
+
+    [Fact]
     public void WriteOpenReplaceRemoveAndClear()
     {
         var store = new YouTubeMediaCacheStore();

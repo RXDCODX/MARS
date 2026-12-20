@@ -42,21 +42,22 @@ public sealed class YouTubeCacheOptions
     public long ResolveRamMaxBytes() => ResolveMaxBytes(RamSizeMb, DefaultRamSizeMb);
 
     /// <summary>
-    /// Предупреждения о некорректных явных лимитах. Пустое значение — штатный
-    /// дефолт compose, поэтому warn только для нечисловых/неположительных строк.
+    /// Предупреждения о некорректных явных лимитах. Отсутствующий в конфиге ключ
+    /// сохраняет дефолтное значение, поэтому сюда не попадает; явно пустая
+    /// строка — тоже повод предупредить и взять дефолт.
     /// </summary>
     public IReadOnlyList<string> GetLimitWarnings()
     {
         var warnings = new List<string>();
 
-        if (!string.IsNullOrWhiteSpace(DbSizeMb) && !TryParseMegabytes(DbSizeMb, out _))
+        if (!TryParseMegabytes(DbSizeMb, out _))
         {
             warnings.Add(
                 $"YouTubeCache:DbSizeMb='{DbSizeMb}' некорректно; используется {DefaultDbSizeMb} МБ."
             );
         }
 
-        if (!string.IsNullOrWhiteSpace(RamSizeMb) && !TryParseMegabytes(RamSizeMb, out _))
+        if (!TryParseMegabytes(RamSizeMb, out _))
         {
             warnings.Add(
                 $"YouTubeCache:RamSizeMb='{RamSizeMb}' некорректно; используется {DefaultRamSizeMb} МБ."

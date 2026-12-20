@@ -24,7 +24,9 @@ public sealed class YouTubeMediaCacheService(
 
     private readonly YouTubeCacheRelay _relay = relay ?? new YouTubeCacheRelay();
     private readonly ConcurrentDictionary<YouTubeCacheKey, KindState> _states = new();
-    private readonly ConcurrentDictionary<YouTubeCacheKey, DateTimeOffset> _lastDbTouch = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastDbTouch = new(
+        StringComparer.Ordinal
+    );
     private readonly Channel<bool> _reconcile = Channel.CreateBounded<bool>(
         new BoundedChannelOptions(1)
         {
@@ -98,7 +100,7 @@ public sealed class YouTubeMediaCacheService(
         var cached = store.TryOpen(videoId, kind);
         if (cached is not null)
         {
-            await TouchFromRamAsync(videoId, kind, cancellationToken);
+            await TouchFromRamAsync(videoId, cancellationToken);
             return CreateCachedMedia(kind, cached);
         }
 
@@ -120,8 +122,8 @@ public sealed class YouTubeMediaCacheService(
             return null;
         }
 
-        await repository.TouchLastAccessAsync(videoId, kind, cancellationToken);
-        _lastDbTouch[new YouTubeCacheKey(videoId, kind)] = DateTimeOffset.UtcNow;
+        await repository.TouchLastAccessAsync(videoId, cancellationToken);
+        _lastDbTouch[videoId] = DateTimeOffset.UtcNow;
 
         var evicted = store.Write(videoId, kind, buffer, row.FormatId, row.Container);
         if (evicted.Count > 0)
@@ -215,6 +217,33 @@ public sealed class YouTubeMediaCacheService(
     {
         _states.TryRemove(new YouTubeCacheKey(videoId, YouTubeMediaKind.Audio), out _);
         _states.TryRemove(new YouTubeCacheKey(videoId, YouTubeMediaKind.Video), out _);
+        _lastDbTouch.TryRemove(videoId, out _);
+    }
+
+    /// <summary>
+    /// Убирает lifecycle-состояния треков вне активного окна, не трогая медиа и
+    /// не отправляя уведомлений. Кешированные данные восстанавливаются из БД/RAM
+    /// при следующем Ensure/GetStatus/ApplyAvailable.
+    /// </summary>
+    internal void PruneStates(IReadOnlySet<string> keepVideoIds)
+    {
+        ArgumentNullException.ThrowIfNull(keepVideoIds);
+
+        foreach (var key in _states.Keys)
+        {
+            if (!keepVideoIds.Contains(key.VideoId))
+            {
+                _states.TryRemove(key, out _);
+            }
+        }
+
+        foreach (var videoId in _lastDbTouch.Keys)
+        {
+            if (!keepVideoIds.Contains(videoId))
+            {
+                _lastDbTouch.TryRemove(videoId, out _);
+            }
+        }
     }
 
     /// <summary>Пересчитывает доступность вытесненных треков по RAM и БД.</summary>
@@ -237,7 +266,6 @@ public sealed class YouTubeMediaCacheService(
             if (!audioAvailable && !videoAvailable)
             {
                 RemoveState(videoId);
-                RemoveTouchEntries(videoId);
                 await _relay.NotifyRemovedAsync(videoId);
                 continue;
             }
@@ -315,27 +343,19 @@ public sealed class YouTubeMediaCacheService(
         );
     }
 
-    private async Task TouchFromRamAsync(
-        string videoId,
-        YouTubeMediaKind kind,
-        CancellationToken cancellationToken
-    )
+    private async Task TouchFromRamAsync(string videoId, CancellationToken cancellationToken)
     {
-        var key = new YouTubeCacheKey(videoId, kind);
         var now = DateTimeOffset.UtcNow;
-        if (_lastDbTouch.TryGetValue(key, out var lastTouch) && now - lastTouch < DbTouchThrottle)
+        if (
+            _lastDbTouch.TryGetValue(videoId, out var lastTouch)
+            && now - lastTouch < DbTouchThrottle
+        )
         {
             return;
         }
 
-        await repository.TouchLastAccessAsync(videoId, kind, cancellationToken);
-        _lastDbTouch[key] = now;
-    }
-
-    private void RemoveTouchEntries(string videoId)
-    {
-        _lastDbTouch.TryRemove(new YouTubeCacheKey(videoId, YouTubeMediaKind.Audio), out _);
-        _lastDbTouch.TryRemove(new YouTubeCacheKey(videoId, YouTubeMediaKind.Video), out _);
+        await repository.TouchLastAccessAsync(videoId, cancellationToken);
+        _lastDbTouch[videoId] = now;
     }
 
     private void ApplyAvailable(string videoId, IReadOnlyList<YouTubeCacheMediaRecord> rows)

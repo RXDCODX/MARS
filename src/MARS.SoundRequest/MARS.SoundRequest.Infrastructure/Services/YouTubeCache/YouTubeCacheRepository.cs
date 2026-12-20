@@ -126,7 +126,7 @@ public sealed class YouTubeCacheRepository(IDbContextFactory<MediaDbContext> dbF
             .YouTubeCacheMedia.Where(media => media.VideoId == videoId && media.Kind == kind)
             .ExecuteDeleteAsync(cancellationToken);
 
-        if (dbMaxBytes > 0)
+        if (dbMaxBytes > 0 && dbMaxBytes < long.MaxValue)
         {
             var remaining = await db
                 .YouTubeCacheMedia.AsNoTracking()
@@ -246,12 +246,21 @@ public sealed class YouTubeCacheRepository(IDbContextFactory<MediaDbContext> dbF
     )
     {
         var evictedVideoIds = new List<string>();
-        if (dbMaxBytes <= 0)
+        if (dbMaxBytes <= 0 || dbMaxBytes == long.MaxValue)
         {
             return evictedVideoIds;
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var existingTotal = await db.YouTubeCacheMedia.SumAsync(
+            media => (long?)media.TotalBytes,
+            cancellationToken
+        );
+        if (existingTotal is null || existingTotal <= dbMaxBytes)
+        {
+            return evictedVideoIds;
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         var rows = await db
@@ -296,9 +305,14 @@ public sealed class YouTubeCacheRepository(IDbContextFactory<MediaDbContext> dbF
         return evictedVideoIds;
     }
 
-    public async Task TouchLastAccessAsync(
+    public Task TouchLastAccessAsync(
         string videoId,
         YouTubeMediaKind kind,
+        CancellationToken cancellationToken = default
+    ) => TouchLastAccessAsync(videoId, cancellationToken);
+
+    public async Task TouchLastAccessAsync(
+        string videoId,
         CancellationToken cancellationToken = default
     )
     {
@@ -306,7 +320,7 @@ public sealed class YouTubeCacheRepository(IDbContextFactory<MediaDbContext> dbF
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await db
-            .YouTubeCacheMedia.Where(media => media.VideoId == videoId && media.Kind == kind)
+            .YouTubeCacheMedia.Where(media => media.VideoId == videoId)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(media => media.LastAccessUtc, now),
                 cancellationToken

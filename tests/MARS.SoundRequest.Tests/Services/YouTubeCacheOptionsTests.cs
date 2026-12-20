@@ -49,15 +49,80 @@ public sealed class YouTubeCacheOptionsTests
         Assert.Equal(10 * YouTubeCacheOptions.Megabyte, valid.ResolveDbMaxBytes());
         Assert.Equal(20 * YouTubeCacheOptions.Megabyte, valid.ResolveRamMaxBytes());
 
-        var unset = new YouTubeCacheOptions { DbSizeMb = "", RamSizeMb = " " };
-        Assert.Empty(unset.GetLimitWarnings());
+        var emptyExplicit = new YouTubeCacheOptions { DbSizeMb = "", RamSizeMb = " " };
+        var emptyWarnings = emptyExplicit.GetLimitWarnings();
+        Assert.Equal(2, emptyWarnings.Count);
+        Assert.Contains(
+            emptyWarnings,
+            warning => warning.Contains("DbSizeMb", StringComparison.Ordinal)
+        );
+        Assert.Contains(
+            emptyWarnings,
+            warning => warning.Contains("RamSizeMb", StringComparison.Ordinal)
+        );
         Assert.Equal(
             YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
-            unset.ResolveDbMaxBytes()
+            emptyExplicit.ResolveDbMaxBytes()
         );
         Assert.Equal(
             YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
-            unset.ResolveRamMaxBytes()
+            emptyExplicit.ResolveRamMaxBytes()
+        );
+    }
+
+    [Fact]
+    public void MissingKeysUseDefaultsWithoutWarnings()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["YouTubeCache:RetryCount"] = "0" }
+            )
+            .Build();
+
+        var options = configuration
+            .GetSection(YouTubeCacheOptions.SectionName)
+            .Get<YouTubeCacheOptions>();
+
+        Assert.NotNull(options);
+        Assert.Empty(options.GetLimitWarnings());
+        Assert.Equal(
+            YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
+            options.ResolveDbMaxBytes()
+        );
+        Assert.Equal(
+            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            options.ResolveRamMaxBytes()
+        );
+    }
+
+    [Fact]
+    public void ExplicitEmptyValuesBindAndWarn()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["YouTubeCache:DbSizeMb"] = "",
+                    ["YouTubeCache:RamSizeMb"] = "",
+                }
+            )
+            .Build();
+
+        var options = configuration
+            .GetSection(YouTubeCacheOptions.SectionName)
+            .Get<YouTubeCacheOptions>();
+
+        Assert.NotNull(options);
+        Assert.Equal(string.Empty, options.DbSizeMb);
+        Assert.Equal(string.Empty, options.RamSizeMb);
+        Assert.Equal(2, options.GetLimitWarnings().Count);
+        Assert.Equal(
+            YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
+            options.ResolveDbMaxBytes()
+        );
+        Assert.Equal(
+            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            options.ResolveRamMaxBytes()
         );
     }
 
