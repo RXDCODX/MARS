@@ -16,7 +16,7 @@ namespace MARS.SoundRequest.Tests.Services;
 
 /// <summary>
 /// Окно фонового кеша: текущий + 3 в БД, текущий + следующий в RAM; всё, что
-/// выпало из очереди, удаляется из обеих областей.
+/// выпало из окна, остаётся в кеше до вытеснения по LRU-лимитам.
 /// </summary>
 public sealed class YouTubeCacheWindowWorkerTests : IDisposable
 {
@@ -45,7 +45,12 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
                 VideoMaxHeight = 1080,
             }
         );
-        _cache = new YouTubeMediaCacheService(_repository, _store, options);
+        _cache = new YouTubeMediaCacheService(
+            _repository,
+            _store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
         _worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,
@@ -70,7 +75,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task CachesFourInDatabaseAndTwoInMemoryThenCleansUpQueueHead()
+    public async Task CachesFourInDatabaseAndTwoInMemoryAndKeepsTracksOutsideWindow()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await AddQueueAsync(cancellationToken);
@@ -125,10 +130,11 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         all = await _repository.GetAllAsync(cancellationToken);
         storedIds = all.Select(item => item.VideoId).Distinct().OrderBy(id => id).ToArray();
         Assert.Equal(
-            new[] { "vid00000001", "vid00000002", "vid00000003", "vid00000004" },
+            new[] { "vid00000000", "vid00000001", "vid00000002", "vid00000003", "vid00000004" },
             storedIds
         );
-        Assert.False(_store.Contains("vid00000000", YouTubeMediaKind.Audio));
+        // Ушедший из окна трек остаётся в кеше, пока не заполнит лимит.
+        Assert.True(_store.Contains("vid00000000", YouTubeMediaKind.Audio));
         Assert.True(_store.Contains("vid00000001", YouTubeMediaKind.Video));
         Assert.True(_store.Contains("vid00000002", YouTubeMediaKind.Video));
         Assert.False(_store.Contains("vid00000003", YouTubeMediaKind.Audio));
@@ -141,8 +147,11 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
 
         await _worker.ReconcileAsync(cancellationToken);
 
-        Assert.Empty(await _repository.GetAllAsync(cancellationToken));
-        Assert.Equal(0, _store.TotalBytes);
+        Assert.Equal(5, (await _repository.GetAllAsync(cancellationToken)).Count / 2);
+        Assert.True(_store.Contains("vid00000000", YouTubeMediaKind.Audio));
+        var status = await _cache.GetStatusAsync("vid00000000", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("ready", status.Status);
     }
 
     [Fact]
@@ -193,7 +202,13 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             }
         );
         var store = new YouTubeMediaCacheStore();
-        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var activity = new Mock<IBusinessActivityLogger>();
         var worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,
@@ -203,7 +218,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             new FakeYouTubeApi(failAudio: true),
             new Mock<IYtDlpMediaApi>().Object,
             options,
-            Mock.Of<IBusinessActivityLogger>(),
+            activity.Object,
             NullLogger<YouTubeCacheWindowWorker>.Instance
         );
 
@@ -216,6 +231,17 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         Assert.NotNull(status);
         Assert.Equal("failed", status.Status);
         Assert.Equal("video", status.MediaKind);
+
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(item =>
+                        item.Action == "prefetch-failed"
+                        && item.Summary.Contains("audio download failed", StringComparison.Ordinal)
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -276,7 +302,12 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             }
         );
         var store = new YouTubeMediaCacheStore();
-        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
         var worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,
@@ -362,7 +393,12 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             }
         );
         var store = new YouTubeMediaCacheStore();
-        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
         var worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,
@@ -409,6 +445,387 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         );
     }
 
+    [Fact]
+    public async Task FailedStateOutsideWindowIsPrunedAndRetriedOnRequeue()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await AddTracksAsync(count: 1, cancellationToken);
+        var options = Options.Create(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "retry"),
+                ChunkSizeBytes = 4,
+                RetryCount = 0,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 2,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+            }
+        );
+        var store = new YouTubeMediaCacheStore();
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var api = new FakeYouTubeApi(failAudio: true, failureMessage: "audio boom")
+        {
+            FailVideo = true,
+        };
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            api,
+            new Mock<IYtDlpMediaApi>().Object,
+            options,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        var failed = await cache.GetStatusAsync("vid00000000", cancellationToken);
+        Assert.NotNull(failed);
+        Assert.Equal("failed", failed.Status);
+        Assert.Equal(1, api.AudioAttemptCount);
+        Assert.Equal(1, api.VideoAttemptCount);
+
+        // Пока трек в активном окне, состояние Failed сохраняется и не даёт
+        // бесконечно повторять загрузку на каждом проходе сверки.
+        await worker.ReconcileAsync(cancellationToken);
+        Assert.Equal(1, api.AudioAttemptCount);
+        Assert.Equal(1, api.VideoAttemptCount);
+        Assert.Empty(await _repository.GetAllAsync(cancellationToken));
+
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await db.QueueItems.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        // Вне окна состояние Failed очищено: ни медиа, ни RAM, ни статуса.
+        Assert.Null(await cache.GetStatusAsync("vid00000000", cancellationToken));
+
+        await AddTracksAsync(count: 1, cancellationToken);
+        api.FailAudio = false;
+        api.FailVideo = false;
+        var queued = await cache.EnsureAsync(
+            "vid00000000",
+            "https://www.youtube.com/watch?v=vid00000000",
+            wantVideo: true,
+            cancellationToken
+        );
+        Assert.Equal("queued", queued.Status);
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        Assert.Equal(2, api.AudioAttemptCount);
+        Assert.Equal(2, api.VideoAttemptCount);
+        Assert.Equal(1, api.AudioDownloadCount);
+        Assert.Equal(1, api.VideoDownloadCount);
+        Assert.Equal(
+            2,
+            (await _repository.GetByVideoAsync("vid00000000", cancellationToken)).Count
+        );
+        var ready = await cache.GetStatusAsync("vid00000000", cancellationToken);
+        Assert.NotNull(ready);
+        Assert.Equal("ready", ready.Status);
+        Assert.Equal("video", ready.MediaKind);
+    }
+
+    [Fact]
+    public async Task RamOnlyReadyStateOutsideWindowIsRestoredAfterPrune()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        _store.Write("ram-only-key", YouTubeMediaKind.Audio, CreateBuffer("ram"), "140", "m4a");
+        var ensured = await _cache.EnsureAsync(
+            "ram-only-key",
+            "https://www.youtube.com/watch?v=ram-only-key",
+            wantVideo: false,
+            cancellationToken
+        );
+        Assert.Equal("ready", ensured.Status);
+
+        await _worker.ReconcileAsync(cancellationToken);
+
+        var status = await _cache.GetStatusAsync("ram-only-key", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("ready", status.Status);
+        Assert.Equal("audio", status.MediaKind);
+        Assert.Equal("/api/SoundRequest/cache/ram-only-key/audio.m4a", status.MediaUrl);
+    }
+
+    [Fact]
+    public async Task FailureSummarySanitizesUrlsCredentialsCookiesAndTruncatesLength()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var cases = new[]
+        {
+            (
+                Message: "bad (https://user:pass@example.com/watch?v=1&token=SECRET#frag)",
+                Required: "<url>",
+                Forbidden: new[] { "https://", "user:pass", "SECRET" }
+            ),
+            (
+                Message: "url=https://example.com/path?token=SECRET2",
+                Required: "url=<url>",
+                Forbidden: new[] { "https://", "SECRET2" }
+            ),
+            (
+                Message: "socks5://user:pass@proxy.example:1080 failed",
+                Required: "<url>",
+                Forbidden: new[] { "socks5://", "user:pass", "proxy.example" }
+            ),
+            (
+                Message: "proxy=socks5h://user:pass@host:1080?token=SECRET3",
+                Required: "<url>",
+                Forbidden: new[] { "socks5h://", "user:pass", "SECRET3" }
+            ),
+            (
+                Message: "--cookies C:\\secret\\cookies.txt failed",
+                Required: "--cookies <cookies>",
+                Forbidden: new[] { "secret", "cookies.txt" }
+            ),
+        };
+
+        for (var index = 0; index < cases.Length; index++)
+        {
+            var failure = await RunFailingDownloadAsync(
+                cases[index].Message,
+                index,
+                cancellationToken
+            );
+
+            Assert.StartsWith(
+                "не удалось загрузить медиа (audio) в кэш:",
+                failure.Summary,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(cases[index].Required, failure.Summary, StringComparison.Ordinal);
+            foreach (var forbidden in cases[index].Forbidden)
+            {
+                Assert.DoesNotContain(
+                    forbidden,
+                    failure.Summary,
+                    StringComparison.OrdinalIgnoreCase
+                );
+            }
+        }
+
+        var longFailure = await RunFailingDownloadAsync(
+            new string('x', 2500),
+            cases.Length,
+            cancellationToken
+        );
+        Assert.True(
+            longFailure.Summary.Length <= 1200,
+            $"Summary слишком длинный: {longFailure.Summary.Length}"
+        );
+        Assert.Contains("xxxx", longFailure.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LongDownloadRefreshesProtectedWindowBeforeSaveAndStoreWrite()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string downloading = "vid00000000";
+        const string oldProtected = "vid00000001";
+        const string newProtected = "vid00000002";
+        const string victim = "other000001";
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await db.QueueItems.ExecuteDeleteAsync(cancellationToken);
+            await db.Tracks.ExecuteDeleteAsync(cancellationToken);
+            await db.YouTubeCacheChunks.ExecuteDeleteAsync(cancellationToken);
+            await db.YouTubeCacheMedia.ExecuteDeleteAsync(cancellationToken);
+
+            var ids = new[] { downloading, oldProtected, newProtected };
+            for (var index = 0; index < ids.Length; index++)
+            {
+                var track = new BaseTrackInfo
+                {
+                    Id = Guid.NewGuid(),
+                    TrackName = $"Трек {index}",
+                    Url = new Uri($"https://www.youtube.com/watch?v={ids[index]}"),
+                    VideoId = ids[index],
+                    Duration = TimeSpan.FromMinutes(3),
+                };
+                db.Tracks.Add(track);
+                db.QueueItems.Add(
+                    new QueueItem
+                    {
+                        Id = Guid.NewGuid(),
+                        TrackId = track.Id,
+                        Track = track,
+                        QueueOrder = index,
+                        RequestedByTwitchId = "viewer",
+                    }
+                );
+            }
+
+            var old = DateTimeOffset.Parse("2020-01-01T00:00:00Z");
+            var newer = DateTimeOffset.Parse("2021-01-01T00:00:00Z");
+            db.YouTubeCacheMedia.Add(
+                new YouTubeCacheMedia
+                {
+                    VideoId = newProtected,
+                    Kind = YouTubeMediaKind.Audio,
+                    Container = "m4a",
+                    FormatId = "140",
+                    TotalBytes = 400_000,
+                    UpdatedAtUtc = old,
+                    LastAccessUtc = old,
+                }
+            );
+            db.YouTubeCacheMedia.Add(
+                new YouTubeCacheMedia
+                {
+                    VideoId = victim,
+                    Kind = YouTubeMediaKind.Audio,
+                    Container = "m4a",
+                    FormatId = "140",
+                    TotalBytes = 400_000,
+                    UpdatedAtUtc = newer,
+                    LastAccessUtc = newer,
+                }
+            );
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var store = new YouTubeMediaCacheStore(ramMaxBytes: 8);
+        store.Write(newProtected, YouTubeMediaKind.Audio, CreateBuffer("nnnn"), "140", "m4a");
+        store.Write(victim, YouTubeMediaKind.Audio, CreateBuffer("vvvv"), "140", "m4a");
+        var options = Options.Create(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "stale-window"),
+                ChunkSizeBytes = 64 * 1024,
+                RetryCount = 0,
+                PersistentWindowTracks = 2,
+                MemoryWindowTracks = 1,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+                DbSizeMb = "1",
+                RamSizeMb = "1024",
+            }
+        );
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var api = new FakeYouTubeApi { AudioPayloadSize = 300_000 };
+        var queueChanged = false;
+        api.OnAudioDownload = async () =>
+        {
+            queueChanged = true;
+            await using var db = await _factory.CreateDbContextAsync(cancellationToken);
+            await db
+                .QueueItems.Where(item => item.Track!.VideoId == newProtected)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(item => item.QueueOrder, 1),
+                    cancellationToken
+                );
+            await db
+                .QueueItems.Where(item => item.Track!.VideoId == oldProtected)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(item => item.QueueOrder, 2),
+                    cancellationToken
+                );
+        };
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            api,
+            new Mock<IYtDlpMediaApi>().Object,
+            options,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        Assert.True(queueChanged);
+        Assert.Single(await _repository.GetByVideoAsync(newProtected, cancellationToken));
+        Assert.Empty(await _repository.GetByVideoAsync(victim, cancellationToken));
+        Assert.Equal(2, (await _repository.GetByVideoAsync(downloading, cancellationToken)).Count);
+        Assert.True(store.Contains(newProtected, YouTubeMediaKind.Audio));
+        Assert.False(store.Contains(victim, YouTubeMediaKind.Audio));
+        Assert.True(store.Contains(downloading, YouTubeMediaKind.Audio));
+        Assert.True(store.Contains(downloading, YouTubeMediaKind.Video));
+    }
+
+    private async Task<BusinessActivity> RunFailingDownloadAsync(
+        string failureMessage,
+        int index,
+        CancellationToken cancellationToken
+    )
+    {
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await db.QueueItems.ExecuteDeleteAsync(cancellationToken);
+            await db.Tracks.ExecuteDeleteAsync(cancellationToken);
+            await db.YouTubeCacheChunks.ExecuteDeleteAsync(cancellationToken);
+            await db.YouTubeCacheMedia.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await AddTracksAsync(count: 1, cancellationToken);
+        var activities = new List<BusinessActivity>();
+        var activity = new Mock<IBusinessActivityLogger>();
+        activity
+            .Setup(logger => logger.Log(It.IsAny<BusinessActivity>()))
+            .Callback<BusinessActivity>(activities.Add);
+        var options = Options.Create(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, $"sanitize-{index}"),
+                ChunkSizeBytes = 4,
+                RetryCount = 0,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 1,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+            }
+        );
+        var store = new YouTubeMediaCacheStore();
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            new FakeYouTubeApi(failAudio: true, failureMessage: failureMessage),
+            new Mock<IYtDlpMediaApi>().Object,
+            options,
+            activity.Object,
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        return Assert.Single(activities, item => item.Action == "prefetch-failed");
+    }
+
+    private static ChunkedBuffer CreateBuffer(string content)
+    {
+        var buffer = new ChunkedBuffer(chunkSizeBytes: 4);
+        buffer.Append(Encoding.ASCII.GetBytes(content));
+        buffer.Complete();
+        return buffer;
+    }
+
     private Task AddQueueAsync(CancellationToken cancellationToken) =>
         AddTracksAsync(count: 5, cancellationToken);
 
@@ -444,8 +861,31 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private sealed class FakeYouTubeApi(bool failAudio = false) : IYouTubeApi
+    private sealed class FakeYouTubeApi(
+        bool failAudio = false,
+        string failureMessage = "audio download failed"
+    ) : IYouTubeApi
     {
+        public bool FailAudio { get; set; } = failAudio;
+
+        public bool FailVideo { get; set; }
+
+        public string FailureMessage { get; set; } = failureMessage;
+
+        public int AudioPayloadSize { get; set; }
+
+        public Func<Task>? OnAudioDownload { get; set; }
+
+        public Func<Task>? OnVideoDownload { get; set; }
+
+        public int AudioAttemptCount { get; private set; }
+
+        public int VideoAttemptCount { get; private set; }
+
+        public int AudioDownloadCount { get; private set; }
+
+        public int VideoDownloadCount { get; private set; }
+
         public Task<IReadOnlyList<YouTubePlaylistInfo>> SearchPlaylistsAsync(
             string query,
             CancellationToken cancellationToken = default
@@ -483,31 +923,56 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
                 new YouTubeVideoStream("609", "mp4", 640, 360, 500000, true),
             ]);
 
-        public Task DownloadAsync(
+        public async Task DownloadAsync(
             string videoId,
             YouTubeAudioStream stream,
             string filePath,
             CancellationToken cancellationToken = default
         )
         {
-            if (failAudio)
+            AudioAttemptCount++;
+            if (FailAudio)
             {
-                throw new InvalidOperationException("audio download failed");
+                throw new InvalidOperationException(FailureMessage);
             }
 
-            File.WriteAllBytes(filePath, Encoding.UTF8.GetBytes($"audio-{videoId}"));
-            return Task.CompletedTask;
+            AudioDownloadCount++;
+            var content =
+                AudioPayloadSize > 0
+                    ? new byte[AudioPayloadSize]
+                    : Encoding.UTF8.GetBytes($"audio-{videoId}");
+            await File.WriteAllBytesAsync(filePath, content, cancellationToken);
+            if (OnAudioDownload is not null)
+            {
+                await OnAudioDownload();
+            }
         }
 
-        public Task<string?> DownloadVideoAsync(
+        public async Task<string?> DownloadVideoAsync(
             string videoId,
             YouTubeVideoStream stream,
             string filePath,
             CancellationToken cancellationToken = default
         )
         {
-            File.WriteAllBytes(filePath, Encoding.UTF8.GetBytes($"video-{videoId}"));
-            return Task.FromResult<string?>("mp4");
+            VideoAttemptCount++;
+            if (FailVideo)
+            {
+                throw new InvalidOperationException(FailureMessage);
+            }
+
+            VideoDownloadCount++;
+            await File.WriteAllBytesAsync(
+                filePath,
+                Encoding.UTF8.GetBytes($"video-{videoId}"),
+                cancellationToken
+            );
+            if (OnVideoDownload is not null)
+            {
+                await OnVideoDownload();
+            }
+
+            return "mp4";
         }
     }
 }

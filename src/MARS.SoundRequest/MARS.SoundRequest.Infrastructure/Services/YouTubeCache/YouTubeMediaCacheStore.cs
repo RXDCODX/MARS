@@ -4,14 +4,33 @@ using MARS.SoundRequest.Domain.Entities;
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 
 /// <summary>
-/// Потокобезопасное хранилище медиа YouTube в managed-куче. Состав ограничен
-/// окном «текущий + следующий» через <see cref="Prune" />.
+/// Потокобезопасное хранилище медиа YouTube в managed-куче с LRU-вытеснением
+/// треков целиком по байтовому лимиту и защитой окна активной очереди.
 /// </summary>
 public sealed class YouTubeMediaCacheStore
 {
     private readonly Lock _sync = new();
     private readonly Dictionary<YouTubeCacheKey, Entry> _entries = new();
+    private readonly long _ramMaxBytes;
+    private HashSet<string> _protectedVideoIds = new(StringComparer.Ordinal);
     private long _totalBytes;
+    private long _accessSequence;
+
+    public YouTubeMediaCacheStore()
+        : this(YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte) { }
+
+    public YouTubeMediaCacheStore(YouTubeCacheOptions options)
+        : this(
+            options?.ResolveRamMaxBytes()
+                ?? YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte
+        ) { }
+
+    public YouTubeMediaCacheStore(long ramMaxBytes)
+    {
+        _ramMaxBytes = Math.Max(1, ramMaxBytes);
+    }
+
+    public long RamMaxBytes => _ramMaxBytes;
 
     public long TotalBytes
     {
@@ -24,7 +43,7 @@ public sealed class YouTubeMediaCacheStore
         }
     }
 
-    public void Write(
+    public IReadOnlyList<string> Write(
         string videoId,
         YouTubeMediaKind kind,
         ChunkedBuffer buffer,
@@ -42,10 +61,12 @@ public sealed class YouTubeMediaCacheStore
             if (_entries.TryGetValue(key, out var previous))
             {
                 _totalBytes -= previous.Buffer.Length;
+                _entries.Remove(key);
             }
 
-            _entries[key] = new Entry(buffer, formatId, container);
+            _entries[key] = new Entry(buffer, formatId, container, ++_accessSequence);
             _totalBytes += buffer.Length;
+            return EvictToFit(videoId);
         }
     }
 
@@ -60,6 +81,7 @@ public sealed class YouTubeMediaCacheStore
                 return null;
             }
 
+            entry.AccessOrder = ++_accessSequence;
             return new YouTubeCacheReadResult(
                 new ChunkedBufferStream(entry.Buffer),
                 entry.Buffer.Length,
@@ -79,30 +101,47 @@ public sealed class YouTubeMediaCacheStore
         }
     }
 
+    public bool TryGetMetadata(
+        string videoId,
+        YouTubeMediaKind kind,
+        out string? formatId,
+        out string? container
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(videoId);
+
+        lock (_sync)
+        {
+            if (_entries.TryGetValue(new YouTubeCacheKey(videoId, kind), out var entry))
+            {
+                formatId = entry.FormatId;
+                container = entry.Container;
+                return true;
+            }
+
+            formatId = null;
+            container = null;
+            return false;
+        }
+    }
+
+    public void SetProtectedVideoIds(IReadOnlySet<string> videoIds)
+    {
+        ArgumentNullException.ThrowIfNull(videoIds);
+
+        lock (_sync)
+        {
+            _protectedVideoIds = new HashSet<string>(videoIds, StringComparer.Ordinal);
+        }
+    }
+
     public void Remove(string videoId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(videoId);
 
         lock (_sync)
         {
-            RemoveCore(new YouTubeCacheKey(videoId, YouTubeMediaKind.Audio));
-            RemoveCore(new YouTubeCacheKey(videoId, YouTubeMediaKind.Video));
-        }
-    }
-
-    /// <summary>Оставляет в памяти только ролики из переданного множества.</summary>
-    public void Prune(IReadOnlySet<string> keepVideoIds)
-    {
-        lock (_sync)
-        {
-            var staleKeys = _entries
-                .Keys.Where(key => !keepVideoIds.Contains(key.VideoId))
-                .ToList();
-
-            foreach (var key in staleKeys)
-            {
-                RemoveCore(key);
-            }
+            RemoveTrackCore(videoId);
         }
     }
 
@@ -115,6 +154,45 @@ public sealed class YouTubeMediaCacheStore
         }
     }
 
+    private IReadOnlyList<string> EvictToFit(string currentVideoId)
+    {
+        var evicted = new List<string>();
+
+        while (_totalBytes > _ramMaxBytes)
+        {
+            var oldest = _entries
+                .GroupBy(pair => pair.Key.VideoId, StringComparer.Ordinal)
+                .Where(group =>
+                    !string.Equals(group.Key, currentVideoId, StringComparison.Ordinal)
+                    && !_protectedVideoIds.Contains(group.Key)
+                )
+                .Select(group => new
+                {
+                    VideoId = group.Key,
+                    AccessOrder = group.Max(pair => pair.Value.AccessOrder),
+                })
+                .OrderBy(candidate => candidate.AccessOrder)
+                .ThenBy(candidate => candidate.VideoId, StringComparer.Ordinal)
+                .FirstOrDefault();
+
+            if (oldest is null)
+            {
+                break;
+            }
+
+            RemoveTrackCore(oldest.VideoId);
+            evicted.Add(oldest.VideoId);
+        }
+
+        return evicted;
+    }
+
+    private void RemoveTrackCore(string videoId)
+    {
+        RemoveCore(new YouTubeCacheKey(videoId, YouTubeMediaKind.Audio));
+        RemoveCore(new YouTubeCacheKey(videoId, YouTubeMediaKind.Video));
+    }
+
     private void RemoveCore(YouTubeCacheKey key)
     {
         if (_entries.Remove(key, out var entry))
@@ -123,12 +201,19 @@ public sealed class YouTubeMediaCacheStore
         }
     }
 
-    private sealed class Entry(ChunkedBuffer buffer, string? formatId, string? container)
+    private sealed class Entry(
+        ChunkedBuffer buffer,
+        string? formatId,
+        string? container,
+        long accessOrder
+    )
     {
         public ChunkedBuffer Buffer { get; } = buffer;
 
         public string? FormatId { get; } = formatId;
 
         public string? Container { get; } = container;
+
+        public long AccessOrder { get; set; } = accessOrder;
     }
 }

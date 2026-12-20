@@ -105,6 +105,28 @@ public sealed class YouTubeCacheStateApplierTests : IDisposable
                 Assert.Equal("ready", stored.CacheStatus);
             }
 
+            const string audioUrl = "/api/SoundRequest/cache/vid00000000/audio.m4a";
+            await relay.NotifyCompletedAsync(
+                new YouTubeCacheCompletion(
+                    "vid00000000",
+                    YouTubeMediaKind.Audio,
+                    true,
+                    audioUrl,
+                    null,
+                    ReplacesReadyMedia: true
+                )
+            );
+
+            await using (var verify = await _factory.CreateDbContextAsync(cancellationToken))
+            {
+                var stored = await verify
+                    .Tracks.AsNoTracking()
+                    .SingleAsync(item => item.Id == track.Id, cancellationToken);
+                Assert.Equal(audioUrl, stored.MediaUrl);
+                Assert.Equal("audio", stored.MediaKind);
+                Assert.Equal("ready", stored.CacheStatus);
+            }
+
             await relay.NotifyRemovedAsync("vid00000000");
 
             await using (var verify = await _factory.CreateDbContextAsync(cancellationToken))

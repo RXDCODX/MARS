@@ -70,7 +70,13 @@ public sealed class YouTubeCacheStateApplier(
         var hasChanges = false;
         foreach (var track in tracks)
         {
-            hasChanges |= Apply(track, kind, status, completion.MediaUrl);
+            hasChanges |= Apply(
+                track,
+                kind,
+                status,
+                completion.MediaUrl,
+                completion.ReplacesReadyMedia
+            );
         }
 
         if (hasChanges)
@@ -183,13 +189,36 @@ public sealed class YouTubeCacheStateApplier(
     private static bool RefersToCacheKey(SoundTrackInfo? track, string cacheKey) =>
         MediaCacheIdentity.MatchesCacheKey(track, cacheKey);
 
-    private static bool Apply(SoundTrackInfo track, string kind, string status, string? mediaUrl)
+    private static bool Apply(
+        SoundTrackInfo track,
+        string kind,
+        string status,
+        string? mediaUrl,
+        bool replacesReadyMedia
+    )
     {
         var currentStatus = Normalize(track.CacheStatus);
         var currentKind = Normalize(track.MediaKind);
 
         if (status == "ready")
         {
+            if (replacesReadyMedia)
+            {
+                if (
+                    string.Equals(track.MediaUrl, mediaUrl, StringComparison.Ordinal)
+                    && string.Equals(track.MediaKind, kind, StringComparison.Ordinal)
+                    && currentStatus == "ready"
+                )
+                {
+                    return false;
+                }
+
+                track.MediaUrl = mediaUrl;
+                track.MediaKind = kind;
+                track.CacheStatus = "ready";
+                return true;
+            }
+
             if (kind == "audio" && currentStatus == "ready" && currentKind == "video")
             {
                 return false;

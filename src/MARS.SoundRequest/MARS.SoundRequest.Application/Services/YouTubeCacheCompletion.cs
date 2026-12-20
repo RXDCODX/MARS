@@ -8,5 +8,6 @@ public sealed record YouTubeCacheCompletion(
     YouTubeMediaKind Kind,
     bool Succeeded,
     string? MediaUrl,
-    string? FailureReason
+    string? FailureReason,
+    bool ReplacesReadyMedia = false
 );

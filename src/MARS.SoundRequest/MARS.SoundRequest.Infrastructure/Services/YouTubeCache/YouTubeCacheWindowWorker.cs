@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Services;
@@ -13,10 +14,11 @@ using SoundTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 
 /// <summary>
-/// Фоновый воркер оконного кеша YouTube: текущий + 3 следующих трека в БД,
-/// текущий + следующий в RAM. Всё, что выпало из окна, удаляется.
+/// Фоновый воркер кеша YouTube: текущий + 3 следующих трека прогреваются в БД,
+/// текущий + следующий — в RAM; всё остальное живёт до заполнения байтовых
+/// лимитов и вытесняется по LRU целиком по треку.
 /// </summary>
-public sealed class YouTubeCacheWindowWorker(
+public sealed partial class YouTubeCacheWindowWorker(
     IDbContextFactory<MediaDbContext> dbFactory,
     YouTubeCacheRepository repository,
     YouTubeMediaCacheStore store,
@@ -30,6 +32,7 @@ public sealed class YouTubeCacheWindowWorker(
 ) : BackgroundService
 {
     private const string FallbackFailureReason = "Не удалось скачать медиа.";
+    private const int MaxFailureReasonLength = 1000;
     private static readonly TimeSpan ReconcileInterval = TimeSpan.FromSeconds(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -60,21 +63,31 @@ public sealed class YouTubeCacheWindowWorker(
         }
     }
 
-    /// <summary>Один проход сверки окна: очистка, подъём RAM и прогрев БД.</summary>
+    /// <summary>Один проход сверки окна: подрезка БД по лимиту, подъём RAM и прогрев.</summary>
     public async Task ReconcileAsync(CancellationToken cancellationToken = default)
     {
         var snapshot = await LoadWindowAsync(cancellationToken);
         var persistentIds = snapshot
             .Persistent.Select(item => item.CacheKey)
             .ToHashSet(StringComparer.Ordinal);
+        store.SetProtectedVideoIds(persistentIds);
+        cache.PruneStates(persistentIds);
+
+        var evictedByLimit = await repository.TrimToLimitAsync(
+            options.Value.ResolveDbMaxBytes(),
+            persistentIds,
+            cancellationToken
+        );
+        if (evictedByLimit.Count > 0)
+        {
+            await cache.HandleEvictedAsync(evictedByLimit, cancellationToken);
+        }
+
         var allMedia = await repository.GetAllAsync(cancellationToken);
         var mediaByVideo = allMedia
             .Where(media => persistentIds.Contains(media.VideoId))
             .GroupBy(media => media.VideoId)
             .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
-
-        await CleanupOutsideWindowAsync(allMedia, persistentIds, cancellationToken);
-        cache.PruneStates(persistentIds);
 
         var readyEvents = await LoadReadyMediaAsync(snapshot, mediaByVideo, cancellationToken);
 
@@ -92,7 +105,11 @@ public sealed class YouTubeCacheWindowWorker(
 
             foreach (var kind in kinds)
             {
-                if (rows.Any(row => row.Kind == kind) || cache.IsFailed(item.CacheKey, kind))
+                if (
+                    rows.Any(row => row.Kind == kind)
+                    || store.Contains(item.CacheKey, kind)
+                    || cache.IsFailed(item.CacheKey, kind)
+                )
                 {
                     continue;
                 }
@@ -111,30 +128,6 @@ public sealed class YouTubeCacheWindowWorker(
                 );
             }
         }
-
-        store.Prune(snapshot.MemoryIds);
-    }
-
-    private async Task CleanupOutsideWindowAsync(
-        IReadOnlyList<YouTubeCacheMediaRecord> allMedia,
-        IReadOnlySet<string> persistentIds,
-        CancellationToken cancellationToken
-    )
-    {
-        var staleVideoIds = allMedia
-            .Select(media => media.VideoId)
-            .Concat(cache.GetKnownVideoIds())
-            .Distinct(StringComparer.Ordinal)
-            .Where(videoId => !persistentIds.Contains(videoId))
-            .ToList();
-
-        foreach (var videoId in staleVideoIds)
-        {
-            await repository.DeleteVideoAsync(videoId, cancellationToken);
-            store.Remove(videoId);
-            cache.RemoveState(videoId);
-            await relay.NotifyRemovedAsync(videoId);
-        }
     }
 
     private async Task<List<YouTubeCacheCompletion>> LoadReadyMediaAsync(
@@ -147,10 +140,9 @@ public sealed class YouTubeCacheWindowWorker(
 
         foreach (var item in snapshot.Persistent)
         {
-            var rows = mediaByVideo.GetValueOrDefault(item.CacheKey);
-            if (rows is null)
+            if (!mediaByVideo.TryGetValue(item.CacheKey, out var rows))
             {
-                continue;
+                rows = [];
             }
 
             foreach (var row in rows.ToList())
@@ -170,13 +162,22 @@ public sealed class YouTubeCacheWindowWorker(
                     if (buffer is null)
                     {
                         await repository.DeleteVideoAsync(item.CacheKey, cancellationToken);
-                        store.Remove(item.CacheKey);
-                        cache.RemoveState(item.CacheKey);
                         rows.Clear();
+                        await cache.HandleEvictedAsync([item.CacheKey], cancellationToken);
                         break;
                     }
 
-                    store.Write(item.CacheKey, row.Kind, buffer, row.FormatId, row.Container);
+                    var evicted = store.Write(
+                        item.CacheKey,
+                        row.Kind,
+                        buffer,
+                        row.FormatId,
+                        row.Container
+                    );
+                    if (evicted.Count > 0)
+                    {
+                        await cache.HandleEvictedAsync(evicted, cancellationToken);
+                    }
                 }
 
                 var changed = cache.MarkReady(item.CacheKey, row.Kind, row.Container, row.FormatId);
@@ -199,9 +200,39 @@ public sealed class YouTubeCacheWindowWorker(
                     );
                 }
             }
-        }
 
-        store.Prune(snapshot.MemoryIds);
+            foreach (var kind in new[] { YouTubeMediaKind.Audio, YouTubeMediaKind.Video })
+            {
+                if (rows.Any(row => row.Kind == kind))
+                {
+                    continue;
+                }
+
+                if (!store.TryGetMetadata(item.CacheKey, kind, out var formatId, out var container))
+                {
+                    continue;
+                }
+
+                var changed = cache.MarkReady(item.CacheKey, kind, container, formatId);
+                if (changed)
+                {
+                    completions.Add(
+                        new YouTubeCacheCompletion(
+                            item.CacheKey,
+                            kind,
+                            true,
+                            YouTubeCachePaths.MediaUrl(
+                                options.Value.PublicPathPrefix,
+                                item.CacheKey,
+                                kind,
+                                container
+                            ),
+                            null
+                        )
+                    );
+                }
+            }
+        }
 
         return completions;
     }
@@ -234,6 +265,7 @@ public sealed class YouTubeCacheWindowWorker(
 
                 if (!await IsTrackInWindowAsync(cacheKey, cancellationToken))
                 {
+                    cache.RemoveState(cacheKey);
                     return;
                 }
 
@@ -243,19 +275,43 @@ public sealed class YouTubeCacheWindowWorker(
                     buffer = await ReadFileAsync(tempPath, cancellationToken);
                 }
 
-                await repository.SaveAsync(
+                var currentProtectedVideoIds = await LoadProtectedVideoIdsAsync(cancellationToken);
+                if (!currentProtectedVideoIds.Contains(cacheKey))
+                {
+                    cache.RemoveState(cacheKey);
+                    return;
+                }
+
+                store.SetProtectedVideoIds(currentProtectedVideoIds);
+                var evictedFromDb = await repository.SaveAsync(
                     cacheKey,
                     kind,
                     downloaded.Container,
                     downloaded.FormatId,
                     tempPath,
                     Math.Max(1, options.Value.ChunkSizeBytes),
+                    options.Value.ResolveDbMaxBytes(),
+                    currentProtectedVideoIds,
                     cancellationToken
                 );
+                if (evictedFromDb.Count > 0)
+                {
+                    await cache.HandleEvictedAsync(evictedFromDb, cancellationToken);
+                }
 
                 if (buffer is not null)
                 {
-                    store.Write(cacheKey, kind, buffer, downloaded.FormatId, downloaded.Container);
+                    var evictedFromRam = store.Write(
+                        cacheKey,
+                        kind,
+                        buffer,
+                        downloaded.FormatId,
+                        downloaded.Container
+                    );
+                    if (evictedFromRam.Count > 0)
+                    {
+                        await cache.HandleEvictedAsync(evictedFromRam, cancellationToken);
+                    }
                 }
 
                 cache.MarkReady(cacheKey, kind, downloaded.Container, downloaded.FormatId);
@@ -335,7 +391,8 @@ public sealed class YouTubeCacheWindowWorker(
             Platform = track.Platform,
             SubjectType = track.SubjectType,
             SubjectId = cacheKey,
-            Summary = $"не удалось загрузить медиа ({YouTubeCachePaths.KindName(kind)}) в кэш",
+            Summary =
+                $"не удалось загрузить медиа ({YouTubeCachePaths.KindName(kind)}) в кэш: {failureReason}",
         };
         businessActivity.Log(failedActivity);
     }
@@ -485,14 +542,7 @@ public sealed class YouTubeCacheWindowWorker(
 
     private async Task<WindowSnapshot> LoadWindowAsync(CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var items = await db
-            .QueueItems.AsNoTracking()
-            .Include(item => item.Track)
-            .Where(item => item.QueueOrder >= 0)
-            .OrderBy(item => item.QueueOrder)
-            .Take(Math.Max(1, options.Value.PersistentWindowTracks))
-            .ToListAsync(cancellationToken);
+        var items = await LoadQueueWindowItemsAsync(cancellationToken);
 
         var persistent = new List<WindowTrack>();
         var memoryIds = new HashSet<string>(StringComparer.Ordinal);
@@ -535,21 +585,48 @@ public sealed class YouTubeCacheWindowWorker(
         return new WindowSnapshot(persistent, memoryIds);
     }
 
-    private async Task<bool> IsTrackInWindowAsync(
-        string cacheKey,
+    private async Task<List<QueueItem>> LoadQueueWindowItemsAsync(
         CancellationToken cancellationToken
     )
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var items = await db
+
+        return await db
             .QueueItems.AsNoTracking()
             .Include(item => item.Track)
             .Where(item => item.QueueOrder >= 0)
             .OrderBy(item => item.QueueOrder)
             .Take(Math.Max(1, options.Value.PersistentWindowTracks))
             .ToListAsync(cancellationToken);
+    }
 
-        return items.Any(item => MediaCacheIdentity.MatchesCacheKey(item.Track, cacheKey));
+    private async Task<HashSet<string>> LoadProtectedVideoIdsAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var items = await LoadQueueWindowItemsAsync(cancellationToken);
+        var protectedIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (
+                item.Track is not null
+                && MediaCacheIdentity.TryGetCacheTarget(item.Track, out var cacheKey, out _, out _)
+            )
+            {
+                protectedIds.Add(cacheKey);
+            }
+        }
+
+        return protectedIds;
+    }
+
+    private async Task<bool> IsTrackInWindowAsync(
+        string cacheKey,
+        CancellationToken cancellationToken
+    )
+    {
+        var protectedIds = await LoadProtectedVideoIdsAsync(cancellationToken);
+        return protectedIds.Contains(cacheKey);
     }
 
     private string ResolveWorkDirectory() =>
@@ -563,27 +640,26 @@ public sealed class YouTubeCacheWindowWorker(
     private static string Sanitize(string? message)
     {
         var text = string.IsNullOrWhiteSpace(message) ? FallbackFailureReason : message.Trim();
+        text = CookiesArgument().Replace(text, "--cookies <cookies>");
+        text = UrlInMessage().Replace(text, "<url>");
+        text = Whitespace().Replace(text, " ").Trim();
 
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        for (var index = 0; index < words.Length; index++)
+        if (text.Length == 0)
         {
-            if (
-                words[index].StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                || words[index].StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                words[index] = "<url>";
-            }
+            text = FallbackFailureReason;
         }
 
-        var sanitized = string.Join(' ', words);
-        if (sanitized.Length == 0)
-        {
-            sanitized = FallbackFailureReason;
-        }
-
-        return sanitized.Length <= 1000 ? sanitized : sanitized[..1000];
+        return text.Length <= MaxFailureReasonLength ? text : text[..MaxFailureReasonLength];
     }
+
+    [GeneratedRegex(@"(?i)(?:https?|socks(?:4a?|5h?)?)://[^\s<>""'()\[\]{},;]+")]
+    private static partial Regex UrlInMessage();
+
+    [GeneratedRegex(@"(?i)--cookies(?:\s+|=)(?:""[^""]*""|'[^']*'|\S+)")]
+    private static partial Regex CookiesArgument();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
 
     private static void TryDelete(string path)
     {
