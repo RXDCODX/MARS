@@ -1019,3 +1019,7 @@
     text-align: right;
   }
 }
+
+:global(html[data-software-rendering="true"]) .equalizer {
+  backdrop-filter: none;
+}

@@ -1473,3 +1473,7 @@
     gap: 14px;
   }
 }
+
+:global(html[data-software-rendering="true"]) .stateChip {
+  backdrop-filter: none;
+}
