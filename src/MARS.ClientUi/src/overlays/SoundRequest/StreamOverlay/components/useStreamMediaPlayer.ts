@@ -119,6 +119,16 @@ export function useStreamMediaPlayer({
     };
   }, []);
 
+  // Громкость из store применяется к media-элементу сразу из подписки, не
+  // дожидаясь React-рендера и пассивного эффекта.
+  useEffect(() => {
+    return useStreamOverlayStore.subscribe((state, previousState) => {
+      if (state.localVolume !== previousState.localVolume) {
+        engineReference.current?.setVolume(state.localVolume);
+      }
+    });
+  }, []);
+
   // Прогресс меняется часто и не должен будить синхронизацию media: читаем
   // актуальные значения из ref, а эффект запускаем только на значимых полях.
   const syncValuesReference = useRef({

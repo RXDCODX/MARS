@@ -27,6 +27,9 @@ public class PlayerStateHubDto
     /// <summary>Версия явной перемотки; клиенты применяют новую версию один раз.</summary>
     public long SeekRevision { get; set; }
 
+    /// <summary>Версия громкости; растёт только при её фактическом изменении.</summary>
+    public long VolumeRevision { get; set; }
+
     public PlayerStateStateEnum State { get; set; }
 
     public PlayerStateVideoStateEnum VideoState { get; set; }

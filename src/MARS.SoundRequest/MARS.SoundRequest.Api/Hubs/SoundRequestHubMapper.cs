@@ -44,6 +44,7 @@ public static class SoundRequestHubMapper
                     .ToString()
                 : null,
             SeekRevision = state.SeekRevision,
+            VolumeRevision = state.VolumeRevision,
             State = ToHubState(state.State),
             VideoState = ToHubState(state.VideoState),
             IsMuted = state.IsMuted,

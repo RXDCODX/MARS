@@ -5,6 +5,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -124,6 +125,58 @@ public class SoundRequestPlaybackTests : IDisposable
         Assert.Equal(35, after.Volume);
         Assert.Equal(TimeSpan.FromSeconds(42), after.CurrentTrackProgress);
         Assert.Equal(before.SeekRevision, after.SeekRevision);
+        Assert.Equal(before.VolumeRevision + 1, after.VolumeRevision);
+    }
+
+    [Fact]
+    public async Task Set_volume_returns_applied_volume_and_bumps_revision_only_on_change()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await _stateManager.InitializeAsync();
+        var playback = CreatePlayback();
+        var initial = await _stateManager.GetStateAsync();
+
+        var first = await playback.SetVolumeAsync(42.5f, cancellationToken);
+        Assert.Equal(42.5f, first.Volume);
+        Assert.Equal(initial.VolumeRevision + 1, first.VolumeRevision);
+
+        var same = await playback.SetVolumeAsync(42.5f, cancellationToken);
+        Assert.Equal(first.VolumeRevision, same.VolumeRevision);
+
+        var clamped = await playback.SetVolumeAsync(150f, cancellationToken);
+        Assert.Equal(100f, clamped.Volume);
+        Assert.Equal(first.VolumeRevision + 1, clamped.VolumeRevision);
+        Assert.Equal(clamped.VolumeRevision, (await _stateManager.GetStateAsync()).VolumeRevision);
+    }
+
+    [Fact]
+    public async Task Set_volume_is_persisted_after_debounce()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await _stateManager.InitializeAsync();
+        var playback = CreatePlayback();
+
+        var result = await playback.SetVolumeAsync(63f, cancellationToken);
+
+        Assert.Equal(63f, (await _stateManager.GetStateAsync()).Volume);
+        var deadline = DateTime.UtcNow.AddSeconds(3);
+        float storedVolume = 0;
+        long storedRevision = 0;
+        while (DateTime.UtcNow < deadline)
+        {
+            await using var db = _factory.CreateDbContext();
+            var stored = await db.PlayerStates.AsNoTracking().SingleAsync(cancellationToken);
+            storedVolume = stored.Volume;
+            storedRevision = stored.VolumeRevision;
+            if (storedVolume == 63f && storedRevision == result.VolumeRevision)
+            {
+                break;
+            }
+            await Task.Delay(50, cancellationToken);
+        }
+
+        Assert.Equal(63f, storedVolume);
+        Assert.Equal(result.VolumeRevision, storedRevision);
     }
 
     [Fact]

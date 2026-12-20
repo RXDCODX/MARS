@@ -42,6 +42,26 @@ describe("ElasticSlider", () => {
     expect(screen.getByText("65%")).toBeTruthy();
   });
 
+  it("does not overwrite local value from prop while pointer is captured", () => {
+    const onChange = vi.fn();
+    const { container, rerender } = render(
+      <ElasticSlider value={0} onChange={onChange} />
+    );
+    const root = sliderRoot(container);
+    fireEvent.pointerDown(root, { clientX: 200, buttons: 1, pointerId: 1 });
+    expect(onChange).toHaveBeenCalledWith(50);
+    expect(screen.getByText("50%")).toBeTruthy();
+
+    rerender(<ElasticSlider value={10} onChange={onChange} />);
+    expect(screen.getByText("50%")).toBeTruthy();
+
+    fireEvent.pointerUp(root, { pointerId: 1 });
+    rerender(<ElasticSlider value={10} onChange={onChange} />);
+    // После отпускания следующий prop снова синхронизирует значение.
+    rerender(<ElasticSlider value={20} onChange={onChange} />);
+    expect(screen.getByText("20%")).toBeTruthy();
+  });
+
   it("calls onChange on pointer move with buttons pressed", () => {
     const onChange = vi.fn();
     const { container } = render(

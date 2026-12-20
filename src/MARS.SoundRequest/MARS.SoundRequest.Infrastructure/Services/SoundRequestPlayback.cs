@@ -71,6 +71,19 @@ public sealed class SoundRequestPlayback(
         });
     }
 
+    /// <summary>
+    /// Фронтенд меняет только громкость. Отдельный путь не трогает остальные поля
+    /// снимка и возвращает применённую ревизию для отсечения устаревших echo.
+    /// </summary>
+    public async Task<VolumeUpdateResult> SetVolumeAsync(
+        float volume,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await stateManager.SetVolumeAsync(volume, notify: true);
+    }
+
     public async Task TrackProgressAsync(
         double seconds,
         string? excludeSubscriberId,

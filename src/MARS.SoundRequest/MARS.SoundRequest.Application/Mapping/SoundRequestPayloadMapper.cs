@@ -36,6 +36,7 @@ public static class SoundRequestPayloadMapper
                 state.CurrentTrackProgress?.TotalMilliseconds ?? 0
             ),
             SeekRevision = state.SeekRevision,
+            VolumeRevision = state.VolumeRevision,
             State = ToPayload(state.State),
             VideoState = ToPayload(state.VideoState),
             IsMuted = state.IsMuted,

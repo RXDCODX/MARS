@@ -141,6 +141,10 @@ export class StreamMediaPlayer {
     return Number.isFinite(seconds) && seconds >= 0 ? seconds : 0;
   }
 
+  setVolume(volume: number): void {
+    this.applyVolume(volume);
+  }
+
   /**
    * Применяет снимок состояния. Ничего не делает с media, если изменился
    * только прогресс: перемотка выполняется лишь по новой версии `seekRevision`

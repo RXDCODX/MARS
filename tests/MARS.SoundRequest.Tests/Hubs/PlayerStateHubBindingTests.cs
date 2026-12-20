@@ -138,6 +138,7 @@ public class PlayerStateHubBindingTests
                 HasCurrentTrackProgress = true,
                 CurrentTrackProgressSeconds = 90,
                 SeekRevision = 7,
+                VolumeRevision = 4,
             }
         );
 
@@ -146,6 +147,7 @@ public class PlayerStateHubBindingTests
         // если бы mapper отдавал TimeSpan или число.
         Assert.Equal("00:01:30", hub.CurrentTrackProgress);
         Assert.Equal(7, hub.SeekRevision);
+        Assert.Equal(4, hub.VolumeRevision);
     }
 
     [Fact]

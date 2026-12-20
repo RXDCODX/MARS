@@ -8792,6 +8792,7 @@
           "isMuted",
           "pausedByMute",
           "seekRevision",
+          "volumeRevision",
           "state",
           "stateVersion",
           "videoState",
@@ -8818,6 +8819,10 @@
             "nullable": true
           },
           "seekRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "volumeRevision": {
             "type": "integer",
             "format": "int64"
           },

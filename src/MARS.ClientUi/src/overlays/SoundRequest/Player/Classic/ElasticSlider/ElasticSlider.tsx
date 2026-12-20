@@ -42,13 +42,16 @@ export function ElasticSlider({
 }: ElasticSliderProperties) {
   const [localValue, setLocalValue] = useState(value);
   const sliderReference = useRef<HTMLDivElement>(null);
+  const isDraggingReference = useRef(false);
   const [region, setRegion] = useState<"left" | "middle" | "right">("middle");
   const clientX = useMotionValue(0);
   const overflow = useMotionValue(0);
   const scale = useMotionValue(1);
 
   useEffect(() => {
-    setLocalValue(value);
+    if (!isDraggingReference.current) {
+      setLocalValue(value);
+    }
   }, [value]);
 
   useMotionValueEvent(clientX, "change", latest => {
@@ -98,6 +101,7 @@ export function ElasticSlider({
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (disabled) return;
 
+      isDraggingReference.current = true;
       handlePointerMove(e);
       e.currentTarget.setPointerCapture(e.pointerId);
     },
@@ -105,6 +109,7 @@ export function ElasticSlider({
   );
 
   const handlePointerUp = useCallback(() => {
+    isDraggingReference.current = false;
     if (disabled) return;
 
     animate(overflow, 0, { type: "spring", bounce: 0.5 });
@@ -151,6 +156,7 @@ export function ElasticSlider({
           onPointerMove={handlePointerMove}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           style={{ cursor: disabled ? "not-allowed" : "pointer" }}
         >
           <motion.div

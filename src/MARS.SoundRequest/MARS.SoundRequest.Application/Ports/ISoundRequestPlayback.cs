@@ -39,6 +39,9 @@ public interface ISoundRequestPlayback
     /// <summary>Фронтенд сообщает об изменении состояния плеера.</summary>
     Task FrontStateChangeAsync(PlayerStateHubDto state, CancellationToken cancellationToken);
 
+    /// <summary>Фронтенд меняет только громкость и получает применённую версию.</summary>
+    Task<VolumeUpdateResult> SetVolumeAsync(float volume, CancellationToken cancellationToken);
+
     /// <summary>Фронтенд сообщает о прогрессе воспроизведения.</summary>
     Task TrackProgressAsync(
         double seconds,

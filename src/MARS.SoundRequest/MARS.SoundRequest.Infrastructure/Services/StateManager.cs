@@ -16,8 +16,12 @@ public class StateManager(
     ILogger<StateManager> logger
 ) : IDisposable
 {
+    private const int VolumePersistDelayMs = 250;
+
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly CancellationToken _cancellationToken = lifetime.ApplicationStopping;
+    private readonly object _pendingPersistLock = new();
+    private CancellationTokenSource? _pendingPersistCts;
     private PlayerState _currentState = new()
     {
         Id = Guid.NewGuid(),
@@ -149,6 +153,7 @@ public class StateManager(
                 existingState.CurrentQueueItemId = stateToSave.CurrentQueueItemId;
                 existingState.CurrentTrackProgress = stateToSave.CurrentTrackProgress;
                 existingState.SeekRevision = stateToSave.SeekRevision;
+                existingState.VolumeRevision = stateToSave.VolumeRevision;
                 existingState.State = stateToSave.State;
                 existingState.VideoState = stateToSave.VideoState;
                 existingState.IsMuted = stateToSave.IsMuted;
@@ -176,13 +181,15 @@ public class StateManager(
         }
     }
 
-    private async Task UpdateStateAsync(
+    private async Task<PlayerState> UpdateStateAsync(
         Action<PlayerState> updateAction,
         bool notifyStateChanged = true,
-        string? excludeSubscriberId = null
+        string? excludeSubscriberId = null,
+        bool persist = true
     )
     {
         PlayerState? stateToNotify = null;
+        PlayerState? snapshot = null;
 
         // Аудит: раньше лок освобождался до SaveStateToDbAsync, и две параллельные
         // правки могли записать в БД смесь полей из разных обновлений. Теперь
@@ -191,13 +198,21 @@ public class StateManager(
         await _semaphore.WaitAsync(_cancellationToken);
         try
         {
+            var previousVolume = _currentState.Volume;
             updateAction(_currentState);
+            if (_currentState.Volume != previousVolume)
+            {
+                _currentState.VolumeRevision++;
+            }
             _currentState.StateVersion = Guid.NewGuid();
 
-            var snapshot = CloneState(_currentState);
+            snapshot = CloneState(_currentState);
             _stateSnapshot = snapshot;
 
-            await SaveStateToDbAsync(snapshot);
+            if (persist)
+            {
+                await SaveStateToDbAsync(snapshot);
+            }
 
             if (notifyStateChanged)
             {
@@ -209,9 +224,67 @@ public class StateManager(
             _semaphore.Release();
         }
 
+        if (!persist)
+        {
+            SchedulePersistAfterDelay();
+        }
+
         if (stateToNotify != null && StateChanged != null)
         {
             await StateChanged.Invoke(stateToNotify, excludeSubscriberId);
+        }
+
+        return stateToNotify ?? snapshot!;
+    }
+
+    /// <summary>
+    /// Громкость меняется пачкой во время drag: не ждём fsync БД в каждом шаге.
+    /// Состояние и broadcast уже обновлены в памяти, а последнее значение
+    /// сохраняется после паузы; промежуточные записи схлопываются.
+    /// </summary>
+    private void SchedulePersistAfterDelay()
+    {
+        CancellationTokenSource cts;
+        lock (_pendingPersistLock)
+        {
+            _pendingPersistCts?.Cancel();
+            _pendingPersistCts?.Dispose();
+            cts = new CancellationTokenSource();
+            _pendingPersistCts = cts;
+        }
+
+        _ = PersistAfterDelayAsync(cts);
+    }
+
+    private async Task PersistAfterDelayAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(VolumePersistDelayMs, cts.Token).ConfigureAwait(false);
+            await _semaphore.WaitAsync(_cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await SaveStateToDbAsync(CloneState(_stateSnapshot));
+            }
+            finally
+            {
+                _semaphore.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Новое изменение громкости перенесло сохранение или хост остановлен.
+        }
+        finally
+        {
+            lock (_pendingPersistLock)
+            {
+                if (ReferenceEquals(_pendingPersistCts, cts))
+                {
+                    _pendingPersistCts = null;
+                }
+            }
+            cts.Dispose();
         }
     }
 
@@ -314,17 +387,24 @@ public class StateManager(
         await UpdateStateAsync(state => state.PausedByMute = byMute, notify, excludeSubscriberId);
     }
 
-    public async Task SetVolumeAsync(
+    public async Task<VolumeUpdateResult> SetVolumeAsync(
         float volume,
         bool notify = true,
         string? excludeSubscriberId = null
     )
     {
-        await UpdateStateAsync(
+        var snapshot = await UpdateStateAsync(
             state => state.Volume = Math.Clamp(volume, 0f, 100f),
             notify,
-            excludeSubscriberId
+            excludeSubscriberId,
+            persist: false
         );
+
+        return new VolumeUpdateResult
+        {
+            Volume = snapshot.Volume,
+            VolumeRevision = snapshot.VolumeRevision,
+        };
     }
 
     public async Task SetVideoDisplayAsync(
@@ -455,6 +535,7 @@ public class StateManager(
             VideoState = source.VideoState,
             CurrentTrackProgress = source.CurrentTrackProgress,
             SeekRevision = source.SeekRevision,
+            VolumeRevision = source.VolumeRevision,
             CurrentQueueItemId = source.CurrentQueueItemId,
             CurrentQueueItem = source.CurrentQueueItem,
             PausedByMute = source.PausedByMute,
@@ -465,6 +546,12 @@ public class StateManager(
     {
         if (!_disposed)
         {
+            lock (_pendingPersistLock)
+            {
+                _pendingPersistCts?.Cancel();
+                _pendingPersistCts?.Dispose();
+                _pendingPersistCts = null;
+            }
             _semaphore.Dispose();
             _disposed = true;
         }

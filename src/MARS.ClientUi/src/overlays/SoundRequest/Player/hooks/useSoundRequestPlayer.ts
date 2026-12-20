@@ -7,6 +7,7 @@ import {
   PlayerStateVideoStateEnum,
   QueueItem,
   SoundRequest,
+  VolumeUpdateResult,
 } from "@/shared/api";
 import { defaultApiConfig } from "@/shared/api/api-config";
 import type { HubAdapter } from "@/shared/api/realtime/hubAdapter";
@@ -32,15 +33,78 @@ export const useSoundRequestPlayer = () => {
   const soundRequestApi = useMemo(() => new SoundRequest(defaultApiConfig), []);
   const connectionReference = useRef<HubAdapter | null>(null);
 
-  // Ref'ы для управления изменением громкости
-  const isVolumeChangingReference = useRef(false);
-  const volumeIgnoreTimerReference = useRef<NodeJS.Timeout | null>(null);
+  // Ref'ы latest-value mailbox для громкости: пока идёт один SetVolume,
+  // новые значения только перезаписывают последнее и отправляются после ответа.
+  const desiredVolumeReference = useRef<number | null>(null);
+  const volumeSendInFlightReference = useRef(false);
+  const minAcceptedVolumeRevisionReference = useRef(0);
+  const isMountedReference = useRef(true);
 
   // Ref для актуального состояния плеера (чтобы избежать зависимости в useCallback)
   const playerStateReference = useRef<PlayerState | null>(null);
 
   // Методы стора для управления громкостью
   const setVolume = usePlayerStore(state => state.setVolume);
+
+  const flushVolumeQueue = useCallback(() => {
+    if (volumeSendInFlightReference.current) {
+      return;
+    }
+
+    if (!connectionReference.current) {
+      return;
+    }
+
+    volumeSendInFlightReference.current = true;
+    void (async () => {
+      try {
+        while (desiredVolumeReference.current !== null) {
+          const target = desiredVolumeReference.current;
+          const connection = connectionReference.current;
+          if (!connection) {
+            break;
+          }
+
+          desiredVolumeReference.current = null;
+          try {
+            const result = await connection.send<VolumeUpdateResult>(
+              "SetVolume",
+              target
+            );
+
+            if (result && Number.isFinite(result.volumeRevision)) {
+              minAcceptedVolumeRevisionReference.current = Math.max(
+                minAcceptedVolumeRevisionReference.current,
+                result.volumeRevision
+              );
+
+              if (
+                isMountedReference.current &&
+                desiredVolumeReference.current === null &&
+                Number.isFinite(result.volume) &&
+                usePlayerStore.getState().volume !== result.volume
+              ) {
+                usePlayerStore.getState().setVolume(result.volume);
+              }
+            }
+          } catch (error) {
+            console.error(
+              "[useSoundRequestPlayer] Ошибка при отправке громкости:",
+              error
+            );
+            desiredVolumeReference.current = null;
+            showToast({
+              success: false,
+              message: "Ошибка при обновлении громкости",
+            });
+            break;
+          }
+        }
+      } finally {
+        volumeSendInFlightReference.current = false;
+      }
+    })();
+  }, [showToast]);
 
   // Подключение к хабу очереди звуковых запросов.
   //
@@ -50,30 +114,42 @@ export const useSoundRequestPlayer = () => {
   // карте соединения навсегда: обработчик размонтированного пульта продолжал
   // писать в стор при живом на вид экране.
   useEffect(() => {
+    isMountedReference.current = true;
+
     const onPlayerStateChange = (state: PlayerState) => {
-      console.log(
-        "[useSoundRequestPlayer] Получено обновление состояния через SignalR:",
-        {
-          currentTrack: state?.currentQueueItem?.track?.trackName,
-          state: state?.state,
-          isVolumeChanging: isVolumeChangingReference.current,
-        }
-      );
+      const incomingVolume = state.volume;
+      const incomingFinite =
+        typeof incomingVolume === "number" && Number.isFinite(incomingVolume);
+      const incomingRevision =
+        typeof state.volumeRevision === "number" ? state.volumeRevision : 0;
+      const localVolume = usePlayerStore.getState().volume;
+      const localPending =
+        desiredVolumeReference.current !== null ||
+        volumeSendInFlightReference.current;
+      const stale =
+        incomingRevision < minAcceptedVolumeRevisionReference.current;
+      const acceptServerVolume = incomingFinite && !localPending && !stale;
+      const resolvedVolume = acceptServerVolume ? incomingVolume : localVolume;
+      const appliedState =
+        resolvedVolume === state.volume
+          ? state
+          : { ...state, volume: resolvedVolume };
 
-      // Игнорируем обновления во время изменения громкости
-      if (isVolumeChangingReference.current) {
-        console.log(
-          "[useSoundRequestPlayer] Обновление PlayerState проигнорировано - меняется громкость"
+      if (acceptServerVolume) {
+        minAcceptedVolumeRevisionReference.current = Math.max(
+          minAcceptedVolumeRevisionReference.current,
+          incomingRevision
         );
-        return;
+        if (localVolume !== resolvedVolume) {
+          setVolume(resolvedVolume);
+        }
       }
 
-      playerStateReference.current = state;
-      setPlayerState(state);
-      if (typeof state.volume === "number" && Number.isFinite(state.volume)) {
-        setVolume(state.volume);
-      }
-      usePlayerStore.getState().setPlayerState(state);
+      // Остальные поля применяются всегда; при локальной правке громкости
+      // сохраняем последнее выбранное пользователем значение.
+      playerStateReference.current = appliedState;
+      setPlayerState(appliedState);
+      usePlayerStore.getState().setPlayerState(appliedState);
     };
 
     const onQueueChanged = (payload: unknown) => {
@@ -81,13 +157,6 @@ export const useSoundRequestPlayer = () => {
       // QueueState единственное поле `repeated queue`. Раньше объект клался в
       // стор как список, длина была undefined, и очередь не обновлялась.
       const queueItems = readQueueItems(payload);
-
-      console.log(
-        "[useSoundRequestPlayer] Получено обновление очереди через SignalR:",
-        {
-          count: queueItems?.length ?? 0,
-        }
-      );
 
       if (queueItems !== null) {
         setQueue(queueItems);
@@ -107,7 +176,13 @@ export const useSoundRequestPlayer = () => {
     void soundRequestConnection
       .start()
       .then(adapter => {
+        if (!isMountedReference.current) {
+          return;
+        }
         connectionReference.current = adapter;
+        if (desiredVolumeReference.current !== null) {
+          flushVolumeQueue();
+        }
       })
       .catch((error: unknown) => {
         console.error(
@@ -117,33 +192,24 @@ export const useSoundRequestPlayer = () => {
       });
 
     return () => {
+      isMountedReference.current = false;
       connectionReference.current = null;
+      desiredVolumeReference.current = null;
       release();
-      // Очищаем таймеры при размонтировании
-      if (volumeIgnoreTimerReference.current) {
-        clearTimeout(volumeIgnoreTimerReference.current);
-      }
     };
-  }, []);
+  }, [flushVolumeQueue]);
 
-  // Отслеживание изменений playerState и обновление очереди/истории
+  // Перезапрашиваем очередь/историю только при смене текущего трека, а не на
+  // каждом progress/volume-обновлении состояния.
+  const queueRefreshKey = playerState
+    ? `${playerState.currentQueueItemId ?? playerState.currentQueueItem?.id ?? ""}:${playerState.currentQueueItem?.track?.id ?? ""}`
+    : null;
+
   useEffect(() => {
-    if (!playerState) return;
+    if (!queueRefreshKey) return;
 
-    console.log("[useSoundRequestPlayer] PlayerState изменился:", {
-      hasState: !!playerState,
-      currentTrack: playerState?.currentQueueItem?.track?.trackName,
-      state: playerState?.state,
-      volume: playerState?.volume,
-      isMuted: playerState?.isMuted,
-    });
-
-    // Обновляем очередь и последние 5 треков истории при каждом изменении состояния
     const updateData = async () => {
       try {
-        console.log(
-          "[useSoundRequestPlayer] Обновление очереди и истории (последние 5 треков)"
-        );
         const queueResponse = await soundRequestApi.soundRequestQueueList();
         const historyResponse =
           await soundRequestApi.soundRequestHistoryQueueItemsList({
@@ -169,15 +235,8 @@ export const useSoundRequestPlayer = () => {
       }
     };
 
-    updateData();
-  }, [playerState, soundRequestApi]);
-
-  // Синхронизация volume с playerState
-  useEffect(() => {
-    if (playerState?.volume !== undefined) {
-      setVolume(playerState.volume);
-    }
-  }, [playerState?.volume, setVolume]);
+    void updateData();
+  }, [queueRefreshKey, soundRequestApi]);
 
   // Загрузка состояния плеера
   const fetchPlayerState = useCallback(async () => {
@@ -206,15 +265,34 @@ export const useSoundRequestPlayer = () => {
         return;
       }
 
-      playerStateReference.current = response.data.data;
-      setPlayerState(response.data.data);
-      if (
-        typeof response.data.data.volume === "number" &&
-        Number.isFinite(response.data.data.volume)
-      ) {
-        setVolume(response.data.data.volume);
+      const snapshot = response.data.data;
+      const snapshotRevision =
+        typeof snapshot.volumeRevision === "number"
+          ? snapshot.volumeRevision
+          : 0;
+      minAcceptedVolumeRevisionReference.current = Math.max(
+        minAcceptedVolumeRevisionReference.current,
+        snapshotRevision
+      );
+      const localPending =
+        desiredVolumeReference.current !== null ||
+        volumeSendInFlightReference.current;
+      const localVolume = usePlayerStore.getState().volume;
+      const snapshotVolume =
+        typeof snapshot.volume === "number" && Number.isFinite(snapshot.volume)
+          ? snapshot.volume
+          : localVolume;
+      const resolvedVolume = localPending ? localVolume : snapshotVolume;
+      const appliedState =
+        resolvedVolume === snapshot.volume
+          ? snapshot
+          : { ...snapshot, volume: resolvedVolume };
+      playerStateReference.current = appliedState;
+      setPlayerState(appliedState);
+      if (!localPending && Number.isFinite(snapshot.volume)) {
+        setVolume(snapshot.volume);
       }
-      usePlayerStore.getState().setPlayerState(response.data.data);
+      usePlayerStore.getState().setPlayerState(appliedState);
       console.log("[useSoundRequestPlayer] Состояние плеера обновлено");
     } catch (error) {
       console.error(
@@ -316,6 +394,12 @@ export const useSoundRequestPlayer = () => {
           ...playerStateReference.current,
           ...updates,
         };
+        if (!("volume" in updates)) {
+          const localVolume = usePlayerStore.getState().volume;
+          if (Number.isFinite(localVolume)) {
+            newState.volume = localVolume;
+          }
+        }
 
         console.log(
           "[useSoundRequestPlayer] Отправка FrontStateChange:",
@@ -458,29 +542,32 @@ export const useSoundRequestPlayer = () => {
 
   const handleVolumeChange = useCallback(
     (newVolume: number) => {
-      // Сразу обновляем локальное состояние для UI
-      setVolume(newVolume);
-
-      // Устанавливаем флаг игнорирования обновлений от бэкенда
-      isVolumeChangingReference.current = true;
-
-      // Отменяем предыдущие таймеры
-      if (volumeIgnoreTimerReference.current) {
-        clearTimeout(volumeIgnoreTimerReference.current);
+      if (!Number.isFinite(newVolume)) {
+        return;
       }
 
-      // Отправляем на бэкенд сразу, без debounce
-      void updatePlayerState({ volume: newVolume });
+      const normalized = Math.min(Math.max(newVolume, 0), 100);
+      if (desiredVolumeReference.current === normalized) {
+        return;
+      }
+      const currentLocalVolume = usePlayerStore.getState().volume;
+      if (
+        currentLocalVolume === normalized &&
+        desiredVolumeReference.current === null &&
+        !volumeSendInFlightReference.current
+      ) {
+        return;
+      }
 
-      // Устанавливаем таймер для снятия флага игнорирования (300ms - даём время на обработку)
-      volumeIgnoreTimerReference.current = setTimeout(() => {
-        isVolumeChangingReference.current = false;
-        console.log(
-          "[useSoundRequestPlayer] Флаг isVolumeChanging снят - принимаем обновления от бэкенда"
-        );
-      }, 300);
+      // UI и звук панели обновляются сразу; отправка идёт через latest-value
+      // mailbox: в полёте один SetVolume, промежуточные значения схлопываются.
+      if (currentLocalVolume !== normalized) {
+        usePlayerStore.getState().setVolume(normalized);
+      }
+      desiredVolumeReference.current = normalized;
+      flushVolumeQueue();
     },
-    [updatePlayerState, setVolume]
+    [flushVolumeQueue]
   );
 
   const handleMute = useCallback(async () => {

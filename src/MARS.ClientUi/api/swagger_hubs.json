@@ -78,6 +78,22 @@
         "responses": {}
       }
     },
+    "/hubs/soundrequest/SetVolume": {
+      "post": {
+        "tags": ["SoundRequestHub"],
+        "parameters": [
+          {
+            "name": "volume",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          }
+        ],
+        "responses": {}
+      }
+    },
     "/hubs/soundrequest/SkipTrack": {
       "post": {
         "tags": ["SoundRequestHub"],
@@ -763,6 +779,7 @@
           "isMuted",
           "pausedByMute",
           "seekRevision",
+          "volumeRevision",
           "state",
           "videoState",
           "volume"
@@ -781,6 +798,10 @@
             "nullable": true
           },
           "seekRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "volumeRevision": {
             "type": "integer",
             "format": "int64"
           },
@@ -853,6 +874,10 @@
             "type": "boolean"
           },
           "seekRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "volumeRevision": {
             "type": "integer",
             "format": "int64"
           },

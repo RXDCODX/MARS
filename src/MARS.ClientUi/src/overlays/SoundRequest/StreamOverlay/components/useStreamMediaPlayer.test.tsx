@@ -499,6 +499,24 @@ describe("useStreamMediaPlayer", () => {
     expect(playMock).not.toHaveBeenCalled();
   });
 
+  it("изменение localVolume в сторе сразу применяется к media-элементу", async () => {
+    const { container } = render(<Harness params={baseParams()} />);
+    await act(flushPromises);
+    const video = getVideo(container);
+    expect(video.volume).toBeCloseTo(0.5, 2);
+    playMock.mockClear();
+    pauseMock.mockClear();
+
+    await act(async () => {
+      useStreamOverlayStore.setState({ localVolume: 25 });
+      await flushPromises();
+    });
+
+    expect(video.volume).toBeCloseTo(0.25, 2);
+    expect(playMock).not.toHaveBeenCalled();
+    expect(pauseMock).not.toHaveBeenCalled();
+  });
+
   it("частые обновления прогресса не пересоздают элемент и не трогают media", async () => {
     const { container, rerender } = render(<Harness params={baseParams()} />);
     await act(flushPromises);

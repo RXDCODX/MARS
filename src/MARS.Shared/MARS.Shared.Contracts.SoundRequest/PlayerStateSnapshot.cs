@@ -14,6 +14,8 @@ public class PlayerStateSnapshot
     public SoundRequestVideoDisplay VideoState { get; set; }
     public bool IsMuted { get; set; }
     public bool PausedByMute { get; set; }
+    public long VolumeRevision { get; set; }
+
     public float Volume { get; set; }
     public QueueItemSnapshot? CurrentQueueItem { get; set; }
 }

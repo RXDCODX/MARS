@@ -18,7 +18,7 @@ export const LiquidChrome = () => {
     if (!containerReference.current) return;
 
     const container = containerReference.current;
-    const renderer = new Renderer({ antialias: true });
+    const renderer = new Renderer({ antialias: false });
     const gl = renderer.gl;
     gl.clearColor(0, 0, 0, 0);
 
@@ -63,16 +63,7 @@ export const LiquidChrome = () => {
       }
 
       void main() {
-          vec4 col = vec4(0.0);
-          int samples = 0;
-          for (int i = -1; i <= 1; i++){
-              for (int j = -1; j <= 1; j++){
-                  vec2 offset = vec2(float(i), float(j)) * (1.0 / min(uResolution.x, uResolution.y));
-                  col += renderImage(vUv + offset);
-                  samples++;
-              }
-          }
-          gl_FragColor = col / float(samples);
+          gl_FragColor = renderImage(vUv);
       }
     `;
 
@@ -99,7 +90,15 @@ export const LiquidChrome = () => {
     const mesh = new Mesh(gl, { geometry, program });
 
     function resize() {
-      const scale = 1;
+      // Фон размытый и плавный: рендер в пониженном разрешении (не больше
+      // 960 px по длинной стороне) визуально неотличим, но снимает тяжёлый
+      // fragment shader с главного потока пульта при drag ползунка.
+      const longestSide = Math.max(
+        container.offsetWidth,
+        container.offsetHeight,
+        1
+      );
+      const scale = Math.min(1, 960 / longestSide);
       renderer.setSize(
         container.offsetWidth * scale,
         container.offsetHeight * scale
