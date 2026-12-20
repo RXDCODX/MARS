@@ -3,10 +3,13 @@ import "./LiquidChrome.css";
 import { Mesh, Program, Renderer, Triangle } from "ogl";
 import { useEffect, useRef } from "react";
 
-// Фон размытый и медленный: внутренний буфер ограничен, чтобы не жечь GPU,
-// а в software-WebGL (выключено аппаратное ускорение) рисуется один кадр.
+// Фон размытый и медленный: в анимации внутренний буфер ограничен 960 px,
+// чтобы не жечь GPU. В software-WebGL (выключено аппаратное ускорение)
+// рисуется один статичный кадр в высоком разрешении — он ничего не стоит
+// после отрисовки и остаётся чётким на HiDPI.
 const MAX_RENDER_LONG_SIDE = 960;
-const MAX_STATIC_RENDER_LONG_SIDE = 480;
+const MAX_STATIC_RENDER_LONG_SIDE = 1920;
+const MAX_STATIC_DPR = 2;
 const TARGET_FPS = 30;
 const FRAME_INTERVAL_MS = 1000 / TARGET_FPS;
 const SOFTWARE_RENDERER_PATTERN =
@@ -76,9 +79,10 @@ export const LiquidChrome = () => {
 
     const isSoftwareRenderer = SOFTWARE_RENDERER_PATTERN.test(glRendererName);
     const shouldAnimate = !reducedMotion && !isSoftwareRenderer;
-    const maxRenderSide = shouldAnimate
-      ? MAX_RENDER_LONG_SIDE
-      : MAX_STATIC_RENDER_LONG_SIDE;
+    const staticDpr = Math.min(
+      Math.max(globalThis.devicePixelRatio || 1, 1),
+      MAX_STATIC_DPR
+    );
     if (isSoftwareRenderer) {
       // В software-WebGL backdrop-filter над анимированным фоном роняет
       // страницу до ~15-30 fps; отключаем blur через CSS-флаг.
@@ -156,7 +160,9 @@ export const LiquidChrome = () => {
       const width = Math.max(container.offsetWidth, 1);
       const height = Math.max(container.offsetHeight, 1);
       const longestSide = Math.max(width, height, 1);
-      const scale = Math.min(1, maxRenderSide / longestSide);
+      const scale = shouldAnimate
+        ? Math.min(1, MAX_RENDER_LONG_SIDE / longestSide)
+        : Math.min(staticDpr, MAX_STATIC_RENDER_LONG_SIDE / longestSide);
 
       renderer.setSize(width * scale, height * scale);
 

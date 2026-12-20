@@ -87,15 +87,20 @@ describe("LiquidChrome", () => {
     expect(oglMocks.loseContext).toHaveBeenCalled();
   });
 
-  it("в software-WebGL рисует один статичный кадр и не крутит rAF", () => {
+  it("в software-WebGL рисует один статичный кадр высокого разрешения и не крутит rAF", () => {
     oglMocks.rendererName =
       "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)";
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1920);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(
+      1080
+    );
     const raf = vi.fn();
     vi.stubGlobal("requestAnimationFrame", raf);
 
     const { container, unmount } = render(<LiquidChrome />);
     expect(container.querySelector("canvas")?.style.width).toBe("100%");
     expect(document.documentElement.dataset.softwareRendering).toBe("true");
+    expect(oglMocks.setSize).toHaveBeenCalledWith(1920, 1080);
     expect(oglMocks.render).toHaveBeenCalledTimes(1);
     expect(raf).not.toHaveBeenCalled();
 
