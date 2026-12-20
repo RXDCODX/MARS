@@ -54,6 +54,7 @@ async function shapeFromImage(imageData: imageData) {
 interface Properties {
   input: string | ChatMessage;
   scalar?: number;
+  callback?: () => void;
 }
 
 export async function getBase64(url: string): Promise<string> {
@@ -86,7 +87,9 @@ export async function getBase64(url: string): Promise<string> {
   });
 }
 
-const ConfettiImage = ({ input, scalar = 10 }: Properties) => {
+const emojiParticlesDuration = 10_000;
+
+const ConfettiImage = ({ input, scalar = 10, callback }: Properties) => {
   const [shapes, setShapes] = useState<Array<any>>([]);
   const emotes = useEmotesStore(state => state.emotes);
   const ensureLoaded = useEmotesStore(state => state.ensureLoaded);
@@ -116,11 +119,17 @@ const ConfettiImage = ({ input, scalar = 10 }: Properties) => {
         const base64 = await getBase64(image);
         return shapeFromImage({ src: base64, scalar });
       })
-    ).then(newShapes => {
-      if (!cancelled) {
-        setShapes(previous => [...previous, ...newShapes]);
-      }
-    });
+    )
+      .then(newShapes => {
+        if (!cancelled) {
+          setShapes(previous => [...previous, ...newShapes]);
+        }
+      })
+      .catch(error => {
+        if (!cancelled) {
+          console.error("Не удалось подготовить частицы эмодзи", error);
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -128,12 +137,21 @@ const ConfettiImage = ({ input, scalar = 10 }: Properties) => {
   }, [images, scalar]);
 
   useEffect(() => {
+    if (shapes.length === 0 || callback === undefined) {
+      return;
+    }
+
+    const timer = setTimeout(callback, emojiParticlesDuration);
+    return () => clearTimeout(timer);
+  }, [callback, shapes.length]);
+
+  useEffect(() => {
     if (shapes.length > 0) {
       setElement(
         <Fireworks
           width="100%"
           height="100%"
-          autorun={{ speed: 3, duration: 10_000 }}
+          autorun={{ speed: 3, duration: emojiParticlesDuration }}
           decorateOptions={() => ({
             startVelocity: 30,
             spread: 360,
