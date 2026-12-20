@@ -12,7 +12,9 @@ namespace MARS.YouTube.Integration.Tests;
 /// <summary>
 /// Живая проверка MARS.YouTube: настоящий хост, настоящий yt-dlp и реальный
 /// YouTube. Сеть и GitHub — обязательные предпосылки; при их недоступности
-/// тест останавливается через Skip с конкретной причиной.
+/// тест останавливается через Skip с конкретной причиной. YouTube также может
+/// ответить bot-check на общий IP раннера — это внешняя недоступность, Skip с
+/// причиной.
 /// </summary>
 public sealed class LiveYouTubeTests
 {
@@ -59,7 +61,9 @@ public sealed class LiveYouTubeTests
             using var provider = BuildClientProvider(scenario.BaseAddress);
             var youtube = provider.GetRequiredService<IYouTubeApi>();
 
-            var items = await youtube.SearchVideosAsync(FixedQuery, Limit, cancellationToken);
+            var items = await RunLiveYouTubeAsync(() =>
+                youtube.SearchVideosAsync(FixedQuery, Limit, cancellationToken)
+            );
 
             Assert.NotEmpty(items);
             Assert.True(items.Count <= Limit);
@@ -73,13 +77,17 @@ public sealed class LiveYouTubeTests
             }
 
             var first = items[0];
-            var video = await youtube.GetVideoAsync(first.Id, cancellationToken);
+            var video = await RunLiveYouTubeAsync(() =>
+                youtube.GetVideoAsync(first.Id, cancellationToken)
+            );
             Assert.NotNull(video);
             Assert.Equal(first.Id, video!.Id);
             Assert.False(string.IsNullOrWhiteSpace(video.Title));
             Assert.False(string.IsNullOrWhiteSpace(video.Author));
 
-            var audioStreams = await youtube.GetAudioStreamsAsync(first.Id, cancellationToken);
+            var audioStreams = await RunLiveYouTubeAsync(() =>
+                youtube.GetAudioStreamsAsync(first.Id, cancellationToken)
+            );
             Assert.NotEmpty(audioStreams);
             Assert.Contains(audioStreams, stream => !string.IsNullOrWhiteSpace(stream.FormatId));
         }
@@ -91,6 +99,26 @@ public sealed class LiveYouTubeTests
             }
         }
     }
+
+    private static async Task<T> RunLiveYouTubeAsync<T>(Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (InvalidOperationException exception) when (IsYouTubeBotCheck(exception.Message))
+        {
+            Assert.Skip(
+                $"YouTube requires authentication from this network (bot check): {exception.Message}"
+            );
+            throw;
+        }
+    }
+
+    private static bool IsYouTubeBotCheck(string message) =>
+        message.Contains("Sign in to confirm", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("LOGIN_REQUIRED", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("not a bot", StringComparison.OrdinalIgnoreCase);
 
     private static ServiceProvider BuildClientProvider(Uri baseAddress)
     {
