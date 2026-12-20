@@ -68,6 +68,29 @@ describe("storybook msw handlers", () => {
     expect(((await saved.json()) as { success: boolean }).success).toBe(true);
   });
 
+  it("каталог эмодзи содержит 7TV, BTTV, FFZ и Twitch и отдаёт картинки", async () => {
+    const response = await fetch(`${BASE}/api/Twitch/emotes`);
+    const body = (await response.json()) as {
+      success: boolean;
+      result: Array<{ provider: string; imageUrl: string }>;
+    };
+
+    expect(body.success).toBe(true);
+    expect(body.result.map(emote => emote.provider).sort()).toEqual([
+      "7tv",
+      "bttv",
+      "ffz",
+      "twitch",
+    ]);
+
+    for (const emote of body.result) {
+      const image = await fetch(`${BASE}${emote.imageUrl}`);
+      expect(image.status).toBe(200);
+      expect(image.headers.get("content-type")).toMatch(/^image\//);
+      expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    }
+  });
+
   it("proxy без url даёт 400", async () => {
     const response = await fetch(`${BASE}/api/WaifuRoll/images/proxy`);
     expect(response.status).toBe(400);

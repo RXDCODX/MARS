@@ -171,13 +171,20 @@ export const FireworkEffect: StoryObj = {
 };
 
 // EmojiParticles Stories
+const emojiParticlesInput = "Okayeg LuL YooHoo Kappa Okayeg LuL YooHoo Kappa";
+
 export const EmojiParticlesEffect: StoryObj = {
   render: () => {
     const [isActive, setIsActive] = useState(false);
 
     return (
       <TestWrapper onActivate={() => setIsActive(true)}>
-        {isActive && <EmojiParticles input="🎉🎊🎈" />}
+        {isActive && (
+          <EmojiParticles
+            input={emojiParticlesInput}
+            callback={() => setIsActive(false)}
+          />
+        )}
       </TestWrapper>
     );
   },
@@ -218,7 +225,7 @@ export const EmojiParticlesEffect: StoryObj = {
     docs: {
       description: {
         story:
-          "Эффект частиц эмодзи. Активируется кнопкой и автоматически завершается через 10 секунд. Использует эмодзи из текста.",
+          "Эффект частиц эмодзи 7TV, FFZ, BTTV и Twitch. Каталог отдаётся MSW-моком `/api/Twitch/emotes`: `Okayeg` (7TV), `LuL` (BTTV), `YooHoo` (FFZ), `Kappa` (Twitch). Активируется кнопкой и автоматически завершается через 10 секунд.",
       },
     },
   },
