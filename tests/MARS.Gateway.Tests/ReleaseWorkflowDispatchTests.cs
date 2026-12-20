@@ -186,7 +186,7 @@ public class ReleaseWorkflowDispatchTests
     }
 
     /// <summary>
-    /// Повторный перевыпуск обновляет существующий релиз, а не падает.
+    /// Создание и перевыпуск публикуют один и тот же сгруппированный notes.md.
     /// </summary>
     /// <remarks>
     /// <c>gh release create</c> не перезаписывает релиз: под существующим тегом
@@ -194,8 +194,9 @@ public class ReleaseWorkflowDispatchTests
     /// повторном запуске вызывается <c>gh release edit</c> по тому же тегу —
     /// тег при этом двигает человек, CI его не пересоздаёт.
     ///
-    /// Создание обязано остаться прежним: все релизы v0.0.1–v0.0.6.2 выходили с
-    /// автогенерируемым changelog'ом, и новый релиз без него был бы регрессией.
+    /// Раньше создание полагалось на <c>--generate-notes</c>, а у edit такого
+    /// флага нет: перевыпуск терял changelog. Теперь заметки группирует
+    /// <c>release-notes.py</c>, и обе ветки берут тело только из notes.md.
     /// </remarks>
     [Fact]
     public void ПовторныйПеревыпускОбновляетСуществующийRelease()
@@ -206,14 +207,39 @@ public class ReleaseWorkflowDispatchTests
 
         var create = CommandBlock(release, "gh release create \"$tag\"");
         Assert.Contains("--title \"MARS $tag\"", create, StringComparison.Ordinal);
-        Assert.Contains("--generate-notes", create, StringComparison.Ordinal);
+        Assert.DoesNotContain("--generate-notes", create, StringComparison.Ordinal);
         Assert.Contains("--notes-file notes.md", create, StringComparison.Ordinal);
 
-        // У gh release edit нет --generate-notes: тело задаётся только notes.md.
         var edit = CommandBlock(release, "gh release edit \"$tag\"");
         Assert.Contains("--title \"MARS $tag\"", edit, StringComparison.Ordinal);
         Assert.DoesNotContain("--generate-notes", edit, StringComparison.Ordinal);
         Assert.Contains("--notes-file notes.md", edit, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Заметки релиза группируются скриптом по conventional-типам до таблицы образов.
+    /// </summary>
+    [Fact]
+    public void ЗаметкиРелизаСобираютсяСкриптомПоТипамКоммитов()
+    {
+        var release = JobBlock("release");
+
+        Assert.Contains(
+            "python3 .github/scripts/release-notes.py \"$tag\" > notes.md",
+            release,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "GITHUB_REPOSITORY: ${{ github.repository }}",
+            release,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "GITHUB_SERVER_URL: ${{ github.server_url }}",
+            release,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("echo \"## Образы\"", release, StringComparison.Ordinal);
     }
 
     /// <summary>
