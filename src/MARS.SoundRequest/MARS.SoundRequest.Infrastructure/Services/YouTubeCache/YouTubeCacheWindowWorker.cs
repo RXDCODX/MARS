@@ -13,8 +13,9 @@ using SoundTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 
 /// <summary>
-/// Фоновый воркер оконного кеша YouTube: текущий + 3 следующих трека в БД,
-/// текущий + следующий в RAM. Всё, что выпало из окна, удаляется.
+/// Фоновый воркер кеша YouTube: текущий + 3 следующих трека прогреваются в БД,
+/// текущий + следующий — в RAM; всё остальное живёт до заполнения байтовых
+/// лимитов и вытесняется по LRU целиком по треку.
 /// </summary>
 public sealed class YouTubeCacheWindowWorker(
     IDbContextFactory<MediaDbContext> dbFactory,
@@ -60,21 +61,30 @@ public sealed class YouTubeCacheWindowWorker(
         }
     }
 
-    /// <summary>Один проход сверки окна: очистка, подъём RAM и прогрев БД.</summary>
+    /// <summary>Один проход сверки окна: подрезка БД по лимиту, подъём RAM и прогрев.</summary>
     public async Task ReconcileAsync(CancellationToken cancellationToken = default)
     {
         var snapshot = await LoadWindowAsync(cancellationToken);
         var persistentIds = snapshot
             .Persistent.Select(item => item.CacheKey)
             .ToHashSet(StringComparer.Ordinal);
+        store.SetProtectedVideoIds(persistentIds);
+
+        var evictedByLimit = await repository.TrimToLimitAsync(
+            options.Value.ResolveDbMaxBytes(),
+            persistentIds,
+            cancellationToken
+        );
+        if (evictedByLimit.Count > 0)
+        {
+            await cache.HandleEvictedAsync(evictedByLimit, cancellationToken);
+        }
+
         var allMedia = await repository.GetAllAsync(cancellationToken);
         var mediaByVideo = allMedia
             .Where(media => persistentIds.Contains(media.VideoId))
             .GroupBy(media => media.VideoId)
             .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
-
-        await CleanupOutsideWindowAsync(allMedia, persistentIds, cancellationToken);
-        cache.PruneStates(persistentIds);
 
         var readyEvents = await LoadReadyMediaAsync(snapshot, mediaByVideo, cancellationToken);
 
@@ -92,7 +102,11 @@ public sealed class YouTubeCacheWindowWorker(
 
             foreach (var kind in kinds)
             {
-                if (rows.Any(row => row.Kind == kind) || cache.IsFailed(item.CacheKey, kind))
+                if (
+                    rows.Any(row => row.Kind == kind)
+                    || store.Contains(item.CacheKey, kind)
+                    || cache.IsFailed(item.CacheKey, kind)
+                )
                 {
                     continue;
                 }
@@ -107,33 +121,10 @@ public sealed class YouTubeCacheWindowWorker(
                     item,
                     kind,
                     snapshot.MemoryIds.Contains(item.CacheKey),
+                    persistentIds,
                     cancellationToken
                 );
             }
-        }
-
-        store.Prune(snapshot.MemoryIds);
-    }
-
-    private async Task CleanupOutsideWindowAsync(
-        IReadOnlyList<YouTubeCacheMediaRecord> allMedia,
-        IReadOnlySet<string> persistentIds,
-        CancellationToken cancellationToken
-    )
-    {
-        var staleVideoIds = allMedia
-            .Select(media => media.VideoId)
-            .Concat(cache.GetKnownVideoIds())
-            .Distinct(StringComparer.Ordinal)
-            .Where(videoId => !persistentIds.Contains(videoId))
-            .ToList();
-
-        foreach (var videoId in staleVideoIds)
-        {
-            await repository.DeleteVideoAsync(videoId, cancellationToken);
-            store.Remove(videoId);
-            cache.RemoveState(videoId);
-            await relay.NotifyRemovedAsync(videoId);
         }
     }
 
@@ -147,10 +138,9 @@ public sealed class YouTubeCacheWindowWorker(
 
         foreach (var item in snapshot.Persistent)
         {
-            var rows = mediaByVideo.GetValueOrDefault(item.CacheKey);
-            if (rows is null)
+            if (!mediaByVideo.TryGetValue(item.CacheKey, out var rows))
             {
-                continue;
+                rows = [];
             }
 
             foreach (var row in rows.ToList())
@@ -170,13 +160,22 @@ public sealed class YouTubeCacheWindowWorker(
                     if (buffer is null)
                     {
                         await repository.DeleteVideoAsync(item.CacheKey, cancellationToken);
-                        store.Remove(item.CacheKey);
-                        cache.RemoveState(item.CacheKey);
-                        rows.Clear();
-                        break;
+                        rows.Remove(row);
+                        await cache.HandleEvictedAsync([item.CacheKey], cancellationToken);
+                        continue;
                     }
 
-                    store.Write(item.CacheKey, row.Kind, buffer, row.FormatId, row.Container);
+                    var evicted = store.Write(
+                        item.CacheKey,
+                        row.Kind,
+                        buffer,
+                        row.FormatId,
+                        row.Container
+                    );
+                    if (evicted.Count > 0)
+                    {
+                        await cache.HandleEvictedAsync(evicted, cancellationToken);
+                    }
                 }
 
                 var changed = cache.MarkReady(item.CacheKey, row.Kind, row.Container, row.FormatId);
@@ -199,9 +198,39 @@ public sealed class YouTubeCacheWindowWorker(
                     );
                 }
             }
-        }
 
-        store.Prune(snapshot.MemoryIds);
+            foreach (var kind in new[] { YouTubeMediaKind.Audio, YouTubeMediaKind.Video })
+            {
+                if (rows.Any(row => row.Kind == kind))
+                {
+                    continue;
+                }
+
+                if (!store.TryGetMetadata(item.CacheKey, kind, out var formatId, out var container))
+                {
+                    continue;
+                }
+
+                var changed = cache.MarkReady(item.CacheKey, kind, container, formatId);
+                if (changed)
+                {
+                    completions.Add(
+                        new YouTubeCacheCompletion(
+                            item.CacheKey,
+                            kind,
+                            true,
+                            YouTubeCachePaths.MediaUrl(
+                                options.Value.PublicPathPrefix,
+                                item.CacheKey,
+                                kind,
+                                container
+                            ),
+                            null
+                        )
+                    );
+                }
+            }
+        }
 
         return completions;
     }
@@ -210,6 +239,7 @@ public sealed class YouTubeCacheWindowWorker(
         WindowTrack track,
         YouTubeMediaKind kind,
         bool loadIntoMemory,
+        IReadOnlySet<string> protectedVideoIds,
         CancellationToken cancellationToken
     )
     {
@@ -243,19 +273,35 @@ public sealed class YouTubeCacheWindowWorker(
                     buffer = await ReadFileAsync(tempPath, cancellationToken);
                 }
 
-                await repository.SaveAsync(
+                var evictedFromDb = await repository.SaveAsync(
                     cacheKey,
                     kind,
                     downloaded.Container,
                     downloaded.FormatId,
                     tempPath,
                     Math.Max(1, options.Value.ChunkSizeBytes),
+                    options.Value.ResolveDbMaxBytes(),
+                    protectedVideoIds,
                     cancellationToken
                 );
+                if (evictedFromDb.Count > 0)
+                {
+                    await cache.HandleEvictedAsync(evictedFromDb, cancellationToken);
+                }
 
                 if (buffer is not null)
                 {
-                    store.Write(cacheKey, kind, buffer, downloaded.FormatId, downloaded.Container);
+                    var evictedFromRam = store.Write(
+                        cacheKey,
+                        kind,
+                        buffer,
+                        downloaded.FormatId,
+                        downloaded.Container
+                    );
+                    if (evictedFromRam.Count > 0)
+                    {
+                        await cache.HandleEvictedAsync(evictedFromRam, cancellationToken);
+                    }
                 }
 
                 cache.MarkReady(cacheKey, kind, downloaded.Container, downloaded.FormatId);
@@ -335,7 +381,8 @@ public sealed class YouTubeCacheWindowWorker(
             Platform = track.Platform,
             SubjectType = track.SubjectType,
             SubjectId = cacheKey,
-            Summary = $"не удалось загрузить медиа ({YouTubeCachePaths.KindName(kind)}) в кэш",
+            Summary =
+                $"не удалось загрузить медиа ({YouTubeCachePaths.KindName(kind)}) в кэш: {failureReason}",
         };
         businessActivity.Log(failedActivity);
     }

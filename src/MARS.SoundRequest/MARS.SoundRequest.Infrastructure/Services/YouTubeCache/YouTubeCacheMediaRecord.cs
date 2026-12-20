@@ -8,5 +8,6 @@ public sealed record YouTubeCacheMediaRecord(
     YouTubeMediaKind Kind,
     string? Container,
     string? FormatId,
-    long TotalBytes
+    long TotalBytes,
+    DateTimeOffset LastAccessUtc
 );

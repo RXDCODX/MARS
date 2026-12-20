@@ -1,13 +1,15 @@
 using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
+using MARS.SoundRequest.Tests.Grpc;
+using Microsoft.Extensions.Options;
 
 namespace MARS.SoundRequest.Tests.Services;
 
 public sealed class YouTubeMediaCacheStoreTests
 {
     [Fact]
-    public void WriteOpenReplaceRemovePruneAndClear()
+    public void WriteOpenReplaceRemoveAndClear()
     {
         var store = new YouTubeMediaCacheStore();
 
@@ -27,18 +29,86 @@ public sealed class YouTubeMediaCacheStoreTests
         store.Write("video-2", YouTubeMediaKind.Audio, CreateBuffer("other"), "4");
         Assert.Equal("second"u8.Length + "video"u8.Length + "other"u8.Length, store.TotalBytes);
 
-        store.Prune(new HashSet<string>(StringComparer.Ordinal) { "video-1" });
-        Assert.True(store.Contains("video-1", YouTubeMediaKind.Audio));
-        Assert.False(store.Contains("video-2", YouTubeMediaKind.Audio));
+        Assert.True(
+            store.TryGetMetadata(
+                "video-1",
+                YouTubeMediaKind.Audio,
+                out var formatId,
+                out var container
+            )
+        );
+        Assert.Equal("2", formatId);
+        Assert.Equal("m4a", container);
 
         store.Remove("video-1");
         Assert.False(store.Contains("video-1", YouTubeMediaKind.Audio));
         Assert.False(store.Contains("video-1", YouTubeMediaKind.Video));
-        Assert.Equal(0, store.TotalBytes);
+        Assert.Equal("other"u8.Length, store.TotalBytes);
 
         store.Write("video-3", YouTubeMediaKind.Audio, CreateBuffer("data"), "5");
         store.Clear();
         Assert.Equal(0, store.TotalBytes);
+    }
+
+    [Fact]
+    public void ByteLimitEvictsOldestTrackWholeIncludingBothKinds()
+    {
+        var store = new YouTubeMediaCacheStore(ramMaxBytes: 12);
+        store.Write("video-1", YouTubeMediaKind.Audio, CreateBuffer("aaaa"), "1", "m4a");
+        store.Write("video-1", YouTubeMediaKind.Video, CreateBuffer("bbbb"), "2", "mp4");
+        store.Write("video-2", YouTubeMediaKind.Audio, CreateBuffer("cccc"), "3", "m4a");
+
+        var evicted = store.Write(
+            "video-3",
+            YouTubeMediaKind.Audio,
+            CreateBuffer("dddd"),
+            "4",
+            "m4a"
+        );
+
+        Assert.Equal(["video-1"], evicted);
+        Assert.False(store.Contains("video-1", YouTubeMediaKind.Audio));
+        Assert.False(store.Contains("video-1", YouTubeMediaKind.Video));
+        Assert.True(store.Contains("video-2", YouTubeMediaKind.Audio));
+        Assert.True(store.Contains("video-3", YouTubeMediaKind.Audio));
+        Assert.Equal(8, store.TotalBytes);
+    }
+
+    [Fact]
+    public void TryOpenExtendsLruSoUsesTrackSurvivesEviction()
+    {
+        var store = new YouTubeMediaCacheStore(ramMaxBytes: 8);
+        store.Write("video-1", YouTubeMediaKind.Audio, CreateBuffer("aaaa"), "1");
+        store.Write("video-2", YouTubeMediaKind.Audio, CreateBuffer("bbbb"), "2");
+
+        Assert.NotNull(store.TryOpen("video-1", YouTubeMediaKind.Audio));
+
+        var evicted = store.Write("video-3", YouTubeMediaKind.Audio, CreateBuffer("cccc"), "3");
+
+        Assert.Equal(["video-2"], evicted);
+        Assert.True(store.Contains("video-1", YouTubeMediaKind.Audio));
+        Assert.False(store.Contains("video-2", YouTubeMediaKind.Audio));
+    }
+
+    [Fact]
+    public void ProtectedWindowAndCurrentTrackSurviveSoftLimit()
+    {
+        var store = new YouTubeMediaCacheStore(ramMaxBytes: 8);
+        store.SetProtectedVideoIds(new HashSet<string>(StringComparer.Ordinal) { "video-1" });
+        store.Write("video-1", YouTubeMediaKind.Audio, CreateBuffer("aaaa"), "1");
+        store.Write("video-2", YouTubeMediaKind.Audio, CreateBuffer("bbbb"), "2");
+
+        var evicted = store.Write(
+            "video-3",
+            YouTubeMediaKind.Video,
+            CreateBuffer("cccccccccc"),
+            "3"
+        );
+
+        Assert.Equal(["video-2"], evicted);
+        Assert.True(store.Contains("video-1", YouTubeMediaKind.Audio));
+        Assert.True(store.Contains("video-3", YouTubeMediaKind.Video));
+        Assert.Equal(14, store.TotalBytes);
     }
 
     private static ChunkedBuffer CreateBuffer(string content)

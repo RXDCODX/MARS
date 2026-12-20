@@ -496,6 +496,8 @@ services:
       <<: *service-env
       ConnectionStrings__MediaDb: "Host=postgres;Database=mars_media;Username=mars_media;Password=${MARS_MEDIA_PASSWORD:-mars}"
       YouTube__BaseUrl: "http://youtube:8080"
+      YouTubeCache__DbSizeMb: "${SOUND_REQUEST_TRACK_CACHE_DB_SIZE_MB:-4096}"
+      YouTubeCache__RamSizeMb: "${SOUND_REQUEST_TRACK_CACHE_RAM_SIZE_MB:-1024}"
 
   tts:
     <<: *service-defaults

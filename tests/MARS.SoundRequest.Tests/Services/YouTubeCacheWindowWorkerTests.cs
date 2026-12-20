@@ -45,7 +45,12 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
                 VideoMaxHeight = 1080,
             }
         );
-        _cache = new YouTubeMediaCacheService(_repository, _store, options);
+        _cache = new YouTubeMediaCacheService(
+            _repository,
+            _store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
         _worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,
@@ -70,7 +75,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task CachesFourInDatabaseAndTwoInMemoryThenCleansUpQueueHead()
+    public async Task CachesFourInDatabaseAndTwoInMemoryAndKeepsTracksOutsideWindow()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await AddQueueAsync(cancellationToken);
@@ -125,10 +130,11 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         all = await _repository.GetAllAsync(cancellationToken);
         storedIds = all.Select(item => item.VideoId).Distinct().OrderBy(id => id).ToArray();
         Assert.Equal(
-            new[] { "vid00000001", "vid00000002", "vid00000003", "vid00000004" },
+            new[] { "vid00000000", "vid00000001", "vid00000002", "vid00000003", "vid00000004" },
             storedIds
         );
-        Assert.False(_store.Contains("vid00000000", YouTubeMediaKind.Audio));
+        // Ушедший из окна трек остаётся в кеше, пока не заполнит лимит.
+        Assert.True(_store.Contains("vid00000000", YouTubeMediaKind.Audio));
         Assert.True(_store.Contains("vid00000001", YouTubeMediaKind.Video));
         Assert.True(_store.Contains("vid00000002", YouTubeMediaKind.Video));
         Assert.False(_store.Contains("vid00000003", YouTubeMediaKind.Audio));
@@ -141,8 +147,11 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
 
         await _worker.ReconcileAsync(cancellationToken);
 
-        Assert.Empty(await _repository.GetAllAsync(cancellationToken));
-        Assert.Equal(0, _store.TotalBytes);
+        Assert.Equal(5, (await _repository.GetAllAsync(cancellationToken)).Count / 2);
+        Assert.True(_store.Contains("vid00000000", YouTubeMediaKind.Audio));
+        var status = await _cache.GetStatusAsync("vid00000000", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("ready", status.Status);
     }
 
     [Fact]
@@ -193,7 +202,13 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             }
         );
         var store = new YouTubeMediaCacheStore();
-        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var activity = new Mock<IBusinessActivityLogger>();
         var worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,
@@ -203,7 +218,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             new FakeYouTubeApi(failAudio: true),
             new Mock<IYtDlpMediaApi>().Object,
             options,
-            Mock.Of<IBusinessActivityLogger>(),
+            activity.Object,
             NullLogger<YouTubeCacheWindowWorker>.Instance
         );
 
@@ -216,6 +231,17 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         Assert.NotNull(status);
         Assert.Equal("failed", status.Status);
         Assert.Equal("video", status.MediaKind);
+
+        activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(item =>
+                        item.Action == "prefetch-failed"
+                        && item.Summary.Contains("audio download failed", StringComparison.Ordinal)
+                    )
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -276,7 +302,12 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             }
         );
         var store = new YouTubeMediaCacheStore();
-        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
         var worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,
@@ -362,7 +393,12 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
             }
         );
         var store = new YouTubeMediaCacheStore();
-        var cache = new YouTubeMediaCacheService(_repository, store, options);
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
         var worker = new YouTubeCacheWindowWorker(
             _factory,
             _repository,

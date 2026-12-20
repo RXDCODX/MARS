@@ -25,7 +25,8 @@ public sealed class YouTubeMediaCacheServiceTests : IDisposable
                     ChunkSizeBytes = 4,
                     PublicPathPrefix = "/api/SoundRequest/cache",
                 }
-            )
+            ),
+            new Application.Services.YouTubeCacheRelay()
         );
     }
 
