@@ -64,6 +64,12 @@ public class SoundRequestHub(ISoundRequestPlayback players) : Hub<ISoundRequestH
         [SignalRHidden] CancellationToken cancellationToken
     ) => Players.FrontStateChangeAsync(state, cancellationToken);
 
+    /// <summary>Фронтенд меняет только громкость и получает применённую версию.</summary>
+    public Task<VolumeUpdateResult> SetVolume(
+        float volume,
+        [SignalRHidden] CancellationToken cancellationToken
+    ) => Players.SetVolumeAsync(volume, cancellationToken);
+
     /// <summary>Фронтенд сообщает о прогрессе воспроизведения.</summary>
     public Task TrackProgress(
         double seconds,

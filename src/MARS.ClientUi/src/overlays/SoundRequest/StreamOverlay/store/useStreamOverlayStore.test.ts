@@ -55,7 +55,7 @@ describe("useStreamOverlayStore", () => {
     const send = vi.fn().mockResolvedValue(undefined);
     useStreamOverlayStore.setState({ connection: { send } as never });
     await useStreamOverlayStore.getState().reportProgress(12.7);
-    expect(send).toHaveBeenCalledWith("TrackProgress", 12);
+    expect(send).toHaveBeenCalledWith("TrackProgress", 12.7);
     expect(useStreamOverlayStore.getState().currentProgressSeconds).toBe(12.7);
     await useStreamOverlayStore.getState().reportProgress(-1);
     expect(send).toHaveBeenCalledTimes(1);
@@ -74,34 +74,6 @@ describe("useStreamOverlayStore", () => {
     expect(send).toHaveBeenCalledWith("Started", track);
     expect(send).toHaveBeenCalledWith("Ended", track);
     expect(send).toHaveBeenCalledWith("ErrorPlaying", track);
-  });
-
-  it("syncPlaybackState синхронизирует и откатывает при ошибке хаба", async () => {
-    const { PlayerStateStateEnum } = await import("@/shared/api");
-    const send = vi.fn().mockResolvedValue(undefined);
-    useStreamOverlayStore.setState({
-      connection: { send } as never,
-      playerState: { state: PlayerStateStateEnum.Paused, volume: 80 } as never,
-    });
-    // то же состояние — без отправки
-    await useStreamOverlayStore
-      .getState()
-      .syncPlaybackState(PlayerStateStateEnum.Paused);
-    expect(send).not.toHaveBeenCalled();
-    await useStreamOverlayStore
-      .getState()
-      .syncPlaybackState(PlayerStateStateEnum.Playing);
-    expect(send).toHaveBeenCalledWith(
-      "FrontStateChange",
-      expect.objectContaining({ state: PlayerStateStateEnum.Playing })
-    );
-    send.mockRejectedValueOnce(new Error("down"));
-    await useStreamOverlayStore
-      .getState()
-      .syncPlaybackState(PlayerStateStateEnum.Paused);
-    expect(useStreamOverlayStore.getState().playerState?.state).toBe(
-      PlayerStateStateEnum.Playing
-    );
   });
 
   it("init помечает инициализацию, повторный init не делает повторной работы", async () => {

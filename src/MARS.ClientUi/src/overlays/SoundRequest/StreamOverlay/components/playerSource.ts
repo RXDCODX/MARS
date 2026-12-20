@@ -29,7 +29,7 @@ export function isExternalAudioTrack(
  * Трек ещё не готов к воспроизведению из медиакеша.
  *
  * Внешний аудио-трек тоже ждёт `mediaUrl`: играть страницу SoundCloud или
- * Яндекс.Музыки в ReactPlayer нельзя. Для YouTube (`videoId` непустой) ждём
+ * Яндекс.Музыки в media-элементе нельзя. Для YouTube (`videoId` непустой) ждём
  * даже при `cacheStatus === "none"` — так выглядит трек из старой БД до первого Ensure.
  */
 export function isWaitingForCache(track: PlayableTrack | undefined): boolean {
@@ -49,7 +49,7 @@ export function isWaitingForCache(track: PlayableTrack | undefined): boolean {
 }
 
 /**
- * Источник для ReactPlayer.
+ * Источник для медиаплеера.
  *
  * Приоритет у `mediaUrl` из медиакеша; пока его нет и кеш не готов, источника
  * нет вовсе — так плеер не начинает загрузку исходного URL.
@@ -72,7 +72,7 @@ export function resolvePlayerSource(
  * Ключ экземпляра плеера.
  *
  * Включает источник, а не только элемент очереди: когда кеш досылает
- * `mediaUrl`, ключ меняется и ReactPlayer перезапускается уже на новом файле.
+ * `mediaUrl`, ключ меняется и плеер перезапускается уже на новом файле.
  */
 export function buildPlayerKey(
   queueItemId: string | undefined,

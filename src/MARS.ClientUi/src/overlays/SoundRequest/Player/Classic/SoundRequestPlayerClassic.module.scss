@@ -920,3 +920,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* В software-WebGL анимированный фон + backdrop-filter дают жуткие лаги. */
+:global(html[data-software-rendering="true"]) .root,
+:global(html[data-software-rendering="true"]) .sticky,
+:global(html[data-software-rendering="true"]) .playingOverlay {
+  backdrop-filter: none;
+}

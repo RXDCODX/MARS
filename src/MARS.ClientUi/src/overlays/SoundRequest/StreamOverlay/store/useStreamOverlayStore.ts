@@ -1,7 +1,6 @@
 import { create } from "zustand";
 
 import { SoundRequest } from "@/shared/api";
-import { PlayerStateStateEnum } from "@/shared/api";
 import { defaultApiConfig } from "@/shared/api/api-config";
 import type { PlayerState, QueueItem } from "@/shared/api";
 import type { HubAdapter } from "@/shared/api/realtime/hubAdapter";
@@ -28,15 +27,8 @@ interface StreamOverlayStoreState {
   notifyStarted: (track: QueueItem["track"]) => Promise<void>;
   notifyError: (track: QueueItem["track"]) => Promise<void>;
   setLocalVolume: (volume: number) => void;
-  syncPlaybackState: (
-    nextState: PlayerStateStateEnum.Playing | PlayerStateStateEnum.Paused
-  ) => Promise<void>;
   setIsMainPlayerContext: (isMainPlayer: boolean) => void;
   registerTimeGetter: (getter: (() => number) | null) => void;
-}
-
-function extractQueueItemId(state: PlayerState | null): string | undefined {
-  return state?.currentQueueItem?.id;
 }
 
 async function sendToHub(
@@ -139,14 +131,13 @@ export const useStreamOverlayStore = create<StreamOverlayStoreState>(
       const onPlayerStateChange = (playerState: PlayerState) => {
         const state = get();
         const previousPlayerState = state.playerState;
-        const newProgressSeconds = parseDurationToSeconds(
-          playerState.currentTrackProgress
-        );
-        const currentQueueItemId = extractQueueItemId(playerState);
-        const previousQueueItemId = extractQueueItemId(previousPlayerState);
-        const isNewTrack =
-          currentQueueItemId && currentQueueItemId !== previousQueueItemId;
-        const shouldResetProgress = isNewTrack || !previousPlayerState;
+        const hasProgress =
+          typeof playerState.currentTrackProgress === "string" &&
+          playerState.currentTrackProgress.length > 0;
+        const confirmedProgressSeconds = hasProgress
+          ? parseDurationToSeconds(playerState.currentTrackProgress)
+          : null;
+        const hasCurrentQueueItem = Boolean(playerState.currentQueueItem);
         // Смена серверной громкости (ползунок на треклисте) важнее локальной
         // правки громкости в самом оверлее; событие с той же громкостью
         // (прогресс, смена трека) локальную правку не затирает.
@@ -159,10 +150,11 @@ export const useStreamOverlayStore = create<StreamOverlayStoreState>(
         set({
           playerState,
           currentProgressSeconds:
-            (shouldResetProgress && newProgressSeconds >= 0) ||
-            newProgressSeconds > 0
-              ? newProgressSeconds
-              : state.currentProgressSeconds,
+            confirmedProgressSeconds !== null
+              ? confirmedProgressSeconds
+              : hasCurrentQueueItem
+                ? state.currentProgressSeconds
+                : 0,
           localVolume: preserveLocalVolume
             ? state.localVolume
             : playerState.volume,
@@ -223,7 +215,8 @@ export const useStreamOverlayStore = create<StreamOverlayStoreState>(
 
       set({ currentProgressSeconds: playedSeconds });
 
-      const progressSeconds = Math.max(0, Math.floor(playedSeconds));
+      const progressSeconds =
+        Math.round(Math.max(0, playedSeconds) * 1000) / 1000;
       await sendToHub(
         connection,
         "TrackProgress",
@@ -286,43 +279,6 @@ export const useStreamOverlayStore = create<StreamOverlayStoreState>(
         localVolume: volume,
         isVolumeManuallyChanged: true,
       });
-    },
-
-    syncPlaybackState: async nextState => {
-      const state = get();
-
-      if (!state.playerState) {
-        return;
-      }
-
-      if (state.playerState.state === nextState) {
-        return;
-      }
-
-      const previousState = state.playerState;
-
-      set({
-        playerState: {
-          ...previousState,
-          state: nextState,
-        },
-      });
-
-      const newState: PlayerState = {
-        ...previousState,
-        state: nextState,
-      };
-
-      const isSynced = await sendToHub(
-        state.connection,
-        "FrontStateChange",
-        "[StreamOverlayStore] Не удалось синхронизировать play/pause состояние",
-        newState
-      );
-
-      if (!isSynced && state.connection) {
-        set({ playerState: previousState });
-      }
     },
 
     setIsMainPlayerContext: isMainPlayer => {

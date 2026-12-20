@@ -146,6 +146,24 @@ public class SoundRequestHubTests
     }
 
     [Fact]
+    public async Task Set_volume_returns_playback_result()
+    {
+        var expected = new VolumeUpdateResult { Volume = 75, VolumeRevision = 5 };
+        playback
+            .Setup(service => service.SetVolumeAsync(75, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+        var hub = CreateHub();
+
+        var result = await hub.SetVolume(75, TestContext.Current.CancellationToken);
+
+        Assert.Same(expected, result);
+        playback.Verify(
+            service => service.SetVolumeAsync(75, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
     public async Task Track_progress_reaches_playback_in_seconds()
     {
         var hub = CreateHub();

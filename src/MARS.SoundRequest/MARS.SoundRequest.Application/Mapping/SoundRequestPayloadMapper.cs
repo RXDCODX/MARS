@@ -32,6 +32,11 @@ public static class SoundRequestPayloadMapper
             CurrentQueueItemId = state.CurrentQueueItemId?.ToString() ?? string.Empty,
             HasCurrentTrackProgress = state.CurrentTrackProgress.HasValue,
             CurrentTrackProgressSeconds = (long)(state.CurrentTrackProgress?.TotalSeconds ?? 0),
+            CurrentTrackProgressMilliseconds = (long)(
+                state.CurrentTrackProgress?.TotalMilliseconds ?? 0
+            ),
+            SeekRevision = state.SeekRevision,
+            VolumeRevision = state.VolumeRevision,
             State = ToPayload(state.State),
             VideoState = ToPayload(state.VideoState),
             IsMuted = state.IsMuted,

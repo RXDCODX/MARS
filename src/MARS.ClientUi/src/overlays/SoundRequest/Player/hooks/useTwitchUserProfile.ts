@@ -41,13 +41,18 @@ const loadProfile = async (twitchId: string): Promise<TwitchUserDto | null> => {
     .then(response => {
       const result = response?.data;
       const profile = result?.success ? (result.data ?? null) : null;
-      cache.set(twitchId, profile);
-      return profile;
-    })
-    .catch(() => {
-      cache.set(twitchId, null);
+      if (result?.success) {
+        cache.set(twitchId, profile);
+        return profile;
+      }
+      // Явный «пользователя нет» кэшируем, а сетевую ошибку — нет: иначе один
+      // 502 от недоступного Twitch-сервиса навсегда оставляет в списке ID.
+      if (result) {
+        cache.set(twitchId, null);
+      }
       return null;
     })
+    .catch(() => null)
     .finally(() => {
       pending.delete(twitchId);
     });

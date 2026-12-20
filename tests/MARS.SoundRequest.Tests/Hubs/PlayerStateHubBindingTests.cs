@@ -137,6 +137,8 @@ public class PlayerStateHubBindingTests
             {
                 HasCurrentTrackProgress = true,
                 CurrentTrackProgressSeconds = 90,
+                SeekRevision = 7,
+                VolumeRevision = 4,
             }
         );
 
@@ -144,6 +146,23 @@ public class PlayerStateHubBindingTests
         // «ожидаемое ToString() против фактического ToString()» прошло бы, даже
         // если бы mapper отдавал TimeSpan или число.
         Assert.Equal("00:01:30", hub.CurrentTrackProgress);
+        Assert.Equal(7, hub.SeekRevision);
+        Assert.Equal(4, hub.VolumeRevision);
+    }
+
+    [Fact]
+    public void Fractional_progress_survives_client_mapping()
+    {
+        var hub = SoundRequestHubMapper.ToHubState(
+            new PlayerStateSnapshot
+            {
+                HasCurrentTrackProgress = true,
+                CurrentTrackProgressSeconds = 10,
+                CurrentTrackProgressMilliseconds = 10_400,
+            }
+        );
+
+        Assert.Equal("00:00:10.4000000", hub.CurrentTrackProgress);
     }
 
     /// <summary>

@@ -13,9 +13,7 @@
   "paths": {
     "/hubs/soundrequest/Ended": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "track",
@@ -30,9 +28,7 @@
     },
     "/hubs/soundrequest/ErrorPlaying": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "track",
@@ -47,9 +43,7 @@
     },
     "/hubs/soundrequest/FrontStateChange": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "state",
@@ -64,17 +58,13 @@
     },
     "/hubs/soundrequest/PlayPrevious": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "responses": {}
       }
     },
     "/hubs/soundrequest/SeekTrack": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "seconds",
@@ -88,19 +78,31 @@
         "responses": {}
       }
     },
+    "/hubs/soundrequest/SetVolume": {
+      "post": {
+        "tags": ["SoundRequestHub"],
+        "parameters": [
+          {
+            "name": "volume",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          }
+        ],
+        "responses": {}
+      }
+    },
     "/hubs/soundrequest/SkipTrack": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "responses": {}
       }
     },
     "/hubs/soundrequest/Started": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "track",
@@ -115,9 +117,7 @@
     },
     "/hubs/soundrequest/TrackProgress": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "seconds",
@@ -133,9 +133,7 @@
     },
     "/hubs/soundrequest/PlayerStateChange": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "playerStateChange",
@@ -150,9 +148,7 @@
     },
     "/hubs/soundrequest/QueueChanged": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "queueChanged",
@@ -167,9 +163,7 @@
     },
     "/hubs/soundrequest/RootStateChanged": {
       "post": {
-        "tags": [
-          "SoundRequestHub"
-        ],
+        "tags": ["SoundRequestHub"],
         "parameters": [
           {
             "name": "change",
@@ -184,9 +178,7 @@
     },
     "/hubs/overlay/MuteAll": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "excludedProcessNames",
@@ -204,17 +196,13 @@
     },
     "/hubs/overlay/UnmuteSessions": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "responses": {}
       }
     },
     "/hubs/overlay/UpdateAdhdConfig": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "config",
@@ -250,9 +238,7 @@
     },
     "/hubs/overlay/AddNewWaifu": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "addNewWaifu",
@@ -267,9 +253,7 @@
     },
     "/hubs/overlay/Adhd": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "adhd",
@@ -284,9 +268,7 @@
     },
     "/hubs/overlay/AdhdConfig": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "adhdConfig",
@@ -301,9 +283,7 @@
     },
     "/hubs/overlay/Alert": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "alert",
@@ -318,9 +298,7 @@
     },
     "/hubs/overlay/Alerts": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "alerts",
@@ -335,9 +313,7 @@
     },
     "/hubs/overlay/AllRefund": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "allRefund",
@@ -352,17 +328,13 @@
     },
     "/hubs/overlay/Credits": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "responses": {}
       }
     },
     "/hubs/overlay/DeleteMessage": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "deleteMessage",
@@ -377,9 +349,7 @@
     },
     "/hubs/overlay/Highlite": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "highlite",
@@ -394,9 +364,7 @@
     },
     "/hubs/overlay/FrogRoll": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "frogRoll",
@@ -411,9 +379,7 @@
     },
     "/hubs/overlay/FumoFriday": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "fumoFriday",
@@ -428,9 +394,7 @@
     },
     "/hubs/overlay/FumoRoll": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "fumoRoll",
@@ -445,9 +409,7 @@
     },
     "/hubs/overlay/GaoAlert": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "gaoAlert",
@@ -462,9 +424,7 @@
     },
     "/hubs/overlay/MakeScreenEmojisParticles": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "makeScreenEmojisParticles",
@@ -479,9 +439,7 @@
     },
     "/hubs/overlay/MakeScreenParticles": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "makeScreenParticles",
@@ -496,9 +454,7 @@
     },
     "/hubs/overlay/MergeWaifu": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "mergeWaifu",
@@ -513,17 +469,13 @@
     },
     "/hubs/overlay/MichaelJackson": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "responses": {}
       }
     },
     "/hubs/overlay/MikuMikuBeam": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "mikuMikuBeam",
@@ -538,9 +490,7 @@
     },
     "/hubs/overlay/MikuMonday": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "mikuMonday",
@@ -555,9 +505,7 @@
     },
     "/hubs/overlay/MikuRoll": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "mikuRoll",
@@ -572,9 +520,7 @@
     },
     "/hubs/overlay/NewMessage": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "newMessage",
@@ -589,17 +535,13 @@
     },
     "/hubs/overlay/PhonkEdit": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "responses": {}
       }
     },
     "/hubs/overlay/RandomMem": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "randomMem",
@@ -614,9 +556,7 @@
     },
     "/hubs/overlay/ShowCurrentWife": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "showCurrentWife",
@@ -631,9 +571,7 @@
     },
     "/hubs/overlay/TikTokEdit": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "tikTokEdit",
@@ -648,9 +586,7 @@
     },
     "/hubs/overlay/WaifuRoll": {
       "post": {
-        "tags": [
-          "OverlayHub"
-        ],
+        "tags": ["OverlayHub"],
         "parameters": [
           {
             "name": "waifuRoll",
@@ -665,9 +601,7 @@
     },
     "/hubs/scoreboard/SetPlayerFinal": {
       "post": {
-        "tags": [
-          "ScoreboardHub"
-        ],
+        "tags": ["ScoreboardHub"],
         "parameters": [
           {
             "name": "playerPosition",
@@ -711,9 +645,7 @@
     },
     "/hubs/scoreboard/SetVisibility": {
       "post": {
-        "tags": [
-          "ScoreboardHub"
-        ],
+        "tags": ["ScoreboardHub"],
         "parameters": [
           {
             "name": "isVisible",
@@ -749,9 +681,7 @@
     },
     "/hubs/scoreboard/UpdatePlayerScore": {
       "post": {
-        "tags": [
-          "ScoreboardHub"
-        ],
+        "tags": ["ScoreboardHub"],
         "parameters": [
           {
             "name": "playerPosition",
@@ -796,9 +726,7 @@
     },
     "/hubs/scoreboard/UpdateState": {
       "post": {
-        "tags": [
-          "ScoreboardHub"
-        ],
+        "tags": ["ScoreboardHub"],
         "parameters": [
           {
             "name": "state",
@@ -813,9 +741,7 @@
     },
     "/hubs/scoreboard/ReceiveState": {
       "post": {
-        "tags": [
-          "ScoreboardHub"
-        ],
+        "tags": ["ScoreboardHub"],
         "parameters": [
           {
             "name": "stateUpdated",
@@ -832,11 +758,7 @@
   "components": {
     "schemas": {
       "RootStateChangedSnapshot": {
-        "required": [
-          "changeKind",
-          "name",
-          "value"
-        ],
+        "required": ["changeKind", "name", "value"],
         "type": "object",
         "properties": {
           "name": {
@@ -856,6 +778,8 @@
           "id",
           "isMuted",
           "pausedByMute",
+          "seekRevision",
+          "volumeRevision",
           "state",
           "videoState",
           "volume"
@@ -873,6 +797,14 @@
             "type": "string",
             "nullable": true
           },
+          "seekRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "volumeRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
           "state": {
             "enum": [
               "Stopped",
@@ -884,11 +816,7 @@
             "type": "string"
           },
           "videoState": {
-            "enum": [
-              "Video",
-              "NoVideo",
-              "AudioOnly"
-            ],
+            "enum": ["Video", "NoVideo", "AudioOnly"],
             "type": "string"
           },
           "isMuted": {
@@ -915,7 +843,9 @@
       "PlayerStateSnapshot": {
         "required": [
           "currentTrackProgressSeconds",
+          "currentTrackProgressMilliseconds",
           "hasCurrentTrackProgress",
+          "seekRevision",
           "isMuted",
           "pausedByMute",
           "state",
@@ -936,8 +866,20 @@
             "type": "integer",
             "format": "int64"
           },
+          "currentTrackProgressMilliseconds": {
+            "type": "integer",
+            "format": "int64"
+          },
           "hasCurrentTrackProgress": {
             "type": "boolean"
+          },
+          "seekRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "volumeRevision": {
+            "type": "integer",
+            "format": "int64"
           },
           "state": {
             "enum": [
@@ -950,11 +892,7 @@
             "type": "string"
           },
           "videoState": {
-            "enum": [
-              "Video",
-              "NoVideo",
-              "AudioOnly"
-            ],
+            "enum": ["Video", "NoVideo", "AudioOnly"],
             "type": "string"
           },
           "isMuted": {
@@ -979,9 +917,7 @@
         "additionalProperties": false
       },
       "QueueItemHubDto": {
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "type": "object",
         "properties": {
           "id": {
@@ -1011,9 +947,7 @@
         "additionalProperties": false
       },
       "QueueItemSnapshot": {
-        "required": [
-          "queueOrder"
-        ],
+        "required": ["queueOrder"],
         "type": "object",
         "properties": {
           "id": {
@@ -1066,10 +1000,7 @@
         "additionalProperties": false
       },
       "TrackInfo": {
-        "required": [
-          "durationSeconds",
-          "isDeleted"
-        ],
+        "required": ["durationSeconds", "isDeleted"],
         "type": "object",
         "properties": {
           "id": {
@@ -1123,10 +1054,7 @@
         "additionalProperties": false
       },
       "TrackInfoHubDto": {
-        "required": [
-          "id",
-          "trackName"
-        ],
+        "required": ["id", "trackName"],
         "type": "object",
         "properties": {
           "id": {
@@ -1198,9 +1126,7 @@
         "additionalProperties": false
       },
       "AdhdEvent": {
-        "required": [
-          "seconds"
-        ],
+        "required": ["seconds"],
         "type": "object",
         "properties": {
           "seconds": {
@@ -1400,10 +1326,7 @@
         "additionalProperties": false
       },
       "FumoRollEvent": {
-        "required": [
-          "collectedCount",
-          "totalCount"
-        ],
+        "required": ["collectedCount", "totalCount"],
         "type": "object",
         "properties": {
           "fumoJson": {
@@ -1489,11 +1412,7 @@
         "additionalProperties": false
       },
       "MediaFilePayload": {
-        "required": [
-          "isFileNotConvertable",
-          "isLocalFile",
-          "type"
-        ],
+        "required": ["isFileNotConvertable", "isLocalFile", "type"],
         "type": "object",
         "properties": {
           "type": {
@@ -1618,11 +1537,7 @@
             "format": "int32"
           },
           "priority": {
-            "enum": [
-              "Low",
-              "Normal",
-              "High"
-            ],
+            "enum": ["Low", "Normal", "High"],
             "type": "string"
           },
           "volume": {
@@ -1715,10 +1630,7 @@
         "additionalProperties": false
       },
       "MediaStylesPayload": {
-        "required": [
-          "isBorder",
-          "isShowLetterbox"
-        ],
+        "required": ["isBorder", "isShowLetterbox"],
         "type": "object",
         "properties": {
           "isBorder": {
@@ -1731,10 +1643,7 @@
         "additionalProperties": false
       },
       "MediaTextPayload": {
-        "required": [
-          "hasKeywordSymbolDelimiter",
-          "keywordSymbolDelimiter"
-        ],
+        "required": ["hasKeywordSymbolDelimiter", "keywordSymbolDelimiter"],
         "type": "object",
         "properties": {
           "keywordsColor": {
@@ -1826,10 +1735,7 @@
         "additionalProperties": false
       },
       "MikuRollEvent": {
-        "required": [
-          "collectedCount",
-          "totalCount"
-        ],
+        "required": ["collectedCount", "totalCount"],
         "type": "object",
         "properties": {
           "mikuModuleJson": {
@@ -2163,9 +2069,7 @@
         "additionalProperties": false
       },
       "ScoreboardPlayer": {
-        "required": [
-          "score"
-        ],
+        "required": ["score"],
         "type": "object",
         "properties": {
           "name": {
@@ -2196,10 +2100,7 @@
         "additionalProperties": false
       },
       "ScoreboardSnapshot": {
-        "required": [
-          "animationDuration",
-          "isVisible"
-        ],
+        "required": ["animationDuration", "isVisible"],
         "type": "object",
         "properties": {
           "player1": {

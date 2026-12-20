@@ -72,6 +72,7 @@ const makePlayerState = (overrides: Record<string, unknown> = {}) => ({
   isMuted: false,
   pausedByMute: false,
   volume: 50,
+  volumeRevision: 1,
   currentQueueItem: makeQueueItem("qi-current", "track-current"),
   ...overrides,
 });
@@ -297,27 +298,66 @@ describe("useSoundRequestPlayer: хаб-события и displayedVideos", () =
 
     act(() => {
       mocks.handlers.current?.PlayerStateChange(
-        makePlayerState({ volume: NaN }) as never
+        makePlayerState({ volume: NaN, volumeRevision: 2 }) as never
       );
     });
-    // Хендлер не пишет неконечную громкость сам, но эффект синхронизации
-    // volume из playerState пропускает её в стор (NaN !== undefined).
-    expect(usePlayerStore.getState().playerState?.volume).toBeNaN();
-    expect(usePlayerStore.getState().volume).toBeNaN();
+    expect(usePlayerStore.getState().playerState?.volume).toBe(50);
+    expect(usePlayerStore.getState().volume).toBe(50);
 
     act(() => {
       mocks.handlers.current?.PlayerStateChange(
-        makePlayerState({ volume: 42 }) as never
+        makePlayerState({ volume: 42, volumeRevision: 3 }) as never
       );
     });
     expect(usePlayerStore.getState().volume).toBe(42);
 
     act(() => {
       mocks.handlers.current?.PlayerStateChange(
-        makePlayerState({ volume: undefined }) as never
+        makePlayerState({ volume: undefined, volumeRevision: 4 }) as never
       );
     });
     expect(usePlayerStore.getState().volume).toBe(42);
+  });
+
+  it("частые progress/volume обновления не перезапрашивают очередь и историю", async () => {
+    const { result } = renderHook(() => useSoundRequestPlayer());
+    await flush();
+    await waitFor(() =>
+      expect(usePlayerStore.getState().playerState).toBeTruthy()
+    );
+    await waitFor(() => expect(result.current.queue).toHaveLength(2));
+    await waitFor(() => expect(result.current.history).toHaveLength(1));
+    mocks.queueList.mockClear();
+    mocks.historyList.mockClear();
+
+    for (let index = 0; index < 5; index += 1) {
+      act(() => {
+        mocks.handlers.current?.PlayerStateChange(
+          makePlayerState({
+            volume: 50 + index,
+            volumeRevision: 2 + index,
+            currentTrackProgress: `00:00:${10 + index}`,
+          }) as never
+        );
+      });
+    }
+    await flush();
+    expect(mocks.queueList).not.toHaveBeenCalled();
+    expect(mocks.historyList).not.toHaveBeenCalled();
+
+    act(() => {
+      mocks.handlers.current?.PlayerStateChange(
+        makePlayerState({
+          currentQueueItemId: "qi-next",
+          currentQueueItem: makeQueueItem("qi-next", "track-next"),
+          volume: 70,
+          volumeRevision: 10,
+        }) as never
+      );
+    });
+    await flush();
+    await waitFor(() => expect(mocks.queueList).toHaveBeenCalledTimes(1));
+    expect(mocks.historyList).toHaveBeenCalledTimes(1);
   });
 
   it("QueueChanged с массивом payload игнорируется; элемент без трека нормализуется", async () => {
@@ -393,24 +433,45 @@ describe("useSoundRequestPlayer: fetchHistory success=false и таймер гр
     );
   });
 
-  it("повторная смена громкости отменяет предыдущий таймер снятия флага", async () => {
+  it("последнее значение громкости отправляется после завершения предыдущей отправки", async () => {
+    let resolveFirst: ((value: unknown) => void) | null = null;
+    mocks.send.mockImplementation((method: string, value: number) => {
+      if (method === "SetVolume" && value === 60) {
+        return new Promise(resolve => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(
+        method === "SetVolume"
+          ? { volume: value, volumeRevision: 2 }
+          : undefined
+      );
+    });
     const { result, unmount } = renderHook(() => useSoundRequestPlayer());
     await flush();
     await waitFor(() =>
       expect(usePlayerStore.getState().playerState).toBeTruthy()
     );
+    mocks.send.mockClear();
 
-    await act(async () => {
+    act(() => {
       result.current.handleVolumeChange(60);
       result.current.handleVolumeChange(70);
     });
     expect(usePlayerStore.getState().volume).toBe(70);
-    expect(mocks.send).toHaveBeenCalledWith(
-      "FrontStateChange",
-      expect.objectContaining({ volume: 70 })
-    );
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send).toHaveBeenLastCalledWith("SetVolume", 60);
 
-    // Размонтирование с висящим таймером игнорирования не падает.
+    await act(async () => {
+      resolveFirst?.({ volume: 60, volumeRevision: 1 });
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(mocks.send).toHaveBeenLastCalledWith("SetVolume", 70)
+    );
+    expect(mocks.send).toHaveBeenCalledTimes(2);
+    expect(usePlayerStore.getState().volume).toBe(70);
+
     unmount();
   });
 });

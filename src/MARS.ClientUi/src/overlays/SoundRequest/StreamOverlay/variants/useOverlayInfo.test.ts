@@ -90,7 +90,7 @@ describe("useOverlayInfo", () => {
     expect(result.current.isVideoMode).toBe(true);
   });
 
-  it("нулевое время плеера откатывается к прогрессу из стора", () => {
+  it("нулевое время живого плеера остаётся нулём, без отката к сохранённому прогрессу", () => {
     const { runFrame } = installManualRaf();
     useStreamOverlayStore.setState({
       getCurrentTimeRef: () => 0,
@@ -99,10 +99,10 @@ describe("useOverlayInfo", () => {
 
     const { result } = renderHook(() => useOverlayInfo());
     act(() => runFrame());
-    expect(result.current.elapsedSeconds).toBe(12);
+    expect(result.current.elapsedSeconds).toBe(0);
   });
 
-  it("без получателя времени тик опирается на стор", () => {
+  it("без получателя времени тик опирается на стор с ограниченным доверием", () => {
     const { runFrame } = installManualRaf();
     useStreamOverlayStore.setState({
       getCurrentTimeRef: null,
@@ -111,7 +111,30 @@ describe("useOverlayInfo", () => {
 
     const { result } = renderHook(() => useOverlayInfo());
     act(() => runFrame());
-    expect(result.current.elapsedSeconds).toBe(30);
+    expect(result.current.elapsedSeconds).toBeCloseTo(30, 1);
+  });
+
+  it("при зависшем плеере без подтверждений прогресс замирает через 0.5 с", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+      const { runFrame } = installManualRaf();
+      useStreamOverlayStore.setState({
+        getCurrentTimeRef: null,
+        currentProgressSeconds: 30,
+      });
+
+      const { result } = renderHook(() => useOverlayInfo());
+      vi.advanceTimersByTime(2000);
+      act(() => runFrame());
+      expect(result.current.elapsedSeconds).toBeCloseTo(30.5, 2);
+
+      vi.advanceTimersByTime(2000);
+      act(() => runFrame());
+      expect(result.current.elapsedSeconds).toBeCloseTo(30.5, 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("без профиля показывает ник заказчика по id", () => {

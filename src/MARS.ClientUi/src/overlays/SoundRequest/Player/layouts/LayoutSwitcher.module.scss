@@ -209,3 +209,8 @@
     width: min(92vw, 316px);
   }
 }
+
+:global(html[data-software-rendering="true"]) .trigger,
+:global(html[data-software-rendering="true"]) .panel {
+  backdrop-filter: none;
+}

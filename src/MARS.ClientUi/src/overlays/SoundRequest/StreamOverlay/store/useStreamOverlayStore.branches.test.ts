@@ -146,7 +146,7 @@ describe("useStreamOverlayStore: снимок состояния при init", (
 });
 
 describe("useStreamOverlayStore: обработчик PlayerStateChange", () => {
-  it("тот же трек с нулевым прогрессом не сбрасывает текущий прогресс, громкость обновляется", async () => {
+  it("авторитетный прогресс 0 на том же треке применяется как позиция", async () => {
     await useStreamOverlayStore.getState().init(false);
     await vi.waitFor(() =>
       expect(useStreamOverlayStore.getState().playerState).toBeTruthy()
@@ -156,7 +156,7 @@ describe("useStreamOverlayStore: обработчик PlayerStateChange", () => 
     handler()(
       makePlayerState({ volume: 55, currentTrackProgress: "0:00" }) as never
     );
-    expect(useStreamOverlayStore.getState().currentProgressSeconds).toBe(90);
+    expect(useStreamOverlayStore.getState().currentProgressSeconds).toBe(0);
     expect(useStreamOverlayStore.getState().localVolume).toBe(55);
   });
 
@@ -229,8 +229,8 @@ describe("useStreamOverlayStore: обработчик PlayerStateChange", () => 
         currentQueueItem: { id: "q-first", track: { id: "t-first" } },
       }) as never
     );
-    // Тот же трек и прогресс 0: не новый трек, 0 не > 0 — прогресс сохраняется.
-    expect(useStreamOverlayStore.getState().currentProgressSeconds).toBe(12);
+    // Тот же трек, но прогресс 0 — это авторитетная позиция перемотки в начало.
+    expect(useStreamOverlayStore.getState().currentProgressSeconds).toBe(0);
 
     handler()(
       makePlayerState({

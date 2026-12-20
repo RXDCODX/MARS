@@ -1,5 +1,6 @@
 export { CommandCarousel } from "./CommandCarousel";
 export { InfoBar } from "./InfoBar";
+export { StreamMediaPlayer } from "./StreamMediaPlayer";
 export { UnifiedPlayerView } from "./UnifiedPlayerView";
-export { useReactCustomPlayer } from "./useReactCustomPlayer";
+export { useStreamMediaPlayer } from "./useStreamMediaPlayer";
 export { useUnifiedPlayerViewModel } from "./useUnifiedPlayerViewModel";

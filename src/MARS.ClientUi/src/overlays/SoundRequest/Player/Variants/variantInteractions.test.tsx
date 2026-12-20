@@ -127,6 +127,7 @@ const makePlayerState = (overrides: Record<string, unknown> = {}) => ({
   isMuted: false,
   pausedByMute: false,
   volume: 68,
+  volumeRevision: 1,
   currentQueueItemId: "qi-current",
   currentTrackProgress: "PT1M42S",
   currentQueueItem: currentItem,
@@ -219,7 +220,7 @@ async function exerciseVolumeAndMute(container: HTMLElement) {
   fireEvent.change(slider!, { target: { value: "80" } });
   await flush();
   expect(usePlayerStore.getState().volume).toBe(80);
-  frontStateCall({ volume: 80 });
+  expect(mocks.send).toHaveBeenCalledWith("SetVolume", 80);
 }
 
 async function exerciseQueueButtons() {

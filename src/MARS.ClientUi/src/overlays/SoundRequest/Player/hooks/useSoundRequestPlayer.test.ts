@@ -72,6 +72,7 @@ const makePlayerState = (overrides: Record<string, unknown> = {}) => ({
   isMuted: false,
   pausedByMute: false,
   volume: 50,
+  volumeRevision: 1,
   currentQueueItem: makeQueueItem("qi-current", "track-current"),
   ...overrides,
 });
@@ -217,46 +218,78 @@ describe("useSoundRequestPlayer", () => {
     expect(mocks.send).toHaveBeenLastCalledWith("PlayPrevious");
   });
 
-  it("volume change updates store and ignores hub state while changing", async () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() => useSoundRequestPlayer());
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    // Let the start() promise settle without advancing the 300ms timer.
-    await vi.waitFor(() => {
-      expect(usePlayerStore.getState().playerState).toBeTruthy();
+  it("volume change coalesces sends and ignores stale hub echoes by revision", async () => {
+    let resolveFirst: ((value: unknown) => void) | null = null;
+    let resolveSecond: ((value: unknown) => void) | null = null;
+    mocks.send.mockImplementation((method: string, value: number) => {
+      if (method !== "SetVolume") {
+        return Promise.resolve(undefined);
+      }
+      if (value === 60) {
+        return new Promise(resolve => {
+          resolveFirst = resolve;
+        });
+      }
+      if (value === 80) {
+        return new Promise(resolve => {
+          resolveSecond = resolve;
+        });
+      }
+      return Promise.resolve({ volume: value, volumeRevision: 9 });
     });
 
-    await act(async () => {
+    const { result } = renderHook(() => useSoundRequestPlayer());
+    await flush();
+    await waitFor(() =>
+      expect(usePlayerStore.getState().playerState).toBeTruthy()
+    );
+    mocks.send.mockClear();
+
+    act(() => {
+      result.current.handleVolumeChange(60);
+    });
+    expect(usePlayerStore.getState().volume).toBe(60);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send).toHaveBeenLastCalledWith("SetVolume", 60);
+
+    act(() => {
+      result.current.handleVolumeChange(65);
+      result.current.handleVolumeChange(70);
       result.current.handleVolumeChange(80);
     });
     expect(usePlayerStore.getState().volume).toBe(80);
-    expect(mocks.send).toHaveBeenCalledWith(
-      "FrontStateChange",
-      expect.objectContaining({ volume: 80 })
-    );
-
-    act(() => {
-      mocks.handlers.current?.PlayerStateChange(
-        makePlayerState({ volume: 10 }) as never
-      );
-    });
-    // Ignored while the volume change flag is set.
-    expect(usePlayerStore.getState().volume).toBe(80);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      vi.advanceTimersByTime(300);
+      resolveFirst?.({ volume: 60, volumeRevision: 2 });
+      await Promise.resolve();
     });
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2));
+    expect(mocks.send).toHaveBeenLastCalledWith("SetVolume", 80);
+
+    await act(async () => {
+      resolveSecond?.({ volume: 80, volumeRevision: 3 });
+      await Promise.resolve();
+    });
+
+    expect(usePlayerStore.getState().volume).toBe(80);
+    expect(mocks.send).toHaveBeenCalledTimes(2);
+
+    // Старый echo с меньшей ревизией не сдвигает ползунок.
     act(() => {
       mocks.handlers.current?.PlayerStateChange(
-        makePlayerState({ volume: 33 }) as never
+        makePlayerState({ volume: 60, volumeRevision: 2 }) as never
+      );
+    });
+    expect(usePlayerStore.getState().volume).toBe(80);
+
+    // Внешнее изменение с более новой ревизией применяется.
+    act(() => {
+      mocks.handlers.current?.PlayerStateChange(
+        makePlayerState({ volume: 33, volumeRevision: 4 }) as never
       );
     });
     expect(usePlayerStore.getState().volume).toBe(33);
-    vi.useRealTimers();
   });
 
   it("mute and video toggles send the next values", async () => {

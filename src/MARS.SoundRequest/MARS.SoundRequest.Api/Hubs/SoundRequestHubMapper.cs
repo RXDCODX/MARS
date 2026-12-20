@@ -33,10 +33,18 @@ public static class SoundRequestHubMapper
                 : state.CurrentQueueItemId,
             // В proto прогресс в целых секундах, а браузер ждёт строку hh:mm:ss.
             // Без разбора TimeSpan на часы клиент получал бы 0 и начинал трек
-            // с нуля.
+            // с нуля. Миллисекунды сохраняют плавность полосы между секундами.
             CurrentTrackProgress = state.HasCurrentTrackProgress
-                ? TimeSpan.FromSeconds(state.CurrentTrackProgressSeconds).ToString()
+                ? TimeSpan
+                    .FromMilliseconds(
+                        state.CurrentTrackProgressMilliseconds != 0
+                            ? state.CurrentTrackProgressMilliseconds
+                            : state.CurrentTrackProgressSeconds * 1000
+                    )
+                    .ToString()
                 : null,
+            SeekRevision = state.SeekRevision,
+            VolumeRevision = state.VolumeRevision,
             State = ToHubState(state.State),
             VideoState = ToHubState(state.VideoState),
             IsMuted = state.IsMuted,

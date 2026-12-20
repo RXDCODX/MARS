@@ -16,6 +16,12 @@ public class PlayerState
 
     public TimeSpan? CurrentTrackProgress { get; set; }
 
+    /// <summary>Растёт только при <c>SeekTrack</c> и старте трека, не на каждом отчёте прогресса.</summary>
+    public long SeekRevision { get; set; }
+
+    /// <summary>Растёт только при фактическом изменении громкости.</summary>
+    public long VolumeRevision { get; set; }
+
     public PlaybackState State { get; set; } = PlaybackState.Stopped;
 
     public VideoDisplay VideoState { get; set; } = VideoDisplay.Video;
