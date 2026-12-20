@@ -52,6 +52,7 @@ function UnifiedPlayerViewComponent() {
       playerView: {
         width: "100%",
         height: "100%",
+        objectFit: "cover",
       },
     });
 

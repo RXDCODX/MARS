@@ -24,6 +24,8 @@ export interface UseReactCustomPlayerParams {
     width: string | number;
     height: string | number;
     style?: CSSProperties;
+    /** По умолчанию contain; cover растягивает кадр на оставшееся место без полос. */
+    objectFit?: CSSProperties["objectFit"];
   };
 }
 
@@ -487,7 +489,7 @@ export function useReactCustomPlayer({
           style={{
             width: "100%",
             height: "100%",
-            objectFit: "contain",
+            objectFit: playerView.objectFit ?? "contain",
             ...playerView.style,
           }}
         />
@@ -496,6 +498,7 @@ export function useReactCustomPlayer({
       playerKey,
       playerProperties,
       playerView.height,
+      playerView.objectFit,
       playerView.style,
       playerView.width,
       sourceUrl,
