@@ -88,6 +88,23 @@ describe("serviceApiKey", () => {
     it("attaches to regular service routes", () => {
       expect(shouldAttachServiceApiKey("/api/WaifuRoll/waifus")).toBe(true);
       expect(shouldAttachServiceApiKey("/api/Shikimori/anime")).toBe(true);
+      expect(shouldAttachServiceApiKey("/api/YouTube/cookies")).toBe(true);
+      expect(
+        shouldAttachServiceApiKey("/api/YouTube/cookies/youtube/verify")
+      ).toBe(true);
+    });
+
+    it("treats media cookies routes as client-key paths", () => {
+      expect(isClientKeyPath("/api/YouTube/cookies")).toBe(true);
+      expect(isClientKeyPath("/api/YouTube/cookies/youtube")).toBe(true);
+      expect(isClientKeyPath("/api/YouTube/cookies/yandex-music/verify")).toBe(
+        true
+      );
+      expect(isClientKeyPath("https://example.test/api/YouTube/cookies")).toBe(
+        true
+      );
+      expect(isClientKeyPath("/api/YouTube/other")).toBe(false);
+      expect(isGatewayManagedPath("/api/YouTube/cookies")).toBe(false);
     });
 
     it("skips routes where Gateway injects the key itself", () => {
@@ -138,6 +155,12 @@ describe("serviceApiKey", () => {
         isServiceApiKeyRejection({
           status: 403,
           url: "/api/Shikimori/anime",
+        })
+      ).toBe(true);
+      expect(
+        isServiceApiKeyRejection({
+          status: 403,
+          url: "/api/YouTube/cookies",
         })
       ).toBe(true);
     });
@@ -229,6 +252,14 @@ describe("serviceApiKey", () => {
       expect(headers.get(SERVICE_API_KEY_HEADER)).toBe("secret");
     });
 
+    it("adds the header to media cookies routes", async () => {
+      setServiceApiKey("secret");
+
+      const headers = await createInstance().run("/api/YouTube/cookies");
+
+      expect(headers.get(SERVICE_API_KEY_HEADER)).toBe("secret");
+    });
+
     it("does not add the header to gateway-managed routes", async () => {
       setServiceApiKey("secret");
 
@@ -241,6 +272,33 @@ describe("serviceApiKey", () => {
       const headers = await createInstance().run("/api/WaifuRoll/waifus");
 
       expect(headers.has(SERVICE_API_KEY_HEADER)).toBe(false);
+    });
+
+    it("reports a ServiceApiKey rejection for media cookies routes", async () => {
+      const listener = vi.fn();
+      const unsubscribe = onServiceApiKeyRejected(listener);
+      const { reject } = createInstance();
+
+      await (async () => {
+        try {
+          await reject({
+            config: { url: "/api/YouTube/cookies/youtube" },
+            response: {
+              status: 401,
+              headers: {},
+            },
+          });
+        } catch {
+          // Перехватчик пробрасывает ошибку дальше — здесь она не нужна.
+        }
+      })();
+
+      unsubscribe();
+
+      expect(listener).toHaveBeenCalledWith({
+        status: 401,
+        path: "/api/YouTube/cookies/youtube",
+      });
     });
 
     it("reports a ServiceApiKey rejection to subscribers", async () => {
