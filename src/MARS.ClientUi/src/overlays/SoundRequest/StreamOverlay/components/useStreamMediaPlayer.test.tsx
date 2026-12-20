@@ -1,5 +1,4 @@
-import { act, render, renderHook } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 
@@ -7,9 +6,9 @@ import { PlayerStateStateEnum } from "@/shared/api";
 
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import {
-  useReactCustomPlayer,
-  type UseReactCustomPlayerParams,
-} from "./useReactCustomPlayer";
+  useStreamMediaPlayer,
+  type UseStreamMediaPlayerParams,
+} from "./useStreamMediaPlayer";
 
 const baseTrack = {
   id: "track-1",
@@ -18,8 +17,8 @@ const baseTrack = {
 } as never;
 
 const baseParams = (
-  overrides: Partial<UseReactCustomPlayerParams> = {}
-): UseReactCustomPlayerParams => ({
+  overrides: Partial<UseStreamMediaPlayerParams> = {}
+): UseStreamMediaPlayerParams => ({
   track: baseTrack,
   queueItemId: "q1",
   playerState: {
@@ -29,7 +28,6 @@ const baseParams = (
     seekRevision: 1,
   } as never,
   isMainPlayer: true,
-  hasUserInteracted: true,
   localVolume: 50,
   playerView: { width: 320, height: 180 },
   ...overrides,
@@ -40,42 +38,25 @@ const flushPromises = async () => {
   await Promise.resolve();
 };
 
-let latestResult: ReturnType<typeof useReactCustomPlayer> | null = null;
+let latestResult: ReturnType<typeof useStreamMediaPlayer> | null = null;
 
-function Harness({ params }: { params: UseReactCustomPlayerParams }) {
-  const result = useReactCustomPlayer(params);
+function Harness({ params }: { params: UseStreamMediaPlayerParams }) {
+  const result = useStreamMediaPlayer(params);
   latestResult = result;
-  return (
-    <div ref={result.playerContainerRef}>
-      {result.playerElement as ReactElement}
-    </div>
-  );
+  return <div ref={result.playerContainerRef} />;
 }
-
-type PlayerHandler = (...args: never[]) => void;
-
-interface PlayerElementProps {
-  muted?: boolean;
-  controls?: boolean;
-  playing?: boolean;
-  onProgress?: PlayerHandler;
-  onPause?: PlayerHandler;
-  onPlay?: PlayerHandler;
-  onWaiting?: PlayerHandler;
-  onPlaying?: PlayerHandler;
-  onEnded?: PlayerHandler;
-  onReady?: PlayerHandler;
-}
-
-const playerProps = () =>
-  (latestResult?.playerElement as ReactElement<PlayerElementProps>).props;
 
 const getVideo = (container: HTMLElement) =>
   container.querySelector("video") as HTMLVideoElement;
 
-describe("useReactCustomPlayer", () => {
+const dispatchMediaEvent = (video: HTMLVideoElement, type: string) => {
+  video.dispatchEvent(new Event(type));
+};
+
+describe("useStreamMediaPlayer", () => {
   let playMock: Mock<(media: HTMLMediaElement) => Promise<void>>;
   let pauseMock: Mock<(media: HTMLMediaElement) => void>;
+  let loadMock: Mock<() => void>;
   let sendMock: Mock<(method: string, ...args: unknown[]) => Promise<void>>;
 
   beforeEach(() => {
@@ -84,6 +65,7 @@ describe("useReactCustomPlayer", () => {
       Promise.resolve()
     );
     pauseMock = vi.fn<(media: HTMLMediaElement) => void>(() => {});
+    loadMock = vi.fn<() => void>(() => {});
     sendMock = vi.fn<(method: string, ...args: unknown[]) => Promise<void>>(
       () => Promise.resolve()
     );
@@ -97,6 +79,7 @@ describe("useReactCustomPlayer", () => {
     ) {
       pauseMock(this);
     });
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(loadMock);
     useStreamOverlayStore.setState({
       playerState: null,
       hasUserInteracted: true,
@@ -117,36 +100,40 @@ describe("useReactCustomPlayer", () => {
     });
   });
 
-  it("играет по state Playing, отключает controls и не передаёт playing в ReactPlayer", async () => {
+  it("играет по state Playing, отключает controls и сразу применяет позицию", async () => {
     await act(async () => {
       render(<Harness params={baseParams()} />);
       await flushPromises();
     });
 
+    const video = getVideo(document.body);
     expect(latestResult?.playbackInfo.isTrackPlaying).toBe(true);
     expect(latestResult?.playbackInfo.maxTrackTimeSeconds).toBe(210);
     expect(playMock).toHaveBeenCalled();
-    expect(playerProps().controls).toBe(false);
-    expect(playerProps().playing).toBeUndefined();
-    expect(playerProps().onProgress).toBeUndefined();
+    expect(video.controls).toBe(false);
+    expect(video.hasAttribute("controls")).toBe(false);
+    expect(video.getAttribute("src")).toBe("https://example.com/track.mp3");
+    expect(video.currentTime).toBe(10);
+    expect(video.volume).toBeCloseTo(0.5, 2);
     expect(useStreamOverlayStore.getState().getCurrentTimeRef).toBeTruthy();
     expect(useStreamOverlayStore.getState().getCurrentTimeRef?.()).toBe(10);
   });
 
-  it("ведомый плеер muted, играет по состоянию и не пишет play/pause/прогресс в хаб", async () => {
+  it("ведомый плеер muted, играет по состоянию и не пишет события в хаб", async () => {
     sendMock.mockClear();
-    await act(async () => {
-      render(<Harness params={baseParams({ isMainPlayer: false })} />);
-      await flushPromises();
-    });
+    const { container } = render(
+      <Harness params={baseParams({ isMainPlayer: false })} />
+    );
+    await act(flushPromises);
 
-    expect(playerProps().muted).toBe(true);
+    const video = getVideo(container);
+    expect(video.muted).toBe(true);
     expect(latestResult?.playbackInfo.isTrackPlaying).toBe(true);
 
     await act(async () => {
-      playerProps().onPause?.();
-      playerProps().onPlay?.();
-      playerProps().onEnded?.();
+      dispatchMediaEvent(video, "pause");
+      dispatchMediaEvent(video, "play");
+      dispatchMediaEvent(video, "ended");
       await flushPromises();
     });
 
@@ -155,18 +142,17 @@ describe("useReactCustomPlayer", () => {
   });
 
   it("события media не меняют play/pause в сторе и хаб", async () => {
-    await act(async () => {
-      render(<Harness params={baseParams()} />);
-      await flushPromises();
-    });
+    const { container } = render(<Harness params={baseParams()} />);
+    await act(flushPromises);
+    const video = getVideo(container);
     sendMock.mockClear();
     playMock.mockClear();
 
     await act(async () => {
-      playerProps().onPlay?.();
-      playerProps().onPause?.();
-      playerProps().onWaiting?.();
-      playerProps().onPlaying?.();
+      dispatchMediaEvent(video, "play");
+      dispatchMediaEvent(video, "pause");
+      dispatchMediaEvent(video, "waiting");
+      dispatchMediaEvent(video, "playing");
       await flushPromises();
     });
 
@@ -174,6 +160,7 @@ describe("useReactCustomPlayer", () => {
       ([method]) => method === "FrontStateChange"
     );
     expect(frontChanges).toHaveLength(0);
+    expect(sendMock).toHaveBeenCalledWith("Started", baseTrack);
     // Внутренняя пауза при Playing снова запускает media.
     expect(playMock).toHaveBeenCalled();
     expect(latestResult?.playbackInfo.isTrackPlaying).toBe(true);
@@ -207,6 +194,7 @@ describe("useReactCustomPlayer", () => {
     expect(pauseMock).toHaveBeenCalled();
     expect(video.currentTime).toBe(42);
 
+    playMock.mockClear();
     await act(async () => {
       rerender(
         <Harness
@@ -224,7 +212,66 @@ describe("useReactCustomPlayer", () => {
     });
 
     expect(video.currentTime).toBe(42);
+    expect(playMock).toHaveBeenCalled();
     expect(latestResult?.playbackInfo.isTrackPlaying).toBe(true);
+  });
+
+  it("пауза и возобновление не пересоздают элемент, не меняют src и не вызывают load()", async () => {
+    const { container, rerender } = render(<Harness params={baseParams()} />);
+    await act(flushPromises);
+    const video = getVideo(container);
+    const source = video.getAttribute("src");
+    video.currentTime = 42;
+    playMock.mockClear();
+    pauseMock.mockClear();
+    loadMock.mockClear();
+
+    await act(async () => {
+      rerender(
+        <Harness
+          params={baseParams({
+            playerState: {
+              state: PlayerStateStateEnum.Paused,
+              isMuted: false,
+              currentTrackProgress: "0:10",
+              seekRevision: 1,
+            } as never,
+          })}
+        />
+      );
+      await flushPromises();
+    });
+
+    expect(getVideo(container)).toBe(video);
+    expect(video.isConnected).toBe(true);
+    expect(video.getAttribute("src")).toBe(source);
+    expect(video.currentTime).toBe(42);
+    expect(pauseMock).toHaveBeenCalled();
+    expect(playMock).not.toHaveBeenCalled();
+    expect(loadMock).not.toHaveBeenCalled();
+
+    playMock.mockClear();
+    await act(async () => {
+      rerender(
+        <Harness
+          params={baseParams({
+            playerState: {
+              state: PlayerStateStateEnum.Playing,
+              isMuted: false,
+              currentTrackProgress: "0:10",
+              seekRevision: 1,
+            } as never,
+          })}
+        />
+      );
+      await flushPromises();
+    });
+
+    expect(getVideo(container)).toBe(video);
+    expect(video.getAttribute("src")).toBe(source);
+    expect(video.currentTime).toBe(42);
+    expect(playMock).toHaveBeenCalled();
+    expect(loadMock).not.toHaveBeenCalled();
   });
 
   it("периодический прогресс не двигает currentTime, seekRevision двигает и сохраняет Playing", async () => {
@@ -299,7 +346,9 @@ describe("useReactCustomPlayer", () => {
       await flushPromises();
     });
 
-    expect(getVideo(container).currentTime).toBe(0);
+    const video = getVideo(container);
+    expect(video.getAttribute("src")).toBe("https://example.com/track-2.mp3");
+    expect(video.currentTime).toBe(0);
   });
 
   it("сохранённый прогресс применяется один раз, пока нет новой версии seek", async () => {
@@ -353,10 +402,10 @@ describe("useReactCustomPlayer", () => {
     const { container } = render(<Harness params={baseParams()} />);
     await act(flushPromises);
     await act(flushPromises);
+    await act(flushPromises);
 
     const video = getVideo(container);
     expect(video.muted).toBe(true);
-    expect(playerProps().muted).toBe(true);
     const frontChanges = sendMock.mock.calls.filter(
       ([method]) => method === "FrontStateChange"
     );
@@ -369,7 +418,6 @@ describe("useReactCustomPlayer", () => {
       await flushPromises();
     });
 
-    expect(playerProps().muted).toBe(false);
     expect(video.muted).toBe(false);
     expect(playMock).toHaveBeenCalled();
   });
@@ -411,7 +459,7 @@ describe("useReactCustomPlayer", () => {
     await act(async () => {
       const video = getVideo(container);
       video.currentTime = 12.7;
-      video.dispatchEvent(new Event("timeupdate"));
+      dispatchMediaEvent(video, "timeupdate");
       await flushPromises();
     });
 
@@ -425,13 +473,13 @@ describe("useReactCustomPlayer", () => {
     await act(async () => {
       const video = getVideo(container);
       video.currentTime = 20;
-      video.dispatchEvent(new Event("timeupdate"));
+      dispatchMediaEvent(video, "timeupdate");
       await flushPromises();
     });
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("громкость из состояния применяется к media-элементу", async () => {
+  it("громкость из состояния применяется к media-элементу без пауз и повторов play", async () => {
     const { container, rerender } = render(
       <Harness params={baseParams({ localVolume: 50 })} />
     );
@@ -439,6 +487,7 @@ describe("useReactCustomPlayer", () => {
     const video = getVideo(container);
     expect(video.volume).toBeCloseTo(0.5, 2);
     pauseMock.mockClear();
+    playMock.mockClear();
 
     await act(async () => {
       rerender(<Harness params={baseParams({ localVolume: 75 })} />);
@@ -446,34 +495,114 @@ describe("useReactCustomPlayer", () => {
     });
     expect(video.volume).toBeCloseTo(0.75, 2);
     expect(pauseMock).not.toHaveBeenCalled();
+    expect(playMock).not.toHaveBeenCalled();
   });
 
-  it("частые обновления прогресса не пересоздают элемент плеера", () => {
-    const { result, rerender } = renderHook(
-      (params: UseReactCustomPlayerParams) => useReactCustomPlayer(params),
-      { initialProps: baseParams() }
-    );
-    const firstElement = result.current.playerElement;
+  it("частые обновления прогресса не пересоздают элемент и не трогают media", async () => {
+    const { container, rerender } = render(<Harness params={baseParams()} />);
+    await act(flushPromises);
+    const video = getVideo(container);
+    const source = video.getAttribute("src");
     pauseMock.mockClear();
+    playMock.mockClear();
+    loadMock.mockClear();
 
-    rerender(
-      baseParams({
-        track: {
-          id: "track-1",
-          url: "https://example.com/track.mp3",
-          duration: "3:30",
-        } as never,
-        playerState: {
-          state: PlayerStateStateEnum.Playing,
-          isMuted: false,
-          currentTrackProgress: "0:25",
-          seekRevision: 1,
-        } as never,
-      })
-    );
+    await act(async () => {
+      rerender(
+        <Harness
+          params={baseParams({
+            playerState: {
+              state: PlayerStateStateEnum.Playing,
+              isMuted: false,
+              currentTrackProgress: "0:25",
+              seekRevision: 1,
+            } as never,
+          })}
+        />
+      );
+      await flushPromises();
+    });
 
-    expect(result.current.playerElement).toBe(firstElement);
+    expect(getVideo(container)).toBe(video);
+    expect(video.getAttribute("src")).toBe(source);
+    expect(video.isConnected).toBe(true);
     expect(pauseMock).not.toHaveBeenCalled();
+    expect(playMock).not.toHaveBeenCalled();
+    expect(loadMock).not.toHaveBeenCalled();
+  });
+
+  it("ожидание медиакеша не запускает загрузку и не вешает play", async () => {
+    const waitingTrack = {
+      id: "track-wait",
+      url: "https://www.youtube.com/watch?v=wait",
+      videoId: "wait",
+      cacheStatus: "downloading",
+      duration: "3:30",
+    } as never;
+
+    const { container } = render(
+      <Harness
+        params={baseParams({
+          track: waitingTrack,
+          playerState: {
+            state: PlayerStateStateEnum.Playing,
+            isMuted: false,
+            currentTrackProgress: "0:00",
+            seekRevision: 1,
+          } as never,
+        })}
+      />
+    );
+    await act(flushPromises);
+
+    const video = getVideo(container);
+    expect(latestResult?.playbackInfo.isWaitingForCache).toBe(true);
+    expect(latestResult?.playbackInfo.isTrackPlaying).toBe(false);
+    expect(video.hasAttribute("src")).toBe(false);
+    expect(playMock).not.toHaveBeenCalled();
+  });
+
+  it("loadedmetadata и canplay при Playing снова запускают media", async () => {
+    const { container } = render(<Harness params={baseParams()} />);
+    await act(flushPromises);
+    const video = getVideo(container);
+    playMock.mockClear();
+
+    await act(async () => {
+      dispatchMediaEvent(video, "loadedmetadata");
+      await flushPromises();
+    });
+    expect(playMock).toHaveBeenCalledTimes(1);
+
+    playMock.mockClear();
+    await act(async () => {
+      dispatchMediaEvent(video, "canplay");
+      await flushPromises();
+    });
+    expect(playMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("событие error сообщает об ошибке только главного плеера", async () => {
+    const { container, rerender } = render(<Harness params={baseParams()} />);
+    await act(flushPromises);
+    sendMock.mockClear();
+
+    await act(async () => {
+      dispatchMediaEvent(getVideo(container), "error");
+      await flushPromises();
+    });
+    expect(sendMock).toHaveBeenCalledWith("ErrorPlaying", baseTrack);
+
+    sendMock.mockClear();
+    await act(async () => {
+      rerender(<Harness params={baseParams({ isMainPlayer: false })} />);
+      await flushPromises();
+    });
+    await act(async () => {
+      dispatchMediaEvent(getVideo(container), "error");
+      await flushPromises();
+    });
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it("onEnded сообщает о конце трека, не меняя state, и не перезапускает media", async () => {
@@ -488,8 +617,8 @@ describe("useReactCustomPlayer", () => {
         configurable: true,
         value: true,
       });
-      playerProps().onEnded?.();
-      playerProps().onPause?.();
+      dispatchMediaEvent(video, "ended");
+      dispatchMediaEvent(video, "pause");
       await flushPromises();
     });
 

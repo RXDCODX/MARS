@@ -23,12 +23,15 @@
 }
 
 // Контейнер для режима AudioOnly
+// Полноразмерный, но невидимый: media остаётся в раскладке и не теряет буфер.
 .audioOnlyContainer {
-  width: 0;
-  height: 0;
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   pointer-events: none;
+  overflow: hidden;
   background: transparent;
 }
 
@@ -47,16 +50,15 @@
   opacity: 1;
 }
 
-// Скрытый плеер (режимы NoVideo и AudioOnly)
-// Плеер остаётся в DOM, но визуально скрыт
+// Скрытый плеер (режимы NoVideo и AudioOnly, пауза в Video).
+// Элемент остаётся в DOM и в своей раскладке: только прозрачность и
+// отключение указателя, без переноса, visibility:hidden и display:none.
 .hiddenPlayer {
   position: absolute;
-  top: -9999px;
-  left: -9999px;
+  inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;
-  visibility: hidden;
   pointer-events: none;
 }
 

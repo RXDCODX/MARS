@@ -5,7 +5,7 @@ import { CommandCarousel } from "./CommandCarousel";
 import { InfoBar } from "./InfoBar";
 import { isExternalAudioTrack } from "./playerSource";
 import styles from "./UnifiedPlayerView.module.scss";
-import { useReactCustomPlayer } from "./useReactCustomPlayer";
+import { useStreamMediaPlayer } from "./useStreamMediaPlayer";
 import { useUnifiedPlayerViewModel } from "./useUnifiedPlayerViewModel";
 
 const TRANSPARENT_BACKGROUND_STYLES = `
@@ -26,9 +26,9 @@ const TRANSPARENT_BACKGROUND_STYLES = `
 `;
 
 /**
- * Единый компонент плеера для всех режимов (Video, NoVideo, AudioOnly)
- * Использует один экземпляр ReactPlayer, меняя только UI обёртку
- * Это предотвращает ререндер плеера при переключении режимов
+ * Единый компонент плеера для всех режимов (Video, NoVideo, AudioOnly).
+ * Один постоянный media-элемент остаётся в DOM и скрывается только стилями,
+ * поэтому переключение режимов и пауза не перезагружают трек.
  */
 function UnifiedPlayerViewComponent() {
   const {
@@ -36,25 +36,22 @@ function UnifiedPlayerViewComponent() {
     queueItemId,
     playerState,
     isMainPlayer,
-    hasUserInteracted,
     localVolume,
     videoState,
   } = useUnifiedPlayerViewModel();
 
-  const { playerContainerRef, playerElement, playbackInfo } =
-    useReactCustomPlayer({
-      track: currentTrack,
-      queueItemId,
-      playerState,
-      isMainPlayer,
-      hasUserInteracted,
-      localVolume,
-      playerView: {
-        width: "100%",
-        height: "100%",
-        objectFit: "cover",
-      },
-    });
+  const { playerContainerRef, playbackInfo } = useStreamMediaPlayer({
+    track: currentTrack,
+    queueItemId,
+    playerState,
+    isMainPlayer,
+    localVolume,
+    playerView: {
+      width: "100%",
+      height: "100%",
+      objectFit: "cover",
+    },
+  });
 
   const isVideoMode = videoState === PlayerStateVideoStateEnum.Video;
   const isNoVideoMode = videoState === PlayerStateVideoStateEnum.NoVideo;
@@ -104,9 +101,7 @@ function UnifiedPlayerViewComponent() {
           showCommandsInVideoArea ? styles.hiddenPlayer : playerClassName
         }
         ref={playerContainerRef}
-      >
-        {playerElement}
-      </div>
+      />
 
       {showCachePending && (
         <div

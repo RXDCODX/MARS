@@ -10,7 +10,7 @@ interface Properties {
 
 /**
  * Компонент локального отображения прогресса в реальном времени с 60FPS.
- * Получает точное время воспроизведения из ReactPlayer через стор.
+ * Получает точное время воспроизведения из media-элемента через стор.
  */
 export function ProgressPercentLabel({ trackDuration }: Properties) {
   const labelReference = useRef<HTMLDivElement>(null);

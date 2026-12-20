@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 
 import { isExternalAudioTrack } from "../../components/playerSource";
-import { useReactCustomPlayer } from "../../components/useReactCustomPlayer";
+import { useStreamMediaPlayer } from "../../components/useStreamMediaPlayer";
 import { useUnifiedPlayerViewModel } from "../../components/useUnifiedPlayerViewModel";
 import styles from "./OverlayPrimitives.module.scss";
 
@@ -14,10 +14,9 @@ interface OverlayVideoProperties {
 /**
  * Видео-слой оверлея.
  *
- * Каждый вариант оформления рисует видео сам, но экземпляр ReactPlayer должен
- * оставаться один: смена варианта пересоздаёт компонент и перезапускает трек.
- * Поэтому видео вынесено в отдельный компонент, а не в общий хук с условным
- * вызовом.
+ * Каждый вариант оформления рисует видео сам, но экземпляр плеера должен
+ * оставаться один: смена варианта не должна пересоздавать компонент и
+ * перезапускать трек. Поэтому видео вынесено в отдельный компонент.
  *
  * Компонент рендерится только в режиме `Video`; остальные режимы рисуют
  * обложку через `OverlayBackdrop`.
@@ -26,28 +25,20 @@ export function OverlayVideo({
   className,
   isHidden = false,
 }: OverlayVideoProperties): ReactElement | null {
-  const {
-    currentTrack,
+  const { currentTrack, queueItemId, playerState, isMainPlayer, localVolume } =
+    useUnifiedPlayerViewModel();
+
+  const { playerContainerRef, playbackInfo } = useStreamMediaPlayer({
+    track: currentTrack,
     queueItemId,
     playerState,
     isMainPlayer,
-    hasUserInteracted,
     localVolume,
-  } = useUnifiedPlayerViewModel();
-
-  const { playerContainerRef, playerElement, playbackInfo } =
-    useReactCustomPlayer({
-      track: currentTrack,
-      queueItemId,
-      playerState,
-      isMainPlayer,
-      hasUserInteracted,
-      localVolume,
-      // В OBS никто не нажимает кнопки в кадре, а родная панель YouTube на
-      // карточке 400 px съедает четверть виджета: заголовок ролика, канал,
-      // «Другие видео». Управление остаётся на пульте.
-      playerView: { width: "100%", height: "100%" },
-    });
+    // В OBS никто не нажимает кнопки в кадре, а родная панель YouTube на
+    // карточке 400 px съедает четверть виджета: заголовок ролика, канал,
+    // «Другие видео». Управление остаётся на пульте.
+    playerView: { width: "100%", height: "100%" },
+  });
 
   if (!currentTrack) {
     return null;
@@ -68,9 +59,10 @@ export function OverlayVideo({
       data-testid="overlay-video"
       data-hidden={isHidden ? "true" : "false"}
     >
-      <div className={showsAudioCover ? styles.hiddenPlayer : undefined}>
-        {playerElement}
-      </div>
+      <div
+        ref={playerContainerRef}
+        className={showsAudioCover ? styles.hiddenPlayer : styles.playerLayer}
+      />
 
       {showsAudioCover && currentTrack.artworkUrl && (
         <div className={styles.audioCover} data-testid="overlay-audio-cover">

@@ -11,21 +11,18 @@ interface UseUnifiedPlayerViewModelResult {
   queueItemId?: string;
   playerState: PlayerState;
   isMainPlayer: boolean;
-  hasUserInteracted: boolean;
   localVolume: number;
   videoState: PlayerStateVideoStateEnum;
 }
 
 export function useUnifiedPlayerViewModel(): UseUnifiedPlayerViewModelResult {
   const isMainPlayer = useIsPrimaryPlayer();
-  const { playerStateFromStore, hasUserInteracted, localVolume } =
-    useStreamOverlayStore(
-      useShallow(state => ({
-        playerStateFromStore: state.playerState,
-        hasUserInteracted: state.hasUserInteracted,
-        localVolume: state.localVolume,
-      }))
-    );
+  const { playerStateFromStore, localVolume } = useStreamOverlayStore(
+    useShallow(state => ({
+      playerStateFromStore: state.playerState,
+      localVolume: state.localVolume,
+    }))
+  );
 
   const currentQueueItem = playerStateFromStore?.currentQueueItem;
   const queueItemId = currentQueueItem?.id;
@@ -50,7 +47,6 @@ export function useUnifiedPlayerViewModel(): UseUnifiedPlayerViewModelResult {
     queueItemId,
     playerState,
     isMainPlayer,
-    hasUserInteracted,
     localVolume,
     videoState,
   };
