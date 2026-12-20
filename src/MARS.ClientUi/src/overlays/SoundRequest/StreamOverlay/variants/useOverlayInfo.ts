@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { PlayerStateVideoStateEnum } from "@/shared/api";
+import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
 
 import {
   resolveTwitchDisplayName,
   useTwitchUserProfile,
 } from "../../Player/hooks/useTwitchUserProfile";
+import { useTrustedProgress } from "../../shared/useTrustedProgress";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import { parseDurationToSeconds } from "../utils/parseDuration";
 
@@ -38,17 +39,17 @@ const formatClock = (totalSeconds: number): string => {
 /**
  * Данные плашки оверлея.
  *
- * Прогресс берётся из живого времени ReactPlayer (`getCurrentTimeRef`), а если
- * плеер ещё не смонтирован — из последнего значения в сторе. Без второго
- * источника истории и пустые состояния показывали бы нулевой прогресс.
+ * Если плеер смонтирован, берётся только его фактический `currentTime`
+ * (включая 0). Пока плеера нет, используется последний подтверждённый сервером
+ * прогресс с ограниченным доверием 0.5 с — без бесконечной экстраполяции.
  */
 export const useOverlayInfo = (): OverlayTrackInfo => {
   const { playerState, currentProgressSeconds, getCurrentTimeRef } =
     useStreamOverlayStore(
       useShallow(state => ({
         playerState: state.playerState,
-        currentProgressSeconds: state.currentProgressSeconds,
         getCurrentTimeRef: state.getCurrentTimeRef,
+        currentProgressSeconds: state.currentProgressSeconds,
       }))
     );
 
@@ -59,17 +60,26 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
   );
   const durationSeconds = parseDurationToSeconds(track?.duration);
   const videoState = playerState?.videoState ?? PlayerStateVideoStateEnum.Video;
+  const isPlaying = playerState?.state === PlayerStateStateEnum.Playing;
+  const trackKey = track?.id ?? currentQueueItem?.id ?? "";
+  const hasLiveTime = Boolean(getCurrentTimeRef);
+  const [liveTime, setLiveTime] = useState<{
+    key: string;
+    seconds: number;
+  } | null>(null);
+  const liveElapsedSeconds =
+    liveTime?.key === trackKey ? liveTime.seconds : null;
 
-  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
-    Math.max(currentProgressSeconds, 0)
-  );
+  const trustedElapsedSeconds = useTrustedProgress({
+    durationSeconds,
+    confirmedSeconds: currentProgressSeconds,
+    isPlaying,
+    trackKey,
+    enabled: durationSeconds > 0 && !hasLiveTime,
+  });
 
   useEffect(() => {
-    setElapsedSeconds(Math.max(currentProgressSeconds, 0));
-  }, [currentProgressSeconds]);
-
-  useEffect(() => {
-    if (!durationSeconds) {
+    if (!getCurrentTimeRef || durationSeconds <= 0) {
       return;
     }
 
@@ -77,24 +87,16 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
     let lastWholeSecond = -1;
 
     const tick = () => {
-      const store = useStreamOverlayStore.getState();
-      const getTime = store.getCurrentTimeRef;
-      const seconds = getTime ? getTime() : null;
-      const stored = store.currentProgressSeconds;
+      const seconds = getCurrentTimeRef();
 
-      // Плеер может ещё не отдать время (только что смонтирован) — тогда
-      // опираемся на последнее известное значение из стора, иначе плашка
-      // показывает 0:00 при играющем треке.
-      const effective = seconds !== null && seconds > 0 ? seconds : stored;
-
-      if (effective !== null && effective >= 0) {
-        const whole = Math.floor(effective);
+      if (Number.isFinite(seconds) && seconds >= 0) {
+        const whole = Math.floor(seconds);
 
         // Обновляем состояние раз в секунду, а не на каждом кадре: плашке
         // достаточно секундной точности, а ререндер на 60 fps греет OBS.
         if (whole !== lastWholeSecond) {
           lastWholeSecond = whole;
-          setElapsedSeconds(effective);
+          setLiveTime({ key: trackKey, seconds });
         }
       }
 
@@ -102,10 +104,12 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
     };
 
     frameId = requestAnimationFrame(tick);
-
     return () => cancelAnimationFrame(frameId);
-  }, [durationSeconds, getCurrentTimeRef]);
+  }, [durationSeconds, getCurrentTimeRef, trackKey]);
 
+  const elapsedSeconds = hasLiveTime
+    ? (liveElapsedSeconds ?? trustedElapsedSeconds)
+    : trustedElapsedSeconds;
   const boundedElapsed = Math.min(elapsedSeconds, durationSeconds || 0);
   const progressRatio =
     durationSeconds > 0 ? Math.min(boundedElapsed / durationSeconds, 1) : 0;

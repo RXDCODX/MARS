@@ -178,6 +178,7 @@ export const playingPlayerStateFixture: PlayerState = {
   stateVersion: "state-version-1",
   currentQueueItemId: currentQueueItemFixture.id,
   currentTrackProgress: "PT1M42S",
+  seekRevision: 1,
   state: PlayerStateStateEnum.Playing,
   videoState: PlayerStateVideoStateEnum.Video,
   isMuted: false,

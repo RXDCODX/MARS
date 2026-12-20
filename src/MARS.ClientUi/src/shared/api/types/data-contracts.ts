@@ -826,6 +826,8 @@ export interface PlayerState {
   currentQueueItemId?: string;
   /** @format date-span */
   currentTrackProgress?: string;
+  /** @format int64 */
+  seekRevision: number;
   state: PlayerStateStateEnum;
   videoState: PlayerStateVideoStateEnum;
   isMuted: boolean;
@@ -1492,6 +1494,8 @@ export interface PlayerStateHubDto {
   id: string;
   isMuted: boolean;
   pausedByMute: boolean;
+  /** @format int64 */
+  seekRevision: number;
   state: PlayerStateHubDtoStateEnum;
   videoState: PlayerStateHubDtoVideoStateEnum;
   /** @format float */
@@ -1502,11 +1506,15 @@ export interface PlayerStateSnapshot {
   currentQueueItem?: QueueItemSnapshot;
   currentQueueItemId?: string;
   /** @format int64 */
+  currentTrackProgressMilliseconds: number;
+  /** @format int64 */
   currentTrackProgressSeconds: number;
   hasCurrentTrackProgress: boolean;
   id?: string;
   isMuted: boolean;
   pausedByMute: boolean;
+  /** @format int64 */
+  seekRevision: number;
   state: PlayerStateSnapshotStateEnum;
   videoState: PlayerStateSnapshotVideoStateEnum;
   /** @format float */

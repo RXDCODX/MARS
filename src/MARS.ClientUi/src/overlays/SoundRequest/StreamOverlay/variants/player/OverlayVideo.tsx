@@ -43,11 +43,10 @@ export function OverlayVideo({
       isMainPlayer,
       hasUserInteracted,
       localVolume,
-      pauseSuppressionMs: 900,
       // В OBS никто не нажимает кнопки в кадре, а родная панель YouTube на
       // карточке 400 px съедает четверть виджета: заголовок ролика, канал,
       // «Другие видео». Управление остаётся на пульте.
-      playerView: { width: "100%", height: "100%", controls: false },
+      playerView: { width: "100%", height: "100%" },
     });
 
   if (!currentTrack) {

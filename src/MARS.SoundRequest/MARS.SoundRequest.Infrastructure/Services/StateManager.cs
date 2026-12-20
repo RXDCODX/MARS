@@ -148,6 +148,7 @@ public class StateManager(
             {
                 existingState.CurrentQueueItemId = stateToSave.CurrentQueueItemId;
                 existingState.CurrentTrackProgress = stateToSave.CurrentTrackProgress;
+                existingState.SeekRevision = stateToSave.SeekRevision;
                 existingState.State = stateToSave.State;
                 existingState.VideoState = stateToSave.VideoState;
                 existingState.IsMuted = stateToSave.IsMuted;
@@ -223,9 +224,15 @@ public class StateManager(
         await UpdateStateAsync(
             state =>
             {
+                var itemChanged = state.CurrentQueueItemId != queueItem?.Id;
                 state.CurrentQueueItemId = queueItem?.Id;
                 state.CurrentQueueItem = queueItem;
                 state.State = PlaybackState.WaitingForTrack;
+                if (itemChanged)
+                {
+                    state.CurrentTrackProgress = queueItem is null ? null : TimeSpan.Zero;
+                    state.SeekRevision++;
+                }
             },
             notify,
             excludeSubscriberId
@@ -352,6 +359,32 @@ public class StateManager(
         );
     }
 
+    /// <summary>
+    /// Явная перемотка: двигает позицию и увеличивает <see cref="PlayerState.SeekRevision" />,
+    /// чтобы клиенты применили её один раз и не путали с периодическим прогрессом.
+    /// </summary>
+    public async Task SeekTrackAsync(
+        TimeSpan progress,
+        bool notify = true,
+        string? excludeSubscriberId = null
+    )
+    {
+        await UpdateStateAsync(
+            state =>
+            {
+                if (state.CurrentQueueItem == null)
+                {
+                    return;
+                }
+
+                state.CurrentTrackProgress = progress;
+                state.SeekRevision++;
+            },
+            notify,
+            excludeSubscriberId
+        );
+    }
+
     public async Task StartPlayingAsync(
         QueueItem queueItem,
         bool notify = true,
@@ -365,6 +398,7 @@ public class StateManager(
                 state.CurrentQueueItem = queueItem;
                 state.State = PlaybackState.Playing;
                 state.CurrentTrackProgress = TimeSpan.Zero;
+                state.SeekRevision++;
             },
             notify,
             excludeSubscriberId
@@ -420,6 +454,7 @@ public class StateManager(
             Volume = source.Volume,
             VideoState = source.VideoState,
             CurrentTrackProgress = source.CurrentTrackProgress,
+            SeekRevision = source.SeekRevision,
             CurrentQueueItemId = source.CurrentQueueItemId,
             CurrentQueueItem = source.CurrentQueueItem,
             PausedByMute = source.PausedByMute,

@@ -13,7 +13,11 @@ public sealed class SoundRequestPlayback(
     TrackEventRelay trackEventRelay
 ) : ISoundRequestPlayback
 {
-    private const long ProgressBroadcastIntervalMs = 1000;
+    /// <summary>
+    /// Интервал рассылки прогресса. Полоса на пульте доверяет подтверждению не
+    /// дольше 0.5 с, поэтому подтверждения должны приходить чаще.
+    /// </summary>
+    private const long ProgressBroadcastIntervalMs = 400;
     private long _lastProgressBroadcastAtMs = Environment.TickCount64 - ProgressBroadcastIntervalMs;
 
     public async Task StartedAsync(TrackInfoHubDto track, CancellationToken cancellationToken)
@@ -41,10 +45,10 @@ public sealed class SoundRequestPlayback(
     /// Состояние из браузера переносится в состояние сервиса.
     /// </summary>
     /// <remarks>
-    /// Отдельный метод существует из-за прогресса: клиент присылает строку
-    /// <c>hh:mm:ss</c>, а доменное состояние хранит <see cref="TimeSpan" />.
-    /// Без разбора строки плеер получал бы прогресс в 3600 раз меньше и
-    /// продолжал бы с нуля.
+    /// Прогресс и <see cref="PlayerState.SeekRevision" /> здесь не меняются:
+    /// play/pause/volume/video не должны откатывать позицию к устаревшему
+    /// снимку клиента. Позицией владеют только <c>TrackProgress</c> и
+    /// <c>SeekTrack</c>.
     /// </remarks>
     public async Task FrontStateChangeAsync(
         PlayerStateHubDto state,
@@ -64,7 +68,6 @@ public sealed class SoundRequestPlayback(
             current.IsMuted = state.IsMuted;
             current.Volume = state.Volume;
             current.VideoState = ToDomain(state.VideoState);
-            current.CurrentTrackProgress = ParseProgress(state.CurrentTrackProgress);
         });
     }
 
@@ -76,12 +79,22 @@ public sealed class SoundRequestPlayback(
     {
         var now = Environment.TickCount64;
         var last = Interlocked.Read(ref _lastProgressBroadcastAtMs);
-        var shouldNotify = now - last >= ProgressBroadcastIntervalMs;
-
-        if (shouldNotify)
+        var state = stateManager.GetState();
+        // На паузе прогресс приходит один раз как точная позиция остановки;
+        // его нельзя терять из-за обычного троттлинга.
+        var shouldNotify = false;
+        if (state.CurrentQueueItem != null)
         {
-            shouldNotify =
-                Interlocked.CompareExchange(ref _lastProgressBroadcastAtMs, now, last) == last;
+            if (state.State == PlaybackState.Paused)
+            {
+                shouldNotify = true;
+                Interlocked.Exchange(ref _lastProgressBroadcastAtMs, now);
+            }
+            else if (now - last >= ProgressBroadcastIntervalMs)
+            {
+                shouldNotify =
+                    Interlocked.CompareExchange(ref _lastProgressBroadcastAtMs, now, last) == last;
+            }
         }
 
         await stateManager.UpdateCurrentTrackProgressAsync(
@@ -95,10 +108,7 @@ public sealed class SoundRequestPlayback(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        await stateManager.UpdateCurrentTrackProgressAsync(
-            TimeSpan.FromSeconds(Math.Max(0, seconds)),
-            notify: true
-        );
+        await stateManager.SeekTrackAsync(TimeSpan.FromSeconds(Math.Max(0, seconds)), notify: true);
     }
 
     public async Task SkipAsync(CancellationToken cancellationToken) =>
@@ -124,18 +134,6 @@ public sealed class SoundRequestPlayback(
             PlayerStateVideoStateEnum.AudioOnly => VideoDisplay.AudioOnly,
             _ => VideoDisplay.Video,
         };
-
-    /// <summary>
-    /// Разбирает прогресс из строки <c>hh:mm:ss</c>.
-    /// </summary>
-    /// <remarks>
-    /// Неразбираемая строка даёт <c>null</c>, а не исключение: сюда приходит
-    /// то, что набрал браузер, и обрыв из-за чужой строки уронил бы плеер
-    /// целиком. Отсутствие прогресса и неверная запись означают одно и то же —
-    /// начинать с нуля.
-    /// </remarks>
-    private static TimeSpan? ParseProgress(string? value) =>
-        TimeSpan.TryParse(value, out var parsed) ? parsed : null;
 
     /// <summary>
     /// Трек обязателен: событие старта, окончания или ошибки некуда адресовать.

@@ -7,6 +7,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `auto-messages-emotes/` | Страница `/auto-messages`: до/после, desktop и mobile, светлая и тёмная тема, редактирование и пустой поиск |
 | `service-api-key/` | Диалог API-ключа сервиса: desktop и mobile, светлая и тёмная тема, reduced motion |
 | `sr-player/` | Варианты оформления плеера SR и их состояния |
+| `sr-state-driven-player/` | Пульт и primary-оверлей SR: пауза/продолжение, перемотка и прогресс без рывков |
 | `soundcloud-support/` | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после |
 | `yandex-music-support/` | Обложка Яндекс.Музыки вместо видео в Classic, Header Bar и Blur Stage: пары до/после |
 | `tekken/` | Оверлей и админка Tekken 8 |

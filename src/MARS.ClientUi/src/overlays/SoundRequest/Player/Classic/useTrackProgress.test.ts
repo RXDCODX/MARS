@@ -60,7 +60,7 @@ describe("useTrackProgress", () => {
     expect(invalid.current).toBe(0);
   });
 
-  it("идёт от серверного прогресса и вызывает onFrame на каждом кадре", () => {
+  it("идёт от серверного прогресса и доверяет ему не больше 0.5 с вперёд", () => {
     const onFrame = vi.fn();
     const { result } = renderHook(() =>
       useTrackProgress({
@@ -78,8 +78,43 @@ describe("useTrackProgress", () => {
     now += 2000;
     act(() => runFrame(now));
 
-    expect(onFrame.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12);
-    expect(result.current).toBeCloseTo(0.12);
+    expect(onFrame.mock.calls.at(-1)?.[0]).toBeCloseTo(0.105);
+    expect(result.current).toBeCloseTo(0.105);
+  });
+
+  it("замирает через 0.5 с и откатывается к меньшему подтверждённому значению", () => {
+    const { result, rerender } = renderHook(
+      (properties: Parameters<typeof useTrackProgress>[0]) =>
+        useTrackProgress(properties),
+      {
+        initialProps: {
+          durationSec: 100,
+          isPlaying: true,
+          trackId: "track-trust",
+          initialProgress: "PT10S",
+        },
+      }
+    );
+
+    now += 600;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(0.105);
+
+    now += 2000;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(0.105);
+
+    rerender({
+      durationSec: 100,
+      isPlaying: true,
+      trackId: "track-trust",
+      initialProgress: "0:10.2",
+    });
+    expect(result.current).toBeCloseTo(0.102);
+
+    now += 200;
+    act(() => runFrame(now));
+    expect(result.current).toBeCloseTo(0.104);
   });
 
   it("на паузе замирает и не запускает кадр", () => {
@@ -100,7 +135,7 @@ describe("useTrackProgress", () => {
 
     now += 1000;
     act(() => runFrame(now));
-    expect(result.current).toBeCloseTo(0.21);
+    expect(result.current).toBeCloseTo(0.205);
 
     rerender({
       durationSec: 100,
@@ -111,7 +146,7 @@ describe("useTrackProgress", () => {
     });
 
     const frozen = result.current;
-    expect(frozen).toBeCloseTo(0.21);
+    expect(frozen).toBeCloseTo(0.205);
 
     now += 5000;
     act(() => runFrame(now));
@@ -147,10 +182,10 @@ describe("useTrackProgress", () => {
 
     now += 1000;
     act(() => runFrame(now));
-    expect(result.current).toBeCloseTo(0.61);
+    expect(result.current).toBeCloseTo(0.605);
   });
 
-  it("небольшой дрейф сервера во время игры не дёргает полосу", () => {
+  it("новое подтверждение сдвигает опору и не дёргает полосу назад", () => {
     const { result, rerender } = renderHook(
       (properties: Parameters<typeof useTrackProgress>[0]) =>
         useTrackProgress(properties),
@@ -166,7 +201,7 @@ describe("useTrackProgress", () => {
 
     now += 1000;
     act(() => runFrame(now));
-    expect(result.current).toBeCloseTo(0.11);
+    expect(result.current).toBeCloseTo(0.105);
 
     now += 1000;
     rerender({
@@ -176,7 +211,7 @@ describe("useTrackProgress", () => {
       initialProgress: "PT11S",
     });
 
-    expect(result.current).toBeCloseTo(0.12);
+    expect(result.current).toBeCloseTo(0.11);
   });
 
   it("продолжает с замороженной позиции после снятия паузы", () => {
@@ -195,7 +230,7 @@ describe("useTrackProgress", () => {
 
     now += 2000;
     act(() => runFrame(now));
-    expect(result.current).toBeCloseTo(0.3);
+    expect(result.current).toBeCloseTo(0.15);
 
     rerender({
       durationSec: 10,
@@ -212,10 +247,10 @@ describe("useTrackProgress", () => {
       initialProgress: "PT1S",
     });
 
-    expect(result.current).toBeCloseTo(0.3);
+    expect(result.current).toBeCloseTo(0.15);
     now += 1000;
     act(() => runFrame(now));
-    expect(result.current).toBeCloseTo(0.4);
+    expect(result.current).toBeCloseTo(0.2);
   });
 
   it("при смене трека сбрасывается на его начальный прогресс и отменяет кадр при размонтировании", () => {

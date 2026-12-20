@@ -1,11 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-// ReactPlayer тянет youtube-video-element, который в jsdom падает на textTracks.
-// Оверлею в тесте важен информационный слой, а не сам плеер.
-vi.mock("react-player", () => ({ default: () => null }));
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 import {
@@ -210,9 +206,11 @@ describe("StreamOverlayHost", () => {
           "src",
           audioTrack.artworkUrl
         );
-        expect(
-          screen.getByTestId("overlay-video").querySelector("video")
-        ).toBeNull();
+        const media = screen
+          .getByTestId("overlay-video")
+          .querySelector("video");
+        expect(media).not.toBeNull();
+        expect(media).toHaveAttribute("src", audioTrack.mediaUrl);
       }
     );
 

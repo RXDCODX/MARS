@@ -13,9 +13,7 @@
   "paths": {
     "/api/AutoMessages": {
       "get": {
-        "tags": [
-          "AutoMessages"
-        ],
+        "tags": ["AutoMessages"],
         "responses": {
           "200": {
             "description": "OK",
@@ -40,9 +38,7 @@
         }
       },
       "post": {
-        "tags": [
-          "AutoMessages"
-        ],
+        "tags": ["AutoMessages"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -88,9 +84,7 @@
     },
     "/api/AutoMessages/{id}": {
       "get": {
-        "tags": [
-          "AutoMessages"
-        ],
+        "tags": ["AutoMessages"],
         "parameters": [
           {
             "name": "id",
@@ -126,9 +120,7 @@
         }
       },
       "put": {
-        "tags": [
-          "AutoMessages"
-        ],
+        "tags": ["AutoMessages"],
         "parameters": [
           {
             "name": "id",
@@ -183,9 +175,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "AutoMessages"
-        ],
+        "tags": ["AutoMessages"],
         "parameters": [
           {
             "name": "id",
@@ -223,9 +213,7 @@
     },
     "/api/ChannelRewardsManager": {
       "get": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "responses": {
           "200": {
             "description": "OK",
@@ -252,9 +240,7 @@
     },
     "/api/ChannelRewardsManager/local": {
       "get": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "responses": {
           "200": {
             "description": "OK",
@@ -279,9 +265,7 @@
         }
       },
       "post": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -327,9 +311,7 @@
     },
     "/api/ChannelRewardsManager/local/{localId}": {
       "get": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "parameters": [
           {
             "name": "localId",
@@ -365,9 +347,7 @@
         }
       },
       "put": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "parameters": [
           {
             "name": "localId",
@@ -422,9 +402,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "parameters": [
           {
             "name": "localId",
@@ -462,9 +440,7 @@
     },
     "/api/ChannelRewardsManager/{rewardId}": {
       "get": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "parameters": [
           {
             "name": "rewardId",
@@ -501,9 +477,7 @@
     },
     "/api/ChannelRewardsManager/sync": {
       "post": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "responses": {
           "200": {
             "description": "OK",
@@ -530,9 +504,7 @@
     },
     "/api/ChannelRewardsManager/sync-services": {
       "post": {
-        "tags": [
-          "ChannelRewardsManager"
-        ],
+        "tags": ["ChannelRewardsManager"],
         "responses": {
           "200": {
             "description": "OK",
@@ -559,9 +531,7 @@
     },
     "/api/leaderboard/top": {
       "get": {
-        "tags": [
-          "Leaderboard"
-        ],
+        "tags": ["Leaderboard"],
         "parameters": [
           {
             "name": "count",
@@ -599,9 +569,7 @@
     },
     "/api/leaderboard/user/{twitchId}": {
       "get": {
-        "tags": [
-          "Leaderboard"
-        ],
+        "tags": ["Leaderboard"],
         "parameters": [
           {
             "name": "twitchId",
@@ -657,9 +625,7 @@
     },
     "/api/RxdcodxViewers/all": {
       "get": {
-        "tags": [
-          "RxdcodxViewers"
-        ],
+        "tags": ["RxdcodxViewers"],
         "parameters": [
           {
             "name": "forceUseCash",
@@ -695,9 +661,7 @@
     },
     "/api/RxdcodxViewers/without-avatars": {
       "get": {
-        "tags": [
-          "RxdcodxViewers"
-        ],
+        "tags": ["RxdcodxViewers"],
         "responses": {
           "200": {
             "description": "OK",
@@ -724,9 +688,7 @@
     },
     "/api/RxdcodxViewers/without-avatars/count": {
       "get": {
-        "tags": [
-          "RxdcodxViewers"
-        ],
+        "tags": ["RxdcodxViewers"],
         "responses": {
           "200": {
             "description": "OK",
@@ -753,9 +715,7 @@
     },
     "/api/RxdcodxViewers/update-avatars": {
       "post": {
-        "tags": [
-          "RxdcodxViewers"
-        ],
+        "tags": ["RxdcodxViewers"],
         "responses": {
           "200": {
             "description": "OK",
@@ -782,9 +742,7 @@
     },
     "/api/RxdcodxViewers/debug/avatars": {
       "get": {
-        "tags": [
-          "RxdcodxViewers"
-        ],
+        "tags": ["RxdcodxViewers"],
         "responses": {
           "200": {
             "description": "OK",
@@ -811,9 +769,7 @@
     },
     "/api/ServerStats": {
       "get": {
-        "tags": [
-          "ServerStats"
-        ],
+        "tags": ["ServerStats"],
         "responses": {
           "200": {
             "description": "OK",
@@ -840,9 +796,7 @@
     },
     "/api/TwitchAuth/user-auth": {
       "get": {
-        "tags": [
-          "TwitchAuth"
-        ],
+        "tags": ["TwitchAuth"],
         "parameters": [
           {
             "name": "code",
@@ -885,9 +839,7 @@
     },
     "/api/twitch/rewards": {
       "get": {
-        "tags": [
-          "TwitchRewards"
-        ],
+        "tags": ["TwitchRewards"],
         "parameters": [
           {
             "name": "onlyManageable",
@@ -922,9 +874,7 @@
         }
       },
       "post": {
-        "tags": [
-          "TwitchRewards"
-        ],
+        "tags": ["TwitchRewards"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -970,9 +920,7 @@
     },
     "/api/twitch/rewards/{rewardId}": {
       "patch": {
-        "tags": [
-          "TwitchRewards"
-        ],
+        "tags": ["TwitchRewards"],
         "parameters": [
           {
             "name": "rewardId",
@@ -1026,9 +974,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "TwitchRewards"
-        ],
+        "tags": ["TwitchRewards"],
         "parameters": [
           {
             "name": "rewardId",
@@ -1065,9 +1011,7 @@
     },
     "/api/twitch/rewards/{rewardId}/redemptions": {
       "get": {
-        "tags": [
-          "TwitchRewards"
-        ],
+        "tags": ["TwitchRewards"],
         "parameters": [
           {
             "name": "rewardId",
@@ -1126,9 +1070,7 @@
     },
     "/api/twitch/rewards/{rewardId}/redemptions/status": {
       "post": {
-        "tags": [
-          "TwitchRewards"
-        ],
+        "tags": ["TwitchRewards"],
         "parameters": [
           {
             "name": "rewardId",
@@ -1194,9 +1136,7 @@
     },
     "/api/TwitchUsers": {
       "get": {
-        "tags": [
-          "TwitchUsers"
-        ],
+        "tags": ["TwitchUsers"],
         "responses": {
           "200": {
             "description": "OK",
@@ -1221,9 +1161,7 @@
         }
       },
       "post": {
-        "tags": [
-          "TwitchUsers"
-        ],
+        "tags": ["TwitchUsers"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1269,9 +1207,7 @@
     },
     "/api/TwitchUsers/by-login/{login}": {
       "get": {
-        "tags": [
-          "TwitchUsers"
-        ],
+        "tags": ["TwitchUsers"],
         "parameters": [
           {
             "name": "login",
@@ -1308,9 +1244,7 @@
     },
     "/api/TwitchUsers/{id}": {
       "get": {
-        "tags": [
-          "TwitchUsers"
-        ],
+        "tags": ["TwitchUsers"],
         "parameters": [
           {
             "name": "id",
@@ -1345,9 +1279,7 @@
         }
       },
       "put": {
-        "tags": [
-          "TwitchUsers"
-        ],
+        "tags": ["TwitchUsers"],
         "parameters": [
           {
             "name": "id",
@@ -1401,9 +1333,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "TwitchUsers"
-        ],
+        "tags": ["TwitchUsers"],
         "parameters": [
           {
             "name": "id",
@@ -1440,9 +1370,7 @@
     },
     "/api/WaifuRoll/waifus": {
       "get": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "responses": {
           "200": {
             "description": "OK",
@@ -1467,9 +1395,7 @@
         }
       },
       "post": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1515,9 +1441,7 @@
     },
     "/api/WaifuRoll/waifus/{shikiId}": {
       "get": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "shikiId",
@@ -1552,9 +1476,7 @@
         }
       },
       "put": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "shikiId",
@@ -1608,9 +1530,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "shikiId",
@@ -1647,9 +1567,7 @@
     },
     "/api/WaifuRoll/husbands": {
       "get": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "responses": {
           "200": {
             "description": "OK",
@@ -1676,9 +1594,7 @@
     },
     "/api/WaifuRoll/husbands/{twitchId}": {
       "get": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "twitchId",
@@ -1713,9 +1629,7 @@
         }
       },
       "put": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "twitchId",
@@ -1769,9 +1683,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "twitchId",
@@ -1808,9 +1720,7 @@
     },
     "/api/WaifuRoll/husbands/{twitchId}/unmerge": {
       "post": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "twitchId",
@@ -1847,9 +1757,7 @@
     },
     "/api/WaifuRoll/audios": {
       "get": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "responses": {
           "200": {
             "description": "OK",
@@ -1874,9 +1782,7 @@
         }
       },
       "post": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "name",
@@ -1932,9 +1838,7 @@
     },
     "/api/WaifuRoll/audios/{id}/stream": {
       "get": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "id",
@@ -1955,9 +1859,7 @@
     },
     "/api/WaifuRoll/audios/{id}": {
       "delete": {
-        "tags": [
-          "WaifuRoll"
-        ],
+        "tags": ["WaifuRoll"],
         "parameters": [
           {
             "name": "id",
@@ -1995,9 +1897,7 @@
     },
     "/api/Shikimori/random-anime": {
       "get": {
-        "tags": [
-          "Shikimori"
-        ],
+        "tags": ["Shikimori"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2024,9 +1924,7 @@
     },
     "/api/Shikimori/random-manga": {
       "get": {
-        "tags": [
-          "Shikimori"
-        ],
+        "tags": ["Shikimori"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2053,9 +1951,7 @@
     },
     "/api/Shikimori/characters/{id}": {
       "get": {
-        "tags": [
-          "Shikimori"
-        ],
+        "tags": ["Shikimori"],
         "parameters": [
           {
             "name": "id",
@@ -2093,9 +1989,7 @@
     },
     "/api/Shikimori/characters/{id}/cached": {
       "get": {
-        "tags": [
-          "Shikimori"
-        ],
+        "tags": ["Shikimori"],
         "parameters": [
           {
             "name": "id",
@@ -2133,9 +2027,7 @@
     },
     "/api/Shikimori/rate-limiter": {
       "get": {
-        "tags": [
-          "Shikimori"
-        ],
+        "tags": ["Shikimori"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2162,9 +2054,7 @@
     },
     "/api/GooglePhotos/authorize": {
       "post": {
-        "tags": [
-          "GooglePhotos"
-        ],
+        "tags": ["GooglePhotos"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2191,9 +2081,7 @@
     },
     "/api/GooglePhotos/oauth-callback": {
       "get": {
-        "tags": [
-          "GooglePhotos"
-        ],
+        "tags": ["GooglePhotos"],
         "parameters": [
           {
             "name": "code",
@@ -2219,9 +2107,7 @@
     },
     "/api/GooglePhotos/status": {
       "get": {
-        "tags": [
-          "GooglePhotos"
-        ],
+        "tags": ["GooglePhotos"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2248,9 +2134,7 @@
     },
     "/api/Telegram/health": {
       "get": {
-        "tags": [
-          "Telegram"
-        ],
+        "tags": ["Telegram"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2277,9 +2161,7 @@
     },
     "/api/Telegram/users": {
       "get": {
-        "tags": [
-          "Telegram"
-        ],
+        "tags": ["Telegram"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2306,9 +2188,7 @@
     },
     "/api/TelegramClipboardCopy/{requestId}": {
       "get": {
-        "tags": [
-          "TelegramClipboardCopy"
-        ],
+        "tags": ["TelegramClipboardCopy"],
         "parameters": [
           {
             "name": "requestId",
@@ -2345,9 +2225,7 @@
     },
     "/api/TelegramClipboardCopy/complete/{requestId}": {
       "post": {
-        "tags": [
-          "TelegramClipboardCopy"
-        ],
+        "tags": ["TelegramClipboardCopy"],
         "parameters": [
           {
             "name": "requestId",
@@ -2384,9 +2262,7 @@
     },
     "/api/WTelegram/relogin": {
       "post": {
-        "tags": [
-          "WTelegram"
-        ],
+        "tags": ["WTelegram"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2413,9 +2289,7 @@
     },
     "/api/WTelegram/status": {
       "get": {
-        "tags": [
-          "WTelegram"
-        ],
+        "tags": ["WTelegram"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2442,9 +2316,7 @@
     },
     "/api/WTelegram/verification-code": {
       "post": {
-        "tags": [
-          "WTelegram"
-        ],
+        "tags": ["WTelegram"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2490,9 +2362,7 @@
     },
     "/api/Discord/status": {
       "get": {
-        "tags": [
-          "Discord"
-        ],
+        "tags": ["Discord"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2519,9 +2389,7 @@
     },
     "/api/Discord/send": {
       "post": {
-        "tags": [
-          "Discord"
-        ],
+        "tags": ["Discord"],
         "parameters": [
           {
             "name": "channelId",
@@ -2565,9 +2433,7 @@
     },
     "/api/Commands/user": {
       "get": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2594,9 +2460,7 @@
     },
     "/api/Commands/admin": {
       "get": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2623,9 +2487,7 @@
     },
     "/api/Commands/user/{platform}": {
       "get": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "parameters": [
           {
             "name": "platform",
@@ -2662,9 +2524,7 @@
     },
     "/api/Commands/admin/{platform}": {
       "get": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "parameters": [
           {
             "name": "platform",
@@ -2701,9 +2561,7 @@
     },
     "/api/Commands/user/platform/{platform}/info": {
       "get": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "parameters": [
           {
             "name": "platform",
@@ -2740,9 +2598,7 @@
     },
     "/api/Commands/admin/platform/{platform}/info": {
       "get": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "parameters": [
           {
             "name": "platform",
@@ -2779,9 +2635,7 @@
     },
     "/api/Commands/{commandName}/parameters": {
       "get": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "parameters": [
           {
             "name": "commandName",
@@ -2818,9 +2672,7 @@
     },
     "/api/Commands/{commandName}/execute": {
       "post": {
-        "tags": [
-          "Commands"
-        ],
+        "tags": ["Commands"],
         "parameters": [
           {
             "name": "commandName",
@@ -2876,9 +2728,7 @@
     },
     "/api/SoundRequest/state": {
       "get": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2905,9 +2755,7 @@
     },
     "/api/SoundRequest/queue": {
       "get": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "responses": {
           "200": {
             "description": "OK",
@@ -2934,9 +2782,7 @@
     },
     "/api/SoundRequest/history": {
       "get": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "parameters": [
           {
             "name": "count",
@@ -2974,9 +2820,7 @@
     },
     "/api/SoundRequest/history/queue-items": {
       "get": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "parameters": [
           {
             "name": "count",
@@ -3014,9 +2858,7 @@
     },
     "/api/SoundRequest/current-song": {
       "get": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "responses": {
           "200": {
             "description": "OK",
@@ -3043,9 +2885,7 @@
     },
     "/api/SoundRequest/queue/{queueItemId}": {
       "delete": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "parameters": [
           {
             "name": "queueItemId",
@@ -3083,9 +2923,7 @@
     },
     "/api/SoundRequest/add-track": {
       "post": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "parameters": [
           {
             "name": "query",
@@ -3121,9 +2959,7 @@
     },
     "/api/SoundRequest/play-now/{queueItemId}": {
       "post": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "parameters": [
           {
             "name": "queueItemId",
@@ -3161,9 +2997,7 @@
     },
     "/api/SoundRequest/queue/reorder": {
       "post": {
-        "tags": [
-          "SoundRequest"
-        ],
+        "tags": ["SoundRequest"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3221,9 +3055,7 @@
     },
     "/api/Obs/status": {
       "get": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "responses": {
           "200": {
             "description": "OK"
@@ -3233,9 +3065,7 @@
     },
     "/api/Obs/connect": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "responses": {
           "200": {
             "description": "OK"
@@ -3245,9 +3075,7 @@
     },
     "/api/Obs/disconnect": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "responses": {
           "200": {
             "description": "OK"
@@ -3257,9 +3085,7 @@
     },
     "/api/Obs/screenshot": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "parameters": [
           {
             "name": "sourceName",
@@ -3278,9 +3104,7 @@
     },
     "/api/Obs/freeze": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "responses": {
           "200": {
             "description": "OK"
@@ -3290,9 +3114,7 @@
     },
     "/api/Obs/unfreeze": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "responses": {
           "200": {
             "description": "OK"
@@ -3302,9 +3124,7 @@
     },
     "/api/Obs/pause-scene": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "responses": {
           "200": {
             "description": "OK"
@@ -3314,9 +3134,7 @@
     },
     "/api/Obs/unpause-scene": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "responses": {
           "200": {
             "description": "OK"
@@ -3326,9 +3144,7 @@
     },
     "/api/Obs/toggle": {
       "post": {
-        "tags": [
-          "Obs"
-        ],
+        "tags": ["Obs"],
         "parameters": [
           {
             "name": "mode",
@@ -3347,9 +3163,7 @@
     },
     "/api/Scoreboard": {
       "get": {
-        "tags": [
-          "Scoreboard"
-        ],
+        "tags": ["Scoreboard"],
         "responses": {
           "200": {
             "description": "OK",
@@ -3374,9 +3188,7 @@
         }
       },
       "put": {
-        "tags": [
-          "Scoreboard"
-        ],
+        "tags": ["Scoreboard"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3434,9 +3246,7 @@
     },
     "/api/Scoreboard/visibility": {
       "patch": {
-        "tags": [
-          "Scoreboard"
-        ],
+        "tags": ["Scoreboard"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3482,9 +3292,7 @@
     },
     "/api/Scoreboard/player/{position}/score": {
       "patch": {
-        "tags": [
-          "Scoreboard"
-        ],
+        "tags": ["Scoreboard"],
         "parameters": [
           {
             "name": "position",
@@ -3544,9 +3352,7 @@
     },
     "/api/Scoreboard/player/{position}/final": {
       "patch": {
-        "tags": [
-          "Scoreboard"
-        ],
+        "tags": ["Scoreboard"],
         "parameters": [
           {
             "name": "position",
@@ -3603,9 +3409,7 @@
     },
     "/api/LoggerTest/test-logging": {
       "post": {
-        "tags": [
-          "LoggerTest"
-        ],
+        "tags": ["LoggerTest"],
         "responses": {
           "200": {
             "description": "OK",
@@ -3632,9 +3436,7 @@
     },
     "/api/LoggerTest/test-exception": {
       "post": {
-        "tags": [
-          "LoggerTest"
-        ],
+        "tags": ["LoggerTest"],
         "responses": {
           "200": {
             "description": "OK",
@@ -3661,9 +3463,7 @@
     },
     "/api/LoggerTest/test-structured": {
       "post": {
-        "tags": [
-          "LoggerTest"
-        ],
+        "tags": ["LoggerTest"],
         "responses": {
           "200": {
             "description": "OK",
@@ -3702,9 +3502,7 @@
     },
     "/api/MediaInfoApi": {
       "get": {
-        "tags": [
-          "MediaInfoApi"
-        ],
+        "tags": ["MediaInfoApi"],
         "responses": {
           "200": {
             "description": "OK",
@@ -3729,16 +3527,12 @@
         }
       },
       "post": {
-        "tags": [
-          "MediaInfoApi"
-        ],
+        "tags": ["MediaInfoApi"],
         "requestBody": {
           "content": {
             "multipart/form-data": {
               "schema": {
-                "required": [
-                  "AlertJson"
-                ],
+                "required": ["AlertJson"],
                 "type": "object",
                 "properties": {
                   "AlertJson": {
@@ -3787,9 +3581,7 @@
     },
     "/api/MediaInfoApi/{id}": {
       "get": {
-        "tags": [
-          "MediaInfoApi"
-        ],
+        "tags": ["MediaInfoApi"],
         "parameters": [
           {
             "name": "id",
@@ -3825,9 +3617,7 @@
         }
       },
       "put": {
-        "tags": [
-          "MediaInfoApi"
-        ],
+        "tags": ["MediaInfoApi"],
         "parameters": [
           {
             "name": "id",
@@ -3843,9 +3633,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "required": [
-                  "AlertJson"
-                ],
+                "required": ["AlertJson"],
                 "type": "object",
                 "properties": {
                   "AlertJson": {
@@ -3892,9 +3680,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "MediaInfoApi"
-        ],
+        "tags": ["MediaInfoApi"],
         "parameters": [
           {
             "name": "id",
@@ -3932,9 +3718,7 @@
     },
     "/api/MediaInfoApi/{id}/file": {
       "get": {
-        "tags": [
-          "MediaInfoApi"
-        ],
+        "tags": ["MediaInfoApi"],
         "parameters": [
           {
             "name": "id",
@@ -3955,9 +3739,7 @@
     },
     "/api/MediaStorage/entries": {
       "get": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "parameters": [
           {
             "name": "includeDeleted",
@@ -3994,9 +3776,7 @@
     },
     "/api/MediaStorage/search": {
       "get": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "parameters": [
           {
             "name": "q",
@@ -4050,9 +3830,7 @@
     },
     "/api/MediaStorage/git/status": {
       "get": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "responses": {
           "200": {
             "description": "OK",
@@ -4079,9 +3857,7 @@
     },
     "/api/MediaStorage/index": {
       "post": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "responses": {
           "200": {
             "description": "OK",
@@ -4108,9 +3884,7 @@
     },
     "/api/MediaStorage/delete": {
       "post": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4156,9 +3930,7 @@
     },
     "/api/MediaStorage/file": {
       "delete": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "parameters": [
           {
             "name": "path",
@@ -4192,9 +3964,7 @@
         }
       },
       "get": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "parameters": [
           {
             "name": "path",
@@ -4253,9 +4023,7 @@
     },
     "/api/MediaStorage/replace": {
       "post": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -4308,9 +4076,7 @@
     },
     "/api/MediaStorage/restore": {
       "post": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4356,9 +4122,7 @@
     },
     "/api/MediaStorage/upload": {
       "post": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -4414,9 +4178,7 @@
     },
     "/api/MediaStorage/move": {
       "post": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4462,9 +4224,7 @@
     },
     "/api/MediaStorage/sync": {
       "post": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4510,9 +4270,7 @@
     },
     "/api/MediaStorage/browse": {
       "get": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "parameters": [
           {
             "name": "directory",
@@ -4588,9 +4346,7 @@
     },
     "/api/MediaStorage/preview": {
       "get": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "parameters": [
           {
             "name": "path",
@@ -4669,9 +4425,7 @@
     },
     "/api/MediaStorage/text-preview": {
       "get": {
-        "tags": [
-          "MediaStorage"
-        ],
+        "tags": ["MediaStorage"],
         "parameters": [
           {
             "name": "path",
@@ -4767,9 +4521,7 @@
     },
     "/memory/{escapedFileName}": {
       "get": {
-        "tags": [
-          "Memory"
-        ],
+        "tags": ["Memory"],
         "parameters": [
           {
             "name": "escapedFileName",
@@ -4789,9 +4541,7 @@
     },
     "/api/RandomMeme/types": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "responses": {
           "200": {
             "description": "OK",
@@ -4816,9 +4566,7 @@
         }
       },
       "post": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4864,9 +4612,7 @@
     },
     "/api/RandomMeme/types/{id}": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "id",
@@ -4902,9 +4648,7 @@
         }
       },
       "put": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "id",
@@ -4959,9 +4703,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "id",
@@ -4999,9 +4741,7 @@
     },
     "/api/RandomMeme/orders": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5026,9 +4766,7 @@
         }
       },
       "post": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5074,9 +4812,7 @@
     },
     "/api/RandomMeme/orders/type/{typeId}": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "typeId",
@@ -5114,9 +4850,7 @@
     },
     "/api/RandomMeme/orders/{id}": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "id",
@@ -5152,9 +4886,7 @@
         }
       },
       "put": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "id",
@@ -5209,9 +4941,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "id",
@@ -5249,9 +4979,7 @@
     },
     "/api/RandomMeme/random": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "typeId",
@@ -5288,9 +5016,7 @@
     },
     "/api/RandomMeme/count": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "typeId",
@@ -5327,9 +5053,7 @@
     },
     "/api/RandomMeme/file/{id}": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "id",
@@ -5373,9 +5097,7 @@
     },
     "/api/RandomMeme/file/random": {
       "get": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "typeId",
@@ -5418,9 +5140,7 @@
     },
     "/api/RandomMeme/orders/reorder/{typeId}": {
       "post": {
-        "tags": [
-          "RandomMeme"
-        ],
+        "tags": ["RandomMeme"],
         "parameters": [
           {
             "name": "typeId",
@@ -5458,9 +5178,7 @@
     },
     "/api/TestLogger/test-warning": {
       "post": {
-        "tags": [
-          "TestLogger"
-        ],
+        "tags": ["TestLogger"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5487,9 +5205,7 @@
     },
     "/api/TestLogger/test-error": {
       "post": {
-        "tags": [
-          "TestLogger"
-        ],
+        "tags": ["TestLogger"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5516,9 +5232,7 @@
     },
     "/api/TestLogger/test-critical": {
       "post": {
-        "tags": [
-          "TestLogger"
-        ],
+        "tags": ["TestLogger"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5545,9 +5259,7 @@
     },
     "/api/EnvironmentVariable": {
       "get": {
-        "tags": [
-          "EnvironmentVariable"
-        ],
+        "tags": ["EnvironmentVariable"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5572,9 +5284,7 @@
         }
       },
       "post": {
-        "tags": [
-          "EnvironmentVariable"
-        ],
+        "tags": ["EnvironmentVariable"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5620,9 +5330,7 @@
     },
     "/api/EnvironmentVariable/{key}": {
       "get": {
-        "tags": [
-          "EnvironmentVariable"
-        ],
+        "tags": ["EnvironmentVariable"],
         "parameters": [
           {
             "name": "key",
@@ -5657,9 +5365,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "EnvironmentVariable"
-        ],
+        "tags": ["EnvironmentVariable"],
         "parameters": [
           {
             "name": "key",
@@ -5696,9 +5402,7 @@
     },
     "/api/EnvironmentVariable/reload": {
       "post": {
-        "tags": [
-          "EnvironmentVariable"
-        ],
+        "tags": ["EnvironmentVariable"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5725,9 +5429,7 @@
     },
     "/api/RootState": {
       "get": {
-        "tags": [
-          "RootState"
-        ],
+        "tags": ["RootState"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5752,9 +5454,7 @@
         }
       },
       "post": {
-        "tags": [
-          "RootState"
-        ],
+        "tags": ["RootState"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5800,9 +5500,7 @@
     },
     "/api/RootState/{name}": {
       "get": {
-        "tags": [
-          "RootState"
-        ],
+        "tags": ["RootState"],
         "parameters": [
           {
             "name": "name",
@@ -5837,9 +5535,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "RootState"
-        ],
+        "tags": ["RootState"],
         "parameters": [
           {
             "name": "name",
@@ -5876,9 +5572,7 @@
     },
     "/api/RootState/{name}/value": {
       "patch": {
-        "tags": [
-          "RootState"
-        ],
+        "tags": ["RootState"],
         "parameters": [
           {
             "name": "name",
@@ -5934,9 +5628,7 @@
     },
     "/api/ShikimoriRateLimiter/info": {
       "get": {
-        "tags": [
-          "ShikimoriRateLimiter"
-        ],
+        "tags": ["ShikimoriRateLimiter"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5963,9 +5655,7 @@
     },
     "/api/StreamArchive": {
       "get": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "responses": {
           "200": {
             "description": "OK",
@@ -5990,9 +5680,7 @@
         }
       },
       "post": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6038,9 +5726,7 @@
     },
     "/api/StreamArchive/{id}": {
       "get": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "parameters": [
           {
             "name": "id",
@@ -6076,9 +5762,7 @@
         }
       },
       "put": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "parameters": [
           {
             "name": "id",
@@ -6133,9 +5817,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "parameters": [
           {
             "name": "id",
@@ -6173,9 +5855,7 @@
     },
     "/api/StreamArchive/validate-folder": {
       "post": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6221,9 +5901,7 @@
     },
     "/api/StreamArchive/{configId}/files": {
       "get": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "parameters": [
           {
             "name": "configId",
@@ -6261,9 +5939,7 @@
     },
     "/api/StreamArchive/statistics": {
       "get": {
-        "tags": [
-          "StreamArchive"
-        ],
+        "tags": ["StreamArchive"],
         "responses": {
           "200": {
             "description": "OK",
@@ -6290,9 +5966,7 @@
     },
     "/api/overlay-test/event": {
       "post": {
-        "tags": [
-          "OverlayTestEvent"
-        ],
+        "tags": ["OverlayTestEvent"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6350,9 +6024,7 @@
     },
     "/api/TwitchUsers/streamer": {
       "get": {
-        "tags": [
-          "TwitchUsers"
-        ],
+        "tags": ["TwitchUsers"],
         "responses": {
           "200": {
             "description": "OK",
@@ -6381,10 +6053,7 @@
   "components": {
     "schemas": {
       "AutoMessageDto": {
-        "required": [
-          "id",
-          "message"
-        ],
+        "required": ["id", "message"],
         "type": "object",
         "properties": {
           "id": {
@@ -6398,10 +6067,7 @@
         "additionalProperties": false
       },
       "AutoMessageDtoIEnumerableOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -6425,10 +6091,7 @@
         "additionalProperties": false
       },
       "AutoMessageDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -6595,10 +6258,7 @@
         "additionalProperties": false
       },
       "ChannelRewardRecordIEnumerableOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -6622,10 +6282,7 @@
         "additionalProperties": false
       },
       "ChannelRewardRecordOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -6645,9 +6302,7 @@
         "additionalProperties": false
       },
       "CreateAutoMessageRequest": {
-        "required": [
-          "message"
-        ],
+        "required": ["message"],
         "type": "object",
         "properties": {
           "message": {
@@ -6865,10 +6520,7 @@
         "additionalProperties": false
       },
       "CustomRewardOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -6888,11 +6540,7 @@
         "additionalProperties": false
       },
       "CustomRewardRedemptionStatus": {
-        "enum": [
-          "UNFULFILLED",
-          "FULFILLED",
-          "CANCELED"
-        ],
+        "enum": ["UNFULFILLED", "FULFILLED", "CANCELED"],
         "type": "string"
       },
       "DefaultImage": {
@@ -6917,9 +6565,7 @@
         "additionalProperties": false
       },
       "FollowerInfo": {
-        "required": [
-          "userId"
-        ],
+        "required": ["userId"],
         "type": "object",
         "properties": {
           "userId": {
@@ -6933,10 +6579,7 @@
         "additionalProperties": false
       },
       "FollowerInfoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -6977,10 +6620,7 @@
         "additionalProperties": false
       },
       "GetCustomRewardRedemptionResponseOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7014,10 +6654,7 @@
         "additionalProperties": false
       },
       "GetCustomRewardsResponseOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7037,10 +6674,7 @@
         "additionalProperties": false
       },
       "GlobalCooldownSetting": {
-        "required": [
-          "globalCooldownSeconds",
-          "isEnabled"
-        ],
+        "required": ["globalCooldownSeconds", "isEnabled"],
         "type": "object",
         "properties": {
           "isEnabled": {
@@ -7143,11 +6777,7 @@
         "additionalProperties": false
       },
       "Int32OperationResult": {
-        "required": [
-          "result",
-          "statusCode",
-          "success"
-        ],
+        "required": ["result", "statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7199,9 +6829,7 @@
         "additionalProperties": false
       },
       "LeaderboardStats": {
-        "required": [
-          "place"
-        ],
+        "required": ["place"],
         "type": "object",
         "properties": {
           "place": {
@@ -7215,10 +6843,7 @@
         "additionalProperties": false
       },
       "LeaderboardStatsOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7238,9 +6863,7 @@
         "additionalProperties": false
       },
       "LeaderboardTop": {
-        "required": [
-          "entries"
-        ],
+        "required": ["entries"],
         "type": "object",
         "properties": {
           "entries": {
@@ -7253,10 +6876,7 @@
         "additionalProperties": false
       },
       "LeaderboardTopOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7276,10 +6896,7 @@
         "additionalProperties": false
       },
       "MaxPerStreamSetting": {
-        "required": [
-          "isEnabled",
-          "maxPerStream"
-        ],
+        "required": ["isEnabled", "maxPerStream"],
         "type": "object",
         "properties": {
           "isEnabled": {
@@ -7295,10 +6912,7 @@
         "additionalProperties": false
       },
       "MaxPerUserPerStreamSetting": {
-        "required": [
-          "isEnabled",
-          "maxPerUserPerStream"
-        ],
+        "required": ["isEnabled", "maxPerUserPerStream"],
         "type": "object",
         "properties": {
           "isEnabled": {
@@ -7314,10 +6928,7 @@
         "additionalProperties": false
       },
       "ObjectOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7335,10 +6946,7 @@
         "additionalProperties": false
       },
       "OperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7366,9 +6974,7 @@
         "additionalProperties": false
       },
       "Reward": {
-        "required": [
-          "cost"
-        ],
+        "required": ["cost"],
         "type": "object",
         "properties": {
           "id": {
@@ -7395,10 +7001,7 @@
         "additionalProperties": false
       },
       "RewardRedemption": {
-        "required": [
-          "redeemedAt",
-          "status"
-        ],
+        "required": ["redeemedAt", "status"],
         "type": "object",
         "properties": {
           "broadcasterId": {
@@ -7456,9 +7059,7 @@
         "additionalProperties": false
       },
       "RxdcodxAvatarMissingUserDto": {
-        "required": [
-          "userId"
-        ],
+        "required": ["userId"],
         "type": "object",
         "properties": {
           "userId": {
@@ -7505,10 +7106,7 @@
         "additionalProperties": false
       },
       "RxdcodxAvatarsDebugDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7613,10 +7211,7 @@
         "additionalProperties": false
       },
       "ServerStatsResponseOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7636,10 +7231,7 @@
         "additionalProperties": false
       },
       "StringOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7801,10 +7393,7 @@
         "additionalProperties": false
       },
       "TwitchUserDtoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -7900,9 +7489,7 @@
         "additionalProperties": false
       },
       "UpdateCustomRewardRedemptionStatusRequest": {
-        "required": [
-          "status"
-        ],
+        "required": ["status"],
         "type": "object",
         "properties": {
           "status": {
@@ -8016,9 +7603,7 @@
         "additionalProperties": false
       },
       "AutoHelloRequest": {
-        "required": [
-          "displayName"
-        ],
+        "required": ["displayName"],
         "type": "object",
         "properties": {
           "displayName": {
@@ -8028,11 +7613,7 @@
         "additionalProperties": false
       },
       "BooleanOperationResult": {
-        "required": [
-          "result",
-          "statusCode",
-          "success"
-        ],
+        "required": ["result", "statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8052,11 +7633,7 @@
         "additionalProperties": false
       },
       "CollectionInventory": {
-        "required": [
-          "collected",
-          "items",
-          "total"
-        ],
+        "required": ["collected", "items", "total"],
         "type": "object",
         "properties": {
           "collected": {
@@ -8077,10 +7654,7 @@
         "additionalProperties": false
       },
       "CollectionInventoryOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8100,10 +7674,7 @@
         "additionalProperties": false
       },
       "CollectionItem": {
-        "required": [
-          "count",
-          "name"
-        ],
+        "required": ["count", "name"],
         "type": "object",
         "properties": {
           "name": {
@@ -8117,11 +7688,7 @@
         "additionalProperties": false
       },
       "CreateWaifuRequest": {
-        "required": [
-          "age",
-          "name",
-          "shikiId"
-        ],
+        "required": ["age", "name", "shikiId"],
         "type": "object",
         "properties": {
           "shikiId": {
@@ -8155,12 +7722,7 @@
         "additionalProperties": false
       },
       "HusbandDto": {
-        "required": [
-          "isPrivated",
-          "orderCount",
-          "twitchId",
-          "whenOrdered"
-        ],
+        "required": ["isPrivated", "orderCount", "twitchId", "whenOrdered"],
         "type": "object",
         "properties": {
           "twitchId": {
@@ -8199,10 +7761,7 @@
         "additionalProperties": false
       },
       "HusbandDtoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8226,10 +7785,7 @@
         "additionalProperties": false
       },
       "HusbandDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8249,10 +7805,7 @@
         "additionalProperties": false
       },
       "ShikimoriTitleRef": {
-        "required": [
-          "id",
-          "url"
-        ],
+        "required": ["id", "url"],
         "type": "object",
         "properties": {
           "id": {
@@ -8279,10 +7832,7 @@
         "additionalProperties": false
       },
       "ShikimoriTitleRefOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8427,10 +7977,7 @@
         "additionalProperties": false
       },
       "WaifuDtoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8454,10 +8001,7 @@
         "additionalProperties": false
       },
       "WaifuDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8477,12 +8021,7 @@
         "additionalProperties": false
       },
       "WaifuRollAudioDto": {
-        "required": [
-          "createdAt",
-          "fileExtension",
-          "id",
-          "name"
-        ],
+        "required": ["createdAt", "fileExtension", "id", "name"],
         "type": "object",
         "properties": {
           "id": {
@@ -8503,10 +8042,7 @@
         "additionalProperties": false
       },
       "WaifuRollAudioDtoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8530,10 +8066,7 @@
         "additionalProperties": false
       },
       "WaifuRollAudioDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8553,12 +8086,7 @@
         "additionalProperties": false
       },
       "ShikimoriCharacterRef": {
-        "required": [
-          "id",
-          "imagePath",
-          "imageUrl",
-          "name"
-        ],
+        "required": ["id", "imagePath", "imageUrl", "name"],
         "type": "object",
         "properties": {
           "id": {
@@ -8594,10 +8122,7 @@
         "additionalProperties": false
       },
       "ShikimoriCharacterRefOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8645,10 +8170,7 @@
         "additionalProperties": false
       },
       "ShikimoriRateLimiterInfoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8668,10 +8190,7 @@
         "additionalProperties": false
       },
       "StringArrayOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8695,10 +8214,7 @@
         "additionalProperties": false
       },
       "TelegramAdminMessageRequest": {
-        "required": [
-          "message",
-          "service"
-        ],
+        "required": ["message", "service"],
         "type": "object",
         "properties": {
           "service": {
@@ -8711,9 +8227,7 @@
         "additionalProperties": false
       },
       "TelegramAdminMessageResult": {
-        "required": [
-          "recipients"
-        ],
+        "required": ["recipients"],
         "type": "object",
         "properties": {
           "recipients": {
@@ -8724,10 +8238,7 @@
         "additionalProperties": false
       },
       "TelegramAdminMessageResultOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8785,10 +8296,7 @@
         "additionalProperties": false
       },
       "TelegramLogEntryResult": {
-        "required": [
-          "recipients",
-          "suppressed"
-        ],
+        "required": ["recipients", "suppressed"],
         "type": "object",
         "properties": {
           "recipients": {
@@ -8803,10 +8311,7 @@
         "additionalProperties": false
       },
       "TelegramLogEntryResultOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8826,9 +8331,7 @@
         "additionalProperties": false
       },
       "VerificationCodeRequest": {
-        "required": [
-          "code"
-        ],
+        "required": ["code"],
         "type": "object",
         "properties": {
           "code": {
@@ -8838,10 +8341,7 @@
         "additionalProperties": false
       },
       "WTelegramClientStatus": {
-        "required": [
-          "isAuthenticated",
-          "isAwaitingCode"
-        ],
+        "required": ["isAuthenticated", "isAwaitingCode"],
         "type": "object",
         "properties": {
           "isAuthenticated": {
@@ -8871,10 +8371,7 @@
         "additionalProperties": false
       },
       "WTelegramOperationResult": {
-        "required": [
-          "message",
-          "success"
-        ],
+        "required": ["message", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8970,10 +8467,7 @@
         "additionalProperties": false
       },
       "BaseCommandArrayOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -8997,10 +8491,7 @@
         "additionalProperties": false
       },
       "CommandAttachment": {
-        "required": [
-          "kind",
-          "url"
-        ],
+        "required": ["kind", "url"],
         "type": "object",
         "properties": {
           "kind": {
@@ -9017,12 +8508,7 @@
         "additionalProperties": false
       },
       "CommandAttachmentKind": {
-        "enum": [
-          "Image",
-          "Video",
-          "Audio",
-          "File"
-        ],
+        "enum": ["Image", "Video", "Audio", "File"],
         "type": "string"
       },
       "CommandErrorCode": {
@@ -9040,12 +8526,7 @@
         "type": "string"
       },
       "CommandParameterInfo": {
-        "required": [
-          "description",
-          "name",
-          "required",
-          "type"
-        ],
+        "required": ["description", "name", "required", "type"],
         "type": "object",
         "properties": {
           "name": {
@@ -9068,10 +8549,7 @@
         "additionalProperties": false
       },
       "CommandParameterInfoArrayOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -9095,22 +8573,11 @@
         "additionalProperties": false
       },
       "CommandParameterType": {
-        "enum": [
-          "String",
-          "Int",
-          "Long",
-          "Double",
-          "Bool"
-        ],
+        "enum": ["String", "Int", "Long", "Double", "Bool"],
         "type": "string"
       },
       "CommandResult": {
-        "required": [
-          "attachments",
-          "errorCode",
-          "success",
-          "text"
-        ],
+        "required": ["attachments", "errorCode", "success", "text"],
         "type": "object",
         "properties": {
           "success": {
@@ -9137,10 +8604,7 @@
         "additionalProperties": false
       },
       "CommandResultOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -9160,25 +8624,11 @@
         "additionalProperties": false
       },
       "CommandVisibility": {
-        "enum": [
-          "None",
-          "FullList",
-          "ShortList",
-          "Inline",
-          "All"
-        ],
+        "enum": ["None", "FullList", "ShortList", "Inline", "All"],
         "type": "string"
       },
       "Platform": {
-        "enum": [
-          "None",
-          "Api",
-          "Telegram",
-          "Twitch",
-          "Discord",
-          "Vk",
-          "All"
-        ],
+        "enum": ["None", "Api", "Telegram", "Twitch", "Discord", "Vk", "All"],
         "type": "string"
       },
       "BaseTrackInfo": {
@@ -9250,10 +8700,7 @@
         "additionalProperties": false
       },
       "BaseTrackInfoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -9344,6 +8791,7 @@
           "id",
           "isMuted",
           "pausedByMute",
+          "seekRevision",
           "state",
           "stateVersion",
           "videoState",
@@ -9369,6 +8817,10 @@
             "format": "date-span",
             "nullable": true
           },
+          "seekRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
           "state": {
             "enum": [
               "Stopped",
@@ -9380,11 +8832,7 @@
             "type": "string"
           },
           "videoState": {
-            "enum": [
-              "Video",
-              "NoVideo",
-              "AudioOnly"
-            ],
+            "enum": ["Video", "NoVideo", "AudioOnly"],
             "type": "string"
           },
           "isMuted": {
@@ -9409,10 +8857,7 @@
         "additionalProperties": false
       },
       "PlayerStateOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -9546,10 +8991,7 @@
         "additionalProperties": false
       },
       "QueueItemListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -9636,10 +9078,7 @@
         "additionalProperties": false
       },
       "QueueReorderRequest": {
-        "required": [
-          "newPosition",
-          "queueItemId"
-        ],
+        "required": ["newPosition", "queueItemId"],
         "type": "object",
         "properties": {
           "queueItemId": {
@@ -9654,10 +9093,7 @@
         "additionalProperties": false
       },
       "TtsMuteStateRequest": {
-        "required": [
-          "isMuted",
-          "volume"
-        ],
+        "required": ["isMuted", "volume"],
         "type": "object",
         "properties": {
           "isMuted": {
@@ -9671,16 +9107,11 @@
         "additionalProperties": false
       },
       "ObsPauseMode": {
-        "enum": [
-          "FreezeFrame",
-          "PauseScene"
-        ],
+        "enum": ["FreezeFrame", "PauseScene"],
         "type": "string"
       },
       "OverlayFireResult": {
-        "required": [
-          "subscribers"
-        ],
+        "required": ["subscribers"],
         "type": "object",
         "properties": {
           "subscribers": {
@@ -9691,10 +9122,7 @@
         "additionalProperties": false
       },
       "OverlayFireResultOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -9875,10 +9303,7 @@
         "additionalProperties": false
       },
       "ScoreboardDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10055,10 +9480,7 @@
         "additionalProperties": false
       },
       "ScoreboardMetaDto": {
-        "required": [
-          "fightRule",
-          "title"
-        ],
+        "required": ["fightRule", "title"],
         "type": "object",
         "properties": {
           "title": {
@@ -10071,14 +9493,7 @@
         "additionalProperties": false
       },
       "ScoreboardPlayerDto": {
-        "required": [
-          "final",
-          "flag",
-          "name",
-          "score",
-          "sponsor",
-          "tag"
-        ],
+        "required": ["final", "flag", "name", "score", "sponsor", "tag"],
         "type": "object",
         "properties": {
           "name": {
@@ -10137,10 +9552,7 @@
         "additionalProperties": false
       },
       "ApiMediaInfoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10164,10 +9576,7 @@
         "additionalProperties": false
       },
       "ApiMediaInfoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10187,11 +9596,7 @@
         "additionalProperties": false
       },
       "BulkMoveRequest": {
-        "required": [
-          "dryRun",
-          "ids",
-          "targetDirectory"
-        ],
+        "required": ["dryRun", "ids", "targetDirectory"],
         "type": "object",
         "properties": {
           "ids": {
@@ -10211,12 +9616,7 @@
         "additionalProperties": false
       },
       "BulkOperationResultDto": {
-        "required": [
-          "errors",
-          "failed",
-          "requested",
-          "succeeded"
-        ],
+        "required": ["errors", "failed", "requested", "succeeded"],
         "type": "object",
         "properties": {
           "requested": {
@@ -10241,10 +9641,7 @@
         "additionalProperties": false
       },
       "BulkOperationResultDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10264,10 +9661,7 @@
         "additionalProperties": false
       },
       "BulkRestoreRequest": {
-        "required": [
-          "dryRun",
-          "ids"
-        ],
+        "required": ["dryRun", "ids"],
         "type": "object",
         "properties": {
           "ids": {
@@ -10284,10 +9678,7 @@
         "additionalProperties": false
       },
       "BulkStorageRequest": {
-        "required": [
-          "dryRun",
-          "ids"
-        ],
+        "required": ["dryRun", "ids"],
         "type": "object",
         "properties": {
           "ids": {
@@ -10304,9 +9695,7 @@
         "additionalProperties": false
       },
       "CreateMemeOrderDto": {
-        "required": [
-          "filePath"
-        ],
+        "required": ["filePath"],
         "type": "object",
         "properties": {
           "filePath": {
@@ -10322,10 +9711,7 @@
         "additionalProperties": false
       },
       "CreateMemeTypeDto": {
-        "required": [
-          "folderPath",
-          "name"
-        ],
+        "required": ["folderPath", "name"],
         "type": "object",
         "properties": {
           "name": {
@@ -10341,10 +9727,7 @@
         "additionalProperties": false
       },
       "GitStatusResult": {
-        "required": [
-          "isRepositoryReady",
-          "pendingPaths"
-        ],
+        "required": ["isRepositoryReady", "pendingPaths"],
         "type": "object",
         "properties": {
           "isRepositoryReady": {
@@ -10368,11 +9751,7 @@
         "additionalProperties": false
       },
       "GitStatusResultOperationResult": {
-        "required": [
-          "result",
-          "statusCode",
-          "success"
-        ],
+        "required": ["result", "statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10392,10 +9771,7 @@
         "additionalProperties": false
       },
       "IndexResultDto": {
-        "required": [
-          "added",
-          "updated"
-        ],
+        "required": ["added", "updated"],
         "type": "object",
         "properties": {
           "added": {
@@ -10410,10 +9786,7 @@
         "additionalProperties": false
       },
       "IndexResultDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10433,11 +9806,7 @@
         "additionalProperties": false
       },
       "MediaAlertPriority": {
-        "enum": [
-          "Low",
-          "Normal",
-          "High"
-        ],
+        "enum": ["Low", "Normal", "High"],
         "type": "string"
       },
       "MediaFileInfo": {
@@ -10473,9 +9842,7 @@
         "additionalProperties": false
       },
       "MediaGitSyncRequest": {
-        "required": [
-          "ids"
-        ],
+        "required": ["ids"],
         "type": "object",
         "properties": {
           "ids": {
@@ -10489,10 +9856,7 @@
         "additionalProperties": false
       },
       "MediaGitSyncResultDto": {
-        "required": [
-          "committed",
-          "filesSelected"
-        ],
+        "required": ["committed", "filesSelected"],
         "type": "object",
         "properties": {
           "filesSelected": {
@@ -10506,10 +9870,7 @@
         "additionalProperties": false
       },
       "MediaGitSyncResultDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10642,11 +10003,7 @@
         "additionalProperties": false
       },
       "MediaStorageBrowseDirectory": {
-        "required": [
-          "hasChildren",
-          "name",
-          "relativePath"
-        ],
+        "required": ["hasChildren", "name", "relativePath"],
         "type": "object",
         "properties": {
           "name": {
@@ -10712,12 +10069,7 @@
         "additionalProperties": false
       },
       "MediaStorageBrowseResult": {
-        "required": [
-          "directories",
-          "files",
-          "name",
-          "relativePath"
-        ],
+        "required": ["directories", "files", "name", "relativePath"],
         "type": "object",
         "properties": {
           "name": {
@@ -10746,10 +10098,7 @@
         "additionalProperties": false
       },
       "MediaStorageBrowseResultOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10826,10 +10175,7 @@
         "additionalProperties": false
       },
       "MediaStorageEntryDtoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10853,12 +10199,7 @@
         "additionalProperties": false
       },
       "MediaStorageSearchResultDto": {
-        "required": [
-          "entries",
-          "page",
-          "pageSize",
-          "total"
-        ],
+        "required": ["entries", "page", "pageSize", "total"],
         "type": "object",
         "properties": {
           "entries": {
@@ -10883,10 +10224,7 @@
         "additionalProperties": false
       },
       "MediaStorageSearchResultDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10906,11 +10244,7 @@
         "additionalProperties": false
       },
       "MediaStorageTextPreviewDto": {
-        "required": [
-          "content",
-          "sizeBytes",
-          "truncated"
-        ],
+        "required": ["content", "sizeBytes", "truncated"],
         "type": "object",
         "properties": {
           "content": {
@@ -10927,10 +10261,7 @@
         "additionalProperties": false
       },
       "MediaStorageTextPreviewDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -10950,10 +10281,7 @@
         "additionalProperties": false
       },
       "MediaStylesInfo": {
-        "required": [
-          "isBorder",
-          "isShowLetterbox"
-        ],
+        "required": ["isBorder", "isShowLetterbox"],
         "type": "object",
         "properties": {
           "isBorder": {
@@ -11004,11 +10332,7 @@
         "type": "string"
       },
       "MemeOrderDto": {
-        "required": [
-          "filePath",
-          "id",
-          "order"
-        ],
+        "required": ["filePath", "id", "order"],
         "type": "object",
         "properties": {
           "id": {
@@ -11035,10 +10359,7 @@
         "additionalProperties": false
       },
       "MemeOrderDtoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11062,10 +10383,7 @@
         "additionalProperties": false
       },
       "MemeOrderDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11085,11 +10403,7 @@
         "additionalProperties": false
       },
       "MemeTypeDto": {
-        "required": [
-          "folderPath",
-          "id",
-          "name"
-        ],
+        "required": ["folderPath", "id", "name"],
         "type": "object",
         "properties": {
           "id": {
@@ -11109,10 +10423,7 @@
         "additionalProperties": false
       },
       "MemeTypeDtoListOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11136,10 +10447,7 @@
         "additionalProperties": false
       },
       "MemeTypeDtoOperationResult": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11186,10 +10494,7 @@
         "additionalProperties": {}
       },
       "UpdateMemeOrderDto": {
-        "required": [
-          "filePath",
-          "order"
-        ],
+        "required": ["filePath", "order"],
         "type": "object",
         "properties": {
           "filePath": {
@@ -11211,10 +10516,7 @@
         "additionalProperties": false
       },
       "UpdateMemeTypeDto": {
-        "required": [
-          "folderPath",
-          "name"
-        ],
+        "required": ["folderPath", "name"],
         "type": "object",
         "properties": {
           "name": {
@@ -11230,11 +10532,7 @@
         "additionalProperties": false
       },
       "EnvironmentVariable": {
-        "required": [
-          "createdAt",
-          "key",
-          "updatedAt"
-        ],
+        "required": ["createdAt", "key", "updatedAt"],
         "type": "object",
         "properties": {
           "key": {
@@ -11260,9 +10558,7 @@
         "additionalProperties": false
       },
       "EnvironmentVariableListOperationResult": {
-        "required": [
-          "success"
-        ],
+        "required": ["success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11283,9 +10579,7 @@
         "additionalProperties": false
       },
       "EnvironmentVariableOperationResult": {
-        "required": [
-          "success"
-        ],
+        "required": ["success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11302,12 +10596,7 @@
         "additionalProperties": false
       },
       "RootState": {
-        "required": [
-          "description",
-          "name",
-          "typeDescription",
-          "value"
-        ],
+        "required": ["description", "name", "typeDescription", "value"],
         "type": "object",
         "properties": {
           "name": {
@@ -11326,9 +10615,7 @@
         "additionalProperties": false
       },
       "RootStateListOperationResult": {
-        "required": [
-          "success"
-        ],
+        "required": ["success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11349,9 +10636,7 @@
         "additionalProperties": false
       },
       "RootStateOperationResult": {
-        "required": [
-          "success"
-        ],
+        "required": ["success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11368,9 +10653,7 @@
         "additionalProperties": false
       },
       "SetEnvironmentVariableRequest": {
-        "required": [
-          "key"
-        ],
+        "required": ["key"],
         "type": "object",
         "properties": {
           "key": {
@@ -11427,9 +10710,7 @@
         "additionalProperties": false
       },
       "StreamArchiveConfigListOperationResult": {
-        "required": [
-          "success"
-        ],
+        "required": ["success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11450,9 +10731,7 @@
         "additionalProperties": false
       },
       "StreamArchiveConfigOperationResult": {
-        "required": [
-          "success"
-        ],
+        "required": ["success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11469,20 +10748,11 @@
         "additionalProperties": false
       },
       "StreamArchiveVideoFormats": {
-        "enum": [
-          "None",
-          "Mp4",
-          "Webm",
-          "Mkv",
-          "Avi",
-          "Mov"
-        ],
+        "enum": ["None", "Mp4", "Webm", "Mkv", "Avi", "Mov"],
         "type": "string"
       },
       "UpdateValueRequest": {
-        "required": [
-          "value"
-        ],
+        "required": ["value"],
         "type": "object",
         "properties": {
           "value": {
@@ -11492,9 +10762,7 @@
         "additionalProperties": false
       },
       "ValidateFolderRequest": {
-        "required": [
-          "folderPath"
-        ],
+        "required": ["folderPath"],
         "type": "object",
         "properties": {
           "folderPath": {
@@ -11504,12 +10772,7 @@
         "additionalProperties": false
       },
       "ValidateFolderResponse": {
-        "required": [
-          "accessible",
-          "exists",
-          "sampleFiles",
-          "videoFilesCount"
-        ],
+        "required": ["accessible", "exists", "sampleFiles", "videoFilesCount"],
         "type": "object",
         "properties": {
           "exists": {
@@ -11532,9 +10795,7 @@
         "additionalProperties": false
       },
       "ValidateFolderResponseOperationResult": {
-        "required": [
-          "success"
-        ],
+        "required": ["success"],
         "type": "object",
         "properties": {
           "success": {
@@ -11551,9 +10812,7 @@
         "additionalProperties": false
       },
       "OverlayTestEventRequest": {
-        "required": [
-          "eventName"
-        ],
+        "required": ["eventName"],
         "type": "object",
         "properties": {
           "eventName": {
@@ -11567,10 +10826,7 @@
         "additionalProperties": false
       },
       "MARS_Shared_Kernel_OperationResult`1[[MARS_Twitch_Domain_Entities_TwitchUserDto, MARS_Twitch_Domain, Version=1_0_0_0, Culture=neutral, PublicKeyToken=null]]": {
-        "required": [
-          "statusCode",
-          "success"
-        ],
+        "required": ["statusCode", "success"],
         "type": "object",
         "properties": {
           "success": {

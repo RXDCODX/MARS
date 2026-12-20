@@ -49,11 +49,9 @@ function UnifiedPlayerViewComponent() {
       isMainPlayer,
       hasUserInteracted,
       localVolume,
-      pauseSuppressionMs: 900,
       playerView: {
         width: "100%",
         height: "100%",
-        controls: true,
       },
     });
 

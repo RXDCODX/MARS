@@ -1,10 +1,5 @@
 import "@testing-library/jest-dom/vitest";
 
-// ReactPlayer тянет youtube-video-element, который в jsdom падает на
-// textTracks (как в variants/overlayVariants.test.tsx). Информационный
-// слой оверлея тестируется без настоящего плеера.
-vi.mock("react-player", () => ({ default: () => null }));
-
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
