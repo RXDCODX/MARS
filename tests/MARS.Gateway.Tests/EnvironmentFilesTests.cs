@@ -610,6 +610,7 @@ public partial class EnvironmentFilesTests
         "MARS_ADMIN_PASSWORD",
         "MARS_ALERTS_PASSWORD",
         "MARS_COMMANDS_PASSWORD",
+        "MARS_YOUTUBE_PASSWORD",
     ];
 
     /// <summary>

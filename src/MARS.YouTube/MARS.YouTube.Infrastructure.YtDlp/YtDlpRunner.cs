@@ -43,19 +43,22 @@ public sealed class YtDlpRunner : IYtDlpRunner
     private readonly IYtDlpProcessExecutor _processExecutor;
     private readonly YouTubeOptions _options;
     private readonly ILogger<YtDlpRunner> _logger;
+    private readonly ICookieSourceResolver? _cookieSourceResolver;
     private readonly SemaphoreSlim _concurrency;
 
     public YtDlpRunner(
         IYtDlpBinaryManager binaryManager,
         IYtDlpProcessExecutor processExecutor,
         IOptions<YouTubeOptions> options,
-        ILogger<YtDlpRunner> logger
+        ILogger<YtDlpRunner> logger,
+        ICookieSourceResolver? cookieSourceResolver = null
     )
     {
         _binaryManager = binaryManager;
         _processExecutor = processExecutor;
         _options = options.Value;
         _logger = logger;
+        _cookieSourceResolver = cookieSourceResolver;
         _concurrency = new SemaphoreSlim(_options.EffectiveMaxConcurrentDownloads);
     }
 
@@ -65,7 +68,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     )
     {
         var json = await RunJsonAsync(
-            YtDlpArguments.BuildMetadata(YouTubeUrls.Watch(videoId), _options),
+            YtDlpArguments.BuildMetadata(YouTubeUrls.Watch(videoId), _options, ResolveCookies()),
             cancellationToken
         );
 
@@ -79,7 +82,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     )
     {
         var json = await RunJsonAsync(
-            YtDlpArguments.BuildSearch(query, limit, _options),
+            YtDlpArguments.BuildSearch(query, limit, _options, ResolveCookies()),
             cancellationToken
         );
 
@@ -93,7 +96,12 @@ public sealed class YtDlpRunner : IYtDlpRunner
     )
     {
         var json = await RunJsonAsync(
-            YtDlpArguments.BuildPlaylistSearch(YouTubeUrls.PlaylistSearch(query), limit, _options),
+            YtDlpArguments.BuildPlaylistSearch(
+                YouTubeUrls.PlaylistSearch(query),
+                limit,
+                _options,
+                ResolveCookies()
+            ),
             cancellationToken
         );
 
@@ -107,7 +115,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     )
     {
         var json = await RunJsonAsync(
-            YtDlpArguments.BuildPlaylistVideos(playlistUrl, _options),
+            YtDlpArguments.BuildPlaylistVideos(playlistUrl, _options, ResolveCookies()),
             cancellationToken
         );
 
@@ -120,7 +128,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     )
     {
         var json = await RunJsonAsync(
-            YtDlpArguments.BuildMetadata(url, _options),
+            YtDlpArguments.BuildMetadata(url, _options, ResolveCookies()),
             cancellationToken
         );
 
@@ -137,7 +145,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
             ? Math.Clamp(limit, 1, YtDlpArguments.YandexMusicPlaylistMaxLimit)
             : limit;
         var json = await RunJsonAsync(
-            YtDlpArguments.BuildMediaPlaylistVideos(url, limit, _options),
+            YtDlpArguments.BuildMediaPlaylistVideos(url, limit, _options, ResolveCookies()),
             cancellationToken
         );
 
@@ -149,6 +157,8 @@ public sealed class YtDlpRunner : IYtDlpRunner
         CancellationToken cancellationToken
     )
     {
+        var cookies = ResolveCookies();
+
         for (var attempt = 0; ; attempt++)
         {
             var directory = Path.Combine(_options.WorkDirectory, $"download-{Guid.NewGuid():N}");
@@ -165,7 +175,8 @@ public sealed class YtDlpRunner : IYtDlpRunner
                     _options,
                     outputTemplate,
                     titleFilePath,
-                    formatIdFilePath
+                    formatIdFilePath,
+                    cookies
                 );
 
                 var execution = await ExecuteAsync(
@@ -217,6 +228,11 @@ public sealed class YtDlpRunner : IYtDlpRunner
             }
         }
     }
+
+    private CookieFileSelection? ResolveCookies() =>
+        _cookieSourceResolver is null
+            ? null
+            : new CookieFileSelection(_cookieSourceResolver.Resolve().CookiesFile);
 
     private static bool IsForbidden(string detail) =>
         detail.Contains("HTTP Error 403", StringComparison.OrdinalIgnoreCase)

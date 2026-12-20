@@ -102,6 +102,7 @@ jobs:
       MARS_ALERTS_PASSWORD: mars
       MARS_VIDEOS365_PASSWORD: mars
       MARS_COMMANDS_PASSWORD: mars
+      MARS_YOUTUBE_PASSWORD: mars
 
     steps:
       - name: Checkout

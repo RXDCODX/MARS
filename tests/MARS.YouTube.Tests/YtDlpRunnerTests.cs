@@ -1,4 +1,5 @@
 using MARS.YouTube.Application;
+using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Infrastructure.YtDlp;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
@@ -528,6 +529,59 @@ public class YtDlpRunnerTests
 
         Assert.Equal(YtDlpFailureKind.BinaryUnavailable, exception.Kind);
         Assert.Equal("missing", exception.Detail);
+    }
+
+    [Fact]
+    public async Task ResolvesCookieSourceOnEveryInvocation()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                0,
+                """{ "id": "dQw4w9WgXcQ", "title": "Video", "formats": [] }""",
+                string.Empty,
+                false
+            ),
+        };
+        var resolver = new StubCookieSourceResolver
+        {
+            Resolution = new CookieSourceResolution(
+                CookieSourceKind.Environment,
+                "/run/secrets/env-cookies.txt"
+            ),
+        };
+        var runner = new YtDlpRunner(
+            new FakeYtDlpBinaryManager(),
+            executor,
+            Options.Create(new YouTubeOptions()),
+            NullLogger<YtDlpRunner>.Instance,
+            resolver
+        );
+
+        await runner.FetchVideoAsync("dQw4w9WgXcQ", cancellationToken);
+        Assert.Contains("/run/secrets/env-cookies.txt", executor.LastArguments);
+
+        executor.LastArguments.Clear();
+        resolver.Resolution = new CookieSourceResolution(
+            CookieSourceKind.Managed,
+            "/run/cookies/private/active-cookies.txt"
+        );
+        await runner.FetchVideoAsync("dQw4w9WgXcQ", cancellationToken);
+        Assert.Contains("/run/cookies/private/active-cookies.txt", executor.LastArguments);
+
+        executor.LastArguments.Clear();
+        resolver.Resolution = new CookieSourceResolution(CookieSourceKind.None, null);
+        await runner.FetchVideoAsync("dQw4w9WgXcQ", cancellationToken);
+        Assert.DoesNotContain("--cookies", executor.LastArguments);
+    }
+
+    private sealed class StubCookieSourceResolver
+        : MARS.YouTube.Application.Ports.ICookieSourceResolver
+    {
+        public CookieSourceResolution Resolution { get; set; } = new(CookieSourceKind.None, null);
+
+        public CookieSourceResolution Resolve() => Resolution;
     }
 
     private static YtDlpRunner CreateRunner(

@@ -12,16 +12,40 @@ public static class YtDlpArguments
     public const string AudioSelector = "bestaudio[ext=m4a]/bestaudio";
     public const int YandexMusicPlaylistMaxLimit = 25;
 
-    public static IReadOnlyList<string> BuildMetadata(string videoUrl, YouTubeOptions options) =>
-        WithCommon(options, "--dump-single-json", "--no-playlist", videoUrl);
+    public static IReadOnlyList<string> BuildMetadata(
+        string videoUrl,
+        YouTubeOptions options,
+        CookieFileSelection? cookies = null
+    ) => WithCommon(options, cookies, "--dump-single-json", "--no-playlist", videoUrl);
+
+    /// <summary>
+    /// Команда живой проверки cookies: только метаданные/симуляция, без
+    /// скачивания медиа. Warnings не подавляются, чтобы увидеть smart_preview.
+    /// </summary>
+    public static IReadOnlyList<string> BuildCookieProbe(
+        string url,
+        YouTubeOptions options,
+        string candidateCookiesFile
+    ) =>
+        WithCommon(
+            options,
+            new CookieFileSelection(candidateCookiesFile),
+            false,
+            "--dump-single-json",
+            "--no-playlist",
+            "--skip-download",
+            url
+        );
 
     public static IReadOnlyList<string> BuildSearch(
         string query,
         int limit,
-        YouTubeOptions options
+        YouTubeOptions options,
+        CookieFileSelection? cookies = null
     ) =>
         WithCommon(
             options,
+            cookies,
             "--dump-single-json",
             "--no-playlist",
             "--flat-playlist",
@@ -31,10 +55,12 @@ public static class YtDlpArguments
     public static IReadOnlyList<string> BuildPlaylistSearch(
         string searchUrl,
         int limit,
-        YouTubeOptions options
+        YouTubeOptions options,
+        CookieFileSelection? cookies = null
     ) =>
         WithCommon(
             options,
+            cookies,
             "--dump-single-json",
             "--flat-playlist",
             "--playlist-end",
@@ -44,22 +70,25 @@ public static class YtDlpArguments
 
     public static IReadOnlyList<string> BuildPlaylistVideos(
         string playlistUrl,
-        YouTubeOptions options
-    ) => WithCommon(options, "--dump-single-json", "--flat-playlist", playlistUrl);
+        YouTubeOptions options,
+        CookieFileSelection? cookies = null
+    ) => WithCommon(options, cookies, "--dump-single-json", "--flat-playlist", playlistUrl);
 
     public static IReadOnlyList<string> BuildMediaPlaylistVideos(
         string playlistUrl,
         int limit,
-        YouTubeOptions options
+        YouTubeOptions options,
+        CookieFileSelection? cookies = null
     )
     {
         if (!YouTubeUrls.IsYandexMusicUrl(playlistUrl))
         {
-            return BuildPlaylistVideos(playlistUrl, options);
+            return BuildPlaylistVideos(playlistUrl, options, cookies);
         }
 
         return WithCommon(
             options,
+            cookies,
             "--dump-single-json",
             "--playlist-end",
             Math.Clamp(limit, 1, YandexMusicPlaylistMaxLimit)
@@ -73,7 +102,8 @@ public static class YtDlpArguments
         YouTubeOptions options,
         string outputTemplate,
         string titleFilePath,
-        string formatIdFilePath
+        string formatIdFilePath,
+        CookieFileSelection? cookies = null
     )
     {
         var sourceUrl = request.SourceUrl ?? YouTubeUrls.Watch(request.VideoId);
@@ -88,7 +118,7 @@ public static class YtDlpArguments
         arguments.Add("--no-progress");
         arguments.Add("--newline");
 
-        AddConnectionArguments(arguments, options);
+        AddConnectionArguments(arguments, options, cookies);
 
         arguments.Add("--no-playlist");
         arguments.Add("--merge-output-format");
@@ -141,23 +171,40 @@ public static class YtDlpArguments
             + $"best[height<={maxHeight}]";
     }
 
-    private static IReadOnlyList<string> WithCommon(YouTubeOptions options, params string[] tail)
-    {
-        var arguments = new List<string>
-        {
-            "--ignore-config",
-            "--no-warnings",
-            "--no-progress",
-            "--newline",
-        };
+    private static IReadOnlyList<string> WithCommon(
+        YouTubeOptions options,
+        CookieFileSelection? cookies,
+        params string[] tail
+    ) => WithCommon(options, cookies, true, tail);
 
-        AddConnectionArguments(arguments, options);
+    private static IReadOnlyList<string> WithCommon(
+        YouTubeOptions options,
+        CookieFileSelection? cookies,
+        bool suppressWarnings,
+        params string[] tail
+    )
+    {
+        var arguments = new List<string> { "--ignore-config" };
+
+        if (suppressWarnings)
+        {
+            arguments.Add("--no-warnings");
+        }
+
+        arguments.Add("--no-progress");
+        arguments.Add("--newline");
+
+        AddConnectionArguments(arguments, options, cookies);
         arguments.AddRange(tail);
 
         return arguments;
     }
 
-    private static void AddConnectionArguments(List<string> arguments, YouTubeOptions options)
+    private static void AddConnectionArguments(
+        List<string> arguments,
+        YouTubeOptions options,
+        CookieFileSelection? cookies
+    )
     {
         if (options.HasProxy)
         {
@@ -165,10 +212,14 @@ public static class YtDlpArguments
             arguments.Add(options.ProxyUrl.Trim());
         }
 
-        if (options.HasCookies)
+        var cookiesFile = cookies is null
+            ? (options.HasCookies ? options.CookiesFile.Trim() : null)
+            : cookies.FilePath;
+
+        if (!string.IsNullOrWhiteSpace(cookiesFile))
         {
             arguments.Add("--cookies");
-            arguments.Add(options.CookiesFile.Trim());
+            arguments.Add(cookiesFile);
         }
 
         if (options.HasPoTokenProvider)

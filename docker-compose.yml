@@ -135,6 +135,8 @@ services:
       # падала на проверке, не создавая ни одной базы сервиса.
       MARS_STEAM_PASSWORD: ${MARS_STEAM_PASSWORD:-mars}
       MARS_TEKKEN_PASSWORD: ${MARS_TEKKEN_PASSWORD:-mars}
+      MARS_COMMANDS_PASSWORD: ${MARS_COMMANDS_PASSWORD:-mars}
+      MARS_YOUTUBE_PASSWORD: ${MARS_YOUTUBE_PASSWORD:-mars}
     volumes:
       - postgres_data:/var/lib/postgresql
       # На пустом томе скрипт выполняет официальный entrypoint; на существующем
@@ -193,6 +195,7 @@ services:
       MARS_STEAM_PASSWORD: ${MARS_STEAM_PASSWORD:-mars}
       MARS_TEKKEN_PASSWORD: ${MARS_TEKKEN_PASSWORD:-mars}
       MARS_COMMANDS_PASSWORD: ${MARS_COMMANDS_PASSWORD:-mars}
+      MARS_YOUTUBE_PASSWORD: ${MARS_YOUTUBE_PASSWORD:-mars}
 
   rabbitmq:
     image: rabbitmq:3-management
@@ -746,17 +749,25 @@ services:
       dockerfile: src/MARS.YouTube/Dockerfile
     environment:
       <<: *service-env
+      ConnectionStrings__YouTubeCookiesDb: "Host=postgres;Database=mars_youtube;Username=mars_youtube;Password=${MARS_YOUTUBE_PASSWORD:-mars}"
       YouTube__ProxyUrl: "${YTDLP_PROXY_URL:-http://egress-proxy:7890}"
       YouTube__CookiesFile: "${YTDLP_COOKIES_FILE:-}"
+      YouTube__CookiesDirectory: "/run/cookies"
       YouTube__PoTokenProviderUrl: "${YTDLP_PO_TOKEN_PROVIDER:-http://bgutil-provider:4416}"
+      DataProtection__KeysPath: /app/dataprotection-keys
     depends_on:
       bgutil-provider:
         condition: service_healthy
     volumes:
       - youtube_tool:/app/yt-dlp
+      - youtube-dataprotection:/app/dataprotection-keys
       # Cookies необязательны: смонтируйте файл Netscape в контейнер и укажите
       # путь в YTDLP_COOKIES_FILE, например
       # - ./youtube-cookies.txt:/run/secrets/youtube-cookies.txt:ro
+    tmpfs:
+      # Расшифрованные cookies существуют только в tmpfs. Внутри сервис
+      # создаёт приватный подкаталог с правами 0700/0400.
+      - /run/cookies:size=16m,mode=1777
 
   bgutil-provider:
     image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
@@ -1016,6 +1027,10 @@ volumes:
   # Версии yt-dlp и плагины MARS.YouTube. Том переживает пересоздание
   # контейнера, поэтому самообновление не скачивает бинарь заново.
   youtube_tool:
+  # Ключи Data Protection MARS.YouTube (шифрование managed cookies). Том
+  # переживает пересоздание контейнера; без него сохранённые cookies не
+  # расшифровать после деплоя.
+  youtube-dataprotection:
 
 # ─── Configs ────────────────────────────────────────────────
 configs:

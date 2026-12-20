@@ -18,6 +18,7 @@ ARG SHA=
 COPY ["src/MARS.YouTube/MARS.YouTube.Api.Rest/MARS.YouTube.Api.Rest.csproj", "MARS.YouTube/MARS.YouTube.Api.Rest/"]
 COPY ["src/MARS.YouTube/MARS.YouTube.Application/MARS.YouTube.Application.csproj", "MARS.YouTube/MARS.YouTube.Application/"]
 COPY ["src/MARS.YouTube/MARS.YouTube.Infrastructure.YtDlp/MARS.YouTube.Infrastructure.YtDlp.csproj", "MARS.YouTube/MARS.YouTube.Infrastructure.YtDlp/"]
+COPY ["src/MARS.YouTube/MARS.YouTube.Infrastructure.Postgres/MARS.YouTube.Infrastructure.Postgres.csproj", "MARS.YouTube/MARS.YouTube.Infrastructure.Postgres/"]
 COPY ["src/MARS.YouTube/MARS.YouTube.Host/MARS.YouTube.Host.csproj", "MARS.YouTube/MARS.YouTube.Host/"]
 COPY ["Directory.Packages.props", "./"]
 COPY ["Directory.Build.props", "./"]
@@ -74,8 +75,8 @@ WORKDIR /app
 COPY --from=publish /app/publish .
 # Named volume youtube_tool монтируется сюда. Каталог создаём в образе и
 # отдаём app: Docker копирует владельца пустого тома из образа.
-RUN mkdir -p /app/yt-dlp \
-    && chown -R $APP_UID:$APP_UID /app/yt-dlp
+RUN mkdir -p /app/yt-dlp /app/dataprotection-keys /run/cookies \
+    && chown -R $APP_UID:$APP_UID /app/yt-dlp /app/dataprotection-keys /run/cookies
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
 USER $APP_UID
 
