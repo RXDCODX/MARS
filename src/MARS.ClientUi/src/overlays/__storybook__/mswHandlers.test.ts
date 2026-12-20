@@ -1,7 +1,10 @@
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { storybookHandlers } from "./mswHandlers";
+import { STORY_COLORS, STORY_NAMES } from "./fixtures";
+import { prizeImages } from "./media";
+import { storyEmotes } from "./emotes";
+import { prizeCatalog, storybookHandlers } from "./mswHandlers";
 
 const server = setupServer(...storybookHandlers);
 
@@ -18,41 +21,135 @@ afterAll(() => {
 });
 
 const BASE = "http://localhost:3000";
+const ISO_NOW = "2026-01-01T00:00:00.000Z";
+
+interface StoryFollower {
+  userId: string;
+  twitchUser: {
+    twitchId: string;
+    userLogin: string;
+    displayName: string;
+    profileImageUrl: string;
+    chatColor: string;
+    isModerator: boolean;
+    isVip: boolean;
+    isBroadcaster: boolean;
+    followedAt: string;
+    lastUpdated: string;
+    createdAt: string;
+    isInBlockList: boolean;
+    isSimpleUser: boolean;
+  };
+}
+
+const prizeCases = [
+  {
+    path: "/api/WaifuRoll/prizes/frogs",
+    sounds: ["Жаба-ага", "Жаба-помидор", "Жаба-бык"],
+  },
+  { path: "/api/WaifuRoll/prizes/fumos", sounds: ["Cirno", "Reimu", "Marisa"] },
+  {
+    path: "/api/WaifuRoll/prizes/miku",
+    sounds: ["Racing", "Ribbon", "Snow"],
+  },
+  {
+    path: "/api/WaifuRoll/prizes/waifus",
+    sounds: ["Хатсуне Мику", "Кагаминэ Рин", "Мэгурин"],
+  },
+] as const;
 
 describe("storybook msw handlers", () => {
-  it.each([
-    "/api/WaifuRoll/prizes/frogs",
-    "/api/WaifuRoll/prizes/fumos",
-    "/api/WaifuRoll/prizes/miku",
-    "/api/WaifuRoll/prizes/waifus",
-  ])("каталог призов %s отдаёт OperationResult-массив", async path => {
-    const response = await fetch(`${BASE}${path}`);
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as {
-      success: boolean;
-      result: Array<{ id: string; image: string; text: string }>;
-    };
-    expect(body.success).toBe(true);
-    expect(body.result.length).toBeGreaterThan(0);
-    expect(body.result[0].image).toBeTruthy();
+  it("prizeCatalog подставляет имя по умолчанию, если имя не передано", async () => {
+    const response = prizeCatalog(["image-1", "image-2"], ["Первый приз"]);
+    expect(await response.json()).toEqual({
+      success: true,
+      result: [
+        { id: "1", image: "image-1", text: "Первый приз" },
+        { id: "2", image: "image-2", text: "Приз 2" },
+      ],
+    });
   });
 
-  it("зрители титров: 20 записей с ролями", async () => {
+  it.each(prizeCases)(
+    "каталог призов $path отдаёт OperationResult-массив",
+    async ({ path, sounds }) => {
+      const response = await fetch(`${BASE}${path}`);
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as {
+        success: boolean;
+        result: Array<{ id: string; image: string; text: string }>;
+      };
+      expect(body.success).toBe(true);
+      expect(body.result.map(entry => entry.id)).toEqual(["1", "2", "3"]);
+      expect(body.result.map(entry => entry.text)).toEqual(sounds);
+      const images = body.result.map(entry => entry.image);
+      expect(images.every(image => image.length > 0)).toBe(true);
+      expect(new Set(images).size).toBe(3);
+    }
+  );
+
+  it("зрители титров: 20 записей с ролями и заполненными полями", async () => {
     const response = await fetch(`${BASE}/api/RxdcodxViewers/all`);
     const body = (await response.json()) as {
-      result: Array<{ twitchUser: { isModerator: boolean } }>;
+      success: boolean;
+      result: StoryFollower[];
     };
+    expect(body.success).toBe(true);
     expect(body.result).toHaveLength(20);
-    expect(body.result[0].twitchUser.isModerator).toBe(true);
+    expect(body.result[0]).toEqual({
+      userId: "10001",
+      twitchUser: {
+        twitchId: "10001",
+        userLogin: STORY_NAMES[1].toLowerCase(),
+        displayName: STORY_NAMES[1],
+        profileImageUrl: prizeImages.frogs[1],
+        chatColor: STORY_COLORS[1],
+        isModerator: true,
+        isVip: false,
+        isBroadcaster: false,
+        followedAt: ISO_NOW,
+        lastUpdated: ISO_NOW,
+        createdAt: ISO_NOW,
+        isInBlockList: false,
+        isSimpleUser: false,
+      },
+    });
+    expect(
+      body.result.slice(0, 3).every(entry => entry.twitchUser.isModerator)
+    ).toBe(true);
+    expect(body.result.slice(3, 7).every(entry => entry.twitchUser.isVip)).toBe(
+      true
+    );
+    expect(
+      body.result.slice(7).every(entry => entry.twitchUser.isSimpleUser)
+    ).toBe(true);
+    expect(
+      new Set(body.result.map(entry => entry.twitchUser.displayName)).size
+    ).toBeGreaterThan(1);
   });
 
   it("стример отдаётся как RXDCODX", async () => {
     const response = await fetch(`${BASE}/api/TwitchUsers/streamer`);
     const body = (await response.json()) as {
-      result: { displayName: string; isBroadcaster: boolean };
+      success: boolean;
+      result: StoryFollower["twitchUser"];
     };
-    expect(body.result.displayName).toBe("RXDCODX");
-    expect(body.result.isBroadcaster).toBe(true);
+    expect(body.success).toBe(true);
+    expect(body.result).toEqual({
+      twitchId: "1",
+      userLogin: "rxdcodx",
+      displayName: "RXDCODX",
+      profileImageUrl: prizeImages.frogs[0],
+      chatColor: STORY_COLORS[0],
+      isModerator: false,
+      isVip: false,
+      isBroadcaster: true,
+      followedAt: ISO_NOW,
+      lastUpdated: ISO_NOW,
+      createdAt: ISO_NOW,
+      isInBlockList: false,
+      isSimpleUser: true,
+    });
   });
 
   it("RootState GET отвечает «не найдена», POST — success", async () => {
@@ -61,8 +158,10 @@ describe("storybook msw handlers", () => {
       success: boolean;
       message: string;
     };
-    expect(missingBody.success).toBe(false);
-    expect(missingBody.message).toContain("SoundRequestProvider");
+    expect(missingBody).toEqual({
+      success: false,
+      message: "Переменная с именем 'SoundRequestProvider' не найдена",
+    });
 
     const saved = await fetch(`${BASE}/api/RootState`, { method: "POST" });
     expect(((await saved.json()) as { success: boolean }).success).toBe(true);
@@ -72,16 +171,19 @@ describe("storybook msw handlers", () => {
     const response = await fetch(`${BASE}/api/Twitch/emotes`);
     const body = (await response.json()) as {
       success: boolean;
-      result: Array<{ provider: string; imageUrl: string }>;
+      result: Array<{
+        provider: string;
+        scope: string;
+        emoteId: string;
+        name: string;
+        imageUrl: string;
+      }>;
     };
 
     expect(body.success).toBe(true);
-    expect(body.result.map(emote => emote.provider).sort()).toEqual([
-      "7tv",
-      "bttv",
-      "ffz",
-      "twitch",
-    ]);
+    expect(body.result).toEqual(
+      storyEmotes.map(({ assetUrl, contentType, ...entry }) => entry)
+    );
 
     for (const emote of body.result) {
       const image = await fetch(`${BASE}${emote.imageUrl}`);
@@ -89,11 +191,20 @@ describe("storybook msw handlers", () => {
       expect(image.headers.get("content-type")).toMatch(/^image\//);
       expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
     }
+
+    const missing = await fetch(
+      `${BASE}/api/Twitch/emotes/missing/global/unknown/image`
+    );
+    expect(missing.status).toBe(404);
   });
 
-  it("proxy без url даёт 400", async () => {
-    const response = await fetch(`${BASE}/api/WaifuRoll/images/proxy`);
-    expect(response.status).toBe(400);
+  it("proxy без url и с пустым url даёт 400", async () => {
+    expect((await fetch(`${BASE}/api/WaifuRoll/images/proxy`)).status).toBe(
+      400
+    );
+    expect(
+      (await fetch(`${BASE}/api/WaifuRoll/images/proxy?url=`)).status
+    ).toBe(400);
   });
 
   it("proxy проксирует через fetch вложенного URL", async () => {
@@ -104,5 +215,25 @@ describe("storybook msw handlers", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { success: boolean };
     expect(body.success).toBe(true);
+  });
+
+  it("proxy возвращает 404 для отсутствующей картинки и картинку эмодзи с типом", async () => {
+    const missingTarget = encodeURIComponent(
+      `${BASE}/api/Twitch/emotes/missing/global/unknown/image`
+    );
+    const missing = await fetch(
+      `${BASE}/api/WaifuRoll/images/proxy?url=${missingTarget}`
+    );
+    expect(missing.status).toBe(404);
+
+    const imageTarget = encodeURIComponent(`${BASE}${storyEmotes[0].imageUrl}`);
+    const response = await fetch(
+      `${BASE}/api/WaifuRoll/images/proxy?url=${imageTarget}`
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe(
+      storyEmotes[0].contentType
+    );
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
   });
 });

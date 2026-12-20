@@ -7,7 +7,10 @@ import { prizeImages, storyMedia } from "./media";
 /**
  * Ответ каталога призов в форме `OperationResult<RoulettePrize[]>`.
  */
-function prizeCatalog(images: readonly string[], names: readonly string[]) {
+export function prizeCatalog(
+  images: readonly string[],
+  names: readonly string[]
+) {
   return HttpResponse.json({
     success: true,
     result: images.map((image, index) => ({
