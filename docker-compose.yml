@@ -1038,6 +1038,9 @@ configs:
         enable: true
         enhanced-mode: redir-host
         nameserver:
+          # Embedded DNS Docker: внешние 1.1.1.1/8.8.8.8 из контейнера недоступны
+          # напрямую, поэтому DIRECT-правила без него не резолвят имена.
+          - 127.0.0.11
           - 1.1.1.1
           - 8.8.8.8
         proxy-server-nameserver:
@@ -1067,5 +1070,15 @@ configs:
         - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
         - DOMAIN-SUFFIX,localhost,DIRECT
         - DOMAIN-SUFFIX,host.docker.internal,DIRECT
+        # YouTube и его CDN идут DIRECT с сети хоста: на внешнем узле
+        # YouTube отдаёт LOGIN_REQUIRED/bot-check, прямой маршрут работает.
+        - DOMAIN-SUFFIX,youtube.com,DIRECT
+        - DOMAIN-SUFFIX,youtu.be,DIRECT
+        - DOMAIN-SUFFIX,googlevideo.com,DIRECT
+        - DOMAIN-SUFFIX,ytimg.com,DIRECT
+        - DOMAIN-SUFFIX,ggpht.com,DIRECT
+        - DOMAIN-SUFFIX,googleapis.com,DIRECT
+        - DOMAIN-SUFFIX,gstatic.com,DIRECT
+        - DOMAIN-SUFFIX,google.com,DIRECT
         - MATCH,EGRESS
 
