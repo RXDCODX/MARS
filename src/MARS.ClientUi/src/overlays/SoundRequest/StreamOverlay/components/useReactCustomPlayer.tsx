@@ -35,7 +35,6 @@ interface UseReactCustomPlayerResult {
     isWaitingForCache: boolean;
     waitingLabel: string;
     maxTrackTimeSeconds: number;
-    currentSecondProgress: number;
   };
 }
 
@@ -87,7 +86,10 @@ export function useReactCustomPlayer({
   const hasEndedReference = useRef<boolean>(false);
   const hasStartedReference = useRef<boolean>(false);
   const wasPlayingReference = useRef<boolean>(false);
-  const [currentSecondProgress, setCurrentSecondProgress] = useState<number>(0);
+  const trackReference = useRef(track);
+  useEffect(() => {
+    trackReference.current = track;
+  }, [track]);
 
   const maxTrackTimeSeconds = useMemo(
     () => parseDurationToSeconds(track.duration),
@@ -258,7 +260,6 @@ export function useReactCustomPlayer({
         return;
       }
 
-      setCurrentSecondProgress(seconds);
       void useStreamOverlayStore.getState().reportProgress(seconds);
     };
     const handleLoadedMetadata = () => {
@@ -405,15 +406,15 @@ export function useReactCustomPlayer({
   const handleEnded = useCallback(() => {
     hasEndedReference.current = true;
     if (liveStateReference.current.isMainPlayer) {
-      void useStreamOverlayStore.getState().notifyEnded(track);
+      void useStreamOverlayStore.getState().notifyEnded(trackReference.current);
     }
-  }, [track]);
+  }, []);
 
   const handleError = useCallback(() => {
     if (liveStateReference.current.isMainPlayer) {
-      void useStreamOverlayStore.getState().notifyError(track);
+      void useStreamOverlayStore.getState().notifyError(trackReference.current);
     }
-  }, [track]);
+  }, []);
 
   const handlePause = useCallback(() => {
     const mediaElement = resolveMediaElement();
@@ -437,20 +438,37 @@ export function useReactCustomPlayer({
       !hasStartedReference.current
     ) {
       hasStartedReference.current = true;
-      void useStreamOverlayStore.getState().notifyStarted(track);
+      void useStreamOverlayStore
+        .getState()
+        .notifyStarted(trackReference.current);
     }
-  }, [track]);
+  }, []);
+
+  // React не применяет volume как prop к <video>, поэтому синхронизируем свойство вручную.
+  useEffect(() => {
+    const mediaElement = resolveMediaElement();
+    if (!mediaElement) {
+      return;
+    }
+
+    const normalizedVolume = Math.min(Math.max(localVolume / 100, 0), 1);
+    if (
+      Number.isFinite(normalizedVolume) &&
+      Math.abs(mediaElement.volume - normalizedVolume) > 0.001
+    ) {
+      mediaElement.volume = normalizedVolume;
+    }
+  }, [localVolume, playerKey, resolveMediaElement, sourceUrl]);
 
   const playerProperties = useMemo(
     () => ({
-      volume: localVolume / 100,
       muted: shouldMute,
       onEnded: handleEnded,
       onError: handleError,
       onPause: handlePause,
       onPlay: handlePlay,
     }),
-    [handleEnded, handleError, handlePause, handlePlay, localVolume, shouldMute]
+    [handleEnded, handleError, handlePause, handlePlay, shouldMute]
   );
 
   const playerElement = useMemo(
@@ -466,7 +484,12 @@ export function useReactCustomPlayer({
           controls={false}
           playsInline
           preload="auto"
-          style={playerView.style}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+            ...playerView.style,
+          }}
         />
       ) : null,
     [
@@ -487,7 +510,6 @@ export function useReactCustomPlayer({
       isWaitingForCache: isCachePending,
       waitingLabel,
       maxTrackTimeSeconds,
-      currentSecondProgress,
     },
   };
 }

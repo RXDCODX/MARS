@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
@@ -416,7 +416,6 @@ describe("useReactCustomPlayer", () => {
     });
 
     expect(sendMock).toHaveBeenCalledWith("TrackProgress", 12.7);
-    expect(latestResult?.playbackInfo.currentSecondProgress).toBe(12.7);
 
     sendMock.mockClear();
     await act(async () => {
@@ -430,6 +429,51 @@ describe("useReactCustomPlayer", () => {
       await flushPromises();
     });
     expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("громкость из состояния применяется к media-элементу", async () => {
+    const { container, rerender } = render(
+      <Harness params={baseParams({ localVolume: 50 })} />
+    );
+    await act(flushPromises);
+    const video = getVideo(container);
+    expect(video.volume).toBeCloseTo(0.5, 2);
+    pauseMock.mockClear();
+
+    await act(async () => {
+      rerender(<Harness params={baseParams({ localVolume: 75 })} />);
+      await flushPromises();
+    });
+    expect(video.volume).toBeCloseTo(0.75, 2);
+    expect(pauseMock).not.toHaveBeenCalled();
+  });
+
+  it("частые обновления прогресса не пересоздают элемент плеера", () => {
+    const { result, rerender } = renderHook(
+      (params: UseReactCustomPlayerParams) => useReactCustomPlayer(params),
+      { initialProps: baseParams() }
+    );
+    const firstElement = result.current.playerElement;
+    pauseMock.mockClear();
+
+    rerender(
+      baseParams({
+        track: {
+          id: "track-1",
+          url: "https://example.com/track.mp3",
+          duration: "3:30",
+        } as never,
+        playerState: {
+          state: PlayerStateStateEnum.Playing,
+          isMuted: false,
+          currentTrackProgress: "0:25",
+          seekRevision: 1,
+        } as never,
+      })
+    );
+
+    expect(result.current.playerElement).toBe(firstElement);
+    expect(pauseMock).not.toHaveBeenCalled();
   });
 
   it("onEnded сообщает о конце трека, не меняя state, и не перезапускает media", async () => {
