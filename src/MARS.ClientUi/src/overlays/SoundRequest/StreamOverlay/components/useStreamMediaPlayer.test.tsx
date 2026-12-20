@@ -5,6 +5,7 @@ import type { Mock } from "vitest";
 import { PlayerStateStateEnum } from "@/shared/api";
 
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
+import type { StreamPlayerDebugApi } from "./playerDebug";
 import {
   useStreamMediaPlayer,
   type UseStreamMediaPlayerParams,
@@ -625,5 +626,40 @@ describe("useStreamMediaPlayer", () => {
     expect(sendMock).toHaveBeenCalledWith("Ended", baseTrack);
     expect(playMock).not.toHaveBeenCalled();
     expect(latestResult?.playbackInfo.isTrackPlaying).toBe(true);
+  });
+
+  it("подробная диагностика пишет факты в консоль и window.__srPlayerDebug", async () => {
+    localStorage.setItem("mars:sr-player-debug", "1");
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const windowWithDebug = window as Window & {
+      __srPlayerDebug?: StreamPlayerDebugApi;
+    };
+
+    try {
+      const { unmount } = render(<Harness params={baseParams()} />);
+      await act(flushPromises);
+
+      const api = windowWithDebug.__srPlayerDebug;
+      expect(api).toBeTruthy();
+      const snapshot = api?.snapshot() as {
+        entries: Array<{ type: string }>;
+      };
+      const types = snapshot.entries.map(entry => entry.type);
+      expect(types).toContain("session:start");
+      expect(types).toContain("engine:attach");
+      expect(types).toContain("source:load");
+      expect(types).toContain("state:playing");
+      expect(info).toHaveBeenCalledWith(expect.stringContaining("[SRPlayer]"));
+
+      unmount();
+      expect(windowWithDebug.__srPlayerDebug).toBeUndefined();
+    } finally {
+      localStorage.removeItem("mars:sr-player-debug");
+      info.mockRestore();
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 });

@@ -73,24 +73,26 @@ export function useStreamMediaPlayer({
     trackReference.current = track;
   }, [track]);
 
+  const engineReference = useRef<StreamMediaPlayer | null>(null);
   const handlersReference = useRef<StreamMediaPlayerHandlers>({
     onStarted: () => {
+      engineReference.current?.logDebug("store:notify-started");
       void useStreamOverlayStore
         .getState()
         .notifyStarted(trackReference.current);
     },
     onEnded: () => {
+      engineReference.current?.logDebug("store:notify-ended");
       void useStreamOverlayStore.getState().notifyEnded(trackReference.current);
     },
     onError: () => {
+      engineReference.current?.logDebug("store:notify-error");
       void useStreamOverlayStore.getState().notifyError(trackReference.current);
     },
     onTimeUpdate: seconds => {
       void useStreamOverlayStore.getState().reportProgress(seconds);
     },
   });
-
-  const engineReference = useRef<StreamMediaPlayer | null>(null);
 
   const playerContainerRef = useCallback<RefCallback<HTMLDivElement>>(node => {
     if (!node) {
