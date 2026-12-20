@@ -15,6 +15,16 @@ internal sealed class DiscordApi(GrpcClientFactory clientFactory) : IDiscordApi
         CancellationToken cancellationToken = default
     )
     {
+        await SendMessageAsync(channelId, message, 0, cancellationToken);
+    }
+
+    public async Task SendMessageAsync(
+        string channelId,
+        string message,
+        long replyToMessageId,
+        CancellationToken cancellationToken = default
+    )
+    {
         await clientFactory
             .CreateClient<ProtoDiscord.DiscordMessageService.DiscordMessageServiceClient>("Discord")
             .SendMessageAsync(
@@ -22,6 +32,7 @@ internal sealed class DiscordApi(GrpcClientFactory clientFactory) : IDiscordApi
                 {
                     ChannelId = channelId,
                     Message = message,
+                    ReplyToMessageId = replyToMessageId,
                 },
                 cancellationToken: cancellationToken
             );

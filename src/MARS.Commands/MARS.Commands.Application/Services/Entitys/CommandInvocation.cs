@@ -15,5 +15,6 @@ public sealed record CommandInvocation(
     bool IsIdempotent,
     string? ReplyTo = null,
     string? SourceMessageId = null,
-    string? InlineMessageId = null
+    string? InlineMessageId = null,
+    string? CallerUserName = null
 );

@@ -205,6 +205,31 @@ public class TelegramGrpcServicesTests
         Assert.True(reply.Delivered);
     }
 
+    [Fact]
+    public async Task MessageReplyPassesReplyToSender()
+    {
+        _sender
+            .Setup(sender => sender.SendAsync(123, "текст", 55L, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var reply = await MessageService()
+            .Send(
+                new SendMessageRequest
+                {
+                    ChatId = 123,
+                    Text = "текст",
+                    ReplyToMessageId = 55,
+                },
+                _context.Object
+            );
+
+        Assert.True(reply.Delivered);
+        _sender.Verify(
+            sender => sender.SendAsync(123, "текст", 55L, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
     [Theory]
     [InlineData(StatusCode.InvalidArgument)]
     [InlineData(StatusCode.FailedPrecondition)]

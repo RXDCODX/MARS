@@ -14,10 +14,25 @@ internal sealed class TelegramMessagesApi(GrpcClientFactory clientFactory) : ITe
         CancellationToken cancellationToken = default
     )
     {
+        return await SendAsync(chatId, text, 0, cancellationToken);
+    }
+
+    public async Task<bool> SendAsync(
+        long chatId,
+        string text,
+        long replyToMessageId,
+        CancellationToken cancellationToken = default
+    )
+    {
         var response = await clientFactory
             .CreateClient<TelegramMessageService.TelegramMessageServiceClient>("TelegramMessage")
             .SendAsync(
-                new SendMessageRequest { ChatId = chatId, Text = text },
+                new SendMessageRequest
+                {
+                    ChatId = chatId,
+                    Text = text,
+                    ReplyToMessageId = replyToMessageId,
+                },
                 cancellationToken: cancellationToken
             );
 

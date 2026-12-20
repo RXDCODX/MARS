@@ -64,6 +64,24 @@ public sealed class TelegramCommandForwarder(
 
         try
         {
+            var senderId = message.SenderUserId ?? message.ChatId;
+            TelegramUserProfile? profile = null;
+            if (message.SenderUserId is not null)
+            {
+                try
+                {
+                    profile = await client.GetUserAsync(senderId, cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogDebug(
+                        ex,
+                        "Не удалось получить профиль отправителя Telegram {UserId}",
+                        senderId
+                    );
+                }
+            }
+
             await using var scope = scopeFactory.CreateAsyncScope();
             var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
             await bus.PublishAsync(
@@ -76,9 +94,9 @@ public sealed class TelegramCommandForwarder(
                     IsModerator = false,
                     IsVip = false,
                     IsBroadcaster = false,
-                    UserId = message.ChatId.ToString(),
-                    UserName = string.Empty,
-                    DisplayName = string.Empty,
+                    UserId = senderId.ToString(),
+                    UserName = profile?.Username ?? string.Empty,
+                    DisplayName = profile?.DisplayName ?? string.Empty,
                     ReplyTo = message.ChatId.ToString(),
                     SourceMessageId = message.MessageId.ToString(),
                 }

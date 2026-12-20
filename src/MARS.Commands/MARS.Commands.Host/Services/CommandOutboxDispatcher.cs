@@ -104,6 +104,11 @@ public sealed class CommandOutboxDispatcher(
                         string.IsNullOrWhiteSpace(result.Text) ? string.Empty : result.Text,
                         result.Attachments
                     )
+                    {
+                        CallerId = invocation.CallerId,
+                        CallerUserName = invocation.CallerUserName,
+                        CallerDisplayName = invocation.CallerDisplayName,
+                    }
                 );
 
                 await using var transaction = await dbContext.Database.BeginTransactionAsync(

@@ -161,9 +161,14 @@ public sealed class MTProtoMessageSender(
     }
 
     /// <inheritdoc />
+    public Task<bool> SendAsync(long chatId, string message, CancellationToken cancellationToken) =>
+        SendAsync(chatId, message, 0, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<bool> SendAsync(
         long chatId,
         string message,
+        long replyToMessageId,
         CancellationToken cancellationToken
     )
     {
@@ -202,10 +207,25 @@ public sealed class MTProtoMessageSender(
                 return false;
             }
 
+            var firstChunk = true;
             foreach (var chunk in chunks.Chunks)
             {
                 var text = HtmlMessageEntities.Parse(chunk, out var entities);
-                await connection.SendTextAsync(peer, text, entities);
+                if (firstChunk && replyToMessageId > 0)
+                {
+                    await connection.SendReplyTextAsync(
+                        peer,
+                        text,
+                        (int)replyToMessageId,
+                        entities
+                    );
+                }
+                else
+                {
+                    await connection.SendTextAsync(peer, text, entities);
+                }
+
+                firstChunk = false;
             }
 
             result = true;

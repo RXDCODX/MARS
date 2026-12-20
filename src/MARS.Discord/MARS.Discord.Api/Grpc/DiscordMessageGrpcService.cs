@@ -90,11 +90,19 @@ public sealed class DiscordMessageGrpcService(
             );
         }
 
-        var result = await gatewayService.SendMessageAsync(
-            channelId,
-            request.Message,
-            context.CancellationToken
-        );
+        var result =
+            request.ReplyToMessageId > 0
+                ? await gatewayService.SendReplyAsync(
+                    channelId,
+                    request.Message,
+                    (ulong)request.ReplyToMessageId,
+                    context.CancellationToken
+                )
+                : await gatewayService.SendMessageAsync(
+                    channelId,
+                    request.Message,
+                    context.CancellationToken
+                );
         if (!result.Success)
         {
             logger.LogWarning("SendMessage failed for channel {ChannelId}", request.ChannelId);

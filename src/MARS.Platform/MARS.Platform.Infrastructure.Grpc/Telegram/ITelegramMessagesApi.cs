@@ -7,6 +7,13 @@ public interface ITelegramMessagesApi
 {
     Task<bool> SendAsync(long chatId, string text, CancellationToken cancellationToken = default);
 
+    Task<bool> SendAsync(
+        long chatId,
+        string text,
+        long replyToMessageId,
+        CancellationToken cancellationToken = default
+    );
+
     Task<bool> SendMediaAsync(
         long chatId,
         string fileUrl,

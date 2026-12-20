@@ -167,11 +167,16 @@ public sealed class MediaDownloadJobFinalizer(
             var payload = JsonSerializer.Serialize(
                 new CommandResponsePayload(
                     execution.Platform,
-                    null,
-                    null,
+                    execution.ReplyTo,
+                    execution.SourceMessageId,
                     text,
                     message.Succeeded ? attachments : null
                 )
+                {
+                    CallerId = execution.CallerId,
+                    CallerUserName = execution.CallerUserName,
+                    CallerDisplayName = execution.CallerDisplayName,
+                }
             );
 
             dbContext.CommandOutboxMessages.Add(
