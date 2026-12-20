@@ -65,6 +65,31 @@ describe("useTwitchUserProfile", () => {
     expect(mocks.detail).not.toHaveBeenCalled();
   });
 
+  it("сетевая ошибка не кэшируется навсегда: после восстановления API ник вернётся", async () => {
+    mocks.detail.mockRejectedValueOnce(new Error("502"));
+    const first = renderHook(() => useTwitchUserProfile("44"));
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(first.result.current).toBeNull();
+    first.unmount();
+
+    mocks.detail.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          twitchId: "44",
+          displayName: "Ник",
+          userLogin: "nick",
+        },
+      },
+    });
+    const second = renderHook(() => useTwitchUserProfile("44"));
+    await waitFor(() => expect(second.result.current?.displayName).toBe("Ник"));
+    expect(mocks.detail).toHaveBeenCalledTimes(2);
+  });
+
   it("resolveTwitchDisplayName предпочитает сохранённое имя, затем профиль, затем id", () => {
     const profile = {
       twitchId: "785975641",
