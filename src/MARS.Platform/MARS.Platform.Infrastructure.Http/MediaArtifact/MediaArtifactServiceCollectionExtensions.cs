@@ -28,7 +28,7 @@ public static class MediaArtifactServiceCollectionExtensions
                 }
             );
 
-        services.AddHttpClient<IMediaArtifactDownloader, MediaArtifactDownloader>(HttpClientName);
+        services.AddSingleton<IMediaArtifactDownloader, MediaArtifactDownloader>();
         return services;
     }
 }
