@@ -11,7 +11,10 @@ import {
   StreamerConsoleViewMode,
   usePlayerStore,
 } from "./stores/usePlayerStore";
-import { seedPlayerStore } from "./Variants/__fixtures__";
+import {
+  emptyPlayerStateFixture,
+  seedPlayerStore,
+} from "./Variants/__fixtures__";
 import { SoundRequestPlayerBento } from "./Variants/Bento/SoundRequestPlayerBento";
 import { SoundRequestPlayerDeck } from "./Variants/Deck/SoundRequestPlayerDeck";
 import { SoundRequestPlayerFanzine } from "./Variants/Fanzine/SoundRequestPlayerFanzine";
@@ -185,7 +188,7 @@ describe("Метка платформы трека на всех расклад�
       level: 1,
       name: "Nightcall",
     }).parentElement!;
-    expect(platformOf(lead)).toBe("youtube");
+    expect(firstPlatformOf(lead)).toBe("youtube");
     expect(platformOf(screen.getByTestId("fanzine-row-queue-3"))).toBe(
       "soundcloud"
     );
@@ -195,6 +198,24 @@ describe("Метка платформы трека на всех расклад�
     expect(platformOf(screen.getByText("Sonne").closest("li")!)).toBe(
       "soundcloud"
     );
+    const pullQuote = screen.getByText(/^Далее:/).closest("blockquote")!;
+    expect(platformOf(pullQuote)).toBe("youtube");
+  });
+
+  it("fanzine: без следующего трека в pullQuote метки нет", () => {
+    seedPlayerStore({
+      playerState: emptyPlayerStateFixture,
+      queue: [],
+      history: [],
+    });
+    renderWithProviders(<SoundRequestPlayerFanzine />);
+
+    const pullQuote = screen
+      .getByText(/Самое время позвать/)
+      .closest("blockquote")!;
+    expect(
+      within(pullQuote).queryByTestId("track-platform")
+    ).not.toBeInTheDocument();
   });
 
   it("hud: текущий, next readout и поток очереди", () => {

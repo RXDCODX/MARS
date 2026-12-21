@@ -179,11 +179,21 @@ export function SoundRequestPlayerFanzine() {
           </div>
 
           <blockquote className={styles.pullQuote}>
-            {queueSnapshot.upNext.length === 0
-              ? "Очередь пуста. Самое время позвать зрителей заказывать."
-              : `Далее: ${queueSnapshot.upNext[0].track?.trackName ?? "—"} — ${getAuthorsString(
-                  queueSnapshot.upNext[0].track?.authors
-                )}. Держим ещё ${queueSnapshot.queuedCount} в запасе.`}
+            {queueSnapshot.upNext.length === 0 ? (
+              "Очередь пуста. Самое время позвать зрителей заказывать."
+            ) : (
+              <>
+                <span>
+                  {`Далее: ${queueSnapshot.upNext[0].track?.trackName ?? "—"} — ${getAuthorsString(
+                    queueSnapshot.upNext[0].track?.authors
+                  )}. Держим ещё ${queueSnapshot.queuedCount} в запасе.`}
+                </span>
+                <TrackPlatformBadge
+                  track={queueSnapshot.upNext[0].track}
+                  className={`${styles.platformBadge} ${styles.pullQuoteBadge}`}
+                />
+              </>
+            )}
           </blockquote>
 
           <div className={styles.transport}>

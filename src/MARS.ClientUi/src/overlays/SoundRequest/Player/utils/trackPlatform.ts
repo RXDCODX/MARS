@@ -39,6 +39,7 @@ const platformFromUrl = (value?: string | null): TrackPlatform | null => {
     hostname === "youtu.be" ||
     hostname === "youtube.com" ||
     hostname.endsWith(".youtube.com") ||
+    hostname === "youtube-nocookie.com" ||
     hostname.endsWith(".youtube-nocookie.com")
   ) {
     return "youtube";
@@ -52,7 +53,13 @@ const platformFromUrl = (value?: string | null): TrackPlatform | null => {
     return "soundcloud";
   }
 
-  if (hostname.startsWith("music.yandex.")) {
+  if (
+    hostname === "music.yandex.ru" ||
+    hostname === "music.yandex.com" ||
+    hostname === "music.yandex.kz" ||
+    hostname === "music.yandex.by" ||
+    hostname === "music.yandex.uz"
+  ) {
     return "yandexmusic";
   }
 

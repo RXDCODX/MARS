@@ -59,6 +59,41 @@ describe("resolveTrackPlatform", () => {
     ).toBe("yandexmusic");
   });
 
+  it("распознаёт YouTube без videoId по URL и bare youtube-nocookie.com", () => {
+    expect(
+      resolveTrackPlatform({
+        url: "https://www.youtube.com/channel/UC1234567890",
+      })
+    ).toBe("youtube");
+    expect(
+      resolveTrackPlatform({
+        url: "https://youtube-nocookie.com/embed/MV_3Dpw-BRY",
+      })
+    ).toBe("youtube");
+    expect(
+      resolveTrackPlatform({
+        url: "https://www.youtube-nocookie.com/embed/MV_3Dpw-BRY",
+      })
+    ).toBe("youtube");
+  });
+
+  it("префиксы videoId не чувствительны к регистру", () => {
+    expect(resolveTrackPlatform({ videoId: "SoundCloud:293" })).toBe(
+      "soundcloud"
+    );
+    expect(resolveTrackPlatform({ videoId: "YANDEXMUSIC:456" })).toBe(
+      "yandexmusic"
+    );
+  });
+
+  it("не принимает поддельные хосты Яндекс.Музыки", () => {
+    expect(
+      resolveTrackPlatform({
+        url: "https://music.yandex.evil.com/album/123/track/456",
+      })
+    ).toBeNull();
+  });
+
   it("неизвестный источник и пустые данные дают null", () => {
     expect(resolveTrackPlatform(undefined)).toBeNull();
     expect(resolveTrackPlatform(null)).toBeNull();
