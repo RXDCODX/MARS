@@ -4,6 +4,7 @@ using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Infrastructure.Services.Naaudio;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
+using MARS.Shared.Constants.Platform;
 
 namespace MARS.AudioController.Host;
 
@@ -19,7 +20,7 @@ public class Program
         builder.AddMarsDefaults("MARS.AudioController");
 
         builder.Services.Configure<AudioControllerConfiguration>(
-            builder.Configuration.GetSection(AudioControllerConfiguration.SectionName)
+            builder.Configuration.GetSection(AudioControllerConfigurationConstants.SectionName)
         );
 
         builder.Services.AddSingleton<IAudioDeviceService, NaaudioAudioDeviceService>();

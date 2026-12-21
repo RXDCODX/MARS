@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using MARS.Telegram.Models;
+using static MARS.Shared.Constants.Telegram.TelegramAlertFormatterConstants;
 
 namespace MARS.Telegram.Application.Logging;
 
@@ -14,9 +15,6 @@ namespace MARS.Telegram.Application.Logging;
 /// </remarks>
 public static class TelegramAlertFormatter
 {
-    /// <summary>Лимит длины сообщения в Telegram.</summary>
-    public const int MaxMessageLength = 4096;
-
     private const int MaxAlerts = 10;
 
     public static string Format(TelegramAlertWebhookRequest? request)

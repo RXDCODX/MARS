@@ -1,5 +1,6 @@
 using System.Reflection;
 using MARS.MediaStorage.Models;
+using MARS.Shared.Constants.MediaStorage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -274,9 +275,12 @@ public class MediaTranscoderTests : IDisposable
         var outputDirectory = Path.GetDirectoryName(Assert.Single(_encoder.Outputs));
 
         Assert.True(Directory.Exists(outputDirectory));
-        Assert.Equal(MediaTranscodePathPolicy.TempFolderName, Path.GetFileName(outputDirectory));
         Assert.Equal(
-            MediaTranscodePathPolicy.ConvertedFolderName,
+            MediaTranscodePathPolicyConstants.TempFolderName,
+            Path.GetFileName(outputDirectory)
+        );
+        Assert.Equal(
+            MediaTranscodePathPolicyConstants.ConvertedFolderName,
             Path.GetFileName(Path.GetDirectoryName(outputDirectory!))
         );
     }

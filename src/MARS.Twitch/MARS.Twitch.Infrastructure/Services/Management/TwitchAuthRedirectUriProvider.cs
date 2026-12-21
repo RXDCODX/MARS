@@ -2,6 +2,7 @@ using MARS.Twitch.Application.Configuration;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.Twitch.TwitchAuthRedirectUriProviderConstants;
 
 namespace MARS.Twitch.Infrastructure.Services.Management;
 
@@ -26,12 +27,6 @@ public sealed class TwitchAuthRedirectUriProvider(
     IServer server
 )
 {
-    /// <summary>
-    /// Путь обработчика кода авторизации. Совпадение с маршрутом контроллера
-    /// проверяется тестом: иначе ссылка снова уведёт туда, где обработчика нет.
-    /// </summary>
-    public const string CallbackPath = "/api/TwitchAuth/user-auth";
-
     /// <summary>
     /// Адрес обработчика кода: настройка, иначе адрес сервиса с
     /// <see cref="CallbackPath"/>. <c>null</c> — подставлять нечего.

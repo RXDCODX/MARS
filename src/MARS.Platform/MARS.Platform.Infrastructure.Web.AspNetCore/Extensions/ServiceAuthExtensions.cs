@@ -1,9 +1,11 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using static MARS.Shared.Constants.Platform.ServiceAuthExtensionsConstants;
 
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 
@@ -13,21 +15,19 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 /// </summary>
 public static class ServiceAuthExtensions
 {
-    public const string PolicyName = "ServiceApiKey";
-
     public static IServiceCollection AddMarsAuthentication(
         this IServiceCollection services,
         IConfiguration configuration
     )
     {
         services.Configure<ServiceAuthOptions>(
-            configuration.GetSection(ServiceAuthOptions.SectionName)
+            configuration.GetSection(ServiceAuthOptionsConstants.SectionName)
         );
 
         services
-            .AddAuthentication(ServiceApiKeyAuthenticationHandler.SchemeName)
+            .AddAuthentication(ServiceApiKeyAuthenticationHandlerConstants.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, ServiceApiKeyAuthenticationHandler>(
-                ServiceApiKeyAuthenticationHandler.SchemeName,
+                ServiceApiKeyAuthenticationHandlerConstants.SchemeName,
                 _ => { }
             );
 
@@ -37,7 +37,9 @@ public static class ServiceAuthExtensions
                 PolicyName,
                 policy =>
                 {
-                    policy.AddAuthenticationSchemes(ServiceApiKeyAuthenticationHandler.SchemeName);
+                    policy.AddAuthenticationSchemes(
+                        ServiceApiKeyAuthenticationHandlerConstants.SchemeName
+                    );
                     policy.RequireAuthenticatedUser();
                 }
             );

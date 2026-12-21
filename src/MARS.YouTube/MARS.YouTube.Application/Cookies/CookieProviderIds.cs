@@ -1,3 +1,5 @@
+using MARS.Shared.Constants.YouTube;
+
 namespace MARS.YouTube.Application.Cookies;
 
 /// <summary>
@@ -5,16 +7,14 @@ namespace MARS.YouTube.Application.Cookies;
 /// </summary>
 public static class CookieProviderIds
 {
-    public const string YouTube = "youtube";
-    public const string YandexMusic = "yandex-music";
-
-    public static IReadOnlyList<string> All { get; } = [YouTube, YandexMusic];
+    public static IReadOnlyList<string> All { get; } =
+    [CookieProviderIdsConstants.YouTube, CookieProviderIdsConstants.YandexMusic];
 
     public static string ToSlug(CookieProvider provider) =>
         provider switch
         {
-            CookieProvider.YouTube => YouTube,
-            CookieProvider.YandexMusic => YandexMusic,
+            CookieProvider.YouTube => CookieProviderIdsConstants.YouTube,
+            CookieProvider.YandexMusic => CookieProviderIdsConstants.YandexMusic,
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, null),
         };
 
@@ -30,10 +30,10 @@ public static class CookieProviderIds
     {
         switch (value?.Trim().ToLowerInvariant())
         {
-            case YouTube:
+            case CookieProviderIdsConstants.YouTube:
                 provider = CookieProvider.YouTube;
                 return true;
-            case YandexMusic:
+            case CookieProviderIdsConstants.YandexMusic:
                 provider = CookieProvider.YandexMusic;
                 return true;
             default:

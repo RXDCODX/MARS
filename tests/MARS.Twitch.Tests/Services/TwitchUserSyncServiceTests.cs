@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
@@ -202,7 +203,7 @@ public class TwitchUserSyncServiceTests
                 emoteSet: null!,
                 message: "текст",
                 userType: UserType.Viewer,
-                channel: MARS.Twitch.Infrastructure.Extensions.TwitchConstants.Channel,
+                channel: MARS.Shared.Constants.Twitch.TwitchConstants.Channel,
                 id: "message-1",
                 subscribedMonthCount: 0,
                 roomId: "room",

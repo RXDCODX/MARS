@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Platform.YouTubeVideoIdConstants;
+
 namespace MARS.Platform.Infrastructure.YouTube;
 
 /// <summary>
@@ -9,8 +11,6 @@ namespace MARS.Platform.Infrastructure.YouTube;
 /// </summary>
 public static class YouTubeVideoId
 {
-    public const string WatchBaseUrl = "https://www.youtube.com/watch?v=";
-
     private static readonly string[] VideoPathSegments = ["embed", "shorts", "live", "v", "e"];
 
     /// <summary>Извлекает идентификатор из ссылки любого поддерживаемого вида.</summary>

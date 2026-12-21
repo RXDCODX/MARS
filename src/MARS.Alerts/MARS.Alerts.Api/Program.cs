@@ -28,6 +28,7 @@ using MARS.Platform.Infrastructure.Http;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -136,7 +137,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.Alerts.Api.Grpc.AlertsControlGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGet("/", () => "MARS.Alerts is running");
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают

@@ -8,6 +8,7 @@ using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Shared.Kernel.Observability;
 using MARS.Shared.Kernel.Text;
+using static MARS.Shared.Constants.Discord.DiscordLinkRuleReplacerConstants;
 
 namespace MARS.Discord.Infrastructure.Services.LinkRules;
 
@@ -30,14 +31,8 @@ public sealed class DiscordLinkRuleReplacer(
     ILogger<DiscordLinkRuleReplacer> logger
 ) : IHostedService
 {
-    /// <summary>Предел длины сообщения Discord.</summary>
-    internal const int MaxReplyLength = 2000;
-
     /// <summary>Догон читает только сообщения за последние 72 часа.</summary>
     internal static readonly TimeSpan BackfillWindow = TimeSpan.FromHours(72);
-
-    /// <summary>Последние 50 сообщений канала — потолок одного прохода догона.</summary>
-    internal const int BackfillMessageLimit = 50;
 
     private static readonly TimeSpan BackfillChannelDelay = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan ConnectionPollInterval = TimeSpan.FromSeconds(1);

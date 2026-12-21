@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Development;
+using MARS.Shared.Constants.Platform;
 
 namespace MARS.Shared.Tests.Development;
 
@@ -80,13 +81,13 @@ public class DevInfrastructureComposeTests
     [Fact]
     public void Имена_файлов_и_команда_заданы_константами()
     {
-        Assert.Equal("docker", DevInfrastructureCompose.Tool);
-        Assert.Equal("docker-compose.yml", DevInfrastructureCompose.ComposeFile);
-        Assert.Equal("docker-compose.dev.yml", DevInfrastructureCompose.DevComposeFile);
-        Assert.Equal(".env.development", DevInfrastructureCompose.DevEnvironmentFile);
+        Assert.Equal("docker", DevInfrastructureComposeConstants.Tool);
+        Assert.Equal("docker-compose.yml", DevInfrastructureComposeConstants.ComposeFile);
+        Assert.Equal("docker-compose.dev.yml", DevInfrastructureComposeConstants.DevComposeFile);
+        Assert.Equal(".env.development", DevInfrastructureComposeConstants.DevEnvironmentFile);
         Assert.Equal(
             ".env.development.example",
-            DevInfrastructureCompose.DevEnvironmentTemplateFile
+            DevInfrastructureComposeConstants.DevEnvironmentTemplateFile
         );
     }
 }

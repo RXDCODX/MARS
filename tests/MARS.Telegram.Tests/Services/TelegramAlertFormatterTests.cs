@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Models;
 
@@ -88,6 +89,6 @@ public class TelegramAlertFormatterTests
 
         var text = TelegramAlertFormatter.Format(request);
 
-        Assert.True(text.Length <= TelegramAlertFormatter.MaxMessageLength);
+        Assert.True(text.Length <= TelegramAlertFormatterConstants.MaxMessageLength);
     }
 }

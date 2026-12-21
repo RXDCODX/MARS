@@ -5,6 +5,7 @@ import { memo, useCallback } from "react";
 
 import { BaseTrackInfo } from "@/shared/api";
 
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { formatDuration } from "../../utils";
 import styles from "../SoundRequestPlayerClassic.module.scss";
 
@@ -157,6 +158,7 @@ function TrackItemComponent({
           >
             {track.url}
           </a>
+          <TrackPlatformBadge track={track} className={styles.platformBadge} />
           <span className={styles.itemDuration}>
             {formatDuration(track.duration || "PT0S")}
           </span>

@@ -1,5 +1,6 @@
 using System;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -15,7 +16,7 @@ public static class ServiceClientExtensions
     )
     {
         services.Configure<AudioControllerConfiguration>(
-            configuration.GetSection(AudioControllerConfiguration.SectionName)
+            configuration.GetSection(AudioControllerConfigurationConstants.SectionName)
         );
 
         services.AddHttpClient<IAudioControllerClient, AudioControllerClient>(

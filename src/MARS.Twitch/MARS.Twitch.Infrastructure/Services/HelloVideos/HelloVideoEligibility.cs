@@ -1,3 +1,6 @@
+using MARS.Shared.Constants.Twitch;
+using static MARS.Shared.Constants.Twitch.HelloVideoEligibilityConstants;
+
 namespace MARS.Twitch.Infrastructure.Services.HelloVideos;
 
 /// <summary>
@@ -6,12 +9,6 @@ namespace MARS.Twitch.Infrastructure.Services.HelloVideos;
 /// </summary>
 public static class HelloVideoEligibility
 {
-    /// <summary>Базовый кулдаун после провала показа.</summary>
-    public const int BaseCooldownMinutes = 10;
-
-    /// <summary>Потолок экспоненциального кулдауна.</summary>
-    public const int MaxCooldownHours = 6;
-
     /// <summary>
     /// Аудит №17: сравнение <c>LastTimeNotif.Day != now.Day</c> учитывало только
     /// номер дня в месяце, поэтому 1-го числа каждого месяца приветствие

@@ -61,4 +61,13 @@
     <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-gwg2-r3hj-4w44" />
     <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-wmxv-xphr-5c9g" />
   </ItemGroup>
+
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'MARS.Shared.Constants'">
+    <!--
+      Все проекты получают доступ к MARS.Shared.Constants автоматически: правило
+      архитектуры требует держать общие константы только там. Проект самой
+      сборки констант исключён, чтобы не получить ссылку на себя.
+    -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj" />
+  </ItemGroup>
 </Project>

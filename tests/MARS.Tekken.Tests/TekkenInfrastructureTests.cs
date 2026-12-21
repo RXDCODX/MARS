@@ -2,6 +2,7 @@ using System.Net;
 using Grpc.Core;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Steam;
+using MARS.Shared.Constants.Tekken;
 using MARS.Tekken.Application.Ports;
 using MARS.Tekken.Infrastructure.Security;
 using MARS.Tekken.Infrastructure.Steam;
@@ -55,7 +56,7 @@ public sealed class TekkenInfrastructureTests
         var api = new Mock<ISteamAuthApi>();
         api.Setup(item =>
                 item.GetAuthSessionTicketAsync(
-                    GrpcSteamAuthTicketProvider.TekkenAppId,
+                    GrpcSteamAuthTicketProviderConstants.TekkenAppId,
                     It.IsAny<CancellationToken>()
                 )
             )

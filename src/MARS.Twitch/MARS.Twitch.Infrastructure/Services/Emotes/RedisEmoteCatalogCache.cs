@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Application.Models;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;

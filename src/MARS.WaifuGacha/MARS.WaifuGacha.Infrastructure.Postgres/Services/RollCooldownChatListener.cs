@@ -1,4 +1,6 @@
 using MARS.Platform.Infrastructure.RabbitMq;
+using MARS.Shared.Constants.Twitch;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Shared.Contracts.Messaging;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
@@ -52,7 +54,7 @@ public sealed class RollCooldownChatListener(
         await bus.PublishAsync(
             new ChatSendEvent
             {
-                Channel = TwitchConstants.Channel,
+                Channel = MARS.Shared.Constants.Twitch.TwitchConstants.Channel,
                 Message = message,
                 ReplyTo = userId,
             }
@@ -70,9 +72,9 @@ public sealed class RollCooldownChatListener(
         StringComparer.OrdinalIgnoreCase
     )
     {
-        [WaifuGachaRootStateKeys.WaifuRollType] = "WaifuRoll",
-        [WaifuGachaRootStateKeys.MikuRollType] = "MikuRoll",
-        [WaifuGachaRootStateKeys.FumoRollType] = "FumoRoll",
-        [WaifuGachaRootStateKeys.FrogRollType] = "FrogRoll",
+        [WaifuGachaRootStateKeysConstants.WaifuRollType] = "WaifuRoll",
+        [WaifuGachaRootStateKeysConstants.MikuRollType] = "MikuRoll",
+        [WaifuGachaRootStateKeysConstants.FumoRollType] = "FumoRoll",
+        [WaifuGachaRootStateKeysConstants.FrogRollType] = "FrogRoll",
     };
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Infrastructure.Extensions;
 
 namespace MARS.Twitch.Infrastructure.Services.Commands;

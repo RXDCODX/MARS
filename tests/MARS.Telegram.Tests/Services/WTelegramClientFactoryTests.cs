@@ -1,4 +1,5 @@
 using System.Text;
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -225,7 +226,7 @@ public class WTelegramClientFactoryTests
         Assert.Equal("+79991234567", config["phone_number"]);
         Assert.Equal("двухфакторный", config["password"]);
         Assert.Equal("54321", config["verification_code"]);
-        Assert.Equal("verification_code", WTelegramClientFactory.VerificationCodeKey);
+        Assert.Equal("verification_code", WTelegramClientFactoryConstants.VerificationCodeKey);
     }
 
     /// <summary>

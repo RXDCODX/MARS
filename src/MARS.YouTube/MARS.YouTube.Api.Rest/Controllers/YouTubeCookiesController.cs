@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.YouTube.Application.Cookies;
@@ -15,7 +16,7 @@ namespace MARS.YouTube.Api.Rest.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/YouTube/cookies")]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 public sealed class YouTubeCookiesController(IManagedCookiesService cookies) : ControllerBase
 {
     private const long MaxRequestBytes = 512 * 1024;

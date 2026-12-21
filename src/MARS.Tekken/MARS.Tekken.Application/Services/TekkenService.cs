@@ -1,4 +1,5 @@
 using System.Globalization;
+using MARS.Shared.Constants.Tekken;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
 using MARS.Tekken.Application.Models;
@@ -208,12 +209,12 @@ public sealed class TekkenService(
     )
     {
         if (
-            pollIntervalSeconds < TrackerSettings.MinPollIntervalSeconds
-            || pollIntervalSeconds > TrackerSettings.MaxPollIntervalSeconds
+            pollIntervalSeconds < TrackerSettingsConstants.MinPollIntervalSeconds
+            || pollIntervalSeconds > TrackerSettingsConstants.MaxPollIntervalSeconds
         )
         {
             return OperationResult<TekkenStatusDto>.Fail(
-                $"Интервал опроса должен быть от {TrackerSettings.MinPollIntervalSeconds} до {TrackerSettings.MaxPollIntervalSeconds} секунд."
+                $"Интервал опроса должен быть от {TrackerSettingsConstants.MinPollIntervalSeconds} до {TrackerSettingsConstants.MaxPollIntervalSeconds} секунд."
             );
         }
 

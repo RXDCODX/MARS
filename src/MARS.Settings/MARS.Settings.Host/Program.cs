@@ -4,6 +4,7 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Settings.Api.Grpc;
 using MARS.Settings.Infrastructure.Postgres.Data;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,7 +37,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<LinkRulesGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
 
         // Миграции применяются ДО старта хоста: иначе первое чтение правил
         // потребителем получит 42P01 — таблиц ещё нет.

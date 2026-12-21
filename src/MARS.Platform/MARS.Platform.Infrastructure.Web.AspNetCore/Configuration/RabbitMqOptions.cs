@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Platform.RabbitMqOptionsConstants;
+
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 
 /// <summary>
@@ -8,8 +10,6 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 /// </summary>
 public class RabbitMqOptions
 {
-    public const string SectionName = "RabbitMq";
-
     public string Host { get; set; } = "localhost";
     public int Port { get; set; } = 5672;
     public string UserName { get; set; } = "mars";

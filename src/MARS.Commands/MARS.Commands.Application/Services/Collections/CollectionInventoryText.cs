@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.Clients;
+using static MARS.Shared.Constants.Commands.CollectionInventoryTextConstants;
 
 namespace MARS.Commands.Application.Services.Collections;
 
@@ -12,9 +13,6 @@ namespace MARS.Commands.Application.Services.Collections;
 /// </remarks>
 internal static class CollectionInventoryText
 {
-    /// <summary>Предел длины списка предметов.</summary>
-    public const int MaxListLength = 450;
-
     public static string Format(string userName, CollectionInventoryView inventory, string unit)
     {
         var result = $"У {userName} собрано {inventory.Collected}/{inventory.Total} {unit}";

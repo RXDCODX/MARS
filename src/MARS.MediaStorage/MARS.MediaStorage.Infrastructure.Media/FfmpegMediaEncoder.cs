@@ -1,5 +1,6 @@
 using FFMpegCore;
 using MARS.MediaStorage.Application.Media;
+using MARS.Shared.Constants.MediaStorage;
 using Microsoft.Extensions.Logging;
 
 namespace MARS.MediaStorage.Infrastructure.Media;
@@ -14,9 +15,9 @@ namespace MARS.MediaStorage.Infrastructure.Media;
 /// </remarks>
 public sealed class FfmpegMediaEncoder(ILogger<FfmpegMediaEncoder> logger) : IMediaEncoder
 {
-    private const int VideoBitrateKbps = MemeMediaTranscodePolicy.OutputVideoBitrateKbps;
+    private const int VideoBitrateKbps = MemeMediaTranscodePolicyConstants.OutputVideoBitrateKbps;
 
-    private const int AudioBitrateKbps = MemeMediaTranscodePolicy.OutputAudioBitrateKbps;
+    private const int AudioBitrateKbps = MemeMediaTranscodePolicyConstants.OutputAudioBitrateKbps;
 
     /// <summary>
     /// Предел текста причины в отчёте: строка идёт в Telegram-дайджест одной

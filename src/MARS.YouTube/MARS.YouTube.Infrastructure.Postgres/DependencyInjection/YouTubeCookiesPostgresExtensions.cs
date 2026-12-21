@@ -7,13 +7,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using static MARS.Shared.Constants.YouTube.YouTubeCookiesPostgresExtensionsConstants;
 
 namespace MARS.YouTube.Infrastructure.Postgres.DependencyInjection;
 
 public static class YouTubeCookiesPostgresExtensions
 {
-    public const string ConnectionName = "YouTubeCookiesDb";
-
     public static IServiceCollection AddYouTubeCookiesPostgres(
         this IServiceCollection services,
         IConfiguration configuration

@@ -1,6 +1,7 @@
 using MARS.Settings.Application;
 using MARS.Settings.Domain;
 using MARS.Settings.Infrastructure.Postgres.Data;
+using MARS.Shared.Constants.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.Settings.Infrastructure.Postgres.Repositories;
@@ -34,7 +35,7 @@ public sealed class LinkRuleRepository(IDbContextFactory<SettingsDbContext> cont
         var state = await context
             .LinkRuleGlobalStates.AsNoTracking()
             .FirstOrDefaultAsync(
-                item => item.Id == LinkRuleGlobalState.SingletonId,
+                item => item.Id == LinkRuleGlobalStateConstants.SingletonId,
                 cancellationToken
             );
 
@@ -121,7 +122,7 @@ public sealed class LinkRuleRepository(IDbContextFactory<SettingsDbContext> cont
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         var state = await context.LinkRuleGlobalStates.FirstOrDefaultAsync(
-            item => item.Id == LinkRuleGlobalState.SingletonId,
+            item => item.Id == LinkRuleGlobalStateConstants.SingletonId,
             cancellationToken
         );
 
@@ -130,7 +131,7 @@ public sealed class LinkRuleRepository(IDbContextFactory<SettingsDbContext> cont
             context.LinkRuleGlobalStates.Add(
                 new LinkRuleGlobalState
                 {
-                    Id = LinkRuleGlobalState.SingletonId,
+                    Id = LinkRuleGlobalStateConstants.SingletonId,
                     IsEnabled = enabled,
                     UpdatedAtUtc = updatedAtUtc,
                 }

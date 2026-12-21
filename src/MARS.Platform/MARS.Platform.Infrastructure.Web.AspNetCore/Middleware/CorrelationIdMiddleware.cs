@@ -1,12 +1,11 @@
 using Microsoft.AspNetCore.Http;
 using Serilog.Context;
+using static MARS.Shared.Constants.Platform.CorrelationIdMiddlewareConstants;
 
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Middleware;
 
 public class CorrelationIdMiddleware
 {
-    public const string CorrelationIdHeader = "X-Correlation-ID";
-
     private readonly RequestDelegate _next;
 
     public CorrelationIdMiddleware(RequestDelegate next)

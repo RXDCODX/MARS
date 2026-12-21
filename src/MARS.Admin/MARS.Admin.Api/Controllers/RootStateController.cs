@@ -3,6 +3,8 @@ using MARS.Admin.Application.Services;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Admin;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +15,7 @@ using Wolverine;
 namespace MARS.Admin.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 [Route("api/[controller]")]
 public class RootStateController(
     IDbContextFactory<AdminDbContext> dbContextFactory,

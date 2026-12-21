@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TL;
+using static MARS.Shared.Constants.Telegram.WTelegramClientFactoryConstants;
 
 namespace MARS.Telegram.Infrastructure.MTProto.WTelegram;
 
@@ -31,12 +32,6 @@ public sealed class WTelegramClientFactory(
     ILogger<WTelegramClientFactory> logger
 ) : IWTelegramClientFactory
 {
-    /// <summary>Имя сессии бота: у пользовательского аккаунта своя строка.</summary>
-    public const string BotSessionName = "bot";
-
-    /// <summary>Имя сессии пользовательского аккаунта.</summary>
-    public const string UserSessionName = "user";
-
     /// <summary>
     /// Признаки того, что входу нужен код. Их два, и оба взяты с живого запуска:
     /// клиент без кода падает с «You must provide a config value for
@@ -57,12 +52,6 @@ public sealed class WTelegramClientFactory(
 
     private volatile string? _loginCode;
     private volatile string? _lastLoginError;
-
-    /// <summary>
-    /// Ключ кода подтверждения входа. Именно <c>verification_code</c>: клиент
-    /// спрашивает его под этим именем и на <c>code</c> не смотрит.
-    /// </summary>
-    public const string VerificationCodeKey = "verification_code";
 
     /// <inheritdoc />
     public bool AwaitingCode => _lastLoginError is not null && NeedsCode(_lastLoginError);

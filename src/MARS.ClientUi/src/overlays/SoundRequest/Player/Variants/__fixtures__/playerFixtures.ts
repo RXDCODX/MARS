@@ -1,6 +1,6 @@
+import { prizeImages, storyMedia } from "@/overlays/__storybook__/media";
 import type { BaseTrackInfo, PlayerState, QueueItem } from "@/shared/api";
 import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
-import { prizeImages, storyMedia } from "@/overlays/__storybook__/media";
 
 import type { PlayerActions } from "../../stores/usePlayerStore";
 import { usePlayerStore } from "../../stores/usePlayerStore";
@@ -34,6 +34,7 @@ const TRACK_BLUEPRINTS = [
     authors: ["Kavinsky"],
     duration: "PT4M18S",
     url: "https://www.youtube.com/watch?v=MV_3Dpw-BRY",
+    videoId: "MV_3Dpw-BRY",
   },
   {
     trackName: "Плачу на техно",
@@ -41,20 +42,23 @@ const TRACK_BLUEPRINTS = [
     authors: ["Cream Soda", "Хлеб"],
     duration: "PT2M47S",
     url: "https://www.youtube.com/watch?v=4xO4g5b6v1A",
+    videoId: "4xO4g5b6v1A",
   },
   {
     trackName: "Blinding Lights",
     title: "Blinding Lights",
     authors: ["The Weeknd"],
     duration: "PT3M20S",
-    url: "https://www.youtube.com/watch?v=4NRXx6U8ABQ",
+    url: "https://soundcloud.com/theweeknd/blinding-lights",
+    videoId: "soundcloud:1845123456",
   },
   {
     trackName: "Resonance",
     title: "Resonance",
     authors: ["HOME"],
     duration: "PT3M32S",
-    url: "https://www.youtube.com/watch?v=8GW6sLrK40k",
+    url: "https://music.yandex.ru/album/4409193/track/35561742",
+    videoId: "yandexmusic:35561742",
   },
   {
     trackName: "Кукла колдуна",
@@ -62,13 +66,15 @@ const TRACK_BLUEPRINTS = [
     authors: ["Король и Шут"],
     duration: "PT4M05S",
     url: "https://www.youtube.com/watch?v=6X9v0a1Yd4c",
+    videoId: "6X9v0a1Yd4c",
   },
   {
     trackName: "Harder, Better, Faster, Stronger",
     title: "Harder, Better, Faster, Stronger",
     authors: ["Daft Punk"],
     duration: "PT3M45S",
-    url: "https://www.youtube.com/watch?v=gAjR4_CbPpQ",
+    url: "https://soundcloud.com/daft-punk/harder-better-faster-stronger",
+    videoId: "soundcloud:24567890",
   },
   {
     trackName: "Полёт над гнездом кукушки",
@@ -76,13 +82,15 @@ const TRACK_BLUEPRINTS = [
     authors: ["Каспийский Груз"],
     duration: "PT3M58S",
     url: "https://www.youtube.com/watch?v=1r2y6Kc8u0g",
+    videoId: "1r2y6Kc8u0g",
   },
   {
     trackName: "Midnight City",
     title: "Midnight City",
     authors: ["M83"],
     duration: "PT4M03S",
-    url: "https://www.youtube.com/watch?v=dX3k_QDnzHE",
+    url: "https://music.yandex.com/album/1683476/track/17507906",
+    videoId: "yandexmusic:17507906",
   },
   {
     trackName: "Тёмная ночь (live, полная версия с оркестром и хором)",
@@ -90,20 +98,23 @@ const TRACK_BLUEPRINTS = [
     authors: ["Марк Бернес", "Оркестр радио"],
     duration: "PT1H02M11S",
     url: "https://www.youtube.com/watch?v=0V1b3c9yG4w",
+    videoId: "0V1b3c9yG4w",
   },
   {
     trackName: "Sonne",
     title: "Sonne",
     authors: ["Rammstein"],
     duration: "PT4M32S",
-    url: "https://www.youtube.com/watch?v=StZcUAPRRac",
+    url: "https://soundcloud.com/rammstein/sonne",
+    videoId: "soundcloud:300123456",
   },
   {
     trackName: "Город под подошвой",
     title: "Город под подошвой",
     authors: ["Oxxxymiron"],
     duration: "PT3M12S",
-    url: "https://www.youtube.com/watch?v=2r3vJ5n4f3k",
+    url: "https://music.yandex.ru/album/2141325/track/19779488",
+    videoId: "yandexmusic:19779488",
   },
 ];
 
@@ -131,7 +142,7 @@ const buildTrack = (index: number): BaseTrackInfo => {
     duration: blueprint.duration,
     url: blueprint.url,
     artworkUrl: artwork[index % artwork.length],
-    videoId: `video-${index + 1}`,
+    videoId: blueprint.videoId,
     lastTimePlays: new Date(BASE_TIMESTAMP).toISOString(),
     isDeleted: false,
     createdAt: new Date(BASE_TIMESTAMP).toISOString(),

@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Admin.LokiOptionsConstants;
+
 namespace MARS.Admin.Api.Services;
 
 /// <summary>
@@ -7,15 +9,6 @@ namespace MARS.Admin.Api.Services;
 /// </summary>
 public sealed class LokiOptions
 {
-    public const string SectionName = "Loki";
-
-    /// <summary>Имя именованного HttpClient, которым пользуется сервис журнала.</summary>
-    public const string HttpClientName = "Loki";
-
-    public const int DefaultQueryTimeoutSeconds = 30;
-    public const int MinQueryTimeoutSeconds = 1;
-    public const int MaxQueryTimeoutSeconds = 300;
-
     /// <summary>Таймаут одного запроса к Loki в секундах.</summary>
     public int QueryTimeoutSeconds { get; set; } = DefaultQueryTimeoutSeconds;
 

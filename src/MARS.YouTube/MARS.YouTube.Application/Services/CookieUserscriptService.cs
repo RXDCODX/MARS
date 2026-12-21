@@ -1,4 +1,5 @@
 using System.Text;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
@@ -24,7 +25,7 @@ public sealed class CookieUserscriptService(
 
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly int DefaultBodySizeBytes = StrictUtf8.GetByteCount(
-        UserscriptTemplate.DefaultBody
+        UserscriptTemplateConstants.DefaultBody
     );
 
     public async Task<OperationResult<CookieUserscriptDocumentDto>> GetActiveAsync(
@@ -79,7 +80,7 @@ public sealed class CookieUserscriptService(
     )
     {
         var saved = await CreateRevisionAsync(
-            UserscriptTemplate.DefaultBody,
+            UserscriptTemplateConstants.DefaultBody,
             DefaultBodySizeBytes,
             "userscript-reset",
             "Сбросил userscript cookies к встроенной версии",
@@ -276,7 +277,11 @@ public sealed class CookieUserscriptService(
 
             return OperationResult<CookieUserscriptRuntimeDto>.Ok(
                 active is null
-                    ? new CookieUserscriptRuntimeDto(0, UserscriptTemplate.DefaultBody, null)
+                    ? new CookieUserscriptRuntimeDto(
+                        0,
+                        UserscriptTemplateConstants.DefaultBody,
+                        null
+                    )
                     : new CookieUserscriptRuntimeDto(
                         active.Revision,
                         active.Content,
@@ -436,7 +441,7 @@ public sealed class CookieUserscriptService(
     }
 
     private static CookieUserscriptDocumentDto BuiltinDocument() =>
-        new(0, UserscriptTemplate.DefaultBody, true, false, null, DefaultBodySizeBytes);
+        new(0, UserscriptTemplateConstants.DefaultBody, true, false, null, DefaultBodySizeBytes);
 
     private static CookieUserscriptDocumentDto MapDocument(UserscriptRevision revision) =>
         new(

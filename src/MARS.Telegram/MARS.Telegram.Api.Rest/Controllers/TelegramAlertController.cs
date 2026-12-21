@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel;
 using MARS.Telegram.Application.Configuration;
@@ -18,7 +19,7 @@ namespace MARS.Telegram.Api.Rest.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/internal/telegram")]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 public class TelegramAlertController(
     ITelegramMessageSender sender,
     IOptions<TelegramConfiguration> telegram,

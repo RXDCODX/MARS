@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Tekken;
 using MARS.Tekken.Domain.Entities;
 using MARS.Tekken.Infrastructure.Postgres.Data;
 using MARS.Tekken.Infrastructure.Postgres.Repositories;
@@ -81,7 +82,10 @@ public sealed class TekkenRepositoryTests : IDisposable
         var repository = new TekkenRepository(_factory);
 
         var settings = await repository.GetSettingsAsync(ct);
-        Assert.Equal(TrackerSettings.DefaultPollIntervalSeconds, settings.PollIntervalSeconds);
+        Assert.Equal(
+            TrackerSettingsConstants.DefaultPollIntervalSeconds,
+            settings.PollIntervalSeconds
+        );
         settings.PollIntervalSeconds = 90;
         await repository.SaveSettingsAsync(settings, ct);
         Assert.Equal(90, (await repository.GetSettingsAsync(ct)).PollIntervalSeconds);
