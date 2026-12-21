@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
+using MARS.Twitch.Infrastructure.Extensions;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -21,7 +22,7 @@ public class StartCommand : BaseCommand
         return Task.FromResult(
             CommandResult.Ok(
                 $$"""
-                Привет! Это бот для интерактивного развлечения на твич канале https://twitch.tv/{{"pyrokxnezxz"}}.
+                Привет! Это бот для интерактивного развлечения на твич канале https://twitch.tv/{{TwitchConstants.Channel}}.
 
                 /commands или /c для списка доступных комманд.
                 /help {команда} для информации о команде. 
