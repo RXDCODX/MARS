@@ -37,16 +37,12 @@ public sealed class MediaCookiesIntegrationTests
         Assert.Contains("no-store", loaderResponse.Headers.CacheControl?.ToString());
         var loader = await loaderResponse.Content.ReadAsStringAsync(cancellationToken);
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
-        Assert.Contains(
-            "@match        https://music.yandex.ru/*",
-            loader,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "@match        https://music.yandex.ua/*",
-            loader,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("@match        https://*.yandex.ru/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.com/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.net/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.kz/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.by/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.ua/*", loader, StringComparison.Ordinal);
         Assert.DoesNotContain("google.com/*", loader, StringComparison.Ordinal);
         Assert.Contains("@connect      mars.example.com", loader, StringComparison.Ordinal);
         Assert.Contains(

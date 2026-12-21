@@ -86,7 +86,7 @@
 - `@connect <host публичного MARS>`, `@run-at document-idle`, `@updateURL` и `@downloadURL` на `<baseUrl>/api/YouTube/cookies/userscript.user.js`;
 - стабильную константу `@version` загрузчика (`1.1.2`).
 
-В Violentmonkey доступ `GM_cookie` к HttpOnly-cookies по умолчанию отключён: в настройках установленного скрипта нужно включить «Allow GM_cookie to access HTTP-only cookies» (разрешить доступ к HTTP-only cookies), иначе `GM_cookie.list` вернёт только обычные cookies и авторизованные сессии YouTube/Яндекс.Музыки не попадут в sync. В Tampermonkey доступ к HttpOnly-cookies открывается вместе с `@grant GM_cookie`.
+В Violentmonkey доступ `GM_cookie` к HttpOnly-cookies по умолчанию отключён и требует двух галочек «Allow GM_cookie to access HTTP-only cookies» (рус. «Разрешить GM_cookie доступ к куки только для HTTP»): глобальной в настройках расширения и персональной у скрипта в «Настройках скрипта» формы правки (после включения сохранить скрипт). Иначе `GM_cookie.list` вернёт только обычные cookies, и авторизованные сессии YouTube/Яндекс.Музыки не попадут в sync. В Tampermonkey доступ к HttpOnly-cookies открывается вместе с `@grant GM_cookie`.
 
 Загрузчик определяет провайдера по hostname (`youtube` для YouTube-доменов, `yandex-music` для зеркал Яндекса) и игнорирует неизвестные хосты. Проверяет доступность `GM_cookie`; при отсутствии/запрете отправляет client-log (если возможно), показывает `GM_notification` и не запускает редактируемый скрипт. Затем запрашивает `GET <baseUrl>/api/YouTube/cookies/userscript-runtime` через `GM_xmlhttpRequest`, кэширует последний успешный `{revision, content}` в `GM_setValue`, при сетевой/5xx/не-success ошибке использует кэш, а без кэша пишет лог и останавливается.
 
