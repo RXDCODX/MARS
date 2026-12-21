@@ -135,7 +135,6 @@ services:
       # падала на проверке, не создавая ни одной базы сервиса.
       MARS_STEAM_PASSWORD: ${MARS_STEAM_PASSWORD:-mars}
       MARS_TEKKEN_PASSWORD: ${MARS_TEKKEN_PASSWORD:-mars}
-      MARS_COMMANDS_PASSWORD: ${MARS_COMMANDS_PASSWORD:-mars}
       MARS_YOUTUBE_PASSWORD: ${MARS_YOUTUBE_PASSWORD:-mars}
     volumes:
       - postgres_data:/var/lib/postgresql
