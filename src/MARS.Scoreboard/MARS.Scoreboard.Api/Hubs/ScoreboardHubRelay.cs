@@ -4,6 +4,7 @@ using MARS.Shared.Contracts.Scoreboard;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.Scoreboard.ScoreboardHubRelayConstants;
 
 namespace MARS.Scoreboard.Api.Hubs;
 
@@ -22,18 +23,6 @@ public class ScoreboardHubRelay(
     ILogger<ScoreboardHubRelay> logger
 ) : BackgroundService
 {
-    /// <summary>
-    /// Имя подписки реле. На поведение не влияет: имя нужно только для
-    /// исключения отправителя из рассылки.
-    /// </summary>
-    private const string SubscriberId = "scoreboard";
-
-    /// <summary>
-    /// Ёмкость очереди реле. Стандартных 64 хватает: события табло идут на
-    /// каждое изменение счёта, и всплеска сотен записей не бывает.
-    /// </summary>
-    private const int SubscriptionCapacity = 128;
-
     private EventSubscription<ScoreboardEvent>? _subscription;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

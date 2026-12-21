@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Videos365.Config365Constants;
+
 namespace MARS.Videos365.Application.Configuration;
 
 /// <summary>
@@ -6,8 +8,6 @@ namespace MARS.Videos365.Application.Configuration;
 /// </summary>
 public class Config365
 {
-    private const string SectionName = "Config365";
-
     public string Site { get; set; } = string.Empty;
     public string Login { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;

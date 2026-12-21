@@ -1,9 +1,9 @@
+using static MARS.Shared.Constants.Admin.ServiceEndpointsConstants;
+
 namespace MARS.Admin.Application.Configuration;
 
 public sealed class ServiceEndpoints
 {
-    private const string SectionName = "ServiceEndpoints";
-
     public string TwitchCore { get; set; } = "http://twitch-core:8080";
     public string WaifuGacha { get; set; } = "http://waifu-gacha:8080";
     public string Shikimori { get; set; } = "http://shikimori:8080";

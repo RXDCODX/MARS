@@ -1,4 +1,5 @@
 using System.Text;
+using static MARS.Shared.Constants.Telegram.MessageChunkerConstants;
 
 namespace MARS.Telegram.Infrastructure.MTProto.Messaging;
 
@@ -22,12 +23,6 @@ namespace MARS.Telegram.Infrastructure.MTProto.Messaging;
 /// </remarks>
 public static class MessageChunker
 {
-    /// <summary>Ограничение Telegram на длину текста сообщения (символы UTF-16).</summary>
-    private const int MaxMessageLength = 4096;
-
-    /// <summary>Максимальное число частей по умолчанию.</summary>
-    private const int DefaultMaxChunks = 3;
-
     /// <summary>
     /// Разбивает HTML-разметку на части.
     /// </summary>

@@ -2,6 +2,7 @@ using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.YouTube.YtDlpPluginInstallerConstants;
 
 namespace MARS.YouTube.Infrastructure.YtDlp.Binaries;
 
@@ -11,7 +12,6 @@ public sealed class YtDlpPluginInstaller(
     ILogger<YtDlpPluginInstaller> logger
 ) : IYtDlpPluginInstaller
 {
-    private const string HttpClientName = "MARS.YouTube.Plugin";
     private const string PoTokenFileName = "bgutil-ytdlp-pot-provider.zip";
     private const string YandexMusicFileName = "yt-dlp-yandex-music.whl";
 

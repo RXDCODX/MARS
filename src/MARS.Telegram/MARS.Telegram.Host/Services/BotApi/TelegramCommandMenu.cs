@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.Commands.Catalog;
+using static MARS.Shared.Constants.Telegram.TelegramCommandMenuConstants;
 
 namespace MARS.Telegram.Host.Services.BotApi;
 
@@ -13,11 +14,6 @@ namespace MARS.Telegram.Host.Services.BotApi;
 /// </remarks>
 public static class TelegramCommandMenu
 {
-    private const int MaxCommands = 100;
-    private const int MaxCommandLength = 32;
-    private const int MaxDescriptionLength = 256;
-    private const int MinDescriptionLength = 3;
-
     public static TelegramCommandMenuResult Build(IEnumerable<TelegramCommand> catalog)
     {
         var commands = new List<TelegramBotCommand>();

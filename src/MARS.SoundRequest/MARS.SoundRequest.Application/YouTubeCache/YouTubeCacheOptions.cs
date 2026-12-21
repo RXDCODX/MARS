@@ -1,16 +1,11 @@
 using System.Globalization;
+using static MARS.Shared.Constants.SoundRequest.YouTubeCacheOptionsConstants;
 
 namespace MARS.SoundRequest.Application.YouTubeCache;
 
 /// <summary>Настройки кеша YouTube в SoundRequest.</summary>
 public sealed class YouTubeCacheOptions
 {
-    private const string SectionName = "YouTubeCache";
-
-    private const int DefaultDbSizeMb = 4096;
-    private const int DefaultRamSizeMb = 1024;
-    private const long Megabyte = 1024 * 1024;
-
     /// <summary>Размер одного массива-чанка и чанка в БД. 8 МиБ.</summary>
     public int ChunkSizeBytes { get; set; } = 8 * 1024 * 1024;
 

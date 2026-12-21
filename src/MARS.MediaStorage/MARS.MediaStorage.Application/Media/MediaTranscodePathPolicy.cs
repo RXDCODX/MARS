@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using static MARS.Shared.Constants.MediaStorage.MediaTranscodePathPolicyConstants;
 
 namespace MARS.MediaStorage.Application.Media;
 
@@ -13,16 +14,6 @@ namespace MARS.MediaStorage.Application.Media;
 /// </summary>
 public static class MediaTranscodePathPolicy
 {
-    private const string ConvertedFolderName = "_converted";
-    private const string ConvertedExtension = ".mp4";
-
-    /// <summary>
-    /// Временный каталог перекодирования внутри кэша. Скрытый (начинается с
-    /// точки), поэтому частично записанный файл не попадает ни в индекс
-    /// хранилища, ни в автокоммит git, ни в файловый браузер.
-    /// </summary>
-    private const string TempFolderName = ".tmp";
-
     public static string GetTranscodeTempDirectory(string convertedRoot) =>
         Path.Combine(convertedRoot, TempFolderName);
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using MARS.Telegram.Models;
+using static MARS.Shared.Constants.Telegram.TelegramLogFormatterConstants;
 
 namespace MARS.Telegram.Application.Logging;
 
@@ -24,9 +25,6 @@ namespace MARS.Telegram.Application.Logging;
 /// </remarks>
 public static class TelegramLogFormatter
 {
-    /// <summary>Лимит длины сообщения в Telegram.</summary>
-    private const int MaxMessageLength = 4096;
-
     private const string Separator = "\n\n";
 
     /// <summary>

@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Telegram.LinkRuleVariablesConstants;
+
 namespace MARS.Telegram.Application.LinkRules;
 
 /// <summary>
@@ -7,23 +9,6 @@ namespace MARS.Telegram.Application.LinkRules;
 /// </summary>
 public static class LinkRuleVariables
 {
-    private const string ChatId = "chatId";
-    private const string ChatTitle = "chatTitle";
-    private const string ChatType = "chatType";
-    private const string MessageId = "messageId";
-    private const string UserId = "userId";
-    private const string Username = "username";
-    private const string FirstName = "firstName";
-    private const string LastName = "lastName";
-    private const string DisplayName = "displayName";
-    private const string UserMention = "userMention";
-    private const string ChatMention = "chatMention";
-    private const string MessageLink = "messageLink";
-    private const string ReplyToId = "replyToId";
-    private const string IsBot = "isBot";
-    private const string Date = "date";
-    private const string Time = "time";
-
     public static IReadOnlyList<LinkRuleVariableInfo> All { get; } =
     [
         new(ChatId, "Идентификатор чата в соглашении Bot API", "-1001234567890"),

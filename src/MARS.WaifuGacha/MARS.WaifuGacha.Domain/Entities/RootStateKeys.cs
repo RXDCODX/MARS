@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.WaifuGacha.WaifuGachaRootStateKeysConstants;
+
 namespace MARS.WaifuGacha.Domain.Entities;
 
 /// <summary>
@@ -7,18 +9,6 @@ namespace MARS.WaifuGacha.Domain.Entities;
 /// </summary>
 public static class WaifuGachaRootStateKeys
 {
-    private const string WaifuRollCooldownMinutes = "WaifuRollCooldownMinutes";
-    private const string FumoRollCooldownMinutes = "FumoRollCooldownMinutes";
-    private const string MikuRollCooldownMinutes = "MikuRollCooldownMinutes";
-    private const string FrogRollCooldownMinutes = "FrogRollCooldownMinutes";
-
-    /// <summary>Имя ролла, как его знает <c>RollCooldowns.RollType</c>.</summary>
-    private const string WaifuRollType = "Waifu";
-
-    private const string FumoRollType = "Fumo";
-    private const string MikuRollType = "Miku";
-    private const string FrogRollType = "Frog";
-
     /// <summary>
     /// Все ключи, которые сервис создаёт при старте, с описаниями и значениями по умолчанию.
     /// </summary>

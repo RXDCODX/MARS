@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Telegram.TelegramConnectionOptionsConstants;
+
 namespace MARS.Telegram.Application.Configuration;
 
 /// <summary>
@@ -13,8 +15,6 @@ namespace MARS.Telegram.Application.Configuration;
 /// </remarks>
 public class TelegramConnectionOptions
 {
-    private const string SectionName = "Telegram:Connection";
-
     /// <summary>Первая пауза перед повтором входа.</summary>
     public int InitialDelaySeconds { get; set; } = 5;
 

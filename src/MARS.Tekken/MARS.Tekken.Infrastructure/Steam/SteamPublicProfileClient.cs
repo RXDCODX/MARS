@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using MARS.Tekken.Application.Models;
 using MARS.Tekken.Application.Ports;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.Tekken.SteamPublicProfileClientConstants;
 
 namespace MARS.Tekken.Infrastructure.Steam;
 
@@ -11,8 +12,6 @@ public sealed class SteamPublicProfileClient(
     ILogger<SteamPublicProfileClient> logger
 ) : ISteamProfileClient
 {
-    private const string HttpClientName = "TekkenSteamCommunity";
-
     public async Task<SteamPublicProfile?> GetPublicProfileAsync(
         string steamId64,
         CancellationToken cancellationToken = default

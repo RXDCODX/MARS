@@ -3,14 +3,13 @@ using System.Diagnostics.CodeAnalysis;
 using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using static MARS.Shared.Constants.Platform.MediaArtifactServiceCollectionExtensionsConstants;
 
 namespace MARS.Platform.Infrastructure.Http.MediaArtifact;
 
 [ExcludeFromCodeCoverage]
 public static class MediaArtifactServiceCollectionExtensions
 {
-    private const string HttpClientName = MediaArtifactDownloaderConstants.HttpClientName;
-
     public static IServiceCollection AddMediaArtifactDownloader(this IServiceCollection services)
     {
         services

@@ -4,6 +4,7 @@ using System.Text.Json;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.Steam.SteamStoreAppNamesConstants;
 
 namespace MARS.Steam.Infrastructure.External;
 
@@ -23,8 +24,6 @@ public sealed class SteamStoreAppNames(
     ILogger<SteamStoreAppNames> logger
 ) : ISteamAppNameResolver
 {
-    private const string HttpClientName = "SteamStore";
-
     private readonly ConcurrentDictionary<int, string> _cache = new();
 
     public async Task<string?> ResolveAsync(

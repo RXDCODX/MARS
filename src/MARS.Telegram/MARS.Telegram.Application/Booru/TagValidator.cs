@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Telegram.TagValidatorConstants;
+
 namespace MARS.Telegram.Application.Booru;
 
 /// <summary>
@@ -9,8 +11,6 @@ namespace MARS.Telegram.Application.Booru;
 /// </remarks>
 public static class TagValidator
 {
-    private const int MaxTags = 2;
-
     public static bool IsValidTagCount(string tags, int maxTags = MaxTags)
     {
         if (string.IsNullOrWhiteSpace(tags))

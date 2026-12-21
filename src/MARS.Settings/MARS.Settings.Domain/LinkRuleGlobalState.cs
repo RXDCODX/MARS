@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Settings.LinkRuleGlobalStateConstants;
+
 namespace MARS.Settings.Domain;
 
 /// <summary>
@@ -5,8 +7,6 @@ namespace MARS.Settings.Domain;
 /// </summary>
 public sealed class LinkRuleGlobalState
 {
-    private const int SingletonId = 1;
-
     public int Id { get; set; } = SingletonId;
 
     public bool IsEnabled { get; set; } = true;

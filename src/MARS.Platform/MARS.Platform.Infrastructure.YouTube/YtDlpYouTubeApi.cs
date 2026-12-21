@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using MARS.Shared.Contracts.YouTube.Rest;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.Platform.YtDlpYouTubeApiConstants;
 
 namespace MARS.Platform.Infrastructure.YouTube;
 
@@ -14,9 +15,6 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
     : IYouTubeApi,
         IYtDlpMediaApi
 {
-    /// <summary>Имя именованного <see cref="HttpClient"/> в DI.</summary>
-    private const string HttpClientName = "mars-youtube";
-
     private const int PlaylistVideosLimit = 200;
     private const int MaxDetailLength = 300;
 

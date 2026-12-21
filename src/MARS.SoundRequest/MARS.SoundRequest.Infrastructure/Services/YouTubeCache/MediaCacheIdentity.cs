@@ -1,6 +1,7 @@
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Constants.Platform;
 using MARS.Shared.Constants.YouTube;
+using static MARS.Shared.Constants.SoundRequest.MediaCacheIdentityConstants;
 using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
@@ -16,9 +17,6 @@ namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 /// </remarks>
 public static class MediaCacheIdentity
 {
-    private const string SoundCloudIdPrefix = "soundcloud:";
-    private const string YandexMusicIdPrefix = "yandexmusic:";
-
     public static bool IsSoundCloudTrack(BaseTrackInfo? track) =>
         HasIdPrefix(track, SoundCloudIdPrefix);
 

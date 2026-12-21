@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using static MARS.Shared.Constants.Platform.ServiceAuthExtensionsConstants;
 
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 
@@ -14,8 +15,6 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 /// </summary>
 public static class ServiceAuthExtensions
 {
-    private const string PolicyName = "ServiceApiKey";
-
     public static IServiceCollection AddMarsAuthentication(
         this IServiceCollection services,
         IConfiguration configuration

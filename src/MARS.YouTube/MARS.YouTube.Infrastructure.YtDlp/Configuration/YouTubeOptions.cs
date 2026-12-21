@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.YouTube.YouTubeOptionsConstants;
+
 namespace MARS.YouTube.Infrastructure.YtDlp.Configuration;
 
 /// <summary>
@@ -5,8 +7,6 @@ namespace MARS.YouTube.Infrastructure.YtDlp.Configuration;
 /// </summary>
 public sealed class YouTubeOptions
 {
-    private const string SectionName = "YouTube";
-
     /// <summary>Каталог бинаря: <c>versions/</c>, <c>current</c> и <c>plugins/</c>.</summary>
     public string BinaryDirectory { get; set; } = "/app/yt-dlp";
 

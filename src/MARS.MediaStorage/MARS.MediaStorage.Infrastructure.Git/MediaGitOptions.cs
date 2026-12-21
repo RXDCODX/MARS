@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.MediaStorage.MediaGitOptionsConstants;
+
 namespace MARS.MediaStorage.Infrastructure.Git;
 
 /// <summary>
@@ -7,8 +9,6 @@ namespace MARS.MediaStorage.Infrastructure.Git;
 /// </summary>
 public sealed class MediaGitOptions
 {
-    private const string SectionName = "MediaGit";
-
     /// <summary>
     /// Мастер-ключ. При <c>false</c> локальная рабочая копия всё равно проверяется,
     /// но операции commit/push не выполняются.

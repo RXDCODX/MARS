@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.Platform.ServiceApiKeyAuthenticationHandlerConstants;
 
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
 
@@ -19,8 +20,6 @@ public class ServiceApiKeyAuthenticationHandler(
     IOptions<ServiceAuthOptions> authOptions
 ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    private const string SchemeName = "ServiceApiKey";
-
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var settings = authOptions.Value;

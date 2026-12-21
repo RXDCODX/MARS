@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
+using static MARS.Shared.Constants.Platform.SignalRServiceCollectionExtensionsConstants;
 
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 
@@ -27,17 +28,6 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 /// </remarks>
 public static class SignalRServiceCollectionExtensions
 {
-    /// <summary>
-    /// Потолок входящего сообщения.
-    /// </summary>
-    /// <remarks>
-    /// У SignalR по умолчанию 32 КБ, а оверлей присылает крупные объекты: списки
-    /// призов, пачки сообщений чата, конфигурацию раскладки. Стандартного потолка
-    /// не хватало бы, и клиент получал бы ошибку про размер вместо работающего
-    /// экрана.
-    /// </remarks>
-    private const int MaximumReceiveMessageSize = 256 * 1024;
-
     public static IServiceCollection AddMarsSignalR(
         this IServiceCollection services,
         bool enableMessagePack = false

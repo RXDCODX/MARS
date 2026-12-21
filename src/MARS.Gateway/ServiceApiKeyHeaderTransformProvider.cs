@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Transforms;
 using Yarp.ReverseProxy.Transforms.Builder;
+using static MARS.Shared.Constants.Gateway.ServiceApiKeyHeaderTransformProviderConstants;
 
 namespace MARS.Gateway;
 
@@ -15,8 +16,6 @@ namespace MARS.Gateway;
 public sealed class ServiceApiKeyHeaderTransformProvider(IOptions<ServiceAuthOptions> authOptions)
     : ITransformProvider
 {
-    private const string MetadataKey = "MARS.ServiceApiKey";
-
     public void ValidateRoute(TransformRouteValidationContext context) { }
 
     public void ValidateCluster(TransformClusterValidationContext context) { }

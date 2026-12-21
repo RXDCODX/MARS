@@ -1,4 +1,5 @@
 using Serilog.Events;
+using static MARS.Shared.Constants.Platform.TelegramLogLevelConstants;
 
 namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 
@@ -16,9 +17,6 @@ namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 /// </remarks>
 public static class TelegramLogLevel
 {
-    /// <summary>Порог по умолчанию: ошибки и только они.</summary>
-    private const LogEventLevel Default = LogEventLevel.Error;
-
     /// <summary>
     /// Разбирает имя уровня. Пустое и незнакомое значение даёт порог по
     /// умолчанию.

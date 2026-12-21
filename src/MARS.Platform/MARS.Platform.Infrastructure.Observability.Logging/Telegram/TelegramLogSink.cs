@@ -4,6 +4,7 @@ using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Serilog.Core;
 using Serilog.Events;
+using static MARS.Shared.Constants.Platform.TelegramLogSinkConstants;
 
 namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 
@@ -31,12 +32,6 @@ namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 /// </remarks>
 public sealed class TelegramLogSink : ILogEventSink, IDisposable
 {
-    /// <summary>
-    /// Сервис, который принимает журнал. Он не отправляет журнал сам себе:
-    /// иначе его собственные ошибки доставки возвращались бы к нему же.
-    /// </summary>
-    private const string OwnerServiceName = "MARS.Telegram";
-
     private readonly string _serviceName;
     private readonly LogEventLevel _minimumLevel;
     private readonly int _maxAttempts;

@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.AudioController.AudioControllerConfigurationConstants;
+
 namespace MARS.AudioController.Application.Configuration;
 
 /// <summary>
@@ -6,8 +8,6 @@ namespace MARS.AudioController.Application.Configuration;
 /// </summary>
 public class AudioControllerConfiguration
 {
-    private const string SectionName = "AudioController";
-
     /// <summary>
     /// Базовый адрес сервиса. Используется клиентами для логирования и как
     /// значение по умолчанию, когда адрес не передан явно.

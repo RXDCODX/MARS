@@ -6,6 +6,7 @@ using MARS.Tekken.Application.Models;
 using MARS.Tekken.Application.Ports;
 using MARS.Tekken.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.Tekken.TekkenCosmosClientConstants;
 
 namespace MARS.Tekken.Infrastructure.Cosmos;
 
@@ -21,7 +22,6 @@ public sealed class TekkenCosmosClient(
     ILogger<TekkenCosmosClient> logger
 ) : ITekkenApiClient
 {
-    private const string HttpClientName = "TekkenCosmos";
     private const string TitleCode = "025448";
     private const int Platform = 3;
     private const int BattleVersion = 30301;

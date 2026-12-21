@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.MediaStorage.MediaStorageOptionsConstants;
+
 namespace MARS.MediaStorage.Application.Storage;
 
 /// <summary>
@@ -5,8 +7,6 @@ namespace MARS.MediaStorage.Application.Storage;
 /// </summary>
 public sealed class MediaStorageOptions
 {
-    private const string SectionName = "MediaStorage";
-
     /// <summary>
     /// Сколько дней удалённый файл лежит в корзине до безвозвратного удаления.
     /// </summary>

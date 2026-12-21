@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.Telegram.TelegramBotApiClientConstants;
 
 namespace MARS.Telegram.Host.Services.BotApi;
 
@@ -28,11 +29,6 @@ public sealed class TelegramBotApiClient(
     IOptions<TelegramConfiguration> configuration
 )
 {
-    /// <summary>Имя HTTP-клиента, у которого настроен прокси Bot API.</summary>
-    private const string HttpClientName = "TelegramBotApi";
-
-    private const string DefaultBaseUrl = "https://api.telegram.org";
-
     /// <summary>
     /// Заменяет меню команд бота целиком: Telegram хранит список на своей стороне,
     /// поэтому повторный вызов с тем же набором ничего не ломает.

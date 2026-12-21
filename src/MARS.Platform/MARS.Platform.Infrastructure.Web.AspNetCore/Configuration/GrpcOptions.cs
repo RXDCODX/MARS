@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Platform.GrpcOptionsConstants;
+
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 
 /// <summary>
@@ -6,8 +8,6 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 /// </summary>
 public class GrpcOptions
 {
-    private const string SectionName = "Grpc";
-
     public int HttpPort { get; set; } = 8080;
 
     public int GrpcPort { get; set; } = 8081;

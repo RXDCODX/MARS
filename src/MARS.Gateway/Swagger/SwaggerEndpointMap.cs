@@ -1,5 +1,6 @@
 using System.Reflection;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using static MARS.Shared.Constants.Gateway.SwaggerEndpointMapConstants;
 
 namespace MARS.Gateway.Swagger;
 
@@ -12,15 +13,6 @@ namespace MARS.Gateway.Swagger;
 /// </summary>
 public static class SwaggerEndpointMap
 {
-    private const string SpecPath = "/swagger/v1/swagger.json";
-
-    /// <summary>
-    /// Документ описания SignalR-хабов. Его отдают только сервисы, у которых
-    /// вызван <c>AddMarsHubsSwagger</c>; у остальных запрос вернёт 404, и
-    /// агрегатор просто не положит документ в кэш.
-    /// </summary>
-    private const string HubsSpecPath = "/swagger/hubs/swagger.json";
-
     public static Dictionary<string, string> Build(ServiceEndpoints endpoints)
     {
         return BuildWithPath(endpoints, SpecPath);

@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Platform.DevInfrastructureComposeConstants;
+
 namespace MARS.Platform.Infrastructure.Development;
 
 /// <summary>
@@ -18,26 +20,6 @@ namespace MARS.Platform.Infrastructure.Development;
 /// </remarks>
 public static class DevInfrastructureCompose
 {
-    /// <summary>Команда.</summary>
-    private const string Tool = "docker";
-
-    /// <summary>Базовый compose-файл. Подключается dev-entrypoint'ом через include.</summary>
-    /// <remarks>
-    /// В командной строке его нет: <c>docker-compose.dev.yml</c> сам подключает базу,
-    /// и второй <c>-f</c> дал бы двойное слияние. Константа остаётся, потому что по
-    /// ней ищется корень репозитория и строится путь к базе для остальных читателей.
-    /// </remarks>
-    private const string ComposeFile = "docker-compose.yml";
-
-    /// <summary>Dev-entrypoint: публикация хостовых портов, сборка и запуск сервисов, include базы.</summary>
-    private const string DevComposeFile = "docker-compose.dev.yml";
-
-    /// <summary>Файл окружения dev-стенда. Не создаётся и не правится кодом: там секреты владельца.</summary>
-    private const string DevEnvironmentFile = ".env.development";
-
-    /// <summary>Его шаблон — единственный источник ключей для сверки.</summary>
-    private const string DevEnvironmentTemplateFile = ".env.development.example";
-
     /// <summary>
     /// Аргументы <c>docker compose … up -d</c>.
     /// </summary>

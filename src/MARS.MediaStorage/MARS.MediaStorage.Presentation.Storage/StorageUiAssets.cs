@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using static MARS.Shared.Constants.MediaStorage.StorageUiAssetsConstants;
 
 namespace MARS.MediaStorage.Presentation.Storage;
 
@@ -20,9 +21,6 @@ namespace MARS.MediaStorage.Presentation.Storage;
 /// </remarks>
 public static class StorageUiAssets
 {
-    /// <summary>Префикс, под которым раздаются файлы страницы хранилища.</summary>
-    private const string RequestPath = "/storage-ui/assets";
-
     private static readonly Dictionary<string, string> ContentTypes = new(
         StringComparer.OrdinalIgnoreCase
     )

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using static MARS.Shared.Constants.MediaStorage.TrashPathBuilderConstants;
 
 namespace MARS.MediaStorage.Application.Media;
 
@@ -16,8 +17,6 @@ namespace MARS.MediaStorage.Application.Media;
 /// </remarks>
 public static class TrashPathBuilder
 {
-    private const string TrashFolder = "_trash";
-
     private const int ShortHashLength = 8;
 
     /// <summary>

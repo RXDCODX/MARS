@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Http;
+using static MARS.Shared.Constants.YouTube.HttpYtDlpBinaryDownloaderConstants;
 
 namespace MARS.YouTube.Infrastructure.YtDlp.Binaries;
 
@@ -9,8 +10,6 @@ namespace MARS.YouTube.Infrastructure.YtDlp.Binaries;
 public sealed class HttpYtDlpBinaryDownloader(IHttpClientFactory httpClientFactory)
     : IYtDlpBinaryDownloader
 {
-    private const string HttpClientName = "MARS.YouTube.YtDlp";
-
     public async Task DownloadAsync(
         Uri source,
         string destinationPath,

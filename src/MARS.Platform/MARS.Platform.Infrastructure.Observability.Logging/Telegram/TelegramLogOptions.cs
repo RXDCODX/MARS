@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
+using static MARS.Shared.Constants.Platform.TelegramLogOptionsConstants;
 
 namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 
@@ -19,16 +20,6 @@ namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 /// </remarks>
 public sealed class TelegramLogOptions
 {
-    private const string EnabledKey = "Telegram:LogEnabled";
-    private const string MinimumLevelKey = "Telegram:LogMinimumLevel";
-    private const string QueueCapacityKey = "Telegram:LogQueueCapacity";
-    private const string MaxAttemptsKey = "Telegram:LogMaxAttempts";
-
-    private const bool DefaultEnabled = true;
-    private const string DefaultMinimumLevel = "Error";
-    private const int DefaultQueueCapacity = 256;
-    private const int DefaultMaxAttempts = 3;
-
     /// <summary>
     /// Включена ли доставка. По умолчанию включена: недоставленная ошибка
     /// стоит дороже лишнего сообщения в чат.

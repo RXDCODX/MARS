@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Platform.AudioControllerConfigurationConstants;
+
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 
 /// <summary>
@@ -6,8 +8,6 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 /// </summary>
 public class AudioControllerConfiguration
 {
-    private const string SectionName = "AudioController";
-
     /// <summary>
     /// Базовый адрес сервиса.
     /// </summary>

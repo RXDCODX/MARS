@@ -8,6 +8,7 @@ using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.Platform.DevPrometheusTargetRegistrarConstants;
 
 namespace MARS.Platform.Infrastructure.Development;
 
@@ -35,30 +36,6 @@ namespace MARS.Platform.Infrastructure.Development;
 /// </remarks>
 public sealed class DevPrometheusTargetRegistrar : IDevPrometheusTargetRegistrar
 {
-    /// <summary>Каталог целей относительно корня репозитория.</summary>
-    /// <remarks>
-    /// Тот же путь смонтирован в контейнер Prometheus только dev-оверрайдом: в
-    /// боевом стенде хостовые процессы не появляются, а каталог был бы лишним.
-    /// </remarks>
-    private const string TargetsDirectory = "data/prometheus-local";
-
-    /// <summary>Адрес хоста из контейнера: на Windows и macOS он есть сам.</summary>
-    /// <remarks>
-    /// На Linux имя даёт <c>extra_hosts: host.docker.internal:host-gateway</c> у
-    /// контейнера Prometheus — тем же приёмом, что и AudioController ходит к
-    /// микшеру Windows.
-    /// </remarks>
-    private const string HostAddress = "host.docker.internal";
-
-    /// <summary>Ключ конфигурации с портом, который сервис объявляет целью.</summary>
-    /// <remarks>
-    /// Задаёт генератор профиля (<c>scripts/local_launch.py</c>) из строки
-    /// <c>port=</c> файла данных. Второго источника правды не появляется: порт
-    /// профиля и порт цели обязаны совпадать, иначе Prometheus опросил бы не тот
-    /// адрес.
-    /// </remarks>
-    private const string MetricsPortKey = "Dev:MetricsPort";
-
     /// <summary>Суффикс инстанса хостового процесса.</summary>
     private const string InstanceSuffix = "-host";
 

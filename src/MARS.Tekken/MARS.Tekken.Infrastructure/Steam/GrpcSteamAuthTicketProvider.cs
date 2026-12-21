@@ -3,6 +3,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Tekken.Application.Models;
 using MARS.Tekken.Application.Ports;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.Tekken.GrpcSteamAuthTicketProviderConstants;
 
 namespace MARS.Tekken.Infrastructure.Steam;
 
@@ -12,8 +13,6 @@ public sealed class GrpcSteamAuthTicketProvider(
     ILogger<GrpcSteamAuthTicketProvider> logger
 ) : ISteamAuthTicketProvider
 {
-    private const uint TekkenAppId = 1778820;
-
     public async Task<SteamAuthTicket> GetTicketAsync(CancellationToken cancellationToken = default)
     {
         try

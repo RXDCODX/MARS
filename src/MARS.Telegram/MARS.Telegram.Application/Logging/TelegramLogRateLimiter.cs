@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Telegram.TelegramLogRateLimiterConstants;
+
 namespace MARS.Telegram.Application.Logging;
 
 /// <summary>
@@ -20,9 +22,6 @@ namespace MARS.Telegram.Application.Logging;
 /// </remarks>
 public sealed class TelegramLogRateLimiter
 {
-    /// <summary>Лимит по умолчанию: пять записей в минуту на сервис.</summary>
-    private const int DefaultLimitPerMinute = 5;
-
     private readonly int _limitPerMinute;
     private readonly Dictionary<string, Window> _windows = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _sync = new();

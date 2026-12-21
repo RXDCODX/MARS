@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Platform.DevInfraOptionsConstants;
+
 namespace MARS.Platform.Infrastructure.Development;
 
 /// <summary>
@@ -24,9 +26,6 @@ namespace MARS.Platform.Infrastructure.Development;
 /// </remarks>
 public sealed class DevInfraOptions
 {
-    /// <summary>Имя секции конфигурации.</summary>
-    private const string SectionName = "Dev";
-
     /// <summary>
     /// Включён ли автостарт.
     /// </summary>

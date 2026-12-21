@@ -4,6 +4,7 @@ using FFMpegCore;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Platform.Infrastructure.YouTube;
+using static MARS.Shared.Constants.Discord.DiscordPlayAudioCacheServiceConstants;
 
 namespace MARS.Discord.Infrastructure.Services.PlayRequest;
 
@@ -13,8 +14,6 @@ public class DiscordPlayAudioCacheService(
     ILogger<DiscordPlayAudioCacheService> logger
 )
 {
-    private const long DefaultMaxAttachmentSizeBytes = 10 * 1024 * 1024;
-
     private const int MaxBitrateKbps = 192;
     private const int MinBitrateKbps = 32;
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromDays(7);

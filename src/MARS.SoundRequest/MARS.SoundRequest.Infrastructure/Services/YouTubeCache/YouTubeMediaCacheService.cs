@@ -5,6 +5,7 @@ using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.SoundRequest.StatusesConstants;
 
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 
@@ -511,13 +512,5 @@ public sealed class YouTubeMediaCacheService(
         string? FormatId
     );
 
-    private static class Statuses
-    {
-        private const string None = "none";
-        private const string Queued = "queued";
-        private const string Downloading = "downloading";
-        private const string Ready = "ready";
-        private const string Failed = "failed";
-        private const string Evicted = "evicted";
-    }
+    private static class Statuses { }
 }

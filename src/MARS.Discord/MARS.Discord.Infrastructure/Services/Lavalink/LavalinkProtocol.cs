@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using static MARS.Shared.Constants.Discord.LavalinkProtocolConstants;
 
 namespace MARS.Discord.Infrastructure.Services.Lavalink;
 
@@ -9,8 +10,6 @@ namespace MARS.Discord.Infrastructure.Services.Lavalink;
 /// </summary>
 internal static class LavalinkProtocol
 {
-    private const int DefaultVolume = 100;
-
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
