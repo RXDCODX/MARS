@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  isMediaCookiesAuthError,
   type MediaCookieOperationResultDto,
+  MediaCookiesHttpError,
   YouTubeCookiesApi,
 } from "./youtubeCookies";
 
@@ -150,7 +152,53 @@ describe("YouTubeCookiesApi", () => {
       },
     });
 
-    await expect(api.getStatus()).rejects.toThrow("Unauthorized");
+    const captureError = async (promise: Promise<unknown>) => {
+      try {
+        await promise;
+      } catch (error) {
+        return error;
+      }
+
+      throw new Error("Ожидалась ошибка API.");
+    };
+
+    const unauthorized = await captureError(api.getStatus());
+
+    expect(unauthorized).toBeInstanceOf(MediaCookiesHttpError);
+    expect((unauthorized as MediaCookiesHttpError).status).toBe(401);
+    expect((unauthorized as MediaCookiesHttpError).message).toContain(
+      "Сервис требует ключ доступа"
+    );
+    expect((unauthorized as MediaCookiesHttpError).message).toContain(
+      "X-Api-Key"
+    );
+    expect(isMediaCookiesAuthError(unauthorized)).toBe(true);
+
+    request.mockRejectedValue({
+      response: {
+        status: 403,
+        data: { title: "Forbidden" },
+      },
+    });
+
+    const forbidden = await captureError(api.getStatus());
+
+    expect(isMediaCookiesAuthError(forbidden)).toBe(true);
+    expect((forbidden as MediaCookiesHttpError).message).toContain(
+      "Сервис отклонил ключ доступа"
+    );
+
+    request.mockRejectedValue({
+      response: {
+        status: 500,
+        data: { detail: "Сервис временно недоступен." },
+      },
+    });
+
+    const serverError = await captureError(api.getStatus());
+
+    expect(isMediaCookiesAuthError(serverError)).toBe(false);
+    expect((serverError as Error).message).toBe("Сервис временно недоступен.");
   });
 
   it("отклоняет некорректный ответ и пробрасывает сетевую ошибку", async () => {

@@ -1,14 +1,17 @@
 import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useServiceApiKeyModal } from "@/components/ServiceApiKey";
 import { Alert, Button, Card, StateBlock } from "@/components/ui";
 import {
+  isMediaCookiesAuthError,
   type MediaCookieEnvelope,
   type MediaCookieOperationResultDto,
   type MediaCookieProvider,
   type MediaCookiesStatusDto,
   YouTubeCookiesApi,
 } from "@/shared/api/manual/youtubeCookies";
+import { useServiceApiKey } from "@/shared/hooks";
 import { messageOf } from "@/shared/types/OperationResult";
 
 import MediaCookieDeleteModal from "./components/MediaCookieDeleteModal";
@@ -27,6 +30,8 @@ type FeedbackMap = Partial<Record<MediaCookieProvider, OperationFeedback>>;
 
 const MediaCookiesPage: React.FC = () => {
   const api = useMemo(() => new YouTubeCookiesApi(), []);
+  const serviceApiKey = useServiceApiKey();
+  const openServiceApiKeyModal = useServiceApiKeyModal(state => state.open);
   const [status, setStatus] = useState<MediaCookiesStatusDto>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<Error>();
@@ -82,7 +87,7 @@ const MediaCookiesPage: React.FC = () => {
       isActive = false;
       controller.abort();
     };
-  }, [api, reloadKey]);
+  }, [api, reloadKey, serviceApiKey]);
 
   const setProviderFeedback = useCallback(
     (provider: MediaCookieProvider, value: OperationFeedback | undefined) => {
@@ -203,13 +208,30 @@ const MediaCookiesPage: React.FC = () => {
           <StateBlock.Loading description="Загрузка состояния cookies..." />
         </Card>
       ) : loadError && !status ? (
-        <Card>
-          <StateBlock.Error
-            title="Не удалось загрузить состояние cookies"
-            subTitle={messageOf(loadError, "Неизвестная ошибка")}
-            extra={<Button onClick={refresh}>Повторить</Button>}
-          />
-        </Card>
+        isMediaCookiesAuthError(loadError) ? (
+          <Card>
+            <StateBlock.Error
+              title="Нужен ключ доступа"
+              subTitle={messageOf(loadError, "Неизвестная ошибка")}
+              extra={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button type="primary" onClick={openServiceApiKeyModal}>
+                    Указать ключ
+                  </Button>
+                  <Button onClick={refresh}>Повторить</Button>
+                </div>
+              }
+            />
+          </Card>
+        ) : (
+          <Card>
+            <StateBlock.Error
+              title="Не удалось загрузить состояние cookies"
+              subTitle={messageOf(loadError, "Неизвестная ошибка")}
+              extra={<Button onClick={refresh}>Повторить</Button>}
+            />
+          </Card>
+        )
       ) : !status ? (
         <Card>
           <StateBlock.Empty description="Состояние cookies недоступно" />
@@ -224,9 +246,20 @@ const MediaCookiesPage: React.FC = () => {
               title="Не удалось обновить состояние cookies"
               description={messageOf(loadError, "Неизвестная ошибка")}
               action={
-                <Button size="sm" onClick={refresh}>
-                  Повторить
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {isMediaCookiesAuthError(loadError) && (
+                    <Button
+                      size="sm"
+                      type="primary"
+                      onClick={openServiceApiKeyModal}
+                    >
+                      Указать ключ
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={refresh}>
+                    Повторить
+                  </Button>
+                </div>
               }
             />
           )}
@@ -273,8 +306,11 @@ const MediaCookiesPage: React.FC = () => {
       )}
 
       <div className="mt-4 flex flex-col gap-4">
-        <MediaCookieUserscriptSection api={api} />
-        <MediaCookieLogsCard api={api} />
+        <MediaCookieUserscriptSection
+          key={`userscript-${serviceApiKey ?? ""}`}
+          api={api}
+        />
+        <MediaCookieLogsCard key={`logs-${serviceApiKey ?? ""}`} api={api} />
       </div>
 
       <MediaCookieDeleteModal

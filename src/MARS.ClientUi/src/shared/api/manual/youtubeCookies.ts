@@ -116,12 +116,42 @@ export interface MediaCookieRequestParameters {
 /** Предел размера файла cookies на сервере; проверяем до отправки. */
 export const MAX_COOKIE_FILE_BYTES = 256 * 1024;
 
+/** HTTP-ошибка API cookies с сохранённым статусом для различения 401/403. */
+export class MediaCookiesHttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "MediaCookiesHttpError";
+    this.status = status;
+  }
+}
+
+/** Запрос отклонён из-за отсутствующего или неверного ключа доступа. */
+export function isMediaCookiesAuthError(error: unknown): boolean {
+  return (
+    error instanceof MediaCookiesHttpError &&
+    (error.status === 401 || error.status === 403)
+  );
+}
+
+function authErrorMessage(status: number): string {
+  return status === 401
+    ? "Сервис требует ключ доступа (HTTP 401). Укажите X-Api-Key в шапке и повторите."
+    : "Сервис отклонил ключ доступа (HTTP 403). Проверьте X-Api-Key в шапке и повторите.";
+}
+
 function describeAxiosFailure(error: unknown): Error {
   if (typeof error === "object" && error !== null) {
     const response = (
       error as { response?: { data?: unknown; status?: number } }
     ).response;
     const data = response?.data;
+    const status = response?.status;
+
+    if (status === 401 || status === 403) {
+      return new MediaCookiesHttpError(authErrorMessage(status), status);
+    }
 
     if (typeof data === "object" && data !== null) {
       const problem = data as Record<string, unknown>;
@@ -130,13 +160,18 @@ function describeAxiosFailure(error: unknown): Error {
         const value = problem[key];
 
         if (typeof value === "string" && value.trim().length > 0) {
-          return new Error(value);
+          return status
+            ? new MediaCookiesHttpError(value, status)
+            : new Error(value);
         }
       }
     }
 
-    if (response?.status) {
-      return new Error(`Сервис ответил ошибкой HTTP ${response.status}.`);
+    if (status) {
+      return new MediaCookiesHttpError(
+        `Сервис ответил ошибкой HTTP ${status}.`,
+        status
+      );
     }
   }
 

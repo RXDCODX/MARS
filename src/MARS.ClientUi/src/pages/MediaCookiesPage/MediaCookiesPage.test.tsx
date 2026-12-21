@@ -5,13 +5,16 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type {
-  MediaCookieOperationResultDto,
-  MediaCookieProviderStatusDto,
-  MediaCookiesStatusDto,
+import { useServiceApiKeyModal } from "@/components/ServiceApiKey";
+import {
+  type MediaCookieOperationResultDto,
+  type MediaCookieProviderStatusDto,
+  MediaCookiesHttpError,
+  type MediaCookiesStatusDto,
 } from "@/shared/api/manual/youtubeCookies";
+import { setServiceApiKey } from "@/shared/api/serviceApiKey";
 import { renderWithProviders } from "@/tests/renderWithProviders";
 
 const mocks = vi.hoisted(() => ({
@@ -172,6 +175,8 @@ const cookieFile = (
 describe("MediaCookiesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    useServiceApiKeyModal.setState({ isOpen: false });
     mocks.getStatus.mockResolvedValue(envelope(statusDto()));
     mocks.upload.mockResolvedValue(envelope(operationResult()));
     mocks.remove.mockResolvedValue(
@@ -257,6 +262,11 @@ describe("MediaCookiesPage", () => {
     mocks.getUserscriptLoader.mockResolvedValue(
       "// ==UserScript==\n// loader\n"
     );
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    useServiceApiKeyModal.setState({ isOpen: false });
   });
 
   it("загружает и показывает состояние обоих провайдеров", async () => {
@@ -378,6 +388,81 @@ describe("MediaCookiesPage", () => {
 
     await waitForCards();
     expect(mocks.getStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it("показывает явную подсказку про ключ на 401 и открывает модалку", async () => {
+    mocks.getStatus.mockRejectedValueOnce(
+      new MediaCookiesHttpError(
+        "Сервис требует ключ доступа (HTTP 401). Укажите X-Api-Key в шапке и повторите.",
+        401
+      )
+    );
+
+    renderPage();
+
+    expect(await screen.findByText("Нужен ключ доступа")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Сервис требует ключ доступа (HTTP 401). Укажите X-Api-Key в шапке и повторите."
+      )
+    ).toBeTruthy();
+    expect(useServiceApiKeyModal.getState().isOpen).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Указать ключ" }));
+
+    expect(useServiceApiKeyModal.getState().isOpen).toBe(true);
+  });
+
+  it("показывает кнопку ключа при 401 во время обновления состояния", async () => {
+    renderPage();
+    await waitForCards();
+
+    mocks.getStatus.mockRejectedValueOnce(
+      new MediaCookiesHttpError(
+        "Сервис требует ключ доступа (HTTP 401). Укажите X-Api-Key в шапке и повторите.",
+        401
+      )
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Обновить состояние cookies" })
+    );
+
+    expect(
+      await screen.findByText("Не удалось обновить состояние cookies")
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Указать ключ" })).toBeTruthy();
+  });
+
+  it("перезагружает состояние и секции после сохранения ключа", async () => {
+    mocks.getStatus
+      .mockRejectedValueOnce(
+        new MediaCookiesHttpError(
+          "Сервис требует ключ доступа (HTTP 401). Укажите X-Api-Key в шапке и повторите.",
+          401
+        )
+      )
+      .mockResolvedValue(envelope(statusDto()));
+
+    renderPage();
+
+    expect(await screen.findByText("Нужен ключ доступа")).toBeTruthy();
+    expect(mocks.getStatus).toHaveBeenCalledTimes(1);
+    const userscriptCalls = mocks.getUserscript.mock.calls.length;
+    const logsCalls = mocks.getLogs.mock.calls.length;
+
+    act(() => {
+      setServiceApiKey("test-service-key");
+    });
+
+    await waitForCards();
+    expect(mocks.getStatus).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(mocks.getUserscript.mock.calls.length).toBeGreaterThan(
+        userscriptCalls
+      );
+      expect(mocks.getLogs.mock.calls.length).toBeGreaterThan(logsCalls);
+    });
   });
 
   it("показывает пустое состояние, если сервис не вернул провайдеров", async () => {
