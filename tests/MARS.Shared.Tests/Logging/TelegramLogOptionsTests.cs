@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Observability.Logging.Telegram;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 
 namespace MARS.Shared.Tests.Logging;
@@ -23,8 +24,8 @@ public class TelegramLogOptionsTests
 
         Assert.True(options.Enabled);
         Assert.Equal("Error", options.MinimumLevel);
-        Assert.Equal(TelegramLogOptions.DefaultQueueCapacity, options.QueueCapacity);
-        Assert.Equal(TelegramLogOptions.DefaultMaxAttempts, options.MaxAttempts);
+        Assert.Equal(TelegramLogOptionsConstants.DefaultQueueCapacity, options.QueueCapacity);
+        Assert.Equal(TelegramLogOptionsConstants.DefaultMaxAttempts, options.MaxAttempts);
     }
 
     [Fact]
@@ -61,8 +62,8 @@ public class TelegramLogOptionsTests
         );
 
         Assert.True(options.Enabled);
-        Assert.Equal(TelegramLogOptions.DefaultQueueCapacity, options.QueueCapacity);
-        Assert.Equal(TelegramLogOptions.DefaultMaxAttempts, options.MaxAttempts);
+        Assert.Equal(TelegramLogOptionsConstants.DefaultQueueCapacity, options.QueueCapacity);
+        Assert.Equal(TelegramLogOptionsConstants.DefaultMaxAttempts, options.MaxAttempts);
     }
 
     /// <summary>

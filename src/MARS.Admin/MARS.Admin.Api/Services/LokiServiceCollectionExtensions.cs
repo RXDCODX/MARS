@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Admin;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -16,10 +17,12 @@ public static class LokiServiceCollectionExtensions
         IConfiguration configuration
     )
     {
-        services.AddOptions<LokiOptions>().Bind(configuration.GetSection(LokiOptions.SectionName));
+        services
+            .AddOptions<LokiOptions>()
+            .Bind(configuration.GetSection(LokiOptionsConstants.SectionName));
 
         services.AddHttpClient(
-            LokiOptions.HttpClientName,
+            LokiOptionsConstants.HttpClientName,
             (provider, client) =>
                 client.Timeout = provider
                     .GetRequiredService<IOptions<LokiOptions>>()

@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
+﻿FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 WORKDIR /app
 EXPOSE 8080 8081
 
@@ -38,6 +38,7 @@ COPY ["src/MARS.Alerts/MARS.Alerts.Models/MARS.Alerts.Models.csproj", "MARS.Aler
 COPY ["src/MARS.Commands/MARS.Commands.Models/MARS.Commands.Models.csproj", "MARS.Commands/MARS.Commands.Models/"]
 COPY ["src/MARS.Discord/MARS.Discord.Models/MARS.Discord.Models.csproj", "MARS.Discord/MARS.Discord.Models/"]
 COPY ["src/MARS.Shikimori/MARS.Shikimori.Models/MARS.Shikimori.Models.csproj", "MARS.Shikimori/MARS.Shikimori.Models/"]
+COPY ["src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj", "MARS.Shared/MARS.Shared.Constants/"]
 RUN dotnet restore "MARS.Settings/MARS.Settings.Host/MARS.Settings.Host.csproj"
 
 COPY ["src/MARS.Settings/", "MARS.Settings/"]
@@ -62,6 +63,7 @@ COPY ["src/MARS.Shikimori/MARS.Shikimori.Models/", "MARS.Shikimori/MARS.Shikimor
 # Directory.Build.targets подключает file-scoped генератор миграций из этого
 # каталога в каждый проект с EF Design; без копии сборка падает на отсутствующем Compile.
 COPY ["src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/", "src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/"]
+COPY ["src/MARS.Shared/MARS.Shared.Constants/", "MARS.Shared/MARS.Shared.Constants/"]
 WORKDIR "/src/MARS.Settings"
 RUN dotnet build "MARS.Settings.Host/MARS.Settings.Host.csproj" -c Release -o /app/build
 

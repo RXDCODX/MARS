@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -135,7 +136,7 @@ public class ServiceApiKeyAuthenticationHandlerTests
 
         await handler.InitializeAsync(
             new AuthenticationScheme(
-                ServiceApiKeyAuthenticationHandler.SchemeName,
+                ServiceApiKeyAuthenticationHandlerConstants.SchemeName,
                 null,
                 typeof(ServiceApiKeyAuthenticationHandler)
             ),

@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.YouTube.CookieRateLimitOptionsConstants;
+
 namespace MARS.YouTube.Api.Rest.RateLimiting;
 
 /// <summary>
@@ -5,8 +7,6 @@ namespace MARS.YouTube.Api.Rest.RateLimiting;
 /// </summary>
 public sealed class CookieRateLimitOptions
 {
-    public const string SectionName = "CookieRateLimiting";
-
     public int SyncPermitLimit { get; set; } = 30;
 
     public int ClientLogPermitLimit { get; set; } = 60;

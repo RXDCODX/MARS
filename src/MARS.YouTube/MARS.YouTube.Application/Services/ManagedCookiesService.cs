@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.Shared.Kernel.Observability;
@@ -76,12 +77,15 @@ public sealed class ManagedCookiesService(
                 revision,
                 cancellationToken
             );
-            await NotifyOutcomeAsync(
-                cookieProvider,
-                result.Outcome,
-                result.Message,
-                cancellationToken
-            );
+            if (result.Outcome is "saved" or "verified")
+            {
+                await NotifyOutcomeAsync(
+                    cookieProvider,
+                    result.Outcome,
+                    result.Message,
+                    cancellationToken
+                );
+            }
 
             return result;
         }
@@ -871,14 +875,23 @@ public sealed class ManagedCookiesService(
 
         while (true)
         {
-            var read = await content.ReadAsync(chunk, cancellationToken);
+            int read;
+
+            try
+            {
+                read = await content.ReadAsync(chunk, cancellationToken);
+            }
+            catch (IOException)
+            {
+                return (null, "Не удалось прочитать тело запроса.");
+            }
 
             if (read == 0)
             {
                 break;
             }
 
-            if (buffer.Length + read > NetscapeCookieJar.MaxUploadBytes)
+            if (buffer.Length + read > NetscapeCookieJarConstants.MaxUploadBytes)
             {
                 return (null, "Файл cookies превышает допустимый размер 256 КБ.");
             }
@@ -913,7 +926,7 @@ public sealed class ManagedCookiesService(
 
         var info = new FileInfo(path);
 
-        if (info.Length > NetscapeCookieJar.MaxUploadBytes)
+        if (info.Length > NetscapeCookieJarConstants.MaxUploadBytes)
         {
             return null;
         }

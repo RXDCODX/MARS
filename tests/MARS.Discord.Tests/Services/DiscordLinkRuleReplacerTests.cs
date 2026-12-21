@@ -2,6 +2,7 @@ using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.LinkRules;
+using MARS.Shared.Constants.Discord;
 using MARS.Shared.Kernel.Observability;
 using MARS.Shared.Kernel.Text;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -366,7 +367,8 @@ public class DiscordLinkRuleReplacerTests
     public void ReplyTextIsTrimmedByWholeLines()
     {
         var longLink =
-            "https://fixupx.com/" + new string('a', DiscordLinkRuleReplacer.MaxReplyLength);
+            "https://fixupx.com/"
+            + new string('a', DiscordLinkRuleReplacerConstants.MaxReplyLength);
 
         var text = DiscordLinkRuleReplacer.BuildReplyText([
             new LinkRuleMatch(Guid.Empty, 0, LinkRuleAction.Reply, [longLink]),

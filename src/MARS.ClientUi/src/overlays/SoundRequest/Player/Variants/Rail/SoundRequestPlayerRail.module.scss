@@ -606,12 +606,48 @@
   white-space: nowrap;
 }
 
+.trackMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .trackAuthor {
+  min-width: 0;
   font-size: 0.75rem;
   color: var(--rail-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.platformBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--rail-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+
+  img {
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+}
+
+.trackMetaLine .platformBadge,
+.nextMetaLine .platformBadge {
+  align-self: center;
+}
+
+.heroBody > .platformBadge {
+  align-self: flex-start;
 }
 
 .colRequester {
@@ -876,7 +912,15 @@
   white-space: nowrap;
 }
 
+.nextMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .nextAuthor {
+  min-width: 0;
   font-size: 0.72rem;
   color: var(--rail-muted);
   overflow: hidden;

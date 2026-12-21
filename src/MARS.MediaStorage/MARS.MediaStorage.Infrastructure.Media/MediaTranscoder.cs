@@ -3,6 +3,7 @@ using System.Text;
 using MARS.MediaStorage.Application.Extensions;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Models;
+using MARS.Shared.Constants.MediaStorage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -163,7 +164,7 @@ public class MediaTranscoder(
 
         return MediaTranscodePathPolicy.GetTranscodedCachePath(
             sourceFilePath,
-            Path.Combine(root, MediaTranscodePathPolicy.ConvertedFolderName)
+            Path.Combine(root, MediaTranscodePathPolicyConstants.ConvertedFolderName)
         );
     }
 
@@ -179,8 +180,8 @@ public class MediaTranscoder(
             sourceFilePath,
             File.GetLastWriteTimeUtc(sourceFilePath).Ticks,
             mediaType,
-            MemeMediaTranscodePolicy.OutputAudioBitrateKbps,
-            MemeMediaTranscodePolicy.OutputVideoBitrateKbps
+            MemeMediaTranscodePolicyConstants.OutputAudioBitrateKbps,
+            MemeMediaTranscodePolicyConstants.OutputVideoBitrateKbps
         );
         var hash = Convert
             .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))

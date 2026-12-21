@@ -4,6 +4,7 @@ import { memo, useCallback } from "react";
 import { QueueItem as QueueItemType } from "@/shared/api";
 
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { useQueueWaitLabels } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./QueueItem.module.scss";
@@ -59,6 +60,10 @@ function QueueItemComponent({
           <p className={styles.trackAuthor}>
             {getAuthorsString(item.track.authors)}
           </p>
+          <TrackPlatformBadge
+            track={item.track}
+            className={styles.platformBadge}
+          />
           <p className={styles.requestedBy}>
             <RequesterInline
               displayName={item.requestedByDisplayName}

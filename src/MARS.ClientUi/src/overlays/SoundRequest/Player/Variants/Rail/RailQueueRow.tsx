@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
-
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { useQueueWaitLabels } from "../../hooks";
-
+import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./SoundRequestPlayerRail.module.scss";
 
 interface RailQueueRowProperties {
@@ -52,8 +51,14 @@ function RailQueueRowComponent({
           </span>
           <span className={styles.trackText}>
             <span className={styles.trackName}>{track?.trackName}</span>
-            <span className={styles.trackAuthor}>
-              {getAuthorsString(track?.authors)}
+            <span className={styles.trackMetaLine}>
+              <span className={styles.trackAuthor}>
+                {getAuthorsString(track?.authors)}
+              </span>
+              <TrackPlatformBadge
+                track={track}
+                className={styles.platformBadge}
+              />
             </span>
           </span>
         </div>

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.YouTube.Application.Cookies;
@@ -69,7 +70,7 @@ public sealed class MediaCookiesIntegrationTests
         Assert.NotNull(runtimeResponse);
         Assert.True(runtimeResponse!.Success);
         Assert.Equal(0, runtimeResponse.Result!.Revision);
-        Assert.Equal(UserscriptTemplate.DefaultBody, runtimeResponse.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, runtimeResponse.Result.Content);
         Assert.Null(runtimeResponse.Result.UpdatedAtUtc);
 
         using var unauthorizedUserscript = await anonymous.GetAsync(
@@ -148,16 +149,7 @@ public sealed class MediaCookiesIntegrationTests
         Assert.NotNull(rejected.Result);
         Assert.Equal("rejected", rejected.Result!.Outcome);
         Assert.Empty(await host.LoadRowsAsync(cancellationToken));
-
-        var notifyMessage = Assert.Single(host.NotificationSender.Messages);
-        Assert.Equal([555L], notifyMessage.ChatIds);
-        Assert.Contains("YouTube", notifyMessage.Text, StringComparison.Ordinal);
-        Assert.Contains("отклонены", notifyMessage.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "super-secret-cookie-value",
-            notifyMessage.Text,
-            StringComparison.Ordinal
-        );
+        Assert.Empty(host.NotificationSender.Messages);
 
         host.Executor.SetProbeOutcome(CookieProbeOutcome.Unavailable);
         var unavailable = await PostSyncAsync(
@@ -168,7 +160,7 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.False(unavailable.Success);
         Assert.Equal("verification-unavailable", unavailable.Result!.Outcome);
-        Assert.Single(host.NotificationSender.Messages);
+        Assert.Empty(host.NotificationSender.Messages);
         Assert.Empty(await host.LoadRowsAsync(cancellationToken));
 
         host.Executor.SetProbeOutcome(CookieProbeOutcome.Verified);
@@ -183,6 +175,19 @@ public sealed class MediaCookiesIntegrationTests
         var row = Assert.Single(await host.LoadRowsAsync(cancellationToken));
         Assert.Equal("youtube", row.Provider);
         Assert.DoesNotContain("sync-secret-value", row.ProtectedPayload, StringComparison.Ordinal);
+        Assert.Empty(host.NotificationSender.Messages);
+
+        host.Executor.SetProbeOutcome(CookieProbeOutcome.Rejected);
+        using var mediaResponse = await client.GetAsync(
+            "api/YouTube/media?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ",
+            cancellationToken
+        );
+        Assert.False(mediaResponse.IsSuccessStatusCode);
+        var notifyMessage = Assert.Single(host.NotificationSender.Messages);
+        Assert.Equal([555L], notifyMessage.ChatIds);
+        Assert.Contains("YouTube", notifyMessage.Text, StringComparison.Ordinal);
+        Assert.Contains("не удалось получить трек", notifyMessage.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("sync-secret-value", notifyMessage.Text, StringComparison.Ordinal);
 
         var syncLogs = await GetEnvelopeAsync<IReadOnlyList<CookieEventDto>>(
             client,
@@ -239,9 +244,9 @@ public sealed class MediaCookiesIntegrationTests
         Assert.True(initial.Success);
         Assert.Equal(0, initial.Result!.Revision);
         Assert.True(initial.Result.IsBuiltin);
-        Assert.Equal(UserscriptTemplate.DefaultBody, initial.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, initial.Result.Content);
         Assert.Equal(
-            Encoding.UTF8.GetByteCount(UserscriptTemplate.DefaultBody),
+            Encoding.UTF8.GetByteCount(UserscriptTemplateConstants.DefaultBody),
             initial.Result.SizeBytes
         );
 
@@ -348,7 +353,7 @@ public sealed class MediaCookiesIntegrationTests
         Assert.True(reset!.Success, reset.ErrorMessage);
         Assert.Equal(14, reset.Result!.Revision);
         Assert.False(reset.Result.IsBuiltin);
-        Assert.Equal(UserscriptTemplate.DefaultBody, reset.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, reset.Result.Content);
 
         var allRevisions = await host.LoadUserscriptRevisionsAsync(cancellationToken);
         Assert.Equal(11, allRevisions.Count);

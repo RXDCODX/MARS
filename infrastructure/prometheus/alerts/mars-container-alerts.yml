@@ -1,0 +1,15 @@
+groups:
+  - name: mars-containers
+    rules:
+      # container_cpu_usage_seconds_total от cAdvisor — секунды CPU, поэтому
+      # rate(...) * 100 даёт проценты одного ядра. Порог 200% = два ядра в
+      # среднем за 5 минут; for: 5m отсекает короткие всплески, но не залипший
+      # процесс (например, RabbitMQ на 1900% CPU).
+      - alert: MarsContainerHighCpu
+        expr: sum by (name) (rate(container_cpu_usage_seconds_total{name!=""}[5m])) * 100 > 200
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокая нагрузка CPU у контейнера {{ $labels.name }}"
+          description: "Контейнер {{ $labels.name }} больше 5 минут потребляет в среднем {{ $value }}% CPU. 100% — одно ядро, порог — 200% (два ядра)."

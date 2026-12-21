@@ -1,6 +1,7 @@
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Application.Services;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
+using static MARS.Shared.Constants.YouTube.YtDlpArgumentsConstants;
 
 namespace MARS.YouTube.Infrastructure.YtDlp;
 
@@ -9,9 +10,6 @@ namespace MARS.YouTube.Infrastructure.YtDlp;
 /// </summary>
 public static class YtDlpArguments
 {
-    public const string AudioSelector = "bestaudio[ext=m4a]/bestaudio";
-    public const int YandexMusicPlaylistMaxLimit = 25;
-
     public static IReadOnlyList<string> BuildMetadata(
         string videoUrl,
         YouTubeOptions options,

@@ -1,4 +1,6 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application;
+using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Application.Services;
@@ -44,6 +46,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     private readonly YouTubeOptions _options;
     private readonly ILogger<YtDlpRunner> _logger;
     private readonly ICookieSourceResolver? _cookieSourceResolver;
+    private readonly ICookieNotifier? _cookieNotifier;
     private readonly SemaphoreSlim _concurrency;
 
     public YtDlpRunner(
@@ -51,7 +54,8 @@ public sealed class YtDlpRunner : IYtDlpRunner
         IYtDlpProcessExecutor processExecutor,
         IOptions<YouTubeOptions> options,
         ILogger<YtDlpRunner> logger,
-        ICookieSourceResolver? cookieSourceResolver = null
+        ICookieSourceResolver? cookieSourceResolver = null,
+        ICookieNotifier? cookieNotifier = null
     )
     {
         _binaryManager = binaryManager;
@@ -59,10 +63,21 @@ public sealed class YtDlpRunner : IYtDlpRunner
         _options = options.Value;
         _logger = logger;
         _cookieSourceResolver = cookieSourceResolver;
+        _cookieNotifier = cookieNotifier;
         _concurrency = new SemaphoreSlim(_options.EffectiveMaxConcurrentDownloads);
     }
 
-    public async Task<YtDlpVideoInfo> FetchVideoAsync(
+    public Task<YtDlpVideoInfo> FetchVideoAsync(
+        string videoId,
+        CancellationToken cancellationToken
+    ) =>
+        NotifyOnCookieFailureAsync(
+            CookieProvider.YouTube,
+            () => FetchVideoCoreAsync(videoId, cancellationToken),
+            cancellationToken
+        );
+
+    private async Task<YtDlpVideoInfo> FetchVideoCoreAsync(
         string videoId,
         CancellationToken cancellationToken
     )
@@ -122,7 +137,14 @@ public sealed class YtDlpRunner : IYtDlpRunner
         return YtDlpJsonParser.ParseEntries(json, limit);
     }
 
-    public async Task<YtDlpVideoInfo> FetchMediaAsync(
+    public Task<YtDlpVideoInfo> FetchMediaAsync(string url, CancellationToken cancellationToken) =>
+        NotifyOnCookieFailureAsync(
+            ResolveCookieProvider(url),
+            () => FetchMediaCoreAsync(url, cancellationToken),
+            cancellationToken
+        );
+
+    private async Task<YtDlpVideoInfo> FetchMediaCoreAsync(
         string url,
         CancellationToken cancellationToken
     )
@@ -142,7 +164,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     )
     {
         var effectiveLimit = YouTubeUrls.IsYandexMusicUrl(url)
-            ? Math.Clamp(limit, 1, YtDlpArguments.YandexMusicPlaylistMaxLimit)
+            ? Math.Clamp(limit, 1, YtDlpArgumentsConstants.YandexMusicPlaylistMaxLimit)
             : limit;
         var json = await RunJsonAsync(
             YtDlpArguments.BuildMediaPlaylistVideos(url, limit, _options, ResolveCookies()),
@@ -152,7 +174,17 @@ public sealed class YtDlpRunner : IYtDlpRunner
         return YtDlpJsonParser.ParseEntries(json, effectiveLimit);
     }
 
-    public async Task<YtDlpDownloadResult> DownloadAsync(
+    public Task<YtDlpDownloadResult> DownloadAsync(
+        YtDlpDownloadRequest request,
+        CancellationToken cancellationToken
+    ) =>
+        NotifyOnCookieFailureAsync(
+            ResolveCookieProvider(request.SourceUrl ?? YouTubeUrls.Watch(request.VideoId)),
+            () => DownloadCoreAsync(request, cancellationToken),
+            cancellationToken
+        );
+
+    private async Task<YtDlpDownloadResult> DownloadCoreAsync(
         YtDlpDownloadRequest request,
         CancellationToken cancellationToken
     )
@@ -227,6 +259,58 @@ public sealed class YtDlpRunner : IYtDlpRunner
                 throw;
             }
         }
+    }
+
+    private async Task<T> NotifyOnCookieFailureAsync<T>(
+        CookieProvider? provider,
+        Func<Task<T>> action,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await action();
+        }
+        catch (YtDlpException exception)
+            when (provider is not null && CookieFailureDetector.IsCookieFailure(exception.Detail))
+        {
+            if (_cookieNotifier is not null)
+            {
+                try
+                {
+                    await _cookieNotifier.NotifyTrackFailureAsync(
+                        provider.Value,
+                        exception.Detail,
+                        cancellationToken
+                    );
+                }
+                catch (Exception notifyException)
+                {
+                    _logger.LogWarning(
+                        notifyException,
+                        "Не удалось обработать уведомление о cookies для {Provider}.",
+                        CookieProviderIds.ToSlug(provider.Value)
+                    );
+                }
+            }
+
+            throw;
+        }
+    }
+
+    private static CookieProvider? ResolveCookieProvider(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        if (YouTubeUrls.IsYandexMusicUrl(url))
+        {
+            return CookieProvider.YandexMusic;
+        }
+
+        return YouTubeUrls.IsYouTubeUrl(url) ? CookieProvider.YouTube : null;
     }
 
     private CookieFileSelection? ResolveCookies() =>

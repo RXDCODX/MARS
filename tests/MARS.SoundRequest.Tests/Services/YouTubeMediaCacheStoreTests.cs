@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.SoundRequest;
 using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
@@ -14,7 +15,7 @@ public sealed class YouTubeMediaCacheStoreTests
         var store = new YouTubeMediaCacheStore();
 
         Assert.Equal(
-            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultRamSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             store.RamMaxBytes
         );
     }

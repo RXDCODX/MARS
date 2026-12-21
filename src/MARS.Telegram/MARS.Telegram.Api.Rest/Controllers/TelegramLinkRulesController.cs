@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Text;
 using MARS.Telegram.Application.LinkRules;
@@ -100,7 +101,11 @@ public class TelegramLinkRulesController(
             []
         );
 
-        var context = new LinkRuleContext(variables[LinkRuleVariables.ChatId]!, false, variables);
+        var context = new LinkRuleContext(
+            variables[LinkRuleVariablesConstants.ChatId]!,
+            false,
+            variables
+        );
 
         var links = LinkRuleEngine
             .Evaluate(request.Text, [rule], LinkRulePlatform.Telegram, context)

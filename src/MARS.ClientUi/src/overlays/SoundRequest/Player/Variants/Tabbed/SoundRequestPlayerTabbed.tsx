@@ -21,6 +21,8 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
+import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
@@ -29,9 +31,6 @@ import {
 } from "../../hooks";
 import { useQueueWaitLabels } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
-
-import { RequesterInline } from "../../components/RequesterInline";
-
 import styles from "./SoundRequestPlayerTabbed.module.scss";
 import { TabbedHistoryCard } from "./TabbedHistoryCard";
 import { TabbedQueueTable } from "./TabbedQueueTable";
@@ -261,6 +260,10 @@ export function SoundRequestPlayerTabbed({
                   ? getAuthorsString(currentTrack.authors)
                   : "Добавьте первый трек, чтобы начать эфир"}
               </p>
+              <TrackPlatformBadge
+                track={currentTrack}
+                className={styles.platformBadge}
+              />
 
               <div className={styles.timeline}>
                 <span className={styles.time}>{elapsedLabel}</span>
@@ -364,8 +367,14 @@ export function SoundRequestPlayerTabbed({
                           <span className={styles.recentName}>
                             {item.track?.trackName}
                           </span>
-                          <span className={styles.recentMeta}>
-                            {getAuthorsString(item.track?.authors)}
+                          <span className={styles.recentMetaLine}>
+                            <span className={styles.recentMeta}>
+                              {getAuthorsString(item.track?.authors)}
+                            </span>
+                            <TrackPlatformBadge
+                              track={item.track}
+                              className={styles.platformBadge}
+                            />
                           </span>
                         </span>
                       </li>
@@ -394,15 +403,21 @@ export function SoundRequestPlayerTabbed({
                           <span className={styles.stripName}>
                             {item.track?.trackName}
                           </span>
-                          <span className={styles.stripMeta}>
-                            {
-                              <RequesterInline
-                                displayName={item.requestedByDisplayName}
-                                twitchId={item.requestedByTwitchId}
-                                waitLabel={waitFor(item)}
-                              />
-                            }{" "}
-                            · {formatDuration(item.track?.duration ?? "PT0S")}
+                          <span className={styles.stripMetaLine}>
+                            <span className={styles.stripMeta}>
+                              {
+                                <RequesterInline
+                                  displayName={item.requestedByDisplayName}
+                                  twitchId={item.requestedByTwitchId}
+                                  waitLabel={waitFor(item)}
+                                />
+                              }{" "}
+                              · {formatDuration(item.track?.duration ?? "PT0S")}
+                            </span>
+                            <TrackPlatformBadge
+                              track={item.track}
+                              className={styles.platformBadge}
+                            />
                           </span>
                         </span>
                       </li>
@@ -624,9 +639,15 @@ export function SoundRequestPlayerTabbed({
           <span className={styles.dockBody}>
             <span className={styles.dockName}>{statusTrack}</span>
             <span className={styles.dockMeta}>
-              {currentTrack
-                ? getAuthorsString(currentTrack.authors)
-                : "Добавьте трек"}
+              <span className={styles.dockMetaText}>
+                {currentTrack
+                  ? getAuthorsString(currentTrack.authors)
+                  : "Добавьте трек"}
+              </span>
+              <TrackPlatformBadge
+                track={currentTrack}
+                className={styles.platformBadge}
+              />
             </span>
           </span>
         </div>

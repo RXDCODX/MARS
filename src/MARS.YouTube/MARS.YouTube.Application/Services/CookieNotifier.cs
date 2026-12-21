@@ -6,13 +6,14 @@ using Microsoft.Extensions.Options;
 namespace MARS.YouTube.Application.Services;
 
 /// <summary>
-/// Уведомления Telegram о rejected/verification-unavailable с cooldown 12 часов
-/// и порогом 3 последовательных недоступных проверок.
+/// Уведомляет Telegram только когда у провайдера есть активные cookies, а
+/// реальное получение трека упало из-за авторизации или preview-потока.
 /// </summary>
 public sealed class CookieNotifier(
     ICookieNotificationSender sender,
     IOptions<CookieNotificationOptions> options,
     ICookieEventRecorder events,
+    IManagedCookieRuntime runtime,
     TimeProvider timeProvider,
     ILogger<CookieNotifier> logger
 ) : ICookieNotifier
@@ -23,48 +24,48 @@ public sealed class CookieNotifier(
     private readonly Dictionary<CookieProvider, ProviderState> _states = [];
     private readonly long[] _chatIds = options.Value.LogChatIds ?? [];
 
-    public async Task HandleOutcomeAsync(
+    public Task HandleOutcomeAsync(
         CookieProvider provider,
         string outcome,
         string? message,
         CancellationToken cancellationToken
     )
     {
-        string? notificationReason;
+        if (outcome is not "verified" and not "saved")
+        {
+            return Task.CompletedTask;
+        }
+
+        lock (_gate)
+        {
+            GetState(provider).LastNotifiedUtc = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public async Task NotifyTrackFailureAsync(
+        CookieProvider provider,
+        string? detail,
+        CancellationToken cancellationToken
+    )
+    {
+        var providerSlug = CookieProviderIds.ToSlug(provider);
+
+        if (!HasActiveCookies(provider))
+        {
+            logger.LogDebug(
+                "Уведомление Telegram по cookies {Provider} не требуется: cookies не настроены или неактивны.",
+                providerSlug
+            );
+            return;
+        }
+
         var cooldownSkipped = false;
 
         lock (_gate)
         {
             var state = GetState(provider);
-
-            if (outcome is "verified" or "saved")
-            {
-                state.UnavailableCount = 0;
-                state.LastNotifiedUtc = null;
-                return;
-            }
-
-            if (outcome == "rejected")
-            {
-                state.UnavailableCount = 0;
-                notificationReason = "rejected";
-            }
-            else if (outcome == "verification-unavailable")
-            {
-                state.UnavailableCount++;
-
-                if (state.UnavailableCount < 3)
-                {
-                    return;
-                }
-
-                notificationReason = "verification-unavailable";
-            }
-            else
-            {
-                return;
-            }
-
             var now = timeProvider.GetUtcNow();
 
             if (state.LastNotifiedUtc is not null && now - state.LastNotifiedUtc.Value < Cooldown)
@@ -76,8 +77,6 @@ public sealed class CookieNotifier(
                 state.LastNotifiedUtc = now;
             }
         }
-
-        var providerSlug = CookieProviderIds.ToSlug(provider);
 
         if (cooldownSkipped)
         {
@@ -113,8 +112,8 @@ public sealed class CookieNotifier(
 
         var text = CookieNotificationMessages.Build(
             CookieProviderIds.ToDisplayName(provider),
-            notificationReason!,
-            message
+            "track-failed",
+            detail
         );
 
         try
@@ -123,39 +122,29 @@ public sealed class CookieNotifier(
 
             if (delivered)
             {
-                if (notificationReason == "verification-unavailable")
-                {
-                    lock (_gate)
-                    {
-                        GetState(provider).UnavailableCount = 0;
-                    }
-                }
-
                 logger.LogInformation(
-                    "Уведомление Telegram по cookies {Provider} отправлено ({Outcome}).",
-                    providerSlug,
-                    notificationReason
+                    "Уведомление Telegram по cookies {Provider} отправлено (track-failed).",
+                    providerSlug
                 );
                 await RecordEventAsync(
                     providerSlug,
                     "sent",
                     "info",
-                    $"Уведомление отправлено: {notificationReason}.",
+                    "Уведомление отправлено: track-failed.",
                     cancellationToken
                 );
             }
             else
             {
                 logger.LogWarning(
-                    "Уведомление Telegram по cookies {Provider} не доставлено ({Outcome}).",
-                    providerSlug,
-                    notificationReason
+                    "Уведомление Telegram по cookies {Provider} не доставлено (track-failed).",
+                    providerSlug
                 );
                 await RecordEventAsync(
                     providerSlug,
                     "failed",
                     "warning",
-                    $"Уведомление не доставлено: {notificationReason}.",
+                    "Уведомление не доставлено: track-failed.",
                     cancellationToken
                 );
             }
@@ -171,10 +160,25 @@ public sealed class CookieNotifier(
                 providerSlug,
                 "failed",
                 "warning",
-                $"Ошибка отправки уведомления: {notificationReason}.",
+                "Ошибка отправки уведомления: track-failed.",
                 cancellationToken
             );
         }
+    }
+
+    private bool HasActiveCookies(CookieProvider provider)
+    {
+        var snapshot = runtime.GetSnapshot();
+
+        if (snapshot.HasManagedRows)
+        {
+            return snapshot.ActiveFileReady
+                && snapshot.Providers.Any(item =>
+                    item.Provider == provider && item.HasManagedJar && item.IsDecryptable
+                );
+        }
+
+        return snapshot.EnvironmentFallbackConfigured;
     }
 
     private ProviderState GetState(CookieProvider provider)
@@ -225,8 +229,6 @@ public sealed class CookieNotifier(
 
     private sealed class ProviderState
     {
-        public int UnavailableCount { get; set; }
-
         public DateTimeOffset? LastNotifiedUtc { get; set; }
     }
 }

@@ -1,5 +1,6 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,14 +30,16 @@ public class YouTubeServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
         using var client = provider
             .GetRequiredService<IHttpClientFactory>()
-            .CreateClient(YtDlpYouTubeApi.HttpClientName);
+            .CreateClient(YtDlpYouTubeApiConstants.HttpClientName);
 
         Assert.Equal(new Uri("http://custom-youtube:1234/"), client.BaseAddress);
         Assert.Equal(TimeSpan.FromMinutes(5), client.Timeout);
         Assert.Equal(
             "secret",
             Assert.Single(
-                client.DefaultRequestHeaders.GetValues(ServiceAuthOptions.DefaultApiKeyHeaderName)
+                client.DefaultRequestHeaders.GetValues(
+                    ServiceAuthOptionsConstants.DefaultApiKeyHeaderName
+                )
             )
         );
         Assert.IsType<YtDlpYouTubeApi>(provider.GetRequiredService<IYouTubeApi>());
@@ -54,12 +57,14 @@ public class YouTubeServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
         using var client = provider
             .GetRequiredService<IHttpClientFactory>()
-            .CreateClient(YtDlpYouTubeApi.HttpClientName);
+            .CreateClient(YtDlpYouTubeApiConstants.HttpClientName);
 
         Assert.Equal(new Uri("http://youtube:8080/"), client.BaseAddress);
         Assert.Equal(TimeSpan.FromMinutes(30), client.Timeout);
         Assert.False(
-            client.DefaultRequestHeaders.Contains(ServiceAuthOptions.DefaultApiKeyHeaderName)
+            client.DefaultRequestHeaders.Contains(
+                ServiceAuthOptionsConstants.DefaultApiKeyHeaderName
+            )
         );
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.PyroAlerts;

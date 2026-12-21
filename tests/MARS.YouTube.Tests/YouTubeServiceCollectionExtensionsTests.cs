@@ -5,8 +5,10 @@ using MARS.YouTube.Infrastructure.YtDlp.Binaries;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
 using MARS.YouTube.Infrastructure.YtDlp.Extensions;
 using MARS.YouTube.Infrastructure.YtDlp.Processes;
+using MARS.YouTube.Tests.Fakes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -29,6 +31,8 @@ public class YouTubeServiceCollectionExtensionsTests
         var services = new ServiceCollection().AddLogging();
         services.AddSingleton<IBusinessActivityLogger>(new RecordingActivityLogger());
         services.AddYouTubeYtDlp(configuration);
+        services.RemoveAll<ICookieNotifier>();
+        services.AddSingleton<ICookieNotifier>(new RecordingCookieNotifier());
 
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptions<YouTubeOptions>>().Value;

@@ -1,4 +1,5 @@
 using System.Net;
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;

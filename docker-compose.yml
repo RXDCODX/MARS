@@ -862,6 +862,39 @@ services:
       start_period: 10s
     networks:
       - mars-network
+
+  # CPU и память Docker-контейнеров для Prometheus. Наружу не публикуется:
+  # Prometheus ходит на cadvisor:8080 внутри mars-network.
+  #
+  # Образ ghcr.io, а не gcr.io/cadvisor/cadvisor:v0.49.1: старый gcr-тег
+  # остался на Docker API 1.41 (Docker 29 требует >= 1.44) и не понимает
+  # containerd-snapshotter Docker Desktop — контейнеры пропадали с ошибкой
+  # «failed to identify the read-write layer ID». v0.61.1 читает оба хранилища.
+  #
+  # privileged не нужен: CPU-метрики собираются через ro-монтирования; без
+  # /dev/kmsg отключается только обнаружение OOM-событий.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    restart: unless-stopped
+    command: ["--docker_only=true"]
+    expose: ["8080"]
+    volumes:
+      - /:/rootfs:ro
+      # /var/run целиком, а не только docker.sock: фабрике Docker нужен и
+      # /run/containerd/containerd.sock (containerd-snapshotter).
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - mars-network
+
   grafana:
     image: grafana/grafana:10.2.0
     restart: unless-stopped

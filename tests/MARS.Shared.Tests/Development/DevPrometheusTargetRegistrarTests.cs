@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MARS.Platform.Infrastructure.Development;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -176,7 +177,7 @@ public sealed class DevPrometheusTargetRegistrarTests : IDisposable
     private string TargetPath(string service) =>
         Path.Combine(
             _root.FullName,
-            DevPrometheusTargetRegistrar.TargetsDirectory,
+            DevPrometheusTargetRegistrarConstants.TargetsDirectory,
             $"{service}.json"
         );
 }

@@ -1,4 +1,6 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
+using MARS.Shared.Constants.Steam;
 using MARS.Steam.Api;
 
 namespace MARS.Steam.Tests;
@@ -13,5 +15,5 @@ public sealed class SteamApiPoliciesTests
 {
     [Fact]
     public void PolicyNameMatchesPlatformConstant() =>
-        Assert.Equal(ServiceAuthExtensions.PolicyName, SteamApiPolicies.ServiceApiKey);
+        Assert.Equal(ServiceAuthExtensionsConstants.PolicyName, SteamApiPolicies.ServiceApiKey);
 }

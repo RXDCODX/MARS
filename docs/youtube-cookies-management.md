@@ -73,7 +73,7 @@
 
 ### Sync
 
-`POST /api/YouTube/cookies/{provider}/sync` принимает только `Content-Type: text/plain` (параметр charset допустим), тело — сырой Netscape cookies.txt, лимит запроса 512 КБ, чтение в сервисе ограничено 256 КБ. Неверный Content-Type — `415 application/problem+json`, неизвестный провайдер — `400 application/problem+json`. Семантика строгой живой проверки та же, что у ручной загрузки: cookies сохраняются только после успешной проверки yt-dlp. Ответ — `OperationResult<CookieOperationResultDto>` с HTTP `200` даже при `success=false`; `result` заполнен исходом (`saved`, `invalid`, `rejected`, `verification-unavailable`, `storage-unavailable` и т. д.). Тело не логируется и не возвращается.
+`POST /api/YouTube/cookies/{provider}/sync` принимает только `Content-Type: text/plain` (параметр charset допустим), тело — сырой Netscape cookies.txt, лимит запроса 512 КБ, чтение в сервисе ограничено 256 КБ. Неверный Content-Type — `415 application/problem+json`, неизвестный провайдер — `400 application/problem+json`. Семантика строгой живой проверки та же, что у ручной загрузки: cookies сохраняются только после успешной проверки yt-dlp. Ответ — `OperationResult<CookieOperationResultDto>` с HTTP `200` даже при `success=false`; `result` заполнен исходом (`saved`, `invalid`, `rejected`, `verification-unavailable`, `storage-unavailable` и т. д.). Обрыв или усечение тела запроса (`IOException`/`BadHttpRequestException`) не считается необработанной ошибкой сервера: возвращается fail-envelope с `outcome=invalid` и сообщением «Не удалось прочитать тело запроса.». Тело не логируется и не возвращается.
 
 ### Загрузчик `userscript.user.js`
 
@@ -139,12 +139,13 @@
 
 Правила in-memory singleton-нотификатора (состояние сбрасывается при рестарте, per-provider):
 
-- `rejected` (ручная загрузка, sync, verify или плановая проверка) — уведомление сразу;
-- `verification-unavailable` — счётчик последовательных недоступностей; уведомление при достижении 3;
-- `verified`/`saved` — сброс счётчика и cooldown;
-- `invalid`/`storage-unavailable` — без уведомления;
-- cooldown 12 часов по провайдеру: повторное уведомление в окне фиксируется как `skipped`; после `verified` cooldown сбрасывается;
-- текст на русском: имя провайдера, причина/исход и инструкция заново войти и синхронизировать cookies через userscript MARS; значения cookies не попадают никогда.
+- Telegram уведомляется только при реальном получении трека через yt-dlp (resolve/download YouTube или Яндекс.Музыки), если ошибка указывает на bot-check/требование входа/истёкшую сессию или preview-поток Яндекс.Музыки;
+- уведомление отправляется, только если у провайдера есть активные cookies: managed-строка расшифрована и активный файл готов, либо при отсутствии managed-строк настроен общий env-fallback;
+- `rejected`, `verification-unavailable`, `invalid`, `storage-unavailable` при загрузке/sync/verify/плановой проверке Telegram не вызывают — эти результаты остаются в статусе и журнале событий;
+- `verified`/`saved` сбрасывают cooldown;
+- cooldown 12 часов по провайдеру: повторное уведомление в окне фиксируется как `skipped`;
+- поиск/плейлисты и ошибки, не связанные с cookies (недоступный ролик, сеть, таймаут), уведомлений не вызывают;
+- текст на русском: имя провайдера, сообщение о неполученном треке и инструкция заново войти и синхронизировать cookies через userscript MARS; значения cookies не попадают никогда.
 
 ## Журнал событий cookies
 

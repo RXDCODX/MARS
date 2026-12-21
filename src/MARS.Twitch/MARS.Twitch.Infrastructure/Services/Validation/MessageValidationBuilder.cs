@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using MARS.Shared.Constants.Twitch;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Twitch.Infrastructure.Extensions;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Client.Events;
@@ -74,7 +76,7 @@ public sealed class MessageValidationBuilder(
                 () =>
                 {
                     if (
-                        TwitchConstants.BlackListedUserIds.Contains(
+                        TwitchBlacklistState.BlackListedUserIds.Contains(
                             args.ChatMessage.UserId,
                             StringComparer.OrdinalIgnoreCase
                         )

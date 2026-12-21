@@ -17,17 +17,10 @@ public static class CookieNotificationMessages
 
         return outcome switch
         {
-            "rejected" => $"MARS: cookies для {providerDisplayName} отклонены проверкой. "
-                + (safeDetail.Length > 0 ? safeDetail : "Cookies недействительны.")
-                + "\nВойдите заново и синхронизируйте cookies через userscript MARS.",
-            "verification-unavailable" =>
-                $"MARS: не удалось проверить cookies для {providerDisplayName} 3 раза подряд. "
-                    + (
-                        safeDetail.Length > 0
-                            ? safeDetail
-                            : "Проверка недоступна: таймаут, сеть или yt-dlp."
-                    )
-                    + "\nПроверьте прокси и yt-dlp или повторно синхронизируйте cookies через userscript MARS.",
+            "track-failed" =>
+                $"MARS: cookies для {providerDisplayName}, похоже, устарели — не удалось получить трек. "
+                    + (safeDetail.Length > 0 ? safeDetail : string.Empty)
+                    + "\nВойдите заново и синхронизируйте cookies через userscript MARS.",
             _ => $"MARS: проблема с cookies для {providerDisplayName} ({outcome}). "
                 + "Перезайдите и синхронизируйте cookies через userscript MARS.",
         };

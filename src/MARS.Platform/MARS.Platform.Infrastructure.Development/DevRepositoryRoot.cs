@@ -1,3 +1,5 @@
+using MARS.Shared.Constants.Platform;
+
 namespace MARS.Platform.Infrastructure.Development;
 
 /// <summary>
@@ -26,7 +28,11 @@ internal static class DevRepositoryRoot
 
         while (directory is not null && root is null)
         {
-            if (File.Exists(Path.Combine(directory.FullName, DevInfrastructureCompose.ComposeFile)))
+            if (
+                File.Exists(
+                    Path.Combine(directory.FullName, DevInfrastructureComposeConstants.ComposeFile)
+                )
+            )
             {
                 root = directory.FullName;
             }

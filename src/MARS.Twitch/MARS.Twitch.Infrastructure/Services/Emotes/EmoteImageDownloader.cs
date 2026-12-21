@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using Microsoft.Extensions.Logging;
 
 namespace MARS.Twitch.Infrastructure.Services.Emotes;

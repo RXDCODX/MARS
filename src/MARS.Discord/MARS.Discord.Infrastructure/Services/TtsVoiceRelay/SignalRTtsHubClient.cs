@@ -1,6 +1,7 @@
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Shared;
 using MARS.Shared.Contracts.TTS;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;

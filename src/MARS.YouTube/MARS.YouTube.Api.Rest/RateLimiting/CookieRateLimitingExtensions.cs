@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using MARS.Shared.Constants.YouTube;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,7 @@ public static class CookieRateLimitingExtensions
     {
         var options =
             configuration
-                .GetSection(CookieRateLimitOptions.SectionName)
+                .GetSection(CookieRateLimitOptionsConstants.SectionName)
                 .Get<CookieRateLimitOptions>()
             ?? new CookieRateLimitOptions();
 

@@ -2,6 +2,8 @@ using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
+using MARS.Shared.Constants.Shikimori;
 using MARS.Shikimori.Application.Configuration;
 using MARS.Shikimori.Application.Ports;
 using MARS.Shikimori.Application.Services;
@@ -33,10 +35,10 @@ public class Program
         // Клиент Shikimori и его рейт-лимитер живут только здесь: во всех
         // остальных сервисах находятся HTTP-клиенты этого сервиса.
         builder.Services.Configure<ShikimoriSettings>(
-            builder.Configuration.GetSection(ShikimoriSettings.SectionName)
+            builder.Configuration.GetSection(ShikimoriSettingsConstants.SectionName)
         );
         builder.Services.Configure<ShikimoriClientOptions>(
-            builder.Configuration.GetSection(ShikimoriClientOptions.SectionName)
+            builder.Configuration.GetSection(ShikimoriClientOptionsConstants.SectionName)
         );
         builder.Services.AddSingleton<IShikimoriClient, ShikimoriSharpClient>();
         builder.Services.AddSingleton<IShikimoriRateLimiter, ShikimoriRateLimiter>();
@@ -51,7 +53,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.Shikimori.Host.Grpc.ShikimoriGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGet("/", () => "MARS.Shikimori is running");
 
         // Миграции применяются ДО старта хоста: иначе фоновые обращения

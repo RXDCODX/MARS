@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using RabbitMQ.Client;
 
@@ -14,7 +15,7 @@ public static class RabbitMqConnectionFactory
 {
     public static RabbitMqOptions CreateOptions(IConfiguration configuration)
     {
-        var section = configuration.GetSection(RabbitMqOptions.SectionName);
+        var section = configuration.GetSection(RabbitMqOptionsConstants.SectionName);
         var options = new RabbitMqOptions();
         section.Bind(options);
 

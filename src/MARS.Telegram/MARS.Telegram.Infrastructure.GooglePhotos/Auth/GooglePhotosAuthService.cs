@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Domain.Entities;

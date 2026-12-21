@@ -26,6 +26,8 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.MediaStorage;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Telegram;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.DataProtection;
@@ -161,7 +163,7 @@ public class Program
         // никакой commit/push не выполняется. Рабочая копия — WebRootPath,
         // метаданные Git живут рядом с содержимым в обязательном host bind mount.
         builder.Services.Configure<MediaGitOptions>(
-            builder.Configuration.GetSection(MediaGitOptions.SectionName)
+            builder.Configuration.GetSection(MediaGitOptionsConstants.SectionName)
         );
         // IOptions<T> сам по себе не регистрирует и сам T, а MediaGitInitializer
         // принимает MediaGitOptions напрямую.
@@ -204,7 +206,7 @@ public class Program
         // операции. Метаданные лежат в отдельной таблице MediaEntries, общий
         // контракт алертов MediaInfo не трогаем.
         builder.Services.Configure<MediaStorageOptions>(
-            builder.Configuration.GetSection(MediaStorageOptions.SectionName)
+            builder.Configuration.GetSection(MediaStorageOptionsConstants.SectionName)
         );
         builder.Services.AddSingleton(provider =>
             provider.GetRequiredService<IOptions<MediaStorageOptions>>().Value
@@ -241,7 +243,9 @@ public class Program
         // падала бы с 413. Верхняя граница берётся из настроек, чтобы лимит
         // и проверка в MediaStorageService не расходились.
         var storageOptions = new MediaStorageOptions();
-        builder.Configuration.GetSection(MediaStorageOptions.SectionName).Bind(storageOptions);
+        builder
+            .Configuration.GetSection(MediaStorageOptionsConstants.SectionName)
+            .Bind(storageOptions);
 
         var requestLimit = Math.Max(storageOptions.MaxUploadBytes * 2, 200L * 1024 * 1024);
 
@@ -304,7 +308,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.MediaStorage.Api.Rest.Grpc.MediaStorageGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapRazorPages();
         app.MapGet("/storage-ui", () => Results.Redirect("/storage-ui/index.html"));
 

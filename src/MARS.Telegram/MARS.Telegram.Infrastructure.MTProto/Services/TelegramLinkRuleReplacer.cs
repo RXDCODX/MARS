@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Kernel.Text;
 using MARS.Telegram.Application.LinkRules;
 using MARS.Telegram.Application.Services;
@@ -51,12 +52,12 @@ public sealed class TelegramLinkRuleReplacer(
 
     private static readonly string[] ProfileVariables =
     [
-        LinkRuleVariables.Username,
-        LinkRuleVariables.FirstName,
-        LinkRuleVariables.LastName,
-        LinkRuleVariables.DisplayName,
-        LinkRuleVariables.UserMention,
-        LinkRuleVariables.IsBot,
+        LinkRuleVariablesConstants.Username,
+        LinkRuleVariablesConstants.FirstName,
+        LinkRuleVariablesConstants.LastName,
+        LinkRuleVariablesConstants.DisplayName,
+        LinkRuleVariablesConstants.UserMention,
+        LinkRuleVariablesConstants.IsBot,
     ];
 
     private readonly ConcurrentDictionary<(long ChatId, int MessageId), DateTimeOffset> _processed =
@@ -269,7 +270,9 @@ public sealed class TelegramLinkRuleReplacer(
     )
     {
         var fallback = message.BotApiChatId.ToString(CultureInfo.InvariantCulture);
-        var needed = rules.Any(rule => References(rule.Replacement, LinkRuleVariables.ChatTitle));
+        var needed = rules.Any(rule =>
+            References(rule.Replacement, LinkRuleVariablesConstants.ChatTitle)
+        );
 
         if (!needed)
         {
@@ -301,27 +304,32 @@ public sealed class TelegramLinkRuleReplacer(
 
         return new Dictionary<string, string?>(StringComparer.Ordinal)
         {
-            [LinkRuleVariables.ChatId] = chatId,
-            [LinkRuleVariables.ChatTitle] = chatTitle,
-            [LinkRuleVariables.ChatType] = message.IsChannelPost ? "channel" : "chat",
-            [LinkRuleVariables.MessageId] = messageId,
-            [LinkRuleVariables.UserId] = userId,
-            [LinkRuleVariables.Username] = profile?.Username,
-            [LinkRuleVariables.FirstName] = profile?.FirstName,
-            [LinkRuleVariables.LastName] = profile?.LastName,
-            [LinkRuleVariables.DisplayName] = profile?.DisplayName,
-            [LinkRuleVariables.UserMention] = userId is null ? null : $"tg://user?id={userId}",
-            [LinkRuleVariables.ChatMention] = messageLink,
-            [LinkRuleVariables.MessageLink] = messageLink,
-            [LinkRuleVariables.ReplyToId] = message.ReplyToMessageId?.ToString(
+            [LinkRuleVariablesConstants.ChatId] = chatId,
+            [LinkRuleVariablesConstants.ChatTitle] = chatTitle,
+            [LinkRuleVariablesConstants.ChatType] = message.IsChannelPost ? "channel" : "chat",
+            [LinkRuleVariablesConstants.MessageId] = messageId,
+            [LinkRuleVariablesConstants.UserId] = userId,
+            [LinkRuleVariablesConstants.Username] = profile?.Username,
+            [LinkRuleVariablesConstants.FirstName] = profile?.FirstName,
+            [LinkRuleVariablesConstants.LastName] = profile?.LastName,
+            [LinkRuleVariablesConstants.DisplayName] = profile?.DisplayName,
+            [LinkRuleVariablesConstants.UserMention] = userId is null
+                ? null
+                : $"tg://user?id={userId}",
+            [LinkRuleVariablesConstants.ChatMention] = messageLink,
+            [LinkRuleVariablesConstants.MessageLink] = messageLink,
+            [LinkRuleVariablesConstants.ReplyToId] = message.ReplyToMessageId?.ToString(
                 CultureInfo.InvariantCulture
             ),
-            [LinkRuleVariables.IsBot] =
+            [LinkRuleVariablesConstants.IsBot] =
                 profile is null ? null
                 : profile.IsBot ? "true"
                 : "false",
-            [LinkRuleVariables.Date] = now.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
-            [LinkRuleVariables.Time] = now.ToString("HH:mm", CultureInfo.InvariantCulture),
+            [LinkRuleVariablesConstants.Date] = now.ToString(
+                "dd.MM.yyyy",
+                CultureInfo.InvariantCulture
+            ),
+            [LinkRuleVariablesConstants.Time] = now.ToString("HH:mm", CultureInfo.InvariantCulture),
         };
     }
 

@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Tekken;
 using MARS.Tekken.Application.Ports;
 using MARS.Tekken.Application.Services;
 using MARS.Tekken.Infrastructure.Cosmos;
@@ -13,7 +14,7 @@ public static class TekkenIntegrationExtensions
     public static IServiceCollection AddTekkenIntegration(this IServiceCollection services)
     {
         services.AddHttpClient(
-            TekkenCosmosClient.HttpClientName,
+            TekkenCosmosClientConstants.HttpClientName,
             client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(20);
@@ -21,7 +22,7 @@ public static class TekkenIntegrationExtensions
         );
 
         services.AddHttpClient(
-            SteamPublicProfileClient.HttpClientName,
+            SteamPublicProfileClientConstants.HttpClientName,
             client =>
             {
                 client.BaseAddress = new Uri("https://steamcommunity.com/");
