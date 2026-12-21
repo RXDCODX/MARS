@@ -43,6 +43,12 @@ public class YouTubeServiceCollectionExtensionsTests
         Assert.NotNull(provider.GetRequiredService<IYouTubeStatusSource>());
         Assert.NotNull(provider.GetRequiredService<IYouTubeService>());
         Assert.NotNull(provider.GetRequiredService<IHttpClientFactory>());
+        Assert.Contains(
+            services,
+            descriptor =>
+                descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                && descriptor.ImplementationType?.Name == "CookieVerificationWorker"
+        );
     }
 
     private sealed class RecordingActivityLogger : IBusinessActivityLogger

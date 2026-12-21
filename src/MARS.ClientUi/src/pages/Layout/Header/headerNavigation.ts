@@ -70,6 +70,7 @@ export const CONTROL_ROOM_PAGES: readonly NavigationItem[] = [
   { label: "Пользователи Twitch", path: "/twitch-users", icon: "👤" },
   { label: "Автосообщения", path: "/auto-messages", icon: "📨" },
   { label: "Правила ссылок", path: "/link-rules", icon: "🧩" },
+  { label: "Cookies медиа", path: "/media-cookies", icon: "🍪" },
   { label: "Steam", path: "/steam", icon: "🎮" },
   { label: "Tekken", path: "/tekken", icon: "🥊" },
 ];

@@ -216,6 +216,11 @@
       "name": "Правила ссылок"
     },
     {
+      "path": "/media-cookies",
+      "type": "control panel",
+      "name": "Cookies медиа"
+    },
+    {
       "path": "/steam",
       "type": "control panel",
       "name": "Steam"

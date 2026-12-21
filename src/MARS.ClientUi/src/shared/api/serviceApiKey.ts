@@ -49,7 +49,10 @@ const GATEWAY_MANAGED_PATH_PREFIXES = [
  * Маршруты, где ключ ожидается от самого клиента
  * (`AuthorizationPolicy: ServiceApiKey` на маршруте Gateway).
  */
-const CLIENT_KEY_PATH_PREFIXES = ["/api/Shikimori"] as const;
+const CLIENT_KEY_PATH_PREFIXES = [
+  "/api/Shikimori",
+  "/api/YouTube/cookies",
+] as const;
 
 /** Событие отказа, которое слушает хост уведомлений. */
 export interface ServiceApiKeyRejection {

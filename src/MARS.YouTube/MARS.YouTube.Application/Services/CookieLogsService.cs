@@ -1,0 +1,217 @@
+using System.Text.RegularExpressions;
+using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.Shared.Kernel;
+using MARS.YouTube.Application.Cookies;
+using MARS.YouTube.Application.Ports;
+using Microsoft.Extensions.Logging;
+
+namespace MARS.YouTube.Application.Services;
+
+/// <summary>
+/// Чтение журнала cookies и валидация клиентских записей userscript.
+/// </summary>
+public sealed class CookieLogsService(
+    ICookieEventStore store,
+    ICookieEventRecorder events,
+    TimeProvider timeProvider,
+    ILogger<CookieLogsService> logger
+) : ICookieLogsService
+{
+    private const string StorageUnavailableMessage =
+        "Хранилище журнала cookies недоступно. Повторите попытку позже.";
+
+    private static readonly Regex ActionPattern = new(
+        "^[a-z][a-z0-9-]{0,63}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
+    public async Task<OperationResult<IReadOnlyList<CookieEventDto>>> GetLogsAsync(
+        string? provider,
+        string? source,
+        int? limit,
+        CancellationToken cancellationToken
+    )
+    {
+        string? providerSlug = null;
+
+        if (!string.IsNullOrWhiteSpace(provider))
+        {
+            if (!CookieProviderIds.TryParse(provider, out var parsedProvider))
+            {
+                return OperationResult<IReadOnlyList<CookieEventDto>>.Fail(
+                    "Неизвестный провайдер cookies."
+                );
+            }
+
+            providerSlug = CookieProviderIds.ToSlug(parsedProvider);
+        }
+
+        string? normalizedSource = null;
+
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            normalizedSource = source.Trim();
+
+            if (normalizedSource.Length > 32)
+            {
+                return OperationResult<IReadOnlyList<CookieEventDto>>.Fail(
+                    "Некорректный источник события cookies."
+                );
+            }
+        }
+
+        var normalizedLimit = limit is null or <= 0
+            ? UserscriptPolicy.DefaultLogLimit
+            : Math.Min(limit.Value, UserscriptPolicy.MaxLogLimit);
+
+        try
+        {
+            var rows = await store.QueryAsync(
+                providerSlug,
+                normalizedSource,
+                normalizedLimit,
+                cancellationToken
+            );
+
+            return OperationResult<IReadOnlyList<CookieEventDto>>.Ok(
+                rows.Select(row => new CookieEventDto(
+                        row.Id,
+                        row.OccurredAtUtc,
+                        row.Provider,
+                        row.Source,
+                        row.Action,
+                        row.Outcome,
+                        row.Level,
+                        row.Message,
+                        row.DurationMs,
+                        row.Revision
+                    ))
+                    .ToList()
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Не удалось прочитать журнал событий cookies.");
+            return OperationResult<IReadOnlyList<CookieEventDto>>.Fail(StorageUnavailableMessage);
+        }
+    }
+
+    public async Task<OperationResult> RecordClientLogAsync(
+        CookieClientLogRequest? request,
+        CancellationToken cancellationToken
+    )
+    {
+        var validation = ValidateClientLog(request);
+
+        if (validation.Error is not null)
+        {
+            return OperationResult.Fail(validation.Error);
+        }
+
+        var (provider, level, action, message) = validation.Value;
+
+        try
+        {
+            await events.RecordAsync(
+                new CookieEventEntry(
+                    timeProvider.GetUtcNow(),
+                    provider,
+                    "client",
+                    action,
+                    level switch
+                    {
+                        "error" => "failed",
+                        "warning" => "warning",
+                        _ => "recorded",
+                    },
+                    level,
+                    message,
+                    null,
+                    null
+                ),
+                cancellationToken
+            );
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось записать клиентское событие cookies {Action}.",
+                action
+            );
+        }
+
+        return OperationResult.Ok();
+    }
+
+    private static (
+        string? Error,
+        (string? Provider, string Level, string Action, string Message) Value
+    ) ValidateClientLog(CookieClientLogRequest? request)
+    {
+        if (request is null)
+        {
+            return ("Пустая запись клиентского журнала.", default);
+        }
+
+        string? providerSlug = null;
+
+        if (!string.IsNullOrWhiteSpace(request.Provider))
+        {
+            if (!CookieProviderIds.TryParse(request.Provider, out var provider))
+            {
+                return ("Неизвестный провайдер cookies.", default);
+            }
+
+            providerSlug = CookieProviderIds.ToSlug(provider);
+        }
+
+        var level = request.Level?.Trim().ToLowerInvariant();
+
+        if (level is not ("info" or "warning" or "error"))
+        {
+            return ("Уровень должен быть info, warning или error.", default);
+        }
+
+        var action = request.Action;
+
+        if (string.IsNullOrEmpty(action) || !ActionPattern.IsMatch(action))
+        {
+            return ("Действие должно соответствовать ^[a-z][a-z0-9-]{0,63}$.", default);
+        }
+
+        var message = SanitizeMessage(request.Message);
+
+        if (message is null)
+        {
+            return ("Сообщение не может быть пустым.", default);
+        }
+
+        return (null, (providerSlug, level, action, message));
+    }
+
+    private static string? SanitizeMessage(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var sanitized = new string(
+            raw.Select(character => char.IsControl(character) ? ' ' : character).ToArray()
+        ).Trim();
+
+        if (sanitized.Length == 0)
+        {
+            return null;
+        }
+
+        return sanitized.Length <= UserscriptPolicy.MaxClientLogMessageLength
+            ? sanitized
+            : sanitized[..UserscriptPolicy.MaxClientLogMessageLength];
+    }
+}
