@@ -534,9 +534,15 @@ jobs:
       - name: Сформировать заметки
         env:
           RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
         run: |
           tag="$RELEASE_TAG"
+          python3 .github/scripts/release-notes.py "$tag" > notes.md
           {
+            if [ -s notes.md ]; then
+              echo ""
+            fi
             echo "## Образы"
             echo ""
             echo "| Сервис | Образ | Digest |"
@@ -549,16 +555,13 @@ jobs:
             done
             echo ""
             echo "Полный список образов: \`ghcr.io/rxdcodx/mars-<service>:$tag\`."
-          } > notes.md
+          } >> notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       # Перевыпуск под тем же тегом — штатный сценарий, поэтому релиз не
       # создаётся повторно: gh release create падает, если релиз уже есть.
       # Пересоздание тега остаётся за человеком, CI его не двигает.
-      #
-      # Ветки намеренно асимметричны: создание нового релиза сохраняет прежний
-      # автогенерируемый changelog (--generate-notes), а у gh release edit такого
-      # флага нет, поэтому при перевыпуске тело берётся только из notes.md.
+      # Заметки одинаковы для create и edit: оба публикуют notes.md.
       - name: Опубликовать Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -572,6 +575,5 @@ jobs:
           else
             gh release create "$tag" \
               --title "MARS $tag" \
-              --generate-notes \
               --notes-file notes.md
           fi

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
+using MARS.Shared.Contracts.Twitch.Control;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Grpc;
 using MARS.Twitch.Infrastructure.Services;
@@ -64,5 +65,68 @@ public class TwitchControlGrpcServiceTests
 
         Assert.True(response.IsEventSubConnected);
         Assert.False(response.IsTwitchChatConnected);
+    }
+
+    [Fact]
+    public async Task SendChatMessageRepliesToSourceMessage()
+    {
+        var client = new Mock<ITwitchClient>();
+        client
+            .Setup(item => item.SendReplyAsync("channel", "message-id", "ответ", false))
+            .Returns(Task.CompletedTask);
+        var service = CreateService(client.Object);
+
+        var response = await service.SendChatMessage(
+            new TwitchChatSendRequest
+            {
+                Channel = "channel",
+                Message = "ответ",
+                ReplyTo = "message-id",
+            },
+            Mock.Of<ServerCallContext>()
+        );
+
+        Assert.True(response.Success);
+        client.Verify(
+            item => item.SendReplyAsync("channel", "message-id", "ответ", false),
+            Times.Once
+        );
+        client.Verify(
+            item => item.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()),
+            Times.Never
+        );
+    }
+
+    private static TwitchControlGrpcService CreateService(ITwitchClient client)
+    {
+        var eventSub = new Mock<EventSubService>(
+            Mock.Of<ITwitchAPI>(),
+            NullLogger<EventSubService>.Instance,
+            TwitchTokenServiceStub.WithoutToken(),
+            Mock.Of<IHostApplicationLifetime>(),
+            OfflineEventSub.Create()
+        );
+        var connection = new Mock<ITwitchConnectionState>();
+
+        return new TwitchControlGrpcService(
+            Mock.Of<ITwitchAPI>(),
+            client,
+            TwitchTokenServiceStub.WithoutToken(),
+            Mock.Of<ILeaderboardService>(),
+            eventSub.Object,
+            connection.Object,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<TwitchControlGrpcService>.Instance
+        );
     }
 }

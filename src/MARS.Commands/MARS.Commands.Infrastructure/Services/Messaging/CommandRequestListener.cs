@@ -11,7 +11,6 @@ using MARS.Commands.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Shared.Contracts.Twitch.Control;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -174,7 +173,8 @@ public sealed class CommandRequestListener(
                     !string.IsNullOrWhiteSpace(message.RequestId),
                     message.ReplyTo,
                     message.SourceMessageId,
-                    message.InlineMessageId
+                    message.InlineMessageId,
+                    message.UserName
                 );
 
                 await ledger.AcceptAsync(invocation, cancellationToken);
@@ -377,42 +377,19 @@ public sealed class CommandRequestListener(
 
         try
         {
-            switch (message.Platform)
+            var payload = new CommandResponsePayload(
+                message.Platform.ToString(),
+                message.ReplyTo,
+                message.SourceMessageId,
+                text
+            )
             {
-                case CommandPlatform.Twitch:
-                    await grpcClient.Twitch.SendChatMessageAsync(
-                        new MARS.Shared.Contracts.Twitch.Control.TwitchChatSendRequest
-                        {
-                            Channel = message.ReplyTo,
-                            Message = text,
-                            ReplyTo = message.SourceMessageId ?? string.Empty,
-                        },
-                        cancellationToken
-                    );
-                    break;
+                CallerId = message.UserId,
+                CallerUserName = message.UserName,
+                CallerDisplayName = message.DisplayName,
+            };
 
-                case CommandPlatform.Discord:
-                    if (ulong.TryParse(message.ReplyTo, out var channelId))
-                    {
-                        await grpcClient.Discord.SendMessageAsync(
-                            channelId.ToString(),
-                            text,
-                            cancellationToken
-                        );
-                    }
-                    break;
-
-                case CommandPlatform.Telegram:
-                    if (long.TryParse(message.ReplyTo, out var chatId))
-                    {
-                        await grpcClient.Telegram.Messages.SendAsync(
-                            chatId,
-                            text,
-                            cancellationToken
-                        );
-                    }
-                    break;
-            }
+            await new CommandResponseDelivery(grpcClient).SendAsync(payload, cancellationToken);
         }
         catch (Exception ex)
         {

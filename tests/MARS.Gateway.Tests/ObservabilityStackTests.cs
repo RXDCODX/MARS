@@ -468,6 +468,35 @@ public sealed partial class ObservabilityStackTests
         );
     }
 
+    /// <summary>
+    /// Grafana сравнивает Origin с Host в CSRF-проверке панелей и Live WebSocket.
+    /// Без сохранения исходного Host YARP отправляет в Grafana Host=grafana:3000,
+    /// и после входа под админом запросы падают с «origin not allowed».
+    /// </summary>
+    [Fact]
+    public void Маршрут_Grafana_Сохраняет_Исходный_Host()
+    {
+        var settings = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile("src", "MARS.Gateway", "appsettings.json")
+        );
+        using var document = System.Text.Json.JsonDocument.Parse(settings);
+        var route = document
+            .RootElement.GetProperty("Yarp")
+            .GetProperty("Routes")
+            .GetProperty("grafana");
+
+        Assert.True(
+            route.TryGetProperty("Transforms", out var transforms),
+            "У маршрута grafana нет Transforms."
+        );
+        Assert.Contains(
+            transforms.EnumerateArray(),
+            transform =>
+                transform.TryGetProperty("RequestHeaderOriginalHost", out var value)
+                && string.Equals(value.GetString(), "true", StringComparison.Ordinal)
+        );
+    }
+
     /// <summary>Непустые незакомментированные пути из <c>.gitignore</c>.</summary>
     private static List<string> IgnoredPaths()
     {

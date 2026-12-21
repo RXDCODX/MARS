@@ -17,4 +17,6 @@ public sealed class YouTubeCacheMedia
     public long TotalBytes { get; set; }
 
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset LastAccessUtc { get; set; } = DateTimeOffset.UtcNow;
 }

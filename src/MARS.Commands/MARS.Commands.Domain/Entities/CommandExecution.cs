@@ -18,6 +18,12 @@ public sealed class CommandExecution
 
     public string? CallerDisplayName { get; set; }
 
+    public string? CallerUserName { get; set; }
+
+    public string? ReplyTo { get; set; }
+
+    public string? SourceMessageId { get; set; }
+
     public bool IsAdmin { get; set; }
 
     public string InputHash { get; set; } = string.Empty;

@@ -12,6 +12,13 @@ public interface IDiscordApi
         CancellationToken cancellationToken = default
     );
 
+    Task SendMessageAsync(
+        string channelId,
+        string message,
+        long replyToMessageId,
+        CancellationToken cancellationToken = default
+    );
+
     Task SendFileAsync(
         ProtoDiscord.DiscordFileSendRequest request,
         CancellationToken cancellationToken = default

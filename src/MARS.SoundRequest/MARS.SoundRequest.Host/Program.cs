@@ -23,6 +23,7 @@ using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace MARS.SoundRequest.Host;
 
@@ -89,7 +90,9 @@ public class Program
         builder.Services.AddSingleton<YandexMusicResolver>();
 
         builder.Services.AddSingleton<YouTubeCacheRepository>();
-        builder.Services.AddSingleton<YouTubeMediaCacheStore>();
+        builder.Services.AddSingleton(sp => new YouTubeMediaCacheStore(
+            sp.GetRequiredService<IOptions<YouTubeCacheOptions>>().Value
+        ));
         builder.Services.AddSingleton<YouTubeMediaCacheService>();
         builder.Services.AddSingleton<IYouTubeMediaCache>(provider =>
             provider.GetRequiredService<YouTubeMediaCacheService>()
@@ -124,6 +127,12 @@ public class Program
         builder.Services.AddControllers();
 
         var app = builder.Build();
+
+        var cacheOptions = app.Services.GetRequiredService<IOptions<YouTubeCacheOptions>>().Value;
+        foreach (var warning in cacheOptions.GetLimitWarnings())
+        {
+            app.Logger.LogWarning("{Warning}", warning);
+        }
 
         app.UseMarsDefaults();
 
