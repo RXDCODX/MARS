@@ -18,6 +18,8 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
+import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
@@ -26,9 +28,6 @@ import {
 } from "../../hooks";
 import { useQueueWaitLabels } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
-
-import { RequesterInline } from "../../components/RequesterInline";
-
 import { BentoQueueRows } from "./BentoQueueRows";
 import styles from "./SoundRequestPlayerBento.module.scss";
 
@@ -176,6 +175,10 @@ export function SoundRequestPlayerBento() {
               ? getAuthorsString(currentTrack.authors)
               : "Добавьте первый трек, чтобы начать эфир"}
           </p>
+          <TrackPlatformBadge
+            track={currentTrack}
+            className={styles.platformBadge}
+          />
 
           <dl className={styles.nowMeta}>
             <div>
@@ -194,8 +197,14 @@ export function SoundRequestPlayerBento() {
             </div>
             <div>
               <dt>Далее</dt>
-              <dd>
-                {queueSnapshot.upNext[0]?.track?.trackName ?? "очередь пуста"}
+              <dd className={styles.nowNext}>
+                <span className={styles.nowNextName}>
+                  {queueSnapshot.upNext[0]?.track?.trackName ?? "очередь пуста"}
+                </span>
+                <TrackPlatformBadge
+                  track={queueSnapshot.upNext[0]?.track}
+                  className={styles.platformBadge}
+                />
               </dd>
             </div>
             <div>
@@ -415,15 +424,21 @@ export function SoundRequestPlayerBento() {
                     <span className={styles.historyName}>
                       {item.track?.trackName}
                     </span>
-                    <span className={styles.historyMeta}>
-                      {formatDuration(item.track?.duration ?? "PT0S")} ·{" "}
-                      {
-                        <RequesterInline
-                          displayName={item.requestedByDisplayName}
-                          twitchId={item.requestedByTwitchId}
-                          waitLabel={waitFor(item)}
-                        />
-                      }
+                    <span className={styles.historyMetaLine}>
+                      <span className={styles.historyMeta}>
+                        {formatDuration(item.track?.duration ?? "PT0S")} ·{" "}
+                        {
+                          <RequesterInline
+                            displayName={item.requestedByDisplayName}
+                            twitchId={item.requestedByTwitchId}
+                            waitLabel={waitFor(item)}
+                          />
+                        }
+                      </span>
+                      <TrackPlatformBadge
+                        track={item.track}
+                        className={styles.platformBadge}
+                      />
                     </span>
                   </span>
                   <button
@@ -471,8 +486,14 @@ export function SoundRequestPlayerBento() {
                     <span className={styles.nextName}>
                       {item.track?.trackName}
                     </span>
-                    <span className={styles.nextMeta}>
-                      {getAuthorsString(item.track?.authors)}
+                    <span className={styles.nextMetaLine}>
+                      <span className={styles.nextMeta}>
+                        {getAuthorsString(item.track?.authors)}
+                      </span>
+                      <TrackPlatformBadge
+                        track={item.track}
+                        className={styles.platformBadge}
+                      />
                     </span>
                   </span>
                 </li>

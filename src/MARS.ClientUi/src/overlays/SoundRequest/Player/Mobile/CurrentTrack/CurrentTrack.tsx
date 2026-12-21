@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { PlayerStateStateEnum } from "@/shared/api";
 
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { useQueueWaitLabels } from "../../hooks";
 import { usePlayerStore } from "../../stores/usePlayerStore";
 import { formatDuration, getAuthorsString } from "../../utils";
@@ -56,6 +57,7 @@ function CurrentTrackComponent() {
           <p className={styles.trackAuthor}>
             {getAuthorsString(track.authors)}
           </p>
+          <TrackPlatformBadge track={track} className={styles.platformBadge} />
           {currentQueueItem.requestedByTwitchId && (
             <p className={styles.requestedBy}>
               <RequesterInline
