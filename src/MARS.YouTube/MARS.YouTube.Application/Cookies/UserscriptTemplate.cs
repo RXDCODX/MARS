@@ -7,7 +7,7 @@ namespace MARS.YouTube.Application.Cookies;
 /// </summary>
 public static class UserscriptTemplate
 {
-    public const string LoaderVersion = "1.0.0";
+    public const string LoaderVersion = "1.1.0";
 
     public const string DefaultBody = """
 (function () {
@@ -308,6 +308,7 @@ public static class UserscriptTemplate
 // @grant        GM_setValue
 // @grant        GM_notification
 // @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
 // @connect      __HOST__
 // @run-at       document-idle
 // @updateURL    __BASE_URL__/api/YouTube/cookies/userscript.user.js
@@ -468,10 +469,38 @@ public static class UserscriptTemplate
     notify('MARS: не удалось загрузить скрипт синхронизации cookies и нет сохранённой копии.');
   }
 
+  var trustedScriptPolicy = null;
+
+  function toTrustedScript(source) {
+    var text = String(source);
+    try {
+      var api = null;
+      if (typeof trustedTypes !== 'undefined' && trustedTypes && typeof trustedTypes.createPolicy === 'function') {
+        api = trustedTypes;
+      } else if (typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.trustedTypes && typeof unsafeWindow.trustedTypes.createPolicy === 'function') {
+        api = unsafeWindow.trustedTypes;
+      }
+      if (!api) {
+        return text;
+      }
+      if (!trustedScriptPolicy) {
+        trustedScriptPolicy = api.createPolicy('mars-cookies-userscript-' + Date.now(), {
+          createScript: function (value) {
+            return String(value);
+          }
+        });
+      }
+      return trustedScriptPolicy.createScript(text);
+    } catch (e) {
+      return text;
+    }
+  }
+
   function executeBody(runtime) {
     var scriptRevision = Number(runtime.revision);
+    var source = String(runtime.content);
     try {
-      var factory = new Function(
+      var parameterNames = [
         'GM_cookie',
         'GM_xmlhttpRequest',
         'GM_getValue',
@@ -484,9 +513,20 @@ public static class UserscriptTemplate
         'provider',
         'hostname',
         'providerRoots',
-        'reportClientLog',
-        String(runtime.content)
-      );
+        'reportClientLog'
+      ];
+      var factory;
+      try {
+        factory = new Function(
+          ...parameterNames,
+          toTrustedScript(source)
+        );
+      } catch (createError) {
+        // CSP YouTube требует TrustedScript для eval/Function; новый Function
+        // может быть недоступен в песочнице, тогда собираем его через eval.
+        var wrapper = '(function(' + parameterNames.join(',') + '){\n' + source + '\n})';
+        factory = eval(toTrustedScript(wrapper));
+      }
       factory(
         GM_cookie,
         GM_xmlhttpRequest,

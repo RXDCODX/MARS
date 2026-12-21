@@ -39,7 +39,7 @@ public class UserscriptTemplateTests
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
 
-        Assert.Contains("@version      1.0.0", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      1.1.0", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "@match        https://*.google.com/*",
@@ -77,6 +77,7 @@ public class UserscriptTemplateTests
         Assert.Contains("@grant        GM_setValue", loader, StringComparison.Ordinal);
         Assert.Contains("@grant        GM_notification", loader, StringComparison.Ordinal);
         Assert.Contains("@grant        GM_registerMenuCommand", loader, StringComparison.Ordinal);
+        Assert.Contains("@grant        unsafeWindow", loader, StringComparison.Ordinal);
         Assert.Contains("@connect      mars.example.com", loader, StringComparison.Ordinal);
         Assert.Contains("@run-at       document-idle", loader, StringComparison.Ordinal);
         Assert.Contains(
@@ -111,6 +112,13 @@ public class UserscriptTemplateTests
         Assert.Contains("'hostname'", loader, StringComparison.Ordinal);
         Assert.Contains("'providerRoots'", loader, StringComparison.Ordinal);
         Assert.Contains("'reportClientLog'", loader, StringComparison.Ordinal);
+        Assert.Contains("trustedTypes.createPolicy", loader, StringComparison.Ordinal);
+        Assert.Contains("createScript", loader, StringComparison.Ordinal);
+        Assert.Contains(
+            "factory = eval(toTrustedScript(wrapper))",
+            loader,
+            StringComparison.Ordinal
+        );
         Assert.Contains("new Function(", loader, StringComparison.Ordinal);
     }
 
