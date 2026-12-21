@@ -11,6 +11,7 @@ import {
 } from "@/shared/api/manual/youtubeCookies";
 import { messageOf } from "@/shared/types/OperationResult";
 
+import MediaCookieConsoleScriptCard from "./components/MediaCookieConsoleScriptCard";
 import MediaCookieDeleteModal from "./components/MediaCookieDeleteModal";
 import MediaCookieProviderCard from "./components/MediaCookieProviderCard";
 import {
@@ -269,6 +270,10 @@ const MediaCookiesPage: React.FC = () => {
           )}
         </div>
       )}
+
+      <div className="mt-4">
+        <MediaCookieConsoleScriptCard />
+      </div>
 
       <MediaCookieDeleteModal
         open={deleteTarget !== undefined}
