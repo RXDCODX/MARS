@@ -1,14 +1,15 @@
 using System.Collections.Concurrent;
+using MARS.Shared.Contracts;
 
 namespace MARS.Twitch.Infrastructure.Extensions;
 
 public static class TwitchConstants
 {
-    public const string ChannelId = "785975641";
-    public const string Channel = "rxdcodx";
-    public const string BotName = "catisaai";
-    public const string BotId = "888848441";
-    public const string SevenTvUserId = "01G9FVE50G00022RD2T09E7QXC";
+    public const string ChannelId = MARS.Shared.Contracts.TwitchConstants.ChannelId;
+    public const string Channel = MARS.Shared.Contracts.TwitchConstants.Channel;
+    public const string BotName = MARS.Shared.Contracts.TwitchConstants.BotName;
+    public const string BotId = MARS.Shared.Contracts.TwitchConstants.BotId;
+    public const string SevenTvUserId = MARS.Shared.Contracts.TwitchConstants.SevenTvUserId;
 
     /// <summary>
     /// Blacklisted user IDs. Updated by TwitchBlackListService.
