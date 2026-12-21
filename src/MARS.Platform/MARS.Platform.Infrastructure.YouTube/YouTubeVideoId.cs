@@ -9,7 +9,7 @@ namespace MARS.Platform.Infrastructure.YouTube;
 /// </summary>
 public static class YouTubeVideoId
 {
-    public const string WatchBaseUrl = "https://www.youtube.com/watch?v=";
+    private const string WatchBaseUrl = "https://www.youtube.com/watch?v=";
 
     private static readonly string[] VideoPathSegments = ["embed", "shorts", "live", "v", "e"];
 

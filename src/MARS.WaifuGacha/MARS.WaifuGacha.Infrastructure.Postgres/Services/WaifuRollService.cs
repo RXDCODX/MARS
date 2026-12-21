@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
@@ -335,7 +336,7 @@ public class WaifuRollService(
     )
     {
         var result = await cooldownConfiguration.GetCooldownAsync(
-            WaifuGachaRootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeysConstants.WaifuRollType,
             cancellationToken
         );
 

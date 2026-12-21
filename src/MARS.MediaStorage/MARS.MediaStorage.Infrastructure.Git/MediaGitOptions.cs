@@ -7,7 +7,7 @@ namespace MARS.MediaStorage.Infrastructure.Git;
 /// </summary>
 public sealed class MediaGitOptions
 {
-    public const string SectionName = "MediaGit";
+    private const string SectionName = "MediaGit";
 
     /// <summary>
     /// Мастер-ключ. При <c>false</c> локальная рабочая копия всё равно проверяется,

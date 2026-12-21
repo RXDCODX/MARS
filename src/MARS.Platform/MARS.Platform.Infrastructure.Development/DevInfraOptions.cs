@@ -25,7 +25,7 @@ namespace MARS.Platform.Infrastructure.Development;
 public sealed class DevInfraOptions
 {
     /// <summary>Имя секции конфигурации.</summary>
-    public const string SectionName = "Dev";
+    private const string SectionName = "Dev";
 
     /// <summary>
     /// Включён ли автостарт.

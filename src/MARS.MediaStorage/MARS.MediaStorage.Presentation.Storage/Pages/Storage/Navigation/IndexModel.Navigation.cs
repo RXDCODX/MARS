@@ -19,7 +19,7 @@ public sealed partial class IndexModel
     /// Сколько файлов показывать в узле дерева. В каталогах вроде miku_monday
     /// лежат сотни файлов: полный список в дереве вытесняет сами каталоги.
     /// </summary>
-    public const int TreeFileLimit = 40;
+    private const int TreeFileLimit = 40;
 
     public string DirectoryUrl(string? directory) =>
         BuildUrl(directory, null, 1, false, null, Expanded);

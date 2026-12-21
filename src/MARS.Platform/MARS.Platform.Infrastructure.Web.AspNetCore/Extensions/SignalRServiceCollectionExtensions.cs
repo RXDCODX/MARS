@@ -36,7 +36,7 @@ public static class SignalRServiceCollectionExtensions
     /// не хватало бы, и клиент получал бы ошибку про размер вместо работающего
     /// экрана.
     /// </remarks>
-    public const int MaximumReceiveMessageSize = 256 * 1024;
+    private const int MaximumReceiveMessageSize = 256 * 1024;
 
     public static IServiceCollection AddMarsSignalR(
         this IServiceCollection services,

@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;

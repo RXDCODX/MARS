@@ -68,13 +68,13 @@ public class DiscordTtsVoiceRelayService(
     /// Но TTL буфера — 5 минут, и глубокая очередь длинного аудио может его
     /// пережить: тогда узел получит 404, а фраза пропустится с warning.
     /// </summary>
-    internal const int MaxQueuedPhrases = 32;
+    private const int MaxQueuedPhrases = 32;
 
     /// <summary>
     /// Сколько подряд неудачных восстановлений допустимо, прежде чем релей
     /// перестанет дёргать канал каждые несколько секунд и уйдёт на паузу.
     /// </summary>
-    internal const int MaxConsecutiveVoiceSessionFailures = 3;
+    private const int MaxConsecutiveVoiceSessionFailures = 3;
 
     /// <summary>Пауза между неудачными установками голосовой сессии до лимита.</summary>
     internal TimeSpan VoiceSessionBackoff { get; set; } = TimeSpan.FromSeconds(10);

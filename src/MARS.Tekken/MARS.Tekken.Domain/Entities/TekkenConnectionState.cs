@@ -3,7 +3,7 @@ namespace MARS.Tekken.Domain.Entities;
 /// <summary>Rolling-сессия Cosmos API для аккаунта-коллектора.</summary>
 public sealed class TekkenConnectionState
 {
-    public const int SingletonId = 1;
+    private const int SingletonId = 1;
 
     public int Id { get; set; } = SingletonId;
 

@@ -16,7 +16,7 @@ namespace MARS.MediaStorage.Application.Media;
 /// </remarks>
 public static class TrashPathBuilder
 {
-    public const string TrashFolder = "_trash";
+    private const string TrashFolder = "_trash";
 
     private const int ShortHashLength = 8;
 

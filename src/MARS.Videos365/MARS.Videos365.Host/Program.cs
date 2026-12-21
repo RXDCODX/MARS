@@ -1,6 +1,7 @@
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Videos365;
 using MARS.Shared.Contracts.Telegram;
 using MARS.Videos365.Application.Configuration;
 using MARS.Videos365.Application.Ports;
@@ -29,7 +30,7 @@ public class Program
         builder.Services.AddHttpClient();
 
         builder.Services.Configure<Config365>(
-            builder.Configuration.GetSection(Config365.SectionName)
+            builder.Configuration.GetSection(Config365Constants.SectionName)
         );
 
         // Проверка доступности источника и уведомление администраторов.

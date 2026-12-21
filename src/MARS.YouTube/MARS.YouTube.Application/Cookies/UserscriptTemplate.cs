@@ -7,9 +7,9 @@ namespace MARS.YouTube.Application.Cookies;
 /// </summary>
 public static class UserscriptTemplate
 {
-    public const string LoaderVersion = "1.1.2";
+    private const string LoaderVersion = "1.1.2";
 
-    public const string DefaultBody = """
+    private const string DefaultBody = """
 (function () {
   'use strict';
   var roots = providerRoots && providerRoots[provider] ? providerRoots[provider] : [];

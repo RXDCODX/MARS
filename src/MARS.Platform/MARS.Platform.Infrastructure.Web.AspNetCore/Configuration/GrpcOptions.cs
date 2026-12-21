@@ -6,7 +6,7 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 /// </summary>
 public class GrpcOptions
 {
-    public const string SectionName = "Grpc";
+    private const string SectionName = "Grpc";
 
     public int HttpPort { get; set; } = 8080;
 

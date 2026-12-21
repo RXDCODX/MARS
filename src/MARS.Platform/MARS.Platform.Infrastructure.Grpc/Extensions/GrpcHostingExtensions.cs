@@ -1,6 +1,7 @@
 using Grpc.AspNetCore.Server;
 using MARS.Platform.Infrastructure.Grpc.Authentication;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -14,7 +15,7 @@ public static class GrpcHostingExtensions
     public static WebApplicationBuilder AddMarsGrpcHosting(this WebApplicationBuilder builder)
     {
         var options =
-            builder.Configuration.GetSection(GrpcOptions.SectionName).Get<GrpcOptions>()
+            builder.Configuration.GetSection(GrpcOptionsConstants.SectionName).Get<GrpcOptions>()
             ?? new GrpcOptions();
 
         builder.WebHost.ConfigureKestrel(kestrel =>

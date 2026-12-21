@@ -691,7 +691,7 @@ public class DiscordGatewayService(
     }
 
     /// <summary>Сколько последних сообщений канала просматривает проверка ответа.</summary>
-    internal const int OwnReplyLookupLimit = 50;
+    private const int OwnReplyLookupLimit = 50;
 
     /// <summary>
     /// Есть ли среди сообщений ответ бота на <paramref name="messageId"/>.

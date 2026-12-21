@@ -19,7 +19,7 @@ public class ServiceApiKeyAuthenticationHandler(
     IOptions<ServiceAuthOptions> authOptions
 ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    public const string SchemeName = "ServiceApiKey";
+    private const string SchemeName = "ServiceApiKey";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {

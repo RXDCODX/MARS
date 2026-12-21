@@ -6,7 +6,7 @@ namespace MARS.Videos365.Application.Configuration;
 /// </summary>
 public class Config365
 {
-    public const string SectionName = "Config365";
+    private const string SectionName = "Config365";
 
     public string Site { get; set; } = string.Empty;
     public string Login { get; set; } = string.Empty;

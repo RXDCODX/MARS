@@ -10,7 +10,7 @@ public sealed class RouletteImageProxyService(
     IRouletteImageCacheStore imageCacheStore
 )
 {
-    public const string HttpClientName = "roulette-image-proxy";
+    private const string HttpClientName = "roulette-image-proxy";
 
     private const int MaxImageBytes = 5 * 1024 * 1024;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);

@@ -8,7 +8,7 @@ namespace MARS.Twitch.Application.Services;
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class TwitchInboxStore
 {
-    public const int Capacity = 150;
+    private const int Capacity = 150;
 
     private readonly object _lock = new();
     private readonly LinkedList<TwitchInboxEntry> _entries = new();

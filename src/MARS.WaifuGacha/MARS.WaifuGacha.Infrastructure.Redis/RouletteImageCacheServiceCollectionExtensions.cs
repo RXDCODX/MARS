@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.WaifuGacha.Application.Caching;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +16,7 @@ public static class RouletteImageCacheServiceCollectionExtensions
     )
     {
         services.Configure<RouletteImageCacheOptions>(
-            configuration.GetSection(RouletteImageCacheOptions.SectionName)
+            configuration.GetSection(RouletteImageCacheOptionsConstants.SectionName)
         );
         services.AddSingleton<RouletteImageCacheStore>();
         services.AddSingleton<IRouletteImageCacheStore>(sp =>

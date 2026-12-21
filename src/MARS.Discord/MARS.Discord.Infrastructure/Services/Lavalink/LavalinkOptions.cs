@@ -6,7 +6,7 @@ namespace MARS.Discord.Infrastructure.Services.Lavalink;
 /// </summary>
 public sealed class LavalinkOptions
 {
-    public const string SectionName = "Lavalink";
+    private const string SectionName = "Lavalink";
 
     /// <summary>
     /// Хост узла. В compose это DNS-имя сервиса (<c>lavalink</c>), локально — localhost.

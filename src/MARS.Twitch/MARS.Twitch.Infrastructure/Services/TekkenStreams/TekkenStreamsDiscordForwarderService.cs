@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
@@ -225,8 +226,8 @@ public class TekkenStreamsDiscordForwarderService(
             var response = await api
                 .Helix.Streams.GetStreamsAsync(
                     first: 100,
-                    gameIds: [TekkenStreamsSyncPolicy.TekkenGameId],
-                    languages: [TekkenStreamsSyncPolicy.StreamLanguage]
+                    gameIds: [TekkenStreamsSyncPolicyConstants.TekkenGameId],
+                    languages: [TekkenStreamsSyncPolicyConstants.StreamLanguage]
                 )
                 .WaitAsync(cancellationToken);
 

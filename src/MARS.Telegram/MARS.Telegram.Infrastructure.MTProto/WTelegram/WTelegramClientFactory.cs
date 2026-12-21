@@ -32,10 +32,10 @@ public sealed class WTelegramClientFactory(
 ) : IWTelegramClientFactory
 {
     /// <summary>Имя сессии бота: у пользовательского аккаунта своя строка.</summary>
-    public const string BotSessionName = "bot";
+    private const string BotSessionName = "bot";
 
     /// <summary>Имя сессии пользовательского аккаунта.</summary>
-    public const string UserSessionName = "user";
+    private const string UserSessionName = "user";
 
     /// <summary>
     /// Признаки того, что входу нужен код. Их два, и оба взяты с живого запуска:
@@ -62,7 +62,7 @@ public sealed class WTelegramClientFactory(
     /// Ключ кода подтверждения входа. Именно <c>verification_code</c>: клиент
     /// спрашивает его под этим именем и на <c>code</c> не смотрит.
     /// </summary>
-    public const string VerificationCodeKey = "verification_code";
+    private const string VerificationCodeKey = "verification_code";
 
     /// <inheritdoc />
     public bool AwaitingCode => _lastLoginError is not null && NeedsCode(_lastLoginError);

@@ -9,7 +9,7 @@ namespace MARS.Telegram.Application.Booru;
 /// </remarks>
 public static class TagValidator
 {
-    public const int MaxTags = 2;
+    private const int MaxTags = 2;
 
     public static bool IsValidTagCount(string tags, int maxTags = MaxTags)
     {

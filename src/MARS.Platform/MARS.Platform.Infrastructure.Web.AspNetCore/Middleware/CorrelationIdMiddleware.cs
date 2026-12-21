@@ -5,7 +5,7 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Middleware;
 
 public class CorrelationIdMiddleware
 {
-    public const string CorrelationIdHeader = "X-Correlation-ID";
+    private const string CorrelationIdHeader = "X-Correlation-ID";
 
     private readonly RequestDelegate _next;
 

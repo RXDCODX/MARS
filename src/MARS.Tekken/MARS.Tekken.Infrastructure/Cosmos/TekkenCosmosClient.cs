@@ -21,7 +21,7 @@ public sealed class TekkenCosmosClient(
     ILogger<TekkenCosmosClient> logger
 ) : ITekkenApiClient
 {
-    public const string HttpClientName = "TekkenCosmos";
+    private const string HttpClientName = "TekkenCosmos";
     private const string TitleCode = "025448";
     private const int Platform = 3;
     private const int BattleVersion = 30301;

@@ -9,7 +9,7 @@ namespace MARS.Discord.Infrastructure.Services.Lavalink;
 /// </summary>
 internal static class LavalinkProtocol
 {
-    internal const int DefaultVolume = 100;
+    private const int DefaultVolume = 100;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

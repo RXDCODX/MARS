@@ -14,7 +14,7 @@ namespace MARS.Telegram.Application.Services;
 public sealed class TelegramInboxStore
 {
     /// <summary>Сколько записей держим в памяти.</summary>
-    public const int Capacity = 50;
+    private const int Capacity = 50;
 
     private readonly object _lock = new();
     private readonly LinkedList<TelegramInboxEntry> _entries = new();

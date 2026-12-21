@@ -29,9 +29,9 @@ public sealed class TelegramBotApiClient(
 )
 {
     /// <summary>Имя HTTP-клиента, у которого настроен прокси Bot API.</summary>
-    public const string HttpClientName = "TelegramBotApi";
+    private const string HttpClientName = "TelegramBotApi";
 
-    public const string DefaultBaseUrl = "https://api.telegram.org";
+    private const string DefaultBaseUrl = "https://api.telegram.org";
 
     /// <summary>
     /// Заменяет меню команд бота целиком: Telegram хранит список на своей стороне,

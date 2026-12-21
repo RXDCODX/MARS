@@ -19,7 +19,7 @@ public sealed class MediaArtifactDownloader(
 {
     private readonly ILogger<MediaArtifactDownloader> _logger = logger;
 
-    public const string HttpClientName = "mars-media-artifact";
+    private const string HttpClientName = "mars-media-artifact";
 
     public async Task<Stream> DownloadAsync(
         string url,

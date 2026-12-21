@@ -5,7 +5,7 @@ namespace MARS.Commands.Application.Services.TekkenFrameData;
 /// </summary>
 public sealed class TekkenFrameDataOptions
 {
-    public const string SectionName = "TekkenFrameData";
+    private const string SectionName = "TekkenFrameData";
 
     public string BaseUrl { get; set; } = "https://okizeme.gg";
     public TimeSpan SitemapRefreshInterval { get; set; } = TimeSpan.FromHours(24);

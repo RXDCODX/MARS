@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Serilog.Core;
 using Serilog.Events;
@@ -34,7 +35,7 @@ public sealed class TelegramLogSink : ILogEventSink, IDisposable
     /// Сервис, который принимает журнал. Он не отправляет журнал сам себе:
     /// иначе его собственные ошибки доставки возвращались бы к нему же.
     /// </summary>
-    public const string OwnerServiceName = "MARS.Telegram";
+    private const string OwnerServiceName = "MARS.Telegram";
 
     private readonly string _serviceName;
     private readonly LogEventLevel _minimumLevel;
@@ -96,10 +97,10 @@ public sealed class TelegramLogSink : ILogEventSink, IDisposable
             {
                 var address = ResolveAddress(configuration);
                 var apiKey = configuration[
-                    $"{ServiceAuthOptions.SectionName}:{nameof(ServiceAuthOptions.ApiKey)}"
+                    $"{ServiceAuthOptionsConstants.SectionName}:{nameof(ServiceAuthOptions.ApiKey)}"
                 ];
                 var apiKeyHeaderName = configuration[
-                    $"{ServiceAuthOptions.SectionName}:{nameof(ServiceAuthOptions.ApiKeyHeaderName)}"
+                    $"{ServiceAuthOptionsConstants.SectionName}:{nameof(ServiceAuthOptions.ApiKeyHeaderName)}"
                 ];
                 var publisher = new GrpcTelegramLogPublisher(address, apiKey, apiKeyHeaderName);
 
@@ -197,12 +198,12 @@ public sealed class TelegramLogSink : ILogEventSink, IDisposable
     /// </exception>
     private static Uri ResolveAddress(IConfiguration configuration)
     {
-        var configured = configuration[$"{GrpcOptions.SectionName}:Endpoints:Telegram"];
+        var configured = configuration[$"{GrpcOptionsConstants.SectionName}:Endpoints:Telegram"];
 
         return !string.IsNullOrWhiteSpace(configured)
             ? new Uri(configured, UriKind.Absolute)
             : throw new InvalidOperationException(
-                $"Свойство {GrpcOptions.SectionName}:Endpoints:Telegram не задана"
+                $"Свойство {GrpcOptionsConstants.SectionName}:Endpoints:Telegram не задана"
             );
     }
 

@@ -2,6 +2,7 @@
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -54,7 +55,7 @@ public sealed class AudioControllerCommandsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.Configure<ServiceAuthOptions>(
-            configuration.GetSection(ServiceAuthOptions.SectionName)
+            configuration.GetSection(ServiceAuthOptionsConstants.SectionName)
         );
         services.AddMarsAudioControllerClient(configuration);
         await using var provider = services.BuildServiceProvider();

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using MARS.Shared.Constants.SoundRequest;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
@@ -164,21 +165,26 @@ public sealed class YouTubeMediaCacheService(
         var key = new YouTubeCacheKey(videoId, kind);
         var state = _states.GetOrAdd(
             key,
-            static _ => new KindState(Statuses.Queued, null, null, null)
+            static _ => new KindState(StatusesConstants.Queued, null, null, null)
         );
 
-        if (state.Status is Statuses.Failed or Statuses.Ready or Statuses.Downloading)
+        if (
+            state.Status
+            is StatusesConstants.Failed
+                or StatusesConstants.Ready
+                or StatusesConstants.Downloading
+        )
         {
             return;
         }
 
-        _states[key] = state with { Status = Statuses.Queued, FailureReason = null };
+        _states[key] = state with { Status = StatusesConstants.Queued, FailureReason = null };
     }
 
     internal void MarkDownloading(string videoId, YouTubeMediaKind kind)
     {
         _states[new YouTubeCacheKey(videoId, kind)] = new KindState(
-            Statuses.Downloading,
+            StatusesConstants.Downloading,
             null,
             null,
             null
@@ -194,15 +200,15 @@ public sealed class YouTubeMediaCacheService(
     {
         var key = new YouTubeCacheKey(videoId, kind);
         var previous = _states.TryGetValue(key, out var existing) ? existing.Status : null;
-        _states[key] = new KindState(Statuses.Ready, null, container, formatId);
+        _states[key] = new KindState(StatusesConstants.Ready, null, container, formatId);
 
-        return previous != Statuses.Ready;
+        return previous != StatusesConstants.Ready;
     }
 
     internal void MarkFailed(string videoId, YouTubeMediaKind kind, string reason)
     {
         _states[new YouTubeCacheKey(videoId, kind)] = new KindState(
-            Statuses.Failed,
+            StatusesConstants.Failed,
             reason,
             null,
             null
@@ -211,7 +217,7 @@ public sealed class YouTubeMediaCacheService(
 
     internal bool IsFailed(string videoId, YouTubeMediaKind kind) =>
         _states.TryGetValue(new YouTubeCacheKey(videoId, kind), out var state)
-        && state.Status == Statuses.Failed;
+        && state.Status == StatusesConstants.Failed;
 
     internal void RemoveState(string videoId)
     {
@@ -279,12 +285,12 @@ public sealed class YouTubeMediaCacheService(
             var audioState = GetState(videoId, YouTubeMediaKind.Audio);
             YouTubeMediaKind? selectedKind = null;
             string? container = null;
-            if (videoState.Status == Statuses.Ready)
+            if (videoState.Status == StatusesConstants.Ready)
             {
                 selectedKind = YouTubeMediaKind.Video;
                 container = videoState.Container;
             }
-            else if (audioState.Status == Statuses.Ready)
+            else if (audioState.Status == StatusesConstants.Ready)
             {
                 selectedKind = YouTubeMediaKind.Audio;
                 container = audioState.Container;
@@ -318,8 +324,8 @@ public sealed class YouTubeMediaCacheService(
         var audioStatus = audio.Status;
         var videoStatus = video.Status;
         var overall = OverallStatus(audioStatus, videoStatus);
-        var videoReady = videoStatus == Statuses.Ready;
-        var audioReady = audioStatus == Statuses.Ready;
+        var videoReady = videoStatus == StatusesConstants.Ready;
+        var audioReady = audioStatus == StatusesConstants.Ready;
         var kind = videoReady ? YouTubeMediaKind.Video : YouTubeMediaKind.Audio;
         var container = videoReady ? video.Container : audio.Container;
         var mediaUrl =
@@ -378,12 +384,12 @@ public sealed class YouTubeMediaCacheService(
             }
             else if (
                 _states.TryGetValue(new YouTubeCacheKey(videoId, kind), out var state)
-                && state.Status == Statuses.Ready
+                && state.Status == StatusesConstants.Ready
             )
             {
                 _states[new YouTubeCacheKey(videoId, kind)] = state with
                 {
-                    Status = Statuses.Evicted,
+                    Status = StatusesConstants.Evicted,
                     Container = null,
                     FormatId = null,
                 };
@@ -418,15 +424,15 @@ public sealed class YouTubeMediaCacheService(
         if (available)
         {
             var previous = _states.TryGetValue(key, out var existing) ? existing.Status : null;
-            _states[key] = new KindState(Statuses.Ready, null, container, formatId);
-            return previous != Statuses.Ready;
+            _states[key] = new KindState(StatusesConstants.Ready, null, container, formatId);
+            return previous != StatusesConstants.Ready;
         }
 
-        if (_states.TryGetValue(key, out var state) && state.Status == Statuses.Ready)
+        if (_states.TryGetValue(key, out var state) && state.Status == StatusesConstants.Ready)
         {
             _states[key] = state with
             {
-                Status = Statuses.Evicted,
+                Status = StatusesConstants.Evicted,
                 Container = null,
                 FormatId = null,
             };
@@ -445,13 +451,16 @@ public sealed class YouTubeMediaCacheService(
     private bool HasActiveState(string videoId) =>
         Kinds.Any(kind =>
             _states.TryGetValue(new YouTubeCacheKey(videoId, kind), out var state)
-            && state.Status is Statuses.Queued or Statuses.Downloading or Statuses.Failed
+            && state.Status
+                is StatusesConstants.Queued
+                    or StatusesConstants.Downloading
+                    or StatusesConstants.Failed
         );
 
     private KindState GetState(string videoId, YouTubeMediaKind kind) =>
         _states.TryGetValue(new YouTubeCacheKey(videoId, kind), out var state)
             ? state
-            : new KindState(Statuses.None, null, null, null);
+            : new KindState(StatusesConstants.None, null, null, null);
 
     private static YouTubeCachedMedia CreateCachedMedia(
         YouTubeMediaKind kind,
@@ -466,29 +475,33 @@ public sealed class YouTubeMediaCacheService(
 
     private static string OverallStatus(string audioStatus, string videoStatus)
     {
-        if (audioStatus == Statuses.Failed || videoStatus == Statuses.Failed)
+        if (audioStatus == StatusesConstants.Failed || videoStatus == StatusesConstants.Failed)
         {
-            return Statuses.Failed;
+            return StatusesConstants.Failed;
         }
 
-        if (audioStatus == Statuses.Ready)
+        if (audioStatus == StatusesConstants.Ready)
         {
-            return videoStatus is Statuses.Ready or Statuses.None or Statuses.Evicted
-                ? Statuses.Ready
+            return
+                videoStatus
+                    is StatusesConstants.Ready
+                        or StatusesConstants.None
+                        or StatusesConstants.Evicted
+                ? StatusesConstants.Ready
                 : videoStatus;
         }
 
-        if (audioStatus == Statuses.Queued)
+        if (audioStatus == StatusesConstants.Queued)
         {
-            return Statuses.Queued;
+            return StatusesConstants.Queued;
         }
 
-        if (audioStatus == Statuses.Downloading)
+        if (audioStatus == StatusesConstants.Downloading)
         {
-            return Statuses.Downloading;
+            return StatusesConstants.Downloading;
         }
 
-        return videoStatus != Statuses.None ? videoStatus : Statuses.None;
+        return videoStatus != StatusesConstants.None ? videoStatus : StatusesConstants.None;
     }
 
     private sealed record KindState(
@@ -500,11 +513,11 @@ public sealed class YouTubeMediaCacheService(
 
     private static class Statuses
     {
-        public const string None = "none";
-        public const string Queued = "queued";
-        public const string Downloading = "downloading";
-        public const string Ready = "ready";
-        public const string Failed = "failed";
-        public const string Evicted = "evicted";
+        private const string None = "none";
+        private const string Queued = "queued";
+        private const string Downloading = "downloading";
+        private const string Ready = "ready";
+        private const string Failed = "failed";
+        private const string Evicted = "evicted";
     }
 }

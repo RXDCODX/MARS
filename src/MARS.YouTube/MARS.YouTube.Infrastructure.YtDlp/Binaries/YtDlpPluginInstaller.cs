@@ -11,7 +11,7 @@ public sealed class YtDlpPluginInstaller(
     ILogger<YtDlpPluginInstaller> logger
 ) : IYtDlpPluginInstaller
 {
-    public const string HttpClientName = "MARS.YouTube.Plugin";
+    private const string HttpClientName = "MARS.YouTube.Plugin";
     private const string PoTokenFileName = "bgutil-ytdlp-pot-provider.zip";
     private const string YandexMusicFileName = "yt-dlp-yandex-music.whl";
 

@@ -11,7 +11,7 @@ public static class MarsHubsSwaggerExtensions
     /// <summary>
     /// Имя документа Swashbuckle с описанием SignalR-хабов.
     /// </summary>
-    public const string HubsDocumentName = "hubs";
+    private const string HubsDocumentName = "hubs";
 
     /// <summary>
     /// Добавляет второй Swagger-документ <c>hubs</c> с описанием SignalR-хабов.

@@ -10,10 +10,10 @@ namespace MARS.Steam.Application.Services;
 public static partial class SteamMessageFormatter
 {
     /// <summary>Текст по умолчанию, когда цель не задала свой шаблон.</summary>
-    public const string DefaultLobbyTemplate = "🎮 {game}: лобби открыто — {link}";
+    private const string DefaultLobbyTemplate = "🎮 {game}: лобби открыто — {link}";
 
     /// <summary>Текст сообщения «лобби закрыто».</summary>
-    public const string DefaultLobbyClosedTemplate = "🎮 {game}: лобби закрыто";
+    private const string DefaultLobbyClosedTemplate = "🎮 {game}: лобби закрыто";
 
     public static string Format(string? template, SteamMessageContext context)
     {

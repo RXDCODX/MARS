@@ -15,7 +15,7 @@ namespace MARS.Gateway;
 public sealed class ServiceApiKeyHeaderTransformProvider(IOptions<ServiceAuthOptions> authOptions)
     : ITransformProvider
 {
-    public const string MetadataKey = "MARS.ServiceApiKey";
+    private const string MetadataKey = "MARS.ServiceApiKey";
 
     public void ValidateRoute(TransformRouteValidationContext context) { }
 

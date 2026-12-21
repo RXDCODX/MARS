@@ -1,4 +1,5 @@
 using System.Threading;
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services;

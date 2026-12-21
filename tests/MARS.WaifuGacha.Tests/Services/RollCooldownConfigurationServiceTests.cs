@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
@@ -29,7 +30,7 @@ public class RollCooldownConfigurationServiceTests
     public async Task MissingConfigurationFallsBackToTwentyMinutes()
     {
         var cooldown = await _service.GetCooldownAsync(
-            WaifuGachaRootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeysConstants.WaifuRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -39,10 +40,10 @@ public class RollCooldownConfigurationServiceTests
     [Fact]
     public async Task ConfiguredValueIsRead()
     {
-        await SeedAsync(WaifuGachaRootStateKeys.FumoRollCooldownMinutes, "45");
+        await SeedAsync(WaifuGachaRootStateKeysConstants.FumoRollCooldownMinutes, "45");
 
         var cooldown = await _service.GetCooldownAsync(
-            WaifuGachaRootStateKeys.FumoRollType,
+            WaifuGachaRootStateKeysConstants.FumoRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -60,10 +61,10 @@ public class RollCooldownConfigurationServiceTests
     [InlineData("")]
     public async Task UnusableValuesFallBackToDefault(string value)
     {
-        await SeedAsync(WaifuGachaRootStateKeys.MikuRollCooldownMinutes, value);
+        await SeedAsync(WaifuGachaRootStateKeysConstants.MikuRollCooldownMinutes, value);
 
         var cooldown = await _service.GetCooldownAsync(
-            WaifuGachaRootStateKeys.MikuRollType,
+            WaifuGachaRootStateKeysConstants.MikuRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -77,7 +78,7 @@ public class RollCooldownConfigurationServiceTests
     [Fact]
     public async Task UnknownRollTypeUsesWaifuKey()
     {
-        await SeedAsync(WaifuGachaRootStateKeys.WaifuRollCooldownMinutes, "7");
+        await SeedAsync(WaifuGachaRootStateKeysConstants.WaifuRollCooldownMinutes, "7");
 
         var cooldown = await _service.GetCooldownAsync(
             "что-то новое",

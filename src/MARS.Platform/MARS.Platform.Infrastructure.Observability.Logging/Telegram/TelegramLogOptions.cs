@@ -19,15 +19,15 @@ namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 /// </remarks>
 public sealed class TelegramLogOptions
 {
-    public const string EnabledKey = "Telegram:LogEnabled";
-    public const string MinimumLevelKey = "Telegram:LogMinimumLevel";
-    public const string QueueCapacityKey = "Telegram:LogQueueCapacity";
-    public const string MaxAttemptsKey = "Telegram:LogMaxAttempts";
+    private const string EnabledKey = "Telegram:LogEnabled";
+    private const string MinimumLevelKey = "Telegram:LogMinimumLevel";
+    private const string QueueCapacityKey = "Telegram:LogQueueCapacity";
+    private const string MaxAttemptsKey = "Telegram:LogMaxAttempts";
 
-    public const bool DefaultEnabled = true;
-    public const string DefaultMinimumLevel = "Error";
-    public const int DefaultQueueCapacity = 256;
-    public const int DefaultMaxAttempts = 3;
+    private const bool DefaultEnabled = true;
+    private const string DefaultMinimumLevel = "Error";
+    private const int DefaultQueueCapacity = 256;
+    private const int DefaultMaxAttempts = 3;
 
     /// <summary>
     /// Включена ли доставка. По умолчанию включена: недоставленная ошибка

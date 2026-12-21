@@ -12,7 +12,7 @@ namespace MARS.YouTube.Infrastructure.Postgres.DependencyInjection;
 
 public static class YouTubeCookiesPostgresExtensions
 {
-    public const string ConnectionName = "YouTubeCookiesDb";
+    private const string ConnectionName = "YouTubeCookiesDb";
 
     public static IServiceCollection AddYouTubeCookiesPostgres(
         this IServiceCollection services,

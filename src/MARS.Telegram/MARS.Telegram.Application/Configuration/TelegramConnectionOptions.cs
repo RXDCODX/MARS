@@ -13,7 +13,7 @@ namespace MARS.Telegram.Application.Configuration;
 /// </remarks>
 public class TelegramConnectionOptions
 {
-    public const string SectionName = "Telegram:Connection";
+    private const string SectionName = "Telegram:Connection";
 
     /// <summary>Первая пауза перед повтором входа.</summary>
     public int InitialDelaySeconds { get; set; } = 5;

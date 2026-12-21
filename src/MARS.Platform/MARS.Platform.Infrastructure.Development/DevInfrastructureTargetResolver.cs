@@ -20,13 +20,13 @@ namespace MARS.Platform.Infrastructure.Development;
 public static class DevInfrastructureTargetResolver
 {
     /// <summary>Имя службы postgres в compose.</summary>
-    public const string PostgresService = "postgres";
+    private const string PostgresService = "postgres";
 
     /// <summary>Имя службы брокера в compose.</summary>
-    public const string RabbitMqService = "rabbitmq";
+    private const string RabbitMqService = "rabbitmq";
 
     /// <summary>Имя службы трейсов в compose.</summary>
-    public const string TempoService = "tempo";
+    private const string TempoService = "tempo";
 
     /// <summary>Порт postgres по умолчанию: в строке подключения его может не быть.</summary>
     private const int DefaultPostgresPort = 5432;

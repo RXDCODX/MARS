@@ -30,7 +30,7 @@ public sealed class TwitchAuthRedirectUriProvider(
     /// Путь обработчика кода авторизации. Совпадение с маршрутом контроллера
     /// проверяется тестом: иначе ссылка снова уведёт туда, где обработчика нет.
     /// </summary>
-    public const string CallbackPath = "/api/TwitchAuth/user-auth";
+    private const string CallbackPath = "/api/TwitchAuth/user-auth";
 
     /// <summary>
     /// Адрес обработчика кода: настройка, иначе адрес сервиса с

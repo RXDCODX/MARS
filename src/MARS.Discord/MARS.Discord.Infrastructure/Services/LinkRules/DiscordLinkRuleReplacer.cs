@@ -31,13 +31,13 @@ public sealed class DiscordLinkRuleReplacer(
 ) : IHostedService
 {
     /// <summary>Предел длины сообщения Discord.</summary>
-    internal const int MaxReplyLength = 2000;
+    private const int MaxReplyLength = 2000;
 
     /// <summary>Догон читает только сообщения за последние 72 часа.</summary>
     internal static readonly TimeSpan BackfillWindow = TimeSpan.FromHours(72);
 
     /// <summary>Последние 50 сообщений канала — потолок одного прохода догона.</summary>
-    internal const int BackfillMessageLimit = 50;
+    private const int BackfillMessageLimit = 50;
 
     private static readonly TimeSpan BackfillChannelDelay = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan ConnectionPollInterval = TimeSpan.FromSeconds(1);

@@ -2,7 +2,7 @@ namespace MARS.Admin.Application.Configuration;
 
 public sealed class ServiceEndpoints
 {
-    public const string SectionName = "ServiceEndpoints";
+    private const string SectionName = "ServiceEndpoints";
 
     public string TwitchCore { get; set; } = "http://twitch-core:8080";
     public string WaifuGacha { get; set; } = "http://waifu-gacha:8080";

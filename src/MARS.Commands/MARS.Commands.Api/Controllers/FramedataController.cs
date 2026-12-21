@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using MARS.Commands.Application.Services.TekkenFrameData;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Kernel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MARS.Commands.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 [Route("api/[controller]")]
 [ExcludeFromCodeCoverage]
 public sealed class FramedataController(

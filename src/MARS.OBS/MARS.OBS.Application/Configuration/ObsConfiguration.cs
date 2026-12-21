@@ -2,7 +2,7 @@ namespace MARS.OBS.Application.Configuration;
 
 public class ObsConfiguration
 {
-    public const string SectionName = "Obs";
+    private const string SectionName = "Obs";
 
     public string Host { get; set; } = "localhost";
     public int Port { get; set; } = 4455;

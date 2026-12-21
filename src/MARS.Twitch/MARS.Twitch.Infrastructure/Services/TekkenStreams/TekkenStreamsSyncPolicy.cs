@@ -9,10 +9,10 @@ namespace MARS.Twitch.Infrastructure.Services.TekkenStreams;
 public static class TekkenStreamsSyncPolicy
 {
     /// <summary>Категория Tekken в Twitch (Game ID).</summary>
-    public const string TekkenGameId = "538054672";
+    private const string TekkenGameId = "538054672";
 
     /// <summary>Язык стримов: только русскоязычные.</summary>
-    public const string StreamLanguage = "ru";
+    private const string StreamLanguage = "ru";
 
     /// <summary>Интервал обновления списка стримов. В монолите — пять минут.</summary>
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);

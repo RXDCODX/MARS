@@ -5,7 +5,7 @@ namespace MARS.Platform.Infrastructure.YouTube;
 /// </summary>
 public sealed class YouTubeClientOptions
 {
-    public const string SectionName = "YouTube";
+    private const string SectionName = "YouTube";
 
     /// <summary>Базовый адрес сервиса внутри compose-сети.</summary>
     public string BaseUrl { get; set; } = "http://youtube:8080";

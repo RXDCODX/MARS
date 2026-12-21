@@ -12,7 +12,7 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 /// </remarks>
 public class ShikimoriSiteOptions
 {
-    public const string SectionName = "Shikimori";
+    private const string SectionName = "Shikimori";
 
     public string ShikimoriSite { get; set; } = "https://shikimori.io";
 }

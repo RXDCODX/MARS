@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Grpc.Core;
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Shared.Contracts.TelegramLog;
 using MARS.Shared.Contracts.TelegramMessage;
@@ -266,7 +267,7 @@ public class TelegramGrpcServicesTests
     private TelegramLogGrpcService LogService(
         string botToken = "token",
         long[]? logChatIds = null,
-        int rateLimitPerMinute = TelegramLogRateLimiter.DefaultLimitPerMinute
+        int rateLimitPerMinute = TelegramLogRateLimiterConstants.DefaultLimitPerMinute
     ) =>
         new(
             _sender.Object,

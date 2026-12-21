@@ -11,7 +11,7 @@ public class TwitchConfiguration
     /// (OAuth чата, AccessToken/RefreshToken) в конфигурации больше не хранятся:
     /// они получаются только через OAuth-флоу самого сервиса.
     /// </remarks>
-    public const string SectionName = "Twitch";
+    private const string SectionName = "Twitch";
 
 #pragma warning disable CS8618
     public string ClientId { get; set; }

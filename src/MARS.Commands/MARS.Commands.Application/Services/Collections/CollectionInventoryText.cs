@@ -13,7 +13,7 @@ namespace MARS.Commands.Application.Services.Collections;
 internal static class CollectionInventoryText
 {
     /// <summary>Предел длины списка предметов.</summary>
-    public const int MaxListLength = 450;
+    private const int MaxListLength = 450;
 
     public static string Format(string userName, CollectionInventoryView inventory, string unit)
     {

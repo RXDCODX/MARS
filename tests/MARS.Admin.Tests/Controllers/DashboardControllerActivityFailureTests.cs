@@ -4,6 +4,7 @@ using MARS.Admin.Api.Services;
 using MARS.Admin.Application.Services.Logging;
 using MARS.Admin.Application.Services.ServiceManager;
 using MARS.Admin.Infrastructure.Postgres.Data;
+using MARS.Shared.Constants.Admin;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -132,7 +133,7 @@ public class DashboardControllerActivityFailureTests
         await using var provider = services.BuildServiceProvider();
 
         var factory = provider.GetRequiredService<IHttpClientFactory>();
-        using var client = factory.CreateClient(LokiOptions.HttpClientName);
+        using var client = factory.CreateClient(LokiOptionsConstants.HttpClientName);
 
         Assert.Equal(TimeSpan.FromSeconds(45), client.Timeout);
     }

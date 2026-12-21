@@ -7,6 +7,8 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Platform;
+using MARS.Shared.Constants.SoundRequest;
 using MARS.Shared.Contracts.SoundRequest;
 using MARS.SoundRequest.Api.Hubs;
 using MARS.SoundRequest.Application.Configuration;
@@ -44,10 +46,10 @@ public class Program
 
         // Configuration
         builder.Services.Configure<SoundRequestConfiguration>(
-            builder.Configuration.GetSection(SoundRequestConfiguration.SectionName)
+            builder.Configuration.GetSection(SoundRequestConfigurationConstants.SectionName)
         );
         builder.Services.Configure<YouTubeCacheOptions>(
-            builder.Configuration.GetSection(YouTubeCacheOptions.SectionName)
+            builder.Configuration.GetSection(YouTubeCacheOptionsConstants.SectionName)
         );
 
         // Database
@@ -140,7 +142,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.SoundRequest.Api.Grpc.SoundRequestControlGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGet("/", () => "MARS.SoundRequest is running");
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают

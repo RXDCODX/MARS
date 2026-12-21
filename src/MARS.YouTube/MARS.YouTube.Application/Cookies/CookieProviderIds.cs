@@ -5,8 +5,8 @@ namespace MARS.YouTube.Application.Cookies;
 /// </summary>
 public static class CookieProviderIds
 {
-    public const string YouTube = "youtube";
-    public const string YandexMusic = "yandex-music";
+    private const string YouTube = "youtube";
+    private const string YandexMusic = "yandex-music";
 
     public static IReadOnlyList<string> All { get; } = [YouTube, YandexMusic];
 

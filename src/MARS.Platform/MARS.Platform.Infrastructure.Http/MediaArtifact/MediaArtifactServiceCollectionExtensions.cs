@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,7 +9,7 @@ namespace MARS.Platform.Infrastructure.Http.MediaArtifact;
 [ExcludeFromCodeCoverage]
 public static class MediaArtifactServiceCollectionExtensions
 {
-    public const string HttpClientName = MediaArtifactDownloader.HttpClientName;
+    private const string HttpClientName = MediaArtifactDownloaderConstants.HttpClientName;
 
     public static IServiceCollection AddMediaArtifactDownloader(this IServiceCollection services)
     {

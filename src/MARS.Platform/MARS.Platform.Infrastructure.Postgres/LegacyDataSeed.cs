@@ -31,7 +31,7 @@ namespace MARS.Platform.Infrastructure.Postgres;
 public static class LegacyDataSeed
 {
     /// <summary>Схема, в которую разворачивается дамп <c>pg_dump</c> перед переносом.</summary>
-    public const string StagingSchema = "public";
+    private const string StagingSchema = "public";
 
     /// <summary>Отдельный долларовый тег: <c>$$</c> может встретиться в SQL-теле.</summary>
     private const string BlockTag = "$mars_seed$";

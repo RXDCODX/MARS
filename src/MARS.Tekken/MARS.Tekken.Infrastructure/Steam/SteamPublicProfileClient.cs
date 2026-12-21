@@ -11,7 +11,7 @@ public sealed class SteamPublicProfileClient(
     ILogger<SteamPublicProfileClient> logger
 ) : ISteamProfileClient
 {
-    public const string HttpClientName = "TekkenSteamCommunity";
+    private const string HttpClientName = "TekkenSteamCommunity";
 
     public async Task<SteamPublicProfile?> GetPublicProfileAsync(
         string steamId64,

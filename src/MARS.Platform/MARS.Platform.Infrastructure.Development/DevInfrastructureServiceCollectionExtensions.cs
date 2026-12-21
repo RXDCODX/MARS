@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -29,7 +30,7 @@ public static class DevInfrastructureServiceCollectionExtensions
     /// </summary>
     /// <param name="services">Коллекция сервисов.</param>
     /// <param name="configuration">
-    /// Конфигурация сервиса: из секции <see cref="DevInfraOptions.SectionName"/>
+    /// Конфигурация сервиса: из секции <see cref="DevInfraOptionsConstants.SectionName"/>
     /// читаются флаг и списки служб.
     /// </param>
     /// <remarks>
@@ -42,7 +43,9 @@ public static class DevInfrastructureServiceCollectionExtensions
         IConfiguration configuration
     )
     {
-        services.Configure<DevInfraOptions>(configuration.GetSection(DevInfraOptions.SectionName));
+        services.Configure<DevInfraOptions>(
+            configuration.GetSection(DevInfraOptionsConstants.SectionName)
+        );
 
         services.TryAddSingleton<IDevEndpointProbe, TcpEndpointProbe>();
         services.TryAddSingleton<IDevProcessRunner, DevProcessRunner>();

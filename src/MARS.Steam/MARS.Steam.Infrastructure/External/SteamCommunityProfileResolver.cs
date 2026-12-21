@@ -19,7 +19,7 @@ public sealed partial class SteamCommunityProfileResolver(
     ILogger<SteamCommunityProfileResolver> logger
 ) : ISteamProfileResolver
 {
-    public const string HttpClientName = "SteamCommunity";
+    private const string HttpClientName = "SteamCommunity";
 
     public async Task<string?> ResolveAsync(
         string input,

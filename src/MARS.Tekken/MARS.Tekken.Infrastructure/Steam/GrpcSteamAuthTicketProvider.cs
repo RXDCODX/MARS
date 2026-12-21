@@ -12,7 +12,7 @@ public sealed class GrpcSteamAuthTicketProvider(
     ILogger<GrpcSteamAuthTicketProvider> logger
 ) : ISteamAuthTicketProvider
 {
-    public const uint TekkenAppId = 1778820;
+    private const uint TekkenAppId = 1778820;
 
     public async Task<SteamAuthTicket> GetTicketAsync(CancellationToken cancellationToken = default)
     {

@@ -23,7 +23,7 @@ public sealed class SteamStoreAppNames(
     ILogger<SteamStoreAppNames> logger
 ) : ISteamAppNameResolver
 {
-    public const string HttpClientName = "SteamStore";
+    private const string HttpClientName = "SteamStore";
 
     private readonly ConcurrentDictionary<int, string> _cache = new();
 

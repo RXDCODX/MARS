@@ -21,7 +21,7 @@ namespace MARS.MediaStorage.Presentation.Storage;
 public static class StorageUiAssets
 {
     /// <summary>Префикс, под которым раздаются файлы страницы хранилища.</summary>
-    public const string RequestPath = "/storage-ui/assets";
+    private const string RequestPath = "/storage-ui/assets";
 
     private static readonly Dictionary<string, string> ContentTypes = new(
         StringComparer.OrdinalIgnoreCase

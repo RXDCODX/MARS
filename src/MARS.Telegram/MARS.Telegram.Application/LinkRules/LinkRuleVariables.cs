@@ -7,22 +7,22 @@ namespace MARS.Telegram.Application.LinkRules;
 /// </summary>
 public static class LinkRuleVariables
 {
-    public const string ChatId = "chatId";
-    public const string ChatTitle = "chatTitle";
-    public const string ChatType = "chatType";
-    public const string MessageId = "messageId";
-    public const string UserId = "userId";
-    public const string Username = "username";
-    public const string FirstName = "firstName";
-    public const string LastName = "lastName";
-    public const string DisplayName = "displayName";
-    public const string UserMention = "userMention";
-    public const string ChatMention = "chatMention";
-    public const string MessageLink = "messageLink";
-    public const string ReplyToId = "replyToId";
-    public const string IsBot = "isBot";
-    public const string Date = "date";
-    public const string Time = "time";
+    private const string ChatId = "chatId";
+    private const string ChatTitle = "chatTitle";
+    private const string ChatType = "chatType";
+    private const string MessageId = "messageId";
+    private const string UserId = "userId";
+    private const string Username = "username";
+    private const string FirstName = "firstName";
+    private const string LastName = "lastName";
+    private const string DisplayName = "displayName";
+    private const string UserMention = "userMention";
+    private const string ChatMention = "chatMention";
+    private const string MessageLink = "messageLink";
+    private const string ReplyToId = "replyToId";
+    private const string IsBot = "isBot";
+    private const string Date = "date";
+    private const string Time = "time";
 
     public static IReadOnlyList<LinkRuleVariableInfo> All { get; } =
     [

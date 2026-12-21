@@ -15,7 +15,7 @@ namespace MARS.Telegram.Application.Logging;
 public static class TelegramAlertFormatter
 {
     /// <summary>Лимит длины сообщения в Telegram.</summary>
-    public const int MaxMessageLength = 4096;
+    private const int MaxMessageLength = 4096;
 
     private const int MaxAlerts = 10;
 

@@ -14,6 +14,8 @@ using MARS.Platform.Infrastructure.Http;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Commands;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -53,10 +55,10 @@ public class Program
         builder.Services.AddSingleton<ICommandService, CommandExecutorService>();
 
         builder.Services.Configure<TekkenFrameDataOptions>(
-            builder.Configuration.GetSection(TekkenFrameDataOptions.SectionName)
+            builder.Configuration.GetSection(TekkenFrameDataOptionsConstants.SectionName)
         );
         builder.Services.Configure<TekkenRedisOptions>(
-            builder.Configuration.GetSection(TekkenRedisOptions.SectionName)
+            builder.Configuration.GetSection(TekkenRedisOptionsConstants.SectionName)
         );
         builder.Services.AddSingleton<ITekkenRedisCache, RedisTekkenCache>();
         builder.Services.AddHttpClient<ITekkenFrameDataSource, OkizemeFrameDataSource>(
@@ -99,9 +101,9 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.Commands.Api.Grpc.CommandsControlGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGrpcService<MARS.Commands.Api.Grpc.CommandsCatalogGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGet("/", () => "MARS.Commands is running");
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают

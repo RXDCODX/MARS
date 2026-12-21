@@ -5,6 +5,7 @@ using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Alerts;
 using MARS.TTS.Api.Hub.Hubs;
 using MARS.TTS.Application.Models;
@@ -82,7 +83,7 @@ public class Program
         app.MapStaticAssets();
 
         app.MapGrpcService<MARS.TTS.Api.Grpc.Grpc.TtsControlGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapHub<TtsHub>("/hubs/tts");
         app.MapGet("/", () => "MARS.TTS is running");
 

@@ -6,7 +6,7 @@ namespace MARS.AudioController.Application.Configuration;
 /// </summary>
 public class AudioControllerConfiguration
 {
-    public const string SectionName = "AudioController";
+    private const string SectionName = "AudioController";
 
     /// <summary>
     /// Базовый адрес сервиса. Используется клиентами для логирования и как

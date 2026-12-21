@@ -15,7 +15,7 @@ public sealed class YtDlpYouTubeApi(HttpClient httpClient, IOptions<YouTubeClien
         IYtDlpMediaApi
 {
     /// <summary>Имя именованного <see cref="HttpClient"/> в DI.</summary>
-    public const string HttpClientName = "mars-youtube";
+    private const string HttpClientName = "mars-youtube";
 
     private const int PlaylistVideosLimit = 200;
     private const int MaxDetailLength = 300;

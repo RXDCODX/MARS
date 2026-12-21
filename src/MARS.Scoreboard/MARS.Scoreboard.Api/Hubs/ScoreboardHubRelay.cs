@@ -26,13 +26,13 @@ public class ScoreboardHubRelay(
     /// Имя подписки реле. На поведение не влияет: имя нужно только для
     /// исключения отправителя из рассылки.
     /// </summary>
-    public const string SubscriberId = "scoreboard";
+    private const string SubscriberId = "scoreboard";
 
     /// <summary>
     /// Ёмкость очереди реле. Стандартных 64 хватает: события табло идут на
     /// каждое изменение счёта, и всплеска сотен записей не бывает.
     /// </summary>
-    public const int SubscriptionCapacity = 128;
+    private const int SubscriptionCapacity = 128;
 
     private EventSubscription<ScoreboardEvent>? _subscription;
 

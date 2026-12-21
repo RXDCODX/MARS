@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using MARS.Shared.Constants.Twitch;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -37,9 +39,7 @@ public class MessageValidationBuilderTests
     [Fact]
     public async Task ChatMessageFromMainChannelPasses()
     {
-        var builder = Builder(
-            Channel: MARS.Twitch.Infrastructure.Extensions.TwitchConstants.Channel
-        );
+        var builder = Builder(Channel: MARS.Shared.Constants.Twitch.TwitchConstants.Channel);
 
         var result = await builder.RequireChannel().ValidateAsync();
 
@@ -265,8 +265,8 @@ public class MessageValidationBuilderTests
     public async Task BlacklistedUserIsRejectedSilently()
     {
         const string userId = "blacklisted-user-for-test";
-        var original = TwitchConstants.BlackListedUserIds;
-        TwitchConstants.BlackListedUserIds = [userId];
+        var original = TwitchBlacklistState.BlackListedUserIds;
+        TwitchBlacklistState.BlackListedUserIds = [userId];
 
         try
         {
@@ -280,7 +280,7 @@ public class MessageValidationBuilderTests
         }
         finally
         {
-            TwitchConstants.BlackListedUserIds = original;
+            TwitchBlacklistState.BlackListedUserIds = original;
         }
     }
 
@@ -291,8 +291,8 @@ public class MessageValidationBuilderTests
     public async Task BlacklistedUserIsRejectedLoudly()
     {
         const string userId = "blacklisted-user-for-test-loud";
-        var original = TwitchConstants.BlackListedUserIds;
-        TwitchConstants.BlackListedUserIds = [userId];
+        var original = TwitchBlacklistState.BlackListedUserIds;
+        TwitchBlacklistState.BlackListedUserIds = [userId];
 
         try
         {
@@ -307,7 +307,7 @@ public class MessageValidationBuilderTests
         }
         finally
         {
-            TwitchConstants.BlackListedUserIds = original;
+            TwitchBlacklistState.BlackListedUserIds = original;
         }
     }
 }

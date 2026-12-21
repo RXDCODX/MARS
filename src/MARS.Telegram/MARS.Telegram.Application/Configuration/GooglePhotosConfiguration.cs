@@ -2,7 +2,7 @@ namespace MARS.Telegram.Application.Configuration;
 
 public class GooglePhotosConfiguration
 {
-    public const string SectionName = "GooglePhotos";
+    private const string SectionName = "GooglePhotos";
 
     public bool Enabled { get; set; }
     public string ClientId { get; set; } = string.Empty;

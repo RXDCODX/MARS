@@ -5,7 +5,7 @@ namespace MARS.YouTube.Api.Rest.RateLimiting;
 /// </summary>
 public sealed class CookieRateLimitOptions
 {
-    public const string SectionName = "CookieRateLimiting";
+    private const string SectionName = "CookieRateLimiting";
 
     public int SyncPermitLimit { get; set; } = 30;
 

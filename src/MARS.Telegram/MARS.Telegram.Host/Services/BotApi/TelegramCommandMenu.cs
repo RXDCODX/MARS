@@ -13,10 +13,10 @@ namespace MARS.Telegram.Host.Services.BotApi;
 /// </remarks>
 public static class TelegramCommandMenu
 {
-    public const int MaxCommands = 100;
-    public const int MaxCommandLength = 32;
-    public const int MaxDescriptionLength = 256;
-    public const int MinDescriptionLength = 3;
+    private const int MaxCommands = 100;
+    private const int MaxCommandLength = 32;
+    private const int MaxDescriptionLength = 256;
+    private const int MinDescriptionLength = 3;
 
     public static TelegramCommandMenuResult Build(IEnumerable<TelegramCommand> catalog)
     {

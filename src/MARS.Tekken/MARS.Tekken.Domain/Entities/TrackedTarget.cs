@@ -3,7 +3,7 @@ namespace MARS.Tekken.Domain.Entities;
 /// <summary>Единственная активная цель слежки и последний снимок её профиля.</summary>
 public sealed class TrackedTarget
 {
-    public const int SingletonId = 1;
+    private const int SingletonId = 1;
 
     public int Id { get; set; } = SingletonId;
 

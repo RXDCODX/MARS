@@ -17,7 +17,7 @@ namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 public static class TelegramLogLevel
 {
     /// <summary>Порог по умолчанию: ошибки и только они.</summary>
-    public const LogEventLevel Default = LogEventLevel.Error;
+    private const LogEventLevel Default = LogEventLevel.Error;
 
     /// <summary>
     /// Разбирает имя уровня. Пустое и незнакомое значение даёт порог по

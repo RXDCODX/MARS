@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Infrastructure.Services.Emotes;
 using Microsoft.Extensions.Configuration;

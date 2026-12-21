@@ -8,7 +8,7 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 /// </summary>
 public class RabbitMqOptions
 {
-    public const string SectionName = "RabbitMq";
+    private const string SectionName = "RabbitMq";
 
     public string Host { get; set; } = "localhost";
     public int Port { get; set; } = 5672;

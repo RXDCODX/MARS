@@ -9,7 +9,7 @@ namespace MARS.WaifuGacha.Infrastructure.Redis;
 
 public sealed class RouletteImageCacheOptions
 {
-    public const string SectionName = "Redis";
+    private const string SectionName = "Redis";
 
     public string ConnectionString { get; set; } = "redis:6379";
 

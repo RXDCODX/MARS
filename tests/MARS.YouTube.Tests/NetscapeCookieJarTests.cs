@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 
 namespace MARS.YouTube.Tests;
@@ -137,14 +138,14 @@ public class NetscapeCookieJarTests
     [Fact]
     public void RejectsTooManyLinesAndOversizedPayload()
     {
-        var lines = new string[NetscapeCookieJar.MaxLines + 1];
+        var lines = new string[NetscapeCookieJarConstants.MaxLines + 1];
         Array.Fill(lines, "# comment");
         var tooManyLines = string.Join('\n', lines);
 
         var result = NetscapeCookieJar.ParseAndFilter(tooManyLines, CookieProvider.YouTube);
         Assert.False(result.Success);
 
-        var oversized = new string('x', NetscapeCookieJar.MaxUploadBytes + 1);
+        var oversized = new string('x', NetscapeCookieJarConstants.MaxUploadBytes + 1);
         var big = NetscapeCookieJar.ParseAndFilter(oversized, CookieProvider.YouTube);
         Assert.False(big.Success);
     }
@@ -153,7 +154,7 @@ public class NetscapeCookieJarTests
     public void RejectsTooManyRelevantCookies()
     {
         var lines = Enumerable
-            .Range(0, NetscapeCookieJar.MaxCookies + 1)
+            .Range(0, NetscapeCookieJarConstants.MaxCookies + 1)
             .Select(index => $".youtube.com\tTRUE\t/\tTRUE\t1\tname{index}\tvalue{index}");
         var result = NetscapeCookieJar.ParseAndFilter(
             string.Join('\n', lines),

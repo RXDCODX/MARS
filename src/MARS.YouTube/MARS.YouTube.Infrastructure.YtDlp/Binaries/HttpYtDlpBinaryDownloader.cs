@@ -9,7 +9,7 @@ namespace MARS.YouTube.Infrastructure.YtDlp.Binaries;
 public sealed class HttpYtDlpBinaryDownloader(IHttpClientFactory httpClientFactory)
     : IYtDlpBinaryDownloader
 {
-    public const string HttpClientName = "MARS.YouTube.YtDlp";
+    private const string HttpClientName = "MARS.YouTube.YtDlp";
 
     public async Task DownloadAsync(
         Uri source,

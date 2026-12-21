@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Observability.Logging.Telegram;
+using MARS.Shared.Constants.Platform;
 using Serilog.Events;
 
 namespace MARS.Shared.Tests.Logging;
@@ -47,6 +48,6 @@ public class TelegramLogLevelTests
     [Fact]
     public void DefaultIsError()
     {
-        Assert.Equal(LogEventLevel.Error, TelegramLogLevel.Default);
+        Assert.Equal(LogEventLevel.Error, TelegramLogLevelConstants.Default);
     }
 }

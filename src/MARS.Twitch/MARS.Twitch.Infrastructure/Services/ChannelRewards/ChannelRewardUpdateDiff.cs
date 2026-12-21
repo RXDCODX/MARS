@@ -12,7 +12,7 @@ namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 /// </summary>
 internal static class ChannelRewardUpdateDiff
 {
-    internal const string DefaultBackgroundColor = "#9146FF";
+    private const string DefaultBackgroundColor = "#9146FF";
 
     internal static bool ApplyDefinitionMetadata(
         ChannelRewardRecord record,

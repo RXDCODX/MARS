@@ -10,17 +10,17 @@ namespace MARS.Twitch.Api.Endpoints;
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class TwitchConsolePage
 {
-    public const string StatusApiPath = "/api/TwitchAuth/status";
+    private const string StatusApiPath = "/api/TwitchAuth/status";
 
-    public const string IdentityApiPath = "/api/TwitchConsole/identity";
+    private const string IdentityApiPath = "/api/TwitchConsole/identity";
 
-    public const string InboxApiPath = "/api/TwitchConsole/inbox";
+    private const string InboxApiPath = "/api/TwitchConsole/inbox";
 
-    public const string JoinApiPath = "/api/TwitchConsole/channel/join";
+    private const string JoinApiPath = "/api/TwitchConsole/channel/join";
 
-    public const string SendApiPath = "/api/TwitchConsole/chat/send";
+    private const string SendApiPath = "/api/TwitchConsole/chat/send";
 
-    public const string ReconnectApiPath = "/api/TwitchAuth/reconnect";
+    private const string ReconnectApiPath = "/api/TwitchAuth/reconnect";
 
     private const int PollIntervalMs = 3000;
 

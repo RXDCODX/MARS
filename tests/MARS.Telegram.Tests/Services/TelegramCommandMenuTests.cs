@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Contracts.Commands.Catalog;
 using MARS.Telegram.Host.Services.BotApi;
 
@@ -46,7 +47,7 @@ public class TelegramCommandMenuTests
     [Fact]
     public void Меню_Отбрасывает_Имена_Вне_Алфавита_BotApi()
     {
-        var tooLong = new string('a', TelegramCommandMenu.MaxCommandLength + 1);
+        var tooLong = new string('a', TelegramCommandMenuConstants.MaxCommandLength + 1);
 
         var menu = TelegramCommandMenu.Build([
             Command("with space", "Пробел в имени"),
@@ -80,7 +81,10 @@ public class TelegramCommandMenuTests
         var menu = TelegramCommandMenu.Build([Command("long", new string('я', 300))]);
 
         Assert.Single(menu.Commands);
-        Assert.Equal(TelegramCommandMenu.MaxDescriptionLength, menu.Commands[0].Description.Length);
+        Assert.Equal(
+            TelegramCommandMenuConstants.MaxDescriptionLength,
+            menu.Commands[0].Description.Length
+        );
     }
 
     /// <summary>
@@ -90,13 +94,14 @@ public class TelegramCommandMenuTests
     [Fact]
     public void Меню_Не_Разрывает_Суррогатную_Пару_При_Обрезке()
     {
-        var description = new string('a', TelegramCommandMenu.MaxDescriptionLength - 1) + "😀";
+        var description =
+            new string('a', TelegramCommandMenuConstants.MaxDescriptionLength - 1) + "😀";
 
         var menu = TelegramCommandMenu.Build([Command("emoji", description)]);
 
         Assert.Single(menu.Commands);
         Assert.Equal(
-            TelegramCommandMenu.MaxDescriptionLength - 1,
+            TelegramCommandMenuConstants.MaxDescriptionLength - 1,
             menu.Commands[0].Description.Length
         );
         Assert.False(char.IsHighSurrogate(menu.Commands[0].Description[^1]));
@@ -118,12 +123,12 @@ public class TelegramCommandMenuTests
     public void Меню_Ограничено_Ста_Командами()
     {
         var catalog = Enumerable
-            .Range(0, TelegramCommandMenu.MaxCommands + 50)
+            .Range(0, TelegramCommandMenuConstants.MaxCommands + 50)
             .Select(index => Command($"command{index}", "Описание команды"));
 
         var menu = TelegramCommandMenu.Build(catalog);
 
-        Assert.Equal(TelegramCommandMenu.MaxCommands, menu.Commands.Count);
+        Assert.Equal(TelegramCommandMenuConstants.MaxCommands, menu.Commands.Count);
         Assert.Equal(50, menu.Rejected.Count);
     }
 

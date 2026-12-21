@@ -5,7 +5,7 @@ namespace MARS.Settings.Domain;
 /// </summary>
 public sealed class LinkRuleGlobalState
 {
-    public const int SingletonId = 1;
+    private const int SingletonId = 1;
 
     public int Id { get; set; } = SingletonId;
 

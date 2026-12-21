@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -39,7 +40,7 @@ public sealed class DevPrometheusTargetRegistrar : IDevPrometheusTargetRegistrar
     /// Тот же путь смонтирован в контейнер Prometheus только dev-оверрайдом: в
     /// боевом стенде хостовые процессы не появляются, а каталог был бы лишним.
     /// </remarks>
-    public const string TargetsDirectory = "data/prometheus-local";
+    private const string TargetsDirectory = "data/prometheus-local";
 
     /// <summary>Адрес хоста из контейнера: на Windows и macOS он есть сам.</summary>
     /// <remarks>
@@ -47,7 +48,7 @@ public sealed class DevPrometheusTargetRegistrar : IDevPrometheusTargetRegistrar
     /// контейнера Prometheus — тем же приёмом, что и AudioController ходит к
     /// микшеру Windows.
     /// </remarks>
-    public const string HostAddress = "host.docker.internal";
+    private const string HostAddress = "host.docker.internal";
 
     /// <summary>Ключ конфигурации с портом, который сервис объявляет целью.</summary>
     /// <remarks>
@@ -56,7 +57,7 @@ public sealed class DevPrometheusTargetRegistrar : IDevPrometheusTargetRegistrar
     /// профиля и порт цели обязаны совпадать, иначе Prometheus опросил бы не тот
     /// адрес.
     /// </remarks>
-    public const string MetricsPortKey = "Dev:MetricsPort";
+    private const string MetricsPortKey = "Dev:MetricsPort";
 
     /// <summary>Суффикс инстанса хостового процесса.</summary>
     private const string InstanceSuffix = "-host";
@@ -169,7 +170,7 @@ public sealed class DevPrometheusTargetRegistrar : IDevPrometheusTargetRegistrar
             _logger.LogWarning(
                 "Цель Prometheus не объявлена: от {ContentRoot} вверх не нашлось {Compose} — корень репозитория не найден.",
                 _environment.ContentRootPath,
-                DevInfrastructureCompose.ComposeFile
+                DevInfrastructureComposeConstants.ComposeFile
             );
         }
         else if (service is null)

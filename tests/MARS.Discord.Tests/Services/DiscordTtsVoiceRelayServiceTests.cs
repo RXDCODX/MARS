@@ -7,6 +7,7 @@ using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.Lavalink;
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Discord;
 using MARS.Shared.Contracts.TTS;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Logging;
@@ -663,7 +664,7 @@ public class DiscordTtsVoiceRelayServiceTests
                 entry.Level == LogLevel.Warning
                 && entry.Message.Contains("подряд", StringComparison.Ordinal)
                 && entry.Message.Contains(
-                    DiscordTtsVoiceRelayService.MaxConsecutiveVoiceSessionFailures.ToString(
+                    DiscordTtsVoiceRelayServiceConstants.MaxConsecutiveVoiceSessionFailures.ToString(
                         System.Globalization.CultureInfo.InvariantCulture
                     ),
                     StringComparison.Ordinal
@@ -846,7 +847,7 @@ public class DiscordTtsVoiceRelayServiceTests
         _hub.RaiseAudio("blocking", [1], durationMs: 10);
         await WaitUntilAsync(() => _lavalink.LoadedUrls.Count == 1);
 
-        for (var index = 0; index <= DiscordTtsVoiceRelayService.MaxQueuedPhrases; index++)
+        for (var index = 0; index <= DiscordTtsVoiceRelayServiceConstants.MaxQueuedPhrases; index++)
         {
             _hub.RaiseAudio($"overflow-{index}", [1], durationMs: 10);
         }
@@ -854,7 +855,7 @@ public class DiscordTtsVoiceRelayServiceTests
         loadGate.TrySetResult();
 
         await WaitUntilAsync(() =>
-            _lavalink.LoadedUrls.Count == DiscordTtsVoiceRelayService.MaxQueuedPhrases + 1
+            _lavalink.LoadedUrls.Count == DiscordTtsVoiceRelayServiceConstants.MaxQueuedPhrases + 1
         );
 
         Assert.DoesNotContain(
@@ -869,7 +870,7 @@ public class DiscordTtsVoiceRelayServiceTests
             _lavalink.LoadedUrls,
             url =>
                 url.EndsWith(
-                    $"/overflow-{DiscordTtsVoiceRelayService.MaxQueuedPhrases}",
+                    $"/overflow-{DiscordTtsVoiceRelayServiceConstants.MaxQueuedPhrases}",
                     StringComparison.Ordinal
                 )
         );

@@ -9,8 +9,8 @@ namespace MARS.YouTube.Infrastructure.YtDlp;
 /// </summary>
 public static class YtDlpArguments
 {
-    public const string AudioSelector = "bestaudio[ext=m4a]/bestaudio";
-    public const int YandexMusicPlaylistMaxLimit = 25;
+    private const string AudioSelector = "bestaudio[ext=m4a]/bestaudio";
+    private const int YandexMusicPlaylistMaxLimit = 25;
 
     public static IReadOnlyList<string> BuildMetadata(
         string videoUrl,

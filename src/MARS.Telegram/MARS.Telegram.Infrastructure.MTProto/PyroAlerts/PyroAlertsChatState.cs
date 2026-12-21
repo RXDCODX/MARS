@@ -14,7 +14,7 @@ public sealed class PyroAlertsChatState(
     IBusinessActivityLogger businessActivity
 )
 {
-    public const string StopStateName = "PyroAlertsChatIsStopped";
+    private const string StopStateName = "PyroAlertsChatIsStopped";
 
     public async Task<bool> IsStoppedAsync(CancellationToken cancellationToken = default)
     {

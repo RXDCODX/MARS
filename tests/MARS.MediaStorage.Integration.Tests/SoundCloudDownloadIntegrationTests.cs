@@ -5,6 +5,7 @@ using MARS.MediaStorage.Domain.Entities;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.MediaStorage;
 using MARS.TestKit.Hosting;
 using MARS.TestKit.Live;
@@ -207,9 +208,9 @@ public sealed class SoundCloudDownloadIntegrationTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
-        services.Configure<GrpcOptions>(configuration.GetSection(GrpcOptions.SectionName));
+        services.Configure<GrpcOptions>(configuration.GetSection(GrpcOptionsConstants.SectionName));
         services.Configure<ServiceAuthOptions>(
-            configuration.GetSection(ServiceAuthOptions.SectionName)
+            configuration.GetSection(ServiceAuthOptionsConstants.SectionName)
         );
         services.AddSingleton<IServiceIdentity>(new ServiceIdentity("IntegrationTest"));
         services.AddMarsGrpcClient();

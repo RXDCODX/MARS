@@ -23,10 +23,10 @@ namespace MARS.Telegram.Infrastructure.MTProto.Messaging;
 public static class MessageChunker
 {
     /// <summary>Ограничение Telegram на длину текста сообщения (символы UTF-16).</summary>
-    public const int MaxMessageLength = 4096;
+    private const int MaxMessageLength = 4096;
 
     /// <summary>Максимальное число частей по умолчанию.</summary>
-    public const int DefaultMaxChunks = 3;
+    private const int DefaultMaxChunks = 3;
 
     /// <summary>
     /// Разбивает HTML-разметку на части.
