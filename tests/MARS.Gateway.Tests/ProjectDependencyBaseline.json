@@ -235,12 +235,6 @@
   },
   {
     "Rule": "Application-\u003EInfrastructure",
-    "Source": "MARS.Alerts.Application.TwitchRewards",
-    "Target": "MARS.Twitch.Infrastructure",
-    "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application.TwitchRewards|MARS.Twitch.Infrastructure"
-  },
-  {
-    "Rule": "Application-\u003EInfrastructure",
     "Source": "MARS.Alerts.Application",
     "Target": "MARS.Platform.Infrastructure.Events",
     "Key": "Application-\u003EInfrastructure|MARS.Alerts.Application|MARS.Platform.Infrastructure.Events"

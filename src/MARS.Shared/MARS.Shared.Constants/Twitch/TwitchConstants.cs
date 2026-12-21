@@ -1,5 +1,3 @@
-using MARS.Shared.Constants.Twitch;
-
 namespace MARS.Shared.Constants.Twitch;
 
 public static class TwitchConstants
