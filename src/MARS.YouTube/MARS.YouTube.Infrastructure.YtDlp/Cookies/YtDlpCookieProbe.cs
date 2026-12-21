@@ -16,28 +16,6 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
 {
     private const int MaxMessageDetailLength = 300;
 
-    private static readonly string[] DefiniteCookieFailureMarkers =
-    [
-        "sign in to confirm",
-        "not a bot",
-        "login_required",
-        "login required",
-        "please sign in",
-        "not logged in",
-        "unauthorized",
-        "authentication",
-        "invalid session",
-        "session expired",
-        "session may be stale",
-        "cookies are no longer valid",
-        "cookie has expired",
-        "use --cookies",
-        "http error 401",
-        "smart_preview",
-        "preview-only",
-        "preview only",
-    ];
-
     private readonly IYtDlpBinaryManager _binaryManager;
     private readonly IYtDlpProcessExecutor _processExecutor;
     private readonly YouTubeOptions _options;
@@ -185,7 +163,7 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
         }
 
         var standardError = result.StandardError ?? string.Empty;
-        var isDefiniteFailure = ContainsDefiniteFailure(standardError);
+        var isDefiniteFailure = CookieFailureDetector.IsCookieFailure(standardError);
 
         if (result.ExitCode != 0)
         {
@@ -246,11 +224,6 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
             "Cookies проверены через yt-dlp."
         );
     }
-
-    private static bool ContainsDefiniteFailure(string standardError) =>
-        DefiniteCookieFailureMarkers.Any(marker =>
-            standardError.Contains(marker, StringComparison.OrdinalIgnoreCase)
-        );
 
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : "…" + value[^maxLength..];

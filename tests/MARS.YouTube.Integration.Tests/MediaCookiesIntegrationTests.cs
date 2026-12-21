@@ -149,16 +149,7 @@ public sealed class MediaCookiesIntegrationTests
         Assert.NotNull(rejected.Result);
         Assert.Equal("rejected", rejected.Result!.Outcome);
         Assert.Empty(await host.LoadRowsAsync(cancellationToken));
-
-        var notifyMessage = Assert.Single(host.NotificationSender.Messages);
-        Assert.Equal([555L], notifyMessage.ChatIds);
-        Assert.Contains("YouTube", notifyMessage.Text, StringComparison.Ordinal);
-        Assert.Contains("отклонены", notifyMessage.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "super-secret-cookie-value",
-            notifyMessage.Text,
-            StringComparison.Ordinal
-        );
+        Assert.Empty(host.NotificationSender.Messages);
 
         host.Executor.SetProbeOutcome(CookieProbeOutcome.Unavailable);
         var unavailable = await PostSyncAsync(
@@ -169,7 +160,7 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.False(unavailable.Success);
         Assert.Equal("verification-unavailable", unavailable.Result!.Outcome);
-        Assert.Single(host.NotificationSender.Messages);
+        Assert.Empty(host.NotificationSender.Messages);
         Assert.Empty(await host.LoadRowsAsync(cancellationToken));
 
         host.Executor.SetProbeOutcome(CookieProbeOutcome.Verified);
@@ -184,6 +175,19 @@ public sealed class MediaCookiesIntegrationTests
         var row = Assert.Single(await host.LoadRowsAsync(cancellationToken));
         Assert.Equal("youtube", row.Provider);
         Assert.DoesNotContain("sync-secret-value", row.ProtectedPayload, StringComparison.Ordinal);
+        Assert.Empty(host.NotificationSender.Messages);
+
+        host.Executor.SetProbeOutcome(CookieProbeOutcome.Rejected);
+        using var mediaResponse = await client.GetAsync(
+            "api/YouTube/media?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ",
+            cancellationToken
+        );
+        Assert.False(mediaResponse.IsSuccessStatusCode);
+        var notifyMessage = Assert.Single(host.NotificationSender.Messages);
+        Assert.Equal([555L], notifyMessage.ChatIds);
+        Assert.Contains("YouTube", notifyMessage.Text, StringComparison.Ordinal);
+        Assert.Contains("не удалось получить трек", notifyMessage.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("sync-secret-value", notifyMessage.Text, StringComparison.Ordinal);
 
         var syncLogs = await GetEnvelopeAsync<IReadOnlyList<CookieEventDto>>(
             client,

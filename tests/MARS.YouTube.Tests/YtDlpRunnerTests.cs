@@ -576,6 +576,125 @@ public class YtDlpRunnerTests
         Assert.DoesNotContain("--cookies", executor.LastArguments);
     }
 
+    [Fact]
+    public async Task CookieAuthFailureOnTrackFetchNotifiesNotifier()
+    {
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: [youtube] dQw4w9WgXcQ: Sign in to confirm you're not a bot.",
+                false
+            ),
+        };
+        var notifier = new RecordingCookieNotifier();
+        var runner = CreateRunner(executor, new YouTubeOptions(), notifier);
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchMediaAsync(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                TestContext.Current.CancellationToken
+            )
+        );
+
+        var failure = Assert.Single(notifier.TrackFailures);
+        Assert.Equal(CookieProvider.YouTube, failure.Provider);
+        Assert.Equal(exception.Detail, failure.Detail);
+        Assert.Contains("not a bot", failure.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task YandexPreviewFailureOnDownloadNotifiesYandexMusic()
+    {
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(1, string.Empty, "ERROR: smart_preview", false),
+        };
+        var notifier = new RecordingCookieNotifier();
+        var runner = CreateRunner(executor, new YouTubeOptions(), notifier);
+
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.DownloadAsync(
+                new YtDlpDownloadRequest(
+                    "track",
+                    YouTubeDownloadKind.Audio,
+                    0,
+                    null,
+                    SourceUrl: "https://music.yandex.ru/album/1/track/2"
+                ),
+                TestContext.Current.CancellationToken
+            )
+        );
+
+        var failure = Assert.Single(notifier.TrackFailures);
+        Assert.Equal(CookieProvider.YandexMusic, failure.Provider);
+        Assert.Contains("preview", failure.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task NonCookieAndSearchFailuresDoNotNotify()
+    {
+        var notifier = new RecordingCookieNotifier();
+        var unavailable = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: [youtube] abc: Video unavailable",
+                false
+            ),
+        };
+        var runner = CreateRunner(unavailable, new YouTubeOptions(), notifier);
+
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchMediaAsync(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                TestContext.Current.CancellationToken
+            )
+        );
+
+        var botCheck = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: Sign in to confirm you're not a bot",
+                false
+            ),
+        };
+        runner = CreateRunner(botCheck, new YouTubeOptions(), notifier);
+
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.SearchAsync("cats", 5, TestContext.Current.CancellationToken)
+        );
+
+        Assert.Empty(notifier.TrackFailures);
+    }
+
+    [Fact]
+    public async Task NotifierFailureDoesNotMaskYtDlpFailure()
+    {
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: Sign in to confirm you're not a bot",
+                false
+            ),
+        };
+        var notifier = new RecordingCookieNotifier { Throw = true };
+        var runner = CreateRunner(executor, new YouTubeOptions(), notifier);
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchVideoAsync("dQw4w9WgXcQ", TestContext.Current.CancellationToken)
+        );
+
+        Assert.Equal(YtDlpFailureKind.ProcessFailed, exception.Kind);
+        Assert.Single(notifier.TrackFailures);
+    }
+
     private sealed class StubCookieSourceResolver
         : MARS.YouTube.Application.Ports.ICookieSourceResolver
     {
@@ -586,12 +705,14 @@ public class YtDlpRunnerTests
 
     private static YtDlpRunner CreateRunner(
         FakeYtDlpProcessExecutor executor,
-        YouTubeOptions options
+        YouTubeOptions options,
+        RecordingCookieNotifier? notifier = null
     ) =>
         new(
             new FakeYtDlpBinaryManager(),
             executor,
             Options.Create(options),
-            NullLogger<YtDlpRunner>.Instance
+            NullLogger<YtDlpRunner>.Instance,
+            cookieNotifier: notifier
         );
 }
