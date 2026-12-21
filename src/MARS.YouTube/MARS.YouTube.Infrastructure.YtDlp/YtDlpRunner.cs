@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application;
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Application.Ports;
@@ -142,7 +143,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     )
     {
         var effectiveLimit = YouTubeUrls.IsYandexMusicUrl(url)
-            ? Math.Clamp(limit, 1, YtDlpArguments.YandexMusicPlaylistMaxLimit)
+            ? Math.Clamp(limit, 1, YtDlpArgumentsConstants.YandexMusicPlaylistMaxLimit)
             : limit;
         var json = await RunJsonAsync(
             YtDlpArguments.BuildMediaPlaylistVideos(url, limit, _options, ResolveCookies()),

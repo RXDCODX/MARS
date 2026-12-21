@@ -1,4 +1,5 @@
 using System.Text;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Services;
@@ -31,13 +32,13 @@ public class CookieUserscriptServiceTests
         Assert.False(active.Result.IsPinned);
         Assert.Null(active.Result.UpdatedAtUtc);
         Assert.Equal(
-            Encoding.UTF8.GetByteCount(UserscriptTemplate.DefaultBody),
+            Encoding.UTF8.GetByteCount(UserscriptTemplateConstants.DefaultBody),
             active.Result.SizeBytes
         );
-        Assert.Equal(UserscriptTemplate.DefaultBody, active.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, active.Result.Content);
         Assert.True(runtime.Success);
         Assert.Equal(0, runtime.Result!.Revision);
-        Assert.Equal(UserscriptTemplate.DefaultBody, runtime.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, runtime.Result.Content);
         Assert.Null(runtime.Result.UpdatedAtUtc);
     }
 
@@ -147,7 +148,7 @@ public class CookieUserscriptServiceTests
         Assert.True(reset.Success);
         Assert.Equal(14, reset.Result!.Revision);
         Assert.False(reset.Result.IsBuiltin);
-        Assert.Equal(UserscriptTemplate.DefaultBody, reset.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, reset.Result.Content);
 
         var unpin = await service.SetPinnedAsync(1, pinned: false, ct);
         Assert.True(unpin.Success);

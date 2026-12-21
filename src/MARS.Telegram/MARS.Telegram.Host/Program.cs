@@ -5,6 +5,8 @@ using MARS.Platform.Infrastructure.Http.MediaArtifact;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Telegram.Api.Rest.Extensions;
 using MARS.Telegram.Application.Booru;
@@ -51,10 +53,10 @@ public class Program
             builder.Configuration.GetSection(TelegramConfiguration.TelegramSection)
         );
         builder.Services.Configure<TelegramConnectionOptions>(
-            builder.Configuration.GetSection(TelegramConnectionOptions.SectionName)
+            builder.Configuration.GetSection(TelegramConnectionOptionsConstants.SectionName)
         );
         builder.Services.Configure<GooglePhotosConfiguration>(
-            builder.Configuration.GetSection(GooglePhotosConfiguration.SectionName)
+            builder.Configuration.GetSection(GooglePhotosConfigurationConstants.SectionName)
         );
 
         // Database
@@ -75,7 +77,7 @@ public class Program
             TelegramCommandMenuPublisher
         >();
         builder
-            .Services.AddHttpClient(TelegramBotApiClient.HttpClientName)
+            .Services.AddHttpClient(TelegramBotApiClientConstants.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(sp =>
                 TelegramBotApiHttpHandler.Create(
                     sp.GetRequiredService<IOptions<TelegramConfiguration>>().Value
@@ -212,11 +214,11 @@ public class Program
         app.MapTelegramRestApi();
 
         app.MapGrpcService<MARS.Telegram.Api.Rest.Grpc.TelegramAdminGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGrpcService<MARS.Telegram.Api.Rest.Grpc.TelegramLogGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGrpcService<MARS.Telegram.Api.Rest.Grpc.TelegramMessageGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают
         // обратиться к ещё не созданным таблицам (42P01).

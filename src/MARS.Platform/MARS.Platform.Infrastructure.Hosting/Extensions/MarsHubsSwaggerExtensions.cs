@@ -3,16 +3,12 @@ using MARS.Platform.Infrastructure.Hosting.Swagger;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
+using static MARS.Shared.Constants.Platform.MarsHubsSwaggerExtensionsConstants;
 
 namespace MARS.Platform.Infrastructure.Hosting.Extensions;
 
 public static class MarsHubsSwaggerExtensions
 {
-    /// <summary>
-    /// Имя документа Swashbuckle с описанием SignalR-хабов.
-    /// </summary>
-    public const string HubsDocumentName = "hubs";
-
     /// <summary>
     /// Добавляет второй Swagger-документ <c>hubs</c> с описанием SignalR-хабов.
     /// </summary>

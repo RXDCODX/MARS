@@ -3,6 +3,7 @@ using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.MediaStorage;
 using MARS.Shared.Contracts.Telegram;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -186,14 +187,15 @@ public class MemeMediaTranscodeWorker(
             // Файл остаётся играбельным, но из обхода выводится.
             if (
                 outcome.OutputBitrateKbps is not null
-                && outcome.OutputBitrateKbps < MemeMediaTranscodePolicy.MinimumVideoBitrateKbps
+                && outcome.OutputBitrateKbps
+                    < MemeMediaTranscodePolicyConstants.MinimumVideoBitrateKbps
             )
             {
                 logger.LogWarning(
                     "После перекодирования {FilePath} битрейт остался {OutputKbps} kbps (< {Threshold}). Файл помечен как неконвертируемый",
                     order.FilePath,
                     outcome.OutputBitrateKbps,
-                    MemeMediaTranscodePolicy.MinimumVideoBitrateKbps
+                    MemeMediaTranscodePolicyConstants.MinimumVideoBitrateKbps
                 );
 
                 await FlagAsNotConvertableAsync(order, cancellationToken);

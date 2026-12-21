@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.Platform.MediaArtifactDownloaderConstants;
 
 namespace MARS.Platform.Infrastructure.Http.MediaArtifact;
 
@@ -18,8 +19,6 @@ public sealed class MediaArtifactDownloader(
 ) : IMediaArtifactDownloader
 {
     private readonly ILogger<MediaArtifactDownloader> _logger = logger;
-
-    public const string HttpClientName = "mars-media-artifact";
 
     public async Task<Stream> DownloadAsync(
         string url,

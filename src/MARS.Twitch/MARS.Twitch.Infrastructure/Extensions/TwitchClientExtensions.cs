@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;

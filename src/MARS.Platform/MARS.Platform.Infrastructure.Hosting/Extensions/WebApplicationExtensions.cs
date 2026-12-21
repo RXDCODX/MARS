@@ -5,6 +5,7 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Middleware;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,6 +99,6 @@ public static class WebApplicationExtensions
     /// </summary>
     public static void RequireServiceApiKey(this RouteHandlerBuilder builder)
     {
-        builder.RequireAuthorization(ServiceAuthExtensions.PolicyName);
+        builder.RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
     }
 }

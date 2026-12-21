@@ -2,6 +2,7 @@ using Grpc.Core;
 using MARS.MediaStorage.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.MediaStorage;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
@@ -261,16 +262,8 @@ public class RewardRedemptionPublisherTests
             {
                 Event = new ChannelPointsCustomRewardRedemption
                 {
-                    BroadcasterUserId = MARS.Twitch
-                        .Infrastructure
-                        .Extensions
-                        .TwitchConstants
-                        .ChannelId,
-                    BroadcasterUserLogin = MARS.Twitch
-                        .Infrastructure
-                        .Extensions
-                        .TwitchConstants
-                        .Channel,
+                    BroadcasterUserId = MARS.Shared.Constants.Twitch.TwitchConstants.ChannelId,
+                    BroadcasterUserLogin = MARS.Shared.Constants.Twitch.TwitchConstants.Channel,
                     UserId = "123456789",
                     UserLogin = "pyro",
                     UserName = "pyro",

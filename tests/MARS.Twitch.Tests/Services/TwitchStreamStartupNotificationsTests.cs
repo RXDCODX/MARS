@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Http;
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Infrastructure.Services.StreamBotNotifications;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -120,14 +121,10 @@ public class TwitchStreamStartupNotificationsTests
         var client = new Mock<ITwitchClient>();
         client
             .SetupGet(instance => instance.JoinedChannels)
-            .Returns([
-                new JoinedChannel(MARS.Twitch.Infrastructure.Extensions.TwitchConstants.Channel),
-            ]);
+            .Returns([new JoinedChannel(MARS.Shared.Constants.Twitch.TwitchConstants.Channel)]);
         client
             .Setup(instance => instance.GetJoinedChannel(It.IsAny<string>()))
-            .Returns(
-                new JoinedChannel(MARS.Twitch.Infrastructure.Extensions.TwitchConstants.Channel)
-            );
+            .Returns(new JoinedChannel(MARS.Shared.Constants.Twitch.TwitchConstants.Channel));
         client
             .Setup(instance =>
                 instance.SendMessageAsync(It.IsAny<JoinedChannel>(), It.IsAny<string>(), default)

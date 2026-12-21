@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.YouTube.Api.Rest.Filters;
 using MARS.YouTube.Application.Models;
@@ -15,7 +16,7 @@ namespace MARS.YouTube.Api.Rest.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/YouTube")]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 [YtDlpExceptionFilter]
 public sealed class YouTubeController(IYouTubeService youtube) : ControllerBase
 {

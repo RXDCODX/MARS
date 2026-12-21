@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -216,12 +217,15 @@ public sealed class DevInfrastructureStarter : IDevInfrastructureStarter
             _logger.LogWarning(
                 "Автостарт инфраструктуры: от {ContentRoot} вверх не нашёл {Compose} — корень репозитория не найден, поднимите стенд вручную.",
                 _environment.ContentRootPath,
-                DevInfrastructureCompose.ComposeFile
+                DevInfrastructureComposeConstants.ComposeFile
             );
         }
         else
         {
-            var environmentFile = Path.Combine(root, DevInfrastructureCompose.DevEnvironmentFile);
+            var environmentFile = Path.Combine(
+                root,
+                DevInfrastructureComposeConstants.DevEnvironmentFile
+            );
 
             if (File.Exists(environmentFile))
             {
@@ -231,7 +235,7 @@ public sealed class DevInfrastructureStarter : IDevInfrastructureStarter
             {
                 _logger.LogWarning(
                     "Автостарт инфраструктуры: нет {File} — поднимите стенд вручную (scripts/windows/stack.ps1 -Action Up -Dev или ./scripts/unix/stack.sh --action up --dev). Файл с секретами код не создаёт.",
-                    DevInfrastructureCompose.DevEnvironmentFile
+                    DevInfrastructureComposeConstants.DevEnvironmentFile
                 );
             }
         }
@@ -242,7 +246,7 @@ public sealed class DevInfrastructureStarter : IDevInfrastructureStarter
     private DevInfraOptions ReadOptions()
     {
         var options = new DevInfraOptions();
-        _configuration.GetSection(DevInfraOptions.SectionName).Bind(options);
+        _configuration.GetSection(DevInfraOptionsConstants.SectionName).Bind(options);
 
         return options;
     }
@@ -267,16 +271,19 @@ public sealed class DevInfrastructureStarter : IDevInfrastructureStarter
     private void WarnAboutMissingKeys(DevInfraPlan plan)
     {
         var directory = Path.GetDirectoryName(plan.EnvironmentFile) ?? string.Empty;
-        var template = Path.Combine(directory, DevInfrastructureCompose.DevEnvironmentTemplateFile);
+        var template = Path.Combine(
+            directory,
+            DevInfrastructureComposeConstants.DevEnvironmentTemplateFile
+        );
         var missing = EnvironmentFileParity.Missing(plan.EnvironmentFile, template);
 
         if (missing.Count > 0)
         {
             _logger.LogWarning(
                 "Файл окружения отстал от шаблона {Template}: нет {Keys}. Эти ключи compose подставит пустыми, и хостовый порт будет случайным — перенесите их в {File}.",
-                DevInfrastructureCompose.DevEnvironmentTemplateFile,
+                DevInfrastructureComposeConstants.DevEnvironmentTemplateFile,
                 string.Join(", ", missing),
-                DevInfrastructureCompose.DevEnvironmentFile
+                DevInfrastructureComposeConstants.DevEnvironmentFile
             );
         }
     }
@@ -338,7 +345,7 @@ public sealed class DevInfrastructureStarter : IDevInfrastructureStarter
             wait ? plan.WaitSeconds + ComposeGraceSeconds : plan.WaitSeconds
         );
         var request = new DevProcessRequest(
-            DevInfrastructureCompose.Tool,
+            DevInfrastructureComposeConstants.Tool,
             DevInfrastructureCompose.UpArguments(services, wait, plan.WaitSeconds),
             plan.Root,
             timeout,

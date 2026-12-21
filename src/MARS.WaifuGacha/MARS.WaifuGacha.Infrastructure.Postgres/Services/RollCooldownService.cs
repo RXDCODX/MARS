@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,7 @@ public class RollCooldownService(
     /// Проверяет кулдаун и, если он истёк, сразу продлевает его.
     /// </summary>
     /// <param name="twitchUserId">Twitch ID пользователя.</param>
-    /// <param name="rollType">Тип ролла (<see cref="WaifuGachaRootStateKeys.WaifuRollType"/> и т. п.).</param>
+    /// <param name="rollType">Тип ролла (<see cref="WaifuGachaRootStateKeysConstants.WaifuRollType"/> и т. п.).</param>
     /// <param name="cooldown">Длительность кулдауна.</param>
     /// <returns>
     /// <c>(true, TimeSpan.Zero)</c> — ролл разрешён; <c>(false, remaining)</c> — запрещён;

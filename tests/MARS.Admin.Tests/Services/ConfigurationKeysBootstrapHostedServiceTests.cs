@@ -1,6 +1,7 @@
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Configuration;
 using MARS.Admin.Infrastructure.Postgres.Data;
+using MARS.Shared.Constants.Admin;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;

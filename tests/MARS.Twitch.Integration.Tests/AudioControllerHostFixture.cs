@@ -4,6 +4,7 @@ using MARS.AudioController.Application.Ports;
 using MARS.AudioController.Host;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using MARS.Twitch.Integration.Tests.Fakes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -77,7 +78,7 @@ internal sealed class AudioControllerHostFixture : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.Configure<ServiceAuthOptions>(
-            configuration.GetSection(ServiceAuthOptions.SectionName)
+            configuration.GetSection(ServiceAuthOptionsConstants.SectionName)
         );
         services.AddMarsAudioControllerClient(configuration);
 

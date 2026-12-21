@@ -5,6 +5,7 @@ using MARS.SoundRequest.Api.Hubs.Interfaces;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.SoundRequest.SoundRequestHubRelayConstants;
 
 namespace MARS.SoundRequest.Api.Hubs;
 
@@ -23,19 +24,6 @@ public class SoundRequestHubRelay(
     ILogger<SoundRequestHubRelay> logger
 ) : BackgroundService
 {
-    /// <summary>
-    /// Имя подписки реле. На поведение не влияет: имя нужно только для
-    /// исключения отправителя из рассылки.
-    /// </summary>
-    public const string SubscriberId = "sound-request";
-
-    /// <summary>
-    /// Ёмкость очереди реле. Стандартных 64 хватает: события приходят на
-    /// каждое изменение очереди, и всплеска из сотен записей не бывает —
-    /// очередь на приёмной стороне мала.
-    /// </summary>
-    public const int SubscriptionCapacity = 128;
-
     private EventSubscription<SoundRequestEvent>? _subscription;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

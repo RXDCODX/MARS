@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Application.Configuration;
 using Microsoft.Extensions.Configuration;
 
@@ -33,7 +34,7 @@ public class TwitchConfigurationTests
         new ConfigurationBuilder()
             .AddInMemoryCollection(settings)
             .Build()
-            .GetSection(TwitchConfiguration.SectionName)
+            .GetSection(TwitchConfigurationConstants.SectionName)
             .Bind(options);
 
         return options;
@@ -42,7 +43,7 @@ public class TwitchConfigurationTests
     [Fact]
     public void Секция_та_же_что_у_переменных_окружения()
     {
-        Assert.Equal("Twitch", TwitchConfiguration.SectionName);
+        Assert.Equal("Twitch", TwitchConfigurationConstants.SectionName);
     }
 
     /// <summary>

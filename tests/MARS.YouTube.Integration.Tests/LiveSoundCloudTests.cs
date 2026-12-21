@@ -1,5 +1,6 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Platform;
 using MARS.TestKit.Hosting;
 using MARS.TestKit.Live;
 using Microsoft.Extensions.Configuration;
@@ -116,7 +117,7 @@ public sealed class LiveSoundCloudTests
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.Configure<ServiceAuthOptions>(
-            configuration.GetSection(ServiceAuthOptions.SectionName)
+            configuration.GetSection(ServiceAuthOptionsConstants.SectionName)
         );
         services.AddYtDlpYouTube();
 

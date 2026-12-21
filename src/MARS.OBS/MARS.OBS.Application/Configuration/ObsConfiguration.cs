@@ -1,9 +1,9 @@
+using static MARS.Shared.Constants.OBS.ObsConfigurationConstants;
+
 namespace MARS.OBS.Application.Configuration;
 
 public class ObsConfiguration
 {
-    public const string SectionName = "Obs";
-
     public string Host { get; set; } = "localhost";
     public int Port { get; set; } = 4455;
     public string Password { get; set; } = string.Empty;

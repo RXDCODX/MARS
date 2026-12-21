@@ -1,6 +1,7 @@
 using MARS.Admin.Api.Contracts;
 using MARS.Admin.Application.Services;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shikimori.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ namespace MARS.Admin.Api.Controllers;
 /// Контроллер для мониторинга состояния рейт лимитера Shikimori API
 /// </summary>
 [ApiController]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 [Route("api/[controller]")]
 public class ShikimoriRateLimiterController(
     IShikimoriRateLimiterService shikimoriService,

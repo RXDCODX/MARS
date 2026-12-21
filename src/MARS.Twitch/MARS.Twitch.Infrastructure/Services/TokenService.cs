@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Domain.Entities;
@@ -84,7 +85,7 @@ public class TokenService(
     private static TimeSpan ReadInterval(IConfiguration configuration)
     {
         var configured = new TwitchConfiguration();
-        configuration.GetSection(TwitchConfiguration.SectionName).Bind(configured);
+        configuration.GetSection(TwitchConfigurationConstants.SectionName).Bind(configured);
 
         return configured.AuthRequestInterval is { } interval && interval > TimeSpan.Zero
             ? interval

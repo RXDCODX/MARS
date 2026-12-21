@@ -2,6 +2,7 @@ using MARS.Admin.Api.Contracts;
 using MARS.Admin.Application.Services;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ using EnvironmentVariableEntity = MARS.Admin.Domain.Entities.EnvironmentVariable
 namespace MARS.Admin.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 [Route("api/[controller]")]
 public class EnvironmentVariableController(
     IDbContextFactory<AdminDbContext> dbContextFactory,

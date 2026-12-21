@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Infrastructure.YtDlp;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
@@ -154,7 +155,7 @@ public class YtDlpArgumentsTests
         Assert.Contains("--no-warnings", arguments);
         Assert.Contains("--merge-output-format", arguments);
         Assert.Contains("mp4", arguments);
-        Assert.Contains(YtDlpArguments.AudioSelector, arguments);
+        Assert.Contains(YtDlpArgumentsConstants.AudioSelector, arguments);
         Assert.DoesNotContain("--recode-video", arguments);
         Assert.Contains("after_move:%(title)s", arguments);
         Assert.Contains("after_move:%(format_id)s", arguments);

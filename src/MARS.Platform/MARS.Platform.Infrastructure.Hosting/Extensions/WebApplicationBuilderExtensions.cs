@@ -10,6 +10,7 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Builder;
@@ -155,7 +156,7 @@ public static class WebApplicationBuilderExtensions
 
         // Configuration binding
         builder.Services.Configure<ServiceEndpoints>(
-            builder.Configuration.GetSection(ServiceEndpoints.SectionName)
+            builder.Configuration.GetSection(ServiceEndpointsConstants.SectionName)
         );
 
         // Логический ключ сервиса и адреса gRPC. ServiceEndpoints остаётся
@@ -164,7 +165,7 @@ public static class WebApplicationBuilderExtensions
             new ServiceIdentity(serviceName, System.Reflection.Assembly.GetEntryAssembly())
         );
         builder.Services.Configure<GrpcOptions>(
-            builder.Configuration.GetSection(GrpcOptions.SectionName)
+            builder.Configuration.GetSection(GrpcOptionsConstants.SectionName)
         );
 
         // Перечисления сериализуются именами, а не числами.

@@ -1,4 +1,7 @@
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Platform;
+using MARS.Shared.Constants.YouTube;
+using static MARS.Shared.Constants.SoundRequest.MediaCacheIdentityConstants;
 using BaseTrackInfo = MARS.SoundRequest.Domain.Entities.BaseTrackInfo;
 
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
@@ -14,9 +17,6 @@ namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 /// </remarks>
 public static class MediaCacheIdentity
 {
-    public const string SoundCloudIdPrefix = "soundcloud:";
-    public const string YandexMusicIdPrefix = "yandexmusic:";
-
     public static bool IsSoundCloudTrack(BaseTrackInfo? track) =>
         HasIdPrefix(track, SoundCloudIdPrefix);
 
@@ -48,7 +48,7 @@ public static class MediaCacheIdentity
         )
         {
             cacheKey = youtubeId;
-            sourceUrl = string.Concat(YouTubeVideoId.WatchBaseUrl, youtubeId);
+            sourceUrl = string.Concat(YouTubeVideoIdConstants.WatchBaseUrl, youtubeId);
             return true;
         }
 
@@ -85,7 +85,7 @@ public static class MediaCacheIdentity
         if (track.Url is not null && YouTubeVideoId.TryExtract(track.Url.ToString(), out youtubeId))
         {
             cacheKey = youtubeId;
-            sourceUrl = string.Concat(YouTubeVideoId.WatchBaseUrl, youtubeId);
+            sourceUrl = string.Concat(YouTubeVideoIdConstants.WatchBaseUrl, youtubeId);
             return true;
         }
 

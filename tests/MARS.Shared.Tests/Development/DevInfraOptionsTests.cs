@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Development;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 
 namespace MARS.Shared.Tests.Development;
@@ -20,14 +21,14 @@ public class DevInfraOptionsTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 values.ToDictionary(
-                    value => $"{DevInfraOptions.SectionName}:{value.Name}",
+                    value => $"{DevInfraOptionsConstants.SectionName}:{value.Name}",
                     value => (string?)value.Value
                 )
             )
             .Build();
 
         var options = new DevInfraOptions();
-        configuration.GetSection(DevInfraOptions.SectionName).Bind(options);
+        configuration.GetSection(DevInfraOptionsConstants.SectionName).Bind(options);
 
         return options;
     }

@@ -1,5 +1,6 @@
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 
 namespace MARS.Shared.Tests.Messaging;
@@ -41,7 +42,7 @@ public class RabbitMqConnectionFactoryTests
     {
         var options = RabbitMqConnectionFactory.CreateOptions(Configuration([]));
 
-        Assert.Equal(RabbitMqOptions.SectionName, "RabbitMq");
+        Assert.Equal(RabbitMqOptionsConstants.SectionName, "RabbitMq");
         Assert.False(string.IsNullOrWhiteSpace(options.Host));
     }
 

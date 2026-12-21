@@ -2,6 +2,7 @@ using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Domain.Entities;
 using MARS.Telegram.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
+using static MARS.Shared.Constants.Telegram.PyroAlertsChatStateConstants;
 
 namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 
@@ -14,8 +15,6 @@ public sealed class PyroAlertsChatState(
     IBusinessActivityLogger businessActivity
 )
 {
-    public const string StopStateName = "PyroAlertsChatIsStopped";
-
     public async Task<bool> IsStoppedAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);

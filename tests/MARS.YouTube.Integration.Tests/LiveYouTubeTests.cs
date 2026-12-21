@@ -2,6 +2,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Platform;
 using MARS.TestKit.Hosting;
 using MARS.YouTube.Infrastructure.YtDlp.Binaries;
 using Microsoft.Extensions.Configuration;
@@ -136,10 +137,10 @@ public sealed class LiveYouTubeTests
         services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
         services.Configure<YouTubeClientOptions>(
-            configuration.GetSection(YouTubeClientOptions.SectionName)
+            configuration.GetSection(YouTubeClientOptionsConstants.SectionName)
         );
         services.Configure<ServiceAuthOptions>(
-            configuration.GetSection(ServiceAuthOptions.SectionName)
+            configuration.GetSection(ServiceAuthOptionsConstants.SectionName)
         );
         services.AddYtDlpYouTube();
 

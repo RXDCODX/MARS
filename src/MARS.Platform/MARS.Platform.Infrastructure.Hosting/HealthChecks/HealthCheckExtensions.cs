@@ -1,6 +1,7 @@
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -36,7 +37,7 @@ public static class HealthCheckExtensions
             builder.AddNpgSql(connString, name: "postgresql", tags: ["ready", "db"]);
         }
 
-        var rabbitHost = configuration[$"{RabbitMqOptions.SectionName}:Host"];
+        var rabbitHost = configuration[$"{RabbitMqOptionsConstants.SectionName}:Host"];
 
         if (!string.IsNullOrEmpty(rabbitHost))
         {

@@ -2,6 +2,7 @@ using System.Linq;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -31,6 +32,6 @@ public class WebApplicationExtensionsTests
         );
         var authorize = Assert.Single(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>());
 
-        Assert.Equal(ServiceAuthExtensions.PolicyName, authorize.Policy);
+        Assert.Equal(ServiceAuthExtensionsConstants.PolicyName, authorize.Policy);
     }
 }

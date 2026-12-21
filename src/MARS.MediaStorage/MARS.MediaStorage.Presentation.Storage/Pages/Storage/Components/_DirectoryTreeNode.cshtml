@@ -26,7 +26,7 @@
                 @await Html.PartialAsync("Components/_DirectoryTreeNode", child)
             }
             @{
-                var visibleFiles = Model.Files.Take(IndexModel.TreeFileLimit).ToArray();
+                var visibleFiles = Model.Files.Take(IndexModelConstants.TreeFileLimit).ToArray();
                 var hiddenFileCount = Model.Files.Count - visibleFiles.Length;
             }
             @foreach (var file in visibleFiles)
