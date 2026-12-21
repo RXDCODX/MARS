@@ -1,4 +1,4 @@
-export { PlayerStoryStage } from "./PlayerStoryStage";
+export { MOBILE_STORY_STAGE, PlayerStoryStage } from "./PlayerStoryStage";
 export {
   createStoryPlayerActions,
   currentQueueItemFixture,

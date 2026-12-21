@@ -23,6 +23,7 @@ import { useShallow } from "zustand/react/shallow";
 
 import { PlayerStateStateEnum } from "@/shared/api";
 
+import { TrackPlatformBadge } from "../components/TrackPlatformBadge";
 import { useQueueActions } from "../hooks";
 import {
   StreamerConsoleViewMode,
@@ -286,6 +287,10 @@ function TrackColumnComponent({
                           <span className={styles.trackName}>
                             {activeItem.track?.trackName}
                           </span>
+                          <TrackPlatformBadge
+                            track={activeItem.track}
+                            className={styles.platformBadge}
+                          />
                         </div>
                       </div>
                     </div>
