@@ -7,7 +7,7 @@ namespace MARS.YouTube.Application.Cookies;
 /// </summary>
 public static class UserscriptTemplate
 {
-    public const string LoaderVersion = "1.1.1";
+    public const string LoaderVersion = "1.1.2";
 
     public const string DefaultBody = """
 (function () {
@@ -297,11 +297,12 @@ public static class UserscriptTemplate
 // @version      __VERSION__
 // @description  Загружает редактируемый скрипт синхронизации cookies MARS
 // @match        https://*.youtube.com/*
-// @match        https://music.yandex.ru/*
-// @match        https://music.yandex.com/*
-// @match        https://music.yandex.kz/*
-// @match        https://music.yandex.by/*
-// @match        https://music.yandex.ua/*
+// @match        https://*.yandex.ru/*
+// @match        https://*.yandex.com/*
+// @match        https://*.yandex.net/*
+// @match        https://*.yandex.kz/*
+// @match        https://*.yandex.by/*
+// @match        https://*.yandex.ua/*
 // @grant        GM_cookie
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -324,6 +325,7 @@ public static class UserscriptTemplate
   };
   var hostname = String(location.hostname || '').toLowerCase();
   var provider = null;
+  var yandexMusicHosts = ['music.yandex.ru', 'music.yandex.com', 'music.yandex.kz', 'music.yandex.by', 'music.yandex.ua'];
 
   function matchesRoot(host, root) {
     return host === root || host.slice(-(root.length + 1)) === '.' + root;
@@ -331,9 +333,7 @@ public static class UserscriptTemplate
 
   if (matchesRoot(hostname, 'youtube.com')) {
     provider = 'youtube';
-  } else if (['yandex.ru', 'yandex.com', 'yandex.net', 'yandex.kz', 'yandex.by', 'yandex.ua'].some(function (root) {
-    return matchesRoot(hostname, root);
-  })) {
+  } else if (yandexMusicHosts.indexOf(hostname) !== -1) {
     provider = 'yandex-music';
   }
 

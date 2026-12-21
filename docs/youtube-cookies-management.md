@@ -79,12 +79,14 @@
 
 Отдаётся как `application/javascript; charset=utf-8` с `Cache-Control: no-store`. Публичный origin (`baseUrl`) вычисляется из `X-Forwarded-Proto`/`X-Forwarded-Host` (если заданы и валидны) иначе из `Request.Scheme`/`Request.Host`; host санитизируется, некорректные значения игнорируются.
 
-Заголовок Tampermonkey содержит:
+Заголовок Tampermonkey/Violentmonkey содержит:
 
-- `@match`: `https://*.youtube.com/*` (покрывает YouTube и YouTube Music) и зеркала Яндекс.Музыки `https://music.yandex.ru/*`, `https://music.yandex.com/*`, `https://music.yandex.kz/*`, `https://music.yandex.by/*`, `https://music.yandex.ua/*`; `google.com` в `@match` не входит;
+- `@match`: `https://*.youtube.com/*` (покрывает YouTube и YouTube Music); для доступа `GM_cookie` к cookie-доменам Яндекс.Музыки — `https://*.yandex.ru/*`, `https://*.yandex.com/*`, `https://*.yandex.net/*`, `https://*.yandex.kz/*`, `https://*.yandex.by/*`, `https://*.yandex.ua/*` (загрузчик выполняется только при `provider`, то есть на `music.yandex.ru` и остальных зеркалах `music.yandex.*`); `google.com` в `@match` не входит;
 - `@grant GM_cookie, GM_xmlhttpRequest, GM_getValue, GM_setValue, GM_notification, GM_registerMenuCommand, unsafeWindow`;
 - `@connect <host публичного MARS>`, `@run-at document-idle`, `@updateURL` и `@downloadURL` на `<baseUrl>/api/YouTube/cookies/userscript.user.js`;
-- стабильную константу `@version` загрузчика (`1.1.1`).
+- стабильную константу `@version` загрузчика (`1.1.2`).
+
+В Violentmonkey доступ `GM_cookie` к HttpOnly-cookies по умолчанию отключён: в настройках установленного скрипта нужно включить «Allow GM_cookie to access HTTP-only cookies» (разрешить доступ к HTTP-only cookies), иначе `GM_cookie.list` вернёт только обычные cookies и авторизованные сессии YouTube/Яндекс.Музыки не попадут в sync. В Tampermonkey доступ к HttpOnly-cookies открывается вместе с `@grant GM_cookie`.
 
 Загрузчик определяет провайдера по hostname (`youtube` для YouTube-доменов, `yandex-music` для зеркал Яндекса) и игнорирует неизвестные хосты. Проверяет доступность `GM_cookie`; при отсутствии/запрете отправляет client-log (если возможно), показывает `GM_notification` и не запускает редактируемый скрипт. Затем запрашивает `GET <baseUrl>/api/YouTube/cookies/userscript-runtime` через `GM_xmlhttpRequest`, кэширует последний успешный `{revision, content}` в `GM_setValue`, при сетевой/5xx/не-success ошибке использует кэш, а без кэша пишет лог и останавливается.
 

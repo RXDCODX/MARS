@@ -39,38 +39,20 @@ public class UserscriptTemplateTests
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
 
-        Assert.Contains("@version      1.1.1", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      1.1.2", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "@match        https://*.google.com/*",
             loader,
             StringComparison.Ordinal
         );
-        Assert.Contains(
-            "@match        https://music.yandex.ru/*",
-            loader,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "@match        https://music.yandex.com/*",
-            loader,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "@match        https://music.yandex.kz/*",
-            loader,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "@match        https://music.yandex.by/*",
-            loader,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "@match        https://music.yandex.ua/*",
-            loader,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("@match        https://*.yandex.ru/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.com/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.net/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.kz/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.by/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.ua/*", loader, StringComparison.Ordinal);
+        Assert.Contains("yandexMusicHosts.indexOf(hostname)", loader, StringComparison.Ordinal);
         Assert.Contains("@grant        GM_cookie", loader, StringComparison.Ordinal);
         Assert.Contains("@grant        GM_xmlhttpRequest", loader, StringComparison.Ordinal);
         Assert.Contains("@grant        GM_getValue", loader, StringComparison.Ordinal);
