@@ -72,6 +72,43 @@ export interface MediaCookieEnvelope<T> extends OperationResult<T> {
   statusCode?: number;
 }
 
+export interface CookieUserscriptDocumentDto {
+  revision: number;
+  content: string;
+  isBuiltin: boolean;
+  isPinned: boolean;
+  updatedAtUtc?: string | null;
+  sizeBytes: number;
+}
+
+export interface CookieUserscriptRevisionDto {
+  revision: number;
+  isPinned: boolean;
+  isActive: boolean;
+  sizeBytes: number;
+  createdAtUtc: string;
+}
+
+export interface CookieEventDto {
+  id: number;
+  occurredAtUtc: string;
+  provider?: string | null;
+  source: string;
+  action: string;
+  outcome: string;
+  level: "info" | "warning" | "error" | string;
+  message: string;
+  durationMs?: number | null;
+  revision?: number | null;
+}
+
+export interface CookieLogsQuery {
+  provider?: string;
+  source?: string;
+  limit?: number;
+  signal?: AbortSignal;
+}
+
 export interface MediaCookieRequestParameters {
   signal?: AbortSignal;
 }
@@ -181,4 +218,112 @@ export class YouTubeCookiesApi extends HttpClient<unknown> {
       signal: parameters.signal,
       headers: { Accept: "application/json" },
     });
+
+  getUserscript = (parameters: MediaCookieRequestParameters = {}) =>
+    this.requestEnvelope<CookieUserscriptDocumentDto>({
+      url: "/api/YouTube/cookies/userscript",
+      method: "GET",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  saveUserscript = (
+    content: string,
+    parameters: MediaCookieRequestParameters = {}
+  ) =>
+    this.requestEnvelope<CookieUserscriptDocumentDto>({
+      url: "/api/YouTube/cookies/userscript",
+      method: "PUT",
+      data: { content },
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  resetUserscript = (parameters: MediaCookieRequestParameters = {}) =>
+    this.requestEnvelope<CookieUserscriptDocumentDto>({
+      url: "/api/YouTube/cookies/userscript/reset",
+      method: "POST",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  getUserscriptRevisions = (parameters: MediaCookieRequestParameters = {}) =>
+    this.requestEnvelope<CookieUserscriptRevisionDto[]>({
+      url: "/api/YouTube/cookies/userscript/revisions",
+      method: "GET",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  getUserscriptRevision = (
+    revision: number,
+    parameters: MediaCookieRequestParameters = {}
+  ) =>
+    this.requestEnvelope<CookieUserscriptDocumentDto>({
+      url: `/api/YouTube/cookies/userscript/revisions/${revision}`,
+      method: "GET",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  restoreUserscriptRevision = (
+    revision: number,
+    parameters: MediaCookieRequestParameters = {}
+  ) =>
+    this.requestEnvelope<CookieUserscriptDocumentDto>({
+      url: `/api/YouTube/cookies/userscript/revisions/${revision}/restore`,
+      method: "POST",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  setUserscriptRevisionPinned = (
+    revision: number,
+    isPinned: boolean,
+    parameters: MediaCookieRequestParameters = {}
+  ) =>
+    this.requestEnvelope<CookieUserscriptRevisionDto>({
+      url: `/api/YouTube/cookies/userscript/revisions/${revision}/pin`,
+      method: "PUT",
+      data: { pinned: isPinned },
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  getLogs = (query: CookieLogsQuery = {}) =>
+    this.requestEnvelope<CookieEventDto[]>({
+      url: "/api/YouTube/cookies/logs",
+      method: "GET",
+      params: {
+        provider: query.provider || undefined,
+        source: query.source || undefined,
+        limit: query.limit ?? 200,
+      },
+      signal: query.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  getUserscriptLoader = async (
+    parameters: MediaCookieRequestParameters = {}
+  ): Promise<string> => {
+    try {
+      const response = await this.instance.request<string>({
+        url: "/api/YouTube/cookies/userscript.user.js",
+        method: "GET",
+        responseType: "text",
+        transformResponse: [data => data],
+        signal: parameters.signal,
+        headers: { Accept: "text/javascript, text/plain, */*" },
+      });
+      const text = response.data;
+
+      if (typeof text !== "string" || text.trim().length === 0) {
+        throw new Error("Сервис вернул пустой загрузчик userscript.");
+      }
+
+      return text;
+    } catch (error) {
+      throw describeAxiosFailure(error);
+    }
+  };
 }

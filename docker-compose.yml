@@ -755,6 +755,7 @@ services:
       YouTube__CookiesFile: "${YTDLP_COOKIES_FILE:-}"
       YouTube__CookiesDirectory: "/run/cookies"
       YouTube__PoTokenProviderUrl: "${YTDLP_PO_TOKEN_PROVIDER:-http://bgutil-provider:4416}"
+      Telegram__LogChatIds__0: "${TELEGRAM_LOG_CHAT_ID:-}"
       DataProtection__KeysPath: /app/dataprotection-keys
     depends_on:
       bgutil-provider:

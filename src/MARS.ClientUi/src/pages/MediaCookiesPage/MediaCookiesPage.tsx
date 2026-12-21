@@ -11,9 +11,10 @@ import {
 } from "@/shared/api/manual/youtubeCookies";
 import { messageOf } from "@/shared/types/OperationResult";
 
-import MediaCookieConsoleScriptCard from "./components/MediaCookieConsoleScriptCard";
 import MediaCookieDeleteModal from "./components/MediaCookieDeleteModal";
+import MediaCookieLogsCard from "./components/MediaCookieLogsCard";
 import MediaCookieProviderCard from "./components/MediaCookieProviderCard";
+import MediaCookieUserscriptSection from "./components/MediaCookieUserscriptSection";
 import {
   describeOperation,
   type OperationFeedback,
@@ -271,8 +272,9 @@ const MediaCookiesPage: React.FC = () => {
         </div>
       )}
 
-      <div className="mt-4">
-        <MediaCookieConsoleScriptCard />
+      <div className="mt-4 flex flex-col gap-4">
+        <MediaCookieUserscriptSection api={api} />
+        <MediaCookieLogsCard api={api} />
       </div>
 
       <MediaCookieDeleteModal

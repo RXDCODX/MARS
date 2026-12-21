@@ -19,6 +19,15 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   remove: vi.fn(),
   verify: vi.fn(),
+  getUserscript: vi.fn(),
+  saveUserscript: vi.fn(),
+  resetUserscript: vi.fn(),
+  getUserscriptRevisions: vi.fn(),
+  getUserscriptRevision: vi.fn(),
+  restoreUserscriptRevision: vi.fn(),
+  setUserscriptRevisionPinned: vi.fn(),
+  getLogs: vi.fn(),
+  getUserscriptLoader: vi.fn(),
 }));
 
 vi.mock("@/shared/api/manual/youtubeCookies", async importOriginal => {
@@ -32,9 +41,37 @@ vi.mock("@/shared/api/manual/youtubeCookies", async importOriginal => {
       upload = mocks.upload;
       remove = mocks.remove;
       verify = mocks.verify;
+      getUserscript = mocks.getUserscript;
+      saveUserscript = mocks.saveUserscript;
+      resetUserscript = mocks.resetUserscript;
+      getUserscriptRevisions = mocks.getUserscriptRevisions;
+      getUserscriptRevision = mocks.getUserscriptRevision;
+      restoreUserscriptRevision = mocks.restoreUserscriptRevision;
+      setUserscriptRevisionPinned = mocks.setUserscriptRevisionPinned;
+      getLogs = mocks.getLogs;
+      getUserscriptLoader = mocks.getUserscriptLoader;
     },
   };
 });
+
+vi.mock("./components/MediaCookieCodeEditor", () => ({
+  default: (properties: {
+    value: string;
+    onChange?: (value: string) => void;
+    readOnly?: boolean;
+    ariaLabel: string;
+    ariaDescribedBy?: string;
+    minHeight?: number;
+  }) => (
+    <textarea
+      aria-label={properties.ariaLabel}
+      aria-describedby={properties.ariaDescribedBy}
+      value={properties.value}
+      readOnly={properties.readOnly}
+      onChange={event => properties.onChange?.(event.currentTarget.value)}
+    />
+  ),
+}));
 
 import MediaCookiesPage from "./MediaCookiesPage";
 
@@ -169,6 +206,56 @@ describe("MediaCookiesPage", () => {
           message: "Cookies проверены через yt-dlp.",
         })
       )
+    );
+
+    const activeUserscript = {
+      revision: 2,
+      content: "return 1;\n",
+      isBuiltin: false,
+      isPinned: false,
+      updatedAtUtc: "2026-12-20T12:00:00Z",
+      sizeBytes: 10,
+    };
+
+    mocks.getUserscript.mockResolvedValue(envelope(activeUserscript));
+    mocks.saveUserscript.mockResolvedValue(
+      envelope({ ...activeUserscript, revision: 3, content: "return 2;\n" })
+    );
+    mocks.resetUserscript.mockResolvedValue(
+      envelope({
+        ...activeUserscript,
+        revision: 4,
+        content: "return 0;\n",
+        isBuiltin: true,
+      })
+    );
+    mocks.getUserscriptRevisions.mockResolvedValue(
+      envelope([
+        {
+          revision: 2,
+          isPinned: false,
+          isActive: true,
+          sizeBytes: 10,
+          createdAtUtc: "2026-12-20T12:00:00Z",
+        },
+      ])
+    );
+    mocks.getUserscriptRevision.mockResolvedValue(envelope(activeUserscript));
+    mocks.restoreUserscriptRevision.mockResolvedValue(
+      envelope({ ...activeUserscript, revision: 5 })
+    );
+    mocks.setUserscriptRevisionPinned.mockResolvedValue(
+      envelope({
+        revision: 2,
+        isPinned: true,
+        isActive: true,
+        sizeBytes: 10,
+        createdAtUtc: "2026-12-20T12:00:00Z",
+      })
+    );
+    mocks.getLogs.mockResolvedValue(envelope([]));
+    mocks.getUserscriptLoader.mockResolvedValue(
+      "// ==UserScript==\n// loader\n"
     );
   });
 
@@ -692,6 +779,36 @@ describe("MediaCookiesPage", () => {
     });
 
     expect(await within(youtube).findByText("Cookies проверены")).toBeTruthy();
+  });
+
+  it("показывает блоки userscript, истории и логов вместо скрипта для консоли", async () => {
+    renderPage();
+    await waitForCards();
+
+    expect(screen.queryByText("Скрипт для консоли браузера")).toBeNull();
+    expect(
+      screen.getByRole("heading", {
+        name: "Userscript сбора cookies",
+        level: 2,
+      })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Редактируемое тело userscript",
+        level: 2,
+      })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "История ревизий", level: 2 })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Логи cookies", level: 2 })
+    ).toBeTruthy();
+    expect(await screen.findByLabelText("Код userscript")).toHaveValue(
+      "return 1;\n"
+    );
+    expect(await screen.findByTestId("media-cookie-revision-2")).toBeTruthy();
+    expect(await screen.findByText("Логов cookies пока нет.")).toBeTruthy();
   });
 
   it("показывает сетевую ошибку операции и не оставляет пустой отклик", async () => {

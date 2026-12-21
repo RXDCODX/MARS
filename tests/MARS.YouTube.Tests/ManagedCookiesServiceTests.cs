@@ -317,11 +317,153 @@ public class ManagedCookiesServiceTests : IDisposable
         Assert.False(result.Status.DatabaseAvailable);
     }
 
+    [Fact]
+    public async Task SyncAndUploadRecordEventsWithSourceRevisionAndNotify()
+    {
+        var eventStore = new InMemoryCookieEventStore();
+        var notifier = new RecordingCookieNotifier();
+        var (service, _, _) = CreateService(eventStore: eventStore, notifier: notifier);
+        var ct = TestContext.Current.CancellationToken;
+
+        var synced = await service.SyncAsync(CookieProviderIds.YouTube, Stream(YoutubeCookie), ct);
+        var uploaded = await service.UploadAsync(
+            CookieProviderIds.YouTube,
+            Stream(".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\treplaced-value"),
+            ct
+        );
+
+        Assert.True(synced.Succeeded);
+        Assert.True(uploaded.Succeeded);
+        var events = eventStore.Events;
+        Assert.Equal(2, events.Count);
+        var syncEvent = Assert.Single(
+            events,
+            item => item.Source == "userscript" && item.Action == "sync"
+        );
+        Assert.Equal("saved", syncEvent.Outcome);
+        Assert.Equal("youtube", syncEvent.Provider);
+        Assert.Equal(1, syncEvent.Revision);
+        Assert.True(syncEvent.DurationMs >= 0);
+        var uploadEvent = Assert.Single(
+            events,
+            item => item.Source == "manual" && item.Action == "upload"
+        );
+        Assert.Equal("saved", uploadEvent.Outcome);
+        Assert.Equal(2, uploadEvent.Revision);
+        Assert.Equal(["saved", "saved"], notifier.Calls.Select(item => item.Outcome).ToArray());
+    }
+
+    [Fact]
+    public async Task VerifyScheduledAndDeleteRecordSourcesAndScheduledSkipsEnvironmentFallback()
+    {
+        var eventStore = new InMemoryCookieEventStore();
+        var notifier = new RecordingCookieNotifier();
+        var (service, _, _) = CreateService(eventStore: eventStore, notifier: notifier);
+        var ct = TestContext.Current.CancellationToken;
+        await service.UploadAsync(CookieProviderIds.YouTube, Stream(YoutubeCookie), ct);
+
+        var manual = await service.VerifyAsync(CookieProviderIds.YouTube, ct);
+        var scheduled = await service.VerifyScheduledAsync(CookieProviderIds.YouTube, ct);
+        var deleted = await service.DeleteAsync(CookieProviderIds.YouTube, ct);
+
+        Assert.Equal("verified", manual.Outcome);
+        Assert.Equal("verified", scheduled.Outcome);
+        Assert.Equal("deleted", deleted.Outcome);
+        Assert.Contains(
+            eventStore.Events,
+            item => item.Source == "manual" && item.Action == "verify" && item.Outcome == "verified"
+        );
+        Assert.Contains(
+            eventStore.Events,
+            item =>
+                item.Source == "scheduled" && item.Action == "verify" && item.Outcome == "verified"
+        );
+        Assert.Contains(
+            eventStore.Events,
+            item => item.Source == "manual" && item.Action == "delete" && item.Outcome == "deleted"
+        );
+        Assert.Equal(1, notifier.Calls.Count(item => item.Outcome == "saved"));
+        Assert.Equal(2, notifier.Calls.Count(item => item.Outcome == "verified"));
+
+        var envEventStore = new InMemoryCookieEventStore();
+        var (envService, _, _) = CreateService(
+            cookiesFile: Path.Combine(_directory.Root, "env-cookies.txt"),
+            eventStore: envEventStore
+        );
+        var probesBefore = _probe.Calls.Count;
+        var envScheduled = await envService.VerifyScheduledAsync(CookieProviderIds.YouTube, ct);
+
+        Assert.False(envScheduled.Succeeded);
+        Assert.Equal("not-configured", envScheduled.Outcome);
+        Assert.Equal(probesBefore, _probe.Calls.Count);
+        Assert.Contains(
+            envEventStore.Events,
+            item => item.Source == "scheduled" && item.Action == "verify"
+        );
+    }
+
+    [Fact]
+    public async Task EventStoreAndNotifierFailuresDoNotBreakUpload()
+    {
+        var eventStore = new InMemoryCookieEventStore { FailAdds = true };
+        var notifier = new RecordingCookieNotifier { Throw = true };
+        _probe.Result = new CookieProbeResult(CookieProbeOutcome.Rejected, "rejected");
+        var (service, _, _) = CreateService(eventStore: eventStore, notifier: notifier);
+
+        var result = await service.UploadAsync(
+            CookieProviderIds.YouTube,
+            Stream(YoutubeCookie),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("rejected", result.Outcome);
+        Assert.Single(notifier.Calls);
+        Assert.Equal("rejected", notifier.Calls[0].Outcome);
+        Assert.Empty(eventStore.Events);
+    }
+
+    [Fact]
+    public async Task UploadAndDeleteStorageFailureStillRecordEvents()
+    {
+        _store.FailSaves = true;
+        var eventStore = new InMemoryCookieEventStore();
+        var (service, _, _) = CreateService(eventStore: eventStore);
+        var ct = TestContext.Current.CancellationToken;
+
+        var upload = await service.UploadAsync(
+            CookieProviderIds.YouTube,
+            Stream(YoutubeCookie),
+            ct
+        );
+        var delete = await service.DeleteAsync(CookieProviderIds.YandexMusic, ct);
+
+        Assert.Equal("storage-unavailable", upload.Outcome);
+        Assert.Equal("deleted", delete.Outcome);
+        Assert.Contains(
+            eventStore.Events,
+            item =>
+                item.Source == "manual"
+                && item.Action == "upload"
+                && item.Outcome == "storage-unavailable"
+                && item.Level == "error"
+        );
+        Assert.Contains(
+            eventStore.Events,
+            item => item.Source == "manual" && item.Action == "delete" && item.Outcome == "deleted"
+        );
+    }
+
     private (
         ManagedCookiesService Service,
         YouTubeOptions Options,
         ManagedCookieRuntime Runtime
-    ) CreateService(string cookiesFile = "", ICookiePayloadProtector? protectorOverride = null)
+    ) CreateService(
+        string cookiesFile = "",
+        ICookiePayloadProtector? protectorOverride = null,
+        InMemoryCookieEventStore? eventStore = null,
+        RecordingCookieNotifier? notifier = null
+    )
     {
         var protector = protectorOverride ?? CreateProtector();
         var options = new YouTubeOptions
@@ -343,7 +485,12 @@ public class ManagedCookiesServiceTests : IDisposable
             _probe,
             runtime,
             _activity,
-            _time
+            _time,
+            eventStore is null
+                ? null
+                : new CookieEventRecorder(eventStore, NullLogger<CookieEventRecorder>.Instance),
+            notifier,
+            NullLogger<ManagedCookiesService>.Instance
         );
 
         return (service, options, runtime);

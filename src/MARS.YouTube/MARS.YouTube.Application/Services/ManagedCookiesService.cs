@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Text;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.Shared.Kernel.Observability;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Ports;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.YouTube.Application.Services;
 
@@ -16,7 +18,10 @@ public sealed class ManagedCookiesService(
     ICookieLiveProbe probe,
     IManagedCookieRuntime runtime,
     IBusinessActivityLogger businessActivity,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ICookieEventRecorder? events = null,
+    ICookieNotifier? notifier = null,
+    ILogger<ManagedCookiesService>? logger = null
 ) : IManagedCookiesService
 {
     private const string StorageUnavailableMessage =
@@ -32,27 +37,71 @@ public sealed class ManagedCookiesService(
     public Task<CookieManagementStatusDto> GetStatusAsync(CancellationToken cancellationToken) =>
         Task.FromResult(BuildStatus());
 
-    public async Task<CookieOperationResultDto> UploadAsync(
+    public Task<CookieOperationResultDto> UploadAsync(
         string provider,
         Stream content,
+        CancellationToken cancellationToken
+    ) => UploadCoreAsync(provider, content, "manual", "upload", cancellationToken);
+
+    public Task<CookieOperationResultDto> SyncAsync(
+        string provider,
+        Stream content,
+        CancellationToken cancellationToken
+    ) => UploadCoreAsync(provider, content, "userscript", "sync", cancellationToken);
+
+    private async Task<CookieOperationResultDto> UploadCoreAsync(
+        string provider,
+        Stream content,
+        string source,
+        string action,
         CancellationToken cancellationToken
     )
     {
         var cookieProvider = ParseProvider(provider);
         var slug = CookieProviderIds.ToSlug(cookieProvider);
+        var started = Stopwatch.GetTimestamp();
+
+        async Task<CookieOperationResultDto> FinishAsync(
+            CookieOperationResultDto result,
+            int? revision = null
+        )
+        {
+            await RecordEventAsync(
+                source,
+                action,
+                cookieProvider,
+                result.Outcome,
+                result.Message,
+                started,
+                revision,
+                cancellationToken
+            );
+            await NotifyOutcomeAsync(
+                cookieProvider,
+                result.Outcome,
+                result.Message,
+                cancellationToken
+            );
+
+            return result;
+        }
 
         var (text, readError) = await ReadBoundedAsync(content, cancellationToken);
 
         if (text is null)
         {
-            return Operation(false, "invalid", readError ?? "Файл cookies пуст.");
+            return await FinishAsync(
+                Operation(false, "invalid", readError ?? "Файл cookies пуст.")
+            );
         }
 
         var parsed = NetscapeCookieJar.ParseAndFilter(text, cookieProvider);
 
         if (!parsed.Success)
         {
-            return Operation(false, "invalid", parsed.Error ?? "Файл cookies некорректен.");
+            return await FinishAsync(
+                Operation(false, "invalid", parsed.Error ?? "Файл cookies некорректен.")
+            );
         }
 
         var canonicalJar = NetscapeCookieJar.Format(parsed.Cookies);
@@ -75,27 +124,32 @@ public sealed class ManagedCookiesService(
                 exception
             );
 
-            return Operation(false, "storage-unavailable", StorageUnavailableMessage);
+            return await FinishAsync(
+                Operation(false, "storage-unavailable", StorageUnavailableMessage)
+            );
         }
 
         var verification = await probe.ProbeAsync(cookieProvider, canonicalJar, cancellationToken);
 
         if (verification.Outcome == CookieProbeOutcome.Rejected)
         {
-            return Operation(false, "rejected", verification.Message);
+            return await FinishAsync(Operation(false, "rejected", verification.Message));
         }
 
         if (verification.Outcome == CookieProbeOutcome.Unavailable)
         {
-            return Operation(false, "verification-unavailable", verification.Message);
+            return await FinishAsync(
+                Operation(false, "verification-unavailable", verification.Message)
+            );
         }
 
         using var providerLock = await _providerLocks.AcquireAsync(slug, cancellationToken);
         var now = timeProvider.GetUtcNow();
+        StoredManagedCookieJar savedJar;
 
         try
         {
-            await store.SaveAsync(
+            savedJar = await store.SaveAsync(
                 new NewManagedCookieJar(
                     cookieProvider,
                     encryptedPayload,
@@ -125,7 +179,9 @@ public sealed class ManagedCookiesService(
                 exception
             );
 
-            return Operation(false, "storage-unavailable", StorageUnavailableMessage);
+            return await FinishAsync(
+                Operation(false, "storage-unavailable", StorageUnavailableMessage)
+            );
         }
 
         try
@@ -147,10 +203,13 @@ public sealed class ManagedCookiesService(
                 exception
             );
 
-            return Operation(
-                false,
-                "storage-unavailable",
-                "Cookies сохранены, но активный файл cookies не обновлён."
+            return await FinishAsync(
+                Operation(
+                    false,
+                    "storage-unavailable",
+                    "Cookies сохранены, но активный файл cookies не обновлён."
+                ),
+                savedJar.Revision
             );
         }
 
@@ -162,7 +221,10 @@ public sealed class ManagedCookiesService(
             $"сохранил cookies для {CookieProviderIds.ToDisplayName(cookieProvider)}"
         );
 
-        return Operation(true, "saved", "Cookies проверены и сохранены.");
+        return await FinishAsync(
+            Operation(true, "saved", "Cookies проверены и сохранены."),
+            savedJar.Revision
+        );
     }
 
     public async Task<CookieOperationResultDto> DeleteAsync(
@@ -171,6 +233,28 @@ public sealed class ManagedCookiesService(
     )
     {
         var cookieProvider = ParseProvider(provider);
+        var started = Stopwatch.GetTimestamp();
+        var result = await DeleteCoreAsync(cookieProvider, cancellationToken);
+
+        await RecordEventAsync(
+            "manual",
+            "delete",
+            cookieProvider,
+            result.Outcome,
+            result.Message,
+            started,
+            revision: null,
+            cancellationToken
+        );
+
+        return result;
+    }
+
+    private async Task<CookieOperationResultDto> DeleteCoreAsync(
+        CookieProvider cookieProvider,
+        CancellationToken cancellationToken
+    )
+    {
         var slug = CookieProviderIds.ToSlug(cookieProvider);
 
         using var providerLock = await _providerLocks.AcquireAsync(slug, cancellationToken);
@@ -266,6 +350,42 @@ public sealed class ManagedCookiesService(
     )
     {
         var cookieProvider = ParseProvider(provider);
+        var started = Stopwatch.GetTimestamp();
+        var result = await VerifyCoreAsync(
+            cookieProvider,
+            allowEnvironment: true,
+            cancellationToken
+        );
+
+        await CompleteVerifyAsync(cookieProvider, "manual", result, started, cancellationToken);
+
+        return result;
+    }
+
+    public async Task<CookieOperationResultDto> VerifyScheduledAsync(
+        string provider,
+        CancellationToken cancellationToken
+    )
+    {
+        var cookieProvider = ParseProvider(provider);
+        var started = Stopwatch.GetTimestamp();
+        var result = await VerifyCoreAsync(
+            cookieProvider,
+            allowEnvironment: false,
+            cancellationToken
+        );
+
+        await CompleteVerifyAsync(cookieProvider, "scheduled", result, started, cancellationToken);
+
+        return result;
+    }
+
+    private async Task<CookieOperationResultDto> VerifyCoreAsync(
+        CookieProvider cookieProvider,
+        bool allowEnvironment,
+        CancellationToken cancellationToken
+    )
+    {
         var slug = CookieProviderIds.ToSlug(cookieProvider);
 
         using var providerLock = await _providerLocks.AcquireAsync(slug, cancellationToken);
@@ -277,7 +397,7 @@ public sealed class ManagedCookiesService(
             return await VerifyManagedAsync(cookieProvider, state, cancellationToken);
         }
 
-        if (runtime.Resolve().Kind == CookieSourceKind.Environment)
+        if (allowEnvironment && runtime.Resolve().Kind == CookieSourceKind.Environment)
         {
             return await VerifyEnvironmentAsync(cookieProvider, snapshot, cancellationToken);
         }
@@ -287,6 +407,113 @@ public sealed class ManagedCookiesService(
             "not-configured",
             $"Активные cookies для {CookieProviderIds.ToDisplayName(cookieProvider)} не настроены."
         );
+    }
+
+    private async Task CompleteVerifyAsync(
+        CookieProvider cookieProvider,
+        string source,
+        CookieOperationResultDto result,
+        long started,
+        CancellationToken cancellationToken
+    )
+    {
+        var state = FindState(runtime.GetSnapshot(), cookieProvider);
+
+        await RecordEventAsync(
+            source,
+            "verify",
+            cookieProvider,
+            result.Outcome,
+            result.Message,
+            started,
+            state.HasManagedJar ? state.Revision : null,
+            cancellationToken
+        );
+        await NotifyOutcomeAsync(cookieProvider, result.Outcome, result.Message, cancellationToken);
+    }
+
+    private async Task RecordEventAsync(
+        string source,
+        string action,
+        CookieProvider provider,
+        string outcome,
+        string message,
+        long started,
+        int? revision,
+        CancellationToken cancellationToken
+    )
+    {
+        if (events is null)
+        {
+            return;
+        }
+
+        var durationMs = (int)
+            Math.Min(int.MaxValue, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        var level = outcome switch
+        {
+            "storage-unavailable" => "error",
+            "invalid"
+            or "rejected"
+            or "verification-unavailable"
+            or "conflict"
+            or "not-configured"
+            or "unavailable" => "warning",
+            _ => "info",
+        };
+
+        try
+        {
+            await events.RecordAsync(
+                new CookieEventEntry(
+                    timeProvider.GetUtcNow(),
+                    CookieProviderIds.ToSlug(provider),
+                    source,
+                    action,
+                    outcome,
+                    level,
+                    CookieNotificationMessages.Sanitize(message),
+                    durationMs,
+                    revision
+                ),
+                cancellationToken
+            );
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(
+                exception,
+                "Не удалось записать событие cookies {Source}/{Action}.",
+                source,
+                action
+            );
+        }
+    }
+
+    private async Task NotifyOutcomeAsync(
+        CookieProvider provider,
+        string outcome,
+        string message,
+        CancellationToken cancellationToken
+    )
+    {
+        if (notifier is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await notifier.HandleOutcomeAsync(provider, outcome, message, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(
+                exception,
+                "Не удалось обработать уведомление cookies для {Provider}.",
+                CookieProviderIds.ToSlug(provider)
+            );
+        }
     }
 
     private async Task<CookieOperationResultDto> VerifyManagedAsync(

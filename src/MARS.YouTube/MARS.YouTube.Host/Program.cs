@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
+using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.YouTube.Api.Rest.Controllers;
+using MARS.YouTube.Api.Rest.RateLimiting;
 using MARS.YouTube.Infrastructure.Postgres.DependencyInjection;
 using MARS.YouTube.Infrastructure.YtDlp.Extensions;
 using Microsoft.AspNetCore.DataProtection;
@@ -38,13 +40,17 @@ public class Program
         }
 
         builder.Services.AddControllers().AddApplicationPart(typeof(YouTubeController).Assembly);
+        builder.Services.AddMarsGrpcClient();
         builder.Services.AddYouTubeYtDlp(builder.Configuration);
         builder.Services.AddYouTubeCookiesPostgres(builder.Configuration);
+        builder.Services.AddYouTubeCookieRateLimiting(builder.Configuration);
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
 
+        app.UseRouting();
         app.UseMarsDefaults();
+        app.UseRateLimiter();
         app.MapControllers();
         app.MapGet("/", () => "MARS.YouTube is running");
 

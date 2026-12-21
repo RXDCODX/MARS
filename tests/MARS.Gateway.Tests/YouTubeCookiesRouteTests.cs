@@ -3,11 +3,19 @@ using System.Text.Json;
 namespace MARS.Gateway.Tests;
 
 /// <summary>
-/// Узкий маршрут управления cookies MARS.YouTube: только /api/YouTube/cookies
-/// и его подпути, с обязательным ServiceApiKey.
+/// Узкие маршруты cookies MARS.YouTube: открытые пользовательские эндпоинты
+/// userscript и защищённый ServiceApiKey API управления.
 /// </summary>
 public sealed class YouTubeCookiesRouteTests
 {
+    private static readonly (string Name, string Path)[] OpenRoutes =
+    [
+        ("youtube-cookies-sync", "/api/YouTube/cookies/{provider}/sync"),
+        ("youtube-cookies-userscript-file", "/api/YouTube/cookies/userscript.user.js"),
+        ("youtube-cookies-userscript-runtime", "/api/YouTube/cookies/userscript-runtime"),
+        ("youtube-cookies-client-log", "/api/YouTube/cookies/userscript/client-log"),
+    ];
+
     [Fact]
     public void CookiesRoutesAreNarrowAuthenticatedAndTargetYouTubeCluster()
     {
@@ -33,6 +41,26 @@ public sealed class YouTubeCookiesRouteTests
         );
         Assert.Equal("ServiceApiKey", exact.GetProperty("AuthorizationPolicy").GetString());
         Assert.Equal("ServiceApiKey", subpaths.GetProperty("AuthorizationPolicy").GetString());
+
+        var protectedOrder = subpaths.TryGetProperty("Order", out var orderElement)
+            ? orderElement.GetInt32()
+            : 0;
+
+        foreach (var (name, expectedPath) in OpenRoutes)
+        {
+            Assert.True(routes.TryGetProperty(name, out var open), $"Нет маршрута {name}.");
+            Assert.Equal("youtube", open.GetProperty("ClusterId").GetString());
+            Assert.Equal(expectedPath, open.GetProperty("Match").GetProperty("Path").GetString());
+            Assert.False(
+                open.TryGetProperty("AuthorizationPolicy", out _),
+                $"Открытый маршрут {name} не должен требовать ServiceApiKey."
+            );
+            Assert.True(
+                open.TryGetProperty("Order", out var openOrder)
+                    && openOrder.GetInt32() < protectedOrder,
+                $"Открытый маршрут {name} должен иметь приоритет выше защищённого catch-all."
+            );
+        }
 
         var cluster = yarp.GetProperty("Clusters").GetProperty("youtube");
         Assert.Equal(

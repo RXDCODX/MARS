@@ -198,6 +198,12 @@ public class YouTubeCookiesControllerTests
             return Task.FromResult(UploadResult);
         }
 
+        public Task<CookieOperationResultDto> SyncAsync(
+            string provider,
+            Stream content,
+            CancellationToken cancellationToken
+        ) => UploadAsync(provider, content, cancellationToken);
+
         public Task<CookieOperationResultDto> DeleteAsync(
             string provider,
             CancellationToken cancellationToken
@@ -217,5 +223,10 @@ public class YouTubeCookiesControllerTests
 
             return Task.FromResult(VerifyResult);
         }
+
+        public Task<CookieOperationResultDto> VerifyScheduledAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => VerifyAsync(provider, cancellationToken);
     }
 }

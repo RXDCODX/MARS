@@ -10,5 +10,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../MARS.YouTube.Application/MARS.YouTube.Application.csproj" />
+    <ProjectReference Include="../../MARS.Platform/MARS.Platform.Infrastructure.Grpc/MARS.Platform.Infrastructure.Grpc.csproj" />
   </ItemGroup>
 </Project>

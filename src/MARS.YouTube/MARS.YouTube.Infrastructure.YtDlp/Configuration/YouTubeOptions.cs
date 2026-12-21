@@ -45,6 +45,9 @@ public sealed class YouTubeOptions
     /// <summary>Интервал плановой сверки состояния управляемых cookies с БД.</summary>
     public int CookieStorageRefreshSeconds { get; set; } = 30;
 
+    /// <summary>Интервал фоновой проверки управляемых cookies.</summary>
+    public int CookieVerificationIntervalHours { get; set; } = 6;
+
     /// <summary>Адрес bgutil-провайдера PO token. Пусто — без extractor-args.</summary>
     public string PoTokenProviderUrl { get; set; } = string.Empty;
 
@@ -92,6 +95,9 @@ public sealed class YouTubeOptions
 
     public TimeSpan CookieStorageRefreshInterval =>
         TimeSpan.FromSeconds(Math.Max(1, CookieStorageRefreshSeconds));
+
+    public TimeSpan CookieVerificationInterval =>
+        TimeSpan.FromHours(Math.Max(1, CookieVerificationIntervalHours));
 
     public int EffectiveCookieProbeMaxConcurrency => Math.Max(1, CookieProbeMaxConcurrency);
 

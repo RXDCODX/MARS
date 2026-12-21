@@ -15,12 +15,23 @@ public interface IManagedCookiesService
         CancellationToken cancellationToken
     );
 
+    Task<CookieOperationResultDto> SyncAsync(
+        string provider,
+        Stream content,
+        CancellationToken cancellationToken
+    );
+
     Task<CookieOperationResultDto> DeleteAsync(
         string provider,
         CancellationToken cancellationToken
     );
 
     Task<CookieOperationResultDto> VerifyAsync(
+        string provider,
+        CancellationToken cancellationToken
+    );
+
+    Task<CookieOperationResultDto> VerifyScheduledAsync(
         string provider,
         CancellationToken cancellationToken
     );

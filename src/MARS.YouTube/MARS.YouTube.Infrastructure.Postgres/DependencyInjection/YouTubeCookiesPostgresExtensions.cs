@@ -35,6 +35,8 @@ public static class YouTubeCookiesPostgresExtensions
         );
         services.TryAddSingleton<YouTubeCookiesMigrationRunner>();
         services.AddSingleton<IManagedCookieStore, PostgresManagedCookieStore>();
+        services.AddSingleton<ICookieUserscriptStore, PostgresCookieUserscriptStore>();
+        services.AddSingleton<ICookieEventStore, PostgresCookieEventStore>();
 
         return services;
     }

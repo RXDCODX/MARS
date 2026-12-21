@@ -26,6 +26,17 @@ public static class YouTubeServiceCollectionExtensions
             .AddOptions<YouTubeOptions>()
             .Bind(configuration.GetSection(YouTubeOptions.SectionName));
 
+        var telegramLogChatIds = configuration
+            .GetSection("Telegram:LogChatIds")
+            .GetChildren()
+            .Select(child => long.TryParse(child.Value, out var chatId) ? chatId : (long?)null)
+            .Where(chatId => chatId.HasValue)
+            .Select(chatId => chatId!.Value)
+            .ToArray();
+        services
+            .AddOptions<CookieNotificationOptions>()
+            .Configure(options => options.LogChatIds = telegramLogChatIds);
+
         services.TryAddSingleton(TimeProvider.System);
         services.AddDataProtection();
 
@@ -56,6 +67,8 @@ public static class YouTubeServiceCollectionExtensions
         services.AddSingleton<IYtDlpPluginInstaller, YtDlpPluginInstaller>();
         services.AddSingleton<IYtDlpBinaryManager, YtDlpBinaryManager>();
         services.TryAddSingleton<IManagedCookieStore, UnconfiguredManagedCookieStore>();
+        services.TryAddSingleton<ICookieUserscriptStore, UnconfiguredCookieUserscriptStore>();
+        services.TryAddSingleton<ICookieEventStore, UnconfiguredCookieEventStore>();
         services.AddSingleton<ICookiePayloadProtector, DataProtectionCookieProtector>();
         services.AddSingleton<ManagedCookieRuntime>();
         services.AddSingleton<IManagedCookieRuntime>(sp =>
@@ -65,12 +78,18 @@ public static class YouTubeServiceCollectionExtensions
             sp.GetRequiredService<ManagedCookieRuntime>()
         );
         services.AddSingleton<ICookieLiveProbe, YtDlpCookieProbe>();
+        services.AddSingleton<ICookieEventRecorder, CookieEventRecorder>();
+        services.AddSingleton<ICookieUserscriptService, CookieUserscriptService>();
+        services.AddSingleton<ICookieLogsService, CookieLogsService>();
+        services.AddSingleton<ICookieNotificationSender, GrpcTelegramCookieNotificationSender>();
+        services.AddSingleton<ICookieNotifier, CookieNotifier>();
         services.AddSingleton<IManagedCookiesService, ManagedCookiesService>();
         services.AddSingleton<IYtDlpRunner, YtDlpRunner>();
         services.AddSingleton<IYouTubeStatusSource, YtDlpStatusSource>();
         services.AddSingleton<IYouTubeService, YouTubeService>();
         services.AddHostedService<YtDlpUpdateWorker>();
         services.AddHostedService<ManagedCookieRecoveryWorker>();
+        services.AddHostedService<CookieVerificationWorker>();
 
         return services;
     }

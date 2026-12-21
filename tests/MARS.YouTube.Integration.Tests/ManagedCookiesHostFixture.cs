@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.TestKit.Postgres;
+using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Host;
 using MARS.YouTube.Infrastructure.Postgres.Data;
 using MARS.YouTube.Infrastructure.YtDlp.Processes;
@@ -36,7 +37,8 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
         string databaseName,
         string rootDirectory,
         string connectionString,
-        FakeYtDlpProcessExecutor executor
+        FakeYtDlpProcessExecutor executor,
+        StubNotificationSender notificationSender
     )
     {
         _application = application;
@@ -44,6 +46,7 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
         _rootDirectory = rootDirectory;
         ConnectionString = connectionString;
         Executor = executor;
+        NotificationSender = notificationSender;
         BaseUrl = baseUrl;
     }
 
@@ -53,11 +56,17 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
 
     public FakeYtDlpProcessExecutor Executor { get; }
 
+    public StubNotificationSender NotificationSender { get; }
+
     public string ActiveManagedCookiesFile =>
         Path.Combine(_rootDirectory, "cookies", "private", "active-cookies.txt");
 
     public static async Task<ManagedCookiesHostFixture> StartAsync(
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        int syncPermitLimit = 10000,
+        int clientLogPermitLimit = 10000,
+        int verificationIntervalHours = 24,
+        long[]? telegramChatIds = null
     )
     {
         var databaseName = "mars_test_youtube_cookies_" + Guid.NewGuid().ToString("N");
@@ -92,31 +101,48 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
         var port = ReserveFreePort();
         var baseUrl = $"http://127.0.0.1:{port}";
         var executor = new FakeYtDlpProcessExecutor();
+        var notificationSender = new StubNotificationSender();
+        var arguments = new List<string>
+        {
+            $"--urls={baseUrl}",
+            "--environment=Production",
+            $"--ServiceAuth:ApiKey={ApiKey}",
+            $"--ConnectionStrings:YouTubeCookiesDb={connectionString}",
+            $"--YouTube:BinaryDirectory={binaryDirectory}",
+            $"--YouTube:WorkDirectory={workDirectory}",
+            $"--YouTube:CookiesDirectory={cookiesDirectory}",
+            $"--YouTube:CookiesFile={envCookiesFile}",
+            "--YouTube:PoTokenProviderUrl=",
+            "--YouTube:PoTokenPluginUrl=",
+            "--YouTube:YandexMusicPluginUrl=",
+            "--YouTube:UpdateIntervalHours=24",
+            "--YouTube:CookieProbeTimeoutSeconds=5",
+            "--YouTube:CookieStorageRetrySeconds=1",
+            "--YouTube:CookieStorageRefreshSeconds=1",
+            $"--YouTube:CookieVerificationIntervalHours={verificationIntervalHours}",
+            $"--DataProtection:KeysPath={keysDirectory}",
+            "--RabbitMq:Host=",
+            $"--CookieRateLimiting:SyncPermitLimit={syncPermitLimit}",
+            $"--CookieRateLimiting:ClientLogPermitLimit={clientLogPermitLimit}",
+            "--CookieRateLimiting:WindowSeconds=60",
+        };
+
+        if (telegramChatIds is not null)
+        {
+            for (var index = 0; index < telegramChatIds.Length; index++)
+            {
+                arguments.Add($"--Telegram:LogChatIds:{index}={telegramChatIds[index]}");
+            }
+        }
 
         var app = Program.CreateApplication(
-            [
-                $"--urls={baseUrl}",
-                "--environment=Production",
-                $"--ServiceAuth:ApiKey={ApiKey}",
-                $"--ConnectionStrings:YouTubeCookiesDb={connectionString}",
-                $"--YouTube:BinaryDirectory={binaryDirectory}",
-                $"--YouTube:WorkDirectory={workDirectory}",
-                $"--YouTube:CookiesDirectory={cookiesDirectory}",
-                $"--YouTube:CookiesFile={envCookiesFile}",
-                "--YouTube:PoTokenProviderUrl=",
-                "--YouTube:PoTokenPluginUrl=",
-                "--YouTube:YandexMusicPluginUrl=",
-                "--YouTube:UpdateIntervalHours=24",
-                "--YouTube:CookieProbeTimeoutSeconds=5",
-                "--YouTube:CookieStorageRetrySeconds=1",
-                "--YouTube:CookieStorageRefreshSeconds=1",
-                $"--DataProtection:KeysPath={keysDirectory}",
-                "--RabbitMq:Host=",
-            ],
+            [.. arguments],
             services =>
             {
                 services.RemoveAll<IYtDlpProcessExecutor>();
                 services.AddSingleton<IYtDlpProcessExecutor>(executor);
+                services.RemoveAll<ICookieNotificationSender>();
+                services.AddSingleton<ICookieNotificationSender>(notificationSender);
             }
         );
 
@@ -130,7 +156,8 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
                 databaseName,
                 rootDirectory,
                 connectionString,
-                executor
+                executor,
+                notificationSender
             );
             await fixture.WaitForDatabaseAsync(cancellationToken);
 
@@ -232,12 +259,33 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
         CancellationToken cancellationToken
     )
     {
-        var options = new DbContextOptionsBuilder<YouTubeCookiesDbContext>()
-            .UseNpgsql(ConnectionString)
-            .Options;
-        await using var context = new YouTubeCookiesDbContext(options);
+        await using var context = CreateContext();
 
         return await context.CookieJars.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UserscriptRevisionEntity>> LoadUserscriptRevisionsAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        await using var context = CreateContext();
+
+        return await context
+            .UserscriptRevisions.AsNoTracking()
+            .OrderBy(item => item.Revision)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<CookieEventEntity>> LoadEventsAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        await using var context = CreateContext();
+
+        return await context
+            .CookieEvents.AsNoTracking()
+            .OrderBy(item => item.Id)
+            .ToListAsync(cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -282,6 +330,20 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
         return envelope.Result!;
     }
 
+    public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private YouTubeCookiesDbContext CreateContext()
+    {
+        var options = new DbContextOptionsBuilder<YouTubeCookiesDbContext>()
+            .UseNpgsql(ConnectionString)
+            .Options;
+
+        return new YouTubeCookiesDbContext(options);
+    }
+
     private static int ReserveFreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -310,9 +372,4 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
             // Временный каталог: best effort.
         }
     }
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
 }

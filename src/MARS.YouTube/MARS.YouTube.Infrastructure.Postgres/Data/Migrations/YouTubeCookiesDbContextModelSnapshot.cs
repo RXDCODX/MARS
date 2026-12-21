@@ -16,7 +16,7 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220151711_InitialManagedCookies";
+    public override string LastMigrationId => "20261221042041_AddCookiesUserscriptAndEvents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,106 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.CookieEventEntity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("action");
+
+                b.Property<int?>("DurationMs")
+                    .HasColumnType("integer")
+                    .HasColumnName("duration_ms");
+
+                b.Property<string>("Level")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("level");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("message");
+
+                b.Property<DateTime>("OccurredAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at_utc");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("outcome");
+
+                b.Property<string>("Provider")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("provider");
+
+                b.Property<int?>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("source");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OccurredAtUtc")
+                    .IsDescending()
+                    .HasDatabaseName("ix_cookie_events_occurred_at_utc");
+
+                b.HasIndex("Provider")
+                    .HasDatabaseName("ix_cookie_events_provider");
+
+                b.ToTable("cookie_events", "youtube");
+            });
+
+        modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.UserscriptRevisionEntity", b =>
+            {
+                var revision = b.Property<int>("Revision")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(revision);
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("content");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<bool>("IsPinned")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_pinned");
+
+                b.Property<int>("SizeBytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("size_bytes");
+
+                b.HasKey("Revision");
+
+                b.ToTable("userscript_revisions", "youtube");
+            });
 
         modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.YouTubeCookieEntity", b =>
             {
