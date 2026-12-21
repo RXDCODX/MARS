@@ -19,6 +19,7 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
@@ -27,7 +28,6 @@ import {
   useSeekableProgress,
 } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
-
 import styles from "./SoundRequestPlayerFanzine.module.scss";
 
 const YOUTUBE_ICON = assetUrl("icons/providers/youtube.svg");
@@ -141,6 +141,10 @@ export function SoundRequestPlayerFanzine() {
               </span>
             ) : null}
           </p>
+          <TrackPlatformBadge
+            track={currentTrack}
+            className={styles.platformBadge}
+          />
 
           <figure className={styles.figure}>
             <div className={styles.figureFrame}>
@@ -264,13 +268,19 @@ export function SoundRequestPlayerFanzine() {
                           {formatDuration(track?.duration ?? "PT0S")}
                         </span>
                       </span>
-                      <span className={styles.queueMeta}>
-                        {getAuthorsString(track?.authors)} ·{" "}
-                        <RequesterInline
-                          displayName={item.requestedByDisplayName}
-                          twitchId={item.requestedByTwitchId}
-                          waitLabel={waitFor(item)}
-                          avatarSize="1.15em"
+                      <span className={styles.queueMetaLine}>
+                        <span className={styles.queueMeta}>
+                          {getAuthorsString(track?.authors)} ·{" "}
+                          <RequesterInline
+                            displayName={item.requestedByDisplayName}
+                            twitchId={item.requestedByTwitchId}
+                            waitLabel={waitFor(item)}
+                            avatarSize="1.15em"
+                          />
+                        </span>
+                        <TrackPlatformBadge
+                          track={track}
+                          className={styles.platformBadge}
                         />
                       </span>
                     </span>
@@ -332,6 +342,10 @@ export function SoundRequestPlayerFanzine() {
                     <span className={styles.historyName}>
                       {item.track?.trackName}
                     </span>
+                    <TrackPlatformBadge
+                      track={item.track}
+                      className={styles.platformBadge}
+                    />
                     <button
                       type="button"
                       className={styles.smallChunk}

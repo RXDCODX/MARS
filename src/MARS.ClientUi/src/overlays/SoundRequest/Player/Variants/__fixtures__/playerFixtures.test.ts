@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
 
 import { usePlayerStore } from "../../stores/usePlayerStore";
+import { resolveTrackPlatform } from "../../utils";
 import {
   createStoryPlayerActions,
   currentQueueItemFixture,
@@ -37,11 +38,17 @@ describe("playerFixtures: константы", () => {
       expect(item.track?.trackName).toBeTruthy();
       expect(Array.isArray(item.track?.authors)).toBe(true);
       expect(item.track?.duration).toMatch(/^PT/);
-      expect(item.track?.url).toContain("youtube.com");
+      expect(resolveTrackPlatform(item.track)).not.toBeNull();
       expect(item.requestedByTwitchId).toBeTruthy();
       expect(Number.isNaN(Date.parse(item.requestedAt))).toBe(false);
       expect(item.queueOrder).toBeGreaterThanOrEqual(0);
     }
+    const queuePlatforms = new Set(
+      queueFixture.map(item => resolveTrackPlatform(item.track))
+    );
+    expect(queuePlatforms).toEqual(
+      new Set(["youtube", "soundcloud", "yandexmusic"])
+    );
   });
 
   it("история — 4 элемента, не пересекается с очередью по id треков", () => {
@@ -51,6 +58,12 @@ describe("playerFixtures: константы", () => {
       expect(item.track?.trackName).toBeTruthy();
       expect(queueTrackIds.has(item.track?.id)).toBe(false);
     }
+    const historyPlatforms = new Set(
+      historyFixture.map(item => resolveTrackPlatform(item.track))
+    );
+    expect(historyPlatforms).toEqual(
+      new Set(["youtube", "soundcloud", "yandexmusic"])
+    );
   });
 
   it("текущий элемент — Nightcall с заказчиком miku_enjoyer", () => {

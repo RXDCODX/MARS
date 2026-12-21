@@ -3,10 +3,9 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
-
 import { RequesterInline } from "../../components/RequesterInline";
-
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
+import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./SoundRequestPlayerTabbed.module.scss";
 
 interface TabbedHistoryCardProperties {
@@ -45,8 +44,11 @@ function TabbedHistoryCardComponent({
       </span>
       <span className={styles.historyName}>{track?.trackName}</span>
       <span className={styles.historyMeta}>
-        {getAuthorsString(track?.authors)} ·{" "}
-        {formatDuration(track?.duration ?? "PT0S")}
+        <span className={styles.historyMetaText}>
+          {getAuthorsString(track?.authors)} ·{" "}
+          {formatDuration(track?.duration ?? "PT0S")}
+        </span>
+        <TrackPlatformBadge track={track} className={styles.platformBadge} />
       </span>
       <span className={styles.historyRequester}>
         <RequesterInline

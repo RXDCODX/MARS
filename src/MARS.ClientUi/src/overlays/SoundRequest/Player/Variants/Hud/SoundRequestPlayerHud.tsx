@@ -19,6 +19,7 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
@@ -27,7 +28,6 @@ import {
   useSeekableProgress,
 } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
-
 import { HudQueueStream } from "./HudQueueStream";
 import styles from "./SoundRequestPlayerHud.module.scss";
 
@@ -203,6 +203,10 @@ export function SoundRequestPlayerHud() {
               ? getAuthorsString(currentTrack.authors)
               : "добавьте трек в поток"}
           </p>
+          <TrackPlatformBadge
+            track={currentTrack}
+            className={styles.platformBadge}
+          />
 
           <dl className={styles.readouts}>
             <div>
@@ -318,6 +322,10 @@ export function SoundRequestPlayerHud() {
                   )}`
                 : "поток пуст"}
             </span>
+            <TrackPlatformBadge
+              track={nextTrack?.track}
+              className={styles.platformBadge}
+            />
           </div>
 
           <div className={styles.consoleRow}>

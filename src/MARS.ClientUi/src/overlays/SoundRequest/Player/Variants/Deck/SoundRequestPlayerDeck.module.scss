@@ -368,6 +368,11 @@
   white-space: nowrap;
 }
 
+.deckMeta > .platformBadge,
+.queueCard > .platformBadge {
+  align-self: flex-start;
+}
+
 .transport {
   display: flex;
   gap: 8px;
@@ -846,11 +851,31 @@
 }
 
 .cueAuthor {
+  min-width: 0;
   font-size: 0.68rem;
   color: var(--deck-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.platformBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--deck-muted);
+  font-family: var(--deck-mono);
+  font-size: 0.62rem;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+
+  img {
+    flex-shrink: 0;
+    object-fit: contain;
+  }
 }
 
 .cueRequester {
