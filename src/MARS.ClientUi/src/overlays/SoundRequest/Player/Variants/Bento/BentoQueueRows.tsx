@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
-
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { useQueueWaitLabels } from "../../hooks";
-
+import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./SoundRequestPlayerBento.module.scss";
 
 interface BentoQueueRowsProperties {
@@ -59,9 +58,15 @@ function BentoQueueRowsComponent({
 
             <span className={styles.queueBody}>
               <span className={styles.queueName}>{track?.trackName}</span>
-              <span className={styles.queueMeta}>
-                {getAuthorsString(track?.authors)} ·{" "}
-                {formatDuration(track?.duration ?? "PT0S")}
+              <span className={styles.queueMetaLine}>
+                <span className={styles.queueMeta}>
+                  {getAuthorsString(track?.authors)} ·{" "}
+                  {formatDuration(track?.duration ?? "PT0S")}
+                </span>
+                <TrackPlatformBadge
+                  track={track}
+                  className={styles.platformBadge}
+                />
               </span>
             </span>
 

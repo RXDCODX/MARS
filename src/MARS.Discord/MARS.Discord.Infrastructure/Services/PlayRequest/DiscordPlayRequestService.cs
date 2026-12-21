@@ -8,6 +8,7 @@ using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Discord;
 using MARS.Shared.Kernel.Observability;
 
 namespace MARS.Discord.Infrastructure.Services.PlayRequest;
@@ -883,7 +884,7 @@ public class DiscordPlayRequestService(
 
     private static long ResolveGuildAttachmentLimit(DiscordPremiumTier guildPremiumTier)
     {
-        var result = DiscordPlayAudioCacheService.DefaultMaxAttachmentSizeBytes;
+        var result = DiscordPlayAudioCacheServiceConstants.DefaultMaxAttachmentSizeBytes;
 
         if (guildPremiumTier == DiscordPremiumTier.Tier_2)
         {

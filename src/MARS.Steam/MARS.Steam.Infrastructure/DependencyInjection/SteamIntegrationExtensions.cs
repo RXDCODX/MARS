@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Steam;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Application.Services;
 using MARS.Steam.Infrastructure.Clients;
@@ -23,7 +24,7 @@ public static class SteamIntegrationExtensions
     public static IServiceCollection AddSteamIntegration(this IServiceCollection services)
     {
         services.AddHttpClient(
-            SteamStoreAppNames.HttpClientName,
+            SteamStoreAppNamesConstants.HttpClientName,
             client =>
             {
                 client.BaseAddress = new Uri("https://store.steampowered.com/");
@@ -32,7 +33,7 @@ public static class SteamIntegrationExtensions
         );
 
         services.AddHttpClient(
-            SteamCommunityProfileResolver.HttpClientName,
+            SteamCommunityProfileResolverConstants.HttpClientName,
             client =>
             {
                 client.BaseAddress = new Uri("https://steamcommunity.com/");

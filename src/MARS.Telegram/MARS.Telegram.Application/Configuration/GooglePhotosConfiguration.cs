@@ -1,9 +1,9 @@
+using static MARS.Shared.Constants.Telegram.GooglePhotosConfigurationConstants;
+
 namespace MARS.Telegram.Application.Configuration;
 
 public class GooglePhotosConfiguration
 {
-    public const string SectionName = "GooglePhotos";
-
     public bool Enabled { get; set; }
     public string ClientId { get; set; } = string.Empty;
     public string ClientSecret { get; set; } = string.Empty;

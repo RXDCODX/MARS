@@ -1,4 +1,5 @@
 using System.Text;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.YouTube.Api.Rest.Controllers;
@@ -169,7 +170,7 @@ public class YouTubeCookiesAdminControllerTests
         ) =>
             Task.FromResult(
                 OperationResult<CookieUserscriptRuntimeDto>.Ok(
-                    new CookieUserscriptRuntimeDto(0, UserscriptTemplate.DefaultBody, null)
+                    new CookieUserscriptRuntimeDto(0, UserscriptTemplateConstants.DefaultBody, null)
                 )
             );
     }

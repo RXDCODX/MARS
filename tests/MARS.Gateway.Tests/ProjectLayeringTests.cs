@@ -64,6 +64,7 @@ public class ProjectLayeringTests
     {
         "MARS.Shared.Kernel",
         "MARS.Shared.Contracts",
+        "MARS.Shared.Constants",
         "MARS.TestKit",
     };
 

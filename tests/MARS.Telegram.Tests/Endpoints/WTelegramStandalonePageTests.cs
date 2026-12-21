@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Api.Rest.Endpoints;
 using MARS.Telegram.Api.Rest.Extensions;
 using Microsoft.AspNetCore.Builder;
@@ -114,9 +115,9 @@ public class WTelegramStandalonePageTests : IAsyncLifetime
     /// разъедутся молча, и причина будет выглядеть как «Telegram не отвечает».
     /// </summary>
     [Theory]
-    [InlineData(WTelegramStandalonePage.StatusApiPath)]
-    [InlineData(WTelegramStandalonePage.CodeApiPath)]
-    [InlineData(WTelegramStandalonePage.ReloginApiPath)]
+    [InlineData(WTelegramStandalonePageConstants.StatusApiPath)]
+    [InlineData(WTelegramStandalonePageConstants.CodeApiPath)]
+    [InlineData(WTelegramStandalonePageConstants.ReloginApiPath)]
     public async Task Страница_Обращается_По_Описанным_Адресам(string path)
     {
         var html = await GetAsync("/");

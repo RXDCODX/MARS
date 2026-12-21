@@ -3,6 +3,8 @@ using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.WaifuGacha.Host.Services;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
@@ -42,7 +44,7 @@ public class Program
         // Адрес сайта Shikimori нужен только для нормализации ссылок от UI.
         // Сам клиент и рейт-лимитер живут в MARS.Shikimori.
         builder.Services.Configure<ShikimoriSiteOptions>(
-            builder.Configuration.GetSection(ShikimoriSiteOptions.SectionName)
+            builder.Configuration.GetSection(ShikimoriSiteOptionsConstants.SectionName)
         );
 
         // Единственный владелец общего per-key лока сервиса (роллы + auto-hello)
@@ -64,7 +66,7 @@ public class Program
         builder.Services.AddSingleton<RouletteImageProxyService>();
         builder
             .Services.AddHttpClient(
-                RouletteImageProxyService.HttpClientName,
+                RouletteImageProxyServiceConstants.HttpClientName,
                 client =>
                 {
                     client.Timeout = TimeSpan.FromSeconds(30);
@@ -103,7 +105,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.WaifuGacha.Host.Grpc.WaifuGachaGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают
         // обратиться к ещё не созданным таблицам (42P01).

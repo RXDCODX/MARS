@@ -160,6 +160,35 @@
   color: var(--fz-accent);
 }
 
+.lead > .platformBadge {
+  align-self: flex-start;
+}
+
+.platformBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 5px;
+  flex-shrink: 0;
+  color: var(--fz-ink);
+  font-family: var(--fz-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+
+  img {
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+}
+
+.pullQuoteBadge {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
 .figure {
   position: relative;
   display: flex;
@@ -396,7 +425,15 @@
   font-weight: 700;
 }
 
+.queueMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .queueMeta {
+  min-width: 0;
   font-family: var(--fz-mono);
   font-size: 0.66rem;
   color: var(--fz-ink-soft);
@@ -481,6 +518,8 @@
 }
 
 .historyName {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

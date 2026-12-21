@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Booru;
 
 namespace MARS.Telegram.Tests;
@@ -8,7 +9,7 @@ namespace MARS.Telegram.Tests;
 public class TagValidatorTests
 {
     [Fact]
-    public void MaxTags_IsTwo() => Assert.Equal(2, TagValidator.MaxTags);
+    public void MaxTags_IsTwo() => Assert.Equal(2, TagValidatorConstants.MaxTags);
 
     /// <summary>
     /// Пустой список тегов допустим: правило без тегов означает «любая выборка»,

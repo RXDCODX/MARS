@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
 using MARS.YouTube.Infrastructure.YtDlp.Cookies;
@@ -82,7 +83,7 @@ public class ManagedCookieRuntimeTests : IDisposable
 
         Assert.True(
             await _store.DeleteAsync(
-                CookieProviderIds.YouTube,
+                CookieProviderIdsConstants.YouTube,
                 expectedRevision: null,
                 TestContext.Current.CancellationToken
             )

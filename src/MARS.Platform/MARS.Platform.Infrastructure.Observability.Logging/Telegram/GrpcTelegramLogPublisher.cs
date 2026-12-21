@@ -2,6 +2,7 @@ using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Grpc.Net.Client;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.TelegramLog;
 
 namespace MARS.Platform.Infrastructure.Observability.Logging.Telegram;
@@ -41,7 +42,7 @@ public sealed class GrpcTelegramLogPublisher : ITelegramLogPublisher
                     request,
                     CreateCallOptions(
                         apiKey,
-                        apiKeyHeaderName ?? ServiceAuthOptions.DefaultApiKeyHeaderName,
+                        apiKeyHeaderName ?? ServiceAuthOptionsConstants.DefaultApiKeyHeaderName,
                         cancellationToken
                     )
                 )

@@ -271,6 +271,41 @@
   white-space: nowrap;
 }
 
+.nowTile > .platformBadge {
+  align-self: flex-start;
+}
+
+.nowMeta .nowNext {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nowNextName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platformBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--bento-muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+
+  img {
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+}
+
 .timeline {
   display: flex;
   align-items: center;
@@ -678,7 +713,15 @@
   white-space: nowrap;
 }
 
+.queueMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .queueMeta {
+  min-width: 0;
   font-size: 0.68rem;
   color: var(--bento-muted);
   overflow: hidden;
@@ -791,7 +834,15 @@
   white-space: nowrap;
 }
 
+.historyMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .historyMeta {
+  min-width: 0;
   font-family: var(--bento-mono);
   font-size: 0.66rem;
   color: var(--bento-muted);
@@ -858,7 +909,15 @@
   white-space: nowrap;
 }
 
+.nextMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .nextMeta {
+  min-width: 0;
   font-size: 0.66rem;
   color: var(--bento-muted);
   overflow: hidden;

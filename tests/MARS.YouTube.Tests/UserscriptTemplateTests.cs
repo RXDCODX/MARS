@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 
 namespace MARS.YouTube.Tests;
@@ -7,7 +8,7 @@ public class UserscriptTemplateTests
     [Fact]
     public void DefaultBodyImplementsAutoSyncContract()
     {
-        var body = UserscriptTemplate.DefaultBody;
+        var body = UserscriptTemplateConstants.DefaultBody;
 
         Assert.Contains("# Netscape HTTP Cookie File", body, StringComparison.Ordinal);
         Assert.Contains("GM_cookie", body, StringComparison.Ordinal);

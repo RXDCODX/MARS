@@ -8,6 +8,7 @@ using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.Discord.DiscordGatewayServiceConstants;
 using DiscordConfig = MARS.Discord.Application.Configuration.DiscordConfiguration;
 
 namespace MARS.Discord.Infrastructure.Services.Gateway;
@@ -689,9 +690,6 @@ public class DiscordGatewayService(
 
         return IsOwnReply(messages, messageId);
     }
-
-    /// <summary>Сколько последних сообщений канала просматривает проверка ответа.</summary>
-    internal const int OwnReplyLookupLimit = 50;
 
     /// <summary>
     /// Есть ли среди сообщений ответ бота на <paramref name="messageId"/>.

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,7 +45,7 @@ public static class WolverineMessagingExtensions
             ArgumentNullException.ThrowIfNull(assembly);
         }
 
-        var configuredHost = builder.Configuration[$"{RabbitMqOptions.SectionName}:Host"];
+        var configuredHost = builder.Configuration[$"{RabbitMqOptionsConstants.SectionName}:Host"];
 
         if (!string.IsNullOrWhiteSpace(configuredHost))
         {

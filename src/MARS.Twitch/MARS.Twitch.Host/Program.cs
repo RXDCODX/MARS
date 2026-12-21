@@ -8,6 +8,8 @@ using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Platform;
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Api.Endpoints;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Application.Services;
@@ -65,10 +67,10 @@ public class Program
 
         // Configuration
         builder.Services.Configure<TwitchConfiguration>(
-            builder.Configuration.GetSection(TwitchConfiguration.SectionName)
+            builder.Configuration.GetSection(TwitchConfigurationConstants.SectionName)
         );
         builder.Services.Configure<TwitchRewardsOptions>(
-            builder.Configuration.GetSection(TwitchRewardsOptions.SectionName)
+            builder.Configuration.GetSection(TwitchRewardsOptionsConstants.SectionName)
         );
 
         // DbContext
@@ -293,7 +295,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.Twitch.Api.Grpc.TwitchControlGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapTwitchConsolePage();
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают

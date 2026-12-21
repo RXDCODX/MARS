@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MARS.Discord.Infrastructure.Services.Lavalink;
+using MARS.Shared.Constants.Discord;
 
 namespace MARS.Discord.Tests.Services;
 
@@ -107,7 +108,7 @@ public class LavalinkProtocolTests
         using var document = JsonDocument.Parse(payload);
 
         Assert.Equal(
-            LavalinkProtocol.DefaultVolume,
+            LavalinkProtocolConstants.DefaultVolume,
             document.RootElement.GetProperty("volume").GetInt32()
         );
     }

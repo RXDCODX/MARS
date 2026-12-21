@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Application.Services;
@@ -24,7 +25,7 @@ public static class YouTubeServiceCollectionExtensions
     {
         services
             .AddOptions<YouTubeOptions>()
-            .Bind(configuration.GetSection(YouTubeOptions.SectionName));
+            .Bind(configuration.GetSection(YouTubeOptionsConstants.SectionName));
 
         var telegramLogChatIds = configuration
             .GetSection("Telegram:LogChatIds")
@@ -41,7 +42,7 @@ public static class YouTubeServiceCollectionExtensions
         services.AddDataProtection();
 
         services.AddHttpClient(
-            YtDlpPluginInstaller.HttpClientName,
+            YtDlpPluginInstallerConstants.HttpClientName,
             client =>
             {
                 client.Timeout = TimeSpan.FromMinutes(1);
@@ -50,7 +51,7 @@ public static class YouTubeServiceCollectionExtensions
         );
 
         services.AddHttpClient(
-            HttpYtDlpBinaryDownloader.HttpClientName,
+            HttpYtDlpBinaryDownloaderConstants.HttpClientName,
             client =>
             {
                 // Релизный ассет GitHub отдаётся редиректом на objects.githubusercontent.com;

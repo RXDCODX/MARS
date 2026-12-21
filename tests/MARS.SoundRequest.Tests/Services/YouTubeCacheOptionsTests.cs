@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.SoundRequest;
 using MARS.SoundRequest.Application.YouTubeCache;
 using Microsoft.Extensions.Configuration;
 
@@ -15,8 +16,8 @@ public sealed class YouTubeCacheOptionsTests
     public void ResolveMaxBytesFallsBackToDefaultForInvalidValues(string raw, int expectedMb)
     {
         Assert.Equal(
-            expectedMb * YouTubeCacheOptions.Megabyte,
-            YouTubeCacheOptions.ResolveMaxBytes(raw, YouTubeCacheOptions.DefaultDbSizeMb)
+            expectedMb * YouTubeCacheOptionsConstants.Megabyte,
+            YouTubeCacheOptions.ResolveMaxBytes(raw, YouTubeCacheOptionsConstants.DefaultDbSizeMb)
         );
     }
 
@@ -36,18 +37,18 @@ public sealed class YouTubeCacheOptionsTests
             warning => warning.Contains("RamSizeMb", StringComparison.Ordinal)
         );
         Assert.Equal(
-            YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultDbSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             invalid.ResolveDbMaxBytes()
         );
         Assert.Equal(
-            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultRamSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             invalid.ResolveRamMaxBytes()
         );
 
         var valid = new YouTubeCacheOptions { DbSizeMb = "10", RamSizeMb = "20" };
         Assert.Empty(valid.GetLimitWarnings());
-        Assert.Equal(10 * YouTubeCacheOptions.Megabyte, valid.ResolveDbMaxBytes());
-        Assert.Equal(20 * YouTubeCacheOptions.Megabyte, valid.ResolveRamMaxBytes());
+        Assert.Equal(10 * YouTubeCacheOptionsConstants.Megabyte, valid.ResolveDbMaxBytes());
+        Assert.Equal(20 * YouTubeCacheOptionsConstants.Megabyte, valid.ResolveRamMaxBytes());
 
         var emptyExplicit = new YouTubeCacheOptions { DbSizeMb = "", RamSizeMb = " " };
         var emptyWarnings = emptyExplicit.GetLimitWarnings();
@@ -61,11 +62,11 @@ public sealed class YouTubeCacheOptionsTests
             warning => warning.Contains("RamSizeMb", StringComparison.Ordinal)
         );
         Assert.Equal(
-            YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultDbSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             emptyExplicit.ResolveDbMaxBytes()
         );
         Assert.Equal(
-            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultRamSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             emptyExplicit.ResolveRamMaxBytes()
         );
     }
@@ -80,17 +81,17 @@ public sealed class YouTubeCacheOptionsTests
             .Build();
 
         var options = configuration
-            .GetSection(YouTubeCacheOptions.SectionName)
+            .GetSection(YouTubeCacheOptionsConstants.SectionName)
             .Get<YouTubeCacheOptions>();
 
         Assert.NotNull(options);
         Assert.Empty(options.GetLimitWarnings());
         Assert.Equal(
-            YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultDbSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             options.ResolveDbMaxBytes()
         );
         Assert.Equal(
-            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultRamSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             options.ResolveRamMaxBytes()
         );
     }
@@ -109,7 +110,7 @@ public sealed class YouTubeCacheOptionsTests
             .Build();
 
         var options = configuration
-            .GetSection(YouTubeCacheOptions.SectionName)
+            .GetSection(YouTubeCacheOptionsConstants.SectionName)
             .Get<YouTubeCacheOptions>();
 
         Assert.NotNull(options);
@@ -117,11 +118,11 @@ public sealed class YouTubeCacheOptionsTests
         Assert.Equal(string.Empty, options.RamSizeMb);
         Assert.Equal(2, options.GetLimitWarnings().Count);
         Assert.Equal(
-            YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultDbSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             options.ResolveDbMaxBytes()
         );
         Assert.Equal(
-            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultRamSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             options.ResolveRamMaxBytes()
         );
     }
@@ -140,18 +141,18 @@ public sealed class YouTubeCacheOptionsTests
             .Build();
 
         var options = configuration
-            .GetSection(YouTubeCacheOptions.SectionName)
+            .GetSection(YouTubeCacheOptionsConstants.SectionName)
             .Get<YouTubeCacheOptions>();
 
         Assert.NotNull(options);
         Assert.Equal("not-a-number", options.DbSizeMb);
         Assert.Equal("-1", options.RamSizeMb);
         Assert.Equal(
-            YouTubeCacheOptions.DefaultDbSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultDbSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             options.ResolveDbMaxBytes()
         );
         Assert.Equal(
-            YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte,
+            YouTubeCacheOptionsConstants.DefaultRamSizeMb * YouTubeCacheOptionsConstants.Megabyte,
             options.ResolveRamMaxBytes()
         );
         Assert.Equal(2, options.GetLimitWarnings().Count);

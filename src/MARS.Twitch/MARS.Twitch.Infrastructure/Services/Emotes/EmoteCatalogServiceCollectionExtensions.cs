@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Infrastructure.Services.Synthesizer;
 using Microsoft.Extensions.DependencyInjection;
 

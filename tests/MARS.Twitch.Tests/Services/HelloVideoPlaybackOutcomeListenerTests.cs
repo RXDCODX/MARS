@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;

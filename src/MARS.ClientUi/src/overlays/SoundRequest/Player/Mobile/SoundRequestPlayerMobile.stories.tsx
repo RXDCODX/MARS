@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
+import {
+  MOBILE_STORY_STAGE,
+  PlayerStoryStage,
+  seedPlayerStore,
+} from "../Variants/__fixtures__";
+
 import { SoundRequestPlayerMobile } from "./SoundRequestPlayerMobile";
 
 const meta: Meta<typeof SoundRequestPlayerMobile> = {
@@ -45,5 +51,21 @@ export const Default: Story = {
           "Базовое отображение мобильного плеера со всеми компонентами: текущий трек, управление, очередь и ближайшие 5 заказов.",
       },
     },
+  },
+};
+
+/** Пульт играет: засеянные текущий трек, очередь и история. */
+export const Playing: Story = {
+  render: () => {
+    seedPlayerStore();
+
+    return (
+      <PlayerStoryStage
+        width={MOBILE_STORY_STAGE.width}
+        height={MOBILE_STORY_STAGE.height}
+      >
+        <SoundRequestPlayerMobile />
+      </PlayerStoryStage>
+    );
   },
 };

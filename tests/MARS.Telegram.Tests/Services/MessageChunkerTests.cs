@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using TL;
 
@@ -21,7 +22,7 @@ public class MessageChunkerTests
     [Fact]
     public void Точно_4096_Символов_Одна_Часть()
     {
-        var text = new string('a', MessageChunker.MaxMessageLength);
+        var text = new string('a', MessageChunkerConstants.MaxMessageLength);
 
         var result = MessageChunker.SplitPlain(text);
 
@@ -33,12 +34,12 @@ public class MessageChunkerTests
     [Fact]
     public void Ровно_4097_Символов_Две_Части()
     {
-        var text = new string('a', MessageChunker.MaxMessageLength + 1);
+        var text = new string('a', MessageChunkerConstants.MaxMessageLength + 1);
 
         var result = MessageChunker.SplitPlain(text);
 
         Assert.Equal(2, result.Chunks.Length);
-        Assert.True(result.Chunks.All(c => c.Length <= MessageChunker.MaxMessageLength));
+        Assert.True(result.Chunks.All(c => c.Length <= MessageChunkerConstants.MaxMessageLength));
         Assert.Equal(0, result.SuppressedChars);
     }
 
@@ -92,21 +93,21 @@ public class MessageChunkerTests
             var ex = Record.Exception(() => HtmlMessageEntities.Parse(chunk, out _));
             Assert.Null(ex);
         }
-        Assert.True(result.Chunks.All(c => c.Length <= MessageChunker.MaxMessageLength));
+        Assert.True(result.Chunks.All(c => c.Length <= MessageChunkerConstants.MaxMessageLength));
     }
 
     [Fact]
     public void Обрезка_Помечается_Маркером_При_Превышении_Лимита_Частей()
     {
         // 4 части по 4096 символов = больше 3 частей → обрезка.
-        var text = new string('a', MessageChunker.MaxMessageLength * 4);
+        var text = new string('a', MessageChunkerConstants.MaxMessageLength * 4);
 
         var result = MessageChunker.SplitPlain(text);
 
         Assert.Equal(3, result.Chunks.Length);
         Assert.True(result.SuppressedChars > 0);
         Assert.Contains("символов скрыто", result.Chunks[^1]);
-        Assert.True(result.Chunks.All(c => c.Length <= MessageChunker.MaxMessageLength));
+        Assert.True(result.Chunks.All(c => c.Length <= MessageChunkerConstants.MaxMessageLength));
     }
 
     [Fact]

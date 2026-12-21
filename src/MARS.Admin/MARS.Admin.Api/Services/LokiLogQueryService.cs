@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using MARS.Admin.Application.Services.Logging;
 using MARS.Admin.Application.Services.ServiceManager;
+using MARS.Shared.Constants.Admin;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -65,7 +66,7 @@ public sealed class LokiLogQueryService(
 
         try
         {
-            using var client = httpClientFactory.CreateClient(LokiOptions.HttpClientName);
+            using var client = httpClientFactory.CreateClient(LokiOptionsConstants.HttpClientName);
 
             using var response = await client.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)

@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Infrastructure.Postgres;
 using MARS.YouTube.Infrastructure.Postgres.Repositories;
@@ -95,7 +96,7 @@ public class PostgresManagedCookieStoreTests : IDisposable
         Assert.Equal(2, second.Revision);
 
         var updated = await store.TryUpdateVerificationAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             second.Revision,
             "rejected",
             "Проверка не пройдена.",
@@ -107,7 +108,7 @@ public class PostgresManagedCookieStoreTests : IDisposable
         Assert.Equal("rejected", updated.VerificationStatus);
         Assert.Null(
             await store.TryUpdateVerificationAsync(
-                CookieProviderIds.YouTube,
+                CookieProviderIdsConstants.YouTube,
                 second.Revision,
                 "verified",
                 "ok",
@@ -116,8 +117,12 @@ public class PostgresManagedCookieStoreTests : IDisposable
             )
         );
 
-        Assert.False(await store.DeleteAsync(CookieProviderIds.YouTube, expectedRevision: 2, ct));
-        Assert.True(await store.DeleteAsync(CookieProviderIds.YouTube, expectedRevision: 3, ct));
+        Assert.False(
+            await store.DeleteAsync(CookieProviderIdsConstants.YouTube, expectedRevision: 2, ct)
+        );
+        Assert.True(
+            await store.DeleteAsync(CookieProviderIdsConstants.YouTube, expectedRevision: 3, ct)
+        );
         Assert.Empty(await store.LoadAllAsync(ct));
     }
 

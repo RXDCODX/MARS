@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.YouTube.Application.Cookies;
@@ -69,7 +70,7 @@ public sealed class MediaCookiesIntegrationTests
         Assert.NotNull(runtimeResponse);
         Assert.True(runtimeResponse!.Success);
         Assert.Equal(0, runtimeResponse.Result!.Revision);
-        Assert.Equal(UserscriptTemplate.DefaultBody, runtimeResponse.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, runtimeResponse.Result.Content);
         Assert.Null(runtimeResponse.Result.UpdatedAtUtc);
 
         using var unauthorizedUserscript = await anonymous.GetAsync(
@@ -239,9 +240,9 @@ public sealed class MediaCookiesIntegrationTests
         Assert.True(initial.Success);
         Assert.Equal(0, initial.Result!.Revision);
         Assert.True(initial.Result.IsBuiltin);
-        Assert.Equal(UserscriptTemplate.DefaultBody, initial.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, initial.Result.Content);
         Assert.Equal(
-            Encoding.UTF8.GetByteCount(UserscriptTemplate.DefaultBody),
+            Encoding.UTF8.GetByteCount(UserscriptTemplateConstants.DefaultBody),
             initial.Result.SizeBytes
         );
 
@@ -348,7 +349,7 @@ public sealed class MediaCookiesIntegrationTests
         Assert.True(reset!.Success, reset.ErrorMessage);
         Assert.Equal(14, reset.Result!.Revision);
         Assert.False(reset.Result.IsBuiltin);
-        Assert.Equal(UserscriptTemplate.DefaultBody, reset.Result.Content);
+        Assert.Equal(UserscriptTemplateConstants.DefaultBody, reset.Result.Content);
 
         var allRevisions = await host.LoadUserscriptRevisionsAsync(cancellationToken);
         Assert.Equal(11, allRevisions.Count);

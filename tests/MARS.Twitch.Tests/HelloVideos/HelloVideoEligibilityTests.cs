@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Infrastructure.Services.HelloVideos;
 
 namespace MARS.Twitch.Tests.HelloVideos;
