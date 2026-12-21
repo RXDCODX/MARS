@@ -1,8 +1,8 @@
 using Grpc.Core;
 using MARS.Alerts.Application.TwitchRewards.Services.Validation;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Shared.Contracts;
 using MARS.Shared.Contracts.Messaging;
-using MARS.Twitch.Infrastructure.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace MARS.Alerts.Application.TwitchRewards.Services.Validation;
