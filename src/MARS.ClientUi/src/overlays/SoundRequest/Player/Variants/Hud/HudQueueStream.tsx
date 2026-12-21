@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
-
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { useQueueWaitLabels } from "../../hooks";
-
+import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./SoundRequestPlayerHud.module.scss";
 
 interface HudQueueStreamProperties {
@@ -62,12 +61,18 @@ function HudQueueStreamComponent({
             <span className={styles.streamBody}>
               <span className={styles.streamName}>{track?.trackName}</span>
               <span className={styles.streamMeta}>
-                {getAuthorsString(track?.authors)} ·{" "}
-                <RequesterInline
-                  displayName={item.requestedByDisplayName}
-                  twitchId={item.requestedByTwitchId}
-                  waitLabel={waitFor(item)}
-                  avatarSize="1.15em"
+                <span className={styles.streamMetaText}>
+                  {getAuthorsString(track?.authors)} ·{" "}
+                  <RequesterInline
+                    displayName={item.requestedByDisplayName}
+                    twitchId={item.requestedByTwitchId}
+                    waitLabel={waitFor(item)}
+                    avatarSize="1.15em"
+                  />
+                </span>
+                <TrackPlatformBadge
+                  track={track}
+                  className={styles.platformBadge}
                 />
               </span>
             </span>

@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Api.Controllers;
 using MARS.Twitch.Infrastructure.Services.Management;
 using Microsoft.AspNetCore.Mvc;
@@ -47,7 +48,10 @@ public class TwitchAuthRedirectUriProviderTests
     {
         var uri = TwitchAuthRedirectUriProvider.Compose(null, "http://localhost:6002");
 
-        Assert.Equal("http://localhost:6002" + TwitchAuthRedirectUriProvider.CallbackPath, uri);
+        Assert.Equal(
+            "http://localhost:6002" + TwitchAuthRedirectUriProviderConstants.CallbackPath,
+            uri
+        );
     }
 
     /// <summary>
@@ -88,7 +92,7 @@ public class TwitchAuthRedirectUriProviderTests
         );
 
         Assert.Equal(
-            TwitchAuthRedirectUriProvider.CallbackPath,
+            TwitchAuthRedirectUriProviderConstants.CallbackPath,
             $"/{route}/{action}".Replace("[controller]", controller)
         );
     }

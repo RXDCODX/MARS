@@ -1,5 +1,6 @@
 using MARS.Platform.Infrastructure.Postgres;
 using MARS.Settings.Domain;
+using MARS.Shared.Constants.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace MARS.Settings.Infrastructure.Postgres.Data;
@@ -38,7 +39,7 @@ public class SettingsDbContext(DbContextOptions<SettingsDbContext> options) : Db
         state.HasData(
             new LinkRuleGlobalState
             {
-                Id = LinkRuleGlobalState.SingletonId,
+                Id = LinkRuleGlobalStateConstants.SingletonId,
                 IsEnabled = true,
                 UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             }

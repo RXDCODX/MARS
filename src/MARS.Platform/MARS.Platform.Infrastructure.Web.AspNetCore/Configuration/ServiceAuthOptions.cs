@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.Platform.ServiceAuthOptionsConstants;
+
 namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 
 /// <summary>
@@ -8,10 +10,6 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 /// </summary>
 public class ServiceAuthOptions
 {
-    public const string SectionName = "ServiceAuth";
-
-    public const string DefaultApiKeyHeaderName = "X-Api-Key";
-
     public string? ApiKey { get; set; }
     public string ApiKeyHeaderName { get; set; } = DefaultApiKeyHeaderName;
 

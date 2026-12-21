@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Tekken;
 using MARS.Tekken.Application.Ports;
 using MARS.Tekken.Domain.Entities;
 using MARS.Tekken.Infrastructure.Postgres.Data;
@@ -15,7 +16,7 @@ public sealed class TekkenRepository(IDbContextFactory<TekkenDbContext> factory)
         return await db
                 .Settings.AsNoTracking()
                 .FirstOrDefaultAsync(
-                    item => item.Id == TrackerSettings.SingletonId,
+                    item => item.Id == TrackerSettingsConstants.SingletonId,
                     cancellationToken
                 )
             ?? new TrackerSettings();
@@ -28,13 +29,13 @@ public sealed class TekkenRepository(IDbContextFactory<TekkenDbContext> factory)
     {
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         var existing = await db.Settings.FindAsync(
-            [TrackerSettings.SingletonId],
+            [TrackerSettingsConstants.SingletonId],
             cancellationToken
         );
 
         if (existing is null)
         {
-            settings.Id = TrackerSettings.SingletonId;
+            settings.Id = TrackerSettingsConstants.SingletonId;
             db.Settings.Add(settings);
         }
         else
@@ -50,7 +51,10 @@ public sealed class TekkenRepository(IDbContextFactory<TekkenDbContext> factory)
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         return await db
             .Targets.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == TrackedTarget.SingletonId, cancellationToken);
+            .FirstOrDefaultAsync(
+                item => item.Id == TrackedTargetConstants.SingletonId,
+                cancellationToken
+            );
     }
 
     public async Task SaveTargetAsync(
@@ -71,7 +75,7 @@ public sealed class TekkenRepository(IDbContextFactory<TekkenDbContext> factory)
         return await db
             .Connections.AsNoTracking()
             .FirstOrDefaultAsync(
-                item => item.Id == TekkenConnectionState.SingletonId,
+                item => item.Id == TekkenConnectionStateConstants.SingletonId,
                 cancellationToken
             );
     }
@@ -83,13 +87,13 @@ public sealed class TekkenRepository(IDbContextFactory<TekkenDbContext> factory)
     {
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         var existing = await db.Connections.FindAsync(
-            [TekkenConnectionState.SingletonId],
+            [TekkenConnectionStateConstants.SingletonId],
             cancellationToken
         );
 
         if (existing is null)
         {
-            connection.Id = TekkenConnectionState.SingletonId;
+            connection.Id = TekkenConnectionStateConstants.SingletonId;
             db.Connections.Add(connection);
         }
         else
@@ -186,8 +190,11 @@ public sealed class TekkenRepository(IDbContextFactory<TekkenDbContext> factory)
         CancellationToken cancellationToken
     )
     {
-        target.Id = TrackedTarget.SingletonId;
-        var existing = await db.Targets.FindAsync([TrackedTarget.SingletonId], cancellationToken);
+        target.Id = TrackedTargetConstants.SingletonId;
+        var existing = await db.Targets.FindAsync(
+            [TrackedTargetConstants.SingletonId],
+            cancellationToken
+        );
 
         if (existing is null)
         {

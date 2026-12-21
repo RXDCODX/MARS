@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.Shared.Kernel.Observability;
@@ -878,7 +879,7 @@ public sealed class ManagedCookiesService(
                 break;
             }
 
-            if (buffer.Length + read > NetscapeCookieJar.MaxUploadBytes)
+            if (buffer.Length + read > NetscapeCookieJarConstants.MaxUploadBytes)
             {
                 return (null, "Файл cookies превышает допустимый размер 256 КБ.");
             }
@@ -913,7 +914,7 @@ public sealed class ManagedCookiesService(
 
         var info = new FileInfo(path);
 
-        if (info.Length > NetscapeCookieJar.MaxUploadBytes)
+        if (info.Length > NetscapeCookieJarConstants.MaxUploadBytes)
         {
             return null;
         }

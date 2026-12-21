@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Development;
+using MARS.Shared.Constants.Platform;
 using MARS.TestKit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -68,18 +69,21 @@ public class DevInfrastructureStarterTests : IDisposable
 
     private void WriteComposeFile() =>
         File.WriteAllText(
-            Path.Combine(_root.FullName, DevInfrastructureCompose.ComposeFile),
+            Path.Combine(_root.FullName, DevInfrastructureComposeConstants.ComposeFile),
             "services: {}"
         );
 
     private void WriteEnvironmentFile(string[] template, string[] file)
     {
         File.WriteAllLines(
-            Path.Combine(_root.FullName, DevInfrastructureCompose.DevEnvironmentTemplateFile),
+            Path.Combine(
+                _root.FullName,
+                DevInfrastructureComposeConstants.DevEnvironmentTemplateFile
+            ),
             template
         );
         File.WriteAllLines(
-            Path.Combine(_root.FullName, DevInfrastructureCompose.DevEnvironmentFile),
+            Path.Combine(_root.FullName, DevInfrastructureComposeConstants.DevEnvironmentFile),
             file
         );
     }
@@ -213,7 +217,7 @@ public class DevInfrastructureStarterTests : IDisposable
 
         var blocking = _runner.Calls[0];
 
-        Assert.Equal(DevInfrastructureCompose.Tool, blocking.FileName);
+        Assert.Equal(DevInfrastructureComposeConstants.Tool, blocking.FileName);
         Assert.Equal(_root.FullName, blocking.WorkingDirectory);
         Assert.True(blocking.StreamOutput);
         Assert.Equal(TimeSpan.FromSeconds(660), blocking.Timeout);
@@ -329,7 +333,9 @@ public class DevInfrastructureStarterTests : IDisposable
     [Fact]
     public void Без_файла_окружения_подсказка_как_поднять_стенд()
     {
-        File.Delete(Path.Combine(_root.FullName, DevInfrastructureCompose.DevEnvironmentFile));
+        File.Delete(
+            Path.Combine(_root.FullName, DevInfrastructureComposeConstants.DevEnvironmentFile)
+        );
 
         Starter().EnsureStarted();
 
@@ -338,7 +344,7 @@ public class DevInfrastructureStarterTests : IDisposable
             _logger.Warnings,
             warning =>
                 warning.Contains(
-                    DevInfrastructureCompose.DevEnvironmentFile,
+                    DevInfrastructureComposeConstants.DevEnvironmentFile,
                     StringComparison.Ordinal
                 )
         );

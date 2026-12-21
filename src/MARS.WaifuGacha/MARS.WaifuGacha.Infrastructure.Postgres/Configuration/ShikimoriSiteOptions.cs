@@ -1,3 +1,5 @@
+using static MARS.Shared.Constants.WaifuGacha.ShikimoriSiteOptionsConstants;
+
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 
 /// <summary>
@@ -12,7 +14,5 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 /// </remarks>
 public class ShikimoriSiteOptions
 {
-    public const string SectionName = "Shikimori";
-
     public string ShikimoriSite { get; set; } = "https://shikimori.io";
 }

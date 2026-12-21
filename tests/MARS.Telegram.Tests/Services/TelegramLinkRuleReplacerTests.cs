@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Kernel.Text;
 using MARS.Telegram.Application.LinkRules;
 using MARS.Telegram.Application.Services;
@@ -582,8 +583,11 @@ public sealed class TelegramLinkRuleReplacerTests : IDisposable
                 .ToHashSet(StringComparer.Ordinal)
                 .SetEquals(variables.Keys)
         );
-        Assert.Equal("https://t.me/c/1234567890/10", variables[LinkRuleVariables.MessageLink]);
-        Assert.Equal("channel", variables[LinkRuleVariables.ChatType]);
+        Assert.Equal(
+            "https://t.me/c/1234567890/10",
+            variables[LinkRuleVariablesConstants.MessageLink]
+        );
+        Assert.Equal("channel", variables[LinkRuleVariablesConstants.ChatType]);
     }
 
     [Fact]

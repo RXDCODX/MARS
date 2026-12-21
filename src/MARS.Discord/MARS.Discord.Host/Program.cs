@@ -16,6 +16,8 @@ using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Discord;
+using MARS.Shared.Constants.Platform;
 
 namespace MARS.Discord.Host;
 
@@ -35,7 +37,7 @@ public class Program
             builder.Configuration.GetSection(DiscordConfiguration.Configuration)
         );
         builder.Services.Configure<LavalinkOptions>(
-            builder.Configuration.GetSection(LavalinkOptions.SectionName)
+            builder.Configuration.GetSection(LavalinkOptionsConstants.SectionName)
         );
 
         builder.Services.AddDiscordGateway();
@@ -70,7 +72,7 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<MARS.Discord.Api.Grpc.DiscordMessageGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensions.PolicyName);
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGet("/", () => "MARS.Discord is running");
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают

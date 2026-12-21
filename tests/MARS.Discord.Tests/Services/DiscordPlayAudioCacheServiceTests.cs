@@ -4,6 +4,7 @@ using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.PlayRequest;
 using MARS.Discord.Infrastructure.Services.YouTube;
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.Discord;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -24,7 +25,8 @@ namespace MARS.Discord.Tests.Services;
 /// </summary>
 public class DiscordPlayAudioCacheServiceTests : IDisposable
 {
-    private const int MaxSize = (int)DiscordPlayAudioCacheService.DefaultMaxAttachmentSizeBytes;
+    private const int MaxSize = (int)
+        DiscordPlayAudioCacheServiceConstants.DefaultMaxAttachmentSizeBytes;
 
     private static readonly string CacheDirectory = Path.Combine(
         Path.GetTempPath(),

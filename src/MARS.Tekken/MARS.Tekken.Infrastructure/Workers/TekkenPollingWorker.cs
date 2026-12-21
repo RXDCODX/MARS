@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Tekken;
 using MARS.Tekken.Application.Ports;
 using MARS.Tekken.Application.Services;
 using MARS.Tekken.Domain.Entities;
@@ -18,7 +19,7 @@ public sealed class TekkenPollingWorker(
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var delay = TimeSpan.FromSeconds(TrackerSettings.DefaultPollIntervalSeconds);
+            var delay = TimeSpan.FromSeconds(TrackerSettingsConstants.DefaultPollIntervalSeconds);
 
             try
             {

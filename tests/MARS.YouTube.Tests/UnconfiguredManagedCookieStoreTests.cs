@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
@@ -34,7 +35,7 @@ public sealed class UnconfiguredManagedCookieStoreTests
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             store.TryUpdateVerificationAsync(
-                CookieProviderIds.YouTube,
+                CookieProviderIdsConstants.YouTube,
                 1,
                 "verified",
                 "ok",
@@ -43,7 +44,7 @@ public sealed class UnconfiguredManagedCookieStoreTests
             )
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            store.DeleteAsync(CookieProviderIds.YouTube, 1, cancellationToken)
+            store.DeleteAsync(CookieProviderIdsConstants.YouTube, 1, cancellationToken)
         );
     }
 

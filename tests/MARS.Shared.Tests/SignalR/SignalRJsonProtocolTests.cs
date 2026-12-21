@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -92,7 +93,7 @@ public class SignalRJsonProtocolTests
         var options = CreateHubOptions();
 
         Assert.Equal(
-            SignalRServiceCollectionExtensions.MaximumReceiveMessageSize,
+            SignalRServiceCollectionExtensionsConstants.MaximumReceiveMessageSize,
             options.MaximumReceiveMessageSize
         );
         Assert.True(

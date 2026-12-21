@@ -5,6 +5,7 @@ using MARS.AudioController.Host;
 using MARS.AudioController.Integration.Tests.Fakes;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,7 +78,7 @@ internal sealed class AudioControllerHostFixture : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.Configure<ServiceAuthOptions>(
-            configuration.GetSection(ServiceAuthOptions.SectionName)
+            configuration.GetSection(ServiceAuthOptionsConstants.SectionName)
         );
         services.AddMarsAudioControllerClient(configuration);
 

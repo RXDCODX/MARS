@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services;
@@ -15,12 +16,12 @@ namespace MARS.Twitch.Tests.Services;
 /// автоответов.
 ///
 /// Проверяется, что флаг в базе и список в памяти не расходятся: валидатор
-/// смотрит именно в <c>TwitchConstants.BlackListedUserIds</c>, и рассинхрон
+/// смотрит именно в <c>TwitchBlacklistState.BlackListedUserIds</c>, и рассинхрон
 /// означал бы, что забаненный всё равно отвечает на команды.
 /// </summary>
 public class TwitchBlackListServiceTests : IDisposable
 {
-    private readonly ConcurrentBag<string> _original = TwitchConstants.BlackListedUserIds;
+    private readonly ConcurrentBag<string> _original = TwitchBlacklistState.BlackListedUserIds;
     private readonly TwitchTestDbContextFactory _factory = new();
     private readonly Mock<ITwitchUserEnsureService> _ensure = new();
     private readonly Mock<ITwitchAPI> _api = new();
@@ -76,7 +77,7 @@ public class TwitchBlackListServiceTests : IDisposable
     /// Список в памяти статический и общий для процесса: без восстановления
     /// тест оставил бы чужим тестам свой чёрный список.
     /// </summary>
-    public void Dispose() => TwitchConstants.BlackListedUserIds = _original;
+    public void Dispose() => TwitchBlacklistState.BlackListedUserIds = _original;
 
     [Fact]
     public async Task UserIsAddedByTwitchId()
@@ -89,7 +90,7 @@ public class TwitchBlackListServiceTests : IDisposable
         );
 
         Assert.True(user!.IsInBlockList);
-        Assert.Contains("123456789", TwitchConstants.BlackListedUserIds);
+        Assert.Contains("123456789", TwitchBlacklistState.BlackListedUserIds);
     }
 
     /// <summary>
@@ -118,7 +119,7 @@ public class TwitchBlackListServiceTests : IDisposable
         );
 
         Assert.False(user!.IsInBlockList);
-        Assert.DoesNotContain("123456789", TwitchConstants.BlackListedUserIds);
+        Assert.DoesNotContain("123456789", TwitchBlacklistState.BlackListedUserIds);
     }
 
     /// <summary>

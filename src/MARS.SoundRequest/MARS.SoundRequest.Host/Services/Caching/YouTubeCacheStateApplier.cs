@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.SoundRequest;
 using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Services;
 using MARS.SoundRequest.Application.YouTubeCache;
@@ -52,8 +53,8 @@ public sealed class YouTubeCacheStateApplier(
                 || (
                     track.VideoId != null
                     && (
-                        track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
-                        || track.VideoId.StartsWith(MediaCacheIdentity.YandexMusicIdPrefix)
+                        track.VideoId.StartsWith(MediaCacheIdentityConstants.SoundCloudIdPrefix)
+                        || track.VideoId.StartsWith(MediaCacheIdentityConstants.YandexMusicIdPrefix)
                     )
                 )
             )
@@ -138,8 +139,8 @@ public sealed class YouTubeCacheStateApplier(
                 || (
                     track.VideoId != null
                     && (
-                        track.VideoId.StartsWith(MediaCacheIdentity.SoundCloudIdPrefix)
-                        || track.VideoId.StartsWith(MediaCacheIdentity.YandexMusicIdPrefix)
+                        track.VideoId.StartsWith(MediaCacheIdentityConstants.SoundCloudIdPrefix)
+                        || track.VideoId.StartsWith(MediaCacheIdentityConstants.YandexMusicIdPrefix)
                     )
                 )
             )

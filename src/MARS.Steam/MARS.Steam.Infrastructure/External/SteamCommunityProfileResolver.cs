@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Application.Services;
 using Microsoft.Extensions.Logging;
+using static MARS.Shared.Constants.Steam.SteamCommunityProfileResolverConstants;
 
 namespace MARS.Steam.Infrastructure.External;
 
@@ -19,8 +20,6 @@ public sealed partial class SteamCommunityProfileResolver(
     ILogger<SteamCommunityProfileResolver> logger
 ) : ISteamProfileResolver
 {
-    public const string HttpClientName = "SteamCommunity";
-
     public async Task<string?> ResolveAsync(
         string input,
         CancellationToken cancellationToken = default

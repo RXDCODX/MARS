@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using MARS.Shared.Constants.Steam;
 using MARS.Shared.Kernel.Observability;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
@@ -296,7 +297,7 @@ public sealed class SteamPresenceProcessor(
         // Закрытие всегда рендерится своим текстом, без ссылки и без
         // пользовательского шаблона открытия: иначе «{game}: лобби открыто —
         // {link}» превращалось бы в «CS2: лобби открыто — ».
-        var template = SteamMessageFormatter.DefaultLobbyClosedTemplate;
+        var template = SteamMessageFormatterConstants.DefaultLobbyClosedTemplate;
 
         await SendAsync(route, SteamMessageFormatter.Format(template, context), cancellationToken);
 

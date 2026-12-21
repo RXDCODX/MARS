@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services.AutoMessages;
@@ -32,14 +33,10 @@ public class AutoMessagesHandlerTests
     {
         _client
             .SetupGet(instance => instance.JoinedChannels)
-            .Returns([
-                new JoinedChannel(MARS.Twitch.Infrastructure.Extensions.TwitchConstants.Channel),
-            ]);
+            .Returns([new JoinedChannel(MARS.Shared.Constants.Twitch.TwitchConstants.Channel)]);
         _client
             .Setup(instance => instance.GetJoinedChannel(It.IsAny<string>()))
-            .Returns(
-                new JoinedChannel(MARS.Twitch.Infrastructure.Extensions.TwitchConstants.Channel)
-            );
+            .Returns(new JoinedChannel(MARS.Shared.Constants.Twitch.TwitchConstants.Channel));
         _client
             .Setup(instance =>
                 instance.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>(), default)
@@ -191,7 +188,7 @@ public class AutoMessagesHandlerTests
                 emoteSet: null!,
                 message: "текст",
                 userType: UserType.Viewer,
-                channel: MARS.Twitch.Infrastructure.Extensions.TwitchConstants.Channel,
+                channel: MARS.Shared.Constants.Twitch.TwitchConstants.Channel,
                 id: "message-1",
                 subscribedMonthCount: 0,
                 roomId: "room",

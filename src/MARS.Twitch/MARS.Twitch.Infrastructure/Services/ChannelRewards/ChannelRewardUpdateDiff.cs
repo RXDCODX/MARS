@@ -3,6 +3,7 @@ using MARS.Alerts.Models;
 using MARS.Twitch.Domain.Entities;
 using TwitchLib.Api.Helix.Models.ChannelPoints;
 using TwitchLib.Api.Helix.Models.ChannelPoints.UpdateCustomReward;
+using static MARS.Shared.Constants.Twitch.ChannelRewardUpdateDiffConstants;
 
 namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 
@@ -12,8 +13,6 @@ namespace MARS.Twitch.Infrastructure.Services.ChannelRewards;
 /// </summary>
 internal static class ChannelRewardUpdateDiff
 {
-    internal const string DefaultBackgroundColor = "#9146FF";
-
     internal static bool ApplyDefinitionMetadata(
         ChannelRewardRecord record,
         RewardDefinitionSnapshot def,

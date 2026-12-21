@@ -449,6 +449,23 @@
   min-width: 0;
 }
 
+.platformBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  color: var(--bs-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+
+  img {
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+}
+
 .dragOverlay {
   opacity: 0.95;
   transform: none !important;

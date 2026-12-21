@@ -1,4 +1,5 @@
 using System.Text;
+using static MARS.Shared.Constants.Platform.LegacyDataSeedConstants;
 
 namespace MARS.Platform.Infrastructure.Postgres;
 
@@ -30,9 +31,6 @@ namespace MARS.Platform.Infrastructure.Postgres;
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class LegacyDataSeed
 {
-    /// <summary>Схема, в которую разворачивается дамп <c>pg_dump</c> перед переносом.</summary>
-    public const string StagingSchema = "public";
-
     /// <summary>Отдельный долларовый тег: <c>$$</c> может встретиться в SQL-теле.</summary>
     private const string BlockTag = "$mars_seed$";
 

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Infrastructure.Data;

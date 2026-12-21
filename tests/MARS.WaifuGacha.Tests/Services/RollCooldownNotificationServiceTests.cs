@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Shared.Contracts.Messaging;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
@@ -54,7 +55,7 @@ public class RollCooldownNotificationServiceTests
     {
         await _state.AddPendingAsync(
             "123456789",
-            WaifuGachaRootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeysConstants.WaifuRollType,
             TimeSpan.FromMinutes(-1),
             TestContext.Current.CancellationToken
         );
@@ -92,7 +93,7 @@ public class RollCooldownNotificationServiceTests
     {
         await _state.AddPendingAsync(
             "123456789",
-            WaifuGachaRootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeysConstants.WaifuRollType,
             TimeSpan.FromMinutes(-1),
             TestContext.Current.CancellationToken
         );
@@ -123,13 +124,13 @@ public class RollCooldownNotificationServiceTests
             NullLogger<RollCooldownConfigurationService>.Instance
         );
         var cooldown = await cooldownConfiguration.GetCooldownAsync(
-            WaifuGachaRootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeysConstants.WaifuRollType,
             TestContext.Current.CancellationToken
         );
 
         await _state.AddPendingAsync(
             "123456789",
-            WaifuGachaRootStateKeys.WaifuRollType,
+            WaifuGachaRootStateKeysConstants.WaifuRollType,
             cooldown,
             TestContext.Current.CancellationToken
         );

@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.SoundRequest;
 using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 
@@ -17,12 +18,15 @@ public sealed class YouTubeMediaCacheStore
     private long _accessSequence;
 
     public YouTubeMediaCacheStore()
-        : this(YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte) { }
+        : this(
+            YouTubeCacheOptionsConstants.DefaultRamSizeMb * YouTubeCacheOptionsConstants.Megabyte
+        ) { }
 
     public YouTubeMediaCacheStore(YouTubeCacheOptions options)
         : this(
             options?.ResolveRamMaxBytes()
-                ?? YouTubeCacheOptions.DefaultRamSizeMb * YouTubeCacheOptions.Megabyte
+                ?? YouTubeCacheOptionsConstants.DefaultRamSizeMb
+                    * YouTubeCacheOptionsConstants.Megabyte
         ) { }
 
     public YouTubeMediaCacheStore(long ramMaxBytes)

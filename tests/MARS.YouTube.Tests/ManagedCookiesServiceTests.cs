@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Application.Services;
@@ -30,7 +31,7 @@ public class ManagedCookiesServiceTests : IDisposable
         var (service, options, _) = CreateService();
 
         var result = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
@@ -71,13 +72,13 @@ public class ManagedCookiesServiceTests : IDisposable
     {
         var (service, options, _) = CreateService();
         await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
 
         var result = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\treplaced-value"),
             TestContext.Current.CancellationToken
         );
@@ -103,7 +104,7 @@ public class ManagedCookiesServiceTests : IDisposable
         var (service, _, _) = CreateService();
 
         var result = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
@@ -124,7 +125,7 @@ public class ManagedCookiesServiceTests : IDisposable
         var (service, _, _) = CreateService();
 
         var result = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
@@ -141,12 +142,12 @@ public class ManagedCookiesServiceTests : IDisposable
         var (service, _, _) = CreateService();
 
         var malformed = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream("broken line"),
             TestContext.Current.CancellationToken
         );
         var foreign = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream("example.com\tTRUE\t/\tTRUE\t1\tSID\t1"),
             TestContext.Current.CancellationToken
         );
@@ -164,14 +165,14 @@ public class ManagedCookiesServiceTests : IDisposable
     {
         var (service, options, _) = CreateService(cookiesFile: "/run/secrets/env-cookies.txt");
         await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
         Assert.True(File.Exists(options.ActiveManagedCookiesFile));
 
         var result = await service.DeleteAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             TestContext.Current.CancellationToken
         );
 
@@ -192,7 +193,7 @@ public class ManagedCookiesServiceTests : IDisposable
     {
         var (service, options, _) = CreateService();
         await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
@@ -202,7 +203,7 @@ public class ManagedCookiesServiceTests : IDisposable
         );
 
         var result = await service.VerifyAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             TestContext.Current.CancellationToken
         );
 
@@ -224,7 +225,7 @@ public class ManagedCookiesServiceTests : IDisposable
         );
         _time.Advance(TimeSpan.FromMinutes(5));
         var verified = await service.VerifyAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             TestContext.Current.CancellationToken
         );
 
@@ -241,7 +242,7 @@ public class ManagedCookiesServiceTests : IDisposable
     {
         var (service, _, _) = CreateService();
         await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
@@ -268,7 +269,7 @@ public class ManagedCookiesServiceTests : IDisposable
             "Cookies проверены через yt-dlp."
         );
         var replaced = await brokenService.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tnew-value"),
             TestContext.Current.CancellationToken
         );
@@ -288,7 +289,7 @@ public class ManagedCookiesServiceTests : IDisposable
                 .Range(0, 4)
                 .Select(index =>
                     service.UploadAsync(
-                        CookieProviderIds.YouTube,
+                        CookieProviderIdsConstants.YouTube,
                         Stream($".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tvalue-{index}"),
                         TestContext.Current.CancellationToken
                     )
@@ -307,7 +308,7 @@ public class ManagedCookiesServiceTests : IDisposable
         var (service, _, _) = CreateService();
 
         var result = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
@@ -325,9 +326,13 @@ public class ManagedCookiesServiceTests : IDisposable
         var (service, _, _) = CreateService(eventStore: eventStore, notifier: notifier);
         var ct = TestContext.Current.CancellationToken;
 
-        var synced = await service.SyncAsync(CookieProviderIds.YouTube, Stream(YoutubeCookie), ct);
+        var synced = await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(YoutubeCookie),
+            ct
+        );
         var uploaded = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\treplaced-value"),
             ct
         );
@@ -360,11 +365,11 @@ public class ManagedCookiesServiceTests : IDisposable
         var notifier = new RecordingCookieNotifier();
         var (service, _, _) = CreateService(eventStore: eventStore, notifier: notifier);
         var ct = TestContext.Current.CancellationToken;
-        await service.UploadAsync(CookieProviderIds.YouTube, Stream(YoutubeCookie), ct);
+        await service.UploadAsync(CookieProviderIdsConstants.YouTube, Stream(YoutubeCookie), ct);
 
-        var manual = await service.VerifyAsync(CookieProviderIds.YouTube, ct);
-        var scheduled = await service.VerifyScheduledAsync(CookieProviderIds.YouTube, ct);
-        var deleted = await service.DeleteAsync(CookieProviderIds.YouTube, ct);
+        var manual = await service.VerifyAsync(CookieProviderIdsConstants.YouTube, ct);
+        var scheduled = await service.VerifyScheduledAsync(CookieProviderIdsConstants.YouTube, ct);
+        var deleted = await service.DeleteAsync(CookieProviderIdsConstants.YouTube, ct);
 
         Assert.Equal("verified", manual.Outcome);
         Assert.Equal("verified", scheduled.Outcome);
@@ -391,7 +396,10 @@ public class ManagedCookiesServiceTests : IDisposable
             eventStore: envEventStore
         );
         var probesBefore = _probe.Calls.Count;
-        var envScheduled = await envService.VerifyScheduledAsync(CookieProviderIds.YouTube, ct);
+        var envScheduled = await envService.VerifyScheduledAsync(
+            CookieProviderIdsConstants.YouTube,
+            ct
+        );
 
         Assert.False(envScheduled.Succeeded);
         Assert.Equal("not-configured", envScheduled.Outcome);
@@ -411,7 +419,7 @@ public class ManagedCookiesServiceTests : IDisposable
         var (service, _, _) = CreateService(eventStore: eventStore, notifier: notifier);
 
         var result = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             TestContext.Current.CancellationToken
         );
@@ -432,11 +440,11 @@ public class ManagedCookiesServiceTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
 
         var upload = await service.UploadAsync(
-            CookieProviderIds.YouTube,
+            CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
             ct
         );
-        var delete = await service.DeleteAsync(CookieProviderIds.YandexMusic, ct);
+        var delete = await service.DeleteAsync(CookieProviderIdsConstants.YandexMusic, ct);
 
         Assert.Equal("storage-unavailable", upload.Outcome);
         Assert.Equal("deleted", delete.Outcome);

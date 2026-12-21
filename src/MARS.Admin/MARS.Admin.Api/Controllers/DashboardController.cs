@@ -6,6 +6,7 @@ using MARS.Admin.Application.Services.Logging;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MARS.Admin.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = ServiceAuthExtensions.PolicyName)]
+[Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 [Route("api/[controller]")]
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class DashboardController(

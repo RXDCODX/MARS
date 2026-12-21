@@ -347,6 +347,10 @@
   color: var(--tab-muted);
 }
 
+.stageInfo > .platformBadge {
+  align-self: flex-start;
+}
+
 .timeline {
   display: flex;
   align-items: center;
@@ -665,7 +669,15 @@
   white-space: nowrap;
 }
 
+.recentMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .recentMeta {
+  min-width: 0;
   font-size: 0.68rem;
   color: var(--tab-muted);
   overflow: hidden;
@@ -743,7 +755,15 @@
   white-space: nowrap;
 }
 
+.stripMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .stripMeta {
+  min-width: 0;
   font-size: 0.7rem;
   color: var(--tab-muted);
   overflow: hidden;
@@ -909,12 +929,45 @@
   white-space: nowrap;
 }
 
+.trackMetaLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .trackAuthor {
+  min-width: 0;
   font-size: 0.73rem;
   color: var(--tab-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.platformBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--tab-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+
+  img {
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+}
+
+.recentMetaLine .platformBadge,
+.stripMetaLine .platformBadge,
+.trackMetaLine .platformBadge,
+.historyMeta .platformBadge,
+.dockMeta .platformBadge {
+  align-self: center;
 }
 
 .requesterChip {
@@ -1080,8 +1133,17 @@
 }
 
 .historyMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 0.72rem;
   color: var(--tab-muted);
+  white-space: nowrap;
+}
+
+.historyMetaText {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1315,8 +1377,17 @@
 }
 
 .dockMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 0.7rem;
   color: var(--tab-muted);
+  white-space: nowrap;
+}
+
+.dockMetaText {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

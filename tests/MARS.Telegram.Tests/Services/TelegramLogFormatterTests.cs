@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Models;
 
@@ -174,7 +175,7 @@ public class TelegramLogFormatterTests
         );
 
         Assert.True(
-            text.Length <= TelegramLogFormatter.MaxMessageLength,
+            text.Length <= TelegramLogFormatterConstants.MaxMessageLength,
             $"Длина сообщения {text.Length} больше лимита Telegram"
         );
         Assert.Contains("MARS.TwitchCore", text);
@@ -200,6 +201,6 @@ public class TelegramLogFormatterTests
 
         Assert.Contains("Error", text);
         Assert.Contains("MARS.TwitchCore.Services.Rewards", text);
-        Assert.True(text.Length <= TelegramLogFormatter.MaxMessageLength);
+        Assert.True(text.Length <= TelegramLogFormatterConstants.MaxMessageLength);
     }
 }

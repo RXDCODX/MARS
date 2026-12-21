@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MARS.Shared.Constants.WaifuGacha;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
@@ -114,7 +115,7 @@ public class TwitchBlackListService(
 
         lock (_locker)
         {
-            TwitchConstants.BlackListedUserIds = new ConcurrentBag<string>(result);
+            TwitchBlacklistState.BlackListedUserIds = new ConcurrentBag<string>(result);
         }
     }
 }

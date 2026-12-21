@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -13,11 +14,11 @@ public static class YouTubeServiceCollectionExtensions
     {
         services
             .AddOptions<YouTubeClientOptions>()
-            .BindConfiguration(YouTubeClientOptions.SectionName);
+            .BindConfiguration(YouTubeClientOptionsConstants.SectionName);
 
         services
             .AddHttpClient(
-                YtDlpYouTubeApi.HttpClientName,
+                YtDlpYouTubeApiConstants.HttpClientName,
                 (provider, client) =>
                 {
                     var options = provider
@@ -40,8 +41,12 @@ public static class YouTubeServiceCollectionExtensions
                 new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }
             );
 
-        services.AddHttpClient<IYouTubeApi, YtDlpYouTubeApi>(YtDlpYouTubeApi.HttpClientName);
-        services.AddHttpClient<IYtDlpMediaApi, YtDlpYouTubeApi>(YtDlpYouTubeApi.HttpClientName);
+        services.AddHttpClient<IYouTubeApi, YtDlpYouTubeApi>(
+            YtDlpYouTubeApiConstants.HttpClientName
+        );
+        services.AddHttpClient<IYtDlpMediaApi, YtDlpYouTubeApi>(
+            YtDlpYouTubeApiConstants.HttpClientName
+        );
 
         return services;
     }

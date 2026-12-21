@@ -18,6 +18,8 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
+import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
@@ -26,9 +28,6 @@ import {
 } from "../../hooks";
 import { useQueueWaitLabels } from "../../hooks";
 import { formatDuration, getAuthorsString } from "../../utils";
-
-import { RequesterInline } from "../../components/RequesterInline";
-
 import { DeckCueList } from "./DeckCueList";
 import styles from "./SoundRequestPlayerDeck.module.scss";
 
@@ -234,6 +233,10 @@ export function SoundRequestPlayerDeck() {
                 ? getAuthorsString(currentTrack.authors)
                 : "Добавьте трек в очередь"}
             </p>
+            <TrackPlatformBadge
+              track={currentTrack}
+              className={styles.platformBadge}
+            />
             <p className={styles.requester}>
               {currentQueueItem ? (
                 <RequesterInline
@@ -341,6 +344,10 @@ export function SoundRequestPlayerDeck() {
                 ? getAuthorsString(nextTrack.track.authors)
                 : "Следующий заказ появится здесь"}
             </p>
+            <TrackPlatformBadge
+              track={nextTrack?.track}
+              className={styles.platformBadge}
+            />
 
             <dl className={styles.queueStats}>
               <div>

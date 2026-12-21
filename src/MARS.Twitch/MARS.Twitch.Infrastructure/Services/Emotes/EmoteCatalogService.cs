@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Application.Models;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;

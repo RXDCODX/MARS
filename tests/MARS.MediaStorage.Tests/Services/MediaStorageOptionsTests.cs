@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.MediaStorage;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -57,7 +58,7 @@ public class MediaStorageOptionsTests
     [Fact]
     public void SectionNameMatchesConfiguration()
     {
-        Assert.Equal("MediaStorage", MediaStorageOptions.SectionName);
+        Assert.Equal("MediaStorage", MediaStorageOptionsConstants.SectionName);
     }
 
     /// <summary>

@@ -10,6 +10,7 @@ using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.TTS;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.Options;
+using static MARS.Shared.Constants.Discord.DiscordTtsVoiceRelayServiceConstants;
 using DiscordConfiguration = MARS.Discord.Application.Configuration.DiscordConfiguration;
 
 namespace MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
@@ -61,20 +62,6 @@ public class DiscordTtsVoiceRelayService(
     /// узел успевает доиграть трек и прислать событие.
     /// </summary>
     private const int TrackEndTimeoutMarginMilliseconds = 3000;
-
-    /// <summary>
-    /// Потолок очереди воспроизведения. Буфер WAV хранит 64 записи, поэтому
-    /// очередь вдвое меньше: по количеству фраза не вытесняется, пока ждёт.
-    /// Но TTL буфера — 5 минут, и глубокая очередь длинного аудио может его
-    /// пережить: тогда узел получит 404, а фраза пропустится с warning.
-    /// </summary>
-    internal const int MaxQueuedPhrases = 32;
-
-    /// <summary>
-    /// Сколько подряд неудачных восстановлений допустимо, прежде чем релей
-    /// перестанет дёргать канал каждые несколько секунд и уйдёт на паузу.
-    /// </summary>
-    internal const int MaxConsecutiveVoiceSessionFailures = 3;
 
     /// <summary>Пауза между неудачными установками голосовой сессии до лимита.</summary>
     internal TimeSpan VoiceSessionBackoff { get; set; } = TimeSpan.FromSeconds(10);

@@ -3,11 +3,10 @@ import { memo } from "react";
 
 import type { QueueItem } from "@/shared/api";
 
-import { formatDuration, getAuthorsString } from "../../utils";
-
 import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { useQueueWaitLabels } from "../../hooks";
-
+import { formatDuration, getAuthorsString } from "../../utils";
 import styles from "./SoundRequestPlayerDeck.module.scss";
 
 interface DeckCueListProperties {
@@ -71,6 +70,10 @@ function DeckCueListComponent({
                   <span className={styles.cueAuthor}>
                     {getAuthorsString(track?.authors)}
                   </span>
+                  <TrackPlatformBadge
+                    track={track}
+                    className={styles.platformBadge}
+                  />
                 </span>
 
                 <span className={styles.cueRequester}>

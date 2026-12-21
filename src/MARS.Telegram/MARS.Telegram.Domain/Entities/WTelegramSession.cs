@@ -1,11 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using static MARS.Shared.Constants.Telegram.WTelegramSessionConstants;
 
 namespace MARS.Telegram.Domain.Entities;
 
 public class WTelegramSession
 {
-    public const string DefaultSessionName = "Default";
-
     [Key]
     public string Name { get; set; } = DefaultSessionName;
 

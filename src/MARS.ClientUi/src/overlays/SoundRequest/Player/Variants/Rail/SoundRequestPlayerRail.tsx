@@ -21,6 +21,8 @@ import { assetUrl } from "@/shared/utils/publicAsset";
 
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
+import { RequesterInline } from "../../components/RequesterInline";
+import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import {
   usePlayerQueueSnapshot,
   usePlayerTransport,
@@ -29,9 +31,6 @@ import {
 } from "../../hooks";
 import { useQueueWaitLabels } from "../../hooks";
 import { getAuthorsString } from "../../utils";
-
-import { RequesterInline } from "../../components/RequesterInline";
-
 import { RailQueueRow } from "./RailQueueRow";
 import styles from "./SoundRequestPlayerRail.module.scss";
 
@@ -356,6 +355,10 @@ export function SoundRequestPlayerRail() {
                 ? getAuthorsString(currentTrack.authors)
                 : "Добавьте первый трек, чтобы начать эфир"}
             </p>
+            <TrackPlatformBadge
+              track={currentTrack}
+              className={styles.platformBadge}
+            />
 
             <div className={styles.progress}>
               <span className={styles.progressTime}>{elapsedLabel}</span>
@@ -513,8 +516,14 @@ export function SoundRequestPlayerRail() {
                   <span className={styles.nextName}>
                     {item.track?.trackName}
                   </span>
-                  <span className={styles.nextAuthor}>
-                    {getAuthorsString(item.track?.authors)}
+                  <span className={styles.nextMetaLine}>
+                    <span className={styles.nextAuthor}>
+                      {getAuthorsString(item.track?.authors)}
+                    </span>
+                    <TrackPlatformBadge
+                      track={item.track}
+                      className={styles.platformBadge}
+                    />
                   </span>
                 </span>
               </li>
