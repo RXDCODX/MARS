@@ -1,0 +1,259 @@
+using System.Net;
+using System.Text;
+using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.Shared.Kernel;
+using MARS.YouTube.Api.Rest.Controllers;
+using MARS.YouTube.Application.Cookies;
+using MARS.YouTube.Application.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MARS.YouTube.Tests;
+
+public class YouTubeCookiesPublicControllerTests
+{
+    [Fact]
+    public async Task SyncRequiresPlainTextAndMapsEnvelopeWithResult()
+    {
+        var cookies = new StubManagedCookiesService();
+        var controller = Create(cookies);
+
+        using var wrong = new MemoryStream(Encoding.UTF8.GetBytes("{}"));
+        controller = Create(cookies, contentType: "application/json", body: wrong);
+        var unsupported = await controller.Sync("youtube", TestContext.Current.CancellationToken);
+        var problemResult = Assert.IsType<ObjectResult>(unsupported.Result);
+        Assert.Equal(415, problemResult.StatusCode);
+        Assert.Contains("application/problem+json", problemResult.ContentTypes);
+
+        var invalidProvider = await controller.Sync(
+            "unknown",
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(400, Assert.IsType<ObjectResult>(invalidProvider.Result).StatusCode);
+
+        using var body = new MemoryStream(Encoding.UTF8.GetBytes("cookie-line"));
+        controller = Create(cookies, contentType: "text/plain; charset=utf-8", body: body);
+        cookies.SyncResult = new CookieOperationResultDto(
+            false,
+            "rejected",
+            "no",
+            new CookieManagementStatusDto([], true, null)
+        );
+
+        var result = await controller.Sync("youtube", TestContext.Current.CancellationToken);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var envelope = Assert.IsType<OperationResult<CookieOperationResultDto>>(ok.Value);
+        Assert.False(envelope.Success);
+        Assert.NotNull(envelope.Result);
+        Assert.Equal("rejected", envelope.Result!.Outcome);
+        Assert.Equal("youtube", cookies.LastSyncProvider);
+    }
+
+    [Fact]
+    public void LoaderUsesForwardedOriginAndNoStore()
+    {
+        var controller = Create(new StubManagedCookiesService());
+        var context = new DefaultHttpContext();
+        context.Request.Scheme = "http";
+        context.Request.Host = new HostString("localhost:5000");
+        context.Request.Headers["X-Forwarded-Proto"] = "https";
+        context.Request.Headers["X-Forwarded-Host"] = "mars.example.com, proxy";
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
+
+        var result = controller.GetUserscriptLoader();
+
+        Assert.Equal("application/javascript; charset=utf-8", result.ContentType);
+        Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
+        Assert.Contains("https://mars.example.com", result.Content, StringComparison.Ordinal);
+        Assert.Contains("@connect      mars.example.com", result.Content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoaderFallsBackOnInvalidForwardedHeaders()
+    {
+        var controller = Create(new StubManagedCookiesService());
+        var context = new DefaultHttpContext();
+        context.Request.Scheme = "http";
+        context.Request.Host = new HostString("localhost:5000");
+        context.Request.Headers["X-Forwarded-Proto"] = "javascript";
+        context.Request.Headers["X-Forwarded-Host"] = "bad host\r\n;alert(1)";
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
+
+        var result = controller.GetUserscriptLoader();
+
+        Assert.Contains("http://localhost:5000", result.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("alert(1)", result.Content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RuntimeAndClientLogReturnServiceEnvelope()
+    {
+        var userscripts = new StubUserscriptService();
+        var logs = new StubLogsService();
+        var controller = Create(
+            new StubManagedCookiesService(),
+            userscripts: userscripts,
+            logs: logs
+        );
+        var ct = TestContext.Current.CancellationToken;
+
+        var runtime = await controller.GetRuntime(ct);
+        Assert.IsType<OkObjectResult>(runtime.Result);
+        Assert.Equal(1, userscripts.RuntimeCalls);
+
+        var okEnvelope = Assert.IsType<OkObjectResult>(
+            (
+                await controller.ClientLog(
+                    new CookieClientLogRequest("youtube", "info", "test", "msg"),
+                    ct
+                )
+            ).Result
+        );
+        Assert.True(Assert.IsType<OperationResult>(okEnvelope.Value).Success);
+
+        logs.ClientLogResult = OperationResult.Fail("bad");
+        var failedEnvelope = Assert.IsType<OkObjectResult>(
+            (await controller.ClientLog(null, ct)).Result
+        );
+        Assert.False(Assert.IsType<OperationResult>(failedEnvelope.Value).Success);
+    }
+
+    private static YouTubeCookiesPublicController Create(
+        IManagedCookiesService cookies,
+        string? contentType = "text/plain",
+        Stream? body = null,
+        ICookieUserscriptService? userscripts = null,
+        ICookieLogsService? logs = null
+    )
+    {
+        var context = new DefaultHttpContext();
+        context.Request.ContentType = contentType;
+
+        if (body is not null)
+        {
+            context.Request.Body = body;
+        }
+
+        return new YouTubeCookiesPublicController(
+            cookies,
+            userscripts ?? new StubUserscriptService(),
+            logs ?? new StubLogsService()
+        )
+        {
+            ControllerContext = new ControllerContext { HttpContext = context },
+        };
+    }
+
+    private sealed class StubManagedCookiesService : IManagedCookiesService
+    {
+        public CookieOperationResultDto SyncResult { get; set; } =
+            new(true, "saved", "ok", new CookieManagementStatusDto([], true, null));
+
+        public string? LastSyncProvider { get; private set; }
+
+        public Task<CookieManagementStatusDto> GetStatusAsync(
+            CancellationToken cancellationToken
+        ) => Task.FromResult(new CookieManagementStatusDto([], true, null));
+
+        public Task<CookieOperationResultDto> UploadAsync(
+            string provider,
+            Stream content,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<CookieOperationResultDto> SyncAsync(
+            string provider,
+            Stream content,
+            CancellationToken cancellationToken
+        )
+        {
+            LastSyncProvider = provider;
+
+            return Task.FromResult(SyncResult);
+        }
+
+        public Task<CookieOperationResultDto> DeleteAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<CookieOperationResultDto> VerifyAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<CookieOperationResultDto> VerifyScheduledAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+    }
+
+    private sealed class StubUserscriptService : ICookieUserscriptService
+    {
+        public int RuntimeCalls { get; private set; }
+
+        public Task<OperationResult<CookieUserscriptDocumentDto>> GetActiveAsync(
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult<CookieUserscriptDocumentDto>> SaveAsync(
+            string? content,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult<CookieUserscriptDocumentDto>> ResetAsync(
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult<IReadOnlyList<CookieUserscriptRevisionDto>>> ListRevisionsAsync(
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult<CookieUserscriptDocumentDto>> GetRevisionAsync(
+            int revision,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult<CookieUserscriptDocumentDto>> RestoreAsync(
+            int revision,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult<CookieUserscriptRevisionDto>> SetPinnedAsync(
+            int revision,
+            bool pinned,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult<CookieUserscriptRuntimeDto>> GetRuntimeAsync(
+            CancellationToken cancellationToken
+        )
+        {
+            RuntimeCalls++;
+
+            return Task.FromResult(
+                OperationResult<CookieUserscriptRuntimeDto>.Ok(
+                    new CookieUserscriptRuntimeDto(1, "body", DateTimeOffset.UtcNow)
+                )
+            );
+        }
+    }
+
+    private sealed class StubLogsService : ICookieLogsService
+    {
+        public OperationResult ClientLogResult { get; set; } = OperationResult.Ok();
+
+        public Task<OperationResult<IReadOnlyList<CookieEventDto>>> GetLogsAsync(
+            string? provider,
+            string? source,
+            int? limit,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult> RecordClientLogAsync(
+            CookieClientLogRequest? request,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(ClientLogResult);
+    }
+}

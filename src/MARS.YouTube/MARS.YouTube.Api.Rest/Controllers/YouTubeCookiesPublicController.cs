@@ -1,0 +1,180 @@
+using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
+using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.Shared.Kernel;
+using MARS.YouTube.Api.Rest.RateLimiting;
+using MARS.YouTube.Application.Cookies;
+using MARS.YouTube.Application.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace MARS.YouTube.Api.Rest.Controllers;
+
+/// <summary>
+/// Открытые эндпоинты userscript: sync cookies, загрузчик, runtime и клиентский журнал.
+/// </summary>
+[ApiController]
+[Route("api/YouTube/cookies")]
+public sealed class YouTubeCookiesPublicController(
+    IManagedCookiesService cookies,
+    ICookieUserscriptService userscripts,
+    ICookieLogsService logs
+) : ControllerBase
+{
+    private const long MaxSyncRequestBytes = 512 * 1024;
+    private const long MaxClientLogRequestBytes = 8 * 1024;
+
+    private static readonly Regex HostPattern = new(
+        @"^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+
+    [HttpPost("{provider}/sync")]
+    [RequestSizeLimit(MaxSyncRequestBytes)]
+    [EnableRateLimiting(CookieRateLimitPolicies.Sync)]
+    public async Task<ActionResult<OperationResult<CookieOperationResultDto>>> Sync(
+        string provider,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!CookieProviderIds.TryParse(provider, out _))
+        {
+            return InvalidProvider(provider);
+        }
+
+        if (!IsPlainTextContentType(Request.ContentType))
+        {
+            return ProblemResult(
+                StatusCodes.Status415UnsupportedMediaType,
+                "Unsupported Media Type",
+                "Ожидается Content-Type: text/plain с Netscape cookies."
+            );
+        }
+
+        var result = await cookies.SyncAsync(provider, Request.Body, cancellationToken);
+
+        return ToResponse(result);
+    }
+
+    [HttpGet("userscript.user.js")]
+    public ContentResult GetUserscriptLoader()
+    {
+        var loader = UserscriptTemplate.BuildLoader(ResolvePublicBaseUrl());
+        Response.Headers.CacheControl = "no-store";
+
+        return Content(loader, "application/javascript; charset=utf-8");
+    }
+
+    [HttpGet("userscript-runtime")]
+    public async Task<ActionResult<OperationResult<CookieUserscriptRuntimeDto>>> GetRuntime(
+        CancellationToken cancellationToken = default
+    )
+    {
+        return Ok(await userscripts.GetRuntimeAsync(cancellationToken));
+    }
+
+    [HttpPost("userscript/client-log")]
+    [RequestSizeLimit(MaxClientLogRequestBytes)]
+    [EnableRateLimiting(CookieRateLimitPolicies.ClientLog)]
+    public async Task<ActionResult<OperationResult>> ClientLog(
+        [FromBody] CookieClientLogRequest? request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return Ok(await logs.RecordClientLogAsync(request, cancellationToken));
+    }
+
+    private ActionResult<OperationResult<CookieOperationResultDto>> ToResponse(
+        CookieOperationResultDto result
+    )
+    {
+        var response = result.Succeeded
+            ? OperationResult<CookieOperationResultDto>.Ok(result)
+            : OperationResult<CookieOperationResultDto>.Fail(result.Message);
+        response.Result = result;
+
+        return Ok(response);
+    }
+
+    private ObjectResult InvalidProvider(string provider) =>
+        ProblemResult(
+            StatusCodes.Status400BadRequest,
+            "Invalid cookie provider",
+            $"Unknown cookie provider '{provider}'. Expected 'youtube' or 'yandex-music'."
+        );
+
+    private ObjectResult ProblemResult(int statusCode, string title, string detail)
+    {
+        var problem = new ProblemDetails
+        {
+            Status = statusCode,
+            Title = title,
+            Detail = detail,
+            Instance = Request.Path,
+        };
+        problem.Extensions["traceId"] = HttpContext.TraceIdentifier;
+
+        return new ObjectResult(problem)
+        {
+            StatusCode = statusCode,
+            ContentTypes = { "application/problem+json" },
+        };
+    }
+
+    private string ResolvePublicBaseUrl()
+    {
+        var proto = FirstForwardedValue("X-Forwarded-Proto");
+        var scheme =
+            string.Equals(proto, "http", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(proto, "https", StringComparison.OrdinalIgnoreCase)
+                ? proto!.ToLowerInvariant()
+                : Request.Scheme;
+        var host =
+            SanitizeHost(FirstForwardedValue("X-Forwarded-Host"))
+            ?? SanitizeHost(Request.Host.Value)
+            ?? "localhost";
+
+        return $"{scheme}://{host}";
+    }
+
+    private string? FirstForwardedValue(string headerName)
+    {
+        var raw = Request.Headers[headerName].ToString();
+
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var first = raw.Split(',')[0].Trim();
+
+        return first.Length == 0 ? null : first;
+    }
+
+    private static string? SanitizeHost(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+
+        return HostPattern.IsMatch(trimmed) ? trimmed : null;
+    }
+
+    private static bool IsPlainTextContentType(string? contentType)
+    {
+        if (
+            string.IsNullOrWhiteSpace(contentType)
+            || !MediaTypeHeaderValue.TryParse(contentType, out var parsed)
+            || parsed.MediaType is null
+        )
+        {
+            return false;
+        }
+
+        return string.Equals(parsed.MediaType, "text/plain", StringComparison.OrdinalIgnoreCase);
+    }
+}

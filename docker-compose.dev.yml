@@ -329,3 +329,5 @@ volumes:
   media-storage-dataprotection:
   # То же для MARS.Steam: ключи шифрования refresh token переживают пересоздание.
   steam-dataprotection:
+  # Ключи Data Protection MARS.YouTube для managed cookies.
+  youtube-dataprotection:

@@ -17,7 +17,11 @@ public static partial class YtDlpErrorSanitizer
 {
     private const int MaxLength = 800;
 
-    public static string Sanitize(string standardError, YouTubeOptions options)
+    public static string Sanitize(
+        string standardError,
+        YouTubeOptions options,
+        params string[] additionalSecrets
+    )
     {
         if (string.IsNullOrWhiteSpace(standardError))
         {
@@ -31,12 +35,28 @@ public static partial class YtDlpErrorSanitizer
             text = text.Replace(options.CookiesFile.Trim(), "<cookies>", StringComparison.Ordinal);
         }
 
+        text = text.Replace(
+            options.ActiveManagedCookiesFile,
+            "<cookies>",
+            StringComparison.Ordinal
+        );
+        text = text.Replace(options.PrivateCookiesDirectory, "<cookies>", StringComparison.Ordinal);
+
+        foreach (var secret in additionalSecrets)
+        {
+            if (!string.IsNullOrWhiteSpace(secret))
+            {
+                text = text.Replace(secret, "<cookies>", StringComparison.Ordinal);
+            }
+        }
+
         if (options.HasProxy)
         {
             text = text.Replace(options.ProxyUrl.Trim(), "<proxy>", StringComparison.Ordinal);
         }
 
         text = CookiesArgument().Replace(text, "--cookies <cookies>");
+        text = CookiesPathRemainder().Replace(text, "<cookies>");
         text = GoogleVideoUrl().Replace(text, "<url>");
         text = CredentialsInUrl().Replace(text, "${scheme}://<credentials>@");
         text = QueryString().Replace(text, string.Empty);
@@ -52,6 +72,9 @@ public static partial class YtDlpErrorSanitizer
 
     [GeneratedRegex(@"--cookies\s+\S+")]
     private static partial Regex CookiesArgument();
+
+    [GeneratedRegex(@"<cookies>[\\/][^\s""']*")]
+    private static partial Regex CookiesPathRemainder();
 
     [GeneratedRegex(@"https?://[^\s""']*googlevideo[^\s""']*", RegexOptions.IgnoreCase)]
     private static partial Regex GoogleVideoUrl();

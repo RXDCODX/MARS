@@ -33,6 +33,15 @@ describe("CONTROL_ROOM_PAGES", () => {
       expect.objectContaining({ label: "Tekken", path: "/tekken" })
     );
   });
+
+  it("содержит страницу Cookies медиа", () => {
+    expect(CONTROL_ROOM_PAGES).toContainEqual(
+      expect.objectContaining({
+        label: "Cookies медиа",
+        path: "/media-cookies",
+      })
+    );
+  });
 });
 
 describe("SWAGGER_ENTRIES", () => {

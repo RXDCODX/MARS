@@ -16,6 +16,9 @@ const AutoMessagesPage = lazy(autoMessagesPageLoader);
 const linkRulesPageLoader = () => import("@/pages/LinkRulesPage");
 const LinkRulesPage = lazy(linkRulesPageLoader);
 
+const mediaCookiesPageLoader = () => import("@/pages/MediaCookiesPage");
+const MediaCookiesPage = lazy(mediaCookiesPageLoader);
+
 const steamPageLoader = () => import("@/pages/SteamPage");
 const SteamPage = lazy(steamPageLoader);
 
@@ -88,6 +91,7 @@ registerPrefetchComponents([
   twitchRewardsPageLoader,
   autoMessagesPageLoader,
   linkRulesPageLoader,
+  mediaCookiesPageLoader,
   steamPageLoader,
   tekkenPageLoader,
   environmentVariablesPageLoader,
@@ -148,6 +152,18 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <LinkRulesPage />
+        </Suspense>
+      </Layout>
+    ),
+  },
+  {
+    path: "/media-cookies",
+    name: "Cookies медиа",
+    type: "control panel",
+    element: (
+      <Layout>
+        <Suspense fallback={<PageLoader />}>
+          <MediaCookiesPage />
         </Suspense>
       </Layout>
     ),

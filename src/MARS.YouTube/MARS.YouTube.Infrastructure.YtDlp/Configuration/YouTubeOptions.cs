@@ -19,6 +19,35 @@ public sealed class YouTubeOptions
     /// <summary>Файл cookies Netscape. Пусто — без cookies.</summary>
     public string CookiesFile { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Каталог tmpfs для активного и временных файлов cookies. Внутри него
+    /// сервис создаёт приватный подкаталог с правами только для владельца.
+    /// </summary>
+    public string CookiesDirectory { get; set; } = "/run/cookies";
+
+    /// <summary>Таймаут живой проверки cookies через yt-dlp.</summary>
+    public int CookieProbeTimeoutSeconds { get; set; } = 45;
+
+    /// <summary>Сколько проверок cookies разрешено одновременно.</summary>
+    public int CookieProbeMaxConcurrency { get; set; } = 2;
+
+    /// <summary>Стабильное публичное видео для проверки cookies YouTube.</summary>
+    public string CookieProbeYouTubeUrl { get; set; } =
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+    /// <summary>Трек для проверки cookies Яндекс.Музыки (полный, не preview).</summary>
+    public string CookieProbeYandexMusicUrl { get; set; } =
+        "https://music.yandex.ru/album/39688866/track/143540328";
+
+    /// <summary>Пауза между попытками подключиться к хранилищу cookies.</summary>
+    public int CookieStorageRetrySeconds { get; set; } = 5;
+
+    /// <summary>Интервал плановой сверки состояния управляемых cookies с БД.</summary>
+    public int CookieStorageRefreshSeconds { get; set; } = 30;
+
+    /// <summary>Интервал фоновой проверки управляемых cookies.</summary>
+    public int CookieVerificationIntervalHours { get; set; } = 6;
+
     /// <summary>Адрес bgutil-провайдера PO token. Пусто — без extractor-args.</summary>
     public string PoTokenProviderUrl { get; set; } = string.Empty;
 
@@ -51,7 +80,26 @@ public sealed class YouTubeOptions
 
     public string CurrentBinaryPath => Path.Combine(BinaryDirectory, "current");
 
+    public string PrivateCookiesDirectory => Path.Combine(CookiesDirectory, "private");
+
+    public string ActiveManagedCookiesFile =>
+        Path.Combine(PrivateCookiesDirectory, "active-cookies.txt");
+
     public TimeSpan MetadataTimeout => TimeSpan.FromSeconds(Math.Max(1, MetadataTimeoutSeconds));
+
+    public TimeSpan CookieProbeTimeout =>
+        TimeSpan.FromSeconds(Math.Max(1, CookieProbeTimeoutSeconds));
+
+    public TimeSpan CookieStorageRetryInterval =>
+        TimeSpan.FromSeconds(Math.Max(1, CookieStorageRetrySeconds));
+
+    public TimeSpan CookieStorageRefreshInterval =>
+        TimeSpan.FromSeconds(Math.Max(1, CookieStorageRefreshSeconds));
+
+    public TimeSpan CookieVerificationInterval =>
+        TimeSpan.FromHours(Math.Max(1, CookieVerificationIntervalHours));
+
+    public int EffectiveCookieProbeMaxConcurrency => Math.Max(1, CookieProbeMaxConcurrency);
 
     public TimeSpan DownloadTimeout => TimeSpan.FromMinutes(Math.Max(1, DownloadTimeoutMinutes));
 
@@ -62,6 +110,11 @@ public sealed class YouTubeOptions
     public bool HasProxy => !string.IsNullOrWhiteSpace(ProxyUrl);
 
     public bool HasCookies => !string.IsNullOrWhiteSpace(CookiesFile);
+
+    public bool HasCookieProbeYouTubeUrl => !string.IsNullOrWhiteSpace(CookieProbeYouTubeUrl);
+
+    public bool HasCookieProbeYandexMusicUrl =>
+        !string.IsNullOrWhiteSpace(CookieProbeYandexMusicUrl);
 
     public bool HasPoTokenProvider => !string.IsNullOrWhiteSpace(PoTokenProviderUrl);
 
