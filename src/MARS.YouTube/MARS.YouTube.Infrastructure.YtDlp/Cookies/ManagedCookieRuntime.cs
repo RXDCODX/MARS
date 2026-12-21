@@ -182,7 +182,9 @@ public sealed class ManagedCookieRuntime(
                 await stream.FlushAsync(cancellationToken);
             }
 
-            SetFileMode(temporaryPath, UnixFileMode.UserRead);
+            // yt-dlp при завершении пересохраняет --cookies файл, поэтому владельцу
+            // нужна запись (0600 в приватном каталоге 0700).
+            SetFileMode(temporaryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             File.Move(temporaryPath, targetPath, overwrite: true);
         }
         catch

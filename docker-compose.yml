@@ -768,7 +768,8 @@ services:
       # - ./youtube-cookies.txt:/run/secrets/youtube-cookies.txt:ro
     tmpfs:
       # Расшифрованные cookies существуют только в tmpfs. Внутри сервис
-      # создаёт приватный подкаталог с правами 0700/0400.
+      # создаёт приватный подкаталог с правами 0700 и файлы 0600 (yt-dlp
+      # пересохраняет --cookies файл при завершении).
       - /run/cookies:size=16m,mode=1777
 
   bgutil-provider:

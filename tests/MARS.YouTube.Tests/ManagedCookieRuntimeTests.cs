@@ -56,7 +56,7 @@ public class ManagedCookieRuntimeTests : IDisposable
         if (!OperatingSystem.IsWindows())
         {
             Assert.Equal(
-                UnixFileMode.UserRead,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite,
                 File.GetUnixFileMode(options.ActiveManagedCookiesFile)
             );
             Assert.Equal(

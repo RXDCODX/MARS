@@ -82,13 +82,13 @@
 Заголовок Tampermonkey содержит:
 
 - `@match`: `https://*.youtube.com/*` (покрывает YouTube и YouTube Music) и зеркала Яндекс.Музыки `https://music.yandex.ru/*`, `https://music.yandex.com/*`, `https://music.yandex.kz/*`, `https://music.yandex.by/*`, `https://music.yandex.ua/*`; `google.com` в `@match` не входит;
-- `@grant GM_cookie, GM_xmlhttpRequest, GM_getValue, GM_setValue, GM_notification, GM_registerMenuCommand`;
+- `@grant GM_cookie, GM_xmlhttpRequest, GM_getValue, GM_setValue, GM_notification, GM_registerMenuCommand, unsafeWindow`;
 - `@connect <host публичного MARS>`, `@run-at document-idle`, `@updateURL` и `@downloadURL` на `<baseUrl>/api/YouTube/cookies/userscript.user.js`;
-- стабильную константу `@version` загрузчика (`1.0.0`).
+- стабильную константу `@version` загрузчика (`1.1.1`).
 
 Загрузчик определяет провайдера по hostname (`youtube` для YouTube-доменов, `yandex-music` для зеркал Яндекса) и игнорирует неизвестные хосты. Проверяет доступность `GM_cookie`; при отсутствии/запрете отправляет client-log (если возможно), показывает `GM_notification` и не запускает редактируемый скрипт. Затем запрашивает `GET <baseUrl>/api/YouTube/cookies/userscript-runtime` через `GM_xmlhttpRequest`, кэширует последний успешный `{revision, content}` в `GM_setValue`, при сетевой/5xx/не-success ошибке использует кэш, а без кэша пишет лог и останавливается.
 
-Редактируемый скрипт исполняется через `new Function` с параметрами ровно в порядке: `GM_cookie`, `GM_xmlhttpRequest`, `GM_getValue`, `GM_setValue`, `GM_notification`, `GM_registerMenuCommand`, `baseUrl`, `loaderVersion`, `scriptRevision`, `provider`, `hostname`, `providerRoots`, `reportClientLog`, и исходником тела последним аргументом. Для страниц с Trusted Types CSP (YouTube) исходник оборачивается в TrustedScript через `trustedTypes.createPolicy`/`createScript` (с fallback на `unsafeWindow.trustedTypes` и `eval`-обёртку, если `new Function` недоступен). `providerRoots` — объект `{ "youtube": ["youtube.com","google.com","googlevideo.com"], "yandex-music": ["yandex.ru","yandex.com","yandex.net","yandex.kz","yandex.by","yandex.ua"] }`. Ошибки компиляции/исполнения перехватываются, отправляются как `runtime-exec-failed` с санитизированным/обрезанным сообщением (без значений cookies) и показываются через `GM_notification`. Изменения скрипта применяются со следующей загрузки страницы, так как runtime запрашивается на каждой загрузке.
+Редактируемый скрипт исполняется через `new Function` с параметрами ровно в порядке: `GM_cookie`, `GM_xmlhttpRequest`, `GM_getValue`, `GM_setValue`, `GM_notification`, `GM_registerMenuCommand`, `baseUrl`, `loaderVersion`, `scriptRevision`, `provider`, `hostname`, `providerRoots`, `reportClientLog`, и исходником тела последним аргументом. Для страниц с Trusted Types CSP (YouTube) исходник оборачивается в TrustedScript через `trustedTypes.createPolicy`/`createScript` (с fallback на `unsafeWindow.trustedTypes`, `eval`-обёртку и page-world `unsafeWindow.eval`, если `new Function` недоступен); в сообщение `runtime-exec-failed` добавляется стадия сбоя и краткая диагностика Trusted Types без значений cookies. `providerRoots` — объект `{ "youtube": ["youtube.com","google.com","googlevideo.com"], "yandex-music": ["yandex.ru","yandex.com","yandex.net","yandex.kz","yandex.by","yandex.ua"] }`. Ошибки компиляции/исполнения перехватываются, отправляются как `runtime-exec-failed` с санитизированным/обрезанным сообщением (без значений cookies) и показываются через `GM_notification`. Изменения скрипта применяются со следующей загрузки страницы, так как runtime запрашивается на каждой загрузке.
 
 ### Встроенный редактируемый скрипт и автосинхронизация
 
@@ -162,7 +162,7 @@
 
 Шифрование — ASP.NET Data Protection с application name `MARS.YouTube` и отдельным purpose для каждого провайдера. Ключи лежат в постоянном volume `youtube-dataprotection` (`DataProtection__KeysPath=/app/dataprotection-keys`). При потере/повреждении/ротации ключей расшифровка возвращает `null`: cookies помечаются `unavailable`, активный файл пересобирается без них, сервис не падает, UI предлагает загрузить cookies заново.
 
-Расшифрованный текст существует только в tmpfs `/run/cookies` (mount `tmpfs` в `docker-compose.yml`). Сервис создаёт приватный каталог `/run/cookies/private` с правами `0700`, пишет файлы с правами `0400`/`0600` (на Unix), активный файл обновляется атомарно через временный файл + rename. Замены и удаление сериализуются по провайдеру, обновление общего файла — отдельной блокировкой; ревизия строки и оптимистичная блокировка защищают от перемешивания при параллельных изменениях.
+Расшифрованный текст существует только в tmpfs `/run/cookies` (mount `tmpfs` в `docker-compose.yml`). Сервис создаёт приватный каталог `/run/cookies/private` с правами `0700`, пишет файлы с правами `0600` (на Unix; yt-dlp пересохраняет `--cookies` файл при завершении), активный файл обновляется атомарно через временный файл + rename. Замены и удаление сериализуются по провайдеру, обновление общего файла — отдельной блокировкой; ревизия строки и оптимистичная блокировка защищают от перемешивания при параллельных изменениях.
 
 ## Runtime и fallback
 

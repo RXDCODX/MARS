@@ -7,7 +7,7 @@ namespace MARS.YouTube.Application.Cookies;
 /// </summary>
 public static class UserscriptTemplate
 {
-    public const string LoaderVersion = "1.1.0";
+    public const string LoaderVersion = "1.1.1";
 
     public const string DefaultBody = """
 (function () {
@@ -470,28 +470,52 @@ public static class UserscriptTemplate
   }
 
   var trustedScriptPolicy = null;
+  var trustedTypesDiagnostics = 'tt=not-checked';
+
+  function errorBrief(error) {
+    var text = String(error && error.message ? error.message : error);
+    return sanitizeLogText(text, 160);
+  }
 
   function toTrustedScript(source) {
     var text = String(source);
+    var api = null;
     try {
-      var api = null;
-      if (typeof trustedTypes !== 'undefined' && trustedTypes && typeof trustedTypes.createPolicy === 'function') {
-        api = trustedTypes;
-      } else if (typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.trustedTypes && typeof unsafeWindow.trustedTypes.createPolicy === 'function') {
+      if (typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.trustedTypes && typeof unsafeWindow.trustedTypes.createPolicy === 'function') {
         api = unsafeWindow.trustedTypes;
+        trustedTypesDiagnostics = 'source=unsafeWindow';
       }
-      if (!api) {
-        return text;
+    } catch (e) {
+      trustedTypesDiagnostics = 'unsafeWindow-failed:' + errorBrief(e);
+    }
+    if (!api) {
+      try {
+        if (typeof trustedTypes !== 'undefined' && trustedTypes && typeof trustedTypes.createPolicy === 'function') {
+          api = trustedTypes;
+          trustedTypesDiagnostics += ',source=global';
+        }
+      } catch (e) {
+        trustedTypesDiagnostics += ',global-failed:' + errorBrief(e);
       }
+    }
+    if (!api) {
+      trustedTypesDiagnostics += ',api=absent,uw=' + (typeof unsafeWindow);
+      return text;
+    }
+    try {
       if (!trustedScriptPolicy) {
         trustedScriptPolicy = api.createPolicy('mars-cookies-userscript-' + Date.now(), {
           createScript: function (value) {
             return String(value);
           }
         });
+        trustedTypesDiagnostics += ',policy=created';
       }
-      return trustedScriptPolicy.createScript(text);
+      var trusted = trustedScriptPolicy.createScript(text);
+      trustedTypesDiagnostics += ',script=' + (typeof trusted === 'string' ? 'string' : typeof trusted);
+      return trusted;
     } catch (e) {
+      trustedTypesDiagnostics += ',policy-failed:' + errorBrief(e);
       return text;
     }
   }
@@ -499,6 +523,7 @@ public static class UserscriptTemplate
   function executeBody(runtime) {
     var scriptRevision = Number(runtime.revision);
     var source = String(runtime.content);
+    var stage = 'newFunction';
     try {
       var parameterNames = [
         'GM_cookie',
@@ -524,9 +549,21 @@ public static class UserscriptTemplate
       } catch (createError) {
         // CSP YouTube требует TrustedScript для eval/Function; новый Function
         // может быть недоступен в песочнице, тогда собираем его через eval.
+        stage = 'eval';
         var wrapper = '(function(' + parameterNames.join(',') + '){\n' + source + '\n})';
-        factory = eval(toTrustedScript(wrapper));
+        try {
+          factory = eval(toTrustedScript(wrapper));
+        } catch (evalError) {
+          stage = 'pageEval';
+          var pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : null;
+          var pageEval = pageWindow && pageWindow.eval;
+          if (typeof pageEval !== 'function') {
+            throw new Error('newFunction=' + errorBrief(createError) + '; eval=' + errorBrief(evalError) + '; pageEval=unavailable');
+          }
+          factory = pageEval(toTrustedScript(wrapper));
+        }
       }
+      stage = 'factoryCall';
       factory(
         GM_cookie,
         GM_xmlhttpRequest,
@@ -543,7 +580,7 @@ public static class UserscriptTemplate
         reportClientLog
       );
     } catch (error) {
-      var detail = sanitizeLogText(error && error.message ? error.message : error, 500);
+      var detail = sanitizeLogText(errorBrief(error) + ' [' + stage + '; ' + trustedTypesDiagnostics + ']', 1000);
       reportClientLog('error', 'runtime-exec-failed', detail);
       notify('MARS: ошибка выполнения скрипта синхронизации cookies: ' + detail);
     }

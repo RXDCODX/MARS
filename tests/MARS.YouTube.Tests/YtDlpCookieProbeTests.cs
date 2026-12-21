@@ -27,12 +27,17 @@ public class YtDlpCookieProbeTests : IDisposable
         var options = CreateOptions();
         string? candidatePath = null;
         string? candidateContent = null;
+        UnixFileMode? candidateMode = null;
         var executor = new FakeYtDlpProcessExecutor
         {
             OnExecute = arguments =>
             {
                 candidatePath = arguments[arguments.ToList().IndexOf("--cookies") + 1];
                 candidateContent = File.ReadAllText(candidatePath);
+                if (!OperatingSystem.IsWindows())
+                {
+                    candidateMode = File.GetUnixFileMode(candidatePath);
+                }
             },
             Result = new YtDlpProcessResult(0, YouTubeJson, string.Empty, false),
         };
@@ -52,6 +57,10 @@ public class YtDlpCookieProbeTests : IDisposable
             StringComparison.Ordinal
         );
         Assert.Equal("cookie-file-content", candidateContent);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, candidateMode);
+        }
         Assert.False(Directory.Exists(Path.GetDirectoryName(candidatePath!)!));
         Assert.Contains("--skip-download", executor.LastArguments);
         Assert.Contains("--dump-single-json", executor.LastArguments);

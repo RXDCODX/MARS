@@ -100,7 +100,12 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
                 new System.Text.UTF8Encoding(false),
                 cancellationToken
             );
-            ManagedCookieRuntime.SetFileMode(cookieFile, UnixFileMode.UserRead);
+            // yt-dlp сохраняет cookies обратно в --cookies файл при завершении;
+            // файл остаётся приватным: 0600 внутри каталога 0700 в tmpfs.
+            ManagedCookieRuntime.SetFileMode(
+                cookieFile,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite
+            );
 
             await _concurrency.WaitAsync(cancellationToken);
 

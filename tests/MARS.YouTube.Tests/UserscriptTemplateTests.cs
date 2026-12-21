@@ -39,7 +39,7 @@ public class UserscriptTemplateTests
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
 
-        Assert.Contains("@version      1.1.0", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      1.1.1", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "@match        https://*.google.com/*",
@@ -119,6 +119,8 @@ public class UserscriptTemplateTests
             loader,
             StringComparison.Ordinal
         );
+        Assert.Contains("pageEval", loader, StringComparison.Ordinal);
+        Assert.Contains("trustedTypesDiagnostics", loader, StringComparison.Ordinal);
         Assert.Contains("new Function(", loader, StringComparison.Ordinal);
     }
 
