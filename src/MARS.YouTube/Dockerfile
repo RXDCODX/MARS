@@ -64,6 +64,9 @@ COPY ["src/MARS.Alerts/MARS.Alerts.Models/", "MARS.Alerts/MARS.Alerts.Models/"]
 COPY ["src/MARS.Commands/MARS.Commands.Models/", "MARS.Commands/MARS.Commands.Models/"]
 COPY ["src/MARS.Discord/MARS.Discord.Models/", "MARS.Discord/MARS.Discord.Models/"]
 COPY ["src/MARS.Shikimori/MARS.Shikimori.Models/", "MARS.Shikimori/MARS.Shikimori.Models/"]
+# Directory.Build.targets подключает генератор file-scoped миграций из этого
+# каталога в каждый проект с EF Core Design, поэтому файлы нужны и здесь.
+COPY ["src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/", "src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/DesignTime/"]
 WORKDIR "/src/MARS.YouTube"
 RUN dotnet build "MARS.YouTube.Host/MARS.YouTube.Host.csproj" -c Release -o /app/build
 
