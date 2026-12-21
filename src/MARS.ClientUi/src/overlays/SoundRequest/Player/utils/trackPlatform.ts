@@ -21,6 +21,25 @@ const parseUrl = (value: string): URL | null => {
   }
 };
 
+const isYoutubeVideoUrl = (parsed: URL, hostname: string): boolean => {
+  const pathname = parsed.pathname.toLowerCase();
+  const segments = pathname.split("/").filter(Boolean);
+
+  if (hostname === "youtu.be") {
+    return segments.length > 0;
+  }
+
+  if (pathname.replace(/\/+$/, "") === "/watch") {
+    return Boolean(parsed.searchParams.get("v")?.trim());
+  }
+
+  if (segments.length < 2) {
+    return false;
+  }
+
+  return ["embed", "shorts", "live", "v"].includes(segments[0] ?? "");
+};
+
 const platformFromUrl = (value?: string | null): TrackPlatform | null => {
   const trimmed = value?.trim();
 
@@ -31,9 +50,11 @@ const platformFromUrl = (value?: string | null): TrackPlatform | null => {
   const parsed = parseUrl(trimmed);
   const hostname = parsed?.hostname.toLowerCase();
 
-  if (!hostname) {
+  if (!parsed || !hostname) {
     return null;
   }
+
+  const pathname = parsed.pathname.toLowerCase();
 
   if (
     hostname === "youtu.be" ||
@@ -42,7 +63,7 @@ const platformFromUrl = (value?: string | null): TrackPlatform | null => {
     hostname === "youtube-nocookie.com" ||
     hostname.endsWith(".youtube-nocookie.com")
   ) {
-    return "youtube";
+    return isYoutubeVideoUrl(parsed, hostname) ? "youtube" : null;
   }
 
   if (
@@ -68,7 +89,7 @@ const platformFromUrl = (value?: string | null): TrackPlatform | null => {
       hostname.endsWith(".yandex.ru") ||
       hostname === "yandex.com" ||
       hostname.endsWith(".yandex.com")) &&
-    parsed?.pathname.toLowerCase().startsWith("/music")
+    (pathname === "/music" || pathname.startsWith("/music/"))
   ) {
     return "yandexmusic";
   }

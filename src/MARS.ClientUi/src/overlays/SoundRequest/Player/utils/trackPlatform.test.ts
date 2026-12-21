@@ -59,12 +59,19 @@ describe("resolveTrackPlatform", () => {
     ).toBe("yandexmusic");
   });
 
-  it("распознаёт YouTube без videoId по URL и bare youtube-nocookie.com", () => {
+  it("не помечает YouTube без подтверждённого видео", () => {
     expect(
       resolveTrackPlatform({
         url: "https://www.youtube.com/channel/UC1234567890",
       })
-    ).toBe("youtube");
+    ).toBeNull();
+    expect(
+      resolveTrackPlatform({ url: "https://www.youtube.com/@handle" })
+    ).toBeNull();
+    expect(
+      resolveTrackPlatform({ url: "https://www.youtube.com/watch" })
+    ).toBeNull();
+    expect(resolveTrackPlatform({ url: "https://youtube.com" })).toBeNull();
     expect(
       resolveTrackPlatform({
         url: "https://youtube-nocookie.com/embed/MV_3Dpw-BRY",

@@ -13,6 +13,7 @@ import {
 } from "./stores/usePlayerStore";
 import {
   emptyPlayerStateFixture,
+  queueFixture,
   seedPlayerStore,
 } from "./Variants/__fixtures__";
 import { SoundRequestPlayerBento } from "./Variants/Bento/SoundRequestPlayerBento";
@@ -182,6 +183,9 @@ describe("Метка платформы трека на всех расклад�
   });
 
   it("fanzine: lead, очередь и история", () => {
+    seedPlayerStore({
+      queue: [queueFixture[1]!, ...queueFixture.slice(2)],
+    });
     renderWithProviders(<SoundRequestPlayerFanzine />);
 
     const lead = screen.getByRole("heading", {
@@ -199,7 +203,7 @@ describe("Метка платформы трека на всех расклад�
       "soundcloud"
     );
     const pullQuote = screen.getByText(/^Далее:/).closest("blockquote")!;
-    expect(platformOf(pullQuote)).toBe("youtube");
+    expect(platformOf(pullQuote)).toBe("soundcloud");
   });
 
   it("fanzine: без следующего трека в pullQuote метки нет", () => {
