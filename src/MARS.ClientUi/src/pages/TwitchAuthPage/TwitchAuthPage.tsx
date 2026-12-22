@@ -2,7 +2,6 @@ import { Alert, Button, Spin, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { TwitchAuth } from "@/shared/api/http-clients/TwitchAuth";
-import TwitchAccountsStatus from "@/components/TwitchAccountsStatus/TwitchAccountsStatus";
 import type { TwitchAuthStatus as SharedTwitchAuthStatus } from "@/components/TwitchAccountsStatus/TwitchAccountsStatus";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
@@ -70,22 +69,24 @@ const TwitchAuthPage: React.FC = () => {
       try {
         const res = await api.twitchAuthAuthorizeUrlList({ account });
         const url = res.data?.result as string;
-      if (url) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      } else {
-        throw new Error("Не удалось получить URL авторизации");
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+        } else {
+          throw new Error("Не удалось получить URL авторизации");
+        }
+      } catch (error_: unknown) {
+        const message =
+          error_ instanceof Error
+            ? error_.message
+            : "Ошибка получения URL авторизации";
+        setError(message);
+        showToast(message, "error");
+      } finally {
+        setAuthorizingAccount(null);
       }
-    } catch (error_: unknown) {
-      const message =
-        error_ instanceof Error
-          ? error_.message
-          : "Ошибка получения URL авторизации";
-      setError(message);
-      showToast(message, "error");
-    } finally {
-      setAuthorizingAccount(null);
-    }
-  }, [api, showToast]);
+    },
+    [api, showToast]
+  );
 
   const formatTime = (iso?: string | null): string => {
     if (!iso) return "—";
@@ -113,8 +114,6 @@ const TwitchAuthPage: React.FC = () => {
           data-testid="twitch-auth-error-alert"
         />
       )}
-
-      <TwitchAccountsStatus pollMs={POLL_INTERVAL_MS} />
 
       <div className={styles.panel}>
         <section

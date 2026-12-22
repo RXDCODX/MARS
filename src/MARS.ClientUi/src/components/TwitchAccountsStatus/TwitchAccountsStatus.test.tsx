@@ -55,11 +55,11 @@ const status = {
   isChatFallback: true,
 };
 
-const renderComponent = () =>
+const renderComponent = (pollMs?: number) =>
   render(
     <Providers>
       <MemoryRouter>
-        <TwitchAccountsStatus />
+        <TwitchAccountsStatus pollMs={pollMs} />
       </MemoryRouter>
     </Providers>
   );
@@ -102,5 +102,20 @@ describe("TwitchAccountsStatus", () => {
     expect(
       screen.getByTestId("twitch-account-bot-token-tag")
     ).toHaveTextContent("Нет");
+  });
+
+  it("shows a warning when a later poll fails after data was loaded", async () => {
+    api.status
+      .mockResolvedValueOnce({ data: { result: status } })
+      .mockRejectedValueOnce(new Error("Статус недоступен"));
+    renderComponent(10);
+
+    expect(
+      await screen.findByTestId("twitch-account-owner")
+    ).toBeTruthy();
+    expect(
+      await screen.findByTestId("twitch-accounts-status-error")
+    ).toHaveTextContent("Статус недоступен");
+    expect(screen.getByTestId("twitch-account-owner")).toBeTruthy();
   });
 });

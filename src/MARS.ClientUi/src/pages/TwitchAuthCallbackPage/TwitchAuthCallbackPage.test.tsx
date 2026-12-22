@@ -67,6 +67,9 @@ describe("TwitchAuthCallbackPage", () => {
       await screen.findByTestId("twitch-auth-callback-success")
     ).toBeTruthy();
     expect(
+      screen.getByText("Авторизация Twitch прошла успешно")
+    ).toBeTruthy();
+    expect(
       screen.getByText(
         "Токен получен. Эту вкладку можно закрыть, статус обновится автоматически."
       )
@@ -89,6 +92,14 @@ describe("TwitchAuthCallbackPage", () => {
       await screen.findByTestId("twitch-auth-callback-error")
     ).toBeTruthy();
     expect(screen.getByText("Доступ запрещён")).toBeTruthy();
+  });
+
+  it("без параметра account использует нейтральную формулировку ошибки", async () => {
+    renderPage("?status=error");
+
+    const alert = await screen.findByTestId("twitch-auth-callback-error");
+    expect(alert).toHaveTextContent("Ошибка авторизации Twitch");
+    expect(alert).not.toHaveTextContent("владельца");
   });
 
   it("показывает истёкший токен отдельной меткой", async () => {

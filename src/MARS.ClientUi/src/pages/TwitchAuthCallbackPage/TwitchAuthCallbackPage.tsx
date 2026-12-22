@@ -17,8 +17,17 @@ interface TwitchAuthStatus {
   isTokenExpired: boolean;
 }
 
-const accountLabel = (account: string | null): string =>
-  account === "bot" ? "бота" : "владельца";
+const successMessage = (account: string | null): string => {
+  if (account === "owner") return "Авторизация владельца Twitch прошла успешно";
+  if (account === "bot") return "Авторизация бота Twitch прошла успешно";
+  return "Авторизация Twitch прошла успешно";
+};
+
+const errorMessage = (account: string | null): string => {
+  if (account === "owner") return "Ошибка авторизации владельца Twitch";
+  if (account === "bot") return "Ошибка авторизации бота Twitch";
+  return "Ошибка авторизации Twitch";
+};
 
 const TwitchAuthCallbackPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -107,7 +116,7 @@ const TwitchAuthCallbackPage: React.FC = () => {
       {isSuccess && (
         <Alert
           type="success"
-          message={`Авторизация ${accountLabel(account)} Twitch прошла успешно`}
+          message={successMessage(account)}
           description={
             message
               ? message
@@ -123,7 +132,7 @@ const TwitchAuthCallbackPage: React.FC = () => {
       {status === "error" && (
         <Alert
           type="error"
-          message={`Ошибка авторизации ${accountLabel(account)} Twitch`}
+          message={errorMessage(account)}
           description={message || "Не удалось завершить авторизацию."}
           showIcon
           closable

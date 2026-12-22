@@ -119,6 +119,14 @@ const TwitchAccountsStatus: React.FC<TwitchAccountsStatusProps> = ({
         <Alert type="error" message={error} />
       ) : (
         <>
+          {error && (
+            <Alert
+              type="warning"
+              message={error}
+              className={styles.warning}
+              data-testid="twitch-accounts-status-error"
+            />
+          )}
           <div className={styles.accounts}>
             {accounts.map(kind => {
               const account = kind === "owner" ? status?.owner : status?.bot;

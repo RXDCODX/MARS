@@ -248,7 +248,7 @@ const WelcomePage: React.FC = () => {
                 description={
                   stats.isOwnerTokenValid
                     ? "Токен владельца действителен"
-                    : "Токен владельца истёк"
+                    : "Токен владельца недействителен"
                 }
                 icon="🔌"
                 tone={booleanTone(stats.isEventSubConnected)}
@@ -257,11 +257,15 @@ const WelcomePage: React.FC = () => {
               <StatusCard
                 title="Twitch Chat"
                 state={stats.isTwitchChatConnected ? "Подключено" : "Отключено"}
-                description={
+                description={`${
+                  stats.isBotTokenValid
+                    ? "Токен бота действителен"
+                    : "Токен бота недействителен"
+                } · Активный аккаунт: ${stats.activeChatAccount ?? "—"}${
                   stats.isChatFallback
-                    ? "Бот не авторизован — чат работает под владельцем"
-                    : `Активный аккаунт: ${stats.activeChatAccount ?? "—"}`
-                }
+                    ? " · Бот не авторизован или токен недействителен — чат работает под владельцем"
+                    : ""
+                }`}
                 icon="💬"
                 tone={booleanTone(stats.isTwitchChatConnected)}
                 dataTestId="stat-twitch-chat"
