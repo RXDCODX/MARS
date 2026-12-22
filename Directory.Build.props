@@ -71,9 +71,13 @@
       Dockerfile'ы копируют Directory.Build.props в /src, а каталоги проектов —
       плоско в /src/MARS.* (без src/), поэтому там путь без префикса src.
     -->
-    <ProjectReference Include="$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj"
-                      Condition="Exists('$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj')" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj"
-                      Condition="!Exists('$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj')" />
+    <ProjectReference
+      Include="$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj"
+      Condition="Exists('$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj')"
+    />
+    <ProjectReference
+      Include="$(MSBuildThisFileDirectory)MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj"
+      Condition="!Exists('$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj')"
+    />
   </ItemGroup>
 </Project>
