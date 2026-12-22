@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { StateBlock } from "@/components/ui";
+import TwitchAccountsStatus from "@/components/TwitchAccountsStatus/TwitchAccountsStatus";
 import type { ChannelRewardRecord } from "@/shared/api";
 import { ChannelRewardsManager } from "@/shared/api/http-clients/ChannelRewardsManager";
 import { useAsyncResource, useMediaQuery } from "@/shared/hooks";
@@ -385,6 +386,7 @@ const TwitchRewardsPage: React.FC = () => {
 
   return (
     <div className={styles.page} data-testid="twitch-rewards-page">
+      <TwitchAccountsStatus />
       <RewardsToolbar
         summary={summary}
         visibleCount={visibleRewards.length}
