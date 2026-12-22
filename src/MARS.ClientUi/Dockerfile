@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Клиент MARS: production SPA image, served by nginx.
 #
 # Dependencies are installed once in the shared stage; production ships only
@@ -6,11 +7,11 @@
 FROM node:24-alpine AS dependencies
 WORKDIR /ui/ClientApp
 
-COPY ["src/MARS.ClientUi/package.json", "./"]
-COPY ["src/MARS.ClientUi/yarn.lock", "./"]
-COPY ["src/MARS.ClientUi/.yarnrc.yml", "./"]
+COPY src/MARS.ClientUi/package.json src/MARS.ClientUi/yarn.lock src/MARS.ClientUi/.yarnrc.yml ./
 
-RUN if ! command -v corepack >/dev/null 2>&1; then \
+RUN --mount=type=cache,target=/root/.yarn/berry/cache \
+    --mount=type=cache,target=/root/.cache/node/corepack \
+    if ! command -v corepack >/dev/null 2>&1; then \
         npm install --global corepack@0.36.0; \
     fi \
     && corepack enable \
