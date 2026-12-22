@@ -27,7 +27,8 @@ public class MediaStorageController(
     IMediaGitService gitService,
     IBusinessActivityLogger businessActivity,
     IMediaStorageBrowserService? browser = null,
-    IMediaGitStatusCache? gitStatusCache = null
+    IMediaGitStatusCache? gitStatusCache = null,
+    Microsoft.Extensions.Logging.ILogger<MediaStorageController>? logger = null
 ) : ControllerBase
 {
     [HttpGet("entries")]
@@ -49,6 +50,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<List<MediaStorageEntryDto>>.Fail(ex.Message));
         }
     }
@@ -86,6 +88,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<MediaStorageSearchResultDto>.Fail(ex.Message));
         }
     }
@@ -114,6 +117,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<GitStatusResult>.Fail(ex.Message));
         }
     }
@@ -132,6 +136,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<IndexResultDto>.Fail(ex.Message));
         }
     }
@@ -162,6 +167,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -219,6 +225,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -293,8 +300,10 @@ public class MediaStorageController(
                 );
                 uploaded = await storage.UploadAsync([replacement], parent, cancellationToken);
             }
-            catch
+            catch (Exception ex)
             {
+                // Best-effort restore of previous file before propagating failure.
+                logger?.LogDebug(ex, "Не удалось сохранить загруженный файл, восстанавливаем предыдущую версию");
                 await storage.RestoreAsync([existing.Id], false, cancellationToken);
                 throw;
             }
@@ -328,6 +337,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -362,6 +372,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<int>.Fail(ex.Message));
         }
     }
@@ -439,6 +450,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
         finally
@@ -477,6 +489,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -608,6 +621,7 @@ public class MediaStorageController(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error");
             return Ok(OperationResult<MediaGitSyncResultDto>.Fail(ex.Message));
         }
     }
@@ -974,6 +988,7 @@ public class MediaStorageController(
                         or NotSupportedException
             )
         {
+            // Best-effort path validation: treat any IO/path error as unsafe.
             return false;
         }
     }
@@ -986,6 +1001,7 @@ public class MediaStorageController(
         }
         catch (FileNotFoundException)
         {
+            // Missing path is treated as a reparse point to be safe.
             return true;
         }
         catch (DirectoryNotFoundException)

@@ -109,8 +109,10 @@ public sealed class FfmpegRunner : IFfmpegRunner
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
+            // Best-effort probe: длительность неизвестна, если ffprobe недоступен.
+            _logger.LogDebug(ex, "Не удалось получить длительность файла {Path}", path);
             duration = TimeSpan.Zero;
         }
 

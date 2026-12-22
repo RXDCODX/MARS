@@ -92,7 +92,10 @@ public class TelegramRandomMemService(
             var client = await clientProvider.GetClientAsync(cancellationToken);
             Attach(client);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Cancellation by our token: propagate, no log.
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "TelegramRandomMem: не удалось инициализировать клиент");
@@ -424,9 +427,14 @@ public class TelegramRandomMemService(
                 IsEnabled = !isStopped;
             }
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Keep default enabled state if TelegramRootState is unavailable.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Degraded: состояние не загружено, остаётся значение по умолчанию.
+            logger.LogWarning(ex, "TelegramRandomMem: не удалось загрузить состояние включённости ленты");
         }
     }
 }

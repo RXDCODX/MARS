@@ -88,6 +88,10 @@ public sealed class SiteUnavailableNotifier
                 "Не удалось отправить уведомление ни одному администратору"
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (RpcException ex)
         {
             _logger.LogError(ex, "Telegram notification failed");

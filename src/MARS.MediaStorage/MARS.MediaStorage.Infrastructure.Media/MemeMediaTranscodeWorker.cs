@@ -226,6 +226,10 @@ public class MemeMediaTranscodeWorker(
         {
             throw;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Ошибка обработки файла {FilePath}", order.FilePath);
@@ -241,6 +245,10 @@ public class MemeMediaTranscodeWorker(
         {
             await memeService.SetFileNotConvertableAsync(order.Id, true, cancellationToken);
             order.IsFileNotConvertable = true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -277,6 +285,10 @@ public class MemeMediaTranscodeWorker(
                 cancellationToken
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(
@@ -298,6 +310,10 @@ public class MemeMediaTranscodeWorker(
                 cancellationToken
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogDebug(ex, "Не удалось очистить старые записи дайджеста");
@@ -311,6 +327,10 @@ public class MemeMediaTranscodeWorker(
         try
         {
             pending = await digestRepository.GetUndeliveredAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -334,6 +354,10 @@ public class MemeMediaTranscodeWorker(
             {
                 return;
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -412,6 +436,10 @@ public class MemeMediaTranscodeWorker(
                 now,
                 cancellationToken
             );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
