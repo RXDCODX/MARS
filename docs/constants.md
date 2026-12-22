@@ -20,8 +20,9 @@
 5. Любая сборка репозитория автоматически получает ссылку на
    `MARS.Shared.Constants` через `Directory.Build.props`; отдельная
    `ProjectReference` в каждом `.csproj` не нужна.
-6. В Docker-образах проект `MARS.Shared.Constants` копируется так же, как
-   остальные зависимости: `csproj` до `dotnet restore`, каталог — до сборки.
+6. В Docker-образах все `.csproj` (включая `MARS.Shared.Constants`) копируются
+   до общего `dotnet restore`, а каталог `src/MARS.Shared/` — до стадии
+   `shared`; см. [Сборка Docker-образов](docker-build.md).
 
 ## Структура
 
