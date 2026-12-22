@@ -29,4 +29,29 @@ public class HelloVideosRouteTests
             route.GetProperty("Match").GetProperty("Path").GetString()
         );
     }
+
+    /// <summary>
+    /// Ролики hello-video лежат в томе MediaStorage под HelloVideos/ и
+    /// раздаются статикой. Без маршрута Gateway отдаёт SPA-заглушку
+    /// (text/html), и видео в оверлее падает с video-error.
+    /// </summary>
+    [Fact]
+    public void Hello_videos_media_route_targets_media_storage()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+
+        using var settings = JsonDocument.Parse(File.ReadAllText(path));
+        var routes = settings.RootElement.GetProperty("Yarp").GetProperty("Routes");
+
+        Assert.True(
+            routes.TryGetProperty("hello-videos-media", out var route),
+            "Маршрут hello-videos-media не объявлен: /HelloVideos/* уйдёт в catch-all клиента"
+        );
+
+        Assert.Equal("media-storage", route.GetProperty("ClusterId").GetString());
+        Assert.Equal(
+            "/HelloVideos/{**remainder}",
+            route.GetProperty("Match").GetProperty("Path").GetString()
+        );
+    }
 }
