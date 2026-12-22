@@ -39,6 +39,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,id=mars-nuget-packages \
     --mount=type=cache,target=/root/.local/share/NuGet,id=mars-nuget-http \
     dotnet restore src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj
 COPY src/MARS.Alerts/ src/MARS.Alerts/
+COPY src/MARS.Modules.Alerts/ src/MARS.Modules.Alerts/
 RUN --mount=type=cache,target=/root/.nuget/packages,id=mars-nuget-packages \
     --mount=type=cache,target=/root/.local/share/NuGet,id=mars-nuget-http \
     dotnet publish src/MARS.Alerts/MARS.Alerts.Api/MARS.Alerts.Api.csproj -c Release --no-restore -o /app/publish \

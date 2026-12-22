@@ -41,7 +41,8 @@ BuildKit считает ключ кэша по инструкциям и сод�
 
 Cache mounts (`id=mars-nuget-packages` и `id=mars-nuget-http`) живут в
 BuildKit и не попадают в слои образов. `MARS.ClientUi` использует cache mount
-для Yarn. `MARS.MediaStorage` ставит `ffmpeg` через cache mount apt.
+для Yarn. `MARS.MediaStorage` и `MARS.YouTube` ставят пакеты через cache mount
+apt.
 
 ## Команды
 

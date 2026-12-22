@@ -6,9 +6,10 @@ EXPOSE 8080
 # HTTPS к YouTube и GitHub. Образ по умолчанию работает под app ($APP_UID),
 # пакеты же ставятся от root.
 USER root
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg ca-certificates
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS sdk
 WORKDIR /src
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
