@@ -68,8 +68,9 @@
       архитектуры требует держать общие константы только там. Проект самой
       сборки констант исключён, чтобы не получить ссылку на себя.
 
-      Dockerfile'ы копируют Directory.Build.props в /src, а каталоги проектов —
-      плоско в /src/MARS.* (без src/), поэтому там путь без префикса src.
+      Dockerfile'ы копируют Directory.Build.props в /src и сохраняют раскладку
+      репозитория (src/MARS.*), поэтому основной путь ниже срабатывает. Плоский
+      путь оставлен на случай старых/упрощённых build-контекстов без src/.
     -->
     <ProjectReference
       Include="$(MSBuildThisFileDirectory)src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj"

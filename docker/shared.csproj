@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Только для restore в Dockerfile: один вызов dotnet restore по этому файлу
+    восстанавливает все общие проекты (MARS.Shared, MARS.Platform, *.Models*,
+    MARS.WaifuGacha.Domain). Wildcard-ы подхватывают новые проекты без правки
+    каждого Dockerfile; сам файл не собирается и не попадает в publish.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="src/MARS.Shared/*/*.csproj" />
+    <ProjectReference Include="src/MARS.Platform/*/*.csproj" />
+    <ProjectReference Include="src/*/MARS.*.Models*/*.csproj" />
+    <ProjectReference Include="src/MARS.WaifuGacha/MARS.WaifuGacha.Domain/*.csproj" />
+  </ItemGroup>
+</Project>

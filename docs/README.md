@@ -45,6 +45,7 @@
 | [Межсервисные события: Wolverine + RabbitMQ](messaging-wolverine.md) | Контракты, reflection discovery, публикация через `IMessageBus`, listener-классы, exchange/queue, DLQ, конфигурация и тесты |
 | [Бизнес-логирование и MARS Dashboard](business-activity-logging.md) | Единый `IBusinessActivityLogger`, формат бизнес-активностей, Loki labels, Dashboard API, доступ и проверка |
 | [Константы проекта](constants.md) | `MARS.Shared.Constants`, правило хранения общих `const`, структура, исключения и Docker-сборка |
+| [Сборка Docker-образов](docker-build.md) | Общие слои restore/shared, BuildKit cache mounts, пересборка сервиса, dev/prod compose и CI-кэш |
 | [Lavalink](lavalink.md) | Аудио-узел Discord: релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
 | [YouTube: yt-dlp, PO token и cookies](youtube-yt-dlp.md) | Провайдер и плагин PO token, cookies, SoundCloud по URL, диагностика статуса и повтор при 403 |
 | [Управляемые cookies YouTube и Яндекс.Музыки](youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и миграция |
