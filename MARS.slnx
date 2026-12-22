@@ -54,7 +54,6 @@
     <Project Path="src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MARS.MediaStorage.Infrastructure.Git.csproj" />
     <Project Path="src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Media/MARS.MediaStorage.Infrastructure.Media.csproj" />
     <Project Path="src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Postgres/MARS.MediaStorage.Infrastructure.Postgres.csproj" />
-    <Project Path="src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Telegram/MARS.MediaStorage.Infrastructure.Telegram.csproj" />
   </Folder>
   <Folder Name="/src/MARS.Modules.Alerts/">
     <Project Path="src/MARS.Modules.Alerts/MARS.Modules.Alerts.Application.Adhd/MARS.Modules.Alerts.Application.Adhd.csproj" />

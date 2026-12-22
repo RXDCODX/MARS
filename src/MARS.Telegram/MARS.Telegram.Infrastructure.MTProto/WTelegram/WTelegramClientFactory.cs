@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TL;
+using WTelegram;
 using static MARS.Shared.Constants.Telegram.WTelegramClientFactoryConstants;
 
 namespace MARS.Telegram.Infrastructure.MTProto.WTelegram;
@@ -29,9 +30,13 @@ namespace MARS.Telegram.Infrastructure.MTProto.WTelegram;
 public sealed class WTelegramClientFactory(
     IOptions<TelegramConfiguration> options,
     IDbContextFactory<ChatDbContext> factory,
-    ILogger<WTelegramClientFactory> logger
+    ILogger<WTelegramClientFactory> logger,
+    ILoggerFactory? loggerFactory = null
 ) : IWTelegramClientFactory
 {
+    private static readonly object WTelegramLogLock = new();
+    private readonly bool _wtelegramLogConfigured = ConfigureWTelegramLog(logger, loggerFactory);
+
     /// <summary>
     /// Признаки того, что входу нужен код. Их два, и оба взяты с живого запуска:
     /// клиент без кода падает с «You must provide a config value for
@@ -363,6 +368,38 @@ public sealed class WTelegramClientFactory(
         var names = user?.ActiveUsernames;
 
         return names is null ? null : string.Join(", ", names);
+    }
+
+    private static bool ConfigureWTelegramLog(ILogger? logger, ILoggerFactory? factory)
+    {
+        if (logger is null && factory is null)
+        {
+            return false;
+        }
+
+        lock (WTelegramLogLock)
+        {
+            if (Helpers.Log is not null)
+            {
+                return false;
+            }
+
+            var wLogger = factory?.CreateLogger("WTelegram") ?? logger!;
+            Helpers.Log = (severity, message) =>
+            {
+                var level = severity switch
+                {
+                    <= 0 => LogLevel.Debug,
+                    1 => LogLevel.Information,
+                    2 => LogLevel.Warning,
+                    _ => LogLevel.Error,
+                };
+
+                wLogger.Log(level, "{Message}", message);
+            };
+        }
+
+        return true;
     }
 
     private WTelegramDbSessionStore NewSession(string name) => new(factory, name, logger);

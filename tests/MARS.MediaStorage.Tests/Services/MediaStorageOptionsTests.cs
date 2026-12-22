@@ -2,10 +2,6 @@ using MARS.Shared.Constants.MediaStorage;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
-using Telegram.Bot;
-using Telegram.Bot.Requests;
-using Telegram.Bot.Types;
-using Telegram.Bot.Types.Enums;
 
 namespace MARS.MediaStorage.Tests.Services;
 

@@ -1,6 +1,8 @@
 using System.Net;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Telegram;
+using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
-using MARS.Shared.Contracts.Telegram;
 using MARS.Videos365.Application.Configuration;
 using MARS.Videos365.Application.Ports;
 using MARS.Videos365.Application.Services;
@@ -23,9 +25,16 @@ namespace MARS.Videos365.Tests;
 /// </summary>
 public class Worker365Tests
 {
+    public Worker365Tests()
+    {
+        _adminApi
+            .Setup(x => x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AdminMessageReply { Recipients = 1 });
+    }
+
     private static readonly Uri Site = new("https://example.test");
 
-    private readonly Mock<ITelegramAdminMessenger> _messenger = new();
+    private readonly Mock<ITelegramAdminApi> _adminApi = new();
 
     /// <summary>
     /// Неполная конфигурация — обычное состояние стенда: конвейер не стартует вовсе,
@@ -38,7 +47,7 @@ public class Worker365Tests
 
         await worker.Main();
 
-        Assert.Empty(_messenger.Invocations);
+        Assert.Empty(_adminApi.Invocations);
     }
 
     /// <summary>
@@ -52,11 +61,10 @@ public class Worker365Tests
 
         await worker.Main();
 
-        _messenger.Verify(
-            messenger =>
-                messenger.SendAsync(
-                    It.IsAny<long>(),
-                    It.Is<string>(text => text.Contains("недоступен")),
+        _adminApi.Verify(
+            api =>
+                api.SendToAdminsAsync(
+                    It.Is<AdminMessageRequest>(request => request.Message.Contains("недоступен")),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
@@ -92,11 +100,10 @@ public class Worker365Tests
 
         await worker.Main();
 
-        _messenger.Verify(
-            messenger =>
-                messenger.SendAsync(
-                    It.IsAny<long>(),
-                    It.IsAny<string>(),
+        _adminApi.Verify(
+            api =>
+                api.SendToAdminsAsync(
+                    It.IsAny<AdminMessageRequest>(),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once
@@ -160,8 +167,7 @@ public class Worker365Tests
                 NullLogger<SiteAvailabilityChecker>.Instance
             ),
             new SiteUnavailableNotifier(
-                _messenger.Object,
-                Options.Create(new TelegramConfig { AdminIds = [123] }),
+                _adminApi.Object,
                 NullLogger<SiteUnavailableNotifier>.Instance
             ),
             NullLogger<Worker365>.Instance

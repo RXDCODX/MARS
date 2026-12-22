@@ -2,11 +2,11 @@ using MARS.MediaStorage.Application.Git;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
 using MARS.MediaStorage.Domain.Entities;
+using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Constants.MediaStorage;
-using MARS.Shared.Contracts.Telegram;
+using MARS.Shared.Contracts.TelegramAdmin;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace MARS.MediaStorage.Infrastructure.Media;
 
@@ -28,8 +28,7 @@ public class MemeMediaTranscodeWorker(
     IRandomMemeService memeService,
     MemeMediaPreparationService preparationService,
     IMemeTranscodeDigestRepository digestRepository,
-    ITelegramAdminMessenger? messenger,
-    IOptions<TelegramConfig> telegramConfig,
+    IMarsGrpcClient? grpcClient,
     ILogger<MemeMediaTranscodeWorker> logger,
     IMediaGitService? gitService = null,
     IHostApplicationLifetime? applicationLifetime = null,
@@ -343,19 +342,17 @@ public class MemeMediaTranscodeWorker(
             return;
         }
 
-        var admins = telegramConfig.Value?.AdminIds ?? [];
-
-        if (messenger is null || admins.Length == 0)
+        if (grpcClient is null)
         {
             logger.LogInformation(
-                "Дайджест о перекодировании не отправлен: messenger={Configured}, администраторов={Admins}, событий={Pending}",
-                messenger is not null,
-                admins.Length,
+                "Дайджест о перекодировании не отправлен: Telegram gRPC не настроен, событий={Pending}",
                 pending.Count
             );
 
             return;
         }
+
+        var telegramApi = grpcClient.Telegram.Admin;
 
         var message = MemeMediaTranscodePolicy.BuildDigest(
             pending,
@@ -365,32 +362,42 @@ public class MemeMediaTranscodeWorker(
         var parts = MemeMediaTranscodePolicy.SplitForTelegram(message);
         var delivered = false;
 
-        foreach (var adminId in admins)
+        foreach (var part in parts)
         {
-            var adminReceivedEverything = true;
-
-            foreach (var part in parts)
+            try
             {
-                try
+                var reply = await telegramApi.SendToAdminsAsync(
+                    new AdminMessageRequest
+                    {
+                        Service = "MARS.MediaStorage",
+                        Message = part,
+                    },
+                    cancellationToken
+                );
+
+                if (reply.Recipients > 0)
                 {
-                    await messenger.SendAsync(adminId, part, cancellationToken);
+                    delivered = true;
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                else
                 {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    adminReceivedEverything = false;
-                    logger.LogWarning(
-                        ex,
-                        "Не удалось отправить дайджест о перекодировании администратору {AdminId}",
-                        adminId
+                    logger.LogInformation(
+                        "Дайджест о перекодировании не доставлен: администраторов=0, событий={Pending}",
+                        pending.Count
                     );
                 }
             }
-
-            delivered |= adminReceivedEverything;
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Не удалось отправить дайджест о перекодировании через MARS.Telegram"
+                );
+            }
         }
 
         if (!delivered)

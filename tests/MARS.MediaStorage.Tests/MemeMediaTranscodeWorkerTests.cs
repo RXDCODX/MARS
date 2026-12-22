@@ -1,10 +1,11 @@
+using Grpc.Core;
 using MARS.MediaStorage.Models;
-using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
-using MARS.Shared.Contracts.Telegram;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Telegram;
+using MARS.Shared.Contracts.TelegramAdmin;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Moq;
 
 namespace MARS.MediaStorage.Tests;
@@ -54,6 +55,19 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         };
     }
 
+    private static Mock<IMarsGrpcClient> CreateGrpcMock()
+    {
+        var admin = new Mock<ITelegramAdminApi>();
+        admin
+            .Setup(x => x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AdminMessageReply { Recipients = 1 });
+        var telegramApi = new Mock<ITelegramApi>();
+        telegramApi.SetupGet(x => x.Admin).Returns(admin.Object);
+        var grpc = new Mock<IMarsGrpcClient>();
+        grpc.SetupGet(x => x.Telegram).Returns(telegramApi.Object);
+        return grpc;
+    }
+
     private MemeMediaPreparationService Preparation(Func<string, TranscodeOutcome> transcode)
     {
         var environment = new Mock<IWebHostEnvironment>();
@@ -75,6 +89,7 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         Func<string, TranscodeOutcome> transcode,
         Mock<IRandomMemeService>? memes = null,
         long[]? admins = null,
+        int recipients = 1,
         IMediaGitService? gitService = null,
         TimeProvider? timeProvider = null,
         InMemoryDigestRepository? digest = null
@@ -86,13 +101,21 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             .ReturnsAsync(orders);
 
         var sent = new List<string>();
-        var messenger = new Mock<ITelegramAdminMessenger>();
-        messenger
+        var admin = new Mock<ITelegramAdminApi>();
+        admin
             .Setup(x =>
-                x.SendAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>())
+                x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>())
             )
-            .Callback<long, string, CancellationToken>((_, text, _) => sent.Add(text))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync((AdminMessageRequest request, CancellationToken _) =>
+            {
+                sent.Add(request.Message);
+                return new AdminMessageReply { Recipients = recipients };
+            });
+
+        var telegramApi = new Mock<ITelegramApi>();
+        telegramApi.SetupGet(x => x.Admin).Returns(admin.Object);
+        var grpc = new Mock<IMarsGrpcClient>();
+        grpc.SetupGet(x => x.Telegram).Returns(telegramApi.Object);
 
         digest ??= new InMemoryDigestRepository();
 
@@ -100,8 +123,7 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             memes.Object,
             Preparation(transcode),
             digest,
-            messenger.Object,
-            Options.Create(new TelegramConfig { AdminIds = admins ?? [123] }),
+            grpc.Object,
             NullLogger<MemeMediaTranscodeWorker>.Instance,
             gitService,
             null,
@@ -169,7 +191,7 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         Assert.True(conversion.ReplacedOriginal);
         Assert.Equal(MemeTranscodeOrigin.Worker, conversion.Origin);
 
-        Assert.Equal(2, sent.Count);
+        Assert.Single(sent);
         Assert.All(sent, message => Assert.Contains("Перекодирование мемов: сводка", message));
         Assert.All(sent, message => Assert.Contains(Path.GetFileName(order.FilePath), message));
         Assert.All(sent, message => Assert.Contains("Сконвертировано: 1", message));
@@ -318,11 +340,11 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
     [Fact]
     public async Task RunPassAsync_KeepsRecords_WithoutAdmins()
     {
-        var (worker, sent, digest) = Build([Order("a.mp4")], Converted, admins: []);
+        var (worker, sent, digest) = Build([Order("a.mp4")], Converted, recipients: 0);
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
-        Assert.Empty(sent);
+        Assert.Single(sent);
         Assert.Single(digest.Items);
         Assert.Null(Assert.Single(digest.Items).DeliveredAtUtc);
     }
@@ -339,20 +361,24 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             .Setup(x => x.GetAllMemeOrdersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([Order("a.mp4")]);
 
-        var messenger = new Mock<ITelegramAdminMessenger>();
-        messenger
+        var admin = new Mock<ITelegramAdminApi>();
+        admin
             .Setup(x =>
-                x.SendAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>())
+                x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>())
             )
             .ThrowsAsync(new InvalidOperationException("Telegram недоступен"));
+
+        var telegramApi = new Mock<ITelegramApi>();
+        telegramApi.SetupGet(x => x.Admin).Returns(admin.Object);
+        var grpc = new Mock<IMarsGrpcClient>();
+        grpc.SetupGet(x => x.Telegram).Returns(telegramApi.Object);
 
         var digest = new InMemoryDigestRepository();
         var worker = new MemeMediaTranscodeWorker(
             memes.Object,
             Preparation(Converted),
             digest,
-            messenger.Object,
-            Options.Create(new TelegramConfig { AdminIds = [123] }),
+            grpc.Object,
             NullLogger<MemeMediaTranscodeWorker>.Instance,
             null,
             null,
@@ -361,8 +387,8 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
-        messenger.Verify(
-            x => x.SendAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+        admin.Verify(
+            x => x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()),
             Times.Once
         );
         Assert.Null(Assert.Single(digest.Items).DeliveredAtUtc);
@@ -530,8 +556,7 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             memes.Object,
             Preparation(Unchanged),
             new InMemoryDigestRepository(),
-            new Mock<ITelegramAdminMessenger>().Object,
-            Options.Create(new TelegramConfig { AdminIds = [] }),
+            CreateGrpcMock().Object,
             NullLogger<MemeMediaTranscodeWorker>.Instance,
             null,
             lifetime.Object,
@@ -583,8 +608,7 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             memes.Object,
             Preparation(Unchanged),
             new InMemoryDigestRepository(),
-            new Mock<ITelegramAdminMessenger>().Object,
-            Options.Create(new TelegramConfig { AdminIds = [] }),
+            CreateGrpcMock().Object,
             NullLogger<MemeMediaTranscodeWorker>.Instance,
             null,
             lifetime.Object,

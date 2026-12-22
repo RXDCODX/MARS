@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Text;
 using FFMpegCore;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Discord.Infrastructure.Services.Media;
 
@@ -14,13 +16,20 @@ namespace MARS.Discord.Infrastructure.Services.Media;
 /// </remarks>
 public sealed class FfmpegRunner : IFfmpegRunner
 {
+    private const int MaxCapturedStderr = 4096;
+
+    private readonly ILogger<FfmpegRunner> _logger;
+
+    public FfmpegRunner(ILogger<FfmpegRunner>? logger = null)
+    {
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<FfmpegRunner>.Instance;
+    }
+
     public async Task<bool> RunAsync(
         string arguments,
         CancellationToken cancellationToken = default
     )
     {
-        var result = false;
-
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -42,24 +51,44 @@ public sealed class FfmpegRunner : IFfmpegRunner
 
             if (process is null)
             {
-                result = false;
+                _logger.LogWarning("Не удалось запустить ffmpeg");
+                return false;
             }
-            else
+
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+
+            await process.WaitForExitAsync(cancellationToken);
+
+            var stderr = await stderrTask;
+            await stdoutTask;
+
+            if (stderr.Length > MaxCapturedStderr)
             {
-                await process.WaitForExitAsync(cancellationToken);
-                result = process.ExitCode == 0;
+                stderr = stderr[..MaxCapturedStderr];
             }
+
+            if (process.ExitCode != 0)
+            {
+                _logger.LogWarning(
+                    "ffmpeg завершился с кодом {ExitCode}: {Stderr}",
+                    process.ExitCode,
+                    stderr
+                );
+                return false;
+            }
+
+            return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
-            result = false;
+            _logger.LogError(ex, "Ошибка запуска ffmpeg");
+            return false;
         }
-
-        return result;
     }
 
     public async Task<TimeSpan> GetDurationAsync(
