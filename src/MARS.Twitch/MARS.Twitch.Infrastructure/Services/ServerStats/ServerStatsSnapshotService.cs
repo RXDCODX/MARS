@@ -216,8 +216,9 @@ public sealed class ServerStatsSnapshotService(
                 2
             );
         }
-        catch
+        catch (Exception)
         {
+            // Process may have exited or CPU stats unavailable; treat as zero.
             return 0;
         }
     }

@@ -107,9 +107,10 @@ public class AudioQuizHandler : RewardHandlerBase
                 {
                     protoTrack = await _grpcClient.SoundRequest.GetRandomTrackAsync(ct);
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
-                    protoTrack = null;
+                    _logger.LogWarning(ex, "AudioQuiz: не удалось получить случайный трек");
+                    return;
                 }
 
                 if (protoTrack is null || string.IsNullOrWhiteSpace(protoTrack.Url))

@@ -3,6 +3,7 @@ using MARS.Commands.Application.Services.Collections;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -11,7 +12,10 @@ namespace MARS.Commands.Application.Services.Entitys.Commands;
 /// пользователя в логин превращается там же — через справочник
 /// <c>MARS.TwitchCore</c>.
 /// </summary>
-public class FumoInventoryCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class FumoInventoryCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<FumoInventoryCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "fumoinv";
     public override string Description => "Показывает инвентарь фумо";
@@ -39,7 +43,8 @@ public class FumoInventoryCommand(IMarsGrpcClient grpcClient) : BaseCommand
         var twitchId = await CollectionTargetResolver.ResolveAsync(
             parameters,
             grpcClient,
-            cancellationToken
+            cancellationToken,
+            logger
         );
 
         if (twitchId.TwitchId is null && twitchId.Login is not null)
@@ -66,8 +71,9 @@ public class FumoInventoryCommand(IMarsGrpcClient grpcClient) : BaseCommand
                 cancellationToken
             );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             inventory = null;
         }
 

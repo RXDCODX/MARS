@@ -6,11 +6,15 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class TwitchauthnotifyCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class TwitchauthnotifyCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<TwitchauthnotifyCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "twitchauthnotify";
 
@@ -37,8 +41,9 @@ public class TwitchauthnotifyCommand(IMarsGrpcClient grpcClient) : BaseCommand
                     CommandErrorCode.TargetUnreachable
                 );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось отправить просьбу пройти авторизацию.",
                 CommandErrorCode.TargetUnreachable

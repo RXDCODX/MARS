@@ -90,9 +90,14 @@ public sealed class MikuMondayHandler(
                 chatColor ??= fullUser?.ChatColor;
                 profileImageUrl ??= fullUser?.ProfileImageUrl;
             }
-            catch (RpcException)
+            catch (RpcException ex)
             {
-                // Keep the roll working even if Twitch user enrichment is unavailable.
+                // Ролл продолжает работать даже без обогащения из Twitch.
+                logger.LogWarning(
+                    ex,
+                    "Miku Monday: не удалось обогатить данные пользователя {TwitchId}",
+                    user.TwitchId
+                );
             }
         }
 
@@ -110,9 +115,14 @@ public sealed class MikuMondayHandler(
                         ct
                     );
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
-                    result = null;
+                    logger.LogWarning(
+                        ex,
+                        "Miku Monday: RPC failed for {UserName}",
+                        rewardEvent.UserName
+                    );
+                    return;
                 }
 
                 if (result is null || result.Track is null)
@@ -195,9 +205,10 @@ public sealed class MikuMondayHandler(
                 cancellationToken
             );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            result = null;
+            logger.LogWarning(ex, "Miku Monday manual: RPC failed for {TwitchId}", twitchId);
+            return "Не удалось выполнить Miku Monday.";
         }
 
         if (result?.Track is null)

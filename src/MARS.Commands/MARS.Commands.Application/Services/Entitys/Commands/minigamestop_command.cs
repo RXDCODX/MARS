@@ -6,11 +6,15 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class MinigamestopCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class MinigamestopCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<MinigamestopCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "minigamestop";
 
@@ -31,8 +35,9 @@ public class MinigamestopCommand(IMarsGrpcClient grpcClient) : BaseCommand
             await grpcClient.Twitch.CancelMiniGamesAsync(cancellationToken);
             return CommandResult.Ok("Все мини-игры остановлены.");
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось остановить мини-игры.",
                 CommandErrorCode.TargetUnreachable

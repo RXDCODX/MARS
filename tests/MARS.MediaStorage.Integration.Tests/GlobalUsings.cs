@@ -14,5 +14,4 @@ global using MARS.MediaStorage.Infrastructure.Postgres.Alerts;
 global using MARS.MediaStorage.Infrastructure.Postgres.Data;
 global using MARS.MediaStorage.Infrastructure.Postgres.RandomMemes;
 global using MARS.MediaStorage.Infrastructure.Postgres.Storage;
-global using MARS.MediaStorage.Infrastructure.Telegram;
 global using MARS.Shared.Kernel;

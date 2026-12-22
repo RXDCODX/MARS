@@ -43,7 +43,21 @@ public sealed class TelegramAdminGrpcService(
             );
         }
 
-        var delivered = await sender.SendToAdminsAsync(request.Message, context.CancellationToken);
+        IReadOnlyList<long>? recipientIds = null;
+        int delivered;
+
+        if (sender is ITelegramAdminMessageSender detailedSender)
+        {
+            recipientIds = await detailedSender.SendToAdminsWithRecipientsAsync(
+                request.Message,
+                context.CancellationToken
+            );
+            delivered = recipientIds.Count;
+        }
+        else
+        {
+            delivered = await sender.SendToAdminsAsync(request.Message, context.CancellationToken);
+        }
 
         if (delivered == 0)
         {
@@ -62,6 +76,13 @@ public sealed class TelegramAdminGrpcService(
             admins.Length
         );
 
-        return new AdminMessageReply { Recipients = delivered };
+        var reply = new AdminMessageReply { Recipients = delivered };
+
+        if (recipientIds is not null)
+        {
+            reply.RecipientIds.AddRange(recipientIds);
+        }
+
+        return reply;
     }
 }

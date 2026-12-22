@@ -7,11 +7,15 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Twitch.Control;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class TwitchchannelstatusCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class TwitchchannelstatusCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<TwitchchannelstatusCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "twitchchannelstatus";
 
@@ -42,8 +46,9 @@ public class TwitchchannelstatusCommand(IMarsGrpcClient grpcClient) : BaseComman
 
             return CommandResult.Ok(text);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось получить статус Twitch.",
                 CommandErrorCode.TargetUnreachable

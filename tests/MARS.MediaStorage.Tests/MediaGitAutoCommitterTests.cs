@@ -168,7 +168,7 @@ public class MediaGitAutoCommitterTests
     /// <summary>
     /// Первая сверка после старта видит ещё не прогретый кэш: заглушка
     /// «Состояние Git обновляется…» — не ошибка, иначе каждый старт MediaStorage
-    /// писал бы ERROR и будил администратора в Telegram.
+    /// писал бы ERROR и поднимал алерт Grafana → Telegram.
     /// </summary>
     [Fact]
     public async Task CommitPendingChangesAsync_SkipsSilently_WhileStatusCacheIsLoading()

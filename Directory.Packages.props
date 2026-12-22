@@ -169,9 +169,6 @@
     <PackageVersion Include="TwitchLib.EventSub.Websockets" Version="0.8.0" />
   </ItemGroup>
   <ItemGroup Label="Telegram">
-    <!-- 22.10.2 поднимает MARS.Alerts, MARS.MediaStorage, MARS.Telegram и
-         MARS.TwitchCore с 22.10.1 — раньше расхождение держалось вручную. -->
-    <PackageVersion Include="Telegram.Bot" Version="22.10.2" />
     <PackageVersion Include="WTelegramClient" Version="4.4.6" />
   </ItemGroup>
   <ItemGroup Label="Discord">

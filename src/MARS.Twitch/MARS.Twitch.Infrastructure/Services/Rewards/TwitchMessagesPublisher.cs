@@ -6,6 +6,7 @@ using MARS.Twitch.Infrastructure.Services.Validation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using Wolverine;
@@ -20,7 +21,8 @@ public class TwitchMessagesPublisher(
     ITwitchClient client,
     IHostApplicationLifetime lifetime,
     ITwitchEventValidationService validator,
-    IServiceScopeFactory scopeFactory
+    IServiceScopeFactory scopeFactory,
+    ILogger<TwitchMessagesPublisher>? logger = null
 ) : BackgroundService
 {
     private readonly CancellationToken _token = lifetime.ApplicationStopping;
@@ -126,9 +128,14 @@ public class TwitchMessagesPublisher(
                 }
             }
         }
-        catch
+        catch (OperationCanceledException) when (_token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
         {
             // Не блокируем публикацию сообщения из-за ошибки обогащения.
+            logger?.LogDebug(ex, "Failed to enrich chat message event with user data");
         }
 
         await using var scope = scopeFactory.CreateAsyncScope();

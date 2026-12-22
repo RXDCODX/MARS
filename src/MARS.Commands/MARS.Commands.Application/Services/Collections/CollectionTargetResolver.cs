@@ -1,6 +1,7 @@
 using Grpc.Core;
 using MARS.Commands.Application.Services.Twitch;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Collections;
 
@@ -17,7 +18,8 @@ internal static class CollectionTargetResolver
     public static async Task<CollectionCommandTarget> ResolveAsync(
         Dictionary<string, object> parameters,
         IMarsGrpcClient grpcClient,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        ILogger? logger = null
     )
     {
         var result = new CollectionCommandTarget(null, null, null);
@@ -35,8 +37,13 @@ internal static class CollectionTargetResolver
                 );
                 twitchId = user?.TwitchId;
             }
-            catch (RpcException)
+            catch (RpcException ex)
             {
+                logger?.LogWarning(
+                    ex,
+                    "Не удалось определить Twitch ID пользователя {Login}",
+                    login
+                );
                 twitchId = null;
             }
             result = new CollectionCommandTarget(twitchId, login, login);

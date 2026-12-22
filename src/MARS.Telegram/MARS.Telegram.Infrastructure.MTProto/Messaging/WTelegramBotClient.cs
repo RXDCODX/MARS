@@ -126,8 +126,13 @@ public sealed class WTelegramBotClient(WTelegramClient client) : IWTelegramBotCl
 
             return null;
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (Exception)
+        {
+            // Best-effort resolve: канал мог быть недоступен боту — считаем неразрешённым.
             return null;
         }
     }
@@ -144,7 +149,11 @@ public sealed class WTelegramBotClient(WTelegramClient client) : IWTelegramBotCl
             var user = users.OfType<User>().FirstOrDefault();
             return user is null ? null : ToProfile(user);
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
         {
             // Пользователь мог не встречаться боту: для алерта это не повод
             // отменять отправку, имя подставится из базы.
@@ -173,8 +182,13 @@ public sealed class WTelegramBotClient(WTelegramClient client) : IWTelegramBotCl
             var fileType = await client.DownloadProfilePhotoAsync(user, stream, big: false);
             return fileType == 0 || stream.Length == 0 ? null : stream.ToArray();
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (Exception)
+        {
+            // Best-effort download: фото может отсутствовать или клиент его не отдал.
             return null;
         }
     }

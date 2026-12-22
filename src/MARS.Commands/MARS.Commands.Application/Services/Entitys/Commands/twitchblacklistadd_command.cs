@@ -6,11 +6,15 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class TwitchblacklistaddCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class TwitchblacklistaddCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<TwitchblacklistaddCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "twitchblacklistadd";
 
@@ -56,8 +60,9 @@ public class TwitchblacklistaddCommand(IMarsGrpcClient grpcClient) : BaseCommand
                     CommandErrorCode.TargetUnreachable
                 );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось добавить пользователя в чёрный список.",
                 CommandErrorCode.TargetUnreachable

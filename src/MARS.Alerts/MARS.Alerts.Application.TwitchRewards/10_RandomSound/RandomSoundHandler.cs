@@ -79,17 +79,20 @@ public sealed class RandomSoundHandler(
                         ct
                     );
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
-                    media = null;
+                    logger.LogWarning(
+                        ex,
+                        "RandomSound: MediaStorage request for folder {FolderPath} failed for {UserName}",
+                        MemeFolderPath,
+                        user.DisplayName
+                    );
+                    return;
                 }
 
                 if (media is null)
                 {
-                    logger.LogWarning(
-                        "RandomSound queue {FolderPath} is empty or MediaStorage is unavailable",
-                        MemeFolderPath
-                    );
+                    logger.LogWarning("RandomSound queue {FolderPath} is empty", MemeFolderPath);
                     return;
                 }
 

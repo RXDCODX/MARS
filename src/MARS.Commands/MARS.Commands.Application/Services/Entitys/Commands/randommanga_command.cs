@@ -4,6 +4,7 @@ using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Application.Services.Shikimori;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shikimori.Models;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -12,7 +13,10 @@ namespace MARS.Commands.Application.Services.Entitys.Commands;
 /// <c>MARS.WaifuGacha</c> — там, где живёт клиент Shikimori и лимитер его
 /// запросов.
 /// </summary>
-public class RandomMangaCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class RandomMangaCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<RandomMangaCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "randommanga";
     public override string Description => "Показать случайную мангу с Shikimori";
@@ -31,8 +35,9 @@ public class RandomMangaCommand(IMarsGrpcClient grpcClient) : BaseCommand
         {
             manga = await grpcClient.WaifuGacha.GetRandomMangaAsync(cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             manga = null;
         }
 

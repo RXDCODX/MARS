@@ -334,11 +334,19 @@ public sealed class MediaStorageService(
                 entry.DeletedAt = null;
                 restored++;
             }
-            catch (IOException)
+            catch (IOException ex)
             {
                 // Файл занят или недоступен — оставляем в корзине.
+                logger.LogDebug(ex, "Не удалось восстановить файл {Path} из корзины", entry.Path);
             }
-            catch (UnauthorizedAccessException) { }
+            catch (UnauthorizedAccessException ex)
+            {
+                logger.LogDebug(
+                    ex,
+                    "Нет доступа для восстановления файла {Path} из корзины",
+                    entry.Path
+                );
+            }
         }
 
         if (!dryRun && restored > 0)
@@ -393,8 +401,14 @@ public sealed class MediaStorageService(
                 db.MediaEntries.Remove(entry);
                 purged++;
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException ex)
+            {
+                logger.LogDebug(ex, "Не удалось удалить файл корзины {Path}", entry.Path);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                logger.LogDebug(ex, "Нет доступа для удаления файла корзины {Path}", entry.Path);
+            }
         }
 
         if (purged > 0)
@@ -610,7 +624,7 @@ public sealed class MediaStorageService(
         return (total, Convert.ToHexString(hash.Hash!).ToLowerInvariant());
     }
 
-    private static void TryDelete(string path)
+    private void TryDelete(string path)
     {
         try
         {
@@ -619,8 +633,14 @@ public sealed class MediaStorageService(
                 File.Delete(path);
             }
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (IOException ex)
+        {
+            logger.LogDebug(ex, "Не удалось удалить отклонённый файл {Path}", path);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            logger.LogDebug(ex, "Нет доступа для удаления отклонённого файла {Path}", path);
+        }
     }
 
     public async Task<BulkOperationResult> MoveAsync(
@@ -888,10 +908,12 @@ public sealed class MediaStorageService(
         }
         catch (FileNotFoundException)
         {
+            // Путь исчез между перечислением и проверкой — обычным файлом не считаем.
             return true;
         }
         catch (DirectoryNotFoundException)
         {
+            // Каталог исчез между перечислением и проверкой — обычным файлом не считаем.
             return true;
         }
     }

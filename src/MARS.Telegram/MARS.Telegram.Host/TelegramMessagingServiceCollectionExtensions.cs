@@ -25,10 +25,6 @@ public static class TelegramMessagingServiceCollectionExtensions
     /// <summary>Регистрирует gRPC-адаптеры Telegram и <see cref="IRandomMemService"/>.</summary>
     public static IServiceCollection AddTelegramMessagingServices(this IServiceCollection services)
     {
-        services.AddSingleton<TelegramLogRateLimiter>(sp => new TelegramLogRateLimiter(
-            sp.GetRequiredService<IOptions<TelegramConfiguration>>().Value.LogRateLimitPerMinute
-        ));
-
         // Служба случайных мемов — одновременно фоновая служба и IRandomMemService
         // для gRPC-адаптера (включение и выключение через SetRandomMemEnabled).
         // Регистрации обязаны смотреть на один экземпляр: две независимые копии
@@ -45,7 +41,6 @@ public static class TelegramMessagingServiceCollectionExtensions
         // несколько публичных конструкторов с одинаковым числом параметров, и
         // выбор контейнера по самому длинному не гарантирует нужный порядок.
         services.AddTransient<TelegramAdminGrpcService>();
-        services.AddTransient<TelegramLogGrpcService>();
         services.AddTransient<TelegramMessageGrpcService>(sp => new TelegramMessageGrpcService(
             sp.GetRequiredService<ITelegramMessageSender>(),
             sp.GetRequiredService<ITelegramMediaSender>(),

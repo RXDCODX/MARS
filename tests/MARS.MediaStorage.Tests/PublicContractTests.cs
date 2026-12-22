@@ -21,7 +21,6 @@ public class PublicContractTests
             "MARS.MediaStorage.Infrastructure.Git",
             "MARS.MediaStorage.Infrastructure.Media",
             "MARS.MediaStorage.Infrastructure.Postgres",
-            "MARS.MediaStorage.Infrastructure.Telegram",
         };
         var results = assemblies
             .Select(assembly => PublicContractVerifier.VerifyAssembly(assembly))

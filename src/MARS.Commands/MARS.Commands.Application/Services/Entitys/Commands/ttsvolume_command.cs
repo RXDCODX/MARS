@@ -6,11 +6,13 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class TtsvolumeCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class TtsvolumeCommand(IMarsGrpcClient grpcClient, ILogger<TtsvolumeCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "ttsvolume";
 
@@ -49,8 +51,9 @@ public class TtsvolumeCommand(IMarsGrpcClient grpcClient) : BaseCommand
                 await grpcClient.Tts.SetVolumeAsync(normalized, cancellationToken);
                 return CommandResult.Ok($"Громкость TTS установлена: {volume}.");
             }
-            catch (RpcException)
+            catch (RpcException ex)
             {
+                logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
                 return CommandResult.Fail(
                     "Не удалось изменить громкость TTS.",
                     CommandErrorCode.TargetUnreachable
@@ -71,8 +74,9 @@ public class TtsvolumeCommand(IMarsGrpcClient grpcClient) : BaseCommand
             var current = await grpcClient.Tts.GetVolumeAsync(cancellationToken);
             return CommandResult.Ok($"Текущая громкость TTS: {current * 100:0}.");
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось получить громкость TTS.",
                 CommandErrorCode.TargetUnreachable

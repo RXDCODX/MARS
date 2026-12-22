@@ -7,6 +7,7 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Twitch.Control;
+using Microsoft.Extensions.Logging;
 using ProtoDiscord = MARS.Shared.Contracts.Discord.Control;
 
 namespace MARS.Commands.Application.Services;
@@ -16,7 +17,10 @@ namespace MARS.Commands.Application.Services;
 /// сообщение, а если reply невозможен или отклонён платформой — отправляет
 /// обычное сообщение с нативным упоминанием пользователя.
 /// </summary>
-public sealed class CommandResponseDelivery(IMarsGrpcClient grpcClient)
+public sealed class CommandResponseDelivery(
+    IMarsGrpcClient grpcClient,
+    Microsoft.Extensions.Logging.ILogger<CommandResponseDelivery>? logger = null
+)
 {
     private const int DiscordMaxLength = 1900;
     private const int TelegramMaxLength = 4096;
@@ -113,7 +117,11 @@ public sealed class CommandResponseDelivery(IMarsGrpcClient grpcClient)
                     return;
                 }
             }
-            catch (RpcException) when (!cancellationToken.IsCancellationRequested) { }
+            catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var text = ApplyMention(payload.Text, BuildMention(payload), 0);
@@ -174,7 +182,11 @@ public sealed class CommandResponseDelivery(IMarsGrpcClient grpcClient)
                 );
                 return;
             }
-            catch (RpcException) when (!cancellationToken.IsCancellationRequested) { }
+            catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var text = ApplyMention(payload.Text, BuildMention(payload), DiscordMaxLength);
@@ -200,7 +212,11 @@ public sealed class CommandResponseDelivery(IMarsGrpcClient grpcClient)
                 );
                 return;
             }
-            catch (RpcException) when (!cancellationToken.IsCancellationRequested) { }
+            catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var fallbackCaption = ApplyMention(caption, BuildMention(payload), DiscordMaxLength);
@@ -268,7 +284,14 @@ public sealed class CommandResponseDelivery(IMarsGrpcClient grpcClient)
                         return;
                     }
                 }
-                catch (RpcException) when (!cancellationToken.IsCancellationRequested) { }
+                catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                    logger?.LogDebug(
+                        ex,
+                        "Reply delivery failed; falling back to non-reply message"
+                    );
+                }
             }
 
             var fallbackCaption = ApplyMention(caption, BuildMention(payload), TelegramMaxLength);
@@ -313,7 +336,11 @@ public sealed class CommandResponseDelivery(IMarsGrpcClient grpcClient)
                     return;
                 }
             }
-            catch (RpcException) when (!cancellationToken.IsCancellationRequested) { }
+            catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var text = ApplyMention(payload.Text, BuildMention(payload), TelegramMaxLength);

@@ -44,6 +44,7 @@
 |---|---|
 | [Межсервисные события: Wolverine + RabbitMQ](messaging-wolverine.md) | Контракты, reflection discovery, публикация через `IMessageBus`, listener-классы, exchange/queue, DLQ, конфигурация и тесты |
 | [Бизнес-логирование и MARS Dashboard](business-activity-logging.md) | Единый `IBusinessActivityLogger`, формат бизнес-активностей, Loki labels, Dashboard API, доступ и проверка |
+| [Правила логов и алерты в Telegram](telegram-log-alerts.md) | Настройка правил Grafana Alerting по логам Loki: чёрный/белый списки, встроенные правила, Alertmanager, проверка и ограничения |
 | [Константы проекта](constants.md) | `MARS.Shared.Constants`, правило хранения общих `const`, структура, исключения и Docker-сборка |
 | [Сборка Docker-образов](docker-build.md) | Общие слои restore/shared, BuildKit cache mounts, пересборка сервиса, dev/prod compose и CI-кэш |
 | [Lavalink](lavalink.md) | Аудио-узел Discord: релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |

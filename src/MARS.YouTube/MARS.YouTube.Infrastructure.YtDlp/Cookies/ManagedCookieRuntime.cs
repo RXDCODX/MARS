@@ -189,6 +189,7 @@ public sealed class ManagedCookieRuntime(
         }
         catch
         {
+            // Ошибка записи cookies-файла: убираем временный файл и пробрасываем.
             TryDeleteFile(temporaryPath);
             throw;
         }

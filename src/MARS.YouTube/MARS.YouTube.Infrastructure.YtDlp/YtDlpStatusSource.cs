@@ -39,6 +39,7 @@ public sealed class YtDlpStatusSource(
         }
         catch (IOException)
         {
+            // Каталог плагинов недоступен — считаем, что плагина нет.
             return false;
         }
     }

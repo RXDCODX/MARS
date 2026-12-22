@@ -1,9 +1,10 @@
 using System.Net;
-using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
-using MARS.Shared.Contracts.Models;
-using MARS.Shared.Contracts.Telegram;
+using Grpc.Core;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Telegram;
+using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Shared.Kernel;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Videos365.Infrastructure.Services;
 
@@ -11,21 +12,33 @@ namespace MARS.Videos365.Infrastructure.Services;
 /// Уведомляет администраторов о недоступности сайта-источника.
 /// </summary>
 /// <remarks>
-/// Список адресов берётся из секции <c>Telegram</c> — того же типа
-/// <see cref="TelegramConfig"/>, которым пользуются остальные сервисы репозитория.
-/// Мессенджер передаётся nullable: сервис запускается и без Telegram-токена, и в
-/// этом случае уведомление не уходит, но конвейер продолжает работать.
+/// Отправка идёт через <c>MARS.Telegram</c> по gRPC: свой клиент Telegram в
+/// этом сервисе означал бы двух владельцев одного токена.
+/// Уведомитель работает и без настроенного gRPC-клиента: в этом случае
+/// уведомление не уходит, но конвейер продолжает работать.
 /// </remarks>
-public sealed class SiteUnavailableNotifier(
-    ITelegramAdminMessenger? messenger,
-    IOptions<TelegramConfig> telegramConfig,
-    ILogger<SiteUnavailableNotifier> logger
-)
+public sealed class SiteUnavailableNotifier
 {
+    private readonly ITelegramAdminApi? _telegramApi;
+    private readonly ILogger<SiteUnavailableNotifier> _logger;
+
+    public SiteUnavailableNotifier(
+        ITelegramAdminApi? telegramApi,
+        ILogger<SiteUnavailableNotifier> logger
+    )
+    {
+        _telegramApi = telegramApi;
+        _logger = logger;
+    }
+
+    public SiteUnavailableNotifier(
+        IMarsGrpcClient grpcClient,
+        ILogger<SiteUnavailableNotifier> logger
+    )
+        : this(grpcClient?.Telegram?.Admin, logger) { }
+
     /// <summary>
-    /// Отправляет сообщение каждому администратору. Ошибка отправки одному
-    /// адресату не отменяет уведомление остальных, а попадает в результат как
-    /// уменьшенный счётчик.
+    /// Отправляет сообщение администраторам. Ошибка отправки попадает в результат.
     /// </summary>
     public async Task<OperationResult<int>> NotifyAsync(
         Uri site,
@@ -33,59 +46,59 @@ public sealed class SiteUnavailableNotifier(
         CancellationToken cancellationToken
     )
     {
-        var result = OperationResult<int>.Fail("Стартовая ошибка уведомления");
-        var admins = telegramConfig.Value.AdminIds ?? [];
-
-        if (messenger is not null && admins.Length > 0 && site is not null && error is not null)
+        if (_telegramApi is null)
         {
-            var message = $"""
-                <b>Сайт {site} недоступен!</b>
-
-                Ошибка: {error.Message}
-                """;
-            var notified = 0;
-
-            foreach (var adminId in admins)
-            {
-                try
-                {
-                    await messenger.SendAsync(adminId, message, cancellationToken);
-                    notified++;
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Telegram notification to {AdminId} failed", adminId);
-                }
-            }
-
-            if (notified > 0)
-            {
-                result = OperationResult<int>.Ok(notified);
-            }
-            else
-            {
-                result = OperationResult<int>.Fail(
-                    "Не удалось отправить уведомление ни одному администратору"
-                );
-            }
-        }
-        else if (messenger is null)
-        {
-            logger.LogWarning(
+            _logger.LogWarning(
                 "Telegram messenger is not configured: notification about {Site} was skipped",
                 site
             );
-            result = OperationResult<int>.Fail("Telegram-клиент не настроен");
-        }
-        else if (admins.Length == 0)
-        {
-            result = OperationResult<int>.Fail("Не задан ни один администратор");
-        }
-        else
-        {
-            result = OperationResult<int>.Fail("Не заданы сайт или ошибка");
+            return OperationResult<int>.Fail("Telegram-клиент не настроен");
         }
 
-        return result;
+        if (site is null || error is null)
+        {
+            return OperationResult<int>.Fail("Не заданы сайт или ошибка");
+        }
+
+        var message = $"""
+            <b>Сайт {site} недоступен!</b>
+
+            Ошибка: {error.Message}
+            """;
+
+        try
+        {
+            var reply = await _telegramApi.SendToAdminsAsync(
+                new AdminMessageRequest { Service = "MARS.Videos365", Message = message },
+                cancellationToken
+            );
+
+            if (reply.Recipients > 0)
+            {
+                return OperationResult<int>.Ok(reply.Recipients);
+            }
+
+            return OperationResult<int>.Fail(
+                "Не удалось отправить уведомление ни одному администратору"
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "Telegram notification failed");
+            return OperationResult<int>.Fail(
+                "Не удалось отправить уведомление ни одному администратору"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Telegram notification to admins failed");
+            return OperationResult<int>.Fail(
+                "Не удалось отправить уведомление ни одному администратору"
+            );
+        }
     }
 }

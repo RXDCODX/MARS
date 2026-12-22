@@ -72,8 +72,13 @@ public class WaifuMarriageHandler(
                 {
                     result = await grpcClient.WaifuGacha.MergeWaifuFullAsync(user.TwitchId, ct);
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
+                    logger.LogWarning(
+                        ex,
+                        "WaifuMarriage: RPC failed for {UserName}",
+                        rewardEvent.UserName
+                    );
                     result = null;
                 }
                 if (result is null)

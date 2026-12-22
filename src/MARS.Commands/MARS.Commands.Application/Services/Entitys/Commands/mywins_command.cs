@@ -3,6 +3,7 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Application.Services.Twitch;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -10,7 +11,8 @@ namespace MARS.Commands.Application.Services.Entitys.Commands;
 /// Победы вызывающего пользователя в мини-играх. Таблица лежит в
 /// MARS.TwitchCore, поэтому команда ходит туда по внутреннему API.
 /// </summary>
-public class MyWinsCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class MyWinsCommand(IMarsGrpcClient grpcClient, ILogger<MyWinsCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "mywins";
     public override string Description => "Показывает ваши победы в мини-играх";
@@ -38,8 +40,9 @@ public class MyWinsCommand(IMarsGrpcClient grpcClient) : BaseCommand
         {
             stats = await grpcClient.Twitch.GetUserStatsAsync(twitchId, cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             stats = null;
         }
 

@@ -4,10 +4,6 @@
     <AssemblyName>MARS.MediaStorage</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Telegram.Bot" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj" />
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />
     <ProjectReference Include="../../MARS.Platform/MARS.Platform.Infrastructure.RabbitMq/MARS.Platform.Infrastructure.RabbitMq.csproj" />
@@ -26,6 +22,5 @@
     <ProjectReference Include="../MARS.MediaStorage.Infrastructure.Git/MARS.MediaStorage.Infrastructure.Git.csproj" />
     <ProjectReference Include="../MARS.MediaStorage.Infrastructure.Media/MARS.MediaStorage.Infrastructure.Media.csproj" />
     <ProjectReference Include="../MARS.MediaStorage.Infrastructure.Postgres/MARS.MediaStorage.Infrastructure.Postgres.csproj" />
-    <ProjectReference Include="../MARS.MediaStorage.Infrastructure.Telegram/MARS.MediaStorage.Infrastructure.Telegram.csproj" />
   </ItemGroup>
 </Project>

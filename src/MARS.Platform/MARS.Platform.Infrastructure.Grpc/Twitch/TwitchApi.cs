@@ -342,8 +342,13 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                 );
             return true;
         }
-        catch
+        catch (OperationCanceledException)
         {
+            throw;
+        }
+        catch (Exception)
+        {
+            // Деградация: TwitchCore недоступен — считаем операцию не выполненной.
             return false;
         }
     }
@@ -479,8 +484,13 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
                 .GetSevenTvEmotesAsync(new Empty(), cancellationToken: cancellationToken);
             return response.Names.ToList();
         }
-        catch
+        catch (OperationCanceledException)
         {
+            throw;
+        }
+        catch (Exception)
+        {
+            // Деградация: список эмоутов недоступен — возвращаем пустой набор.
             return Array.Empty<string>();
         }
     }

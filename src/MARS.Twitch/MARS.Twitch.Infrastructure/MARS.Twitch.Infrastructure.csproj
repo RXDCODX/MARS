@@ -31,7 +31,6 @@
     <PackageReference Include="FFMpegCore" />
     <PackageReference Include="SevenTV-lib" />
     <PackageReference Include="StackExchange.Redis" />
-    <PackageReference Include="Telegram.Bot" />
   </ItemGroup>
 
   <ItemGroup>

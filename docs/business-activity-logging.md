@@ -112,9 +112,11 @@ businessActivity.Log(
   произвольные request DTO и полные файловые пути не логируются.
 - Тексты сообщений и пользовательские данные логируются только при явной
   необходимости и только для внутренней панели. Текст обрезается до 2000 символов.
-- В Loki labels попадают только низкокардинальные поля: `level`,
+- В Loki labels попадают только низкокардинальные поля: `level`, `category`,
   `activity_action`, `activity_category`, `activity_platform`, `activity_outcome`,
-  `container`, `service.name`.
+  `container`, `service.name`. `category` выводится из `SourceContext` (имя
+  класса-логгера), поэтому в него не должны попадать идентификаторы запросов,
+  пользователей и другие высококардинальные значения.
 - В метки Prometheus-счётчика попадают только низкокардинальные поля:
   `service`, `category`, `action`, `outcome`, `platform`.
 - `actor_id`, `actor_display_name`, `subject_id`, correlation ID и тексты не
@@ -131,7 +133,7 @@ Loki. После изменений конфигурации Alloy нужно п
 Метки, используемые MARS Dashboard:
 
 - ресурсные: `container`, `service.name`;
-- атрибуты записи: `level`, `activity_action`, `activity_category`,
+- атрибуты записи: `level`, `category`, `activity_action`, `activity_category`,
   `activity_platform`, `activity_outcome`.
 
 Также `LogLevelEnricher` добавляет `level` ко всем записям, поэтому технические

@@ -241,6 +241,7 @@ public class WaifuRollService(
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "Ошибка при ролле вайфу для {Name}", name);
             return OperationResult<TelegramRollWaifuResponse>.Fail(
                 $"Ошибка при ролле вайфу: {ex.Message}"
             );

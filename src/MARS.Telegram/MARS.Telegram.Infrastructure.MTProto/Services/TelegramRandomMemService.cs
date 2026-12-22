@@ -79,20 +79,25 @@ public class TelegramRandomMemService(
 
     private async Task ConnectAsync(CancellationToken cancellationToken)
     {
-        if (_allowedIds.Count == 0)
-        {
-            logger.LogInformation("TelegramRandomMem: список каналов пуст, чтение отключено");
-            return;
-        }
-
-        await LoadEnabledStateAsync(cancellationToken);
-
         try
         {
+            if (_allowedIds.Count == 0)
+            {
+                logger.LogInformation("TelegramRandomMem: список каналов пуст, чтение отключено");
+                return;
+            }
+
+            await LoadEnabledStateAsync(cancellationToken);
+
             var client = await clientProvider.GetClientAsync(cancellationToken);
             Attach(client);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Штатная остановка хоста: fire-and-forget задача не должна
+            // завершаться необработанным исключением.
+            logger.LogDebug("TelegramRandomMem: инициализация отменена остановкой сервиса");
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "TelegramRandomMem: не удалось инициализировать клиент");
@@ -424,9 +429,17 @@ public class TelegramRandomMemService(
                 IsEnabled = !isStopped;
             }
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Keep default enabled state if TelegramRootState is unavailable.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Degraded: состояние не загружено, остаётся значение по умолчанию.
+            logger.LogWarning(
+                ex,
+                "TelegramRandomMem: не удалось загрузить состояние включённости ленты"
+            );
         }
     }
 }

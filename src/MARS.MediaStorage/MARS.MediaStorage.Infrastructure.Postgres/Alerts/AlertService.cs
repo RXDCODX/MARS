@@ -294,7 +294,15 @@ public sealed class AlertService(
                 {
                     await storage.CopyToDevCopiesAsync(fileInfo.FilePath);
                 }
-                catch { }
+                catch (Exception copyEx)
+                {
+                    // Best-effort dev-copy sync: не роняем подготовку файла.
+                    logger.LogDebug(
+                        copyEx,
+                        "Не удалось синхронизировать dev-копию файла {File}",
+                        fileInfo.FilePath
+                    );
+                }
             }
             else
             {

@@ -5,12 +5,14 @@ using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 public class FumoCollectionService(
     IDbContextFactory<WaifuDbContext> factory,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    ILogger<FumoCollectionService>? logger = null
 )
 {
     private const int SameItemGuaranteeThreshold = 5;
@@ -132,8 +134,14 @@ public class FumoCollectionService(
                 GuaranteedItemId = guaranteedItemId,
             };
         }
-        catch
+        catch (Exception ex)
         {
+            // Деградация записи коллекции: возвращаем пустую статистику, но не теряем исключение.
+            logger?.LogWarning(
+                ex,
+                "Не удалось записать ролл фумо в коллекцию пользователя {TwitchUserId}",
+                twitchUserId
+            );
             return new FumoCollectionStats
             {
                 CollectedCount = 0,
@@ -164,8 +172,14 @@ public class FumoCollectionService(
 
             return (collected, total);
         }
-        catch
+        catch (Exception ex)
         {
+            // Деградация чтения статистики коллекции: возвращаем нули.
+            logger?.LogWarning(
+                ex,
+                "Не удалось прочитать статистику коллекции фумо пользователя {TwitchUserId}",
+                twitchUserId
+            );
             return (0, 0);
         }
     }
@@ -211,8 +225,17 @@ public class FumoCollectionService(
 
                 result = OperationResult<CollectionInventory>.Ok(inventory);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
+                logger?.LogError(
+                    ex,
+                    "Не удалось прочитать инвентарь фумо пользователя {TwitchUserId}",
+                    twitchUserId
+                );
                 result = OperationResult<CollectionInventory>.Fail(
                     $"Не удалось прочитать инвентарь: {ex.Message}"
                 );

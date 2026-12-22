@@ -4,13 +4,15 @@ using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public class MikuRollService(
     IDbContextFactory<WaifuDbContext> factory,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    ILogger<MikuRollService>? logger = null
 )
 {
     public async Task<MikuModule?> RollTheMiku()
@@ -91,8 +93,14 @@ public class MikuRollService(
                 .OrderBy(e => e.LastOrder)
                 .FirstOrDefaultAsync(cancellationToken);
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Деградация чтения следующего модуля: возвращаем null.
+            logger?.LogWarning(ex, "Не удалось получить следующий модуль Miku");
             return null;
         }
     }
@@ -125,8 +133,13 @@ public class MikuRollService(
 
             return OperationResult<ICollection<MikuPrizeType>>.Ok(prizes);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "Ошибка при получении призов MikuModule");
             return OperationResult<ICollection<MikuPrizeType>>.Fail(
                 $"Ошибка при получении призов MikuModule: {ex.Message}"
             );

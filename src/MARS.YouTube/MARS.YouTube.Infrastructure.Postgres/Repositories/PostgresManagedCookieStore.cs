@@ -135,6 +135,7 @@ public sealed class PostgresManagedCookieStore(
         }
         catch (DbUpdateConcurrencyException)
         {
+            // Конкурентное обновление: вызывающий код повторит операцию.
             return null;
         }
     }

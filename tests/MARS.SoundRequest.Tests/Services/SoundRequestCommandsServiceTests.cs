@@ -401,6 +401,53 @@ public class SoundRequestCommandsServiceTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(reordered));
     }
 
+    [Fact]
+    public async Task ReorderFailureIsLoggedAsFailedBusinessActivity()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+
+        var answer = await _commands.ReorderQueueItemAsync(
+            Guid.NewGuid(),
+            0,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(string.IsNullOrWhiteSpace(answer));
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Category == "sound-request"
+                        && activity.Action == "queue-reordered"
+                        && activity.Outcome == BusinessActivityOutcome.Failed
+                    ),
+                    It.IsAny<Exception>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task ReorderCancellationIsRethrown()
+    {
+        await InitializeAsync();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _commands.ReorderQueueItemAsync(Guid.NewGuid(), 1, cts.Token)
+        );
+        _businessActivity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity => activity.Action == "queue-reordered"),
+                    It.IsAny<Exception>()
+                ),
+            Times.Never
+        );
+    }
+
     /// <summary>
     /// Уведомление подписчиков уходит при смене состава очереди: без него
     /// оверлей показывал бы старый список.

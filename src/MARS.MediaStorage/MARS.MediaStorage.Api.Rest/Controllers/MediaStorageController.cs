@@ -27,7 +27,8 @@ public class MediaStorageController(
     IMediaGitService gitService,
     IBusinessActivityLogger businessActivity,
     IMediaStorageBrowserService? browser = null,
-    IMediaGitStatusCache? gitStatusCache = null
+    IMediaGitStatusCache? gitStatusCache = null,
+    Microsoft.Extensions.Logging.ILogger<MediaStorageController>? logger = null
 ) : ControllerBase
 {
     [HttpGet("entries")]
@@ -47,8 +48,13 @@ public class MediaStorageController(
 
             return Ok(OperationResult<List<MediaStorageEntryDto>>.Ok(dtos));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(List));
             return Ok(OperationResult<List<MediaStorageEntryDto>>.Fail(ex.Message));
         }
     }
@@ -84,8 +90,13 @@ public class MediaStorageController(
             );
             return Ok(OperationResult<MediaStorageSearchResultDto>.Ok(dto));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(Search));
             return Ok(OperationResult<MediaStorageSearchResultDto>.Fail(ex.Message));
         }
     }
@@ -112,8 +123,13 @@ public class MediaStorageController(
 
             return Ok(OperationResult<GitStatusResult>.Ok(status));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(GitStatus));
             return Ok(OperationResult<GitStatusResult>.Fail(ex.Message));
         }
     }
@@ -130,8 +146,13 @@ public class MediaStorageController(
 
             return Ok(OperationResult<IndexResultDto>.Ok(new IndexResultDto(result)));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(Index));
             return Ok(OperationResult<IndexResultDto>.Fail(ex.Message));
         }
     }
@@ -160,8 +181,13 @@ public class MediaStorageController(
                 OperationResult<BulkOperationResultDto>.Ok(new BulkOperationResultDto(result))
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(Delete));
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -217,8 +243,13 @@ public class MediaStorageController(
                 OperationResult<BulkOperationResultDto>.Ok(new BulkOperationResultDto(result))
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(DeleteFile));
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -293,8 +324,15 @@ public class MediaStorageController(
                 );
                 uploaded = await storage.UploadAsync([replacement], parent, cancellationToken);
             }
-            catch
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                // Best-effort restore of previous file before propagating cancellation.
+                await storage.RestoreAsync([existing.Id], false, CancellationToken.None);
+                throw;
+            }
+            catch (Exception)
+            {
+                // Best-effort restore of previous file before propagating failure.
                 await storage.RestoreAsync([existing.Id], false, cancellationToken);
                 throw;
             }
@@ -326,8 +364,13 @@ public class MediaStorageController(
             var reason = uploaded.Errors.FirstOrDefault() ?? "Новая версия не была загружена.";
             return Ok(OperationResult<BulkOperationResultDto>.Fail(reason));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(ReplaceFile));
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -360,8 +403,13 @@ public class MediaStorageController(
 
             return Ok(OperationResult<int>.Ok(restored));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(Restore));
             return Ok(OperationResult<int>.Fail(ex.Message));
         }
     }
@@ -437,8 +485,13 @@ public class MediaStorageController(
                 OperationResult<BulkOperationResultDto>.Ok(new BulkOperationResultDto(merged))
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(Upload));
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
         finally
@@ -475,8 +528,13 @@ public class MediaStorageController(
                 OperationResult<BulkOperationResultDto>.Ok(new BulkOperationResultDto(result))
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(Move));
             return Ok(OperationResult<BulkOperationResultDto>.Fail(ex.Message));
         }
     }
@@ -606,8 +664,13 @@ public class MediaStorageController(
                 )
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "MediaStorage boundary error in {Operation}", nameof(SyncToGit));
             return Ok(OperationResult<MediaGitSyncResultDto>.Fail(ex.Message));
         }
     }
@@ -974,6 +1037,7 @@ public class MediaStorageController(
                         or NotSupportedException
             )
         {
+            // Best-effort path validation: treat any IO/path error as unsafe.
             return false;
         }
     }
@@ -986,6 +1050,7 @@ public class MediaStorageController(
         }
         catch (FileNotFoundException)
         {
+            // Missing path is treated as a reparse point to be safe.
             return true;
         }
         catch (DirectoryNotFoundException)

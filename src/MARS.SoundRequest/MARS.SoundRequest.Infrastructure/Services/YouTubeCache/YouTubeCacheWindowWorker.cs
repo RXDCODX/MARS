@@ -670,8 +670,14 @@ public sealed partial class YouTubeCacheWindowWorker(
                 File.Delete(path);
             }
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (IOException)
+        {
+            // Файл уже удалён или занят; очистка best-effort.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Нет прав на удаление; очистка best-effort.
+        }
     }
 
     private sealed record WindowTrack(

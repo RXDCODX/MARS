@@ -8,8 +8,8 @@
 пересоздаётся, и доступ снова пропадает.
 
 Сервис `grafana-acl` в docker-compose запускает этот скрипт один раз после
-старта Grafana. Скрипт идемпотентен: повторный запуск просто перезаписывает
-тот же ACL.
+старта Grafana. Скрипт идемпотентен: повторный запуск перезаписывает тот же
+ACL, переключает Alertmanager на внешний и обновляет правила логирования.
 
 Переменные окружения:
   GRAFANA_URL        — внутренний адрес, по умолчанию http://grafana:3000
@@ -17,6 +17,7 @@
   GRAFANA_ADMIN_PASSWORD — пароль администратора (обязателен)
   GRAFANA_FOLDER     — имя папки с дашбордами, по умолчанию MARS
   GRAFANA_ROLE       — роль, которой выдаётся доступ, по умолчанию Viewer
+  GRAFANA_PUBLIC_URL — внешний адрес Grafana для ссылок Explore
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 URL = os.environ.get("GRAFANA_URL", "http://grafana:3000/grafana").rstrip("/")
@@ -34,10 +36,21 @@ USER = os.environ.get("GRAFANA_ADMIN_USER", "admin")
 PASSWORD = os.environ.get("GRAFANA_ADMIN_PASSWORD", "")
 FOLDER = os.environ.get("GRAFANA_FOLDER", "MARS")
 ROLE = os.environ.get("GRAFANA_ROLE", "Viewer")
+PUBLIC_URL = os.environ.get("GRAFANA_PUBLIC_URL", "http://localhost:6001/grafana/").rstrip("/") + "/"
 # Маркер успешного применения ACL: его проверяет healthcheck контейнера.
 MARKER = os.environ.get("GRAFANA_ACL_MARKER", "/tmp/acl-applied")
 
 VIEW_PERMISSION = 1
+
+ALERT_GROUP = "MARS logs"
+EXPLORE_RANGE = {"from": "now-1h", "to": "now"}
+CONTAINER_PLACEHOLDER = "__MARS_CONTAINER__"
+LEVEL_PLACEHOLDER = "__MARS_LEVEL__"
+CATEGORY_PLACEHOLDER = "__MARS_CATEGORY__"
+
+
+class GrafanaError(RuntimeError):
+    """Ошибка запроса к Grafana с сохранённым телом ответа."""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -64,29 +77,40 @@ def build_opener() -> urllib.request.OpenerDirector:
     )
 
 
-def request(opener, method: str, path: str, payload=None):
+def request(opener, method: str, path: str, payload=None, headers=None):
     data = None if payload is None else json.dumps(payload).encode()
+    merged_headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        # Grafana отвечает JSON вместо редиректа, если запрос «аяксовый».
+        "X-Requested-With": "XMLHttpRequest",
+    }
+    if headers:
+        merged_headers.update(headers)
     req = urllib.request.Request(
         f"{URL}{path}",
         data=data,
         method=method,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            # Grafana отвечает JSON вместо редиректа, если запрос «аяксовый».
-            "X-Requested-With": "XMLHttpRequest",
-        },
+        headers=merged_headers,
     )
     try:
         with opener.open(req, timeout=15) as response:
             body = response.read().decode() or "{}"
-            return response.status, json.loads(body)
+            try:
+                parsed = json.loads(body)
+            except json.JSONDecodeError:
+                parsed = body
+            return response.status, parsed
     except urllib.error.HTTPError as error:
+        body = error.read().decode(errors="replace")
         # Редиректы мы не преследуем (см. _NoRedirect): 3xx для нас успех,
         # тело может быть пустым.
         if 300 <= error.code < 400:
             return error.code, {}
-        raise
+        detail = f": {body}" if body else ""
+        raise GrafanaError(
+            f"{method} {path}: HTTP {error.code}{detail}"
+        ) from None
 
 
 def wait_for_grafana(opener) -> None:
@@ -132,22 +156,214 @@ def apply_acl(opener, uid: str) -> None:
         raise SystemExit(f"Не удалось выдать {ROLE} доступ к папке {FOLDER!r}: HTTP {status}")
 
 
+def configure_alertmanager(opener) -> None:
+    status, _ = request(
+        opener,
+        "POST",
+        "/api/v1/ngalert/admin_config",
+        {"alertmanagersChoice": "external"},
+    )
+    if status not in (200, 201, 202, 204):
+        raise SystemExit(f"Не удалось переключить Alertmanager на external: HTTP {status}")
+
+    status, config = request(opener, "GET", "/api/v1/ngalert/admin_config")
+    if status != 200:
+        raise GrafanaError(
+            f"GET /api/v1/ngalert/admin_config: HTTP {status}: {config}"
+        )
+    choice = config.get("alertmanagersChoice") if isinstance(config, dict) else None
+    if choice != "external":
+        raise SystemExit(
+            f"Alertmanager не переключён на external: alertmanagersChoice={choice!r}"
+        )
+
+
+def existing_alert_rules(opener) -> list:
+    status, data = request(opener, "GET", "/api/v1/provisioning/alert-rules")
+    if status != 200:
+        detail = ""
+        if isinstance(data, dict) and data.get("message"):
+            detail = f": {data['message']}"
+        elif isinstance(data, str) and data:
+            detail = f": {data}"
+        raise GrafanaError(
+            f"GET /api/v1/provisioning/alert-rules: HTTP {status}{detail}"
+        )
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        return data.get("alertRules", data.get("items", [])) or []
+    return []
+
+
+def rule_uid(title: str) -> str:
+    return title.lower().replace(" ", "-")
+
+
+def explore_url_template() -> str:
+    query = (
+        f'{{container="{CONTAINER_PLACEHOLDER}", '
+        f'level="{LEVEL_PLACEHOLDER}", '
+        f'category="{CATEGORY_PLACEHOLDER}"}}'
+    )
+    left = {
+        "datasource": "loki",
+        "queries": [
+            {
+                "refId": "A",
+                "datasource": {"type": "loki", "uid": "loki"},
+                "expr": query,
+                "queryType": "range",
+                "editorMode": "code",
+            }
+        ],
+        "range": dict(EXPLORE_RANGE),
+    }
+    encoded = urllib.parse.quote(json.dumps(left, separators=(",", ":")), safe="")
+    encoded = encoded.replace(
+        CONTAINER_PLACEHOLDER, "{{ urlquery $labels.container }}"
+    )
+    encoded = encoded.replace(LEVEL_PLACEHOLDER, "{{ urlquery $labels.level }}")
+    encoded = encoded.replace(CATEGORY_PLACEHOLDER, "{{ urlquery $labels.category }}")
+    return f"{PUBLIC_URL}explore?left={encoded}"
+
+
+def alert_rule_payload(folder_uid: str, title: str, expr: str, summary: str) -> dict:
+    return {
+        "uid": rule_uid(title),
+        "title": title,
+        "folderUID": folder_uid,
+        "ruleGroup": ALERT_GROUP,
+        "noDataState": "OK",
+        "execErrState": "OK",
+        "for": "0s",
+        "condition": "C",
+        "annotations": {
+            "summary": summary,
+            "description": (
+                "За последнюю минуту записей уровня Error/Fatal: "
+                "{{ $labels.container }} ({{ $labels.category }}): "
+                f"{{{{ $values.B }}}}. "
+                f"Grafana Explore: {explore_url_template()}"
+            ),
+        },
+        "labels": {"severity": "critical", "alert_type": "log"},
+        "data": [
+            {
+                "refId": "A",
+                "queryType": "range",
+                "relativeTimeRange": {"from": 120, "to": 0},
+                "datasourceUid": "loki",
+                "model": {
+                    "expr": expr,
+                    "refId": "A",
+                    "queryType": "range",
+                },
+            },
+            {
+                "refId": "B",
+                "queryType": "__expr__",
+                "relativeTimeRange": {"from": 0, "to": 0},
+                "datasourceUid": "__expr__",
+                "model": {
+                    "type": "reduce",
+                    "expression": "A",
+                    "reducer": "last",
+                    "refId": "B",
+                },
+            },
+            {
+                "refId": "C",
+                "queryType": "__expr__",
+                "relativeTimeRange": {"from": 0, "to": 0},
+                "datasourceUid": "__expr__",
+                "model": {
+                    "type": "threshold",
+                    "expression": "B",
+                    "conditions": [
+                        {"evaluator": {"type": "gt", "params": [0]}}
+                    ],
+                    "refId": "C",
+                },
+            },
+        ],
+    }
+
+
+def seed_alert_rules(opener, folder_uid: str) -> None:
+    rules = existing_alert_rules(opener)
+    existing = {
+        (rule.get("folderUID"), rule.get("uid"))
+        for rule in rules
+        if isinstance(rule, dict)
+    }
+
+    definitions = [
+        (
+            "MarsLogError",
+            'sum by (container, level, category) (count_over_time({container!="telegram", level=~"Error|Fatal"}[1m]))',
+            "Ошибки в журнале {{ $labels.container }} ({{ $labels.category }}): {{ $values.B }} за 1m",
+        ),
+        (
+            "MarsTelegramFatalLog",
+            'sum by (container, level, category) (count_over_time({container="telegram", level="Fatal"}[1m]))',
+            "Fatal в журнале {{ $labels.container }} ({{ $labels.category }}): {{ $values.B }} за 1m",
+        ),
+    ]
+
+    for title, expr, summary in definitions:
+        uid = rule_uid(title)
+        payload = alert_rule_payload(folder_uid, title, expr, summary)
+        headers = {"X-Disable-Provenance": "true"}
+
+        if (folder_uid, uid) in existing:
+            status, _ = request(
+                opener,
+                "PUT",
+                f"/api/v1/provisioning/alert-rules/{uid}",
+                payload,
+                headers=headers,
+            )
+            if status not in (200, 202):
+                raise SystemExit(f"Не удалось обновить правило {title}: HTTP {status}")
+            continue
+
+        status, _ = request(
+            opener,
+            "POST",
+            "/api/v1/provisioning/alert-rules",
+            payload,
+            headers=headers,
+        )
+        if status not in (200, 201, 202):
+            raise SystemExit(f"Не удалось создать правило {title}: HTTP {status}")
+
+
 def main() -> None:
     if not PASSWORD:
         raise SystemExit("GRAFANA_ADMIN_PASSWORD не задан")
 
     opener = build_opener()
-    wait_for_grafana(opener)
-    login(opener)
-    uid = find_folder(opener)
-    apply_acl(opener, uid)
+    try:
+        wait_for_grafana(opener)
+        login(opener)
+        uid = find_folder(opener)
+        apply_acl(opener, uid)
+        configure_alertmanager(opener)
+        seed_alert_rules(opener, uid)
 
-    status, permissions = request(opener, "GET", f"/api/folders/{uid}/permissions")
-    granted = [
-        item for item in permissions if item.get("role") == ROLE and item.get("permission") == VIEW_PERMISSION
-    ]
-    if not granted:
-        raise SystemExit("ACL записан, но не подтверждён при чтении")
+        status, permissions = request(opener, "GET", f"/api/folders/{uid}/permissions")
+        if status != 200:
+            raise GrafanaError(f"GET /api/folders/{uid}/permissions: HTTP {status}")
+        granted = [
+            item
+            for item in permissions
+            if item.get("role") == ROLE and item.get("permission") == VIEW_PERMISSION
+        ]
+        if not granted:
+            raise SystemExit("ACL записан, но не подтверждён при чтении")
+    except GrafanaError as error:
+        raise SystemExit(f"Ошибка Grafana: {error}") from None
 
     with open(MARKER, "w", encoding="utf-8") as marker:
         marker.write(f"{FOLDER}:{ROLE}\n")

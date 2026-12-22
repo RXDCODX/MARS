@@ -6,10 +6,12 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts.Control;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
-public class VipAlertCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class VipAlertCommand(IMarsGrpcClient grpcClient, ILogger<VipAlertCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "vipalert";
 
@@ -59,8 +61,9 @@ public class VipAlertCommand(IMarsGrpcClient grpcClient) : BaseCommand
             );
             return CommandResult.Ok(response.Result);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Команда не выполнена: сервис недоступен.",
                 CommandErrorCode.TargetUnreachable

@@ -15,7 +15,6 @@ using MARS.MediaStorage.Infrastructure.Postgres.Data;
 using MARS.MediaStorage.Infrastructure.Postgres.Downloads;
 using MARS.MediaStorage.Infrastructure.Postgres.RandomMemes;
 using MARS.MediaStorage.Infrastructure.Postgres.Storage;
-using MARS.MediaStorage.Infrastructure.Telegram;
 using MARS.MediaStorage.Presentation.Storage;
 using MARS.MediaStorage.Presentation.Storage.Pages.Storage;
 using MARS.MediaStorage.Presentation.Storage.Services;
@@ -28,14 +27,12 @@ using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Platform.Infrastructure.YouTube;
 using MARS.Shared.Constants.MediaStorage;
 using MARS.Shared.Constants.Platform;
-using MARS.Shared.Contracts.Telegram;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Telegram.Bot;
 
 namespace MARS.MediaStorage.Host;
 
@@ -108,28 +105,8 @@ public class Program
         builder.Services.AddSingleton<IMediaEncoder, FfmpegMediaEncoder>();
         builder.Services.AddSingleton<IMediaTranscoder, MediaTranscoder>();
 
-        // Отчёт о перекодировании уходит в Telegram. Клиент регистрируется
-        // только когда задан токен, поэтому воркер получает nullable-мессенджер:
-        // без Telegram перекодирование всё равно работает.
-        builder.Services.AddMarsTelegramOptions(builder.Configuration);
-
-        var telegramBotToken = builder.Configuration.ResolveTelegramBotToken();
-
-        if (!string.IsNullOrEmpty(telegramBotToken))
-        {
-            builder.Services.AddSingleton<ITelegramBotClient>(
-                new TelegramBotClient(telegramBotToken)
-            );
-            builder.Services.AddSingleton<ITelegramAdminMessenger, TelegramAdminMessenger>();
-        }
-        else
-        {
-            // Без токена мессенджер тоже должен быть зарегистрирован: иначе
-            // ActivatorUtilities не сможет собрать MemeMediaTranscodeWorker и хост
-            // упадёт на старте. Nullable-аннотация в конструкторе для контейнера
-            // не значит ничего.
-            builder.Services.AddSingleton<ITelegramAdminMessenger, NullTelegramAdminMessenger>();
-        }
+        // Отчёт о перекодировании уходит в Telegram через MARS.Telegram gRPC;
+        // admin IDs и токен живут в MARS.Telegram, здесь ничего не настраивается.
 
         // Перекодирование мемов (AD13). Живёт здесь, а не в MARS.TwitchCore:
         // таблицы MemeOrder и Alerts принадлежат хранилищу, и ffmpeg тоже его.
@@ -175,7 +152,8 @@ public class Program
             (provider, _) =>
                 new MediaGitService(
                     provider.GetRequiredService<IOptions<MediaGitOptions>>().Value,
-                    provider.GetRequiredService<IWebHostEnvironment>().WebRootPath
+                    provider.GetRequiredService<IWebHostEnvironment>().WebRootPath,
+                    provider.GetRequiredService<ILogger<MediaGitService>>()
                 )
         );
         // Дорогой Git-статус кэшируется и обновляется в фоне: иначе страница

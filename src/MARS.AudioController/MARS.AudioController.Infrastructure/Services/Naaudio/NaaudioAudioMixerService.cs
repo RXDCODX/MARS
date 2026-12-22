@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MARS.AudioController.Application.Ports;
 using MARS.Shared.Kernel.Observability;
+using Microsoft.Extensions.Logging;
 using NAudio.CoreAudioApi;
 
 namespace MARS.AudioController.Infrastructure.Services.Naaudio;
@@ -11,8 +12,10 @@ namespace MARS.AudioController.Infrastructure.Services.Naaudio;
 /// исключений. Работает только на Windows.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-public sealed class NaaudioAudioMixerService(IBusinessActivityLogger businessActivity)
-    : IAudioMixerService
+public sealed class NaaudioAudioMixerService(
+    IBusinessActivityLogger businessActivity,
+    ILogger<NaaudioAudioMixerService> logger
+) : IAudioMixerService
 {
     private readonly List<AudioSessionControl> _mutedSessions = new();
     private readonly SemaphoreSlim _semaphore = new(1);
@@ -50,9 +53,14 @@ public sealed class NaaudioAudioMixerService(IBusinessActivityLogger businessAct
                         mutedProcessNames.Add(processName);
                     }
                 }
-                catch
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
                 {
                     // Сессия могла завершиться между перечислением и обращением.
+                    logger.LogDebug(ex, "Audio session became unavailable while muting");
                 }
             }
 
@@ -94,9 +102,14 @@ public sealed class NaaudioAudioMixerService(IBusinessActivityLogger businessAct
                 {
                     session.SimpleAudioVolume.Mute = false;
                 }
-                catch
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
                 {
                     // Сессия могла завершиться.
+                    logger.LogDebug(ex, "Audio session became unavailable while muting");
                 }
             }
 
@@ -156,8 +169,9 @@ public sealed class NaaudioAudioMixerService(IBusinessActivityLogger businessAct
                 ? "System"
                 : Process.GetProcessById((int)session.GetProcessID).ProcessName;
         }
-        catch
+        catch (Exception)
         {
+            // Процесс мог завершиться между перечислением и чтением имени.
             return "Unknown";
         }
     }

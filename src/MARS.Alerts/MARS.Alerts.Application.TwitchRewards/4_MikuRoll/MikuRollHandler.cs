@@ -101,9 +101,10 @@ public class MikuRollHandler(
         {
             result = await grpcClient.WaifuGacha.RollMikuManualAsync(twitchId, cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            result = null;
+            logger.LogWarning(ex, "MikuRoll manual: RPC failed for {TwitchId}", twitchId);
+            return "Не удалось выполнить miku roll.";
         }
 
         if (result?.Module is null)
@@ -145,9 +146,14 @@ public class MikuRollHandler(
                 {
                     result = await grpcClient.WaifuGacha.RollMikuFullAsync(user.TwitchId, ct);
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
-                    result = null;
+                    logger.LogWarning(
+                        ex,
+                        "MikuRoll: RPC failed for {UserName}",
+                        rewardEvent.UserName
+                    );
+                    return;
                 }
                 if (result?.Module is null)
                 {

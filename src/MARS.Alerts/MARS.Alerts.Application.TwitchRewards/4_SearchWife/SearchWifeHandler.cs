@@ -90,9 +90,10 @@ public class SearchWifeHandler(
                 cancellationToken
             );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            result = null;
+            logger.LogWarning(ex, "SearchWife manual: RPC failed for {TwitchId}", twitchId);
+            return "Не удалось выполнить поиск супруга.";
         }
 
         if (result?.Waifu is null)
@@ -178,9 +179,14 @@ public class SearchWifeHandler(
                         ct
                     );
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
-                    result = null;
+                    logger.LogWarning(
+                        ex,
+                        "SearchWife: RPC failed for {UserName}",
+                        rewardEvent.UserName
+                    );
+                    return;
                 }
                 if (result?.Waifu is null)
                 {

@@ -657,6 +657,7 @@ public sealed class MediaDownloadJobProcessor(
         }
         catch
         {
+            // Некорректный URL — расширение не определить, используем нейтральное.
             return ".bin";
         }
     }

@@ -6,10 +6,14 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Application.Services.Twitch;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
-public class WaifuUnmergeCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class WaifuUnmergeCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<WaifuUnmergeCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "waifuunmerge";
     public override string Description => "Развести супруга";
@@ -38,8 +42,9 @@ public class WaifuUnmergeCommand(IMarsGrpcClient grpcClient) : BaseCommand
         {
             message = await grpcClient.WaifuGacha.UnmergeHusbandAsync(twitchId, cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             message = null;
         }
         if (string.IsNullOrWhiteSpace(message))

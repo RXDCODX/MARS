@@ -387,8 +387,13 @@ public class ChannelRewardsManager(
                 ))
                 .ToList();
         }
-        catch (RpcException)
+        catch (OperationCanceledException)
         {
+            throw;
+        }
+        catch (RpcException ex)
+        {
+            logger.LogWarning(ex, "Failed to sync reward definitions from Alerts service");
             return 0;
         }
         var count = 0;

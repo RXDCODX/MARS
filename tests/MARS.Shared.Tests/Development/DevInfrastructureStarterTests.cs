@@ -257,6 +257,7 @@ public class DevInfrastructureStarterTests : IDisposable
                 "grafana",
                 "loki",
                 "alloy",
+                "alertmanager",
             ],
             background.Arguments
         );

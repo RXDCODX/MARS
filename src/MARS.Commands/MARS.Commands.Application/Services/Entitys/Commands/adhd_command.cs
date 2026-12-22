@@ -6,10 +6,12 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts.Control;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
-public class AdhdCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class AdhdCommand(IMarsGrpcClient grpcClient, ILogger<AdhdCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "adhd";
 
@@ -64,8 +66,9 @@ public class AdhdCommand(IMarsGrpcClient grpcClient) : BaseCommand
             );
             result = response.Result;
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             result = "Команда не выполнена: сервис недоступен.";
         }
 

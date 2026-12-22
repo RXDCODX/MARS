@@ -2,11 +2,11 @@ using MARS.MediaStorage.Application.Git;
 using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Application.RandomMemes;
 using MARS.MediaStorage.Domain.Entities;
+using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Constants.MediaStorage;
-using MARS.Shared.Contracts.Telegram;
+using MARS.Shared.Contracts.TelegramAdmin;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace MARS.MediaStorage.Infrastructure.Media;
 
@@ -20,16 +20,16 @@ namespace MARS.MediaStorage.Infrastructure.Media;
 /// не чаще раза в сутки, поэтому рестарты контейнера и частые деплои не
 /// превращаются в поток сообщений в Telegram.
 /// <para>
-/// Мессенджер и список администраторов nullable по той же причине, что и в
-/// <c>SiteUnavailableNotifier</c>: сервис должен работать без Telegram.
+/// Отправка идёт через gRPC MARS.Telegram; клиент gRPC может отсутствовать или
+/// быть не настроен, и тогда сервис продолжает работать без Telegram, сохраняя
+/// события перекодирования недоставленными.
 /// </para>
 /// </remarks>
 public class MemeMediaTranscodeWorker(
     IRandomMemeService memeService,
     MemeMediaPreparationService preparationService,
     IMemeTranscodeDigestRepository digestRepository,
-    ITelegramAdminMessenger? messenger,
-    IOptions<TelegramConfig> telegramConfig,
+    IMarsGrpcClient? grpcClient,
     ILogger<MemeMediaTranscodeWorker> logger,
     IMediaGitService? gitService = null,
     IHostApplicationLifetime? applicationLifetime = null,
@@ -243,6 +243,10 @@ public class MemeMediaTranscodeWorker(
             await memeService.SetFileNotConvertableAsync(order.Id, true, cancellationToken);
             order.IsFileNotConvertable = true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(
@@ -278,6 +282,10 @@ public class MemeMediaTranscodeWorker(
                 cancellationToken
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(
@@ -299,6 +307,10 @@ public class MemeMediaTranscodeWorker(
                 cancellationToken
             );
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogDebug(ex, "Не удалось очистить старые записи дайджеста");
@@ -312,6 +324,10 @@ public class MemeMediaTranscodeWorker(
         try
         {
             pending = await digestRepository.GetUndeliveredAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -336,6 +352,10 @@ public class MemeMediaTranscodeWorker(
                 return;
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Не удалось прочитать время последнего дайджеста");
@@ -343,14 +363,12 @@ public class MemeMediaTranscodeWorker(
             return;
         }
 
-        var admins = telegramConfig.Value?.AdminIds ?? [];
+        var telegramApi = grpcClient?.Telegram?.Admin;
 
-        if (messenger is null || admins.Length == 0)
+        if (telegramApi is null)
         {
             logger.LogInformation(
-                "Дайджест о перекодировании не отправлен: messenger={Configured}, администраторов={Admins}, событий={Pending}",
-                messenger is not null,
-                admins.Length,
+                "Дайджест о перекодировании не отправлен: Telegram gRPC не настроен, событий={Pending}",
                 pending.Count
             );
 
@@ -363,37 +381,105 @@ public class MemeMediaTranscodeWorker(
             await BuildGitNoteAsync(cancellationToken)
         );
         var parts = MemeMediaTranscodePolicy.SplitForTelegram(message);
-        var delivered = false;
+        var allDelivered = parts.Count > 0;
+        var allPartsHaveRecipientIds = true;
+        var hadZeroRecipients = false;
+        var hadPartialRecipients = false;
+        Exception? sendError = null;
+        HashSet<long>? commonRecipients = null;
+        var commonRecipientCount = -1;
 
-        foreach (var adminId in admins)
+        foreach (var part in parts)
         {
-            var adminReceivedEverything = true;
-
-            foreach (var part in parts)
+            try
             {
-                try
+                var reply = await telegramApi.SendToAdminsAsync(
+                    new AdminMessageRequest { Service = "MARS.MediaStorage", Message = part },
+                    cancellationToken
+                );
+
+                if (reply.Recipients <= 0)
                 {
-                    await messenger.SendAsync(adminId, part, cancellationToken);
+                    allDelivered = false;
+                    hadZeroRecipients = true;
+                    continue;
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+
+                if (reply.RecipientIds.Count > 0)
                 {
-                    throw;
+                    if (commonRecipients is null)
+                    {
+                        commonRecipients = [.. reply.RecipientIds];
+                    }
+                    else
+                    {
+                        commonRecipients.IntersectWith(reply.RecipientIds);
+                    }
                 }
-                catch (Exception ex)
+                else
                 {
-                    adminReceivedEverything = false;
-                    logger.LogWarning(
-                        ex,
-                        "Не удалось отправить дайджест о перекодировании администратору {AdminId}",
-                        adminId
-                    );
+                    allPartsHaveRecipientIds = false;
+                }
+
+                if (commonRecipientCount < 0)
+                {
+                    commonRecipientCount = reply.Recipients;
+                }
+                else if (commonRecipientCount != reply.Recipients)
+                {
+                    hadPartialRecipients = true;
                 }
             }
-
-            delivered |= adminReceivedEverything;
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                allDelivered = false;
+                sendError ??= ex;
+            }
         }
 
-        if (!delivered)
+        // Старый контракт gRPC возвращал только число получателей. Без
+        // идентификаторов нельзя доказать, что один админ получил все части,
+        // поэтому при расхождении числа получателей считаем доставку неполной.
+        if (allPartsHaveRecipientIds)
+        {
+            if (commonRecipients is null || commonRecipients.Count == 0)
+            {
+                allDelivered = false;
+            }
+        }
+        else if (hadPartialRecipients)
+        {
+            allDelivered = false;
+        }
+
+        if (hadZeroRecipients)
+        {
+            logger.LogInformation(
+                "Дайджест о перекодировании не доставлен: администраторов=0, событий={Pending}",
+                pending.Count
+            );
+        }
+
+        if (sendError is not null)
+        {
+            logger.LogWarning(
+                sendError,
+                "Не удалось отправить дайджест о перекодировании через MARS.Telegram"
+            );
+        }
+        else if (!allDelivered && !hadZeroRecipients)
+        {
+            logger.LogWarning(
+                "Дайджест о перекодировании не доставлен полностью: ни один администратор не получил все части, событий={Pending}",
+                pending.Count
+            );
+        }
+
+        if (!allDelivered)
         {
             return;
         }
@@ -405,6 +491,10 @@ public class MemeMediaTranscodeWorker(
                 now,
                 cancellationToken
             );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

@@ -44,7 +44,7 @@ otelcol.processor.attributes "mars_logs" {
 
   action {
     key    = "loki.attribute.labels"
-    value  = "level, activity_action, activity_platform, activity_outcome, activity_category"
+    value  = "level, category, activity_action, activity_platform, activity_outcome, activity_category"
     action = "insert"
   }
 
@@ -60,6 +60,23 @@ otelcol.processor.attributes "mars_logs" {
   action {
     key    = "mars.logs"
     action = "delete"
+  }
+
+  output {
+    logs = [otelcol.processor.transform.mars_logs.input]
+  }
+}
+
+otelcol.processor.transform "mars_logs" {
+  error_mode = "ignore"
+
+  log_statements {
+    context = "log"
+    statements = [
+      `set(attributes["category"], attributes["SourceContext"]) where attributes["SourceContext"] != nil`,
+      `set(body, Concat([body, attributes["exception.message"]], "\n")) where attributes["exception.message"] != nil`,
+      `set(body, Concat([body, attributes["exception.stacktrace"]], "\n")) where attributes["exception.stacktrace"] != nil`,
+    ]
   }
 
   output {

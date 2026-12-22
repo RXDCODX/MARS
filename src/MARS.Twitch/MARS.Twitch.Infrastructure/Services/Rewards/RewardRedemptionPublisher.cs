@@ -227,8 +227,9 @@ public class RewardRedemptionPublisher(
                     cancellationToken
                 );
             }
-            catch (RpcException)
+            catch (RpcException ex)
             {
+                logger.LogDebug(ex, "Failed to get media info for reward redemption");
                 media = null;
             }
         }
@@ -321,8 +322,13 @@ public class RewardRedemptionPublisher(
                 .FollowersEntitys.AsNoTracking()
                 .AnyAsync(f => f.UserId == userId, cancellationToken);
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to check follower status for user {UserId}", userId);
             return false;
         }
     }

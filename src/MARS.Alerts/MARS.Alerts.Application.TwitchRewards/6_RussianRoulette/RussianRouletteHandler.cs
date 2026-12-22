@@ -162,8 +162,13 @@ public class RussianRouletteHandler(
             {
                 waifuName = await grpcClient.WaifuGacha.GetWaifuNameForUserAsync(loser, ct);
             }
-            catch (RpcException)
+            catch (RpcException ex)
             {
+                logger.LogDebug(
+                    ex,
+                    "RussianRoulette: не удалось получить супруга для {UserId}",
+                    loser
+                );
                 waifuName = null;
             }
             if (waifuName is not null && Random.Shared.NextDouble() < 0.4)
@@ -207,9 +212,14 @@ public class RussianRouletteHandler(
                 ct
             );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            // ignore unavailable
+            // Запись результата не критична для завершения мини-игры.
+            logger.LogWarning(
+                ex,
+                "RussianRoulette: не удалось записать результат для {Winner}",
+                winner
+            );
         }
 
         lock (_stateLock)

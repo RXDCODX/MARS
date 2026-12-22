@@ -157,8 +157,9 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
             );
             return false;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Отмена вызывающей стороной — как и остальные ошибки подключения, возвращаем false.
             return false;
         }
         catch (Exception ex)
@@ -258,6 +259,7 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Отмена вызывающей стороной — штатный возврат null.
             return null;
         }
         catch (Exception ex)
@@ -349,6 +351,7 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                // Остановка клиента при DisposeAsync.
                 break;
             }
             catch (Exception ex)
@@ -385,8 +388,14 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
             {
                 await Task.Delay(delay, cancellationToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                // Остановка клиента при DisposeAsync.
+                break;
+            }
+            catch (OperationCanceledException ex)
+            {
+                _logger.LogWarning(ex, "Lavalink: неожиданная отмена задержки переподключения");
                 break;
             }
         }
@@ -537,8 +546,23 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
         {
             await _playerGate.WaitAsync(cancellationToken);
         }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Отмена вызывающей стороной — штатный возврат false.
+            return false;
+        }
+        catch (OperationCanceledException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Lavalink: неожиданная отмена ожидания player gate для guild {GuildId}",
+                guildId
+            );
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            // Клиент уже освобождён (DisposeAsync) — запрос отправить нельзя.
             return false;
         }
 
@@ -569,6 +593,7 @@ public sealed class LavalinkNodeClient : ILavalinkNodeClient, IAsyncDisposable
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Отмена вызывающей стороной — штатный возврат false.
             return false;
         }
         catch (Exception ex)

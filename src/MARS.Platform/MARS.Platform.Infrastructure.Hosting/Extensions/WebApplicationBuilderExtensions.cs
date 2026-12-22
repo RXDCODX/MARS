@@ -4,7 +4,6 @@ using MARS.Platform.Infrastructure.Hosting.HealthChecks;
 using MARS.Platform.Infrastructure.Hosting.Middleware;
 using MARS.Platform.Infrastructure.Hosting.Swagger;
 using MARS.Platform.Infrastructure.Observability.Logging;
-using MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 using MARS.Platform.Infrastructure.Observability.Telemetry;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
@@ -52,20 +51,8 @@ public static class WebApplicationBuilderExtensions
             builder.Environment.IsDevelopment()
         );
 
-        // Журнал в Telegram. Синк один на сервис и создаётся здесь, а не в
-        // настройке Serilog: та выполняется при сборке хоста, когда контейнера
-        // зависимостей ещё нет, а синку нужен собственный канал gRPC.
-        //
-        // Синк не использует контейнер: адрес и настройки берутся из
-        // конфигурации, а канал создаётся и освобождается самим синком. Иначе
-        // поднялся бы второй контейнер одиночных экземпляров, а его
-        // экземпляры никто не освободил бы.
-        var telegramLogSink = TelegramLogSink.TryCreate(builder.Configuration, serviceName);
-
         // Logging
-        builder.Host.UseSerilog(
-            (ctx, lc) => lc.AddMarsLogging(ctx.Configuration, serviceName, telegramLogSink)
-        );
+        builder.Host.UseSerilog((ctx, lc) => lc.AddMarsLogging(ctx.Configuration, serviceName));
 
         // Единый журнал бизнес-активностей. Имя сервиса нужно и для метки
         // Prometheus-счётчика, поэтому передаётся в конструктор реализации.

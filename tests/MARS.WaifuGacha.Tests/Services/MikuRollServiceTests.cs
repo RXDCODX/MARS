@@ -110,6 +110,17 @@ public class MikuRollServiceTests
     }
 
     [Fact]
+    public async Task GetNextMikuModuleAsync_RethrowsCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _service.GetNextMikuModuleAsync(cts.Token)
+        );
+    }
+
+    [Fact]
     public async Task NoPrizesYieldsEmptyList()
     {
         var prizes = await _service.GetMikuPrizesAsync(TestContext.Current.CancellationToken);

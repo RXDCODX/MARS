@@ -168,6 +168,7 @@ public class RandomMemeController(
         }
         catch (InvalidOperationException ex)
         {
+            logger.LogWarning(ex, "Invalid operation while updating meme type with ID {Id}", id);
             result = Ok(OperationResult<MemeTypeDto?>.Fail(ex.Message));
         }
         catch (Exception ex)
@@ -202,6 +203,7 @@ public class RandomMemeController(
         }
         catch (InvalidOperationException ex)
         {
+            logger.LogWarning(ex, "Invalid operation while deleting meme type with ID {Id}", id);
             result = Ok(OperationResult.Fail(ex.Message));
         }
         catch (Exception ex)
@@ -385,6 +387,7 @@ public class RandomMemeController(
         }
         catch (InvalidOperationException ex)
         {
+            logger.LogWarning(ex, "Invalid operation while updating meme order with ID {Id}", id);
             result = Ok(OperationResult<MemeOrderDto?>.Fail(ex.Message));
         }
         catch (Exception ex)

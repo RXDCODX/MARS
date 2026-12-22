@@ -43,9 +43,15 @@ public sealed class AllRefundRedemptionListener(
                 "AllRefund active window"
             );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            // сервис недоступен — поведение REST-клиента: false, игнорируем
+            // Сервис недоступен — сохраняем поведение REST-клиента: false.
+            logger.LogWarning(
+                ex,
+                "AllRefund: не удалось вернуть баллы за {RewardCode} ({MessageId})",
+                message.RewardCode,
+                message.MessageId
+            );
         }
 
         logger.LogInformation(

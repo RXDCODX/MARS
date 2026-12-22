@@ -90,17 +90,20 @@ public sealed class RandomMemRewardHandler(
                         ct
                     );
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
-                    media = null;
+                    logger.LogWarning(
+                        ex,
+                        "RandomMem: MediaStorage request for folder {FolderPath} failed for {UserName}",
+                        MemeFolderPath,
+                        user.DisplayName
+                    );
+                    return;
                 }
 
                 if (media is null)
                 {
-                    logger.LogWarning(
-                        "RandomMem queue {FolderPath} is empty or MediaStorage is unavailable",
-                        MemeFolderPath
-                    );
+                    logger.LogWarning("RandomMem queue {FolderPath} is empty", MemeFolderPath);
                     return;
                 }
 

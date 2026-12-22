@@ -12,8 +12,11 @@ namespace MARS.MediaStorage.Infrastructure.Git;
 /// совпадающем с HEAD. Это сохраняет staged-изменения других файлов в основном
 /// index и не позволяет случайно включить их в пользовательский коммит.
 /// </remarks>
-public sealed class MediaGitService(MediaGitOptions options, string? workDirectory = null)
-    : IMediaGitService
+public sealed class MediaGitService(
+    MediaGitOptions options,
+    string? workDirectory = null,
+    ILogger<MediaGitService>? logger = null
+) : IMediaGitService
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -84,7 +87,9 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (Exception ex)
         {
-            return GitSyncResult.Failed(SanitizeError(ex), isRepositoryReady: true);
+            var error = SanitizeError(ex);
+            logger?.LogError("Не удалось синхронизировать Git-хранилище: {Error}", error);
+            return GitSyncResult.Failed(error, isRepositoryReady: true);
         }
         finally
         {
@@ -135,7 +140,9 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (Exception ex)
         {
-            return GitSyncResult.Failed(SanitizeError(ex), isRepositoryReady: true);
+            var error = SanitizeError(ex);
+            logger?.LogError("Не удалось выполнить push Git-хранилища: {Error}", error);
+            return GitSyncResult.Failed(error, isRepositoryReady: true);
         }
         finally
         {
@@ -210,7 +217,9 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (Exception ex)
         {
-            return new GitStatusResult(false, [], null, SanitizeError(ex));
+            var error = SanitizeError(ex);
+            logger?.LogWarning("Не удалось получить статус Git-хранилища: {Error}", error);
+            return new GitStatusResult(false, [], null, error);
         }
         finally
         {
@@ -313,6 +322,7 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (RepositoryNotFoundException)
         {
+            logger?.LogWarning("Каталог {WorkDir} не является Git-репозиторием", WorkDir);
             return GitSyncResult.Failed(
                 $"Каталог '{WorkDir}' не является Git-репозиторием. "
                     + "Сначала клонируйте MEDIA_GIT_REPOSITORY_URL в MEDIA_STORAGE_HOST_PATH."
@@ -320,7 +330,9 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (Exception ex)
         {
-            return GitSyncResult.Failed(SanitizeError(ex));
+            var error = SanitizeError(ex);
+            logger?.LogWarning("Не удалось проверить Git-репозиторий: {Error}", error);
+            return GitSyncResult.Failed(error);
         }
     }
 
@@ -436,8 +448,22 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
             {
                 Directory.Delete(temporaryIndexDirectory.FullName, recursive: true);
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException ex)
+            {
+                logger?.LogDebug(
+                    ex,
+                    "Не удалось удалить временный Git index {Directory}",
+                    temporaryIndexDirectory.FullName
+                );
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                logger?.LogDebug(
+                    ex,
+                    "Не удалось удалить временный Git index {Directory}",
+                    temporaryIndexDirectory.FullName
+                );
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -512,14 +538,13 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
         }
         catch (Exception ex)
         {
+            var error = SanitizeError(ex);
             _pendingPush = true;
-            return new GitSyncResult(
-                true,
-                false,
-                committed,
-                true,
-                $"push не выполнен: {SanitizeError(ex)}"
+            logger?.LogError(
+                "Не удалось выполнить push Git-хранилища, изменения ожидают повторной отправки: {Error}",
+                error
             );
+            return new GitSyncResult(true, false, committed, true, $"push не выполнен: {error}");
         }
 
         _pendingPush = false;
@@ -696,8 +721,13 @@ public sealed class MediaGitService(MediaGitOptions options, string? workDirecto
             using var repository = new Repository(WorkDir);
             return !repository.Info.IsBare;
         }
-        catch
+        catch (Exception ex)
         {
+            logger?.LogDebug(
+                ex,
+                "Каталог {WorkDir} не является доступным Git-репозиторием",
+                WorkDir
+            );
             return false;
         }
     }

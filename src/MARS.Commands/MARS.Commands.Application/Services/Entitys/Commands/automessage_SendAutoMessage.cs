@@ -6,11 +6,15 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class AutomessageCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class AutomessageCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<AutomessageCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "automessage";
 
@@ -32,8 +36,9 @@ public class AutomessageCommand(IMarsGrpcClient grpcClient) : BaseCommand
             await grpcClient.Twitch.ExecuteAutoMessageAsync(cancellationToken);
             return CommandResult.Ok("Авто-сообщение отправлено.");
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось отправить авто-сообщение.",
                 CommandErrorCode.TargetUnreachable

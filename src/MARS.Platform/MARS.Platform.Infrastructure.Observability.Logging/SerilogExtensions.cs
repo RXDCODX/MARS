@@ -1,5 +1,4 @@
 using System.Text;
-using MARS.Platform.Infrastructure.Observability.Logging.Telegram;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using Microsoft.Extensions.Configuration;
 using Serilog;
@@ -9,8 +8,8 @@ namespace MARS.Platform.Infrastructure.Observability.Logging;
 public static class SerilogExtensions
 {
     /// <summary>
-    /// Базовая настройка логирования сервиса: консоль, OTLP-логи в Alloy и,
-    /// если он задан, синк доставки журнала в Telegram.
+    /// Базовая настройка логирования сервиса: консоль, файл (на хосте) и
+    /// OTLP-логи в Alloy.
     ///
     /// Пути наблюдаемости разные и не должны сходиться: трейсы по-прежнему идут
     /// на <c>Otlp:Endpoint</c> в Tempo, а логи — на <c>Serilog:OtlpEndpoint</c> в
@@ -28,16 +27,10 @@ public static class SerilogExtensions
     /// контейнеру он не нужен, потому что его stdout уже читает Alloy. Seq
     /// выпилен, единственный UI логов — Grafana.
     /// </summary>
-    /// <param name="telegramLogSink">
-    /// Синк доставки журнала в Telegram. Создаётся один раз на сервис и
-    /// передаётся сюда: настройка Serilog выполняется до сборки контейнера
-    /// зависимостей, и взять синк из контейнера там нельзя.
-    /// </param>
     public static LoggerConfiguration AddMarsLogging(
         this LoggerConfiguration loggerConfig,
         IConfiguration configuration,
-        string serviceName,
-        TelegramLogSink? telegramLogSink = null
+        string serviceName
     )
     {
         loggerConfig
@@ -64,6 +57,11 @@ public static class SerilogExtensions
                 // grpc-сокет (порт 4317), а синк по умолчанию шлёт HTTP/protobuf —
                 // без явного протокола записи молча не доходят до Loki.
                 options.Protocol = Serilog.Sinks.OpenTelemetry.OtlpProtocol.Grpc;
+                options.IncludedData |= Serilog
+                    .Sinks
+                    .OpenTelemetry
+                    .IncludedData
+                    .SourceContextAttribute;
                 options.ResourceAttributes = new Dictionary<string, object>
                 {
                     ["service.name"] = serviceName,
@@ -94,13 +92,6 @@ public static class SerilogExtensions
                     // ронять запуск сервиса.
                 }
             }
-        }
-
-        if (telegramLogSink is not null)
-        {
-            // Синк доставки в Telegram. Serilog освобождает синк сам: Logger.Dispose()
-            // освобождает все стоки, а у SerilogLoggerFactory dispose включён.
-            loggerConfig.WriteTo.Sink(telegramLogSink);
         }
 
         return loggerConfig;

@@ -3,6 +3,7 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Clients;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -11,7 +12,8 @@ namespace MARS.Commands.Application.Services.Entitys.Commands;
 /// <c>TwitchLeaderboardUsers</c> его базы), поэтому команда ходит туда по
 /// внутреннему API.
 /// </summary>
-public class MgLeadersCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class MgLeadersCommand(IMarsGrpcClient grpcClient, ILogger<MgLeadersCommand>? logger = null)
+    : BaseCommand
 {
     private const int TopCount = 3;
 
@@ -33,8 +35,9 @@ public class MgLeadersCommand(IMarsGrpcClient grpcClient) : BaseCommand
         {
             top = await grpcClient.Twitch.GetLeaderboardTopAsync(TopCount, cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             top = null;
         }
 

@@ -285,6 +285,7 @@ internal static class LavalinkProtocol
         }
         catch (JsonException)
         {
+            // Некорректный ответ узла — считаем, что одиночного трека нет.
             return null;
         }
     }
