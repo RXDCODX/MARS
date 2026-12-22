@@ -19,6 +19,7 @@ namespace MARS.Twitch.Tests.Services;
 /// смотрит именно в <c>TwitchBlacklistState.BlackListedUserIds</c>, и рассинхрон
 /// означал бы, что забаненный всё равно отвечает на команды.
 /// </summary>
+[Collection("TwitchBlacklistState")]
 public class TwitchBlackListServiceTests : IDisposable
 {
     private readonly ConcurrentBag<string> _original = TwitchBlacklistState.BlackListedUserIds;
@@ -182,3 +183,4 @@ public class TwitchBlackListServiceTests : IDisposable
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }
+

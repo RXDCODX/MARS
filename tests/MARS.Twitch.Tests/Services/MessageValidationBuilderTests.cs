@@ -9,6 +9,7 @@ using TwitchLib.Client.Enums;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
+using Xunit;
 
 namespace MARS.Twitch.Tests.Services;
 
@@ -20,6 +21,7 @@ namespace MARS.Twitch.Tests.Services;
 /// молчит и помечает проверку как проваленную, чтобы последующие громкие
 /// требования не добавили второго сообщения в чат.
 /// </summary>
+[Collection("TwitchBlacklistState")]
 public class MessageValidationBuilderTests
 {
     [Fact]
