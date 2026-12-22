@@ -378,10 +378,14 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
           e.currentTarget.volume = 1;
         }}
         onError={e => {
-          console.log(
-            "%c" + e,
-            "color: #7289DA; -webkit-text-stroke: 2px black; font-size: 72px; font-weight: bold;"
-          );
+          const video = e.currentTarget;
+
+          console.error("[PyroAlerts] Видео не загрузилось", {
+            mediaId: MediaInfo.mediaInfo.id,
+            src: video.src,
+            code: video.error?.code ?? null,
+            message: video.error?.message ?? null,
+          });
           reportAlertFailed(MediaInfo, "video-error");
           unmuteAll();
           unfreeze();
