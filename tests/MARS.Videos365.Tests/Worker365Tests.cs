@@ -1,8 +1,8 @@
 using System.Net;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
-using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Videos365.Application.Configuration;
 using MARS.Videos365.Application.Ports;
 using MARS.Videos365.Application.Services;
@@ -28,7 +28,9 @@ public class Worker365Tests
     public Worker365Tests()
     {
         _adminApi
-            .Setup(x => x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(new AdminMessageReply { Recipients = 1 });
     }
 

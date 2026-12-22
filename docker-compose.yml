@@ -34,12 +34,9 @@ x-service-defaults: &service-defaults
     Otlp__Endpoint: http://tempo:4317
     Serilog__OtlpEndpoint: http://alloy:4317
     mars.logs: otlp
-    # Доставка журнала в Telegram. Сборщик записей живёт в каждом сервисе
-    # (MARS.Shared), а принимает их MARS.Telegram — единственный владелец бота.
-    # Порог по умолчанию Error: на Warning чат утонул бы в потоке штатных
-    # сообщений и перестал бы быть местом, куда смотрят при разборе.
-    Telegram__LogEnabled: "${TELEGRAM_LOG_ENABLED:-true}"
-    Telegram__LogMinimumLevel: "${TELEGRAM_LOG_MINIMUM_LEVEL:-Error}"
+    # Доставка журнала в Telegram теперь идёт через Loki/Grafana Alerting →
+    # Alertmanager → MARS.Telegram. Настройки порогов и фильтров задаются
+    # правилами алертинга в Grafana, а не переменными окружения сервисов.
     # Межсервисные вызовы идут по h2c на 8081. AudioController живёт на
     # Windows-хосте и использует REST 30695.
     Grpc__Endpoints__TwitchCore: http://twitch-core:8081

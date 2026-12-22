@@ -49,7 +49,8 @@ public class ReleaseNotesScriptTests
             Assert.Equal(0, result.ExitCode);
             Assert.Equal("", result.StandardError);
             Assert.Equal(
-                Expected(feat, fix, chore, docs, test, other, breaking),
+                Expected(feat, fix, chore, docs, test, other, breaking)
+                    .Replace("\r\n", "\n", StringComparison.Ordinal),
                 result.StandardOutput.Replace("\r\n", "\n", StringComparison.Ordinal)
             );
             Assert.DoesNotContain(old, result.StandardOutput, StringComparison.Ordinal);

@@ -10,7 +10,8 @@ namespace MARS.Twitch.Infrastructure.Services.AutoHello;
 /// MARS.WaifuGacha. Бизнес-логика (кулдаун 20 часов, годовщина, выбор фразы)
 /// живёт во владельце супругов — в MARS.WaifuGacha.
 /// </summary>
-public class AutoHelloClient(IMarsGrpcClient grpcClient, ILogger<AutoHelloClient>? logger = null) : IAutoHelloService
+public class AutoHelloClient(IMarsGrpcClient grpcClient, ILogger<AutoHelloClient>? logger = null)
+    : IAutoHelloService
 {
     public async Task<string?> GetAutoHelloMessageAsync(string userId, string displayName)
     {

@@ -11,7 +11,10 @@ namespace MARS.Twitch.Infrastructure.Services.Rewards;
 /// имя супруга игрока. Владеет супругами MARS.WaifuGacha, поэтому запрос
 /// адресован туда напрямую по internal API, а не через RabbitMQ-ответы.
 /// </summary>
-public class WaifuGachaLookupClient(IMarsGrpcClient grpcClient, ILogger<WaifuGachaLookupClient>? logger = null) : IWaifuLookupService
+public class WaifuGachaLookupClient(
+    IMarsGrpcClient grpcClient,
+    ILogger<WaifuGachaLookupClient>? logger = null
+) : IWaifuLookupService
 {
     public async Task<string?> GetWaifuNameForUserAsync(
         string twitchUserId,

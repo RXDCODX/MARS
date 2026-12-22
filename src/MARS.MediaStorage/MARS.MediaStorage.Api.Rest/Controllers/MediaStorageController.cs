@@ -303,7 +303,10 @@ public class MediaStorageController(
             catch (Exception ex)
             {
                 // Best-effort restore of previous file before propagating failure.
-                logger?.LogDebug(ex, "Не удалось сохранить загруженный файл, восстанавливаем предыдущую версию");
+                logger?.LogDebug(
+                    ex,
+                    "Не удалось сохранить загруженный файл, восстанавливаем предыдущую версию"
+                );
                 await storage.RestoreAsync([existing.Id], false, cancellationToken);
                 throw;
             }

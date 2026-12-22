@@ -107,7 +107,10 @@ public class SoundMuteCoordinator(
         }
         catch (Grpc.Core.RpcException ex)
         {
-            logger.LogWarning(ex, "SoundRequest player was not unmuted: the service is unavailable");
+            logger.LogWarning(
+                ex,
+                "SoundRequest player was not unmuted: the service is unavailable"
+            );
         }
         catch (Exception ex)
         {

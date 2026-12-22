@@ -434,7 +434,10 @@ public class TelegramRandomMemService(
         catch (Exception ex)
         {
             // Degraded: состояние не загружено, остаётся значение по умолчанию.
-            logger.LogWarning(ex, "TelegramRandomMem: не удалось загрузить состояние включённости ленты");
+            logger.LogWarning(
+                ex,
+                "TelegramRandomMem: не удалось загрузить состояние включённости ленты"
+            );
         }
     }
 }

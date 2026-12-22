@@ -102,10 +102,14 @@ public class SiteUnavailableNotifierTests
     {
         var ct = TestContext.Current.CancellationToken;
         var api = new Mock<ITelegramAdminApi>();
-        api
-            .Setup(x => x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()))
+        api.Setup(x =>
+                x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(new AdminMessageReply { Recipients = 0 });
-        var notifier = new SiteUnavailableNotifier(api.Object, NullLogger<SiteUnavailableNotifier>.Instance);
+        var notifier = new SiteUnavailableNotifier(
+            api.Object,
+            NullLogger<SiteUnavailableNotifier>.Instance
+        );
 
         var result = await notifier.NotifyAsync(Site, new InvalidOperationException("down"), ct);
 

@@ -128,7 +128,11 @@ public class HelloVideoWorker(
                     }
                     catch (RpcException ex)
                     {
-                        logger.LogWarning(ex, "Failed to check fumo user for {UserId}", args.ChatMessage.UserId);
+                        logger.LogWarning(
+                            ex,
+                            "Failed to check fumo user for {UserId}",
+                            args.ChatMessage.UserId
+                        );
                         hasFumo = false;
                     }
 

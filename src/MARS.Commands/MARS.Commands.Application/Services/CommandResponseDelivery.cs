@@ -4,10 +4,10 @@ using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
-using Microsoft.Extensions.Logging;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Twitch.Control;
+using Microsoft.Extensions.Logging;
 using ProtoDiscord = MARS.Shared.Contracts.Discord.Control;
 
 namespace MARS.Commands.Application.Services;
@@ -118,10 +118,10 @@ public sealed class CommandResponseDelivery(
                 }
             }
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-            logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
-        }
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var text = ApplyMention(payload.Text, BuildMention(payload), 0);
@@ -183,10 +183,10 @@ public sealed class CommandResponseDelivery(
                 return;
             }
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-            logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
-        }
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var text = ApplyMention(payload.Text, BuildMention(payload), DiscordMaxLength);
@@ -213,10 +213,10 @@ public sealed class CommandResponseDelivery(
                 return;
             }
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-            logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
-        }
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var fallbackCaption = ApplyMention(caption, BuildMention(payload), DiscordMaxLength);
@@ -285,10 +285,13 @@ public sealed class CommandResponseDelivery(
                     }
                 }
                 catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-            logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
-        }
+                {
+                    // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                    logger?.LogDebug(
+                        ex,
+                        "Reply delivery failed; falling back to non-reply message"
+                    );
+                }
             }
 
             var fallbackCaption = ApplyMention(caption, BuildMention(payload), TelegramMaxLength);
@@ -334,10 +337,10 @@ public sealed class CommandResponseDelivery(
                 }
             }
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-            logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
-        }
+            {
+                // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
+                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+            }
         }
 
         var text = ApplyMention(payload.Text, BuildMention(payload), TelegramMaxLength);

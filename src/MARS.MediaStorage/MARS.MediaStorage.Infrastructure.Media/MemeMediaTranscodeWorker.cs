@@ -391,11 +391,7 @@ public class MemeMediaTranscodeWorker(
             try
             {
                 var reply = await telegramApi.SendToAdminsAsync(
-                    new AdminMessageRequest
-                    {
-                        Service = "MARS.MediaStorage",
-                        Message = part,
-                    },
+                    new AdminMessageRequest { Service = "MARS.MediaStorage", Message = part },
                     cancellationToken
                 );
 

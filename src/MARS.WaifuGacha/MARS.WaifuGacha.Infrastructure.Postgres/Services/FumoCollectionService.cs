@@ -137,7 +137,11 @@ public class FumoCollectionService(
         catch (Exception ex)
         {
             // Деградация записи коллекции: возвращаем пустую статистику, но не теряем исключение.
-            logger?.LogWarning(ex, "Не удалось записать ролл фумо в коллекцию пользователя {TwitchUserId}", twitchUserId);
+            logger?.LogWarning(
+                ex,
+                "Не удалось записать ролл фумо в коллекцию пользователя {TwitchUserId}",
+                twitchUserId
+            );
             return new FumoCollectionStats
             {
                 CollectedCount = 0,
@@ -171,7 +175,11 @@ public class FumoCollectionService(
         catch (Exception ex)
         {
             // Деградация чтения статистики коллекции: возвращаем нули.
-            logger?.LogWarning(ex, "Не удалось прочитать статистику коллекции фумо пользователя {TwitchUserId}", twitchUserId);
+            logger?.LogWarning(
+                ex,
+                "Не удалось прочитать статистику коллекции фумо пользователя {TwitchUserId}",
+                twitchUserId
+            );
             return (0, 0);
         }
     }

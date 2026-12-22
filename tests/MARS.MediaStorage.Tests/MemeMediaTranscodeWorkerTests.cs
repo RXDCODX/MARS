@@ -59,7 +59,9 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
     {
         var admin = new Mock<ITelegramAdminApi>();
         admin
-            .Setup(x => x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(new AdminMessageReply { Recipients = 1 });
         var telegramApi = new Mock<ITelegramApi>();
         telegramApi.SetupGet(x => x.Admin).Returns(admin.Object);
@@ -106,11 +108,13 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             .Setup(x =>
                 x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync((AdminMessageRequest request, CancellationToken _) =>
-            {
-                sent.Add(request.Message);
-                return new AdminMessageReply { Recipients = recipients };
-            });
+            .ReturnsAsync(
+                (AdminMessageRequest request, CancellationToken _) =>
+                {
+                    sent.Add(request.Message);
+                    return new AdminMessageReply { Recipients = recipients };
+                }
+            );
 
         var telegramApi = new Mock<ITelegramApi>();
         telegramApi.SetupGet(x => x.Admin).Returns(admin.Object);
@@ -388,7 +392,8 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
         admin.Verify(
-            x => x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()),
+            x =>
+                x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>()),
             Times.Once
         );
         Assert.Null(Assert.Single(digest.Items).DeliveredAtUtc);

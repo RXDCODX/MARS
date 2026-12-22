@@ -137,7 +137,11 @@ public class MikuCollectionService(
         catch (Exception ex)
         {
             // Деградация записи коллекции: возвращаем пустую статистику, но не теряем исключение.
-            logger?.LogWarning(ex, "Не удалось записать ролл Miku в коллекцию пользователя {TwitchUserId}", twitchUserId);
+            logger?.LogWarning(
+                ex,
+                "Не удалось записать ролл Miku в коллекцию пользователя {TwitchUserId}",
+                twitchUserId
+            );
             return new MikuCollectionStats
             {
                 CollectedCount = 0,
@@ -169,7 +173,11 @@ public class MikuCollectionService(
         catch (Exception ex)
         {
             // Деградация чтения статистики коллекции: возвращаем нули.
-            logger?.LogWarning(ex, "Не удалось прочитать статистику коллекции Miku пользователя {TwitchUserId}", twitchUserId);
+            logger?.LogWarning(
+                ex,
+                "Не удалось прочитать статистику коллекции Miku пользователя {TwitchUserId}",
+                twitchUserId
+            );
             return (0, 0);
         }
     }

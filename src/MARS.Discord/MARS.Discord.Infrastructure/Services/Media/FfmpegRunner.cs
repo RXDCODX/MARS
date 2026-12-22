@@ -22,7 +22,8 @@ public sealed class FfmpegRunner : IFfmpegRunner
 
     public FfmpegRunner(ILogger<FfmpegRunner>? logger = null)
     {
-        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<FfmpegRunner>.Instance;
+        _logger =
+            logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<FfmpegRunner>.Instance;
     }
 
     public async Task<bool> RunAsync(

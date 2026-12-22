@@ -183,4 +183,3 @@ public class TwitchBlackListServiceTests : IDisposable
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }
-

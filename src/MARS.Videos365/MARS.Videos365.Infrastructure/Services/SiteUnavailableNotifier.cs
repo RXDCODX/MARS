@@ -35,9 +35,7 @@ public sealed class SiteUnavailableNotifier
         IMarsGrpcClient grpcClient,
         ILogger<SiteUnavailableNotifier> logger
     )
-        : this(grpcClient?.Telegram?.Admin, logger)
-    {
-    }
+        : this(grpcClient?.Telegram?.Admin, logger) { }
 
     /// <summary>
     /// Отправляет сообщение администраторам. Ошибка отправки попадает в результат.
@@ -71,11 +69,7 @@ public sealed class SiteUnavailableNotifier
         try
         {
             var reply = await _telegramApi.SendToAdminsAsync(
-                new AdminMessageRequest
-                {
-                    Service = "MARS.Videos365",
-                    Message = message,
-                },
+                new AdminMessageRequest { Service = "MARS.Videos365", Message = message },
                 cancellationToken
             );
 
