@@ -411,10 +411,6 @@ services:
       # в пустой массив молча). Отдельный чат удобнее: журнал идёт постоянно,
       # а уведомления администраторам — редко и по делу.
       Telegram__LogChatIds__0: "${TELEGRAM_LOG_CHAT_ID:-}"
-      # Сколько записей в минуту принимается от одного сервиса. Лимит стоит
-      # здесь, а не у отправителей: там видны только свои записи, а суммарный
-      # поток не виден никому.
-      Telegram__LogRateLimitPerMinute: "${TELEGRAM_LOG_RATE_LIMIT_PER_MINUTE:-5}"
       Telegram__ApiId: "${TELEGRAM_API_ID:-}"
       Telegram__ApiHash: "${TELEGRAM_API_HASH:-}"
       Telegram__PhoneNumber: "${TELEGRAM_PHONE_NUMBER:-}"
@@ -937,6 +933,7 @@ services:
       GRAFANA_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-mars}
       GRAFANA_FOLDER: MARS
       GRAFANA_ROLE: Viewer
+      GRAFANA_PUBLIC_URL: ${GRAFANA_ROOT_URL:-http://localhost:6001/grafana/}
     volumes:
       - ./infrastructure/grafana/apply-folder-permissions.py:/apply.py:ro
     command: ["sh", "-c", "python /apply.py || exit 1; exec sleep infinity"]

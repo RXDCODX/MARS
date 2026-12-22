@@ -215,8 +215,6 @@ public class Program
 
         app.MapGrpcService<MARS.Telegram.Api.Rest.Grpc.TelegramAdminGrpcService>()
             .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
-        app.MapGrpcService<MARS.Telegram.Api.Rest.Grpc.TelegramLogGrpcService>()
-            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGrpcService<MARS.Telegram.Api.Rest.Grpc.TelegramMessageGrpcService>()
             .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
 

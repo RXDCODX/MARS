@@ -20,7 +20,6 @@ using MARS.Shared.Contracts.Shikimori;
 using MARS.Shared.Contracts.SoundRequest.Control;
 using MARS.Shared.Contracts.Steam;
 using MARS.Shared.Contracts.TelegramAdmin;
-using MARS.Shared.Contracts.TelegramLog;
 using MARS.Shared.Contracts.TelegramMessage;
 using MARS.Shared.Contracts.Tts.Control;
 using MARS.Shared.Contracts.Twitch.Control;
@@ -170,19 +169,6 @@ public static class GrpcClientExtensions
         services
             .AddGrpcClient<TelegramAdminService.TelegramAdminServiceClient>(
                 "TelegramAdmin",
-                (serviceProvider, options) =>
-                {
-                    var endpoints = serviceProvider
-                        .GetRequiredService<IOptions<GrpcOptions>>()
-                        .Value;
-                    options.Address = new Uri(ResolveEndpoint(endpoints, "Telegram"));
-                }
-            )
-            .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
-
-        services
-            .AddGrpcClient<TelegramLogService.TelegramLogServiceClient>(
-                "TelegramLog",
                 (serviceProvider, options) =>
                 {
                     var endpoints = serviceProvider

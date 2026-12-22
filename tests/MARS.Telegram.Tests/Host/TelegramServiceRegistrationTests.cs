@@ -37,7 +37,6 @@ public class TelegramServiceRegistrationTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<TelegramMessageGrpcService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<TelegramAdminGrpcService>());
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<TelegramLogGrpcService>());
     }
 
     [Fact]

@@ -7,7 +7,7 @@ global:
 
 route:
   receiver: telegram
-  group_by: [alertname, service, instance]
+  group_by: [alertname, service, instance, container, level]
   group_wait: 10s
   group_interval: 5m
   repeat_interval: 4h

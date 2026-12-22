@@ -13,7 +13,6 @@ using MARS.Shared.Contracts.Shikimori;
 using MARS.Shared.Contracts.SoundRequest.Control;
 using MARS.Shared.Contracts.Steam;
 using MARS.Shared.Contracts.TelegramAdmin;
-using MARS.Shared.Contracts.TelegramLog;
 using MARS.Shared.Contracts.TelegramMessage;
 using MARS.Shared.Contracts.Tts.Control;
 using MARS.Shared.Contracts.Twitch.Control;
@@ -133,7 +132,6 @@ public class MarsGrpcClientTests
     [InlineData(typeof(MediaStorageService.MediaStorageServiceClient))]
     [InlineData(typeof(DiscordMessageService.DiscordMessageServiceClient))]
     [InlineData(typeof(TelegramAdminService.TelegramAdminServiceClient))]
-    [InlineData(typeof(TelegramLogService.TelegramLogServiceClient))]
     [InlineData(typeof(TelegramMessageService.TelegramMessageServiceClient))]
     [InlineData(typeof(SoundRequestControlService.SoundRequestControlServiceClient))]
     [InlineData(typeof(TtsControlService.TtsControlServiceClient))]
@@ -162,10 +160,7 @@ public class MarsGrpcClientTests
         var client = provider.GetRequiredService<IMarsGrpcClient>();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            client.Telegram.Logs.PublishAsync(
-                new LogEntryRequest(),
-                TestContext.Current.CancellationToken
-            )
+            client.Telegram.Messages.SendAsync(1, "x", TestContext.Current.CancellationToken)
         );
     }
 }
