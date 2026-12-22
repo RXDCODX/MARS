@@ -7,11 +7,15 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.MediaStorage;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class GetAllKeyWordsForAlertsCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class GetAllKeyWordsForAlertsCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<GetAllKeyWordsForAlertsCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "getAllKeyWordsForAlerts";
     public override string Description => "Получить все ключевые слова для активации алертов";
@@ -38,8 +42,13 @@ public class GetAllKeyWordsForAlertsCommand(IMarsGrpcClient grpcClient) : BaseCo
                 keywords.Length == 0 ? "Ключевые слова не найдены." : string.Join("#", keywords)
             );
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "Failed to get alert keywords");
             return CommandResult.Fail(
                 "Не удалось получить ключевые слова алертов.",
                 CommandErrorCode.TargetUnreachable

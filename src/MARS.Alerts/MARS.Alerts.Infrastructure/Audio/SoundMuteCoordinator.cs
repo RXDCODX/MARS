@@ -48,9 +48,9 @@ public class SoundMuteCoordinator(
         {
             await grpcClient.SoundRequest.MuteAllAsync();
         }
-        catch (Grpc.Core.RpcException)
+        catch (Grpc.Core.RpcException ex)
         {
-            logger.LogWarning("SoundRequest player was not muted: the service is unavailable");
+            logger.LogWarning(ex, "SoundRequest player was not muted: the service is unavailable");
         }
         catch (Exception ex)
         {
@@ -67,9 +67,9 @@ public class SoundMuteCoordinator(
                 _isMuted = true;
             }
         }
-        catch (Grpc.Core.RpcException)
+        catch (Grpc.Core.RpcException ex)
         {
-            logger.LogWarning("TTS was not muted: the service is unavailable");
+            logger.LogWarning(ex, "TTS was not muted: the service is unavailable");
         }
         catch (Exception ex)
         {
@@ -105,9 +105,9 @@ public class SoundMuteCoordinator(
         {
             await grpcClient.SoundRequest.UnmuteAllAsync();
         }
-        catch (Grpc.Core.RpcException)
+        catch (Grpc.Core.RpcException ex)
         {
-            logger.LogWarning("SoundRequest player was not unmuted: the service is unavailable");
+            logger.LogWarning(ex, "SoundRequest player was not unmuted: the service is unavailable");
         }
         catch (Exception ex)
         {
@@ -121,9 +121,9 @@ public class SoundMuteCoordinator(
 
             _isMuted = false;
         }
-        catch (Grpc.Core.RpcException)
+        catch (Grpc.Core.RpcException ex)
         {
-            logger.LogWarning("TTS was not unmuted: the service is unavailable");
+            logger.LogWarning(ex, "TTS was not unmuted: the service is unavailable");
         }
         catch (Exception ex)
         {

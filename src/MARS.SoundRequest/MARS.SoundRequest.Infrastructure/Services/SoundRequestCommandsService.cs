@@ -813,6 +813,7 @@ public class SoundRequestCommandsService(
         catch (Exception ex)
         {
             result = $"❌ Исключение: {ex.Message}";
+            logger.LogError(ex, "Не удалось изменить позицию трека {QueueItemId} в очереди", queueItemId);
         }
 
         return result;

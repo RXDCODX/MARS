@@ -10,7 +10,10 @@ namespace MARS.Commands.Api.Controllers;
 [ApiController]
 [Route("api/Commands/download-jobs")]
 [ExcludeFromCodeCoverage]
-public sealed class DownloadJobsController(IMarsGrpcClient grpcClient) : ControllerBase
+public sealed class DownloadJobsController(
+    IMarsGrpcClient grpcClient,
+    Microsoft.Extensions.Logging.ILogger<DownloadJobsController>? logger = null
+) : ControllerBase
 {
     [HttpGet("{jobId}")]
     public async Task<ActionResult<OperationResult<DownloadJobStatusDto>>> GetStatus(
@@ -51,8 +54,13 @@ public sealed class DownloadJobsController(IMarsGrpcClient grpcClient) : Control
 
             return Ok(OperationResult<DownloadJobStatusDto>.Ok(dto));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "DownloadJobs boundary error");
             return Ok(OperationResult<DownloadJobStatusDto>.Fail(ex.Message));
         }
     }
@@ -96,8 +104,13 @@ public sealed class DownloadJobsController(IMarsGrpcClient grpcClient) : Control
 
             return Ok(OperationResult<DownloadJobStatusDto>.Ok(dto));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "DownloadJobs boundary error");
             return Ok(OperationResult<DownloadJobStatusDto>.Fail(ex.Message));
         }
     }

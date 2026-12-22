@@ -5,6 +5,7 @@ using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Modules.Alerts.Infrastructure.Postgres.Services;
 
@@ -21,7 +22,8 @@ namespace MARS.Modules.Alerts.Infrastructure.Postgres.Services;
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class AdhdLayoutService(
     IDbContextFactory<AlertsDbContext> factory,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    ILogger<AdhdLayoutService>? logger = null
 ) : IAdhdLayoutService
 {
     /// <summary>Ключ единственной строки настройки.</summary>
@@ -47,6 +49,7 @@ public sealed class AdhdLayoutService(
         }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "Failed to read ADHD layout config");
             result = OperationResult<AdhdLayoutConfigDto>.Fail(
                 $"Не удалось прочитать настройку: {ex.Message}"
             );
@@ -102,6 +105,7 @@ public sealed class AdhdLayoutService(
             }
             catch (Exception ex)
             {
+                logger?.LogError(ex, "Failed to save ADHD layout config");
                 result = OperationResult<AdhdLayoutConfigDto>.Fail(
                     $"Не удалось сохранить настройку: {ex.Message}"
                 );
