@@ -274,6 +274,8 @@ Telegram через `MARS.Telegram`. Старый per-service Serilog sink уд�
 
 `TELEGRAM_LOG_CHAT_ID` используется для уведомлений: cookie-уведомлений (например, YouTube) и алертов Grafana (ошибки/фатальные логи через Alertmanager→`MARS.Telegram`). Журнал бизнес-активностей идёт в Loki.
 
+Как настраивать правила, чёрные/белые списки и проверять доставку — в [docs/telegram-log-alerts.md](docs/telegram-log-alerts.md).
+
 ## Базы данных
 
 На каждый сервис — своя база и своя роль с таким же именем. Базы и роли приводит
