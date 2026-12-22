@@ -1,3 +1,5 @@
+using MARS.Twitch.Domain.Entities;
+
 namespace MARS.Twitch.Infrastructure.Services.Management;
 
 /// <summary>
@@ -111,10 +113,33 @@ public static class TwitchAuthorizationLink
     /// Адрес обработчика кода. Обязан совпадать с тем, который уйдёт в обмене, —
     /// Twitch сравнивает строки точно.
     /// </param>
-    public static string Build(string clientId, string redirectUri) =>
-        "https://id.twitch.tv/oauth2/authorize"
-        + $"?response_type=code"
-        + $"&client_id={clientId}"
-        + $"&redirect_uri={redirectUri}"
-        + $"&scope={string.Join('+', Scopes)}";
+    public static string Build(
+        string clientId,
+        string redirectUri,
+        TwitchAccountKind account = TwitchAccountKind.Owner,
+        string? state = null
+    ) => Build(clientId, redirectUri, account.ToString().ToLowerInvariant(), state);
+
+    public static string Build(
+        string clientId,
+        string redirectUri,
+        string account,
+        string? state = null
+    )
+    {
+        var scopes = string.Equals(account, "bot", StringComparison.OrdinalIgnoreCase)
+            ? new[] { "chat:read", "chat:edit", "user:bot" }
+            : Scopes;
+        var url =
+            "https://id.twitch.tv/oauth2/authorize"
+            + $"?response_type=code"
+            + $"&client_id={clientId}"
+            + $"&redirect_uri={redirectUri}"
+            + $"&scope={string.Join('+', scopes)}";
+        if (!string.IsNullOrWhiteSpace(state))
+        {
+            url += $"&state={Uri.EscapeDataString(state)}";
+        }
+        return url;
+    }
 }

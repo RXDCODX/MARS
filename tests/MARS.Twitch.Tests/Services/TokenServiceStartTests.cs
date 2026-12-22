@@ -439,7 +439,7 @@ public class TokenServiceStartTests
             BindingFlags.Instance | BindingFlags.NonPublic
         )!;
 
-        await (Task)method.Invoke(service, [cancellationToken])!;
+        await (Task)method.Invoke(service, [TwitchAccountKind.Owner, cancellationToken])!;
     }
 
     /// <summary>
@@ -459,7 +459,7 @@ public class TokenServiceStartTests
     {
         public int Calls { get; private set; }
 
-        public Task<bool> NotifyMissingTokenAsync()
+        public Task<bool> NotifyMissingTokenAsync(TwitchAccountKind kind = TwitchAccountKind.Owner)
         {
             Calls++;
 
@@ -474,7 +474,7 @@ public class TokenServiceStartTests
 
         public bool Deliver { get; set; }
 
-        public Task<bool> NotifyMissingTokenAsync()
+        public Task<bool> NotifyMissingTokenAsync(TwitchAccountKind kind = TwitchAccountKind.Owner)
         {
             Calls++;
 
@@ -531,7 +531,9 @@ public class TokenServiceStartTests
     /// <summary>Нотификатор-заглушка для тестов, которым всё равно.</summary>
     private sealed class SilentNotifier : ITwitchAuthNotifier
     {
-        public Task<bool> NotifyMissingTokenAsync() => Task.FromResult(true);
+        public Task<bool> NotifyMissingTokenAsync(
+            TwitchAccountKind kind = TwitchAccountKind.Owner
+        ) => Task.FromResult(true);
     }
 
     private async Task SeedAsync(string accessToken, TimeSpan? expiresIn = null)
@@ -546,6 +548,7 @@ public class TokenServiceStartTests
                 RefreshToken = "refresh",
                 ExpiresIn = expiresIn ?? TimeSpan.FromHours(1),
                 WhenCreated = DateTime.Now,
+                AccountKind = TwitchAccountKind.Owner,
             }
         );
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);

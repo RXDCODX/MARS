@@ -41,6 +41,8 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
             .IsUnique()
             .HasFilter("\"NormalizedEmoji\" IS NOT NULL");
 
+        modelBuilder.Entity<TokenInfo>().HasIndex(e => e.AccountKind).IsUnique();
+
         modelBuilder.HasDefaultSchema("twitch");
 
         // FollowerInfo -> TwitchUserEntity (one-to-one)

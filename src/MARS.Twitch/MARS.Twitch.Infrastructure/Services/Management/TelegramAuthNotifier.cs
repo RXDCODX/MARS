@@ -4,6 +4,7 @@ using Grpc.Core;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Shared.Contracts.TelegramAdmin;
+using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Extensions;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Api.Interfaces;
@@ -33,7 +34,9 @@ public class TelegramAuthNotifier(
 ) : ITwitchAuthNotifier
 {
     /// <inheritdoc />
-    public async Task<bool> NotifyMissingTokenAsync()
+    public async Task<bool> NotifyMissingTokenAsync(
+        TwitchAccountKind kind = TwitchAccountKind.Owner
+    )
     {
         try
         {
@@ -47,7 +50,13 @@ public class TelegramAuthNotifier(
                 return false;
             }
 
-            var authUrl = TwitchAuthorizationLink.Build(api.Settings.ClientId, handler);
+            var state = TwitchOAuthState.Create(kind, api.Settings.Secret ?? string.Empty);
+            var authUrl = TwitchAuthorizationLink.Build(
+                api.Settings.ClientId,
+                handler,
+                kind,
+                state
+            );
 
             // null означает отказ сервиса: не настроен, недоступен или не доставил
             // ни одному администратору. Причина уже записана клиентом.

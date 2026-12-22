@@ -32,4 +32,10 @@ public interface ITwitchConnectionState
 
     /// <summary>Идёт ли сейчас переподключение.</summary>
     bool IsReconnecting { get; }
+
+    /// <summary>Активный аккаунт чата (owner/bot).</summary>
+    string ActiveChatAccount { get; }
+
+    /// <summary>Используется ли fallback на владельца для чата.</summary>
+    bool IsChatFallback { get; }
 }

@@ -1,6 +1,7 @@
 using System.Threading;
 using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Application.Configuration;
+using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services;
 using Microsoft.Extensions.Hosting;
@@ -51,6 +52,12 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
 
     public bool IsReconnecting { get; private set; }
 
+    public string ActiveChatAccount { get; private set; } = "owner";
+
+    public bool IsChatFallback { get; private set; }
+
+    private TwitchAccountKind _activeChatKind = TwitchAccountKind.Owner;
+
     private CancellationTokenSource? _reconnectCts;
     private Task? _reconnectTask;
     private bool _manualDisconnect;
@@ -94,6 +101,12 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
         TwitchClientProxy.GetProxyInstance(Client).ReplaceClient(_client);
 
         WireEvents();
+
+        if (_tokenService is not null)
+        {
+            _tokenService.TokenAvailable += () => _ = TryReconnectAsync();
+            _tokenService.BotTokenAvailable += () => _ = TryReconnectAsync();
+        }
     }
 
     private ConnectionCredentials? TryCreateCredentials(string? oauth)
@@ -202,7 +215,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
         // Фиксируем понятную причину для /status; ретраи пойдут через transport
         // OnError и health-check, которые каждый раз берут актуальный токен из БД,
         // поэтому после повторной авторизации переподключение произойдёт само.
-        _client.OnIncorrectLogin += (_, _) =>
+        _client.OnIncorrectLogin += async (_, _) =>
         {
             LastDisconnectedAt = DateTime.Now;
             LastDisconnectReason = "Login authentication failed";
@@ -212,7 +225,15 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
                     + "валидного токена в БД подключение восстановится автоматически."
             );
 
-            return Task.CompletedTask;
+            if (_tokenService is not null)
+            {
+                await _tokenService.MarkNeedsReauthAsync(
+                    _activeChatKind,
+                    "chat login authentication failed"
+                );
+            }
+
+            _ = TryReconnectAsync();
         };
     }
 
@@ -481,7 +502,31 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
                 return;
             }
 
-            var dbToken = await _tokenService.GetValidTokenAsync(CancellationToken.None);
+            TokenInfo? dbToken = null;
+            var fallback = false;
+            var botToken = await _tokenService.GetValidTokenAsync(
+                TwitchAccountKind.Bot,
+                CancellationToken.None
+            );
+            if (botToken is not null && !string.IsNullOrWhiteSpace(botToken.AccessToken))
+            {
+                dbToken = botToken;
+                _activeChatKind = TwitchAccountKind.Bot;
+                fallback = false;
+            }
+            else
+            {
+                var ownerToken = await _tokenService.GetValidTokenAsync(
+                    TwitchAccountKind.Owner,
+                    CancellationToken.None
+                );
+                if (ownerToken is not null && !string.IsNullOrWhiteSpace(ownerToken.AccessToken))
+                {
+                    dbToken = ownerToken;
+                    _activeChatKind = TwitchAccountKind.Owner;
+                    fallback = true;
+                }
+            }
 
             if (dbToken is null || string.IsNullOrWhiteSpace(dbToken.AccessToken))
             {
@@ -493,6 +538,8 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
             }
 
             accessToken = dbToken.AccessToken;
+            ActiveChatAccount = _activeChatKind.ToString().ToLowerInvariant();
+            IsChatFallback = fallback;
         }
         catch (Exception ex)
         {
@@ -597,9 +644,17 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
 
         try
         {
-            _api.Settings.AccessToken = accessToken;
-            var response = await _api.Helix.Users.GetUsersAsync();
-            return response.Users.FirstOrDefault()?.Login;
+            var previous = _api.Settings.AccessToken;
+            try
+            {
+                _api.Settings.AccessToken = accessToken;
+                var response = await _api.Helix.Users.GetUsersAsync();
+                return response.Users.FirstOrDefault()?.Login;
+            }
+            finally
+            {
+                _api.Settings.AccessToken = previous;
+            }
         }
         catch (Exception ex)
         {
