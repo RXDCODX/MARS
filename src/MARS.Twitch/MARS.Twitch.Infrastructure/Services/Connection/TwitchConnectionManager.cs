@@ -1,3 +1,4 @@
+using System.Net;
 using System.Threading;
 using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Application.Configuration;
@@ -493,59 +494,73 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
     {
         // Токен чата берётся только из БД (TokenService), куда он попадает
         // через OAuth-флоу сервиса. Конфигурационного фолбэка больше нет.
-        string accessToken;
-        try
+        if (_tokenService is null)
         {
-            if (_tokenService is null)
-            {
-                _logger.LogWarning("TokenService недоступен — подключение к чату отложено.");
-                return;
-            }
-
-            TokenInfo? dbToken = null;
-            var fallback = false;
-            var botToken = await _tokenService.GetValidTokenAsync(
-                TwitchAccountKind.Bot,
-                CancellationToken.None
-            );
-            if (botToken is not null && !string.IsNullOrWhiteSpace(botToken.AccessToken))
-            {
-                dbToken = botToken;
-                _activeChatKind = TwitchAccountKind.Bot;
-                fallback = false;
-            }
-            else
-            {
-                var ownerToken = await _tokenService.GetValidTokenAsync(
-                    TwitchAccountKind.Owner,
-                    CancellationToken.None
-                );
-                if (ownerToken is not null && !string.IsNullOrWhiteSpace(ownerToken.AccessToken))
-                {
-                    dbToken = ownerToken;
-                    _activeChatKind = TwitchAccountKind.Owner;
-                    fallback = true;
-                }
-            }
-
-            if (dbToken is null || string.IsNullOrWhiteSpace(dbToken.AccessToken))
-            {
-                _logger.LogWarning(
-                    "Токен Twitch не найден в БД. Пройдите авторизацию (кнопка на /twitch-auth "
-                        + "или ссылка из Telegram). Подключение к чату отложено."
-                );
-                return;
-            }
-
-            accessToken = dbToken.AccessToken;
-            ActiveChatAccount = _activeChatKind.ToString().ToLowerInvariant();
-            IsChatFallback = fallback;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Не удалось получить токен из TokenService");
+            _logger.LogWarning("TokenService недоступен — подключение к чату отложено.");
             return;
         }
+
+        TokenInfo? dbToken = null;
+        var selectedKind = TwitchAccountKind.Owner;
+        string? login = null;
+
+        foreach (var kind in new[] { TwitchAccountKind.Bot, TwitchAccountKind.Owner })
+        {
+            TokenInfo? candidate;
+            try
+            {
+                candidate = await _tokenService.GetValidTokenAsync(kind, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось получить токен {Kind} из TokenService", kind);
+                continue;
+            }
+
+            if (candidate is null || string.IsNullOrWhiteSpace(candidate.AccessToken))
+            {
+                continue;
+            }
+
+            var (resolvedLogin, rejected) = await ResolveLoginAsync(candidate.AccessToken);
+            if (rejected)
+            {
+                _logger.LogWarning(
+                    "Токен чата Twitch ({Kind}) отклонён Helix; требуется повторная авторизация.",
+                    kind
+                );
+                await _tokenService.MarkNeedsReauthAsync(kind, "helix users rejected token");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(resolvedLogin))
+            {
+                _logger.LogWarning(
+                    "Не удалось определить логин владельца токена (GET /users). "
+                        + "Подключение к чату отложено."
+                );
+                return;
+            }
+
+            dbToken = candidate;
+            selectedKind = kind;
+            login = resolvedLogin;
+            break;
+        }
+
+        if (dbToken is null || string.IsNullOrWhiteSpace(login))
+        {
+            _logger.LogWarning(
+                "Токен Twitch не найден в БД. Пройдите авторизацию (кнопка на /twitch-auth "
+                    + "или ссылка из Telegram). Подключение к чату отложено."
+            );
+            return;
+        }
+
+        var accessToken = dbToken.AccessToken;
+        _activeChatKind = selectedKind;
+        ActiveChatAccount = selectedKind.ToString().ToLowerInvariant();
+        IsChatFallback = selectedKind == TwitchAccountKind.Owner;
 
         if (
             _initialized
@@ -556,17 +571,7 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
             return;
         }
 
-        var botLogin = await ResolveBotLoginAsync(accessToken);
-        if (string.IsNullOrWhiteSpace(botLogin))
-        {
-            _logger.LogWarning(
-                "Не удалось определить логин владельца токена (GET /users). "
-                    + "Подключение к чату отложено."
-            );
-            return;
-        }
-
-        BotName = botLogin;
+        BotName = login;
         _currentOAuth = accessToken;
         _credentials = TryCreateCredentials(_currentOAuth);
 
@@ -635,31 +640,60 @@ public class TwitchConnectionManager : IHostedService, IAsyncDisposable, ITwitch
         }
     }
 
-    private async Task<string?> ResolveBotLoginAsync(string accessToken)
+    private async Task<(string? Login, bool IsRejected)> ResolveLoginAsync(string accessToken)
     {
         if (_api is null)
         {
-            return null;
+            return (null, false);
         }
 
         try
         {
-            var previous = _api.Settings.AccessToken;
-            try
-            {
-                _api.Settings.AccessToken = accessToken;
-                var response = await _api.Helix.Users.GetUsersAsync();
-                return response.Users.FirstOrDefault()?.Login;
-            }
-            finally
-            {
-                _api.Settings.AccessToken = previous;
-            }
+            var response = await _api.Helix.Users.GetUsersAsync(accessToken: accessToken);
+            return (response.Users.FirstOrDefault()?.Login, false);
+        }
+        catch (Exception ex) when (IsExplicitTokenRejection(ex))
+        {
+            _logger.LogWarning(ex, "Helix отклонил токен чата Twitch");
+            return (null, true);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Не удалось получить логин владельца токена из Helix");
-            return null;
+            return (null, false);
         }
+    }
+
+    private static bool IsExplicitTokenRejection(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (
+                current is HttpRequestException
+                {
+                    StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest
+                }
+            )
+            {
+                return true;
+            }
+
+            if (
+                current.Message.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase)
+                || current.Message.Contains(
+                    "invalid refresh token",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || current.Message.Contains(
+                    "invalid oauth token",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

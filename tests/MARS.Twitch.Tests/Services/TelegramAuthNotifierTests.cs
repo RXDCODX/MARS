@@ -3,6 +3,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Twitch.Application.Configuration;
+using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services.Management;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -49,6 +50,35 @@ public class TelegramAuthNotifierTests
             "redirect_uri=http://localhost:6002/api/TwitchAuth/user-auth",
             receivedMessage
         );
+        Assert.Contains("повторную авторизацию", receivedMessage);
+        Assert.Contains("Owner/rxdcodx", receivedMessage);
+    }
+
+    [Fact]
+    public async Task Сообщение_для_бота_указывает_роль_и_аккаунт()
+    {
+        var (grpc, admin) = CreateMocks();
+        string? receivedMessage = null;
+
+        admin
+            .Setup(client =>
+                client.SendToAdminsAsync(
+                    It.IsAny<AdminMessageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (AdminMessageRequest request, CancellationToken _) =>
+                {
+                    receivedMessage = request.Message;
+                    return new AdminMessageReply { Recipients = 1 };
+                }
+            );
+
+        await Create(grpc).NotifyMissingTokenAsync(TwitchAccountKind.Bot);
+
+        Assert.NotNull(receivedMessage);
+        Assert.Contains("Bot/catisaai", receivedMessage);
     }
 
     [Fact]

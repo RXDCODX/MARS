@@ -22,10 +22,11 @@ public sealed class ServerStatsSnapshotServiceTests
     public void CurrentIsNullBeforeFirstRefresh()
     {
         using var factory = new TwitchTestDbContextFactory();
+        var tokenService = TwitchTokenServiceStub.Create(factory);
         var eventSub = new Mock<EventSubService>(
             Mock.Of<ITwitchAPI>(),
             NullLogger<EventSubService>.Instance,
-            TwitchTokenServiceStub.Create(factory),
+            tokenService,
             Mock.Of<IHostApplicationLifetime>(),
             OfflineEventSub.Create()
         );
@@ -42,6 +43,7 @@ public sealed class ServerStatsSnapshotServiceTests
             Mock.Of<IAudioControllerClient>(),
             Mock.Of<IMarsGrpcClient>(),
             Mock.Of<IDiscordStatusClient>(),
+            tokenService,
             NullLogger<ServerStatsSnapshotService>.Instance
         );
 

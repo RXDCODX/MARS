@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Grpc.Core;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Extensions;
@@ -57,6 +58,10 @@ public class TelegramAuthNotifier(
                 kind,
                 state
             );
+            var role =
+                kind == TwitchAccountKind.Owner
+                    ? $"Owner/{TwitchConstants.Channel}"
+                    : $"Bot/{TwitchConstants.BotName}";
 
             // null означает отказ сервиса: не настроен, недоступен или не доставил
             // ни одному администратору. Причина уже записана клиентом.
@@ -68,7 +73,7 @@ public class TelegramAuthNotifier(
                     {
                         Service = "MARS.TwitchCore",
                         Message =
-                            "<b>Нужно пройти переаунтефикацию для твича!</b>\n\n"
+                            $"<b>Нужно пройти повторную авторизацию Twitch ({role})!</b>\n\n"
                             + $"<a href=\"{authUrl}\">🔗 Нажмите здесь для авторизации в Twitch</a>",
                     },
                     CancellationToken.None

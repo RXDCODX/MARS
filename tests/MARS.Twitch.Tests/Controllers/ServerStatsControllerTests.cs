@@ -42,10 +42,11 @@ public class ServerStatsControllerTests
     {
         // Менеджер подключения и служба EventSub создают клиентов TwitchLib, поэтому
         // подменяются только те их члены, которые читает снимок статистики.
+        var tokenService = TwitchTokenServiceStub.Create(new TwitchTestDbContextFactory());
         _eventSub = new Mock<EventSubService>(
             Mock.Of<ITwitchAPI>(),
             NullLogger<EventSubService>.Instance,
-            TwitchTokenServiceStub.Create(new TwitchTestDbContextFactory()),
+            tokenService,
             Mock.Of<Microsoft.Extensions.Hosting.IHostApplicationLifetime>(),
             OfflineEventSub.Create()
         );
@@ -86,6 +87,7 @@ public class ServerStatsControllerTests
             _audioController.Object,
             grpc.Object,
             _discord.Object,
+            tokenService,
             NullLogger<ServerStatsSnapshotService>.Instance
         );
 

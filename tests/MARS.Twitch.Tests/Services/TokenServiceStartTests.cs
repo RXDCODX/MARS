@@ -51,7 +51,7 @@ public class TokenServiceStartTests
         }
 
         var service = new TokenService(
-            Mock.Of<ITwitchAPI>(),
+            CreateApi(new ApiSettings()),
             NullLogger<TokenService>.Instance,
             factory,
             new ConfigurationBuilder().Build(),
@@ -60,7 +60,7 @@ public class TokenServiceStartTests
             TimeProvider.System
         );
 
-        await ExecuteAsync(service, TestContext.Current.CancellationToken);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
         Assert.Equal("access-token", service.Token!.AccessToken);
     }
@@ -110,7 +110,6 @@ public class TokenServiceStartTests
     [Fact]
     public async Task Пустая_таблица_запрашивает_авторизацию_и_не_берёт_токен_из_конфигурации()
     {
-        using var stopping = new CancellationTokenSource();
         var notifier = new CountingAuthNotifier();
         var activity = new Mock<IBusinessActivityLogger>();
         var service = Create(
@@ -118,14 +117,15 @@ public class TokenServiceStartTests
                 ("Twitch:AccessToken", "access-из-конфигурации"),
                 ("Twitch:RefreshToken", "refresh-из-конфигурации")
             ),
-            new CancellingLogger(stopping),
             notifier: notifier,
             businessActivity: activity.Object
         );
 
-        await ExecuteAsync(service, stopping.Token);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, notifier.Calls);
+        Assert.Equal(2, notifier.Calls);
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Owner));
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Bot));
         activity.Verify(
             logger =>
                 logger.Log(
@@ -135,7 +135,7 @@ public class TokenServiceStartTests
                         && entry.Outcome == BusinessActivityOutcome.Succeeded
                     )
                 ),
-            Times.Once
+            Times.Exactly(2)
         );
         Assert.Null(service.Token);
         await using var db = await _factory.CreateDbContextAsync(
@@ -154,7 +154,7 @@ public class TokenServiceStartTests
         await SeedAsync("access-из-базы", TimeSpan.FromHours(2));
         var service = Create(Configuration(("Twitch:AccessTokenExpiresIn", "05:00:00")));
 
-        await ExecuteAsync(service, TestContext.Current.CancellationToken);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
         await using var db = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
@@ -174,7 +174,7 @@ public class TokenServiceStartTests
         await SeedAsync("токен-из-базы");
         var service = Create(Configuration(("Twitch:AccessToken", "access-из-конфигурации")));
 
-        await ExecuteAsync(service, TestContext.Current.CancellationToken);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
         Assert.Equal("токен-из-базы", service.Token!.AccessToken);
 
@@ -192,11 +192,10 @@ public class TokenServiceStartTests
     [Fact]
     public async Task Без_токена_в_базе_даёт_подсказку()
     {
-        using var stopping = new CancellationTokenSource();
-        var logger = new CancellingLogger(stopping);
+        var logger = new CapturingLogger();
         var service = Create(Configuration(), logger);
 
-        await ExecuteAsync(service, stopping.Token);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
         Assert.Contains(
             logger.Messages,
@@ -216,7 +215,7 @@ public class TokenServiceStartTests
         var settings = new ApiSettings { ClientId = "client-id" };
         var service = Create(api: CreateApi(settings));
 
-        await ExecuteAsync(service, TestContext.Current.CancellationToken);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
         Assert.Equal("access-из-базы", settings.AccessToken);
     }
@@ -269,13 +268,14 @@ public class TokenServiceStartTests
     [Fact]
     public async Task Без_токена_уходит_уведомление_о_переавторизации()
     {
-        using var stopping = new CancellationTokenSource();
         var notifier = new CountingAuthNotifier();
-        var service = Create(Configuration(), new CancellingLogger(stopping), notifier: notifier);
+        var service = Create(Configuration(), notifier: notifier);
 
-        await ExecuteAsync(service, stopping.Token);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, notifier.Calls);
+        Assert.Equal(2, notifier.Calls);
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Owner));
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Bot));
     }
 
     /// <summary>
@@ -286,22 +286,17 @@ public class TokenServiceStartTests
     [Fact]
     public async Task Уведомление_не_повторяется_раньше_интервала()
     {
-        using var stopping = new CancellationTokenSource();
         var notifier = new CountingAuthNotifier();
         var clock = new FakeTimeProvider();
-        var service = Create(
-            Configuration(),
-            new CancellingLogger(stopping),
-            notifier: notifier,
-            timeProvider: clock
-        );
+        var service = Create(Configuration(), notifier: notifier, timeProvider: clock);
 
         await RequestAuthorizationAsync(service, TestContext.Current.CancellationToken);
-        await ExecuteAsync(service, stopping.Token);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromHours(12));
         await RequestAuthorizationAsync(service, TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, notifier.Calls);
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Owner));
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Bot));
     }
 
     /// <summary>
@@ -421,12 +416,54 @@ public class TokenServiceStartTests
     public async Task С_токеном_из_базы_уведомление_не_уходит()
     {
         await SeedAsync("access-из-базы");
+        await SeedAsync("bot-access-из-базы", kind: TwitchAccountKind.Bot);
         var notifier = new CountingAuthNotifier();
         var service = Create(notifier: notifier);
 
-        await ExecuteAsync(service, TestContext.Current.CancellationToken);
+        await RunStartupAsync(service, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, notifier.Calls);
+    }
+
+    [Fact]
+    public async Task Токен_с_NeedsReauth_запрашивает_повторную_авторизацию()
+    {
+        await SeedAsync("access-из-базы", needsReauth: true);
+        var notifier = new CountingAuthNotifier();
+        var service = Create(notifier: notifier);
+
+        var token = await service.GetValidTokenAsync(
+            TwitchAccountKind.Owner,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Null(token);
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Owner));
+        Assert.Null(service.Token);
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Owner));
+    }
+
+    [Fact]
+    public async Task MarkNeedsReauth_не_сбрасывает_троттлинг_и_повторяет_после_ошибки_доставки()
+    {
+        var notifier = new RetryingAuthNotifier();
+        var clock = new FakeTimeProvider();
+        var service = Create(notifier: notifier, timeProvider: clock);
+        await service.ApplyNewTokenAsync("access", "refresh", 3600);
+
+        await service.MarkNeedsReauthAsync(TwitchAccountKind.Owner, "rejected");
+        Assert.Equal(1, notifier.Calls);
+
+        await service.MarkNeedsReauthAsync(TwitchAccountKind.Owner, "rejected");
+        Assert.Equal(1, notifier.Calls);
+
+        clock.Advance(TimeSpan.FromSeconds(61));
+        notifier.Deliver = true;
+        await service.MarkNeedsReauthAsync(TwitchAccountKind.Owner, "rejected");
+        Assert.Equal(2, notifier.Calls);
+
+        await service.MarkNeedsReauthAsync(TwitchAccountKind.Owner, "rejected");
+        Assert.Equal(2, notifier.Calls);
     }
 
     private static async Task RequestAuthorizationAsync(
@@ -459,12 +496,17 @@ public class TokenServiceStartTests
     {
         public int Calls { get; private set; }
 
+        public List<TwitchAccountKind> Kinds { get; } = [];
+
         public Task<bool> NotifyMissingTokenAsync(TwitchAccountKind kind = TwitchAccountKind.Owner)
         {
             Calls++;
+            Kinds.Add(kind);
 
             return Task.FromResult(true);
         }
+
+        public int CallsFor(TwitchAccountKind kind) => Kinds.Count(requested => requested == kind);
     }
 
     /// <summary>Сначала имитирует недоступность Telegram, затем успешную доставку.</summary>
@@ -536,7 +578,12 @@ public class TokenServiceStartTests
         ) => Task.FromResult(true);
     }
 
-    private async Task SeedAsync(string accessToken, TimeSpan? expiresIn = null)
+    private async Task SeedAsync(
+        string accessToken,
+        TimeSpan? expiresIn = null,
+        TwitchAccountKind kind = TwitchAccountKind.Owner,
+        bool needsReauth = false
+    )
     {
         await using var db = await _factory.CreateDbContextAsync(
             TestContext.Current.CancellationToken
@@ -548,10 +595,29 @@ public class TokenServiceStartTests
                 RefreshToken = "refresh",
                 ExpiresIn = expiresIn ?? TimeSpan.FromHours(1),
                 WhenCreated = DateTime.Now,
-                AccountKind = TwitchAccountKind.Owner,
+                AccountKind = kind,
+                NeedsReauthAt = needsReauth ? DateTime.UtcNow : null,
             }
         );
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task RunStartupAsync(
+        TokenService service,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+        try
+        {
+            await service.RefreshAllAccountsAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Startup pass was interrupted by the test's cancellation token.
+        }
     }
 
     private static Task ExecuteAsync(TokenService service, CancellationToken stoppingToken)
@@ -564,11 +630,7 @@ public class TokenServiceStartTests
         return (Task)method.Invoke(service, [stoppingToken])!;
     }
 
-    /// <summary>
-    /// Логгер, который гасит токен на первом предупреждении: цикл старта повторяет
-    /// попытку через 30 секунд, а тесту ждать нечего — он проверяет сообщение.
-    /// </summary>
-    private sealed class CancellingLogger(CancellationTokenSource stopping) : ILogger<TokenService>
+    private sealed class CapturingLogger : ILogger<TokenService>
     {
         public List<string> Messages { get; } = [];
 
@@ -586,11 +648,6 @@ public class TokenServiceStartTests
         )
         {
             Messages.Add(formatter(state, exception));
-
-            if (logLevel == LogLevel.Warning)
-            {
-                stopping.Cancel();
-            }
         }
     }
 }

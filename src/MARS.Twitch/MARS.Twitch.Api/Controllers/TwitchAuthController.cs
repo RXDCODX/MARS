@@ -241,18 +241,9 @@ public class TwitchAuthController(
         string? DisplayName
     )> ResolveUserAsync(string accessToken)
     {
-        var previousToken = api.Settings.AccessToken;
-        try
-        {
-            api.Settings.AccessToken = accessToken;
-            var users = await api.Helix.Users.GetUsersAsync();
-            var user = users.Users.FirstOrDefault();
-            return (user?.Id, user?.Login, user?.DisplayName);
-        }
-        finally
-        {
-            api.Settings.AccessToken = previousToken;
-        }
+        var users = await api.Helix.Users.GetUsersAsync(accessToken: accessToken);
+        var user = users.Users.FirstOrDefault();
+        return (user?.Id, user?.Login, user?.DisplayName);
     }
 
     /// <summary>
@@ -336,11 +327,8 @@ public class TwitchAuthController(
                     CreatedAt = botToken?.WhenCreated,
                     ExpiresAt = botToken?.WhenExpires,
                 },
-                ActiveChatAccount = (
-                    twitchConnectionState as TwitchConnectionManager
-                )?.ActiveChatAccount,
-                IsChatFallback =
-                    (twitchConnectionState as ITwitchConnectionState)?.IsChatFallback ?? false,
+                ActiveChatAccount = twitchConnectionState?.ActiveChatAccount,
+                IsChatFallback = twitchConnectionState?.IsChatFallback ?? false,
             };
 
             return Ok(OperationResult<TwitchAuthStatusResponse>.Ok(status));
@@ -361,9 +349,6 @@ public class TwitchAuthController(
     public ActionResult<OperationResult<string>> GetAuthorizeUrl(
         [FromQuery] string? account = null
     ) => GetAuthorizeUrlCore(account);
-
-    public ActionResult<OperationResult<string>> GetAuthorizeUrl(TwitchAccountKind account) =>
-        GetAuthorizeUrlCore(account.ToString());
 
     private ActionResult<OperationResult<string>> GetAuthorizeUrlCore(string? account)
     {

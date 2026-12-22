@@ -29,8 +29,8 @@ public sealed class ServerStatsSnapshotService(
     IAudioControllerClient audioControllerClient,
     IMarsGrpcClient grpcClient,
     IDiscordStatusClient discordStatusClient,
-    ILogger<ServerStatsSnapshotService> logger = null!,
-    TokenService? tokenService = null
+    TokenService tokenService,
+    ILogger<ServerStatsSnapshotService> logger
 ) : IServerStatsSnapshotService
 {
     private static readonly Stopwatch UptimeStopwatch = Stopwatch.StartNew();
@@ -91,12 +91,11 @@ public sealed class ServerStatsSnapshotService(
             cancellationToken
         );
 
-        var ownerToken = tokenService is null
-            ? null
-            : await tokenService.GetTokenAsync(TwitchAccountKind.Owner, cancellationToken);
-        var botToken = tokenService is null
-            ? null
-            : await tokenService.GetTokenAsync(TwitchAccountKind.Bot, cancellationToken);
+        var ownerToken = await tokenService.GetTokenAsync(
+            TwitchAccountKind.Owner,
+            cancellationToken
+        );
+        var botToken = await tokenService.GetTokenAsync(TwitchAccountKind.Bot, cancellationToken);
 
         return new ServerStatsResponse
         {
