@@ -161,20 +161,27 @@ def configure_alertmanager(opener) -> None:
         opener,
         "POST",
         "/api/v1/ngalert/admin_config",
-        {"alertmanagersChoice": "external"},
+        {
+            "alertmanagersChoice": "external",
+            "external_alertmanager_uid": "alertmanager",
+        },
     )
     if status not in (200, 201, 202, 204):
         raise SystemExit(f"Не удалось переключить Alertmanager на external: HTTP {status}")
 
     status, config = request(opener, "GET", "/api/v1/ngalert/admin_config")
     if status != 200:
-        raise GrafanaError(
-            f"GET /api/v1/ngalert/admin_config: HTTP {status}: {config}"
-        )
+        raise SystemExit(f"GET /api/v1/ngalert/admin_config: HTTP {status}: {config}")
     choice = config.get("alertmanagersChoice") if isinstance(config, dict) else None
+    external_uid = config.get("external_alertmanager_uid") if isinstance(config, dict) else None
     if choice != "external":
         raise SystemExit(
             f"Alertmanager не переключён на external: alertmanagersChoice={choice!r}"
+        )
+    if external_uid is not None and external_uid != "alertmanager":
+        raise SystemExit(
+            "Alertmanager переключён не на тот datasource: "
+            f"external_alertmanager_uid={external_uid!r}"
         )
 
 
