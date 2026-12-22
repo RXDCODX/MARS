@@ -330,5 +330,4 @@ public static class TwitchConsolePage
             </body>
             </html>
             """;
-
 }
