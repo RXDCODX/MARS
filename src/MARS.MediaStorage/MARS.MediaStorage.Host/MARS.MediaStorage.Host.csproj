@@ -3,8 +3,6 @@
     <!-- Keep the original service assembly identity after moving the host project. -->
     <AssemblyName>MARS.MediaStorage</AssemblyName>
   </PropertyGroup>
-  <ItemGroup></ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Kernel/MARS.Shared.Kernel.csproj" />
     <ProjectReference Include="../../MARS.Shared/MARS.Shared.Contracts/MARS.Shared.Contracts.csproj" />

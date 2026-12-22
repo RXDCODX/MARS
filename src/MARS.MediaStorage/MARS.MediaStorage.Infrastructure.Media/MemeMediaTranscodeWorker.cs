@@ -366,7 +366,9 @@ public class MemeMediaTranscodeWorker(
             return;
         }
 
-        if (grpcClient is null)
+        var telegramApi = grpcClient?.Telegram?.Admin;
+
+        if (telegramApi is null)
         {
             logger.LogInformation(
                 "Дайджест о перекодировании не отправлен: Telegram gRPC не настроен, событий={Pending}",
@@ -376,15 +378,13 @@ public class MemeMediaTranscodeWorker(
             return;
         }
 
-        var telegramApi = grpcClient.Telegram.Admin;
-
         var message = MemeMediaTranscodePolicy.BuildDigest(
             pending,
             now,
             await BuildGitNoteAsync(cancellationToken)
         );
         var parts = MemeMediaTranscodePolicy.SplitForTelegram(message);
-        var delivered = false;
+        var allDelivered = parts.Count > 0;
 
         foreach (var part in parts)
         {
@@ -395,12 +395,10 @@ public class MemeMediaTranscodeWorker(
                     cancellationToken
                 );
 
-                if (reply.Recipients > 0)
+                if (reply.Recipients <= 0)
                 {
-                    delivered = true;
-                }
-                else
-                {
+                    allDelivered = false;
+
                     logger.LogInformation(
                         "Дайджест о перекодировании не доставлен: администраторов=0, событий={Pending}",
                         pending.Count
@@ -413,6 +411,8 @@ public class MemeMediaTranscodeWorker(
             }
             catch (Exception ex)
             {
+                allDelivered = false;
+
                 logger.LogWarning(
                     ex,
                     "Не удалось отправить дайджест о перекодировании через MARS.Telegram"
@@ -420,7 +420,7 @@ public class MemeMediaTranscodeWorker(
             }
         }
 
-        if (!delivered)
+        if (!allDelivered)
         {
             return;
         }

@@ -95,6 +95,7 @@ public class TelegramRandomMemService(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Cancellation by our token: propagate, no log.
+            throw;
         }
         catch (Exception ex)
         {

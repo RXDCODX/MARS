@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using FFMpegCore;
 using Microsoft.Extensions.Logging;
 
@@ -14,7 +15,7 @@ namespace MARS.Discord.Infrastructure.Services.Media;
 /// вызов у FFMpegCore 5.4.0 недоступен. ffprobe для длительности по-прежнему
 /// читается библиотекой — так же, как в <c>MARS.MediaStorage</c>.
 /// </remarks>
-public sealed class FfmpegRunner : IFfmpegRunner
+public sealed partial class FfmpegRunner : IFfmpegRunner
 {
     private const int MaxCapturedStderr = 4096;
 
@@ -63,6 +64,10 @@ public sealed class FfmpegRunner : IFfmpegRunner
 
             var stderr = await stderrTask;
             await stdoutTask;
+
+            // ffmpeg печатает входной URL (включая query/credentials) в stderr,
+            // поэтому перед логом вырезаем учётные данные и query-строку.
+            stderr = SanitizeStderr(stderr);
 
             if (stderr.Length > MaxCapturedStderr)
             {
@@ -119,6 +124,29 @@ public sealed class FfmpegRunner : IFfmpegRunner
 
         return duration;
     }
+
+    /// <summary>
+    /// Убирает из stderr ffmpeg учётные данные и query-строки URL, чтобы
+    /// временные/подписанные ссылки не попадали в логи.
+    /// </summary>
+    private static string SanitizeStderr(string stderr)
+    {
+        if (string.IsNullOrEmpty(stderr))
+        {
+            return stderr;
+        }
+
+        stderr = CredentialsInUrlRegex().Replace(stderr, "${scheme}://<credentials>@");
+        stderr = QueryStringRegex().Replace(stderr, string.Empty);
+
+        return stderr;
+    }
+
+    [GeneratedRegex(@"(?<scheme>https?|ftp|rtmps?|rtsp)://[^/\s@]+@", RegexOptions.IgnoreCase)]
+    private static partial Regex CredentialsInUrlRegex();
+
+    [GeneratedRegex(@"\?[^\s""'<>]+")]
+    private static partial Regex QueryStringRegex();
 
     /// <summary>
     /// Аргументы разбираются по пробелам с сохранением кучек в кавычках:

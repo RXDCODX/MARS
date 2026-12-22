@@ -272,7 +272,7 @@ Seq из стека убран: это был второй интерфейс л
 `MarsTelegramFatalLog` в папке `MARS`), которые Alertmanager доставляет в
 Telegram через `MARS.Telegram`. Старый per-service Serilog sink удалён.
 
-`TELEGRAM_LOG_CHAT_ID` используется для уведомлений (например, cookie-уведомлений YouTube).
+`TELEGRAM_LOG_CHAT_ID` используется для уведомлений: cookie-уведомлений (например, YouTube) и алертов Grafana (ошибки/фатальные логи через Alertmanager→`MARS.Telegram`). Журнал бизнес-активностей идёт в Loki.
 
 ## Базы данных
 
@@ -361,9 +361,7 @@ Telegram через `MARS.Telegram`. Старый per-service Serilog sink уд�
 | `SHIKIMORI_SITE` | Адрес сайта Shikimori, `https://shikimori.one` по умолчанию |
 | `CONFIG365_*` | Конвейер MARS.Videos365. Пустая конфигурация допустима: воркер пишет предупреждение и не запускается |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_ADMIN_ID` | Уведомления администраторам. Пустое значение допустимо: сервис стартует, уведомление пропускается с предупреждением в логе. Второй адресат — `TELEGRAM_ADMIN_ID_2` и так далее |
-| `TELEGRAM_LOG_CHAT_ID` | Чат для уведомлений (cookie-уведомления и алерты). Пусто — откат на `TELEGRAM_ADMIN_ID` |
-| `TELEGRAM_LOG_CHAT_ID` | Чат для журнала. Пусто — откат на `TELEGRAM_ADMIN_ID` |
-| `TELEGRAM_LOG_RATE_LIMIT_PER_MINUTE` | Сколько записей в минуту принимается от одного сервиса, по умолчанию 5 |
+| `TELEGRAM_LOG_CHAT_ID` | Чат для уведомлений: cookie-уведомления (например, YouTube) и алерты Grafana (ошибки/фатальные логи через Alertmanager→`MARS.Telegram`). Пусто — откат на `TELEGRAM_ADMIN_ID`. Журнал бизнес-активностей идёт в Loki, а не в этот чат |
 | `DISCORD_BOT_TOKEN` / `DISCORD_TTS_RELAY_TARGET_USER_ID` / `DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID` | Бот Discord и цель голосового релея озвученного TTS. Пустой токен или нулевые ID отключают интеграцию: сервис стартует, но к Discord не подключается. Релей работает только когда к `/hubs/tts` подключён хотя бы один клиент: без слушателей TTS-очередь отбрасывает сообщения до синтеза |
 | `LAVALINK_PASSWORD` | Пароль аудио-узла Lavalink (`lavalink:2333`, только внутри сети). Значение одно на две стороны: `LAVALINK_PASSWORD` у службы `lavalink` и `Lavalink__Password` у `discord`. В бою задаётся явно: без переменной compose подставляет dev-дефолт `mars`, а Lavalink переносит значение из окружения в свой `application.yml` без умолчаний. Подробности — [docs/lavalink.md](docs/lavalink.md) |
 
