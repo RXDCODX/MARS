@@ -40,7 +40,25 @@ export function createSignalRHubAdapter(hubUrl: string): HubAdapter {
 }
 
 export function createOverlayHubAdapter(): HubAdapter {
-  return createSignalRHubAdapter(resolveHubUrl("hubs/overlay"));
+  return createSignalRHubAdapter(resolveOverlayHubUrl());
+}
+
+/**
+ * Адрес оверлейного хаба с ролью из адреса страницы.
+ *
+ * AlertsHub считает designated-оверлеем только подключение с
+ * `overlayRole=primary` в query своего URL, а ack-алерты (hello video) без
+ * designated-подключения отклоняются с `no-primary`, не доходя до страницы.
+ * Роль задаётся в адресе самой страницы OBS (`/pyroalerts?overlayRole=primary`),
+ * и SignalR её сам в URL подключения не переносит.
+ */
+function resolveOverlayHubUrl(): string {
+  const url = resolveHubUrl("hubs/overlay");
+  const role = new URLSearchParams(globalThis.location?.search ?? "").get(
+    "overlayRole"
+  );
+
+  return role === null ? url : `${url}?overlayRole=${encodeURIComponent(role)}`;
 }
 
 export function createScoreboardHubAdapter(): HubAdapter {

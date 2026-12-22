@@ -119,6 +119,22 @@ describe("настоящий адаптер хаба при подключени
     expect(createSteamHubAdapter().status).toBe("disconnected");
   });
 
+  it("оверлейный адаптер переносит overlayRole из адреса страницы в URL хаба", () => {
+    const adapterUrl = () =>
+      (createOverlayHubAdapter() as unknown as { hubUrl: string }).hubUrl;
+
+    window.history.replaceState({}, "", "/pyroalerts?overlayRole=primary");
+
+    try {
+      expect(adapterUrl()).toMatch(/\/hubs\/overlay\?overlayRole=primary$/);
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+
+    // Без роли в адресе страницы подключение остаётся прежним.
+    expect(adapterUrl()).toMatch(/\/hubs\/overlay$/);
+  });
+
   it("invoke/send проксируют в соединение, on/off регистрируют и снимают", async () => {
     const { adapter, inner } = createOfflineAdapter();
     const conn = inner.connection as unknown as {
