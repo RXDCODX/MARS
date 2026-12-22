@@ -29,56 +29,28 @@ public class TokenService(
 ) : BackgroundService, ITokenAvailabilityNotifier
 {
     public event Action? TokenAvailable;
+    public event Action? BotTokenAvailable;
+    public event Action<TwitchAccountKind>? TokenAvailableFor;
 
-    /// <summary>
-    /// Аудит №20: семафор был <c>static</c>, поэтому все экземпляры TokenService
-    /// (в т.ч. в тест-хосте) делили один лок. Теперь лок принадлежит экземпляру.
-    /// </summary>
-    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly SemaphoreSlim _refreshLockOwner = new(1, 1);
+    private readonly SemaphoreSlim _refreshLockBot = new(1, 1);
 
-    /// <summary>
-    /// Срок токена из конфигурации, когда он не задан: десять лет вместо нуля.
-    /// </summary>
-    /// <remarks>
-    /// Ноль читался бы как «только что истёк» и заставил бы обновлять токен при
-    /// каждой проверке, а обновлять нечем — refresh-токена может не быть. Дата
-    /// в будущем нужна только чтобы <see cref="IsTokenFresh"/> не отвергла токен.
-    /// </remarks>
     private static readonly TimeSpan TokenWithoutExpiry = TimeSpan.FromDays(3650);
-
-    /// <summary>
-    /// Как часто повторяется просьба после успешной доставки, пока токена нет.
-    /// </summary>
-    /// <remarks>
-    /// Сутки — компромисс: сообщение в чате заметно, но не превращается в поток.
-    /// Если доставка не удалась (например, Telegram ещё запускается), применяется
-    /// отдельный короткий интервал повтора.
-    /// </remarks>
     private static readonly TimeSpan DefaultAuthRequestInterval = TimeSpan.FromDays(1);
-
-    /// <summary>
-    /// Задержка повторной попытки, когда Telegram не подтвердил доставку.
-    /// </summary>
     private static readonly TimeSpan FailedAuthRequestRetryInterval = TimeSpan.FromMinutes(1);
 
-    private TokenInfo? _tokenInfo;
+    private sealed class Slot
+    {
+        public TokenInfo? Token;
+        public DateTimeOffset? AuthorizationRequestedAt;
+        public DateTimeOffset? AuthorizationRetryAt;
+    }
 
-    /// <summary>
-    /// Когда Telegram в последний раз подтвердил доставку просьбы администратору.
-    /// </summary>
-    /// <remarks>
-    /// Суточный интервал применяется только после успешной доставки. Ошибка при
-    /// старте MARS.Telegram (сервисы поднимаются независимо) не должна заставлять
-    /// ждать сутки: для неё используется отдельная короткая задержка.
-    /// </remarks>
-    private DateTimeOffset? _authorizationRequestedAt;
-
-    /// <summary>
-    /// Когда последняя попытка уведомить администратора завершилась без доставки.
-    /// </summary>
-    private DateTimeOffset? _authorizationRetryAt;
+    private readonly Slot _ownerSlot = new();
+    private readonly Slot _botSlot = new();
 
     private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly IConfiguration _configuration = configuration;
 
     private readonly TimeSpan _authRequestInterval = ReadInterval(configuration);
 
@@ -92,52 +64,65 @@ public class TokenService(
             : DefaultAuthRequestInterval;
     }
 
-    private readonly IConfiguration _configuration = configuration;
+    private Slot GetSlot(TwitchAccountKind kind) =>
+        kind == TwitchAccountKind.Owner ? _ownerSlot : _botSlot;
 
-    /// <summary>
-    /// Синхронный доступ оставлен только для совместимости с legacy-консьюмерами.
-    /// Он не инициирует сетевой запрос, если кэш ещё актуален, а при необходимости
-    /// обновления делегирует <see cref="GetValidTokenAsync"/>. Новый код обязан
-    /// использовать асинхронный метод, чтобы не блокировать поток.
-    /// </summary>
+    private SemaphoreSlim GetLock(TwitchAccountKind kind) =>
+        kind == TwitchAccountKind.Owner ? _refreshLockOwner : _refreshLockBot;
+
+    // Legacy synchronous Token property (Owner).
     public TokenInfo? Token
     {
         get
         {
-            var cached = _tokenInfo;
-
+            var cached = _ownerSlot.Token;
             if (cached != null && IsTokenFresh(cached))
             {
                 return cached;
             }
-
-            return GetValidTokenAsync(CancellationToken.None).GetAwaiter().GetResult();
+            return GetValidTokenAsync(TwitchAccountKind.Owner, CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
         }
         internal set
         {
             if (value != null)
             {
-                if (_tokenInfo?.Id != null)
+                if (_ownerSlot.Token?.Id != null)
                 {
-                    value.Id = _tokenInfo.Id;
+                    value.Id = _ownerSlot.Token.Id;
                 }
-
-                _tokenInfo = value;
+                _ownerSlot.Token = value;
             }
         }
     }
 
-    public async Task<TokenInfo?> GetTokenAsync(CancellationToken cancellationToken)
+    public async Task<TokenInfo?> GetTokenAsync(CancellationToken cancellationToken) =>
+        await GetTokenAsync(TwitchAccountKind.Owner, cancellationToken);
+
+    public async Task<TokenInfo?> GetTokenAsync(
+        TwitchAccountKind kind,
+        CancellationToken cancellationToken
+    )
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        return await context.TwitchToken.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        return await context
+            .TwitchToken.AsNoTracking()
+            .SingleOrDefaultAsync(t => t.AccountKind == kind, cancellationToken);
     }
 
-    public async Task<bool> RefreshTokenAsync(TokenInfo refreshToken)
+    public async Task<bool> RefreshTokenAsync(TokenInfo refreshToken) =>
+        await RefreshTokenAsync(TwitchAccountKind.Owner, refreshToken, CancellationToken.None);
+
+    public async Task<bool> RefreshTokenAsync(
+        TwitchAccountKind kind,
+        TokenInfo refreshToken,
+        CancellationToken ct
+    )
     {
         try
         {
-            await using var dbContext = await factory.CreateDbContextAsync();
+            await using var dbContext = await factory.CreateDbContextAsync(ct);
 
             var fakeTwitchApi = new TwitchAPI();
             var result = await fakeTwitchApi.Auth.RefreshAuthTokenAsync(
@@ -146,24 +131,34 @@ public class TokenService(
                 api.Settings.ClientId
             );
 
-            var token = await dbContext.TwitchToken.AsNoTracking().SingleAsync();
+            var entity = await dbContext.TwitchToken.SingleAsync(t => t.AccountKind == kind, ct);
 
-            token.AccessToken = result.AccessToken;
-            token.ExpiresIn = TimeSpan.FromSeconds(result.ExpiresIn);
-            token.RefreshToken = result.RefreshToken;
-            token.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
-            dbContext.TwitchToken.Update(token);
+            entity.AccessToken = result.AccessToken;
+            entity.ExpiresIn = TimeSpan.FromSeconds(result.ExpiresIn);
+            entity.RefreshToken = result.RefreshToken;
+            entity.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
+            entity.NeedsReauthAt = null;
 
             refreshToken.AccessToken = result.AccessToken;
             refreshToken.ExpiresIn = TimeSpan.FromSeconds(result.ExpiresIn);
             refreshToken.RefreshToken = result.RefreshToken;
             refreshToken.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
+            refreshToken.NeedsReauthAt = null;
 
-            Token = refreshToken;
-            api.Settings.AccessToken = result.AccessToken;
+            var slot = GetSlot(kind);
+            slot.Token = refreshToken;
+            slot.AuthorizationRequestedAt = null;
+            slot.AuthorizationRetryAt = null;
 
-            await dbContext.SaveChangesAsync();
-            NotifyTokenAvailable();
+            dbContext.TwitchToken.Update(entity);
+            await dbContext.SaveChangesAsync(ct);
+
+            if (kind == TwitchAccountKind.Owner)
+            {
+                api.Settings.AccessToken = result.AccessToken;
+            }
+
+            NotifyTokenAvailable(kind);
 
             businessActivity.Log(
                 new BusinessActivity
@@ -184,6 +179,18 @@ public class TokenService(
         catch (Exception e)
         {
             logger.LogException(e);
+
+            var message = e.Message ?? string.Empty;
+            var isExplicit =
+                message.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("401", StringComparison.Ordinal)
+                || message.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase);
+
+            if (isExplicit)
+            {
+                await MarkNeedsReauthAsync(kind, "refresh rejected: " + message);
+            }
+
             businessActivity.Log(
                 new BusinessActivity
                 {
@@ -199,60 +206,103 @@ public class TokenService(
                 },
                 e
             );
+
             return false;
         }
     }
 
-    public async Task ApplyNewTokenAsync(string accessToken, string refreshToken, int expiresIn)
+    public async Task ApplyNewTokenAsync(string accessToken, string refreshToken, int expiresIn) =>
+        await ApplyNewTokenAsync(
+            TwitchAccountKind.Owner,
+            accessToken,
+            refreshToken,
+            expiresIn,
+            null,
+            null,
+            null,
+            CancellationToken.None
+        );
+
+    public async Task ApplyNewTokenAsync(
+        TwitchAccountKind kind,
+        string accessToken,
+        string refreshToken,
+        int expiresIn,
+        string? accountId,
+        string? login,
+        string? displayName,
+        CancellationToken cancellationToken
+    )
     {
-        await using var dbContext = await factory.CreateDbContextAsync();
+        await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
 
-        if (await dbContext.TwitchToken.AsNoTracking().AnyAsync())
+        var existing = await dbContext
+            .TwitchToken.AsNoTracking()
+            .SingleOrDefaultAsync(t => t.AccountKind == kind, cancellationToken);
+
+        TokenInfo token;
+        if (existing is not null)
         {
-            var token = await dbContext.TwitchToken.AsNoTracking().SingleAsync();
-
-            token.AccessToken = accessToken;
-            token.RefreshToken = refreshToken;
-            token.ExpiresIn = TimeSpan.FromSeconds(expiresIn);
-            token.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
-
-            Token = token;
-
-            dbContext.Update(Token);
+            var entity = await dbContext.TwitchToken.SingleAsync(
+                t => t.AccountKind == kind,
+                cancellationToken
+            );
+            entity.AccessToken = accessToken;
+            entity.RefreshToken = refreshToken;
+            entity.ExpiresIn = TimeSpan.FromSeconds(expiresIn);
+            entity.WhenCreated = DateTime.UtcNow.AddSeconds(-30);
+            entity.NeedsReauthAt = null;
+            entity.AccountId = accountId ?? entity.AccountId;
+            entity.AccountLogin = login ?? entity.AccountLogin;
+            entity.AccountDisplayName = displayName ?? entity.AccountDisplayName;
+            token = entity;
+            dbContext.TwitchToken.Update(entity);
         }
         else
         {
-            var tokenInfo = new TokenInfo
+            token = new TokenInfo
             {
+                AccountKind = kind,
                 AccessToken = accessToken,
                 RefreshToken = refreshToken,
                 ExpiresIn = TimeSpan.FromSeconds(expiresIn),
                 WhenCreated = DateTime.UtcNow.AddSeconds(-30),
+                NeedsReauthAt = null,
+                AccountId = accountId,
+                AccountLogin = login,
+                AccountDisplayName = displayName,
             };
-
-            await dbContext.AddAsync(tokenInfo);
-
-            Token = tokenInfo;
+            await dbContext.AddAsync(token, cancellationToken);
         }
 
-        await dbContext.SaveChangesAsync();
+        var slot = GetSlot(kind);
+        slot.Token = token;
+        slot.AuthorizationRequestedAt = null;
+        slot.AuthorizationRetryAt = null;
 
-        // После OAuth callback токен уже восстановлен: следующая потеря авторизации
-        // должна запрашивать новое уведомление без старого throttle.
-        _authorizationRequestedAt = null;
-        _authorizationRetryAt = null;
+        await dbContext.SaveChangesAsync(cancellationToken);
 
-        // Настройки API обновляются и здесь: иначе токен, только что полученный
-        // обменом кода, не пошёл бы в вызовы TwitchLib до следующего обновления.
-        api.Settings.AccessToken = accessToken;
-        NotifyTokenAvailable();
+        if (kind == TwitchAccountKind.Owner)
+        {
+            api.Settings.AccessToken = accessToken;
+        }
+
+        NotifyTokenAvailable(kind);
     }
 
-    private void NotifyTokenAvailable()
+    private void NotifyTokenAvailable(TwitchAccountKind kind)
     {
         try
         {
-            TokenAvailable?.Invoke();
+            if (kind == TwitchAccountKind.Owner)
+            {
+                TokenAvailable?.Invoke();
+            }
+            else
+            {
+                BotTokenAvailable?.Invoke();
+            }
+            TokenAvailableFor?.Invoke(kind);
         }
         catch (Exception ex)
         {
@@ -260,31 +310,37 @@ public class TokenService(
         }
     }
 
-    /// <summary>
-    /// Аудит №20: раньше при неудачном refresh возвращался закешированный (протухший)
-    /// токен, и вызывающий код уходил в Twitch API с заведомо мёртвым токеном.
-    /// Теперь при неудаче возвращается null, чтобы вызывающий увидел явную ошибку.
-    /// </summary>
-    public async Task<TokenInfo?> GetValidTokenAsync(CancellationToken cancellationToken)
+    public async Task<TokenInfo?> GetValidTokenAsync(CancellationToken cancellationToken) =>
+        await GetValidTokenAsync(TwitchAccountKind.Owner, cancellationToken);
+
+    public async Task<TokenInfo?> GetValidTokenAsync(
+        TwitchAccountKind kind,
+        CancellationToken cancellationToken
+    )
     {
+        var slot = GetSlot(kind);
+        var lockObj = GetLock(kind);
         TokenInfo? result = null;
         var lockTaken = false;
 
         try
         {
-            // Single-flight: параллельные вызовы не должны одновременно слать
-            // refresh-запросы к Twitch и получать разные access token.
-            if (_tokenInfo == null || !IsTokenFresh(_tokenInfo))
+            if (slot.Token == null || !IsTokenFresh(slot.Token) || slot.Token.NeedsReauthAt != null)
             {
-                await _refreshLock.WaitAsync(cancellationToken);
+                await lockObj.WaitAsync(cancellationToken);
                 lockTaken = true;
             }
 
-            var token = _tokenInfo ??= await GetTokenAsync(cancellationToken);
+            var token = slot.Token ??= await GetTokenAsync(kind, cancellationToken);
 
             if (token == null)
             {
                 logger.LogWarning("Токен не найден в базе данных");
+                await RequestAuthorizationAsync(kind, cancellationToken);
+            }
+            else if (token.NeedsReauthAt != null)
+            {
+                result = null;
             }
             else
             {
@@ -297,15 +353,19 @@ public class TokenService(
                         timeUntilExpiry
                     );
                     result = token;
+                    if (kind == TwitchAccountKind.Owner)
+                    {
+                        api.Settings.AccessToken = token.AccessToken;
+                    }
                 }
                 else
                 {
                     logger.LogInformation(
                         "Токен истекает через {TimeUntilExpiry}, обновляем...",
-                        timeUntilExpiry.Negate()
+                        timeUntilExpiry
                     );
 
-                    var refreshed = await RefreshTokenAsync(token);
+                    var refreshed = await RefreshTokenAsync(kind, token, cancellationToken);
 
                     if (refreshed)
                     {
@@ -314,10 +374,18 @@ public class TokenService(
                     }
                     else
                     {
-                        logger.LogError(
-                            "Не удалось обновить токен, возвращается null вместо протухшего токена"
-                        );
-                        result = null;
+                        var slotNow = GetSlot(kind);
+                        if (
+                            slotNow.Token?.NeedsReauthAt == null
+                            && token.WhenExpires > DateTime.UtcNow
+                        )
+                        {
+                            result = token;
+                        }
+                        else
+                        {
+                            result = null;
+                        }
                     }
                 }
             }
@@ -335,7 +403,7 @@ public class TokenService(
         {
             if (lockTaken)
             {
-                _refreshLock.Release();
+                lockObj.Release();
             }
         }
 
@@ -347,100 +415,58 @@ public class TokenService(
         return token.WhenExpires - DateTime.UtcNow > TimeSpan.FromMinutes(5);
     }
 
-    /// <summary>
-    /// Кладёт токен в кэш и в настройки <c>ITwitchAPI</c>.
-    /// </summary>
-    /// <remarks>
-    /// <c>Settings.AccessToken</c> нужен вызовам TwitchLib, которым токен не
-    /// передали явно: без него Helix отвечает «Client-ID and OAuth access token
-    /// required» даже при живом токене в базе. Заполнялся он только после
-    /// обновления, поэтому токен из базы и токен из конфигурации в вызовы не
-    /// доходили.
-    /// </remarks>
-    private void Remember(TokenInfo token)
+    public async Task MarkNeedsReauthAsync(TwitchAccountKind kind, string reason)
     {
-        _tokenInfo = token;
-        api.Settings.AccessToken = token.AccessToken;
-    }
+        var slot = GetSlot(kind);
+        slot.Token = null;
 
-    private async Task<TokenInfo> GetFirstTokenAsync(CancellationToken cancellationToken)
-    {
-        await _refreshLock.WaitAsync(cancellationToken);
-        TokenInfo? result;
+        await using var db = await factory.CreateDbContextAsync();
+        var entity = await db.TwitchToken.SingleOrDefaultAsync(t => t.AccountKind == kind);
+        if (entity != null)
+        {
+            entity.NeedsReauthAt = DateTime.UtcNow;
+            db.TwitchToken.Update(entity);
+            await db.SaveChangesAsync();
+        }
+
+        slot.AuthorizationRequestedAt = null;
+        slot.AuthorizationRetryAt = null;
 
         try
         {
-            result = _tokenInfo;
-
-            if (result == null)
-            {
-                result = await GetTokenAsync(cancellationToken);
-
-                if (result == null)
-                {
-                    await RequestAuthorizationAsync(cancellationToken);
-                    throw new InvalidOperationException(
-                        "Токен Twitch не найден в базе данных; запрошена авторизация"
-                    );
-                }
-
-                if (!IsTokenFresh(result))
-                {
-                    await RefreshTokenAsync(result);
-                }
-
-                Remember(result);
-            }
+            await authNotifier.NotifyMissingTokenAsync(kind);
         }
-        finally
+        catch (Exception ex)
         {
-            _refreshLock.Release();
+            logger.LogWarning(ex, "Не удалось отправить уведомление о reauth");
         }
-
-        return result;
     }
 
-    /// <summary>
-    /// Запрос авторизации через наш сервис, когда токена в базе нет.
-    /// </summary>
-    /// <remarks>
-    /// Токены больше не берутся из конфигурации: получить их можно только
-    /// через OAuth-флоу самого сервиса (кнопка «Авторизовать» на /twitch-auth
-    /// или ссылка из Telegram). Поэтому при пустой таблице мы только просим
-    /// пройти авторизацию и ждём её результата.
-    /// </remarks>
-    private async Task RequestAuthorizationAsync(CancellationToken cancellationToken)
+    private async Task RequestAuthorizationAsync(
+        TwitchAccountKind kind,
+        CancellationToken cancellationToken
+    )
     {
-        if (!ShouldRequestAuthorization())
+        var slot = GetSlot(kind);
+
+        if (!ShouldRequestAuthorization(slot))
         {
             return;
         }
 
-        logger.LogWarning(
-            "Токен Twitch не найден в базе. Пройдите авторизацию по ссылке, "
-                + "которая приходит в Telegram, или на странице /twitch-auth. "
-                + "Повтор просьбы — через {Interval}.",
-            _authRequestInterval
-        );
+        logger.LogWarning("Токен Twitch ({Kind}) не найден в базе. Пройдите авторизацию.", kind);
 
-        // Суточный throttle начинается только после подтверждённой доставки.
-        // Если Telegram пока недоступен (например, ещё запускается), пробуем
-        // снова через короткий backoff вместо потери уведомления на сутки.
-        var delivered = await authNotifier.NotifyMissingTokenAsync();
+        var delivered = await authNotifier.NotifyMissingTokenAsync(kind);
         var attemptedAt = _timeProvider.GetUtcNow();
 
         if (delivered)
         {
-            _authorizationRequestedAt = attemptedAt;
-            _authorizationRetryAt = null;
+            slot.AuthorizationRequestedAt = attemptedAt;
+            slot.AuthorizationRetryAt = null;
         }
         else
         {
-            _authorizationRetryAt = attemptedAt;
-            logger.LogWarning(
-                "Не удалось доставить просьбу пройти авторизацию Twitch; повтор через {RetryInterval}",
-                FailedAuthRequestRetryInterval
-            );
+            slot.AuthorizationRetryAt = attemptedAt;
         }
 
         businessActivity.Log(
@@ -459,38 +485,41 @@ public class TokenService(
                     ? "запросил авторизацию Twitch в Telegram"
                     : "не удалось доставить запрос авторизации Twitch",
                 Level = delivered ? BusinessActivityLevel.Information : BusinessActivityLevel.Error,
-                Metadata = new Dictionary<string, string?> { ["delivered"] = delivered.ToString() },
             }
         );
     }
 
-    /// <summary>
-    /// Пора ли снова просить авторизацию: короткий интервал после неудачной
-    /// доставки либо обычный интервал после успешного уведомления.
-    /// </summary>
-    private bool ShouldRequestAuthorization()
+    private bool ShouldRequestAuthorization(Slot slot)
     {
         var now = _timeProvider.GetUtcNow();
 
-        if (_authorizationRetryAt is { } retryAt)
+        if (slot.AuthorizationRetryAt is { } retryAt)
         {
             return now - retryAt >= FailedAuthRequestRetryInterval;
         }
 
-        return _authorizationRequestedAt is not { } requestedAt
+        return slot.AuthorizationRequestedAt is not { } requestedAt
             || now - requestedAt >= _authRequestInterval;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Аудит №20: исключение из старта хоста убивало сервис. Теперь повторяем
-        // попытки с задержкой и не блокируем запуск процесса.
+        // Load both slots periodically; do not exit after first token.
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                _tokenInfo = await GetFirstTokenAsync(stoppingToken);
-                return;
+                _ownerSlot.Token = await GetTokenAsync(TwitchAccountKind.Owner, stoppingToken);
+                _botSlot.Token = await GetTokenAsync(TwitchAccountKind.Bot, stoppingToken);
+
+                if (
+                    _ownerSlot.Token != null
+                    && IsTokenFresh(_ownerSlot.Token)
+                    && _ownerSlot.Token.NeedsReauthAt == null
+                )
+                {
+                    api.Settings.AccessToken = _ownerSlot.Token.AccessToken;
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -499,17 +528,15 @@ public class TokenService(
             catch (Exception e)
             {
                 logger.LogException(e);
-                logger.LogWarning(
-                    "Не удалось загрузить токен Twitch, будет повтор через 30 секунд"
-                );
-                try
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromMinutes(15), stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
             }
         }
     }

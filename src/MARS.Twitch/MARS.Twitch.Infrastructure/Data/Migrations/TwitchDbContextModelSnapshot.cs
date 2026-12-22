@@ -16,7 +16,7 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218000134_AddEmoteCatalog";
+    public override string LastMigrationId => "20261222045910_AddTwitchAccountTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -278,8 +278,23 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<string>("AccountDisplayName")
+                    .HasColumnType("text");
+
+                b.Property<string>("AccountId")
+                    .HasColumnType("text");
+
+                b.Property<int>("AccountKind")
+                    .HasColumnType("integer");
+
+                b.Property<string>("AccountLogin")
+                    .HasColumnType("text");
+
                 b.Property<TimeSpan>("ExpiresIn")
                     .HasColumnType("interval");
+
+                b.Property<DateTime?>("NeedsReauthAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("RefreshToken")
                     .IsRequired()
@@ -289,6 +304,9 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("AccountKind")
+                    .IsUnique();
 
                 b.ToTable("TwitchToken", "twitch");
             });

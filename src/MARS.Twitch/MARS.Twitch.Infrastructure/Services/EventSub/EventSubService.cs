@@ -599,6 +599,7 @@ public class EventSubService(
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        tokenService.TokenAvailable += () => _ = UpdateEventSubAsync();
         var result = Task.CompletedTask;
         lifetime.ApplicationStarted.Register(() =>
         {

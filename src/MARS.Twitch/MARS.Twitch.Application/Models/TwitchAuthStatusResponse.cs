@@ -40,4 +40,16 @@ public class TwitchAuthStatusResponse
 
     /// <summary>Истёк ли токен.</summary>
     public bool IsTokenExpired { get; set; }
+
+    /// <summary>Статус аккаунта владельца канала.</summary>
+    public TwitchAccountStatus? Owner { get; set; }
+
+    /// <summary>Статус аккаунта бота.</summary>
+    public TwitchAccountStatus? Bot { get; set; }
+
+    /// <summary>Активный аккаунт чата (owner/bot).</summary>
+    public string? ActiveChatAccount { get; set; }
+
+    /// <summary>Используется ли fallback на владельца для чата.</summary>
+    public bool IsChatFallback { get; set; }
 }

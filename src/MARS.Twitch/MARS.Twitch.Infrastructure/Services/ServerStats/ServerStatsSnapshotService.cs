@@ -3,6 +3,8 @@ using System.Reflection;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Http;
 using MARS.Twitch.Application.Models;
+using MARS.Twitch.Domain.Entities;
+using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Connection;
 using MARS.Twitch.Infrastructure.Services.EventSub;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
@@ -27,7 +29,8 @@ public sealed class ServerStatsSnapshotService(
     IAudioControllerClient audioControllerClient,
     IMarsGrpcClient grpcClient,
     IDiscordStatusClient discordStatusClient,
-    ILogger<ServerStatsSnapshotService> logger
+    ILogger<ServerStatsSnapshotService> logger = null!,
+    TokenService? tokenService = null
 ) : IServerStatsSnapshotService
 {
     private static readonly Stopwatch UptimeStopwatch = Stopwatch.StartNew();
@@ -88,6 +91,13 @@ public sealed class ServerStatsSnapshotService(
             cancellationToken
         );
 
+        var ownerToken = tokenService is null
+            ? null
+            : await tokenService.GetTokenAsync(TwitchAccountKind.Owner, cancellationToken);
+        var botToken = tokenService is null
+            ? null
+            : await tokenService.GetTokenAsync(TwitchAccountKind.Bot, cancellationToken);
+
         return new ServerStatsResponse
         {
             CpuUsagePercent = cpuUsage,
@@ -104,6 +114,16 @@ public sealed class ServerStatsSnapshotService(
             ProcessorCount = Environment.ProcessorCount,
             IsEventSubConnected = eventSubService.IsWebSocketConnected,
             IsTwitchChatConnected = twitchConnectionManager.IsConnected,
+            IsOwnerTokenValid =
+                ownerToken is not null
+                && ownerToken.NeedsReauthAt is null
+                && TokenService.IsTokenFresh(ownerToken),
+            IsBotTokenValid =
+                botToken is not null
+                && botToken.NeedsReauthAt is null
+                && TokenService.IsTokenFresh(botToken),
+            ActiveChatAccount = twitchConnectionManager.ActiveChatAccount,
+            IsChatFallback = twitchConnectionManager.IsChatFallback,
             IsPuntoSwitcherEnabled = puntoSwitcherService.IsFilterEnabled,
             IsAudioControllerConnected = audioControllerConnected,
             IsTtsServiceAvailable = ttsStatus is not null,
