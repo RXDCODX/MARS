@@ -747,8 +747,13 @@ public sealed class TwitchControlGrpcService(
             );
             return new ProtoTwitch.BoolResult { Success = true };
         }
-        catch
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Twitch timeout operation failed");
             return new ProtoTwitch.BoolResult { Success = false };
         }
     }
@@ -801,8 +806,13 @@ public sealed class TwitchControlGrpcService(
             await client.SendMessageAsync(request.Channel, request.Message);
             return new ProtoTwitch.BoolResult { Success = true };
         }
-        catch
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Twitch join/send operation failed");
             return new ProtoTwitch.BoolResult { Success = false };
         }
     }

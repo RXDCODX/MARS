@@ -57,9 +57,10 @@ public sealed class EventSubRawForwarder(
             {
                 _cts.Cancel();
             }
-            catch
+            catch (Exception ex)
             {
                 // ignore
+                logger.LogDebug(ex, "EventSubRawForwarder: failed to cancel CTS");
             }
         }
         _channel.Writer.TryComplete();
@@ -70,9 +71,10 @@ public sealed class EventSubRawForwarder(
             {
                 await _workerTask.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
             }
-            catch
+            catch (Exception ex)
             {
                 // ignore
+                logger.LogDebug(ex, "EventSubRawForwarder: worker did not stop in time");
             }
         }
     }
@@ -92,9 +94,10 @@ public sealed class EventSubRawForwarder(
             {
                 await _workerTask;
             }
-            catch
+            catch (Exception ex)
             {
                 // ignore
+                logger.LogDebug(ex, "EventSubRawForwarder: worker faulted during dispose");
             }
             _workerTask = null;
         }
@@ -179,9 +182,10 @@ public sealed class EventSubRawForwarder(
         {
             _onDataReceivedEvent.RemoveEventHandler(_websocketClient, _handler);
         }
-        catch
+        catch (Exception ex)
         {
             // ignore
+            logger.LogDebug(ex, "EventSubRawForwarder: failed to remove event handler");
         }
 
         _subscribed = false;

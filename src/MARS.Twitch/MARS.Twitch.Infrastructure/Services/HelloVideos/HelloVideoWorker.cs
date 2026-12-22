@@ -122,8 +122,13 @@ public class HelloVideoWorker(
                             _token
                         );
                     }
-                    catch (RpcException)
+                    catch (OperationCanceledException) when (_token.IsCancellationRequested)
                     {
+                        throw;
+                    }
+                    catch (RpcException ex)
+                    {
+                        logger.LogWarning(ex, "Failed to check fumo user for {UserId}", args.ChatMessage.UserId);
                         hasFumo = false;
                     }
 
