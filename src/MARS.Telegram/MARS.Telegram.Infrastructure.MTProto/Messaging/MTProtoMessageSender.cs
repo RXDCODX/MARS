@@ -70,9 +70,26 @@ public sealed class MTProtoMessageSender(
     }
 
     /// <inheritdoc />
-    public async Task<int> SendPlainToChatsAsync(
+    public Task<int> SendPlainToChatsAsync(
         IReadOnlyList<long> chatIds,
         string message,
+        CancellationToken cancellationToken
+    ) => SendToChatsAsync(chatIds, message, html: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<int> SendHtmlToChatsAsync(
+        IReadOnlyList<long> chatIds,
+        string message,
+        CancellationToken cancellationToken
+    ) => SendToChatsAsync(chatIds, message, html: true, cancellationToken);
+
+    /// <summary>
+    /// Отправка в каждый чат списка с одной копией администраторам на всех.
+    /// </summary>
+    private async Task<int> SendToChatsAsync(
+        IReadOnlyList<long> chatIds,
+        string message,
+        bool html,
         CancellationToken cancellationToken
     )
     {
@@ -80,7 +97,7 @@ public sealed class MTProtoMessageSender(
 
         foreach (var chatId in chatIds)
         {
-            if (await SendPlainAsync(chatId, message, cancellationToken))
+            if (await SendChunkedAsync(chatId, message, 0, html, cancellationToken))
             {
                 result++;
             }
@@ -96,9 +113,11 @@ public sealed class MTProtoMessageSender(
 
             foreach (var adminId in copyTargets)
             {
-                await SendPlainAsync(
+                await SendChunkedAsync(
                     adminId,
                     $"[исходящее в чаты журнала]\n{message}",
+                    0,
+                    html,
                     cancellationToken
                 );
             }
@@ -108,74 +127,15 @@ public sealed class MTProtoMessageSender(
     }
 
     /// <summary>
-    /// Отправка обычным текстом: сущностей нет, поэтому символы вроде «&lt;»
-    /// уходят как есть и разбор разметки не может помешать доставке.
+    /// Отправка одного сообщения в один чат. <paramref name="html"/> решает,
+    /// разбирать ли разметку: обычный текст содержит «&lt;» рядом с буквой, и
+    /// разбор разметки отказался бы его отправлять.
     /// </summary>
-    private async Task<bool> SendPlainAsync(
-        long chatId,
-        string message,
-        CancellationToken cancellationToken
-    )
-    {
-        var result = false;
-
-        try
-        {
-            var connection = await session.GetAsync(cancellationToken);
-
-            var peer = await peerResolver.ResolveAsync(chatId, connection, cancellationToken);
-            if (peer is null)
-            {
-                logger.LogError(
-                    "Запись журнала в Telegram не отправлена: не удалось определить адресат чата {ChatId}",
-                    chatId
-                );
-                return false;
-            }
-
-            var chunks = MessageChunker.SplitPlain(message);
-            if (chunks.SuppressedChars > 0)
-            {
-                logger.LogWarning(
-                    "Запись журнала в Telegram обрезана: скрыто {Suppressed} из {Total} символов. Полный текст: {Message}",
-                    chunks.SuppressedChars,
-                    message.Length,
-                    message
-                );
-            }
-            else if (chunks.Chunks.Length > 1)
-            {
-                logger.LogDebug(
-                    "Запись журнала в Telegram разбита на {Count} частей ({Total} символов)",
-                    chunks.Chunks.Length,
-                    message.Length
-                );
-            }
-
-            foreach (var chunk in chunks.Chunks)
-            {
-                await connection.SendTextAsync(peer, chunk, null);
-            }
-
-            result = true;
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "Запись журнала в Telegram не отправлена в чат {ChatId}", chatId);
-        }
-
-        return result;
-    }
-
-    /// <inheritdoc />
-    public Task<bool> SendAsync(long chatId, string message, CancellationToken cancellationToken) =>
-        SendAsync(chatId, message, 0, cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<bool> SendAsync(
+    private async Task<bool> SendChunkedAsync(
         long chatId,
         string message,
         long replyToMessageId,
+        bool html,
         CancellationToken cancellationToken
     )
     {
@@ -183,7 +143,9 @@ public sealed class MTProtoMessageSender(
 
         try
         {
-            var chunks = MessageChunker.SplitHtml(message);
+            var chunks = html
+                ? MessageChunker.SplitHtml(message)
+                : MessageChunker.SplitPlain(message);
             if (chunks.SuppressedChars > 0)
             {
                 logger.LogWarning(
@@ -217,7 +179,14 @@ public sealed class MTProtoMessageSender(
             var firstChunk = true;
             foreach (var chunk in chunks.Chunks)
             {
-                var text = HtmlMessageEntities.Parse(chunk, out var entities);
+                MessageEntity[]? entities = null;
+                var text = chunk;
+
+                if (html)
+                {
+                    text = HtmlMessageEntities.Parse(chunk, out entities);
+                }
+
                 if (firstChunk && replyToMessageId > 0)
                 {
                     await connection.SendReplyTextAsync(
@@ -247,6 +216,29 @@ public sealed class MTProtoMessageSender(
         {
             logger.LogError(e, "Сообщение в Telegram не отправлено");
         }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> SendAsync(long chatId, string message, CancellationToken cancellationToken) =>
+        SendAsync(chatId, message, 0, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<bool> SendAsync(
+        long chatId,
+        string message,
+        long replyToMessageId,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await SendChunkedAsync(
+            chatId,
+            message,
+            replyToMessageId,
+            html: true,
+            cancellationToken
+        );
 
         // Администратор видит весь исходящий поток: если адресат не сам админ,
         // шлём ему копию. Копия идёт разметкой — разметка уже разобрана выше и

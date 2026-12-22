@@ -67,7 +67,7 @@ public class TelegramAlertController(
         }
 
         var text = TelegramAlertFormatter.Format(request);
-        var delivered = await sender.SendPlainToChatsAsync(chats, text, cancellationToken);
+        var delivered = await sender.SendHtmlToChatsAsync(chats, text, cancellationToken);
 
         if (delivered == 0)
         {
