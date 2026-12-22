@@ -78,9 +78,35 @@ public static class TwitchConsolePage
               </div>
 
               <div class="card">
+                <h2>Аккаунты Twitch</h2>
+                <div class="grid">
+                  <div class="card" id="ownerAccountCard">
+                    <h2>Owner — rxdcodx (785975641)</h2>
+                    <div class="row"><label>Логин</label><span id="ownerLogin">—</span></div>
+                    <div class="row"><label>Отображаемое имя</label><span id="ownerDisplayName">—</span></div>
+                    <div class="row"><label>ID</label><span id="ownerId">785975641</span></div>
+                    <div class="row"><label>Токен</label><span id="ownerTokenStatus">—</span></div>
+                    <div class="row"><label>Создан</label><span id="ownerCreatedAt">—</span></div>
+                    <div class="row"><label>Истекает</label><span id="ownerExpiresAt">—</span></div>
+                  </div>
+                  <div class="card" id="botAccountCard">
+                    <h2>Bot — catisaai (888848441)</h2>
+                    <div class="row"><label>Логин</label><span id="botLogin">—</span></div>
+                    <div class="row"><label>Отображаемое имя</label><span id="botDisplayName">—</span></div>
+                    <div class="row"><label>ID</label><span id="botId">888848441</span></div>
+                    <div class="row"><label>Токен</label><span id="botTokenStatus">—</span></div>
+                    <div class="row"><label>Создан</label><span id="botCreatedAt">—</span></div>
+                    <div class="row"><label>Истекает</label><span id="botExpiresAt">—</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
                 <h2>Под кем вошёл</h2>
+                <div class="row"><label>Активный чат-аккаунт</label><span id="activeChatAccount">—</span></div>
                 <div class="row"><label>Владелец токена</label><span id="identity">загружаю…</span></div>
                 <div class="row"><label>IRC-логин бота</label><span id="botName">—</span></div>
+                <div id="fallbackWarning" class="error" hidden>Бот не авторизован — чат временно работает под владельцем</div>
                 <button id="refreshIdentity" type="button">Обновить</button>
               </div>
 
@@ -145,6 +171,8 @@ public static class TwitchConsolePage
               const refreshStatusButton = document.getElementById('refreshStatus');
               const refreshIdentityButton = document.getElementById('refreshIdentity');
               const reconnectButton = document.getElementById('reconnect');
+              const activeChatAccountNode = document.getElementById('activeChatAccount');
+              const fallbackWarningNode = document.getElementById('fallbackWarning');
 
               const startedAt = Date.now();
               addressNode.textContent = location.pathname;
@@ -163,6 +191,41 @@ public static class TwitchConsolePage
                 return text ? JSON.parse(text) : null;
               };
 
+              const accountTokenStatus = account => {
+                // возможные статусы: получен/нет, действителен/истёк/требует авторизации
+                if (!account || !account.hasToken) return 'нет';
+                if (account.needsReauth) return 'требует авторизации';
+                if (account.isTokenValid) return 'получен, действителен';
+                return 'получен, истёк';
+              };
+
+              const renderAccount = (prefix, account, fallbackId) => {
+                const loginNode = document.getElementById(prefix + 'Login');
+                const displayNameNode = document.getElementById(prefix + 'DisplayName');
+                const idNode = document.getElementById(prefix + 'Id');
+                const tokenNode = document.getElementById(prefix + 'TokenStatus');
+                const createdNode = document.getElementById(prefix + 'CreatedAt');
+                const expiresNode = document.getElementById(prefix + 'ExpiresAt');
+                if (!account) {
+                  if (loginNode) loginNode.textContent = '—';
+                  if (displayNameNode) displayNameNode.textContent = '—';
+                  if (idNode) idNode.textContent = fallbackId;
+                  if (tokenNode) { tokenNode.textContent = 'нет'; tokenNode.className = 'status-bad'; }
+                  if (createdNode) createdNode.textContent = '—';
+                  if (expiresNode) expiresNode.textContent = '—';
+                  return;
+                }
+                if (loginNode) loginNode.textContent = account.login || '—';
+                if (displayNameNode) displayNameNode.textContent = account.displayName || '—';
+                if (idNode) idNode.textContent = account.accountId || fallbackId;
+                if (tokenNode) {
+                  tokenNode.textContent = accountTokenStatus(account);
+                  tokenNode.className = account.hasToken && account.isTokenValid && !account.needsReauth ? 'status-ok' : 'status-bad';
+                }
+                if (createdNode) createdNode.textContent = account.createdAt ? new Date(account.createdAt).toLocaleString() : '—';
+                if (expiresNode) expiresNode.textContent = account.expiresAt ? new Date(account.expiresAt).toLocaleString() : '—';
+              };
+
               const renderStatus = status => {
                 if (!status) { chatStatusNode.textContent = 'служба не ответила'; chatStatusNode.className = 'status-bad'; return; }
                 const result = status.result || status;
@@ -172,6 +235,10 @@ public static class TwitchConsolePage
                 eventSubNode.className = result.isEventSubConnected ? 'status-ok' : 'status-bad';
                 joinedNode.textContent = result.joinedChannels || '—';
                 disconnectNode.textContent = result.lastDisconnectReason || (result.lastDisconnectedAt ? new Date(result.lastDisconnectedAt).toLocaleString() : '—');
+                renderAccount('owner', result.owner, '785975641');
+                renderAccount('bot', result.bot, '888848441');
+                activeChatAccountNode.textContent = result.activeChatAccount || '—';
+                if (fallbackWarningNode) fallbackWarningNode.hidden = !result.isChatFallback;
               };
 
               const loadIdentity = async () => {
@@ -263,4 +330,5 @@ public static class TwitchConsolePage
             </body>
             </html>
             """;
+
 }
