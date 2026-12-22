@@ -68,6 +68,45 @@ public class TelegramAlertFormatterTests
         Assert.Contains("✅", text);
     }
 
+    [Theory]
+    [InlineData("container")]
+    [InlineData("service_name")]
+    public void Служба_Берётся_Из_Запасных_Меток(string label)
+    {
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            CommonLabels = new Dictionary<string, string> { [label] = "twitch-core" },
+        };
+
+        var text = TelegramAlertFormatter.Format(request);
+
+        Assert.Contains("Служба: twitch-core", text);
+    }
+
+    [Fact]
+    public void Уровень_И_Категория_Берутся_Из_Меток_Алерта_И_Группы()
+    {
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            GroupLabels = new Dictionary<string, string> { ["category"] = "chat" },
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "firing",
+                    Labels = new Dictionary<string, string> { ["level"] = "Error" },
+                },
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request);
+
+        Assert.Contains("Уровень: Error", text);
+        Assert.Contains("Категория: chat", text);
+    }
+
     [Fact]
     public void Длинный_Текст_Обрезается_До_Лимита()
     {

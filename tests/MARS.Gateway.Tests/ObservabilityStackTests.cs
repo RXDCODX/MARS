@@ -497,6 +497,113 @@ public sealed partial class ObservabilityStackTests
         );
     }
 
+    /// <summary>
+    /// Grafana должна знать внешний Alertmanager: правила логирования живут в
+    /// Grafana, а доставку в Telegram выполняет контейнер Alertmanager.
+    /// </summary>
+    [Fact]
+    public void Grafana_Провижинит_Alertmanager_Как_Источник()
+    {
+        var datasource = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(
+                "infrastructure",
+                "grafana",
+                "datasources",
+                "alertmanager.yml"
+            )
+        );
+
+        Assert.Contains("name: Alertmanager", datasource, StringComparison.Ordinal);
+        Assert.Contains("uid: alertmanager", datasource, StringComparison.Ordinal);
+        Assert.Contains("type: alertmanager", datasource, StringComparison.Ordinal);
+        Assert.Contains("url: http://alertmanager:9093", datasource, StringComparison.Ordinal);
+        Assert.Contains("handleGrafanaManagedAlerts: true", datasource, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Alertmanager группирует алерты логирования по контейнеру и уровню: иначе
+    /// ошибки разных сервисов склеивались бы в одно сообщение без разбивки.
+    /// </summary>
+    [Fact]
+    public void Alertmanager_Группирует_Алерты_ПоКонтейнеру_И_Уровню()
+    {
+        var config = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile(
+                "infrastructure",
+                "alertmanager",
+                "alertmanager.yml"
+            )
+        );
+
+        Assert.Contains(
+            "group_by: [alertname, service, instance, container, level]",
+            config,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "url: http://telegram:8080/api/internal/telegram/alerts",
+            config,
+            StringComparison.Ordinal
+        );
+    }
+
+    /// <summary>
+    /// Alloy кладёт SourceContext в метку category и дописывает к телу ошибки
+    /// сначала сообщение исключения, затем стектрейс.
+    /// </summary>
+    [Fact]
+    public void Alloy_Извлекает_Категорию_И_Дописывает_Исключение_В_Порядке()
+    {
+        var transform = AlloyBlock("otelcol.processor.transform", "mars_logs");
+
+        Assert.Contains(
+            "set(attributes[\"category\"], attributes[\"SourceContext\"])",
+            transform,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "level, category, activity_action",
+            AlloyConfig(),
+            StringComparison.Ordinal
+        );
+
+        var message = transform.IndexOf(
+            "attributes[\"exception.message\"]",
+            StringComparison.Ordinal
+        );
+        var stacktrace = transform.IndexOf(
+            "attributes[\"exception.stacktrace\"]",
+            StringComparison.Ordinal
+        );
+
+        Assert.True(
+            message >= 0 && stacktrace > message,
+            "Alloy должен дописывать exception.message раньше exception.stacktrace."
+        );
+    }
+
+    /// <summary>
+    /// Скрипт ACL строит ссылки Explore по внешнему адресу Grafana: получает
+    /// GRAFANA_PUBLIC_URL от того же GRAFANA_ROOT_URL, что и сама Grafana.
+    /// </summary>
+    [Fact]
+    public void Grafana_ACL_Получает_Публичный_URL_Для_Explore()
+    {
+        var block = ComposeFile.Block("grafana-acl");
+
+        Assert.Contains(
+            "GRAFANA_PUBLIC_URL: ${GRAFANA_ROOT_URL:-http://localhost:6001/grafana/}",
+            block,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("/apply.py", block, StringComparison.Ordinal);
+        Assert.Contains(
+            "GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:6001/grafana/}",
+            ComposeFile.Block("grafana"),
+            StringComparison.Ordinal
+        );
+    }
+
     /// <summary>Непустые незакомментированные пути из <c>.gitignore</c>.</summary>
     private static List<string> IgnoredPaths()
     {

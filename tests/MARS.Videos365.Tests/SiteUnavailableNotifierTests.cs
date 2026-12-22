@@ -130,4 +130,24 @@ public class SiteUnavailableNotifierTests
         Assert.False(result.Success);
         Assert.Empty(_sent);
     }
+
+    [Fact]
+    public async Task NotifyAsync_PropagatesCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var api = new Mock<ITelegramAdminApi>();
+        api.Setup(x =>
+                x.SendToAdminsAsync(It.IsAny<AdminMessageRequest>(), It.IsAny<CancellationToken>())
+            )
+            .ThrowsAsync(new OperationCanceledException(cts.Token));
+        var notifier = new SiteUnavailableNotifier(
+            api.Object,
+            NullLogger<SiteUnavailableNotifier>.Instance
+        );
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            notifier.NotifyAsync(Site, new InvalidOperationException("down"), cts.Token)
+        );
+    }
 }

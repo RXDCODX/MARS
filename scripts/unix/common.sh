@@ -625,7 +625,7 @@ compose_up_in_waves() {
 # и падают). Наблюдаемость — фоном: недоступный образ Grafana не должен срывать
 # запуск сервиса.
 MARS_INFRA_SERVICES="postgres rabbitmq"
-MARS_INFRA_BACKGROUND_SERVICES="tempo prometheus grafana loki alloy"
+MARS_INFRA_BACKGROUND_SERVICES="tempo prometheus grafana loki alloy alertmanager"
 MARS_INFRA_WAIT_TIMEOUT=600
 
 # ensure_env_file создаёт файл окружения (.env.development или .env.production) из

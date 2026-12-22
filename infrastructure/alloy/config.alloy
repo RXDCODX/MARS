@@ -74,8 +74,8 @@ otelcol.processor.transform "mars_logs" {
     context = "log"
     statements = [
       `set(attributes["category"], attributes["SourceContext"]) where attributes["SourceContext"] != nil`,
-      `set(body, Concat([body, attributes["exception.stacktrace"]], "\n")) where attributes["exception.stacktrace"] != nil`,
       `set(body, Concat([body, attributes["exception.message"]], "\n")) where attributes["exception.message"] != nil`,
+      `set(body, Concat([body, attributes["exception.stacktrace"]], "\n")) where attributes["exception.stacktrace"] != nil`,
     ]
   }
 

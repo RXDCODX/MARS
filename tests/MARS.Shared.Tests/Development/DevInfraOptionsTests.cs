@@ -105,6 +105,7 @@ public class DevInfraOptionsTests
         Assert.Contains("postgres", options.ServiceNames);
         Assert.Contains("rabbitmq", options.ServiceNames);
         Assert.Contains("tempo", options.BackgroundServiceNames);
+        Assert.Contains("alertmanager", options.BackgroundServiceNames);
         Assert.True(options.InfraWaitTimeoutSeconds > 0);
     }
 }

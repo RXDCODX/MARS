@@ -16,7 +16,7 @@
         "Serilog__OtlpEndpoint": "http://localhost:6034",
         "Dev__AutoStartInfra": "true",
         "Dev__InfraServices": "postgres,rabbitmq",
-        "Dev__InfraBackgroundServices": "tempo,prometheus,grafana,loki,alloy",
+        "Dev__InfraBackgroundServices": "tempo,prometheus,grafana,loki,alloy,alertmanager",
         "Dev__InfraWaitTimeoutSeconds": "600",
         "Dev__LogDirectory": "../../../data/local-logs",
         "ServiceEndpoints__TwitchCore": "http://localhost:6002",

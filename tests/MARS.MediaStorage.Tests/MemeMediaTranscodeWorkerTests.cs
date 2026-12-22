@@ -90,7 +90,6 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         IReadOnlyList<MemeOrder> orders,
         Func<string, TranscodeOutcome> transcode,
         Mock<IRandomMemeService>? memes = null,
-        long[]? admins = null,
         int recipients = 1,
         IMediaGitService? gitService = null,
         TimeProvider? timeProvider = null,
@@ -183,13 +182,13 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
     }
 
     /// <summary>
-    /// Один перекод — одна запись и одно сообщение всем администраторам.
+    /// Один перекод — одна запись и одно сообщение через gRPC.
     /// </summary>
     [Fact]
-    public async Task RunPassAsync_ReportsTranscodedFilesToEveryAdmin()
+    public async Task RunPassAsync_ReportsTranscodedFiles()
     {
         var order = Order("a.mp4");
-        var (worker, sent, digest) = Build([order], Converted, admins: [111, 222]);
+        var (worker, sent, digest) = Build([order], Converted);
 
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 

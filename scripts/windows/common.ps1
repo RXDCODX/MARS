@@ -607,7 +607,7 @@ function Get-MarsComposeArgument {
 # и падают). Наблюдаемость — фоном: недоступный образ Grafana не должен срывать
 # запуск сервиса.
 $script:MarsInfraServices = @("postgres", "rabbitmq")
-$script:MarsInfraBackgroundServices = @("tempo", "prometheus", "grafana", "loki", "alloy")
+$script:MarsInfraBackgroundServices = @("tempo", "prometheus", "grafana", "loki", "alloy", "alertmanager")
 $script:MarsInfraWaitTimeout = 600
 
 function ConvertTo-MarsProcessArgument {

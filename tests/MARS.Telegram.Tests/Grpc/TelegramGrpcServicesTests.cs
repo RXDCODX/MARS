@@ -32,6 +32,30 @@ public class TelegramGrpcServicesTests
     }
 
     [Fact]
+    public async Task AdminMessageReturnsPartialDeliveryCount()
+    {
+        var sender = new Mock<ITelegramMessageSender>();
+        sender
+            .As<ITelegramAdminMessageSender>()
+            .Setup(service =>
+                service.SendToAdminsWithRecipientsAsync("текст", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync([Admin]);
+
+        var reply = await new TelegramAdminGrpcService(
+            sender.Object,
+            Options("token", [Admin, 42]),
+            NullLogger<TelegramAdminGrpcService>.Instance
+        ).SendToAdmins(
+            new AdminMessageRequest { Service = "MARS.TwitchCore", Message = "текст" },
+            _context.Object
+        );
+
+        Assert.Equal(1, reply.Recipients);
+        Assert.Equal([Admin], reply.RecipientIds);
+    }
+
+    [Fact]
     public async Task AdminMessageReturnsRecipientCount()
     {
         _sender

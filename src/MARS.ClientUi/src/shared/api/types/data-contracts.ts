@@ -720,25 +720,6 @@ export interface TelegramAdminMessageResult {
   recipients: number;
 }
 
-export interface TelegramLogEntryRequest {
-  service: string;
-  level: string;
-  category: string;
-  message: string;
-  exception: string;
-  /** @format date-time */
-  timestamp?: string;
-  /** @format int32 */
-  suppressedCount: number;
-}
-
-export interface TelegramLogEntryResult {
-  /** @format int32 */
-  recipients: number;
-  /** @format int32 */
-  suppressed: number;
-}
-
 export interface VerificationCodeRequest {
   code: string;
 }

@@ -59,7 +59,8 @@ public sealed class DevInfraOptions
     /// сервису не мешает — трейсы и панели можно не увидеть, но запуск это не
     /// срывает.
     /// </summary>
-    public string InfraBackgroundServices { get; set; } = "tempo,prometheus,grafana,loki,alloy";
+    public string InfraBackgroundServices { get; set; } =
+        "tempo,prometheus,grafana,loki,alloy,alertmanager";
 
     /// <summary>Имена фоновых служб, разобранные из <see cref="InfraBackgroundServices"/>.</summary>
     public string[] BackgroundServiceNames => Split(InfraBackgroundServices);

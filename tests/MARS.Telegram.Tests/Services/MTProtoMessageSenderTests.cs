@@ -199,6 +199,45 @@ public class MTProtoMessageSenderTests
     }
 
     [Fact]
+    public async Task Частичная_Ошибка_Не_Останавливает_Остальных_Администраторов()
+    {
+        var connection = Connection();
+        var attempts = 0;
+        connection
+            .Setup(item =>
+                item.SendTextAsync(
+                    It.IsAny<InputPeer>(),
+                    It.IsAny<string>(),
+                    It.IsAny<MessageEntity[]?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    InputPeer peer,
+                    string text,
+                    MessageEntity[]? entities,
+                    CancellationToken cancellationToken
+                ) =>
+                {
+                    attempts++;
+
+                    if (attempts == 1)
+                    {
+                        throw new InvalidOperationException("администратор заблокировал бота");
+                    }
+
+                    return Task.CompletedTask;
+                }
+            );
+        var sender = Create(connection.Object, [42, 43]);
+
+        var delivered = await sender.SendToAdminsWithRecipientsAsync("ссылка", Token);
+
+        Assert.Equal([43L], delivered);
+    }
+
+    [Fact]
     public async Task Ответ_На_Сообщение_Уходит_Реплаем()
     {
         var connection = Connection();
