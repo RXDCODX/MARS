@@ -113,7 +113,9 @@ public partial class DockerBuildCacheTests
                 var fullPath = Path.GetFullPath(
                     Path.Combine(
                         Path.GetDirectoryName(path)!,
-                        include.Replace('/', Path.DirectorySeparatorChar)
+                        include
+                            .Replace('\\', Path.DirectorySeparatorChar)
+                            .Replace('/', Path.DirectorySeparatorChar)
                     )
                 );
                 references.Add(Path.GetRelativePath(root, fullPath).Replace('\\', '/'));
