@@ -45,6 +45,8 @@ RUN --mount=type=cache,target=/root/.nuget/packages,id=mars-nuget-packages \
         -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 FROM base AS final
+ARG MARS_BUILD_INPUTS_HASH=
+LABEL mars.build.inputs=$MARS_BUILD_INPUTS_HASH
 WORKDIR /app
 COPY --from=publish /app/publish .
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).

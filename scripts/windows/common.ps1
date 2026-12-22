@@ -415,6 +415,62 @@ function Get-MarsBuildableService {
     return $names
 }
 
+function Get-MarsComposeBuildPlan {
+    <#
+    .SYNOPSIS
+        План сборки сервисов: имя образа и хэш входов Dockerfile.
+    .DESCRIPTION
+        Хэш считает общий scripts/docker_inputs.py по COPY-входам Dockerfile,
+        .dockerignore и build-секции compose. Если посчитать не удалось, возвращается
+        пустой список: сборка пойдёт без пропуска, а не молча со старым образом.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
+        [string[]]$Service
+    )
+
+    $python = $null
+
+    try {
+        $python = Get-MarsPythonCommand
+    }
+    catch {
+        return @()
+    }
+
+    $helper = Join-Path $script:MarsRoot "scripts\docker_inputs.py"
+    $raw = & $python $helper plan --root $script:MarsRoot -- @ComposeArgument 2>$null
+
+    if ($LASTEXITCODE -ne 0) {
+        return @()
+    }
+
+    $items = @()
+
+    foreach ($line in @($raw)) {
+        if ([string]::IsNullOrWhiteSpace($line)) {
+            continue
+        }
+
+        $parts = $line -split "`t"
+        if ($parts.Count -lt 3) {
+            continue
+        }
+
+        $item = [pscustomobject]@{
+            Service = $parts[0]
+            Image   = $parts[1]
+            Hash    = $parts[2]
+        }
+
+        if (-not $Service -or $Service.Count -eq 0 -or $Service -contains $item.Service) {
+            $items += $item
+        }
+    }
+
+    return $items
+}
+
 function Get-MarsComposeBuildArgument {
     <#
     .SYNOPSIS
@@ -456,20 +512,25 @@ function Invoke-MarsComposeBuildSequential {
         последовательность. Порядок - порядок `config --format json`.
 
         `MARS_COMPOSE_DRY_RUN=1` печатает команды вместо выполнения.
+
+        Неизменённые образы пропускаются: хэш входов передаётся меткой
+        `mars.build.inputs`, и если образ уже содержит тот же хэш, `compose build`
+        не запускается. `-Force` собирает выбранные сервисы всегда.
     #>
     param(
         [Parameter(Mandatory = $true)][string[]]$ComposeArgument,
-        [string[]]$Service
+        [string[]]$Service,
+        [switch]$Force
     )
 
-    $targets = @(
-        if ($Service -and $Service.Count -gt 0) {
-            $Service
-        }
-        else {
-            Get-MarsBuildableService -ComposeArgument $ComposeArgument
-        }
-    )
+    $targets = @()
+
+    if ($Service -and $Service.Count -gt 0) {
+        $targets = @($Service)
+    }
+    else {
+        $targets = @(Get-MarsBuildableService -ComposeArgument $ComposeArgument)
+    }
 
     if ($targets.Count -eq 0) {
         Write-Note "Собирать нечего: ни у одной службы нет build-контекста."
@@ -477,23 +538,73 @@ function Invoke-MarsComposeBuildSequential {
     }
 
     $dryRun = $env:MARS_COMPOSE_DRY_RUN -eq "1"
-    $buildArgument = @("build") + @(Get-MarsComposeBuildArgument)
+    $baseBuildArgument = @("build") + @(Get-MarsComposeBuildArgument)
+    $plan = @{}
+
+    if (-not $dryRun) {
+        foreach ($item in @(Get-MarsComposeBuildPlan -ComposeArgument $ComposeArgument -Service $targets)) {
+            $plan[$item.Service] = $item
+        }
+    }
+
     $index = 0
 
-    foreach ($service in $targets) {
+    foreach ($serviceName in $targets) {
         $index++
 
-        Write-Info ("Сборка " + $index + "/" + $targets.Count + ": " + $service)
+        $servicePlan = $null
+        if ($plan.ContainsKey($serviceName)) {
+            $servicePlan = $plan[$serviceName]
+        }
+
+        $hash = if ($null -ne $servicePlan) { [string]$servicePlan.Hash } else { "" }
+        $image = if ($null -ne $servicePlan) { [string]$servicePlan.Image } else { "" }
 
         if ($dryRun) {
-            Write-Host ("docker " + (($ComposeArgument + $buildArgument + @($service)) -join " "))
+            Write-Info ("Сборка " + $index + "/" + $targets.Count + ": " + $serviceName)
+            Write-Host ("docker " + (($ComposeArgument + $baseBuildArgument + @($serviceName)) -join " "))
             continue
         }
 
-        & docker @ComposeArgument @buildArgument $service
+        if (-not $Force -and
+            -not [string]::IsNullOrWhiteSpace($hash) -and
+            -not [string]::IsNullOrWhiteSpace($image)) {
+            $labelsJson = & docker image inspect $image --format '{{json .Config.Labels}}' 2>$null
+            $label = ""
+
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($labelsJson)) {
+                try {
+                    $labels = $labelsJson | ConvertFrom-Json
+                    if ($null -ne $labels) {
+                        $property = $labels.PSObject.Properties["mars.build.inputs"]
+                        if ($null -ne $property) {
+                            $label = [string]$property.Value
+                        }
+                    }
+                }
+                catch {
+                    $label = ""
+                }
+            }
+
+            if ($label -eq $hash) {
+                Write-Info ("Сборка " + $index + "/" + $targets.Count + ": " + $serviceName + " — актуален, пропуск")
+                continue
+            }
+        }
+
+        Write-Info ("Сборка " + $index + "/" + $targets.Count + ": " + $serviceName)
+
+        $buildArgument = @($baseBuildArgument)
+
+        if (-not [string]::IsNullOrWhiteSpace($hash)) {
+            $buildArgument += @("--build-arg", "MARS_BUILD_INPUTS_HASH=$hash")
+        }
+
+        & docker @ComposeArgument @buildArgument $serviceName
 
         if ($LASTEXITCODE -ne 0) {
-            throw "docker compose build $service завершился с ошибкой; остальные образы не собирались. Причина чаще всего в логах выше: дедлайн BuildKit или недоступный NuGet."
+            throw "docker compose build $serviceName завершился с ошибкой; остальные образы не собирались. Причина чаще всего в логах выше: дедлайн BuildKit или недоступный NuGet."
         }
     }
 }

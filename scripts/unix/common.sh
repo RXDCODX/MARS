@@ -754,6 +754,18 @@ names = [n for n, s in (data.get("services") or {}).items() if isinstance(s, dic
 print("\n".join(names))'
 }
 
+# mars_compose_build_plan печатает строки `service<TAB>image<TAB>hash` для
+# build-сервисов. Хэш считает общий scripts/docker_inputs.py по COPY-входам
+# Dockerfile, .dockerignore и build-секции compose. Ошибка хэширования не
+# валит запуск: сборка пойдёт без пропуска, а не со старым образом.
+mars_compose_build_plan() {
+    local py helper root
+    py="$(python_cmd 2>/dev/null)" || return 0
+    root="$(mars_prompt_root)"
+    helper="$root/scripts/docker_inputs.py"
+    "$py" "$helper" plan --root "$root" -- "$@" 2>/dev/null || true
+}
+
 python_cmd() {
     if command -v python3 >/dev/null 2>&1; then
         printf 'python3'

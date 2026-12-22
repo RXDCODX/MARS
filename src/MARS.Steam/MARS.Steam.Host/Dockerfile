@@ -45,6 +45,8 @@ RUN --mount=type=cache,target=/root/.nuget/packages,id=mars-nuget-packages \
         -p:Version=$VERSION -p:SourceRevisionId=$SHA
 
 FROM base AS final
+ARG MARS_BUILD_INPUTS_HASH=
+LABEL mars.build.inputs=$MARS_BUILD_INPUTS_HASH
 WORKDIR /app
 # Каталог под ключи Data Protection создаётся с владельцем app: новый именованный
 # volume наследует его права, иначе key ring не пишется под USER $APP_UID.
