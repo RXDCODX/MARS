@@ -8,11 +8,15 @@ using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Application.Services.Twitch;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts.Control;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class MikuMondayRewardCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class MikuMondayRewardCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<MikuMondayRewardCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "mikumonday";
     public override string Description =>
@@ -89,8 +93,9 @@ public class MikuMondayRewardCommand(IMarsGrpcClient grpcClient) : BaseCommand
 
             return CommandResult.Ok(response.Result);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось выполнить Miku Monday.",
                 CommandErrorCode.TargetUnreachable

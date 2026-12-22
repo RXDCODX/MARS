@@ -7,11 +7,13 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Alerts.Control;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class RollWaifuCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class RollWaifuCommand(IMarsGrpcClient grpcClient, ILogger<RollWaifuCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "rollwaifu";
     public override string Description => "Выполняет вайфу-ролл для пользователя";
@@ -99,8 +101,9 @@ public class RollWaifuCommand(IMarsGrpcClient grpcClient) : BaseCommand
 
             return CommandResult.Ok(response.Result);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось выполнить вайфу-ролл",
                 CommandErrorCode.TargetUnreachable

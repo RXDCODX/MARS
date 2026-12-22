@@ -105,8 +105,9 @@ public class AlertsHub(
         {
             tracks = await grpcClient.WaifuGacha.GetMikuMondayTracksAsync(cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger.LogWarning(ex, "Не удалось получить список треков Miku Monday");
             tracks = null;
         }
         return tracks ?? new List<MARS.Shared.Contracts.Models.MikuTrackDto>();

@@ -6,11 +6,13 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class SrclearCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class SrclearCommand(IMarsGrpcClient grpcClient, ILogger<SrclearCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "srclear";
 
@@ -31,8 +33,9 @@ public class SrclearCommand(IMarsGrpcClient grpcClient) : BaseCommand
             var text = await grpcClient.SoundRequest.ClearQueueAsync(cancellationToken);
             return CommandResult.Ok(string.IsNullOrWhiteSpace(text) ? "Очередь очищена." : text);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось очистить очередь.",
                 CommandErrorCode.TargetUnreachable

@@ -9,7 +9,8 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 public class FumoRollService(
     IDbContextFactory<WaifuDbContext> factory,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    ILogger<FumoRollService>? logger = null
 )
 {
     public async Task<Fumo?> RollTheFumo()
@@ -113,8 +114,13 @@ public class FumoRollService(
 
             return OperationResult<ICollection<FumoPrizeType>>.Ok(prizes);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "Ошибка при получении призов Fumo");
             return OperationResult<ICollection<FumoPrizeType>>.Fail(
                 $"Ошибка при получении призов Fumo: {ex.Message}"
             );

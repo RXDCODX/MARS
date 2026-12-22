@@ -6,11 +6,13 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class TtsvoiceCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class TtsvoiceCommand(IMarsGrpcClient grpcClient, ILogger<TtsvoiceCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "ttsvoice";
 
@@ -42,8 +44,9 @@ public class TtsvoiceCommand(IMarsGrpcClient grpcClient) : BaseCommand
             await grpcClient.Tts.ReassignVoiceAsync(userId, cancellationToken);
             return CommandResult.Ok("Голос TTS переназначен.");
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось переназначить голос TTS.",
                 CommandErrorCode.TargetUnreachable

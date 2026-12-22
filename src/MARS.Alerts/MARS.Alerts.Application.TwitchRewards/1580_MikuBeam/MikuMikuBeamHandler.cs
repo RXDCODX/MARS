@@ -68,6 +68,7 @@ public class MikuMikuBeamHandler(
         }
         catch (Exception ex)
         {
+            logger.LogWarning(ex, "MIKU MIKU BEAM: ошибка ручной активации");
             return $"❌ Ошибка при активации MIKU MIKU BEAM: {ex.Message}";
         }
     }

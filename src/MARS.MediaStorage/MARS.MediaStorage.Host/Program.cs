@@ -152,7 +152,8 @@ public class Program
             (provider, _) =>
                 new MediaGitService(
                     provider.GetRequiredService<IOptions<MediaGitOptions>>().Value,
-                    provider.GetRequiredService<IWebHostEnvironment>().WebRootPath
+                    provider.GetRequiredService<IWebHostEnvironment>().WebRootPath,
+                    provider.GetRequiredService<ILogger<MediaGitService>>()
                 )
         );
         // Дорогой Git-статус кэшируется и обновляется в фоне: иначе страница

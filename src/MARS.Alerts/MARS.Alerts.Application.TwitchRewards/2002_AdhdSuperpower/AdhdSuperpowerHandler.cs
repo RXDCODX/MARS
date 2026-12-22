@@ -57,6 +57,11 @@ public class AdhdSuperpowerHandler(
         }
         catch (Exception ex)
         {
+            logger.LogWarning(
+                ex,
+                "ADHD Superpower: ошибка ручной активации эффекта (seconds={Seconds})",
+                seconds
+            );
             return $"❌ Ошибка при активации ADHD эффекта: {ex.Message}";
         }
     }

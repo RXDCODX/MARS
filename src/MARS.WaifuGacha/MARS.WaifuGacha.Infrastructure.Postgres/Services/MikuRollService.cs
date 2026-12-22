@@ -133,8 +133,13 @@ public class MikuRollService(
 
             return OperationResult<ICollection<MikuPrizeType>>.Ok(prizes);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "Ошибка при получении призов MikuModule");
             return OperationResult<ICollection<MikuPrizeType>>.Fail(
                 $"Ошибка при получении призов MikuModule: {ex.Message}"
             );

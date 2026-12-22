@@ -83,9 +83,14 @@ public class LegBumHandler(
                 "LegBum: asp keyword"
             );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            // сервис недоступен
+            // Сервис недоступен: продолжаем, чтобы поведение не изменилось.
+            logger.LogWarning(
+                ex,
+                "LegBum: не удалось вернуть баллы за награду {MessageId}",
+                rewardEvent.MessageId
+            );
         }
 
         await grpcClient.Twitch.SendChatMessageAsync(

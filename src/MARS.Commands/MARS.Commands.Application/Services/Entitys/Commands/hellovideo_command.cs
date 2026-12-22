@@ -6,11 +6,15 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class HellovideoCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class HellovideoCommand(
+    IMarsGrpcClient grpcClient,
+    ILogger<HellovideoCommand>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "hellovideo";
 
@@ -74,8 +78,9 @@ public class HellovideoCommand(IMarsGrpcClient grpcClient) : BaseCommand
                 )
                 : CommandResult.Ok(result);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось сгенерировать видео.",
                 CommandErrorCode.TargetUnreachable

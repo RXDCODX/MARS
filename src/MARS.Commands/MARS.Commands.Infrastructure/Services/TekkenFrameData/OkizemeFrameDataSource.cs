@@ -255,7 +255,7 @@ public sealed class OkizemeFrameDataSource(
             }
         }
 
-        var parsed = new OkizemeMetadataParser().Parse(scripts, rosterSlugs);
+        var parsed = new OkizemeMetadataParser(logger).Parse(scripts, rosterSlugs);
         var metadata = new TekkenFrameMetadata
         {
             DisplayNames = parsed.DisplayNames,

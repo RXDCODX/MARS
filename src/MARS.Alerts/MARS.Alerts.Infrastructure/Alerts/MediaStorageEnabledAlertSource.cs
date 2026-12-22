@@ -13,7 +13,10 @@ namespace MARS.Alerts.Infrastructure.Alerts;
 /// Источник алертов через внутренний API MARS.MediaStorage.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-public sealed class MediaStorageEnabledAlertSource(IMarsGrpcClient grpcClient) : IEnabledAlertSource
+public sealed class MediaStorageEnabledAlertSource(
+    IMarsGrpcClient grpcClient,
+    ILogger<MediaStorageEnabledAlertSource>? logger = null
+) : IEnabledAlertSource
 {
     public async Task<IReadOnlyList<MediaInfo>?> GetEnabledAlertsAsync(
         CancellationToken cancellationToken = default
@@ -24,8 +27,9 @@ public sealed class MediaStorageEnabledAlertSource(IMarsGrpcClient grpcClient) :
         {
             alerts = await grpcClient.MediaStorage.GetAllAlertsAsync(cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Не удалось получить список включённых алертов из MediaStorage");
             return null;
         }
 

@@ -9,7 +9,8 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 public class FrogRollService(
     IDbContextFactory<WaifuDbContext> factory,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    ILogger<FrogRollService>? logger = null
 )
 {
     public async Task<Frog?> RollTheFrog()
@@ -103,8 +104,13 @@ public class FrogRollService(
 
             return OperationResult<ICollection<FrogPrizeType>>.Ok(prizes);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            logger?.LogError(ex, "Ошибка при получении призов Frog");
             return OperationResult<ICollection<FrogPrizeType>>.Fail(
                 $"Ошибка при получении призов Frog: {ex.Message}"
             );

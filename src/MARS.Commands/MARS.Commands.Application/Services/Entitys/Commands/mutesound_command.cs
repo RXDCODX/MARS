@@ -4,10 +4,14 @@ using System.Threading.Tasks;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Http;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
-public class mutesound_command(IAudioControllerClient audioControllerClient) : BaseCommand
+public class mutesound_command(
+    IAudioControllerClient audioControllerClient,
+    ILogger<mutesound_command>? logger = null
+) : BaseCommand
 {
     public override string CommandName => "mutesound";
     public override string Description => "Выключить звук на компухтере";
@@ -30,8 +34,9 @@ public class mutesound_command(IAudioControllerClient audioControllerClient) : B
                 $"Комплюхтер замучен успешно. Заглушено сессий: {result.MutedSessionCount}."
             );
         }
-        catch (AudioControllerUnavailableException)
+        catch (AudioControllerUnavailableException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Комплюхтер не удалось замутить: аудиоконтроллер недоступен.",
                 CommandErrorCode.TargetUnreachable

@@ -83,8 +83,13 @@ public class AddWifeHandler(
                         ct
                     );
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
+                    logger.LogWarning(
+                        ex,
+                        "AddWife: RPC failed for {UserName}",
+                        rewardEvent.UserName
+                    );
                     result = null;
                 }
 

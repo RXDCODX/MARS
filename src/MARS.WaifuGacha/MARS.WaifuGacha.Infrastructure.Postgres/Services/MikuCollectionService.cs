@@ -223,8 +223,17 @@ public class MikuCollectionService(
 
                 result = OperationResult<CollectionInventory>.Ok(inventory);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
+                logger?.LogError(
+                    ex,
+                    "Не удалось прочитать инвентарь Miku пользователя {TwitchUserId}",
+                    twitchUserId
+                );
                 result = OperationResult<CollectionInventory>.Fail(
                     $"Не удалось прочитать инвентарь: {ex.Message}"
                 );

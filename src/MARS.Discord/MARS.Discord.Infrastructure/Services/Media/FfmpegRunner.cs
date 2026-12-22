@@ -211,9 +211,18 @@ public sealed partial class FfmpegRunner : IFfmpegRunner
                 process.Kill(entireProcessTree: true);
             }
         }
-        catch (InvalidOperationException) { }
-        catch (System.ComponentModel.Win32Exception) { }
-        catch (NotSupportedException) { }
+        catch (InvalidOperationException)
+        {
+            // Процесс уже завершился — убивать нечего.
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Нет прав или процесс недоступен — очистка best-effort.
+        }
+        catch (NotSupportedException)
+        {
+            // Платформа не поддерживает kill tree — очистка best-effort.
+        }
     }
 
     private static async Task ObserveReadTasksAsync(params Task[] tasks)

@@ -3,6 +3,7 @@ using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Commands.Application.Services.Twitch;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
@@ -10,7 +11,8 @@ namespace MARS.Commands.Application.Services.Entitys.Commands;
 /// Включение и выключение приветствия от супруга. Состояние хранится в
 /// <c>MARS.WaifuGacha</c>, поэтому команда ходит туда по внутреннему API.
 /// </summary>
-public class AutoHelloCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class AutoHelloCommand(IMarsGrpcClient grpcClient, ILogger<AutoHelloCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "autohello";
     public override string Description => "Включить или выключить приветствие от супруга(и)";
@@ -38,8 +40,9 @@ public class AutoHelloCommand(IMarsGrpcClient grpcClient) : BaseCommand
         {
             enabled = await grpcClient.WaifuGacha.ToggleAutoHelloAsync(twitchId, cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             enabled = false;
         }
 

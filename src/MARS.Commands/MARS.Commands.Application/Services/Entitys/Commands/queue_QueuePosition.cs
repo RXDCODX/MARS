@@ -6,11 +6,13 @@ using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
 using MARS.Platform.Infrastructure.Grpc;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Application.Services.Entitys.Commands;
 
 [ExcludeFromCodeCoverage]
-public class QueueCommand(IMarsGrpcClient grpcClient) : BaseCommand
+public class QueueCommand(IMarsGrpcClient grpcClient, ILogger<QueueCommand>? logger = null)
+    : BaseCommand
 {
     public override string CommandName => "queue";
 
@@ -49,8 +51,9 @@ public class QueueCommand(IMarsGrpcClient grpcClient) : BaseCommand
                 string.IsNullOrWhiteSpace(text) ? "Не удалось получить позицию в очереди." : text
             );
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger?.LogWarning(ex, "Ошибка gRPC-вызова в команде {Command}", CommandName);
             return CommandResult.Fail(
                 "Не удалось получить позицию в очереди.",
                 CommandErrorCode.TargetUnreachable

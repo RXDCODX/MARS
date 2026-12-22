@@ -1,6 +1,7 @@
 using Acornima;
 using Acornima.Ast;
 using MARS.Commands.Application.Services.TekkenFrameData;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Commands.Infrastructure.Services.TekkenFrameData;
 
@@ -8,18 +9,21 @@ namespace MARS.Commands.Infrastructure.Services.TekkenFrameData;
 /// Достаёт из AST JS-чанков Okizeme статические объекты стоек и display-имён.
 /// Не зависит от имён чанков, размера файлов, module id и имён переменных.
 /// </summary>
-internal sealed class OkizemeMetadataParser
+internal sealed class OkizemeMetadataParser(ILogger? logger = null)
 {
     public TekkenFrameMetadataCandidate Parse(
         IEnumerable<string> scripts,
         IReadOnlyCollection<string> rosterSlugs
     )
     {
+        var scriptList = scripts as IReadOnlyCollection<string> ?? scripts.ToList();
         var knownSlugs = new HashSet<string>(rosterSlugs, StringComparer.OrdinalIgnoreCase);
         var displayMaps = new List<Dictionary<string, string>>();
         var stanceMaps = new List<Dictionary<string, List<TekkenStanceDefinition>>>();
+        var skippedScripts = 0;
+        Exception? lastParseError = null;
 
-        foreach (var script in scripts)
+        foreach (var script in scriptList)
         {
             Program program;
 
@@ -27,12 +31,25 @@ internal sealed class OkizemeMetadataParser
             {
                 program = new Parser().ParseScript(script);
             }
-            catch
+            catch (Exception ex)
             {
+                // Невалидный чанк не должен ломать разбор остальных.
+                skippedScripts++;
+                lastParseError = ex;
                 continue;
             }
 
             Walk(program, knownSlugs, displayMaps, stanceMaps);
+        }
+
+        if (skippedScripts > 0)
+        {
+            logger?.LogWarning(
+                lastParseError,
+                "Okizeme: пропущено невалидных JS-чанков при разборе метаданных: {Skipped}/{Total}",
+                skippedScripts,
+                scriptList.Count
+            );
         }
 
         var result = new TekkenFrameMetadataCandidate();

@@ -198,7 +198,10 @@ public class DiscordTtsVoiceRelayService(
                     "Фоновая проверка Discord TTS routing не завершилась за 5 секунд"
                 );
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+            {
+                // Штатная отмена монитора при остановке сервиса (_lifetime уже отменён).
+            }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Ошибка остановки фоновой проверки Discord TTS routing");
@@ -211,7 +214,10 @@ public class DiscordTtsVoiceRelayService(
             {
                 await _playbackTask.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+            {
+                // Штатная отмена очереди воспроизведения при остановке сервиса.
+            }
             catch (TimeoutException)
             {
                 logger.LogWarning(
@@ -302,7 +308,10 @@ public class DiscordTtsVoiceRelayService(
             enableCancellation = BeginEnable(cancellationToken);
             await EnableRoutingAsync(enableCancellation.Token);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Вызывающий отменил обновление (остановка или уход пользователя) — штатно.
+        }
         catch (OperationCanceledException)
         {
             // Вход отменён выходом из канала или остановкой: это штатный
@@ -396,7 +405,10 @@ public class DiscordTtsVoiceRelayService(
             {
                 _enableCancellation?.Cancel();
             }
-            catch (ObjectDisposedException) { }
+            catch (ObjectDisposedException)
+            {
+                // CTS уже завершён и освобождён параллельным EndEnable — отменять нечего.
+            }
         }
     }
 
@@ -1292,7 +1304,10 @@ public class DiscordTtsVoiceRelayService(
             {
                 await previous;
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException)
+            {
+                // Предыдущая задача-завершитель не отменяется; оставлено на случай внешней отмены.
+            }
             catch (Exception ex)
             {
                 logger.LogDebug(
@@ -1308,7 +1323,10 @@ public class DiscordTtsVoiceRelayService(
                     await work(_lifetime.Token);
                 }
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+            {
+                // Штатная отмена фоновой задачи при остановке сервиса.
+            }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Фоновая задача Discord TTS relay завершилась с ошибкой");
@@ -1349,7 +1367,10 @@ public class DiscordTtsVoiceRelayService(
                     await PlayItemAsync(item, playbackCancellation.Token);
                 }
                 catch (OperationCanceledException)
-                    when (playbackCancellation.IsCancellationRequested) { }
+                    when (playbackCancellation.IsCancellationRequested)
+                {
+                    // Текущее воспроизведение остановлено teardown или восстановлением — штатно.
+                }
                 catch (Exception ex)
                 {
                     logger.LogError(ex, "Ошибка воспроизведения TTS в Discord voice");
@@ -1371,7 +1392,10 @@ public class DiscordTtsVoiceRelayService(
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Штатная остановка очереди при отмене сервиса.
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Очередь воспроизведения Discord TTS остановилась с ошибкой");
@@ -1585,7 +1609,10 @@ public class DiscordTtsVoiceRelayService(
             {
                 _playbackCancellation?.Cancel();
             }
-            catch (ObjectDisposedException) { }
+            catch (ObjectDisposedException)
+            {
+                // Плеер уже завершился и освободил CTS — отменять нечего.
+            }
         }
     }
 

@@ -179,6 +179,11 @@ public sealed class MikuMondayAlertHandler(
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
         {
+            logger.LogDebug(
+                ex,
+                "Miku Monday Alert: media {MediaId} not found, searching all alerts",
+                LegacyMediaId
+            );
             media = null;
         }
 

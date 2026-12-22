@@ -100,9 +100,10 @@ public class FumoFridayRollHandler(
         {
             result = await grpcClient.WaifuGacha.RollFumoManualAsync(twitchId, cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            result = null;
+            logger.LogWarning(ex, "FumoRoll manual: RPC failed for {TwitchId}", twitchId);
+            return "Не удалось выполнить fumo roll.";
         }
 
         if (result?.Fumo is null)
@@ -144,9 +145,14 @@ public class FumoFridayRollHandler(
                 {
                     result = await grpcClient.WaifuGacha.RollFumoFullAsync(user.TwitchId, ct);
                 }
-                catch (RpcException)
+                catch (RpcException ex)
                 {
-                    result = null;
+                    logger.LogWarning(
+                        ex,
+                        "FumoRoll: RPC failed for {UserName}",
+                        rewardEvent.UserName
+                    );
+                    return;
                 }
                 if (result?.Fumo is null)
                 {

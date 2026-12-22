@@ -100,9 +100,10 @@ public class FrogRollHandler(
         {
             result = await grpcClient.WaifuGacha.RollFrogManualAsync(twitchId, cancellationToken);
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
-            result = null;
+            logger.LogWarning(ex, "FrogRoll manual: RPC failed for {TwitchId}", twitchId);
+            return "Не удалось выполнить frog roll.";
         }
 
         if (result?.Frog is null)
@@ -140,9 +141,14 @@ public class FrogRollHandler(
                             .WaifuGacha.RollFrogFullAsync(user.TwitchId, ct)
                             .ConfigureAwait(false);
                     }
-                    catch (RpcException)
+                    catch (RpcException ex)
                     {
-                        result = null;
+                        logger.LogWarning(
+                            ex,
+                            "FrogRoll: RPC failed for {UserName}",
+                            rewardEvent.UserName
+                        );
+                        return;
                     }
 
                     if (result?.Frog is null)
