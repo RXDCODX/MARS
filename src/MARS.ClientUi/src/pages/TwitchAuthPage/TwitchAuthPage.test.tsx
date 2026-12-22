@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MemoryRouter } from "react-router-dom";
 import { Providers } from "@/tests/renderWithProviders";
 
 /**
@@ -26,6 +27,30 @@ vi.mock("@/shared/api/http-clients/TwitchAuth", () => ({
 
 import TwitchAuthPage from "./TwitchAuthPage";
 
+const ownerAccount = {
+  accountKind: "Owner",
+  accountId: "1",
+  login: "rxdcodx",
+  displayName: "rxdcodx",
+  hasToken: true,
+  isTokenValid: true,
+  needsReauth: false,
+  createdAt: "2026-01-01T10:00:00.000Z",
+  expiresAt: "2026-03-01T10:00:00.000Z",
+};
+
+const botAccount = {
+  accountKind: "Bot",
+  accountId: "2",
+  login: "catisaai",
+  displayName: "catisaai",
+  hasToken: false,
+  isTokenValid: false,
+  needsReauth: false,
+  createdAt: null,
+  expiresAt: null,
+};
+
 const connectedStatus = {
   isChatConnected: true,
   isEventSubConnected: false,
@@ -39,12 +64,18 @@ const connectedStatus = {
   tokenWhenCreated: "2026-01-01T10:00:00.000Z",
   tokenExpiresIn: "59 дней",
   isTokenExpired: false,
+  owner: ownerAccount,
+  bot: botAccount,
+  activeChatAccount: "owner",
+  isChatFallback: true,
 };
 
 const renderPage = () =>
   render(
     <Providers>
-      <TwitchAuthPage />
+      <MemoryRouter>
+        <TwitchAuthPage />
+      </MemoryRouter>
     </Providers>
   );
 
@@ -95,18 +126,18 @@ describe("TwitchAuthPage", () => {
     expect(api.status).toHaveBeenCalled();
   });
 
-  it("отражает состояние токена", async () => {
+  it("отражает состояние токенов аккаунтов", async () => {
     renderPage();
 
-    expect(await screen.findByTestId("twitch-token-has-tag")).toHaveTextContent(
-      "Получен"
-    );
-    expect(screen.getByTestId("twitch-token-expires")).toHaveTextContent(
-      "59 дней"
-    );
-    expect(screen.getByTestId("twitch-token-expired-tag")).toHaveTextContent(
-      "Действителен"
-    );
+    expect(
+      await screen.findByTestId("twitch-owner-token-has-tag")
+    ).toHaveTextContent("Получен");
+    expect(
+      screen.getByTestId("twitch-bot-token-has-tag")
+    ).toHaveTextContent("Отсутствует");
+    expect(
+      screen.getByTestId("twitch-owner-token-expired-tag")
+    ).toHaveTextContent("Действителен");
   });
 
   it("переподключает и повторно запрашивает статус", async () => {
@@ -142,13 +173,13 @@ describe("TwitchAuthPage", () => {
     expect(screen.getByText("Управление")).toBeTruthy();
   });
 
-  it("открывает окно авторизации по URL из API", async () => {
+  it("открывает окно авторизации владельца по URL из API", async () => {
     const open = vi.spyOn(globalThis, "open").mockImplementation(() => null);
     const user = userEvent.setup();
     renderPage();
     await screen.findByTestId("twitch-chat-connected-tag");
 
-    await user.click(screen.getByRole("button", { name: "Авторизовать" }));
+    await user.click(screen.getByTestId("button-authorize-owner"));
 
     await waitFor(() => {
       expect(open).toHaveBeenCalledWith(
@@ -165,7 +196,7 @@ describe("TwitchAuthPage", () => {
     renderPage();
     await screen.findByTestId("twitch-chat-connected-tag");
 
-    await user.click(screen.getByRole("button", { name: "Авторизовать" }));
+    await user.click(screen.getByTestId("button-authorize-owner"));
 
     const alerts = await screen.findAllByRole("alert");
     expect(

@@ -13,6 +13,10 @@ export interface ServerStats {
   processorCount: number;
   isEventSubConnected: boolean;
   isTwitchChatConnected: boolean;
+  isOwnerTokenValid: boolean;
+  isBotTokenValid: boolean;
+  activeChatAccount?: string | null;
+  isChatFallback: boolean;
   isAudioControllerConnected: boolean;
   isTtsServiceAvailable: boolean;
   isTtsConnected: boolean;

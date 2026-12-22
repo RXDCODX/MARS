@@ -79,10 +79,14 @@ export class TwitchAuth<
    * @request GET:/api/TwitchAuth/authorize-url
    * @response `200` `OperationResult<string>` OK
    */
-  twitchAuthAuthorizeUrlList = (params: RequestParams = {}) =>
+  twitchAuthAuthorizeUrlList = (
+    query?: { account?: string },
+    params: RequestParams = {}
+  ) =>
     this.request<OperationResult<string>, any>({
       path: `/api/TwitchAuth/authorize-url`,
       method: "GET",
+      query: query,
       format: "json",
       ...params,
     });

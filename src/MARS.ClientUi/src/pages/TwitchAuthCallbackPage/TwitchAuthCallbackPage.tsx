@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { TwitchAuth } from "@/shared/api/http-clients/TwitchAuth";
+import TwitchAccountsStatus from "@/components/TwitchAccountsStatus/TwitchAccountsStatus";
 
 import styles from "./TwitchAuthCallbackPage.module.scss";
 
@@ -16,12 +17,16 @@ interface TwitchAuthStatus {
   isTokenExpired: boolean;
 }
 
+const accountLabel = (account: string | null): string =>
+  account === "bot" ? "бота" : "владельца";
+
 const TwitchAuthCallbackPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const api = useMemo(() => new TwitchAuth(), []);
 
   const status = searchParams.get("status");
   const message = searchParams.get("message");
+  const account = searchParams.get("account");
 
   const [authStatus, setAuthStatus] = useState<TwitchAuthStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -102,7 +107,7 @@ const TwitchAuthCallbackPage: React.FC = () => {
       {isSuccess && (
         <Alert
           type="success"
-          message="Авторизация Twitch прошла успешно"
+          message={`Авторизация ${accountLabel(account)} Twitch прошла успешно`}
           description={
             message
               ? message
@@ -118,7 +123,7 @@ const TwitchAuthCallbackPage: React.FC = () => {
       {status === "error" && (
         <Alert
           type="error"
-          message="Ошибка авторизации Twitch"
+          message={`Ошибка авторизации ${accountLabel(account)} Twitch`}
           description={message || "Не удалось завершить авторизацию."}
           showIcon
           closable
@@ -126,6 +131,8 @@ const TwitchAuthCallbackPage: React.FC = () => {
           data-testid="twitch-auth-callback-error"
         />
       )}
+
+      <TwitchAccountsStatus />
 
       <div className={styles.panel}>
         <section

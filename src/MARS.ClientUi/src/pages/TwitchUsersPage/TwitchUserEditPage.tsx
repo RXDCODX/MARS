@@ -22,6 +22,7 @@ import { messageOf } from "@/shared/types/OperationResult";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import styles from "./TwitchUsersPage.module.scss";
+import TwitchAccountsStatus from "@/components/TwitchAccountsStatus/TwitchAccountsStatus";
 
 const { Title, Text } = Typography;
 
@@ -188,6 +189,7 @@ const TwitchUserEditPage: React.FC = () => {
 
   return (
     <div className={styles.pageContainer} data-testid="twitch-user-edit-page">
+      <TwitchAccountsStatus />
       <div className={styles.header}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           <Button
