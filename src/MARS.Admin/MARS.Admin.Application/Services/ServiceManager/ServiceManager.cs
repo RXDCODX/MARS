@@ -255,12 +255,18 @@ public class ServiceManager : IServiceManager
                 serviceInfo.StartTime = DateTime.Now;
             }
         }
-        catch (TaskCanceledException)
+        catch (TaskCanceledException ex)
         {
+            _logger.LogDebug(ex, "Health check timed out for {ServiceName}", serviceInfo.Name);
             result = ServiceStatus.Error;
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
+            _logger.LogDebug(
+                ex,
+                "Health check connection failed for {ServiceName}",
+                serviceInfo.Name
+            );
             result = ServiceStatus.Stopped;
         }
         catch (Exception ex)

@@ -220,7 +220,7 @@ public sealed class DashboardOverviewService(
         return result;
     }
 
-    private static Dictionary<string, double> ParseVector(JsonDocument? doc)
+    private Dictionary<string, double> ParseVector(JsonDocument? doc)
     {
         var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         if (doc is null)
@@ -260,9 +260,9 @@ public sealed class DashboardOverviewService(
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore parse errors
+            logger.LogDebug(ex, "Failed to parse Prometheus vector");
         }
 
         return result;
@@ -282,9 +282,14 @@ public sealed class DashboardOverviewService(
             await conn.OpenAsync(ct);
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            logger.LogDebug(ex, "PostgreSQL probe failed");
             return false;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
     }
 
@@ -351,9 +356,14 @@ public sealed class DashboardOverviewService(
             );
             return doc.RootElement.GetArrayLength();
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            logger.LogDebug(ex, "Active alerts count fetch failed");
             return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
     }
 
@@ -368,9 +378,13 @@ public sealed class DashboardOverviewService(
             response.Connections["eventSub"] = state.IsEventSubConnected;
             response.Connections["twitchChat"] = state.IsTwitchChatConnected;
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // ignore
+            logger.LogDebug(ex, "Failed to populate connections");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
     }
 }
