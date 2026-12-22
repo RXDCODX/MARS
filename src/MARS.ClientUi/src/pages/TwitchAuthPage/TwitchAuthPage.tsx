@@ -2,6 +2,7 @@ import { Alert, Button, Spin, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { TwitchAuth } from "@/shared/api/http-clients/TwitchAuth";
+import type { TwitchAuthStatus as SharedTwitchAuthStatus } from "@/components/TwitchAccountsStatus/TwitchAccountsStatus";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
 import styles from "./TwitchAuthPage.module.scss";
@@ -10,20 +11,7 @@ const { Text } = Typography;
 
 const POLL_INTERVAL_MS = 3000;
 
-interface TwitchAuthStatus {
-  isChatConnected: boolean;
-  isEventSubConnected: boolean;
-  joinedChannels: string;
-  lastConnectedAt?: string | null;
-  lastDisconnectedAt?: string | null;
-  lastDisconnectReason?: string | null;
-  reconnectAttempts: number;
-  isReconnecting: boolean;
-  hasToken: boolean;
-  tokenWhenCreated?: string | null;
-  tokenExpiresIn?: string | null;
-  isTokenExpired: boolean;
-}
+type TwitchAuthStatus = SharedTwitchAuthStatus;
 
 interface TwitchAuthOperationResult {
   success: boolean;
@@ -37,7 +25,6 @@ const TwitchAuthPage: React.FC = () => {
 
   const [status, setStatus] = useState<TwitchAuthStatus | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
-  const [authorizing, setAuthorizing] = useState(false);
   const [error, setError] = useState("");
 
   const fetchStatus = useCallback(async () => {
@@ -73,28 +60,33 @@ const TwitchAuthPage: React.FC = () => {
     }
   }, [api, fetchStatus, showToast]);
 
-  const handleAuthorize = useCallback(async () => {
-    setAuthorizing(true);
-    setError("");
-    try {
-      const res = await api.twitchAuthAuthorizeUrlList();
-      const url = res.data?.result as string;
-      if (url) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      } else {
-        throw new Error("Не удалось получить URL авторизации");
+  const [authorizingAccount, setAuthorizingAccount] = useState<string | null>(null);
+
+  const handleAuthorize = useCallback(
+    async (account: "owner" | "bot") => {
+      setAuthorizingAccount(account);
+      setError("");
+      try {
+        const res = await api.twitchAuthAuthorizeUrlList({ account });
+        const url = res.data?.result as string;
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+        } else {
+          throw new Error("Не удалось получить URL авторизации");
+        }
+      } catch (error_: unknown) {
+        const message =
+          error_ instanceof Error
+            ? error_.message
+            : "Ошибка получения URL авторизации";
+        setError(message);
+        showToast(message, "error");
+      } finally {
+        setAuthorizingAccount(null);
       }
-    } catch (error_: unknown) {
-      const message =
-        error_ instanceof Error
-          ? error_.message
-          : "Ошибка получения URL авторизации";
-      setError(message);
-      showToast(message, "error");
-    } finally {
-      setAuthorizing(false);
-    }
-  }, [api, showToast]);
+    },
+    [api, showToast]
+  );
 
   const formatTime = (iso?: string | null): string => {
     if (!iso) return "—";
@@ -203,56 +195,103 @@ const TwitchAuthPage: React.FC = () => {
                   </dd>
                 </div>
               )}
+              <div
+                className={styles.row}
+                data-testid="twitch-active-chat-account"
+              >
+                <dt>Активный чат</dt>
+                <dd>{status.activeChatAccount ?? "—"}</dd>
+              </div>
+              {status.isChatFallback && (
+                <Alert
+                  type="warning"
+                  message="Бот не авторизован — чат временно работает под владельцем"
+                  data-testid="twitch-chat-fallback-warning"
+                  className={styles.alert}
+                />
+              )}
             </dl>
           )}
         </section>
 
-        <section
-          className={styles.section}
-          data-testid="twitch-auth-token-card"
-        >
-          <h2 className={styles.sectionTitle}>Токен</h2>
-          {status === null ? (
-            <Spin data-testid="twitch-auth-token-loading" />
-          ) : (
-            <dl className={styles.rows}>
-              <div className={styles.row}>
-                <dt>Токен</dt>
-                <dd>
-                  <Tag
-                    color={status.hasToken ? "green" : "red"}
-                    data-testid="twitch-token-has-tag"
-                  >
-                    {status.hasToken ? "Получен" : "Отсутствует"}
-                  </Tag>
-                </dd>
-              </div>
-              <div className={styles.row} data-testid="twitch-token-created">
-                <dt>Создан</dt>
-                <dd>{formatTime(status.tokenWhenCreated)}</dd>
-              </div>
-              <div className={styles.row} data-testid="twitch-token-expires">
-                <dt>Срок действия</dt>
-                <dd>
-                  {status.tokenExpiresIn
-                    ? status.tokenExpiresIn
-                    : "не ограничен"}
-                </dd>
-              </div>
-              <div className={styles.row}>
-                <dt>Истечение</dt>
-                <dd>
-                  <Tag
-                    color={status.isTokenExpired ? "red" : "green"}
-                    data-testid="twitch-token-expired-tag"
-                  >
-                    {status.isTokenExpired ? "Истёк" : "Действителен"}
-                  </Tag>
-                </dd>
-              </div>
-            </dl>
-          )}
-        </section>
+        {(["owner", "bot"] as const).map(kind => {
+          const account = kind === "owner" ? status?.owner : status?.bot;
+          const name =
+            account?.displayName || account?.login || (kind === "owner" ? "rxdcodx" : "catisaai");
+          return (
+            <section
+              key={kind}
+              className={styles.section}
+              data-testid={`twitch-auth-${kind}-account-card`}
+            >
+              <h2 className={styles.sectionTitle}>
+                {kind === "owner" ? "Владелец" : "Бот"} (
+                {kind === "owner" ? "rxdcodx" : "catisaai"})
+              </h2>
+              {status === null ? (
+                <Spin data-testid={`twitch-auth-${kind}-loading`} />
+              ) : (
+                <dl className={styles.rows}>
+                  <div className={styles.row}>
+                    <dt>Аккаунт</dt>
+                    <dd data-testid={`twitch-${kind}-account-name`}>{name}</dd>
+                  </div>
+                  <div className={styles.row}>
+                    <dt>Роль подключения</dt>
+                    <dd>{kind === "owner" ? "EventSub" : "Чат"}</dd>
+                  </div>
+                  <div className={styles.row}>
+                    <dt>Токен</dt>
+                    <dd>
+                      <Tag
+                        color={account?.hasToken ? (account.isTokenValid ? "green" : account.needsReauth ? "orange" : "red") : "red"}
+                        data-testid={`twitch-${kind}-token-has-tag`}
+                      >
+                        {account?.hasToken
+                          ? account.isTokenValid
+                            ? "Получен"
+                            : account.needsReauth
+                              ? "Требует повторной авторизации"
+                              : "Истёк"
+                          : "Отсутствует"}
+                      </Tag>
+                    </dd>
+                  </div>
+                  <div className={styles.row} data-testid={`twitch-${kind}-token-created`}>
+                    <dt>Создан</dt>
+                    <dd>{formatTime(account?.createdAt)}</dd>
+                  </div>
+                  <div className={styles.row} data-testid={`twitch-${kind}-token-expires`}>
+                    <dt>Истекает</dt>
+                    <dd>{formatTime(account?.expiresAt)}</dd>
+                  </div>
+                  <div className={styles.row}>
+                    <dt>Статус токена</dt>
+                    <dd>
+                      <Tag
+                        color={account?.isTokenValid ? "green" : "red"}
+                        data-testid={`twitch-${kind}-token-expired-tag`}
+                      >
+                        {account?.isTokenValid ? "Действителен" : "Истёк"}
+                      </Tag>
+                    </dd>
+                  </div>
+                </dl>
+              )}
+              <Button
+                type="primary"
+                onClick={() => void handleAuthorize(kind)}
+                loading={authorizingAccount === kind}
+                data-testid={`button-authorize-${kind}`}
+                style={{ marginTop: 8 }}
+              >
+                {kind === "owner"
+                  ? "Авторизовать владельца (rxdcodx)"
+                  : "Авторизовать бота (catisaai)"}
+              </Button>
+            </section>
+          );
+        })}
 
         <section
           className={styles.section}
@@ -260,17 +299,9 @@ const TwitchAuthPage: React.FC = () => {
         >
           <h2 className={styles.sectionTitle}>Авторизация</h2>
           <p className={styles.sectionText}>
-            Нажмите «Авторизовать», войдите под аккаунтом бота и подтвердите
-            права. Статус на странице обновится автоматически.
+            Отдельная авторизация для владельца и бота. После успеха статус
+            обновится автоматически.
           </p>
-          <Button
-            type="primary"
-            onClick={() => void handleAuthorize()}
-            loading={authorizing}
-            data-testid="button-authorize"
-          >
-            Авторизовать
-          </Button>
         </section>
 
         <section

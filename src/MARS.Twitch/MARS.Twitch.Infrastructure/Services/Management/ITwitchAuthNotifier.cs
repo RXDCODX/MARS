@@ -1,3 +1,5 @@
+using MARS.Twitch.Domain.Entities;
+
 namespace MARS.Twitch.Infrastructure.Services.Management;
 
 /// <summary>
@@ -17,5 +19,5 @@ public interface ITwitchAuthNotifier
     /// <see langword="true"/>, если Telegram подтвердил доставку хотя бы одному
     /// администратору; иначе следующая попытка должна быть выполнена раньше суточного интервала.
     /// </returns>
-    Task<bool> NotifyMissingTokenAsync();
+    Task<bool> NotifyMissingTokenAsync(TwitchAccountKind kind = TwitchAccountKind.Owner);
 }

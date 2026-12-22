@@ -1,6 +1,8 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Models;
+using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Connection;
 using MARS.Twitch.Infrastructure.Services.EventSub;
@@ -43,19 +45,82 @@ public class TwitchAuthController(
     [HttpGet("user-auth")]
     public async Task<ActionResult<OperationResult<object?>>> TwitchUserAuth(
         [FromQuery] string? code,
-        [FromQuery] string? error = null
+        [FromQuery] string? error = null,
+        [FromQuery] string? state = null
     )
     {
         try
         {
             if (!string.IsNullOrWhiteSpace(code) && redirectUri.Value is not null)
             {
+                if (
+                    !TwitchOAuthState.TryValidate(
+                        state,
+                        api.Settings.Secret ?? string.Empty,
+                        out var role
+                    )
+                )
+                {
+                    businessActivity?.Log(
+                        new BusinessActivity
+                        {
+                            Category = "twitch-auth",
+                            Action = "oauth-failed",
+                            Outcome = BusinessActivityOutcome.Rejected,
+                            ActorType = "system",
+                            ActorDisplayName = "MARS.Twitch",
+                            Platform = "Twitch",
+                            SubjectType = "twitch-auth",
+                            Summary = "невалидный state OAuth Twitch",
+                        }
+                    );
+                    return Redirect(
+                        "/twitch-auth/callback?status=error&message="
+                            + Uri.EscapeDataString("Невалидный или устаревший state авторизации")
+                    );
+                }
+
                 var authToken = await ExchangeCodeAsync(code, redirectUri.Value!);
 
+                // Resolve user identity with explicit access token; do not leave global api token changed.
+                var (userId, login, displayName) = await ResolveUserAsync(authToken.AccessToken);
+
+                var expectedId =
+                    role == TwitchAccountKind.Owner
+                        ? TwitchConstants.ChannelId
+                        : TwitchConstants.BotId;
+                if (string.IsNullOrWhiteSpace(userId) || userId != expectedId)
+                {
+                    businessActivity?.Log(
+                        new BusinessActivity
+                        {
+                            Category = "twitch-auth",
+                            Action = "oauth-failed",
+                            Outcome = BusinessActivityOutcome.Rejected,
+                            ActorType = "system",
+                            ActorDisplayName = "MARS.Twitch",
+                            Platform = "Twitch",
+                            SubjectType = "twitch-auth",
+                            Summary = "OAuth Twitch: несовпадение идентичности",
+                        }
+                    );
+                    return Redirect(
+                        "/twitch-auth/callback?status=error&message="
+                            + Uri.EscapeDataString("Токен принадлежит другому аккаунту Twitch")
+                            + "&account="
+                            + (role == TwitchAccountKind.Owner ? "owner" : "bot")
+                    );
+                }
+
                 await tokenService.ApplyNewTokenAsync(
+                    role,
                     authToken.AccessToken,
                     authToken.RefreshToken,
-                    authToken.ExpiresIn
+                    authToken.ExpiresIn,
+                    userId,
+                    login,
+                    displayName,
+                    CancellationToken.None
                 );
 
                 businessActivity?.Log(
@@ -72,7 +137,10 @@ public class TwitchAuthController(
                     }
                 );
 
-                return Redirect("/twitch-auth/callback?status=success");
+                return Redirect(
+                    "/twitch-auth/callback?status=success&account="
+                        + (role == TwitchAccountKind.Owner ? "owner" : "bot")
+                );
             }
 
             if (!string.IsNullOrWhiteSpace(error))
@@ -167,6 +235,17 @@ public class TwitchAuthController(
         }
     }
 
+    protected virtual async Task<(
+        string? UserId,
+        string? Login,
+        string? DisplayName
+    )> ResolveUserAsync(string accessToken)
+    {
+        var users = await api.Helix.Users.GetUsersAsync(accessToken: accessToken);
+        var user = users.Users.FirstOrDefault();
+        return (user?.Id, user?.Login, user?.DisplayName);
+    }
+
     /// <summary>
     /// Обмен кода на токен. Вынесен в отдельный метод: метод TwitchLib не
     /// виртуальный, и Moq не может его перехватить — через этот шов тесты
@@ -195,7 +274,14 @@ public class TwitchAuthController(
     {
         try
         {
-            var token = await tokenService.GetTokenAsync(CancellationToken.None);
+            var ownerToken = await tokenService.GetTokenAsync(
+                TwitchAccountKind.Owner,
+                CancellationToken.None
+            );
+            var botToken = await tokenService.GetTokenAsync(
+                TwitchAccountKind.Bot,
+                CancellationToken.None
+            );
 
             var status = new TwitchAuthStatusResponse
             {
@@ -207,10 +293,42 @@ public class TwitchAuthController(
                 LastDisconnectReason = twitchConnectionState?.LastDisconnectReason,
                 ReconnectAttempts = twitchConnectionState?.ReconnectAttempts ?? 0,
                 IsReconnecting = twitchConnectionState?.IsReconnecting ?? false,
-                HasToken = token is not null,
-                TokenWhenCreated = token?.WhenCreated,
-                TokenExpiresIn = token?.ExpiresIn,
-                IsTokenExpired = token is null || !TokenService.IsTokenFresh(token),
+                HasToken = ownerToken is not null,
+                TokenWhenCreated = ownerToken?.WhenCreated,
+                TokenExpiresIn = ownerToken?.ExpiresIn,
+                IsTokenExpired = ownerToken is null || !TokenService.IsTokenFresh(ownerToken),
+                Owner = new TwitchAccountStatus
+                {
+                    AccountKind = TwitchAccountKind.Owner,
+                    AccountId = ownerToken?.AccountId,
+                    Login = ownerToken?.AccountLogin,
+                    DisplayName = ownerToken?.AccountDisplayName,
+                    HasToken = ownerToken is not null,
+                    IsTokenValid =
+                        ownerToken is not null
+                        && ownerToken.NeedsReauthAt is null
+                        && TokenService.IsTokenFresh(ownerToken),
+                    NeedsReauth = ownerToken?.NeedsReauthAt is not null,
+                    CreatedAt = ownerToken?.WhenCreated,
+                    ExpiresAt = ownerToken?.WhenExpires,
+                },
+                Bot = new TwitchAccountStatus
+                {
+                    AccountKind = TwitchAccountKind.Bot,
+                    AccountId = botToken?.AccountId,
+                    Login = botToken?.AccountLogin,
+                    DisplayName = botToken?.AccountDisplayName,
+                    HasToken = botToken is not null,
+                    IsTokenValid =
+                        botToken is not null
+                        && botToken.NeedsReauthAt is null
+                        && TokenService.IsTokenFresh(botToken),
+                    NeedsReauth = botToken?.NeedsReauthAt is not null,
+                    CreatedAt = botToken?.WhenCreated,
+                    ExpiresAt = botToken?.WhenExpires,
+                },
+                ActiveChatAccount = twitchConnectionState?.ActiveChatAccount,
+                IsChatFallback = twitchConnectionState?.IsChatFallback ?? false,
             };
 
             return Ok(OperationResult<TwitchAuthStatusResponse>.Ok(status));
@@ -227,11 +345,12 @@ public class TwitchAuthController(
     /// <summary>
     /// Принудительное переподключение к чату Twitch.
     /// </summary>
-    /// <summary>
-    /// Возвращает URL для авторизации через Twitch OAuth.
-    /// </summary>
     [HttpGet("authorize-url")]
-    public ActionResult<OperationResult<string>> GetAuthorizeUrl()
+    public ActionResult<OperationResult<string>> GetAuthorizeUrl(
+        [FromQuery] string? account = null
+    ) => GetAuthorizeUrlCore(account);
+
+    private ActionResult<OperationResult<string>> GetAuthorizeUrlCore(string? account)
     {
         try
         {
@@ -243,10 +362,12 @@ public class TwitchAuthController(
                 return Ok(OperationResult<string>.Fail("Не настроен ClientId или redirect_uri"));
             }
 
-            // Единый источник прав: тот же набор, что и в ссылке из
-            // Telegram-уведомления (TwitchAuthorizationLink), иначе токен,
-            // полученный через UI, приходит с урезанными правами.
-            var url = TwitchAuthorizationLink.Build(clientId, redirectUriValue!);
+            var kind = string.Equals(account, "bot", StringComparison.OrdinalIgnoreCase)
+                ? TwitchAccountKind.Bot
+                : TwitchAccountKind.Owner;
+
+            var state = TwitchOAuthState.Create(kind, api.Settings.Secret ?? string.Empty);
+            var url = TwitchAuthorizationLink.Build(clientId, redirectUriValue!, kind, state);
 
             return Ok(OperationResult<string>.Ok(url));
         }

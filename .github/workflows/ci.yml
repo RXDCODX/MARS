@@ -908,7 +908,7 @@ jobs:
             git diff --name-only --diff-filter=ACMR "$base...HEAD" -- 'src/MARS.ClientUi/src' \
               | sed 's#^src/MARS.ClientUi/##' \
               | grep -E '^src/.*\.(ts|tsx)$' \
-              | grep -Ev '\.(test|spec|stories)\.(ts|tsx)$|\.d\.ts$|^src/tests/|^src/shared/api/(types|http-clients)/' || true
+              | grep -Ev '\.(test|spec|stories)\.(ts|tsx)$|\.d\.ts$|\.types\.ts$|^src/tests/|^src/shared/api/(types|http-clients)/' || true
           )
           if [[ ${#files[@]} -eq 0 ]]; then
             mkdir -p src/MARS.ClientUi/reports/mutation
@@ -935,12 +935,9 @@ jobs:
           MUTATION_FILES: ${{ steps.changed.outputs.files }}
         run: |
           if [[ "$MUTATION_MODE" == "changed" ]]; then
-            IFS=',' read -r -a files <<< "$MUTATION_FILES"
-            args=()
-            for file in "${files[@]}"; do
-              args+=(--mutate "$file")
-            done
-            npx stryker run "${args[@]}"
+            # StrykerJS принимает список как одну comma-separated опцию:
+            # повторный --mutate оставляет только последний файл.
+            npx stryker run --mutate "$MUTATION_FILES"
           else
             npx stryker run
           fi

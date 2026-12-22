@@ -87,6 +87,10 @@ const stats = {
   processorCount: 8,
   isEventSubConnected: true,
   isTwitchChatConnected: true,
+  isOwnerTokenValid: true,
+  isBotTokenValid: true,
+  activeChatAccount: "bot",
+  isChatFallback: false,
   isAudioControllerConnected: true,
   isTtsServiceAvailable: true,
   isTtsConnected: false,
@@ -191,6 +195,41 @@ describe("WelcomePage", () => {
 
     expect(screen.getByText("Плеер не подключён")).toBeTruthy();
     expect(screen.getByText("цель не в голосовом канале")).toBeTruthy();
+    expect(screen.getByTestId("stat-eventsub")).toHaveTextContent(
+      "Токен владельца действителен"
+    );
+    expect(screen.getByTestId("stat-twitch-chat")).toHaveTextContent(
+      "Токен бота действителен"
+    );
+    expect(screen.getByTestId("stat-twitch-chat")).toHaveTextContent(
+      "Активный аккаунт: bot"
+    );
+  });
+
+  it("показывает недействительные токены и fallback чата", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      isOwnerTokenValid: false,
+      isBotTokenValid: false,
+      isChatFallback: true,
+      activeChatAccount: "owner",
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("stat-twitch-chat")).toBeTruthy();
+    });
+    expect(screen.getByTestId("stat-eventsub")).toHaveTextContent(
+      "Токен владельца недействителен"
+    );
+    expect(screen.getByTestId("stat-twitch-chat")).toHaveTextContent(
+      "Токен бота недействителен"
+    );
+    expect(screen.getByTestId("stat-twitch-chat")).toHaveTextContent(
+      "Бот не авторизован или токен недействителен — чат работает под владельцем"
+    );
   });
 
   it("links service tiles to the Grafana dashboard", async () => {

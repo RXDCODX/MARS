@@ -23,6 +23,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 
 import { DataTable, StateBlock } from "@/components/ui";
+import TwitchAccountsStatus from "@/components/TwitchAccountsStatus/TwitchAccountsStatus";
 import { useAsyncResource } from "@/shared/hooks";
 import { useToastModal } from "@/shared/utils/ToastModal";
 
@@ -205,6 +206,7 @@ const TwitchUsersPage: React.FC = () => {
   return (
     <div className={styles.pageContainer} data-testid="twitch-users-page">
       <div className="flex flex-col gap-4">
+        <TwitchAccountsStatus />
         <div className={styles.header}>
           <h1>Пользователи Twitch</h1>
         </div>

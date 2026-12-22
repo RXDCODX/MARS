@@ -18,6 +18,10 @@ public class ServerStatsResponse
     public int ProcessorCount { get; set; }
     public bool IsEventSubConnected { get; set; }
     public bool IsTwitchChatConnected { get; set; }
+    public bool IsOwnerTokenValid { get; set; }
+    public bool IsBotTokenValid { get; set; }
+    public string? ActiveChatAccount { get; set; }
+    public bool IsChatFallback { get; set; }
     public bool IsAudioControllerConnected { get; set; }
     public bool IsTtsServiceAvailable { get; set; }
     public bool IsTtsConnected { get; set; }

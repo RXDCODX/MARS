@@ -1,8 +1,10 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Controllers;
 using MARS.Twitch.Application.Configuration;
+using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Connection;
@@ -44,7 +46,7 @@ public class TwitchAuthControllerTests
         var (redirect, _) = await CallAsync(code: "код", withAddress: true, withExchange: true);
 
         Assert.NotNull(redirect);
-        Assert.Equal(CallbackPath + "?status=success", redirect!.Url);
+        Assert.StartsWith(CallbackPath + "?status=success", redirect!.Url);
         _businessActivity.Verify(
             activity =>
                 activity.Log(
@@ -145,11 +147,12 @@ public class TwitchAuthControllerTests
         var result = (OperationResult<string>)ok.Value!;
 
         Assert.True(result.Success);
-        var expected = TwitchAuthorizationLink.Build(
-            "id",
-            "http://localhost:6002/api/TwitchAuth/user-auth"
+        Assert.NotNull(result.Result);
+        Assert.StartsWith(
+            "https://id.twitch.tv/oauth2/authorize",
+            result.Result!,
+            StringComparison.Ordinal
         );
-        Assert.Equal(expected, result.Result);
     }
 
     private async Task<(RedirectResult? Redirect, IActionResult Action)> CallAsync(
@@ -160,7 +163,10 @@ public class TwitchAuthControllerTests
     )
     {
         var controller = CreateController(withAddress, withExchange);
-        var actionResult = await controller.TwitchUserAuth(code, error);
+        var state = string.IsNullOrWhiteSpace(code)
+            ? null
+            : TwitchOAuthState.Create(TwitchAccountKind.Owner, "secret");
+        var actionResult = await controller.TwitchUserAuth(code, error, state);
         var redirect = actionResult.Result as RedirectResult;
         return (redirect, actionResult.Result!);
     }
@@ -244,5 +250,14 @@ public class TwitchAuthControllerTests
             int ExpiresIn
         )> ExchangeCodeAsync(string code, string redirectUriValue) =>
             Task.FromResult<(string, string, int)>(("access", "refresh", 3600));
+
+        protected override Task<(
+            string? UserId,
+            string? Login,
+            string? DisplayName
+        )> ResolveUserAsync(string accessToken) =>
+            Task.FromResult<(string?, string?, string?)>(
+                (TwitchConstants.ChannelId, "rxdcodx", "rxdcodx")
+            );
     }
 }

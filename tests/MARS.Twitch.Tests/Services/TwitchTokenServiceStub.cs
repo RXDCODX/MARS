@@ -54,7 +54,9 @@ internal static class TwitchTokenServiceStub
     /// </summary>
     private sealed class SilentAuthNotifier : ITwitchAuthNotifier
     {
-        public Task<bool> NotifyMissingTokenAsync() => Task.FromResult(false);
+        public Task<bool> NotifyMissingTokenAsync(
+            TwitchAccountKind kind = TwitchAccountKind.Owner
+        ) => Task.FromResult(false);
     }
 
     /// <summary>
@@ -77,6 +79,29 @@ internal static class TwitchTokenServiceStub
                 RefreshToken = "refresh-token",
                 ExpiresIn = TimeSpan.FromHours(1),
                 WhenCreated = DateTime.UtcNow,
+                AccountKind = TwitchAccountKind.Owner,
+            }
+        );
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Create(factory);
+    }
+
+    public static async Task<TokenService> WithBotTokenAsync(
+        string token = "bot-access-token",
+        CancellationToken cancellationToken = default
+    )
+    {
+        var factory = new TwitchTestDbContextFactory();
+        await using var db = await factory.CreateDbContextAsync(cancellationToken);
+        db.TwitchToken.Add(
+            new TokenInfo
+            {
+                AccessToken = token,
+                RefreshToken = "refresh-token",
+                ExpiresIn = TimeSpan.FromHours(1),
+                WhenCreated = DateTime.UtcNow,
+                AccountKind = TwitchAccountKind.Bot,
             }
         );
         await db.SaveChangesAsync(cancellationToken);
