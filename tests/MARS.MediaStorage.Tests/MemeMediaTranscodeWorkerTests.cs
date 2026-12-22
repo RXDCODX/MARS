@@ -94,7 +94,8 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         int recipients = 1,
         IMediaGitService? gitService = null,
         TimeProvider? timeProvider = null,
-        InMemoryDigestRepository? digest = null
+        InMemoryDigestRepository? digest = null,
+        Func<int, AdminMessageReply>? replyFactory = null
     )
     {
         memes ??= new Mock<IRandomMemeService>();
@@ -111,8 +112,10 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
             .ReturnsAsync(
                 (AdminMessageRequest request, CancellationToken _) =>
                 {
+                    var index = sent.Count;
                     sent.Add(request.Message);
-                    return new AdminMessageReply { Recipients = recipients };
+                    return replyFactory?.Invoke(index)
+                        ?? new AdminMessageReply { Recipients = recipients };
                 }
             );
 
@@ -451,6 +454,121 @@ public class MemeMediaTranscodeWorkerTests : IDisposable
         await worker.RunPassAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains("push в очереди", Assert.Single(sent));
+    }
+
+    [Fact]
+    public async Task RunPassAsync_DeliversAllParts_WhenOneAdminReceivesEveryPart()
+    {
+        var digest = MultiPartDigest();
+        var (worker, sent, _) = Build(
+            [],
+            Unchanged,
+            digest: digest,
+            replyFactory: _ => new AdminMessageReply { Recipients = 1, RecipientIds = { 111 } }
+        );
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(sent.Count > 1);
+        Assert.All(digest.Items, item => Assert.NotNull(item.DeliveredAtUtc));
+    }
+
+    [Fact]
+    public async Task RunPassAsync_DeliversAllParts_WhenCommonAdminGotEveryPart()
+    {
+        var digest = MultiPartDigest();
+        var (worker, sent, _) = Build(
+            [],
+            Unchanged,
+            digest: digest,
+            replyFactory: index =>
+                index == 0
+                    ? new AdminMessageReply { Recipients = 2, RecipientIds = { 111, 222 } }
+                    : new AdminMessageReply { Recipients = 1, RecipientIds = { 111 } }
+        );
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(sent.Count > 1);
+        Assert.All(digest.Items, item => Assert.NotNull(item.DeliveredAtUtc));
+    }
+
+    [Fact]
+    public async Task RunPassAsync_DoesNotMarkDelivered_WhenAnyPartHasNoRecipients()
+    {
+        var digest = MultiPartDigest();
+        var (worker, sent, _) = Build(
+            [],
+            Unchanged,
+            digest: digest,
+            replyFactory: index =>
+                index == 0
+                    ? new AdminMessageReply { Recipients = 1, RecipientIds = { 111 } }
+                    : new AdminMessageReply { Recipients = 0 }
+        );
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(sent.Count > 1);
+        Assert.All(digest.Items, item => Assert.Null(item.DeliveredAtUtc));
+    }
+
+    [Fact]
+    public async Task RunPassAsync_DoesNotMarkDelivered_WhenDifferentAdminsGotDifferentParts()
+    {
+        var digest = MultiPartDigest();
+        var (worker, sent, _) = Build(
+            [],
+            Unchanged,
+            digest: digest,
+            replyFactory: index => new AdminMessageReply
+            {
+                Recipients = 1,
+                RecipientIds = { index == 0 ? 111 : 222 },
+            }
+        );
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(sent.Count > 1);
+        Assert.All(digest.Items, item => Assert.Null(item.DeliveredAtUtc));
+    }
+
+    [Fact]
+    public async Task RunPassAsync_DoesNotMarkDelivered_WhenCountOnlyRepliesDiffer()
+    {
+        var digest = MultiPartDigest();
+        var (worker, sent, _) = Build(
+            [],
+            Unchanged,
+            digest: digest,
+            replyFactory: index => new AdminMessageReply { Recipients = index == 0 ? 2 : 1 }
+        );
+
+        await worker.RunPassAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(sent.Count > 1);
+        Assert.All(digest.Items, item => Assert.Null(item.DeliveredAtUtc));
+    }
+
+    private static InMemoryDigestRepository MultiPartDigest()
+    {
+        var digest = new InMemoryDigestRepository();
+
+        for (var index = 0; index < 80; index++)
+        {
+            digest.Items.Add(
+                new MemeTranscodeConversion
+                {
+                    FilePath =
+                        $"Alerts/random_meme/very-long-file-name-{index:D3}-{new string('x', 60)}.mp4",
+                    Succeeded = true,
+                    OccurredAtUtc = Now.AddMinutes(-index),
+                }
+            );
+        }
+
+        return digest;
     }
 
     private sealed class StubTranscoder(Func<string, TranscodeOutcome> transcode) : IMediaTranscoder

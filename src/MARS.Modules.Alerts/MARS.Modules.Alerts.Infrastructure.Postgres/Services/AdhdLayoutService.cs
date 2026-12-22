@@ -47,6 +47,10 @@ public sealed class AdhdLayoutService(
                 ? OperationResult<AdhdLayoutConfigDto>.Ok(new AdhdLayoutConfigDto())
                 : OperationResult<AdhdLayoutConfigDto>.Ok(ToDto(stored));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger?.LogError(ex, "Failed to read ADHD layout config");
@@ -102,6 +106,10 @@ public sealed class AdhdLayoutService(
                 );
 
                 result = OperationResult<AdhdLayoutConfigDto>.Ok(config);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {

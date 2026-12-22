@@ -24,7 +24,6 @@ COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Host/MARS.MediaStorage.Host.cspro
 COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MARS.MediaStorage.Infrastructure.Git.csproj", "MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/"]
 COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Media/MARS.MediaStorage.Infrastructure.Media.csproj", "MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Media/"]
 COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Postgres/MARS.MediaStorage.Infrastructure.Postgres.csproj", "MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Postgres/"]
-COPY ["src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Telegram/MARS.MediaStorage.Infrastructure.Telegram.csproj", "MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Telegram/"]
 COPY ["Directory.Packages.props", "./"]
 COPY ["Directory.Build.props", "./"]
 COPY ["Directory.Build.targets", "./"]

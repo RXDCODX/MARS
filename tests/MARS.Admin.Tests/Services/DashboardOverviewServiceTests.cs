@@ -143,13 +143,62 @@ public class DashboardOverviewServiceTests
         Assert.Equal(requestsAfterFirst, handler.Requests.Count);
     }
 
+    [Fact]
+    public async Task PrometheusQueryCancellationIsRethrown()
+    {
+        using var cts = new CancellationTokenSource();
+        var (service, _) = CreateService(
+            onRequest: (request, token) =>
+            {
+                if (
+                    request
+                        .RequestUri!.ToString()
+                        .Contains("/api/v1/query", StringComparison.Ordinal)
+                )
+                {
+                    cts.Cancel();
+                    token.ThrowIfCancellationRequested();
+                }
+            }
+        );
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.RefreshAsync(cts.Token)
+        );
+    }
+
+    [Fact]
+    public async Task RabbitMqProbeCancellationIsRethrown()
+    {
+        using var cts = new CancellationTokenSource();
+        var (service, _) = CreateService(
+            onRequest: (request, token) =>
+            {
+                if (
+                    request
+                        .RequestUri!.ToString()
+                        .Contains("/api/overview", StringComparison.Ordinal)
+                )
+                {
+                    cts.Cancel();
+                    token.ThrowIfCancellationRequested();
+                }
+            }
+        );
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.RefreshAsync(cts.Token)
+        );
+    }
+
     private static (DashboardOverviewService Service, StubHandler Handler) CreateService(
         HttpStatusCode rabbitMqStatusCode = HttpStatusCode.OK,
         bool prometheusAvailable = true,
-        string? managementUrl = "http://rabbitmq:15672"
+        string? managementUrl = "http://rabbitmq:15672",
+        Action<HttpRequestMessage, CancellationToken>? onRequest = null
     )
     {
-        var handler = new StubHandler(rabbitMqStatusCode, prometheusAvailable);
+        var handler = new StubHandler(rabbitMqStatusCode, prometheusAvailable, onRequest);
 
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory
@@ -207,8 +256,11 @@ public class DashboardOverviewServiceTests
     /// Обработчик без сети: отвечает на запросы Prometheus, Alertmanager и
     /// management API, запоминая, что именно ушло в каждый из них.
     /// </summary>
-    private sealed class StubHandler(HttpStatusCode rabbitMqStatusCode, bool prometheusAvailable)
-        : HttpMessageHandler
+    private sealed class StubHandler(
+        HttpStatusCode rabbitMqStatusCode,
+        bool prometheusAvailable,
+        Action<HttpRequestMessage, CancellationToken>? onRequest = null
+    ) : HttpMessageHandler
     {
         public List<(string Path, string? Authorization)> Requests { get; } = [];
 
@@ -219,6 +271,8 @@ public class DashboardOverviewServiceTests
             CancellationToken cancellationToken
         )
         {
+            onRequest?.Invoke(request, cancellationToken);
+
             var path = request.RequestUri?.ToString() ?? string.Empty;
             Requests.Add((path, request.Headers.Authorization?.ToString()));
 

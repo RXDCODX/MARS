@@ -524,8 +524,19 @@ public class SoundRequestUserQueue(
         return result;
     }
 
-    public async Task<QueueItem?> MoveQueueItemToPositionAsync(Guid queueItemId, int newPosition)
+    public async Task<QueueItem?> MoveQueueItemToPositionAsync(
+        Guid queueItemId,
+        int newPosition,
+        CancellationToken cancellationToken = default
+    )
     {
+        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            _cancellationToken,
+            cancellationToken
+        );
+        var token = linkedCancellation.Token;
+        token.ThrowIfCancellationRequested();
+
         var state = stateManager?.GetState().State;
         if (
             newPosition == 0
@@ -543,11 +554,11 @@ public class SoundRequestUserQueue(
 
         QueueItem? result = null;
 
-        await using var dbContext = await contextFactory.CreateDbContextAsync(_cancellationToken);
+        await using var dbContext = await contextFactory.CreateDbContextAsync(token);
 
         var itemToMove = await dbContext
             .QueueItems.Include(qi => qi.Track)
-            .FirstOrDefaultAsync(qi => qi.Id == queueItemId, cancellationToken: _cancellationToken);
+            .FirstOrDefaultAsync(qi => qi.Id == queueItemId, cancellationToken: token);
 
         if (itemToMove is null)
         {
@@ -561,12 +572,12 @@ public class SoundRequestUserQueue(
 
         var hasCurrentQueueItem = await dbContext.QueueItems.AnyAsync(
             qi => qi.QueueOrder == 0 && qi.Id != queueItemId,
-            cancellationToken: _cancellationToken
+            cancellationToken: token
         );
 
         var queueCount = await dbContext.QueueItems.CountAsync(
             qi => qi.QueueOrder >= 0,
-            cancellationToken: _cancellationToken
+            cancellationToken: token
         );
 
         var oldPos = itemToMove.QueueOrder;
@@ -591,7 +602,7 @@ public class SoundRequestUserQueue(
                         )
                         .ExecuteUpdateAsync(
                             e => e.SetProperty(qi => qi.QueueOrder, qi => qi.QueueOrder + 1),
-                            cancellationToken: _cancellationToken
+                            cancellationToken: token
                         );
                 }
                 catch (InvalidOperationException)
@@ -600,7 +611,7 @@ public class SoundRequestUserQueue(
                         .QueueItems.Where(qi =>
                             qi.QueueOrder >= targetPos && qi.QueueOrder < oldPos
                         )
-                        .ToListAsync(cancellationToken: _cancellationToken);
+                        .ToListAsync(cancellationToken: token);
 
                     foreach (var a in affected)
                     {
@@ -618,7 +629,7 @@ public class SoundRequestUserQueue(
                         )
                         .ExecuteUpdateAsync(
                             e => e.SetProperty(qi => qi.QueueOrder, qi => qi.QueueOrder - 1),
-                            cancellationToken: _cancellationToken
+                            cancellationToken: token
                         );
                 }
                 catch (InvalidOperationException)
@@ -627,7 +638,7 @@ public class SoundRequestUserQueue(
                         .QueueItems.Where(qi =>
                             qi.QueueOrder > oldPos && qi.QueueOrder <= targetPos
                         )
-                        .ToListAsync(cancellationToken: _cancellationToken);
+                        .ToListAsync(cancellationToken: token);
 
                     foreach (var a in affected)
                     {
@@ -649,14 +660,14 @@ public class SoundRequestUserQueue(
                     .QueueItems.Where(qi => qi.QueueOrder < oldPos)
                     .ExecuteUpdateAsync(
                         e => e.SetProperty(qi => qi.QueueOrder, qi => qi.QueueOrder + 1),
-                        cancellationToken: _cancellationToken
+                        cancellationToken: token
                     );
             }
             catch (InvalidOperationException)
             {
                 var historyAffected = await dbContext
                     .QueueItems.Where(qi => qi.QueueOrder < oldPos)
-                    .ToListAsync(cancellationToken: _cancellationToken);
+                    .ToListAsync(cancellationToken: token);
 
                 foreach (var a in historyAffected)
                 {
@@ -670,14 +681,14 @@ public class SoundRequestUserQueue(
                     .QueueItems.Where(qi => qi.QueueOrder >= targetPos)
                     .ExecuteUpdateAsync(
                         e => e.SetProperty(qi => qi.QueueOrder, qi => qi.QueueOrder + 1),
-                        cancellationToken: _cancellationToken
+                        cancellationToken: token
                     );
             }
             catch (InvalidOperationException)
             {
                 var queueAffected = await dbContext
                     .QueueItems.Where(qi => qi.QueueOrder >= targetPos)
-                    .ToListAsync(cancellationToken: _cancellationToken);
+                    .ToListAsync(cancellationToken: token);
 
                 foreach (var a in queueAffected)
                 {
@@ -688,7 +699,7 @@ public class SoundRequestUserQueue(
 
         itemToMove.QueueOrder = targetPos;
 
-        await dbContext.SaveChangesAsync(_cancellationToken);
+        await dbContext.SaveChangesAsync(token);
 
         result = itemToMove;
 

@@ -27,15 +27,26 @@ namespace MARS.Telegram.Infrastructure.MTProto.WTelegram;
 /// </para>
 /// </remarks>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-public sealed class WTelegramClientFactory(
-    IOptions<TelegramConfiguration> options,
-    IDbContextFactory<ChatDbContext> factory,
-    ILogger<WTelegramClientFactory> logger,
-    ILoggerFactory? loggerFactory = null
-) : IWTelegramClientFactory
+public sealed class WTelegramClientFactory : IWTelegramClientFactory
 {
     private static readonly object WTelegramLogLock = new();
-    private readonly bool _wtelegramLogConfigured = ConfigureWTelegramLog(logger, loggerFactory);
+    private static bool _wtelegramLogConfigured;
+    private readonly IOptions<TelegramConfiguration> _options;
+    private readonly IDbContextFactory<ChatDbContext> _factory;
+    private readonly ILogger<WTelegramClientFactory> _logger;
+
+    public WTelegramClientFactory(
+        IOptions<TelegramConfiguration> options,
+        IDbContextFactory<ChatDbContext> factory,
+        ILogger<WTelegramClientFactory> logger,
+        ILoggerFactory? loggerFactory = null
+    )
+    {
+        _options = options;
+        _factory = factory;
+        _logger = logger;
+        ConfigureWTelegramLog(logger, loggerFactory);
+    }
 
     /// <summary>
     /// Признаки того, что входу нужен код. Их два, и оба взяты с живого запуска:
@@ -80,7 +91,7 @@ public sealed class WTelegramClientFactory(
     /// <inheritdoc />
     public TelegramProxyPlan ResolveProxy()
     {
-        var telegram = options.Value;
+        var telegram = _options.Value;
 
         switch (telegram.ProxyMode)
         {
@@ -92,7 +103,7 @@ public sealed class WTelegramClientFactory(
                     || !string.IsNullOrWhiteSpace(telegram.ProxyPassword)
                 )
                 {
-                    logger.LogWarning(
+                    _logger.LogWarning(
                         "WTelegram: режим прокси None, но настройки прокси заданы "
                             + "({Server}:{Port}) — они игнорируются. "
                             + "Для использования прокси задайте Telegram__ProxyMode=MTProto/Http "
@@ -177,7 +188,7 @@ public sealed class WTelegramClientFactory(
         {
             case TelegramProxyKind.MTProto:
                 client.MTProxyUrl = plan.MTProxyUrl!;
-                logger.LogInformation(
+                _logger.LogInformation(
                     "WTelegram: клиент собран через MTProto-прокси {Proxy}",
                     plan.Description
                 );
@@ -190,16 +201,16 @@ public sealed class WTelegramClientFactory(
                         plan.HttpPort!.Value,
                         plan.HttpUser,
                         plan.HttpPassword,
-                        logger
+                        _logger
                     ).ConnectAsync(host, port);
-                logger.LogInformation(
+                _logger.LogInformation(
                     "WTelegram: клиент собран через HTTP-прокси {Proxy}",
                     plan.Description
                 );
                 break;
 
             default:
-                logger.LogInformation("WTelegram: прокси не задан, клиент идёт напрямую");
+                _logger.LogInformation("WTelegram: прокси не задан, клиент идёт напрямую");
                 break;
         }
 
@@ -235,7 +246,7 @@ public sealed class WTelegramClientFactory(
             }
         );
 
-        logger.LogInformation("WTelegram: бот авторизован как @{Username}", Username(client.User));
+        _logger.LogInformation("WTelegram: бот авторизован как @{Username}", Username(client.User));
 
         return client;
     }
@@ -267,7 +278,7 @@ public sealed class WTelegramClientFactory(
 
         NoteLoginSucceeded();
 
-        logger.LogInformation(
+        _logger.LogInformation(
             "WTelegram: пользователь авторизован как @{Username}",
             Username(client.User)
         );
@@ -303,7 +314,7 @@ public sealed class WTelegramClientFactory(
     public Dictionary<string, string?> BuildConfig()
     {
         var config = new Dictionary<string, string?>();
-        var telegram = options.Value;
+        var telegram = _options.Value;
         var missing = new List<string>();
 
         if (string.IsNullOrWhiteSpace(telegram.ApiId))
@@ -370,37 +381,41 @@ public sealed class WTelegramClientFactory(
         return names is null ? null : string.Join(", ", names);
     }
 
-    private static bool ConfigureWTelegramLog(ILogger? logger, ILoggerFactory? factory)
+    private static void ConfigureWTelegramLog(ILogger? logger, ILoggerFactory? factory)
     {
         if (logger is null && factory is null)
         {
-            return false;
+            return;
         }
 
         lock (WTelegramLogLock)
         {
-            if (Helpers.Log is not null)
+            // Helpers.Log у WTelegram непустой по умолчанию (пишет в консоль),
+            // поэтому проверять его на null бессмысленно: нужен собственный
+            // признак, что наш обработчик уже установлен.
+            if (_wtelegramLogConfigured)
             {
-                return false;
+                return;
             }
 
             var wLogger = factory?.CreateLogger("WTelegram") ?? logger!;
             Helpers.Log = (severity, message) =>
             {
-                var level = severity switch
+                var level = WTelegramLogSanitizer.MapSeverity(severity);
+                var sanitized = WTelegramLogSanitizer.Redact(message);
+
+                if (level == LogLevel.Critical)
                 {
-                    <= 0 => LogLevel.Debug,
-                    1 => LogLevel.Information,
-                    2 => LogLevel.Warning,
-                    _ => LogLevel.Error,
-                };
-
-                wLogger.Log(level, "{Message}", message);
+                    wLogger.LogCritical("{Message}", sanitized);
+                }
+                else
+                {
+                    wLogger.Log(level, "{Message}", sanitized);
+                }
             };
+            _wtelegramLogConfigured = true;
         }
-
-        return true;
     }
 
-    private WTelegramDbSessionStore NewSession(string name) => new(factory, name, logger);
+    private WTelegramDbSessionStore NewSession(string name) => new(_factory, name, _logger);
 }

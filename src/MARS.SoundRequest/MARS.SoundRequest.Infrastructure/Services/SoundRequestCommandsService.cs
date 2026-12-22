@@ -796,9 +796,15 @@ public class SoundRequestCommandsService(
             return "❌ ID элемента не может быть пустым";
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         try
         {
-            var moved = await queue.MoveQueueItemToPositionAsync(queueItemId, newPosition);
+            var moved = await queue.MoveQueueItemToPositionAsync(
+                queueItemId,
+                newPosition,
+                cancellationToken
+            );
             if (moved is null)
             {
                 result = "❌ Элемент не найден или позиция некорректна";
@@ -810,13 +816,26 @@ public class SoundRequestCommandsService(
                 result = "✅ Позиция обновлена";
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             result = $"❌ Исключение: {ex.Message}";
-            logger.LogError(
-                ex,
-                "Не удалось изменить позицию трека {QueueItemId} в очереди",
-                queueItemId
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "sound-request",
+                    Action = "queue-reordered",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    ActorType = "system",
+                    SubjectType = "track",
+                    SubjectId = queueItemId.ToString(),
+                    Level = BusinessActivityLevel.Error,
+                    Summary = "не удалось изменить позицию трека в очереди",
+                },
+                ex
             );
         }
 

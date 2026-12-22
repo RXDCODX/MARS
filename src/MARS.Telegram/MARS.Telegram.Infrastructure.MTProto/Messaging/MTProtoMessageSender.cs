@@ -36,12 +36,19 @@ public sealed class MTProtoMessageSender(
     IOptions<TelegramConfiguration> options,
     TelegramPeerResolver peerResolver,
     ILogger<MTProtoMessageSender> logger
-) : ITelegramMessageSender
+) : ITelegramMessageSender, ITelegramAdminMessageSender
 {
     /// <inheritdoc />
-    public async Task<int> SendToAdminsAsync(string message, CancellationToken cancellationToken)
+    public async Task<int> SendToAdminsAsync(string message, CancellationToken cancellationToken) =>
+        (await SendToAdminsWithRecipientsAsync(message, cancellationToken)).Count;
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<long>> SendToAdminsWithRecipientsAsync(
+        string message,
+        CancellationToken cancellationToken
+    )
     {
-        var result = 0;
+        var result = new List<long>();
         var admins = options.Value.AdminIds;
 
         if (admins.Length == 0)
@@ -55,7 +62,7 @@ public sealed class MTProtoMessageSender(
         {
             if (await SendAsync(adminId, message, cancellationToken))
             {
-                result++;
+                result.Add(adminId);
             }
         }
 

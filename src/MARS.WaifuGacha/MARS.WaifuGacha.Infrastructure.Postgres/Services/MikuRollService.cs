@@ -93,6 +93,10 @@ public class MikuRollService(
                 .OrderBy(e => e.LastOrder)
                 .FirstOrDefaultAsync(cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             // Деградация чтения следующего модуля: возвращаем null.

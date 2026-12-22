@@ -153,6 +153,29 @@ public class AdhdLayoutServiceTests : IDisposable
     /// записи: потеря одного из них означала бы молчаливую смену настроек.
     /// </summary>
     [Fact]
+    public async Task GetAsync_RethrowsCancellation()
+    {
+        var (service, _) = Build();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetAsync(cts.Token));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RethrowsCancellation()
+    {
+        var (service, _) = Build();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.UpdateAsync(new AdhdLayoutConfigDto { DvdLogosCount = 3 }, cts.Token)
+        );
+        _activity.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task UpdateAsync_PersistsEveryWidgetFlag()
     {
         var ct = TestContext.Current.CancellationToken;

@@ -112,6 +112,10 @@ public sealed class DashboardOverviewService(
 
             await PopulateConnectionsAsync(response, cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to build dashboard overview");
@@ -177,6 +181,10 @@ public sealed class DashboardOverviewService(
                             }
                         }
                     }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
                     catch (Exception ex)
                     {
                         logger.LogDebug(ex, "Prometheus query {Key} failed", key);
@@ -211,6 +219,10 @@ public sealed class DashboardOverviewService(
 
                 result[inst] = (cpu, mem, gc, threads, uptime);
             }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -314,6 +326,10 @@ public sealed class DashboardOverviewService(
 
             using var resp = await client.SendAsync(request, ct);
             return resp.IsSuccessStatusCode;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

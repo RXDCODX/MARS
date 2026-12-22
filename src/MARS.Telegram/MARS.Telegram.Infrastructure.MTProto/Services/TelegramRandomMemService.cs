@@ -79,23 +79,24 @@ public class TelegramRandomMemService(
 
     private async Task ConnectAsync(CancellationToken cancellationToken)
     {
-        if (_allowedIds.Count == 0)
-        {
-            logger.LogInformation("TelegramRandomMem: список каналов пуст, чтение отключено");
-            return;
-        }
-
-        await LoadEnabledStateAsync(cancellationToken);
-
         try
         {
+            if (_allowedIds.Count == 0)
+            {
+                logger.LogInformation("TelegramRandomMem: список каналов пуст, чтение отключено");
+                return;
+            }
+
+            await LoadEnabledStateAsync(cancellationToken);
+
             var client = await clientProvider.GetClientAsync(cancellationToken);
             Attach(client);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Cancellation by our token: propagate, no log.
-            throw;
+            // Штатная остановка хоста: fire-and-forget задача не должна
+            // завершаться необработанным исключением.
+            logger.LogDebug("TelegramRandomMem: инициализация отменена остановкой сервиса");
         }
         catch (Exception ex)
         {
