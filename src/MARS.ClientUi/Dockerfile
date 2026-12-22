@@ -22,6 +22,8 @@ COPY ["src/MARS.ClientUi/", "./"]
 RUN corepack yarn build
 
 FROM nginxinc/nginx-unprivileged:alpine AS final
+ARG MARS_BUILD_INPUTS_HASH=
+LABEL mars.build.inputs=$MARS_BUILD_INPUTS_HASH
 
 COPY ["infrastructure/nginx/client-ui.conf", "/etc/nginx/conf.d/default.conf"]
 COPY --from=build /ui/ClientApp/dist /usr/share/nginx/html

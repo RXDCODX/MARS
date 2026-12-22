@@ -443,6 +443,26 @@ public partial class DockerBuildCacheTests
     }
 
     [Fact]
+    public void DockerfilesRecordBuildInputsHashLabel()
+    {
+        foreach (var path in SourceDockerfiles())
+        {
+            var text = Normalize(File.ReadAllText(path));
+            var finalIndex = text.LastIndexOf(" AS final", StringComparison.Ordinal);
+
+            Assert.True(finalIndex >= 0, $"{path}: нет стадии final.");
+            var finalStage = text[finalIndex..];
+
+            Assert.Contains("ARG MARS_BUILD_INPUTS_HASH=", finalStage, StringComparison.Ordinal);
+            Assert.Contains(
+                "LABEL mars.build.inputs=$MARS_BUILD_INPUTS_HASH",
+                finalStage,
+                StringComparison.Ordinal
+            );
+        }
+    }
+
+    [Fact]
     public void DotNetFinalStagesRunAsNonRoot()
     {
         foreach (var path in DotNetDockerfiles())

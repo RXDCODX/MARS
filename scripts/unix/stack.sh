@@ -10,9 +10,13 @@
 #     dev-сборку (dotnet run) молча. В dev-режиме client-ui тоже собирается как
 #     обычный статический nginx-образ и пересобирается автоматически при
 #     up/recreate;
-#   - up собирает образы по умолчанию: compose собирает образ только тогда, когда
-#     его нет, и после правки кода молча запускал предыдущую сборку. Явный отказ —
-#     --no-build;
+#   - up собирает только изменившиеся образы по умолчанию: compose собирает
+#     образ только тогда, когда его нет, и после правки кода молча запускал
+#     предыдущую сборку, а безусловный build гонял все сервисы на каждом
+#     запуске. Хэш входов Dockerfile хранится в метке образа
+#     mars.build.inputs; неизменённые образы пропускаются. --force-build
+#     (или устаревший --build) пересобирает всё выбранное, --no-build —
+#     явный отказ от сборки;
 #   - up всегда с --wait: compose возвращается, когда контейнеры запустились, а
 #     не когда готовы. Без него следующий шаг (или разработчик) полезет в
 #     Gateway, который ещё не слушает; --remove-orphans удаляет контейнеры
@@ -42,7 +46,8 @@
 #   --action up|down|remove|restart|logs|ps|pull|config   что сделать (по умолчанию up)
 #   --service ИМЯ                                    ограничить сервисами
 #   --dev                                            стенд разработки: dev-оверрайд, сборка и запуск в контейнерах
-#   --build                                         (устарело) сборка теперь по умолчанию
+#   --force-build                                   собирать выбранные образы принудительно
+#   --build                                         (устарело) синоним --force-build
 #   --no-build                                      не пересобирать образы при up/restart
 #   --volumes                                        снести тома при down
 #   --wait-timeout N                                 сколько ждать готовности
@@ -60,6 +65,7 @@ action="up"
 services=""
 mode="local"
 build="no"
+force_build="no"
 no_build="no"
 volumes="no"
 recreate="no"
@@ -75,6 +81,7 @@ while [ $# -gt 0 ]; do
         --service) services="$services $2"; service_set="yes"; shift 2 ;;
         --dev) mode="dev"; shift ;;
         --build) build="yes"; shift ;;
+        --force-build) force_build="yes"; shift ;;
         --no-build) no_build="yes"; shift ;;
         --volumes) volumes="yes"; shift ;;
         --recreate) recreate="yes"; shift ;;
@@ -86,8 +93,12 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ "$build" = "yes" ] && [ "$no_build" = "yes" ]; then
-    fail "Опции --build и --no-build взаимоисключающие: сборка теперь по умолчанию, --build оставлен для совместимости."
+if [ "$build" = "yes" ]; then
+    force_build="yes"
+fi
+
+if [ "$force_build" = "yes" ] && [ "$no_build" = "yes" ]; then
+    fail "Опции --force-build/--build и --no-build взаимоисключающие."
 fi
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
@@ -153,9 +164,9 @@ fi
 
 step "compose: $action, стенд $label"
 
-# Сборка — поведение по умолчанию: `docker compose up` собирает образ только
-# тогда, когда его нет, и после правки кода молча запускал предыдущую сборку.
-# `--no-build` — явный отказ для случая «образы уже собраны».
+# Сборка — поведение по умолчанию: хэш входов в метке образа пропускает
+# неизменённые сервисы, а `--no-build` — явный отказ для случая «образы уже
+# собраны».
 build_images="yes"
 if [ "$no_build" = "yes" ]; then
     build_images="no"
@@ -260,10 +271,17 @@ esac
 # ("Internal: context deadline exceeded"), хотя код собирается.
 if [ "$build_images" = "yes" ] &&
     { [ "$action" = "up" ] || { [ "$action" = "restart" ] && [ "$recreate" = "yes" ]; }; }; then
-    build_args=""
+    build_args=()
     if [ -n "${MARS_BUILD_PROXY_URL:-}" ]; then
         # Оба регистра: apt/git читают нижний, .NET/NuGet — верхний.
-        build_args="--build-arg HTTP_PROXY=$MARS_BUILD_PROXY_URL --build-arg HTTPS_PROXY=$MARS_BUILD_PROXY_URL --build-arg http_proxy=$MARS_BUILD_PROXY_URL --build-arg https_proxy=$MARS_BUILD_PROXY_URL --build-arg NO_PROXY=127.0.0.1,localhost,::1 --build-arg no_proxy=127.0.0.1,localhost,::1"
+        build_args+=(
+            --build-arg "HTTP_PROXY=$MARS_BUILD_PROXY_URL"
+            --build-arg "HTTPS_PROXY=$MARS_BUILD_PROXY_URL"
+            --build-arg "http_proxy=$MARS_BUILD_PROXY_URL"
+            --build-arg "https_proxy=$MARS_BUILD_PROXY_URL"
+            --build-arg "NO_PROXY=127.0.0.1,localhost,::1"
+            --build-arg "no_proxy=127.0.0.1,localhost,::1"
+        )
     fi
 
     if [ -n "$services" ]; then
@@ -272,10 +290,37 @@ if [ "$build_images" = "yes" ] &&
         build_targets="$(mars_buildable_services $(compose_args "$mode"))"
     fi
 
+    plan_file=""
+    if [ -n "$build_targets" ]; then
+        plan_file="$(mktemp "${TMPDIR:-/tmp}/mars-build-plan.XXXXXX")"
+        mars_compose_build_plan $(compose_args "$mode") > "$plan_file" || true
+        trap 'rm -f "$plan_file"' EXIT
+    fi
+
     for build_target in $build_targets; do
+        image="$(awk -F '\t' -v s="$build_target" '$1==s {print $2; exit}' "$plan_file" 2>/dev/null || true)"
+        hash="$(awk -F '\t' -v s="$build_target" '$1==s {print $3; exit}' "$plan_file" 2>/dev/null || true)"
+
+        if [ "$force_build" != "yes" ] && [ -n "$image" ] && [ -n "$hash" ]; then
+            label="$(docker image inspect "$image" --format '{{index .Config.Labels "mars.build.inputs"}}' 2>/dev/null || true)"
+            if [ "$label" = "$hash" ]; then
+                info "Сборка: $build_target — актуален, пропуск"
+                continue
+            fi
+        fi
+
         step "Сборка: $build_target"
-        # shellcheck disable=SC2086
-        run_or_fail docker "compose build $build_target" compose $(compose_args "$mode") build $build_args "$build_target"
+        if [ -n "$hash" ]; then
+            if [ "${#build_args[@]}" -gt 0 ]; then
+                run_or_fail docker "compose build $build_target" compose $(compose_args "$mode") build "${build_args[@]}" --build-arg "MARS_BUILD_INPUTS_HASH=$hash" "$build_target"
+            else
+                run_or_fail docker "compose build $build_target" compose $(compose_args "$mode") build --build-arg "MARS_BUILD_INPUTS_HASH=$hash" "$build_target"
+            fi
+        elif [ "${#build_args[@]}" -gt 0 ]; then
+            run_or_fail docker "compose build $build_target" compose $(compose_args "$mode") build "${build_args[@]}" "$build_target"
+        else
+            run_or_fail docker "compose build $build_target" compose $(compose_args "$mode") build "$build_target"
+        fi
     done
 fi
 

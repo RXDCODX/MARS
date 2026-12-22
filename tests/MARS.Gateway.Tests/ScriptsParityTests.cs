@@ -121,6 +121,57 @@ public partial class ScriptsParityTests
         );
     }
 
+    /// <summary>
+    /// Принудительная сборка и хэш входов есть на обеих платформах; dry-run
+    /// с force по-прежнему печатает поштучные build-команды.
+    /// </summary>
+    [Fact]
+    public void StackForceBuildИХэшВходовНаОбеихПлатформах()
+    {
+        Assert.Contains("-ForceBuild", Read("windows", "stack"), StringComparison.Ordinal);
+        Assert.Contains("--force-build", Read("unix", "stack"), StringComparison.Ordinal);
+
+        foreach (var platform in Platforms)
+        {
+            var common = Read(platform, "common");
+            var stack = Read(platform, "stack");
+            Assert.Contains("docker_inputs.py", common, StringComparison.Ordinal);
+            Assert.Contains("MARS_BUILD_INPUTS_HASH", common + stack, StringComparison.Ordinal);
+            Assert.Contains("mars.build.inputs", common + stack, StringComparison.Ordinal);
+        }
+
+        var checkedPlatforms = 0;
+
+        var windows = RunPowerShell(
+            ". ./scripts/windows/stack.ps1 -Action Up -Dev -DryRun -ForceBuild "
+                + "-Service client-ui,gateway"
+        );
+
+        if (windows is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, windows.ExitCode);
+            AssertDevBuildStep(windows.Output);
+        }
+
+        var unix = RunBash(
+            "./scripts/unix/stack.sh --action up --dev --dry-run --force-build "
+                + "--service client-ui --service gateway"
+        );
+
+        if (unix is not null)
+        {
+            checkedPlatforms++;
+            Assert.Equal(0, unix.ExitCode);
+            AssertDevBuildStep(unix.Output);
+        }
+
+        Assert.True(
+            checkedPlatforms > 0,
+            "Не найден ни PowerShell, ни bash: dry-run с force-build не проверен."
+        );
+    }
+
     /// <summary>Каталоги скриптов: имя — платформа.</summary>
     private static readonly string[] Platforms = ["windows", "unix"];
 

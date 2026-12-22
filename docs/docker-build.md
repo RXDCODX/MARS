@@ -3,8 +3,10 @@
 Устройство и команды сборки образов MARS: общие слои `restore`/`shared`,
 BuildKit cache mounts, пересборка одного сервиса и проверка без изменения
 поведения dev/prod-стендов. Источник истины — `src/**/Dockerfile`,
-`docker-compose*.yml`, `.github/workflows/release-microservices.yml` и тесты
-`tests/MARS.Gateway.Tests/DockerBuildCacheTests.cs`.
+`docker-compose*.yml`, `.github/workflows/release-microservices.yml`,
+`scripts/docker_inputs.py` и тесты
+`tests/MARS.Gateway.Tests/DockerBuildCacheTests.cs`,
+`DockerBuildInputsTests.cs`.
 
 ## Как устроен .NET Dockerfile
 
@@ -83,6 +85,30 @@ docker compose --env-file .env.production.example -f docker-compose.yml config -
 BuildKit проверяет синтаксис всех Dockerfile в CI командой
 `docker buildx build --check --file <Dockerfile> .`. Инструкция `COPY --parents`
 требует BuildKit и директивы `# syntax=docker/dockerfile:1` в первой строке.
+
+## Пропуск неизменённых образов
+
+`stack up` / `stack restart --recreate` не запускают `docker compose build` для
+сервиса, если образ уже актуален. `scripts/docker_inputs.py` считает SHA-256
+входов образа: сам Dockerfile, его `COPY`-источники из build-контекста (с
+учётом `.dockerignore`, `--parents` и glob-ов) и build-секцию compose. Хэш
+передаётся как build-arg `MARS_BUILD_INPUTS_HASH` и сохраняется в метке образа
+`mars.build.inputs`; при следующем запуске скрипт сверяет метку и пропускает
+сборку неизменённых сервисов.
+
+- Правка кода сервиса пересобирает только его образ.
+- Правка `MARS.Shared`, `MARS.Platform`, `*.Models*` или общих props
+  пересобирает все .NET-образы.
+- Правка `MARS.ClientUi` пересобирает только `client-ui`.
+- Явный `-Service`/`--service` тоже пропускает неизменённые сервисы.
+- `-ForceBuild`/`--force-build` (и устаревший `-Build`/`--build`) пересобирает
+  выбранные образы принудительно; `-NoBuild`/`--no-build` не собирает ничего.
+
+Первый запуск после обновления один раз пересоберёт образы, чтобы проставить
+метку. Образ, собранный вручную через `docker compose build` без этого
+build-аргумента, имеет пустую метку и тоже один раз пересоберётся через `stack`.
+Внешние изменения внутри `RUN` (например, скачивание по сети) не отслеживаются —
+как и обычным layer cache; изменение Dockerfile меняет хэш.
 
 ## Кэш и CI
 
