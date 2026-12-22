@@ -182,6 +182,25 @@ describe("TwitchAuthPage", () => {
     await user.click(screen.getByTestId("button-authorize-owner"));
 
     await waitFor(() => {
+      expect(api.authorizeUrl).toHaveBeenCalledWith({ account: "owner" });
+      expect(open).toHaveBeenCalledWith(
+        "https://id.twitch.tv/oauth2/authorize?x=1",
+        "_blank",
+        "noopener,noreferrer"
+      );
+    });
+  });
+
+  it("запрашивает URL авторизации для бота с account bot", async () => {
+    const open = vi.spyOn(globalThis, "open").mockImplementation(() => null);
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("twitch-chat-connected-tag");
+
+    await user.click(screen.getByTestId("button-authorize-bot"));
+
+    await waitFor(() => {
+      expect(api.authorizeUrl).toHaveBeenCalledWith({ account: "bot" });
       expect(open).toHaveBeenCalledWith(
         "https://id.twitch.tv/oauth2/authorize?x=1",
         "_blank",
