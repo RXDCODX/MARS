@@ -30,6 +30,7 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
                 if (instrument.Meter.Name.StartsWith(MeterNamePrefix, StringComparison.Ordinal))
                 {
                     listener.EnableMeasurementEvents(instrument);
+                    PreCreateCounter(instrument);
                 }
             },
         };
@@ -48,6 +49,55 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
         );
 
         _listener.Start();
+        MarsMetrics.EnsureInitialized();
+    }
+
+    /// <summary>
+    /// Создаёт prometheus-счётчик до первого измерения, чтобы серия уже
+    /// существовала со значением 0: иначе панель Grafana до первого события
+    /// показывала «No data», а не ноль.
+    ///
+    /// Счётчик с метками предсоздать нельзя — значения меток известны только
+    /// из измерения, поэтому у него появится лишь объявление семейства.
+    ///
+    /// Gauge и histogram сюда не входят сознательно: у UpDownCounter ноль был
+    /// бы ложным состоянием (например, «бот отключён»), а гистограмма без
+    /// наблюдений бессмысленна.
+    /// </summary>
+    private void PreCreateCounter(Instrument instrument)
+    {
+        if (
+            instrument is not (Counter<long> or Counter<int> or Counter<double> or Counter<decimal>)
+        )
+        {
+            return;
+        }
+
+        var metricName = ToPrometheusName(instrument.Name);
+        var labelNames = ExtractLabelNames(instrument);
+
+        lock (_sync)
+        {
+            GetOrCreateCounter(metricName, instrument, labelNames);
+        }
+    }
+
+    // Вызывается под _sync. Повторное объявление того же имени (например,
+    // MarsMetrics и CommandExecutorService объявляют mars.commands.succeeded
+    // разными инструментами) обязано вернуть существующий счётчик, а не упасть.
+    private Counter GetOrCreateCounter(
+        string metricName,
+        Instrument instrument,
+        string[] labelNames
+    )
+    {
+        if (!_counters.TryGetValue(metricName, out var counter))
+        {
+            counter = Metrics.CreateCounter(metricName, GetHelp(instrument), labelNames);
+            _counters[metricName] = counter;
+        }
+
+        return counter;
     }
 
     private void Record(
@@ -68,15 +118,7 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
                 case Counter<int>:
                 case Counter<double>:
                 case Counter<decimal>:
-                    if (!_counters.TryGetValue(metricName, out var counter))
-                    {
-                        counter = Metrics.CreateCounter(
-                            metricName,
-                            GetHelp(instrument),
-                            labelNames
-                        );
-                        _counters[metricName] = counter;
-                    }
+                    var counter = GetOrCreateCounter(metricName, instrument, labelNames);
 
                     if (labelValues.Length == 0)
                     {
