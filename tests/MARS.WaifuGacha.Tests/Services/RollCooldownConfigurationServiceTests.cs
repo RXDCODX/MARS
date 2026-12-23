@@ -1,36 +1,32 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.WaifuGacha;
-using MARS.Shared.Kernel.Concurrency;
-using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 
 namespace MARS.WaifuGacha.Tests.Services;
 
 /// <summary>
-/// Кулдауны роллов из <c>waifu.WaifuGachaRootState</c>.
+/// Кулдауны роллов из общих констант.
 ///
-/// Сервис нужен из-за исторической ошибки: ключи кулдаунов завёл MARS.Admin в
-/// своей схеме, WaifuGacha их не видел и всегда возвращал зашитые 20 минут.
-/// Проверяется и зашивка, и чтение значения из базы.
+/// Значение читается у провайдера на каждый вызов, поэтому тест меняет
+/// значение без пересоздания сервиса: переопределение Admin должно действовать
+/// без перезапуска.
 /// </summary>
 public class RollCooldownConfigurationServiceTests
 {
-    private readonly WaifuTestDbContextFactory _factory = new();
-    private readonly RollCooldownConfigurationService _service = new(
-        new WaifuTestDbContextFactory(),
-        NullLogger<RollCooldownConfigurationService>.Instance
-    );
+    private readonly FakeConstantsProvider _constants = new();
+    private readonly RollCooldownConfigurationService _service;
 
-    public RollCooldownConfigurationServiceTests() =>
-        _service = new(_factory, NullLogger<RollCooldownConfigurationService>.Instance);
+    public RollCooldownConfigurationServiceTests() => _service = new(_constants);
 
     [Fact]
     public async Task MissingConfigurationFallsBackToTwentyMinutes()
     {
         var cooldown = await _service.GetCooldownAsync(
-            WaifuGachaRootStateKeysConstants.WaifuRollType,
+            WaifuGachaConstants.WaifuRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -40,10 +36,10 @@ public class RollCooldownConfigurationServiceTests
     [Fact]
     public async Task ConfiguredValueIsRead()
     {
-        await SeedAsync(WaifuGachaRootStateKeysConstants.FumoRollCooldownMinutes, "45");
+        _constants.Set(WaifuGachaConstants.FumoRollCooldownMinutes, "45");
 
         var cooldown = await _service.GetCooldownAsync(
-            WaifuGachaRootStateKeysConstants.FumoRollType,
+            WaifuGachaConstants.FumoRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -61,10 +57,10 @@ public class RollCooldownConfigurationServiceTests
     [InlineData("")]
     public async Task UnusableValuesFallBackToDefault(string value)
     {
-        await SeedAsync(WaifuGachaRootStateKeysConstants.MikuRollCooldownMinutes, value);
+        _constants.Set(WaifuGachaConstants.MikuRollCooldownMinutes, value);
 
         var cooldown = await _service.GetCooldownAsync(
-            WaifuGachaRootStateKeysConstants.MikuRollType,
+            WaifuGachaConstants.MikuRollType,
             TestContext.Current.CancellationToken
         );
 
@@ -78,7 +74,7 @@ public class RollCooldownConfigurationServiceTests
     [Fact]
     public async Task UnknownRollTypeUsesWaifuKey()
     {
-        await SeedAsync(WaifuGachaRootStateKeysConstants.WaifuRollCooldownMinutes, "7");
+        _constants.Set(WaifuGachaConstants.WaifuRollCooldownMinutes, "7");
 
         var cooldown = await _service.GetCooldownAsync(
             "что-то новое",
@@ -88,16 +84,38 @@ public class RollCooldownConfigurationServiceTests
         Assert.Equal(TimeSpan.FromMinutes(7), cooldown);
     }
 
-    private async Task SeedAsync(string name, string value)
+    /// <summary>
+    /// Сервис не кэширует значение: смена константы на лету видна следующему
+    /// вызову, иначе переопределение из Admin требовало бы перезапуска.
+    /// </summary>
+    [Fact]
+    public async Task ChangedValueIsVisibleWithoutRestart()
     {
-        await using var db = await _factory.CreateDbContextAsync(
-            TestContext.Current.CancellationToken
-        );
-        db.WaifuGachaRootState.RemoveRange(db.WaifuGachaRootState.Where(r => r.Name == name));
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var token = TestContext.Current.CancellationToken;
+        var before = await _service.GetCooldownAsync(WaifuGachaConstants.WaifuRollType, token);
 
-        db.WaifuGachaRootState.Add(new WaifuGachaRootState { Name = name, Value = value });
+        _constants.Set(WaifuGachaConstants.WaifuRollCooldownMinutes, "7");
 
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var after = await _service.GetCooldownAsync(WaifuGachaConstants.WaifuRollType, token);
+
+        Assert.Equal(TimeSpan.FromMinutes(20), before);
+        Assert.Equal(TimeSpan.FromMinutes(7), after);
+    }
+
+    private sealed class FakeConstantsProvider : IConstantsProvider
+    {
+        private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+
+        public IReadOnlyDictionary<string, string> Values => _values;
+
+        public event Action? Changed;
+
+        public string? Get(string key) => _values.GetValueOrDefault(key);
+
+        public void Set(string key, string value)
+        {
+            _values[key] = value;
+            Changed?.Invoke();
+        }
     }
 }

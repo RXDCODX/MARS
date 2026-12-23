@@ -1,15 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
-using MARS.Twitch.Domain.Entities;
-using MARS.Twitch.Infrastructure.Data;
-using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.Validation;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
@@ -21,43 +18,28 @@ namespace MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
 {
     private readonly ITwitchClient? _twitchClient;
-    private readonly IDbContextFactory<TwitchDbContext>? _dbContextFactory;
     private readonly ITwitchEventValidationService? _validator;
     private readonly IBusinessActivityLogger? _businessActivity;
+    private readonly IConstantsProvider? _constantsProvider;
 
-    public bool IsFilterEnabled { get; set; } = true;
+    // Переключатель из чата живёт до перезапуска: постоянное значение
+    // хранится в переопределениях Admin, а не в таблице сервиса.
+    private bool? _sessionFilterEnabled;
 
-    public async Task<bool> ToggleFilterAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Действующее состояние фильтра. Без ручного переключения читается у
+    /// провайдера констант на каждый запрос, поэтому изменённое
+    /// переопределение видно без перезапуска.
+    /// </summary>
+    public bool IsFilterEnabled
+    {
+        get => _sessionFilterEnabled ?? ReadFilterEnabled();
+        set => _sessionFilterEnabled = value;
+    }
+
+    public Task<bool> ToggleFilterAsync(CancellationToken cancellationToken = default)
     {
         IsFilterEnabled = !IsFilterEnabled;
-
-        if (_dbContextFactory is not null)
-        {
-            await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-            var TwitchRootState = await db.TwitchRootState.FirstOrDefaultAsync(
-                x => x.Name == TwitchRootStateKeys.PuntoSwitcherFilterEnabled,
-                cancellationToken
-            );
-
-            if (TwitchRootState is null)
-            {
-                db.TwitchRootState.Add(
-                    new TwitchRootState
-                    {
-                        Name = TwitchRootStateKeys.PuntoSwitcherFilterEnabled,
-                        Value = IsFilterEnabled.ToString(),
-                        Description = "PuntoSwitcher filter enabled",
-                        TypeDescription = "bool",
-                    }
-                );
-            }
-            else
-            {
-                TwitchRootState.Value = IsFilterEnabled.ToString();
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
-        }
 
         _businessActivity?.Log(
             new BusinessActivity
@@ -79,22 +61,37 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
             }
         );
 
-        return IsFilterEnabled;
+        return Task.FromResult(IsFilterEnabled);
     }
 
     public PuntoSwitcherService() { }
 
     public PuntoSwitcherService(
         ITwitchClient twitchClient,
-        IDbContextFactory<TwitchDbContext> dbContextFactory,
         ITwitchEventValidationService validator,
+        IConstantsProvider constantsProvider,
         IBusinessActivityLogger? businessActivity = null
     )
     {
         _twitchClient = twitchClient;
-        _dbContextFactory = dbContextFactory;
         _validator = validator;
+        _constantsProvider = constantsProvider;
         _businessActivity = businessActivity;
+    }
+
+    private bool ReadFilterEnabled()
+    {
+        // Неизвестное или отсутствующее значение оставляет фильтр включённым:
+        // это его историческое поведение по умолчанию.
+        var result = true;
+        var value = _constantsProvider?.Get(TwitchSettingsKeys.PuntoSwitcherFilterEnabled);
+
+        if (bool.TryParse(value, out var enabled))
+        {
+            result = enabled;
+        }
+
+        return result;
     }
 
     private static readonly HashSet<string> ProtectedTokens =
@@ -169,33 +166,15 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
         pair => pair.Key
     );
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_dbContextFactory is not null)
-        {
-            await InitializePuntoSwitcherStateAsync(stoppingToken);
-        }
-
         if (_twitchClient is not null)
         {
             _twitchClient.OnMessageReceived += OnMessageReceived;
             stoppingToken.Register(() => _twitchClient.OnMessageReceived -= OnMessageReceived);
         }
-    }
 
-    private async Task InitializePuntoSwitcherStateAsync(CancellationToken stoppingToken)
-    {
-        await using var db = await _dbContextFactory!.CreateDbContextAsync(stoppingToken);
-        var rootStateValue = await db
-            .TwitchRootState.AsNoTracking()
-            .Where(e => e.Name == TwitchRootStateKeys.PuntoSwitcherFilterEnabled)
-            .Select(e => e.Value)
-            .FirstOrDefaultAsync(stoppingToken);
-
-        if (bool.TryParse(rootStateValue, out var isEnabled))
-        {
-            IsFilterEnabled = isEnabled;
-        }
+        return Task.CompletedTask;
     }
 
     private async Task OnMessageReceived(object? sender, OnMessageReceivedArgs args)

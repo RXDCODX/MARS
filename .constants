@@ -75,15 +75,27 @@ SOUND_REQUEST_LAYOUT=classic
 SOUND_REQUEST_OVERLAY_VARIANT=classic
 
 # Включает фильтр PuntoSwitcher для сообщений Twitch-чата.
-# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchRootStateKeys.cs: TwitchRootStateKeys.PuntoSwitcherFilterEnabled
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchSettingsKeys.cs: TwitchSettingsKeys.PuntoSwitcherFilterEnabled
 PUNTO_SWITCHER_FILTER_ENABLED=true
 
 # Кулдаун ролла вайфу в минутах.
-# Где в C#: src/MARS.Shared/MARS.Shared.Constants/WaifuGacha/WaifuGachaRootStateKeysConstants.cs: WaifuGachaRootStateKeysConstants.WaifuRollCooldownMinutes
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/WaifuGacha/WaifuGachaConstants.cs: WaifuGachaConstants.WaifuRollCooldownMinutes
 WAIFU_ROLL_COOLDOWN_MINUTES=20
 
+# Кулдаун ролла фумо в минутах.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/WaifuGacha/WaifuGachaConstants.cs: WaifuGachaConstants.FumoRollCooldownMinutes
+FUMO_ROLL_COOLDOWN_MINUTES=20
+
+# Кулдаун ролла мику в минутах.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/WaifuGacha/WaifuGachaConstants.cs: WaifuGachaConstants.MikuRollCooldownMinutes
+MIKU_ROLL_COOLDOWN_MINUTES=20
+
+# Кулдаун ролла жабы в минутах.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/WaifuGacha/WaifuGachaConstants.cs: WaifuGachaConstants.FrogRollCooldownMinutes
+FROG_ROLL_COOLDOWN_MINUTES=20
+
 # Discord-канал пересылки чатов теккен-стримов; 0 выключает пересылку.
-# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchRootStateKeys.cs: TwitchRootStateKeys.TekkenStreamsDiscordChannelId
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchSettingsKeys.cs: TwitchSettingsKeys.TekkenStreamsDiscordChannelId
 TEKKEN_STREAMS_DISCORD_CHANNEL_ID=0
 
 # Включает commit/push в git-синхронизации хранилища.

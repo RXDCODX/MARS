@@ -4,12 +4,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Kernel.Observability;
-using MARS.Twitch.Domain.Entities;
-using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Api.Interfaces;
@@ -40,7 +38,7 @@ public class TekkenStreamsDiscordForwarderService(
     ITwitchClient twitchClient,
     ITwitchAPI api,
     IMarsGrpcClient grpcClient,
-    IDbContextFactory<TwitchDbContext> dbContextFactory,
+    IConstantsProvider constantsProvider,
     IBusinessActivityLogger businessActivity,
     ILogger<TekkenStreamsDiscordForwarderService> logger
 ) : BackgroundService
@@ -49,8 +47,6 @@ public class TekkenStreamsDiscordForwarderService(
         string,
         byte
     > _tekkenChannels = new(StringComparer.OrdinalIgnoreCase);
-
-    private ulong _discordChannelId;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -87,8 +83,6 @@ public class TekkenStreamsDiscordForwarderService(
                 return;
             }
 
-            _discordChannelId = await GetDiscordChannelIdAsync(cancellationToken);
-
             var streams = await GetRuTekkenStreamsAsync(cancellationToken);
             var streamLogins = streams
                 .Select(stream => stream.UserLogin)
@@ -119,13 +113,14 @@ public class TekkenStreamsDiscordForwarderService(
     public async Task OnMessageReceived(object? sender, OnMessageReceivedArgs args)
     {
         var channel = args.ChatMessage.Channel;
+        var discordChannelId = ReadDiscordChannelId();
 
         if (
             channel.Equals(TwitchConstants.Channel, StringComparison.OrdinalIgnoreCase)
             || !TekkenStreamsSyncPolicy.ShouldForward(
                 channel,
                 _tekkenChannels.Keys,
-                _discordChannelId
+                discordChannelId
             )
         )
         {
@@ -138,7 +133,7 @@ public class TekkenStreamsDiscordForwarderService(
             args.ChatMessage.Message
         );
 
-        await grpcClient.Discord.SendMessageAsync(_discordChannelId.ToString(), message);
+        await grpcClient.Discord.SendMessageAsync(discordChannelId.ToString(), message);
 
         logger.LogDebug("Переслано сообщение из {Channel} в Discord", channel);
     }
@@ -242,47 +237,25 @@ public class TekkenStreamsDiscordForwarderService(
     }
 
     /// <summary>
-    /// ID Discord-канала из <c>TwitchRootState</c>. Ноль означает «пересылка не
-    /// настроена»: сообщения не отправляются, но сервис работает.
+    /// ID Discord-канала из общих констант. Читается при каждом использовании,
+    /// поэтому изменённое переопределение подхватывается без перезапуска. Ноль
+    /// означает «пересылка не настроена»: сообщения не отправляются, но сервис
+    /// работает.
     /// </summary>
-    private async Task<ulong> GetDiscordChannelIdAsync(CancellationToken cancellationToken)
+    private ulong ReadDiscordChannelId()
     {
-        var result = 0UL;
+        var value = constantsProvider.Get(TwitchSettingsKeys.TekkenStreamsDiscordChannelId);
 
-        try
+        if (ulong.TryParse(value, out var channelId))
         {
-            await using var dbContext = await dbContextFactory.CreateDbContextAsync(
-                cancellationToken
-            );
-
-            var state = await dbContext
-                .TwitchRootState.AsNoTracking()
-                .SingleOrDefaultAsync(
-                    key => key.Name == TwitchRootStateKeys.TekkenStreamsDiscordChannelId,
-                    cancellationToken
-                );
-
-            if (state is not null && ulong.TryParse(state.Value, out var channelId))
-            {
-                result = channelId;
-            }
-            else
-            {
-                logger.LogDebug(
-                    "Ключ TwitchRootState '{Key}' не задан или имеет некорректное значение",
-                    TwitchRootStateKeys.TekkenStreamsDiscordChannelId
-                );
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(
-                ex,
-                "Ошибка чтения ключа TwitchRootState '{Key}'",
-                TwitchRootStateKeys.TekkenStreamsDiscordChannelId
-            );
+            return channelId;
         }
 
-        return result;
+        logger.LogDebug(
+            "Константа '{Key}' не задана или имеет некорректное значение",
+            TwitchSettingsKeys.TekkenStreamsDiscordChannelId
+        );
+
+        return 0;
     }
 }

@@ -26,7 +26,6 @@ public class WaifuDbContext : DbContext
     public DbSet<MikuMondayTrack> MikuMondayTracks { get; set; } = null!;
     public DbSet<MikuMondayActivation> MikuMondayActivations { get; set; } = null!;
     public DbSet<RollCooldown> RollCooldowns { get; set; } = null!;
-    public DbSet<WaifuGachaRootState> WaifuGachaRootState { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

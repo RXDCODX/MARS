@@ -1,101 +1,52 @@
-using MARS.WaifuGacha.Domain.Entities;
-using MARS.WaifuGacha.Infrastructure.Postgres.Data;
-using Microsoft.EntityFrameworkCore;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
+using MARS.Shared.Constants.WaifuGacha;
 
 namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 /// <summary>
-/// Читает и кэширует кулдауны роллов из <c>waifu.WaifuGachaRootState</c>.
-/// Заменяет зашитые 20 минут в <see cref="WaifuRollService"/> и дублирующий
-/// (и всегда промахивающийся из-за префикса <c>RootState_</c>) запрос в
-/// <see cref="RollCooldownNotificationService"/>.
+/// Кулдауны роллов из общих констант: <c>.constants</c> и переопределений Admin.
 /// </summary>
-public sealed class RollCooldownConfigurationService(
-    IDbContextFactory<WaifuDbContext> dbContextFactory,
-    ILogger<RollCooldownConfigurationService> logger
-)
+/// <remarks>
+/// Значение читается у <see cref="IConstantsProvider"/> на каждый вызов, поэтому
+/// изменённое переопределение действует без перезапуска сервиса.
+/// </remarks>
+public sealed class RollCooldownConfigurationService(IConstantsProvider constants)
 {
-    private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(30);
-
-    private readonly SemaphoreSlim _refreshLock = new(1, 1);
-    private Dictionary<string, long> _cache = new(StringComparer.Ordinal);
-    private DateTime _cachedAtUtc = DateTime.MinValue;
+    private const int DefaultCooldownMinutes = 20;
 
     /// <summary>Кулдаун ролла указанного типа; при отсутствии/ошибке — 20 минут.</summary>
-    public async Task<TimeSpan> GetCooldownAsync(
+    public Task<TimeSpan> GetCooldownAsync(
         string rollType,
         CancellationToken cancellationToken = default
     )
     {
-        var key = WaifuGachaRootStateKeys.RollCooldownKey(rollType);
-        var minutes = await GetMinutesAsync(key, cancellationToken);
+        var key = RollCooldownKey(rollType);
+        var minutes = ParseMinutes(constants.Get(key)) ?? DefaultCooldownMinutes;
 
-        return TimeSpan.FromMinutes(minutes);
+        return Task.FromResult(TimeSpan.FromMinutes(minutes));
     }
 
-    private async Task<long> GetMinutesAsync(string key, CancellationToken cancellationToken)
-    {
-        var snapshot = await GetSnapshotAsync(cancellationToken);
-        var minutes =
-            snapshot.TryGetValue(key, out var configured) && configured > 0 ? configured : 20;
+    /// <summary>
+    /// Ключ кулдауна для типа ролла. Неизвестные типы трактуются как ролл вайфу,
+    /// чтобы новая разновидность ролла не ломала существующий дефолт.
+    /// </summary>
+    private static string RollCooldownKey(string rollType) =>
+        CooldownKeysByRollType.GetValueOrDefault(
+            rollType?.Trim() ?? string.Empty,
+            WaifuGachaConstants.WaifuRollCooldownMinutes
+        );
 
-        return minutes;
-    }
-
-    private async Task<Dictionary<string, long>> GetSnapshotAsync(
-        CancellationToken cancellationToken
+    private static readonly Dictionary<string, string> CooldownKeysByRollType = new(
+        StringComparer.OrdinalIgnoreCase
     )
     {
-        if (DateTime.UtcNow - _cachedAtUtc < CacheLifetime)
-        {
-            return _cache;
-        }
+        [WaifuGachaConstants.WaifuRollType] = WaifuGachaConstants.WaifuRollCooldownMinutes,
+        [WaifuGachaConstants.FumoRollType] = WaifuGachaConstants.FumoRollCooldownMinutes,
+        [WaifuGachaConstants.MikuRollType] = WaifuGachaConstants.MikuRollCooldownMinutes,
+        [WaifuGachaConstants.FrogRollType] = WaifuGachaConstants.FrogRollCooldownMinutes,
+    };
 
-        await _refreshLock.WaitAsync(cancellationToken);
-
-        try
-        {
-            if (DateTime.UtcNow - _cachedAtUtc >= CacheLifetime)
-            {
-                await using var dbContext = await dbContextFactory.CreateDbContextAsync(
-                    cancellationToken
-                );
-
-                var rows = await dbContext
-                    .WaifuGachaRootState.AsNoTracking()
-                    .Select(state => new { state.Name, state.Value })
-                    .ToListAsync(cancellationToken);
-
-                var parsed = new Dictionary<string, long>(StringComparer.Ordinal);
-
-                foreach (var row in rows)
-                {
-                    if (long.TryParse(row.Value, out var minutes) && minutes > 0)
-                    {
-                        parsed[row.Name] = minutes;
-                    }
-                }
-
-                _cache = parsed;
-                _cachedAtUtc = DateTime.UtcNow;
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            logger.LogWarning(
-                exception,
-                "Не удалось прочитать кулдауны роллов, используются значения по умолчанию"
-            );
-        }
-        finally
-        {
-            _refreshLock.Release();
-        }
-
-        return _cache;
-    }
+    /// <summary>Ноль и мусор не годятся: нулевой кулдаун превращал бы ролл в спам.</summary>
+    private static long? ParseMinutes(string? value) =>
+        long.TryParse(value, out var minutes) && minutes > 0 ? minutes : null;
 }

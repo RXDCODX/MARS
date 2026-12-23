@@ -337,7 +337,7 @@ public class WaifuRollService(
     )
     {
         var result = await cooldownConfiguration.GetCooldownAsync(
-            WaifuGachaRootStateKeysConstants.WaifuRollType,
+            WaifuGachaConstants.WaifuRollType,
             cancellationToken
         );
 

@@ -1,7 +1,6 @@
 using System.Reflection;
 using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Kernel.Observability;
-using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 using Moq;
 using TwitchLib.Client.Events;
@@ -14,23 +13,18 @@ namespace MARS.Twitch.Tests.Services;
 ///
 /// Сервис молча переписывает сообщения чата, поэтому проверяются две вещи, которые
 /// не видны в тестах самого преобразования: состояние фильтра действительно
-/// читается из базы, а отказ валидации (чёрный список, другой канал) не приводит к
-/// правке сообщения.
+/// берётся из общих констант (и меняется без перезапуска), а отказ валидации
+/// (чёрный список, другой канал) не приводит к правке сообщения.
 /// </summary>
 public class PuntoSwitcherRuntimeTests
 {
-    private readonly TwitchTestDbContextFactory _factory = new();
+    private readonly FakeConstantsProvider _constants = new();
 
     [Fact]
     public async Task ToggleFilterLogsActivity()
     {
         var activity = new Mock<IBusinessActivityLogger>();
-        var service = new PuntoSwitcherService(
-            Mock.Of<ITwitchClient>(),
-            _factory,
-            PassingValidationService.Instance,
-            activity.Object
-        );
+        var service = Create(activity.Object);
 
         var enabled = await service.ToggleFilterAsync(TestContext.Current.CancellationToken);
 
@@ -49,23 +43,35 @@ public class PuntoSwitcherRuntimeTests
     }
 
     /// <summary>
-    /// Выключатель хранится в базе, и после старта сервис обязан его уважать:
+    /// Выключатель живёт в общих константах, и сервис обязан его уважать:
     /// иначе отключённый фильтр снова включался бы при каждом перезапуске.
     /// </summary>
     [Fact]
-    public async Task FilterFlagIsReadFromRootState()
+    public async Task FilterFlagIsReadFromConstants()
     {
-        await SeedFilterAsync("false");
-        var service = new PuntoSwitcherService(
-            Mock.Of<ITwitchClient>(),
-            _factory,
-            PassingValidationService.Instance,
-            Mock.Of<IBusinessActivityLogger>()
-        );
+        _constants.Set(TwitchSettingsKeys.PuntoSwitcherFilterEnabled, "false");
+        var service = Create();
 
         await ExecuteAsync(service);
 
         Assert.False(service.IsFilterEnabled);
+    }
+
+    /// <summary>
+    /// Значение читается при каждом обращении: переопределение из Admin
+    /// действует без перезапуска сервиса.
+    /// </summary>
+    [Fact]
+    public void ChangedConstantIsVisibleWithoutRestart()
+    {
+        _constants.Set(TwitchSettingsKeys.PuntoSwitcherFilterEnabled, "false");
+        var service = Create();
+
+        Assert.False(service.IsFilterEnabled);
+
+        _constants.Set(TwitchSettingsKeys.PuntoSwitcherFilterEnabled, "true");
+
+        Assert.True(service.IsFilterEnabled);
     }
 
     /// <summary>
@@ -74,13 +80,8 @@ public class PuntoSwitcherRuntimeTests
     [Fact]
     public async Task DisabledFilterKeepsMessage()
     {
-        await SeedFilterAsync("false");
-        var service = new PuntoSwitcherService(
-            Mock.Of<ITwitchClient>(),
-            _factory,
-            PassingValidationService.Instance,
-            Mock.Of<IBusinessActivityLogger>()
-        );
+        _constants.Set(TwitchSettingsKeys.PuntoSwitcherFilterEnabled, "false");
+        var service = Create();
         await ExecuteAsync(service);
 
         var args = PassingValidationService.Message("ghbdtn");
@@ -96,13 +97,8 @@ public class PuntoSwitcherRuntimeTests
     [Fact]
     public async Task EnabledFilterRewritesMessage()
     {
-        await SeedFilterAsync("true");
-        var service = new PuntoSwitcherService(
-            Mock.Of<ITwitchClient>(),
-            _factory,
-            PassingValidationService.Instance,
-            Mock.Of<IBusinessActivityLogger>()
-        );
+        _constants.Set(TwitchSettingsKeys.PuntoSwitcherFilterEnabled, "true");
+        var service = Create();
         await ExecuteAsync(service);
 
         var args = PassingValidationService.Message("ghbdtn");
@@ -118,11 +114,11 @@ public class PuntoSwitcherRuntimeTests
     [Fact]
     public async Task RejectedMessageIsNotRewritten()
     {
-        await SeedFilterAsync("true");
+        _constants.Set(TwitchSettingsKeys.PuntoSwitcherFilterEnabled, "true");
         var service = new PuntoSwitcherService(
             Mock.Of<ITwitchClient>(),
-            _factory,
             PassingValidationService.Rejecting("сообщение в чёрном списке"),
+            _constants,
             Mock.Of<IBusinessActivityLogger>()
         );
         await ExecuteAsync(service);
@@ -133,26 +129,8 @@ public class PuntoSwitcherRuntimeTests
         Assert.Equal("ghbdtn", args.ChatMessage.Message);
     }
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-    private async Task SeedFilterAsync(string value)
-    {
-        await using var db = await _factory.CreateDbContextAsync(Token);
-        db.TwitchRootState.RemoveRange(
-            db.TwitchRootState.Where(r => r.Name == TwitchRootStateKeys.PuntoSwitcherFilterEnabled)
-        );
-        await db.SaveChangesAsync(Token);
-
-        db.TwitchRootState.Add(
-            new TwitchRootState
-            {
-                Name = TwitchRootStateKeys.PuntoSwitcherFilterEnabled,
-                Value = value,
-                TypeDescription = "bool",
-            }
-        );
-        await db.SaveChangesAsync(Token);
-    }
+    private PuntoSwitcherService Create(IBusinessActivityLogger? activity = null) =>
+        new(Mock.Of<ITwitchClient>(), PassingValidationService.Instance, _constants, activity);
 
     private static Task ExecuteAsync(PuntoSwitcherService service)
     {

@@ -33,9 +33,12 @@ public static class ConstantsRegistry
         // Читатели PuntoSwitcher и TekkenStreams живут в MARS.Twitch; путь
         // заведён под будущие типизированные TwitchOptions.
         new("PUNTO_SWITCHER_FILTER_ENABLED", "Twitch:PuntoSwitcherFilterEnabled"),
-        // Читатель кулдауна живёт в MARS.WaifuGacha; путь заведён под будущие
+        // Читатель кулдаунов живёт в MARS.WaifuGacha; путь заведён под будущие
         // типизированные WaifuGachaOptions.
         new("WAIFU_ROLL_COOLDOWN_MINUTES", "WaifuGacha:RollCooldownMinutes"),
+        new("FUMO_ROLL_COOLDOWN_MINUTES", "WaifuGacha:FumoRollCooldownMinutes"),
+        new("MIKU_ROLL_COOLDOWN_MINUTES", "WaifuGacha:MikuRollCooldownMinutes"),
+        new("FROG_ROLL_COOLDOWN_MINUTES", "WaifuGacha:FrogRollCooldownMinutes"),
         new("TEKKEN_STREAMS_DISCORD_CHANNEL_ID", "Twitch:TekkenStreamsDiscordChannelId"),
         new("MEDIA_GIT_ENABLED", "MediaGit:Enabled"),
         new("MEDIA_GIT_REPOSITORY_URL", "MediaGit:RepositoryUrl"),

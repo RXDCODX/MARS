@@ -4,10 +4,8 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Discord;
 using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Kernel.Observability;
-using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Extensions;
 using MARS.Twitch.Infrastructure.Services.TekkenStreams;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Api.Interfaces;
@@ -36,7 +34,7 @@ public class TekkenStreamsDiscordForwarderServiceTests
 {
     private const ulong DiscordChannelId = 1406679380369080481;
 
-    private readonly TwitchTestDbContextFactory _factory = new();
+    private readonly FakeConstantsProvider _constants = new();
     private readonly Mock<ITwitchClient> _twitch = new();
     private readonly Mock<IMarsGrpcClient> _grpc = new();
     private readonly Mock<IDiscordApi> _discord = new();
@@ -58,14 +56,14 @@ public class TekkenStreamsDiscordForwarderServiceTests
             _twitch.Object,
             Mock.Of<ITwitchAPI>(),
             _grpc.Object,
-            _factory,
+            _constants,
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<TekkenStreamsDiscordForwarderService>.Instance
         );
     }
 
     /// <summary>
-    /// Без настройки в <c>TwitchRootState</c> пересылка не настроена, но сервис не падает:
+    /// Без настройки константы пересылка не настроена, но сервис не падает:
     /// обход стримов продолжается, а сообщения просто не уходят в Discord.
     /// </summary>
     [Fact]
@@ -79,7 +77,10 @@ public class TekkenStreamsDiscordForwarderServiceTests
     [Fact]
     public async Task SyncWithConfiguredChannelDoesNotThrow()
     {
-        await SeedDiscordChannelAsync(DiscordChannelId);
+        _constants.Set(
+            TwitchSettingsKeys.TekkenStreamsDiscordChannelId,
+            DiscordChannelId.ToString()
+        );
 
         await _service.SyncStreamsAsync(TestContext.Current.CancellationToken);
     }
@@ -147,6 +148,37 @@ public class TekkenStreamsDiscordForwarderServiceTests
     }
 
     /// <summary>
+    /// Смена константы на лету меняет канал пересылки: значение читается при
+    /// каждом сообщении, а не запоминается в конструкторе.
+    /// </summary>
+    [Fact]
+    public async Task ChangedDiscordChannelIsUsedWithoutRestart()
+    {
+        ConfigureForwarding("tekken-streamer");
+
+        await _service.OnMessageReceived(null, Message("tekken-streamer"));
+
+        _constants.Set(TwitchSettingsKeys.TekkenStreamsDiscordChannelId, "42");
+
+        await _service.OnMessageReceived(null, Message("tekken-streamer"));
+
+        _discord.Verify(
+            instance =>
+                instance.SendMessageAsync(
+                    DiscordChannelId.ToString(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+        _discord.Verify(
+            instance =>
+                instance.SendMessageAsync("42", It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    /// <summary>
     /// Отказ Discord не поднимается наружу: обработчик события не должен ронять
     /// чтение чата.
     /// </summary>
@@ -191,7 +223,7 @@ public class TekkenStreamsDiscordForwarderServiceTests
             twitch.Object,
             api.Object,
             grpc.Object,
-            _factory,
+            _constants,
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<TekkenStreamsDiscordForwarderService>.Instance
         );
@@ -213,7 +245,7 @@ public class TekkenStreamsDiscordForwarderServiceTests
 
     /// <summary>
     /// Заполняет приватное состояние так же, как это делает синхронизация:
-    /// подключённый канал и id Discord-канала из <c>TwitchRootState</c>.
+    /// подключённый канал и id Discord-канала из общих констант.
     /// </summary>
     private void ConfigureForwarding(params string[] tekkenChannels)
     {
@@ -224,29 +256,16 @@ public class TekkenStreamsDiscordForwarderServiceTests
                 StringComparer.OrdinalIgnoreCase
             )
         );
-        SetField("_discordChannelId", DiscordChannelId);
+        _constants.Set(
+            TwitchSettingsKeys.TekkenStreamsDiscordChannelId,
+            DiscordChannelId.ToString()
+        );
     }
 
     private void SetField(string name, object value) =>
         typeof(TekkenStreamsDiscordForwarderService)
             .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(_service, value);
-
-    private async Task SeedDiscordChannelAsync(ulong channelId)
-    {
-        await using var db = await _factory.CreateDbContextAsync(
-            TestContext.Current.CancellationToken
-        );
-        db.TwitchRootState.Add(
-            new TwitchRootState
-            {
-                Name = TwitchRootStateKeys.TekkenStreamsDiscordChannelId,
-                Value = channelId.ToString(),
-            }
-        );
-
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-    }
 
     private static OnMessageReceivedArgs Message(string channel) =>
         new(

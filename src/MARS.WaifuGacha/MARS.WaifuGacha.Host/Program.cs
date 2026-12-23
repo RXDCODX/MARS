@@ -50,11 +50,11 @@ public class Program
         // Единственный владелец общего per-key лока сервиса (роллы + auto-hello)
         builder.Services.AddSingleton<KeyedAsyncLock>();
 
-        // Кудауны роллов читаются из waifu.WaifuGachaRootState, а не зашиты в коде
+        // Кулдауны роллов читаются из общих констант (.constants + переопределения
+        // Admin), а не зашиты в коде.
         builder.Services.AddSingleton<RollCooldownConfigurationService>();
         builder.Services.AddSingleton<RollCooldownService>();
         builder.Services.AddSingleton<RollCooldownNotificationState>();
-        builder.Services.AddHostedService<RootStateBootstrapHostedService>();
 
         // Межсервисные вызовы идут через gRPC (IMarsGrpcClient); REST-клиенты
         // Shikimori/Twitch больше не используются в WaifuGacha.
