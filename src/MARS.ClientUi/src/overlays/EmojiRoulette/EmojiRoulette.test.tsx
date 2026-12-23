@@ -102,6 +102,31 @@ describe("EmojiRoulette", () => {
     );
   });
 
+  it("SameEmoji без возврата: нейтральный текст неудачи вместо +0", () => {
+    render(
+      <EmojiRoulette
+        result={result({
+          slots: [lul, lul, lul],
+          outcome: "SameEmoji",
+          refundedPoints: 0,
+          refundedRedemptions: 0,
+        })}
+        onComplete={vi.fn()}
+      />
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(7500);
+    });
+
+    expect(screen.getByTestId("text-result")).toHaveTextContent(
+      "возврат баллов не удался"
+    );
+    expect(screen.getByTestId("text-result")).not.toHaveTextContent(
+      "+0 баллов возвращено"
+    );
+  });
+
   it("Jackpot: джекпот и все возвраты", () => {
     render(
       <EmojiRoulette

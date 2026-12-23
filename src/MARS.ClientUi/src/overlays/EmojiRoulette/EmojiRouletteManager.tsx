@@ -153,21 +153,27 @@ export default function EmojiRouletteManager() {
   // Стабильная ссылка: иначе приход нового события перезапускал бы таймер текущего.
   const handleComplete = useCallback(() => dispatch({ type: "DEQUEUE" }), []);
 
-  useOverlayEvent("EmojiRoulette", payload => {
-    const result = parseEvent(payload);
+  // Стабильный обработчик: подписка на шину не пересоздаётся на каждый рендер.
+  const handleEvent = useCallback(
+    (payload: unknown) => {
+      const result = parseEvent(payload);
 
-    if (result === null) {
-      return;
-    }
+      if (result === null) {
+        return;
+      }
 
-    dispatch({
-      type: "ENQUEUE",
-      payload: {
-        ...result,
-        id: `${result.outcome}-${Date.now()}-${Math.random()}`,
-      },
-    });
-  });
+      dispatch({
+        type: "ENQUEUE",
+        payload: {
+          ...result,
+          id: `${result.outcome}-${Date.now()}-${Math.random()}`,
+        },
+      });
+    },
+    [dispatch]
+  );
+
+  useOverlayEvent("EmojiRoulette", handleEvent);
 
   useEffect(() => {
     if (!state.playing && state.queue.length > 0) {
