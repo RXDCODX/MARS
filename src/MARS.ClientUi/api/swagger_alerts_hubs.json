@@ -316,6 +316,23 @@
         "responses": { }
       }
     },
+    "/hubs/overlay/EmojiRoulette": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "emojiRoulette",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/EmojiRouletteEvent"
+            }
+          }
+        ],
+        "responses": { }
+      }
+    },
     "/hubs/overlay/FrogRoll": {
       "post": {
         "tags": [
@@ -1007,6 +1024,82 @@
             "nullable": true
           },
           "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmojiRouletteEvent": {
+        "required": [
+          "outcome",
+          "refundedPoints",
+          "refundedRedemptions",
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
+            "nullable": true
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmojiRouletteSlot"
+            }
+          },
+          "outcome": {
+            "enum": [
+              "Miss",
+              "SameEmoji",
+              "Jackpot"
+            ],
+            "type": "string"
+          },
+          "refundedPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refundedRedemptions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmojiRouletteSlot": {
+        "required": [
+          "emoteId",
+          "name",
+          "provider",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "emoteId": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         },
