@@ -70,6 +70,12 @@ public sealed class AlertsControlGrpcService(
                 ),
             InvokeAlertCommandRequest.PayloadOneofCase.VipAlert =>
                 new DomainAlerts.VipAlertCommandPayload(request.VipAlert.DisplayName),
+            InvokeAlertCommandRequest.PayloadOneofCase.EmojiRoulette =>
+                new DomainAlerts.EmojiRouletteAlertCommandPayload(
+                    request.EmojiRoulette.TwitchId,
+                    request.EmojiRoulette.Login,
+                    request.EmojiRoulette.Color
+                ),
             _ => null,
         };
 
