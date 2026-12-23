@@ -213,6 +213,11 @@ public static class PublicContractVerifier
             return;
         }
 
+        // Образец мог занять процесс-глобальный ресурс (мост метрик подписывается
+        // на все инструменты процесса): без освобождения он влиял бы на другие
+        // тесты в той же сборке.
+        using var lifetime = instance as IDisposable;
+
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (property.DeclaringType?.Assembly != assembly)
