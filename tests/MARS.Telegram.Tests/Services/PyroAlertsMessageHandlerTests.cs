@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Application.Configuration;
@@ -33,6 +34,8 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
     private readonly RecordingUploader _uploader = new();
     private readonly Mock<ITelegramBotConnection> _client = new(MockBehavior.Loose);
     private readonly Mock<IBusinessActivityLogger> _activity = new();
+    private readonly FakeConstantsProvider _constants = new();
+    private readonly PyroAlertsChatState _chatState;
     private readonly TelegramConfiguration _configuration = new()
     {
         PyroAlertsChatId = ConfiguredChatId,
@@ -40,6 +43,8 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
 
     public PyroAlertsMessageHandlerTests()
     {
+        _chatState = new PyroAlertsChatState(_constants, _activity.Object);
+
         _client
             .Setup(client => client.GetUserAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(
@@ -172,8 +177,7 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
     [Fact]
     public async Task PausedFeedIgnoresMessages()
     {
-        var state = new PyroAlertsChatState(_factory, _activity.Object);
-        await state.SetStoppedAsync(true, Token);
+        await _chatState.SetStoppedAsync(true, Token);
         var handler = CreateHandler();
 
         await handler.HandleAsync(_client.Object, ChatMessage(MemberId, "пауза"), Token);
@@ -190,6 +194,17 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
                 ),
             Times.Once
         );
+    }
+
+    [Fact]
+    public async Task StoppedConstantPausesFeed()
+    {
+        _constants.Set(TelegramSettingsKeys.PyroAlertsChatIsStopped, "true");
+        var handler = CreateHandler();
+
+        await handler.HandleAsync(_client.Object, ChatMessage(MemberId, "константа"), Token);
+
+        Assert.Empty(_publisher.Alerts);
     }
 
     [Fact]
@@ -217,7 +232,7 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
             new PyroAlertsMediaFactory(_uploader, NullLogger<PyroAlertsMediaFactory>.Instance),
             new PyroAlertsAccessService(_factory, _activity.Object),
             new PyroAlertsRateLimiter(Options.Create(_configuration), _time),
-            new PyroAlertsChatState(_factory, _activity.Object),
+            _chatState,
             _publisher,
             _activity.Object,
             NullLogger<PyroAlertsMessageHandler>.Instance

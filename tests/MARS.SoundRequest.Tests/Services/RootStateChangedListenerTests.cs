@@ -16,9 +16,9 @@ public class RootStateChangedListenerTests
         using var subscription = broadcaster.Subscribe("client");
 
         await listener.Handle(
-            new RootStateChangedEvent
+            new ConstantOverrideChangedEvent
             {
-                Name = "SoundRequestLayout",
+                Key = "SOUND_REQUEST_LAYOUT",
                 Value = "bento",
                 ChangeKind = "updated",
             },
@@ -27,7 +27,7 @@ public class RootStateChangedListenerTests
 
         var message = await subscription.Reader.ReadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(SoundRequestEvent.EventOneofCase.RootStateChanged, message.EventCase);
-        Assert.Equal("SoundRequestLayout", message.RootStateChanged!.Name);
+        Assert.Equal("SOUND_REQUEST_LAYOUT", message.RootStateChanged!.Name);
         Assert.Equal("bento", message.RootStateChanged!.Value);
     }
 }

@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using MARS.MediaStorage.Models;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
@@ -12,7 +14,6 @@ using MARS.Telegram.Application.Services;
 using MARS.Telegram.Infrastructure.MTProto.Media;
 using MARS.Telegram.Infrastructure.MTProto.PrivateChannelsResender;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -39,16 +40,25 @@ public class TelegramRandomMemService(
     IServiceScopeFactory scopeFactory,
     IMemoryMediaUploader uploader,
     IHostApplicationLifetime lifetime,
+    IConstantsProvider constantsProvider,
     IBusinessActivityLogger businessActivity
 ) : BackgroundService, IRandomMemService
 {
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly IMemoryMediaUploader _uploader = uploader;
+    private readonly IConstantsProvider _constantsProvider = constantsProvider;
     private readonly FrozenSet<long> _allowedIds = config.Value.RandomMemChannelIds.ToFrozenSet();
     private readonly object _clientSync = new();
     private CancellationToken _stoppingToken = CancellationToken.None;
     private IWTelegramChannelClient? _client;
-    public bool IsEnabled { get; private set; } = true;
+
+    // Ручное переключение живёт до перезапуска: постоянное значение задаётся
+    // переопределением Admin, а не таблицей сервиса.
+    // shortcut: запись ConstantOverride из сервиса появится вместе с write-API
+    // Admin; до этого значение сессии не сохраняется.
+    private bool? _sessionEnabled;
+
+    public bool IsEnabled => _sessionEnabled ?? ReadEnabledFromConstants();
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -86,8 +96,6 @@ public class TelegramRandomMemService(
                 logger.LogInformation("TelegramRandomMem: список каналов пуст, чтение отключено");
                 return;
             }
-
-            await LoadEnabledStateAsync(cancellationToken);
 
             var client = await clientProvider.GetClientAsync(cancellationToken);
             Attach(client);
@@ -358,39 +366,9 @@ public class TelegramRandomMemService(
         base.Dispose();
     }
 
-    public async Task<bool> SetEnabledAsync(
-        bool enabled,
-        CancellationToken cancellationToken = default
-    )
+    public Task<bool> SetEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
     {
-        IsEnabled = enabled;
-
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var db =
-            scope.ServiceProvider.GetRequiredService<MARS.Telegram.Infrastructure.Postgres.Data.ChatDbContext>();
-        var TelegramRootState = await db.TelegramRootState.FirstOrDefaultAsync(
-            x => x.Name == "RandomMemOnlineIsStop",
-            cancellationToken
-        );
-
-        if (TelegramRootState is null)
-        {
-            db.TelegramRootState.Add(
-                new MARS.Telegram.Domain.Entities.TelegramRootState
-                {
-                    Name = "RandomMemOnlineIsStop",
-                    Value = (!enabled).ToString(),
-                    Description = "Random mem online is stopped",
-                    TypeDescription = "bool",
-                }
-            );
-        }
-        else
-        {
-            TelegramRootState.Value = (!enabled).ToString();
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
+        _sessionEnabled = enabled;
 
         businessActivity.Log(
             new BusinessActivity
@@ -408,38 +386,16 @@ public class TelegramRandomMemService(
             }
         );
 
-        return IsEnabled;
+        return Task.FromResult(IsEnabled);
     }
 
-    private async Task LoadEnabledStateAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Лента включена, пока константа не равна <c>true</c>: отсутствующее или
+    /// испорченное значение оставляет историческое поведение «включено».
+    /// </summary>
+    private bool ReadEnabledFromConstants()
     {
-        try
-        {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var db =
-                scope.ServiceProvider.GetRequiredService<MARS.Telegram.Infrastructure.Postgres.Data.ChatDbContext>();
-            var value = await db
-                .TelegramRootState.AsNoTracking()
-                .Where(x => x.Name == "RandomMemOnlineIsStop")
-                .Select(x => x.Value)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (bool.TryParse(value, out var isStopped))
-            {
-                IsEnabled = !isStopped;
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            // Degraded: состояние не загружено, остаётся значение по умолчанию.
-            logger.LogWarning(
-                ex,
-                "TelegramRandomMem: не удалось загрузить состояние включённости ленты"
-            );
-        }
+        var value = _constantsProvider.Get(TelegramSettingsKeys.RandomMemOnlineIsStop);
+        return !(bool.TryParse(value, out var isStopped) && isStopped);
     }
 }

@@ -137,3 +137,11 @@ TELEGRAM_PYRO_ALERTS_GLOBAL_PER_MINUTE=20
 # Максимальный размер файла PyroAlerts, МБ.
 # Где в C#: src/MARS.Telegram/MARS.Telegram.Application/Configuration/TelegramConfiguration.cs: TelegramConfiguration.PyroAlertsMaxFileMb
 TELEGRAM_PYRO_ALERTS_MAX_FILE_MB=20
+
+# Пауза ленты случайных мемов из Telegram-каналов.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Telegram/TelegramSettingsKeys.cs: TelegramSettingsKeys.RandomMemOnlineIsStop
+RANDOM_MEME_ONLINE_IS_STOP=false
+
+# Пауза приёма медиа PyroAlerts из донатного чата.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Telegram/TelegramSettingsKeys.cs: TelegramSettingsKeys.PyroAlertsChatIsStopped
+PYRO_ALERTS_CHAT_IS_STOPPED=false

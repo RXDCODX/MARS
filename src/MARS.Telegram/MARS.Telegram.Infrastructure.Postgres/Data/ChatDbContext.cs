@@ -13,7 +13,9 @@ public class ChatDbContext : DbContext
     public DbSet<TelegramUser> TelegramUsers { get; set; } = null!;
     public DbSet<WTelegramSession> WTelegramSessions { get; set; } = null!;
     public DbSet<ChannelProcessingState> ChannelProcessingStates { get; set; } = null!;
-    public DbSet<TelegramRootState> TelegramRootState { get; set; } = null!;
+    public DbSet<GooglePhotosAuthState> GooglePhotosAuthState { get; set; } = null!;
+    public DbSet<TelegramBotState> TelegramBotState { get; set; } = null!;
+    public DbSet<TelegramProxyState> TelegramProxyState { get; set; } = null!;
 
     public DbSet<TelegramChatReadState> TelegramChatReadStates { get; set; } = null!;
 
@@ -59,6 +61,26 @@ public class ChatDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.ConfigId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Одиночные строки технического состояния: Id задаётся кодом (=1), а не
+        // генерируется базой, иначе вторая вставка получила бы Id = 2.
+        modelBuilder.Entity<GooglePhotosAuthState>(entity =>
+        {
+            entity.ToTable("GooglePhotosAuthState");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<TelegramBotState>(entity =>
+        {
+            entity.ToTable("TelegramBotState");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<TelegramProxyState>(entity =>
+        {
+            entity.ToTable("TelegramProxyState");
+            entity.Property(e => e.Id).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<PostedImageRecord>(entity =>

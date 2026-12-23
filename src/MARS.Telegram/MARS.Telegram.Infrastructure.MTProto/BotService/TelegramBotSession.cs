@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using MARS.Platform.Infrastructure.Grpc;
-using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Models;
 using MARS.Telegram.Application.PyroAlerts;
@@ -43,6 +42,8 @@ namespace MARS.Telegram.Infrastructure.MTProto.BotService;
 [ExcludeFromCodeCoverage]
 public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, IDisposable
 {
+    private const int SingletonStateId = 1;
+
     private const string NotConfiguredMessage =
         "Бот не настроен: задайте Telegram__BotToken (или TELEGRAM_BOT_TOKEN в файле окружения).";
 
@@ -805,20 +806,17 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
                 cancellationToken
             );
             var row = await context
-                .TelegramRootState.AsNoTracking()
-                .FirstOrDefaultAsync(
-                    r => r.Name == TelegramRootStateKeys.WTelegramBotUpdatesState,
-                    cancellationToken
-                );
+                .TelegramBotState.AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Id == SingletonStateId, cancellationToken);
 
-            if (row is null || string.IsNullOrWhiteSpace(row.Value))
+            if (row is null || string.IsNullOrWhiteSpace(row.BotUpdatesState))
             {
                 return null;
             }
 
             return System.Text.Json.JsonSerializer.Deserialize<
                 Dictionary<long, global::WTelegram.UpdateManager.MBoxState>
-            >(row.Value);
+            >(row.BotUpdatesState);
         }
         catch (Exception e)
         {
@@ -881,26 +879,20 @@ public sealed class TelegramBotSession : ITelegramBotSession, IHostedService, ID
     private async Task PersistUpdatesStateAsync(string json, CancellationToken cancellationToken)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var row = await context.TelegramRootState.FirstOrDefaultAsync(
-            r => r.Name == TelegramRootStateKeys.WTelegramBotUpdatesState,
+        var row = await context.TelegramBotState.FirstOrDefaultAsync(
+            r => r.Id == SingletonStateId,
             cancellationToken
         );
 
         if (row is null)
         {
-            context.TelegramRootState.Add(
-                new TelegramRootState
-                {
-                    Name = TelegramRootStateKeys.WTelegramBotUpdatesState,
-                    Value = json,
-                    Description = "Состояние потока обновлений MTProto бота (pts/qts/seq).",
-                    TypeDescription = "JSON Dictionary<long, MBoxState>",
-                }
+            context.TelegramBotState.Add(
+                new TelegramBotState { Id = SingletonStateId, BotUpdatesState = json }
             );
         }
         else
         {
-            row.Value = json;
+            row.BotUpdatesState = json;
         }
 
         await context.SaveChangesAsync(cancellationToken);

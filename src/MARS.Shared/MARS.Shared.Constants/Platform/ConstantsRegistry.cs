@@ -50,6 +50,8 @@ public static class ConstantsRegistry
         new("TELEGRAM_PYRO_ALERTS_PER_USER_PER_MINUTE", "Telegram:PyroAlertsPerUserPerMinute"),
         new("TELEGRAM_PYRO_ALERTS_GLOBAL_PER_MINUTE", "Telegram:PyroAlertsGlobalPerMinute"),
         new("TELEGRAM_PYRO_ALERTS_MAX_FILE_MB", "Telegram:PyroAlertsMaxFileMb"),
+        new("RANDOM_MEME_ONLINE_IS_STOP", "Telegram:RandomMemOnlineIsStop"),
+        new("PYRO_ALERTS_CHAT_IS_STOPPED", "Telegram:PyroAlertsChatIsStopped"),
     ];
 
     private static readonly Dictionary<string, ConstantDescriptor> ByKey = All.ToDictionary(

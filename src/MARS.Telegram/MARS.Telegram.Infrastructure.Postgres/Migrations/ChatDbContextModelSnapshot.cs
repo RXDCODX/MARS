@@ -16,7 +16,7 @@ partial class ChatDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217225520_DropTelegramDiscordBridgeTables";
+    public override string LastMigrationId => "20261223131537_ReplaceTelegramRootState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -145,6 +145,38 @@ partial class ChatDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ChannelProcessingStates", "chat");
             });
 
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.GooglePhotosAuthState", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<string>("AccessToken")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("AccessTokenExpiresAtUtc")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<bool>("IsAuthorized")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("OAuthState")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("RefreshToken")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("GooglePhotosAuthState", "chat");
+            });
+
         modelBuilder.Entity("MARS.Telegram.Domain.Entities.PostedImageRecord", b =>
             {
                 b.Property<Guid>("Id")
@@ -170,6 +202,20 @@ partial class ChatDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("PostedImageRecords", "chat");
+            });
+
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramBotState", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<string>("BotUpdatesState")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.ToTable("TelegramBotState", "chat");
             });
 
         modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramChatReadState", b =>
@@ -222,26 +268,22 @@ partial class ChatDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TelegramPeers", "chat");
             });
 
-        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramRootState", b =>
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramProxyState", b =>
             {
-                b.Property<string>("Name")
-                    .HasColumnType("text");
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
 
-                b.Property<string>("Description")
+                b.Property<string>("MtProxyUrl")
                     .IsRequired()
                     .HasColumnType("text");
 
-                b.Property<string>("TypeDescription")
+                b.Property<string>("ProxyUrl")
                     .IsRequired()
                     .HasColumnType("text");
 
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasColumnType("text");
+                b.HasKey("Id");
 
-                b.HasKey("Name");
-
-                b.ToTable("TelegramRootState", "chat");
+                b.ToTable("TelegramProxyState", "chat");
             });
 
         modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramUser", b =>

@@ -1,3 +1,4 @@
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Api.Rest.Grpc;
 using MARS.Telegram.Application.Configuration;
@@ -71,6 +72,7 @@ public class TelegramServiceRegistrationTests
         services.AddSingleton(Mock.Of<ITelegramWhitelistService>());
         services.AddSingleton(Mock.Of<IMemoryMediaUploader>());
         services.AddSingleton(Mock.Of<IHostApplicationLifetime>());
+        services.AddSingleton(Mock.Of<IConstantsProvider>());
         services.AddSingleton(Mock.Of<IBusinessActivityLogger>());
 
         services.AddTelegramMessagingServices();

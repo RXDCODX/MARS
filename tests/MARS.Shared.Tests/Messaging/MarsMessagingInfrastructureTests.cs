@@ -330,7 +330,7 @@ public sealed class MarsMessagingInfrastructureTests
 
         var exchangeNames = contracts.Select(contract => contract.ExchangeName).ToArray();
 
-        Assert.Equal(14, contracts.Count);
+        Assert.Equal(13, contracts.Count);
         Assert.Equal(
             new[]
             {
@@ -347,7 +347,6 @@ public sealed class MarsMessagingInfrastructureTests
                 "mars.pyro-alert-requested",
                 "mars.reward-input-chat-message",
                 "mars.reward-redeemed",
-                "mars.root-state-changed",
             },
             exchangeNames.OrderBy(name => name, StringComparer.Ordinal)
         );

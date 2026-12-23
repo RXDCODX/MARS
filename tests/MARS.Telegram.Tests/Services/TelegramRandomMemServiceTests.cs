@@ -1,4 +1,6 @@
 using System.Reflection;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Kernel.Observability;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Application.Services;
@@ -46,6 +48,7 @@ public class TelegramRandomMemServiceTests
             scopeFactory.Object,
             Mock.Of<IMemoryMediaUploader>(),
             Mock.Of<IHostApplicationLifetime>(),
+            Mock.Of<IConstantsProvider>(),
             Mock.Of<IBusinessActivityLogger>()
         );
         using var cts = new CancellationTokenSource();
@@ -60,4 +63,40 @@ public class TelegramRandomMemServiceTests
         await task;
         provider.Verify(clientProvider => clientProvider.GetClientAsync(cts.Token), Times.Once);
     }
+
+    /// <summary>
+    /// Лента читает константу при каждом обращении, а ручное переключение живёт
+    /// до перезапуска и не сбрасывается следующим изменением провайдера.
+    /// </summary>
+    [Fact]
+    public async Task EnabledStateComesFromConstantUntilSessionToggle()
+    {
+        var constants = new FakeConstantsProvider();
+        constants.Set(TelegramSettingsKeys.RandomMemOnlineIsStop, "true");
+        using var service = CreateService(constants);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        Assert.False(service.IsEnabled);
+
+        Assert.True(await service.SetEnabledAsync(true, cancellationToken));
+        Assert.True(service.IsEnabled);
+
+        constants.Set(TelegramSettingsKeys.RandomMemOnlineIsStop, "false");
+        Assert.True(service.IsEnabled);
+
+        Assert.False(await service.SetEnabledAsync(false, cancellationToken));
+        Assert.False(service.IsEnabled);
+    }
+
+    private static TelegramRandomMemService CreateService(IConstantsProvider constants) =>
+        new(
+            NullLogger<TelegramRandomMemService>.Instance,
+            Mock.Of<IWTelegramChannelClientProvider>(),
+            Options.Create(new TelegramConfiguration()),
+            Mock.Of<IServiceScopeFactory>(),
+            Mock.Of<IMemoryMediaUploader>(),
+            Mock.Of<IHostApplicationLifetime>(),
+            constants,
+            Mock.Of<IBusinessActivityLogger>()
+        );
 }
