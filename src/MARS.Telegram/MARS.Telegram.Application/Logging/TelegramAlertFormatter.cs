@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using MARS.Telegram.Models;
 using static MARS.Shared.Constants.Telegram.TelegramAlertFormatterConstants;
@@ -10,28 +11,36 @@ namespace MARS.Telegram.Application.Logging;
 /// Формирование текста алерта Prometheus/Alertmanager для чата.
 /// </summary>
 /// <remarks>
-/// Сообщение читает человек в чате, поэтому здесь важны имя алерта, служба,
-/// инстанс и аннотации. Текст аннотаций содержит произвольные символы, поэтому
-/// он экранируется, а разметку добавляем только сами: ссылку Grafana Explore
-/// прячем в текст «Grafana Explore», иначе длинный URL занимает пол-сообщения.
+/// Сообщение читает человек в чате, поэтому здесь важны имя алерта, статистика
+/// группы (уровень, службы и число записей) и аннотации. Текст аннотаций
+/// содержит произвольные символы, поэтому он экранируется, а разметку добавляем
+/// только сами: ссылки прячем в короткие подписи, иначе длинный URL занимает
+/// пол-сообщения.
 /// </remarks>
 public static class TelegramAlertFormatter
 {
     private const int MaxAlerts = 10;
 
+    private const string GrafanaLabel = "Grafana Explore";
+
+    private const string AllErrorsLabel = "Все ошибки за час";
+
+    /// <summary>Запрос всех ошибок для общей ссылки: те же уровни, что у правил журнала.</summary>
+    private const string AllErrorsQuery = "{level=~\"Error|Fatal\"}";
+
     private const string LoopbackAddress = "127.0.0.1";
 
-    /// <summary>Ссылка Grafana Explore из аннотации описания.</summary>
+    /// <summary>Ссылки в тексте: из аннотаций и общая ссылка на ошибки.</summary>
     private static readonly Regex ExploreLink = new(
-        @"Grafana Explore: (https?://\S+)",
+        $@"({GrafanaLabel}|{AllErrorsLabel}): (https?://\S+)",
         RegexOptions.Compiled
     );
 
     /// <summary>Хост localhost в начале адреса.</summary>
     /// <remarks>
     /// Telegram не делает кликабельной inline-ссылку с хостом без точки:
-    /// сущность text_link молча снимается сервером, и «Grafana Explore»
-    /// остаётся обычным текстом. 127.0.0.1 ведёт туда же и кликабелен.
+    /// сущность text_link молча снимается сервером, и подпись остаётся
+    /// обычным текстом. 127.0.0.1 ведёт туда же и кликабелен.
     /// </remarks>
     private static readonly Regex LocalhostHost = new(
         @"^(https?://)localhost(?=[:/?#]|$)",
@@ -50,40 +59,11 @@ public static class TelegramAlertFormatter
         result.Append(AlertName(request));
         result.Append('\n');
 
-        var service = FirstLabel(request, "service");
-        var instance = FirstLabel(request, "instance");
-        var level = FirstLabel(request, "level");
-        var category = FirstLabel(request, "category");
-
-        if (!string.IsNullOrWhiteSpace(service))
-        {
-            result.Append("Служба: ");
-            result.Append(service);
-            result.Append('\n');
-        }
-
-        if (!string.IsNullOrWhiteSpace(instance))
-        {
-            result.Append("Инстанс: ");
-            result.Append(instance);
-            result.Append('\n');
-        }
-
-        if (!string.IsNullOrWhiteSpace(level))
-        {
-            result.Append("Уровень: ");
-            result.Append(level);
-            result.Append('\n');
-        }
-
-        if (!string.IsNullOrWhiteSpace(category))
-        {
-            result.Append("Категория: ");
-            result.Append(category);
-            result.Append('\n');
-        }
-
         var alerts = request?.Alerts ?? [];
+
+        AppendStatistics(result, alerts);
+        AppendAllErrorsLink(result, alerts);
+
         var shown = Math.Min(alerts.Count, MaxAlerts);
 
         for (var i = 0; i < shown; i++)
@@ -142,29 +122,170 @@ public static class TelegramAlertFormatter
     }
 
     /// <summary>
-    /// Экранирует текст и прячет ссылку Grafana Explore в короткую подпись.
+    /// Краткая статистика группы: уровень, службы и число записей.
     /// </summary>
     /// <remarks>
-    /// Экранирование идёт до поиска ссылки, поэтому URL в атрибуте остаётся
+    /// Alertmanager группирует по имени алерта, поэтому в одном сообщении
+    /// сходятся разные службы и категории: шапка с одной «Службой» врала бы,
+    /// а разбивка сразу даёт картину всплеска.
+    /// </remarks>
+    private static void AppendStatistics(
+        StringBuilder result,
+        IReadOnlyList<TelegramAlertWebhookItem> alerts
+    )
+    {
+        if (alerts.Count == 0)
+        {
+            return;
+        }
+
+        var stats = alerts.Select(ToStat).ToArray();
+
+        var levels = stats
+            .Where(stat => stat.Level.Length > 0)
+            .GroupBy(stat => stat.Level, StringComparer.Ordinal)
+            .ToArray();
+
+        if (levels.Length == 1)
+        {
+            result.Append("Уровень: ").Append(levels[0].Key).Append('\n');
+        }
+        else if (levels.Length > 1)
+        {
+            result
+                .Append("Уровни: ")
+                .Append(string.Join(", ", levels.Select(group => $"{group.Key} {Total(group)}")))
+                .Append('\n');
+        }
+
+        var services = stats
+            .Where(stat => stat.Service.Length > 0)
+            .GroupBy(stat => stat.Service, StringComparer.Ordinal)
+            .ToArray();
+
+        if (services.Length > 0)
+        {
+            result
+                .Append("Службы: ")
+                .Append(string.Join(", ", services.Select(group => $"{group.Key} {Total(group)}")))
+                .Append(" (всего ")
+                .Append(stats.Sum(stat => stat.Count))
+                .Append(")\n");
+        }
+    }
+
+    private static int Total(IEnumerable<AlertStat> stats) => stats.Sum(stat => stat.Count);
+
+    /// <summary>Служба, уровень и число записей одного алерта.</summary>
+    private readonly record struct AlertStat(string Service, string Level, int Count);
+
+    private static AlertStat ToStat(TelegramAlertWebhookItem alert) =>
+        new(Service(alert), Value(alert.Labels, "level"), RecordCount(alert));
+
+    /// <summary>
+    /// Имя службы алерта: метка service, а у старых записей её заменяют
+    /// container или service_name.
+    /// </summary>
+    private static string Service(TelegramAlertWebhookItem alert) =>
+        new[] { "service", "container", "service_name" }
+            .Select(key => Value(alert.Labels, key))
+            .FirstOrDefault(value => value.Length > 0)
+        ?? string.Empty;
+
+    /// <summary>
+    /// Сколько записей стоит за алертом: Grafana кладёт счётчик
+    /// Reduce-выражения B в аннотацию __values__.
+    /// </summary>
+    private static int RecordCount(TelegramAlertWebhookItem alert) =>
+        alert.Annotations.TryGetValue("__values__", out var values)
+        && TryCount(values, out var count)
+            ? count
+            : 1;
+
+    private static bool TryCount(string values, out int count)
+    {
+        count = 0;
+
+        try
+        {
+            using var document = JsonDocument.Parse(values);
+
+            return document.RootElement.TryGetProperty("B", out var value)
+                && value.TryGetInt32(out count);
+        }
+        catch (JsonException)
+        {
+            // Счётчик не разобрался: алерт показываем как одну запись, не теряем.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Общая ссылка на все ошибки за час. Адрес Grafana берётся из ссылки в
+    /// аннотации: отдельная настройка не нужна, а без ссылки нет и адреса.
+    /// </summary>
+    private static void AppendAllErrorsLink(
+        StringBuilder result,
+        IReadOnlyList<TelegramAlertWebhookItem> alerts
+    )
+    {
+        var url = alerts
+            .Select(alert => Value(alert.Annotations, "description"))
+            .Select(description => ExploreLink.Match(description))
+            .FirstOrDefault(match => match.Success)
+            ?.Groups[2]
+            .Value;
+
+        var marker = url?.IndexOf("explore?", StringComparison.Ordinal) ?? -1;
+
+        if (url is null || marker < 0)
+        {
+            return;
+        }
+
+        var left = new
+        {
+            datasource = "loki",
+            queries = new[]
+            {
+                new
+                {
+                    refId = "A",
+                    datasource = new { type = "loki", uid = "loki" },
+                    expr = AllErrorsQuery,
+                    queryType = "range",
+                    editorMode = "code",
+                },
+            },
+            range = new { from = "now-1h", to = "now" },
+        };
+
+        result
+            .Append(AllErrorsLabel)
+            .Append(": ")
+            .Append(url[..(marker + "explore".Length)])
+            .Append("?left=")
+            .Append(Uri.EscapeDataString(JsonSerializer.Serialize(left)))
+            .Append('\n');
+    }
+
+    /// <summary>
+    /// Экранирует текст и прячет ссылки в короткие подписи.
+    /// </summary>
+    /// <remarks>
+    /// Экранирование идёт до поиска ссылок, поэтому URL в атрибуте остаётся
     /// экранированным («&amp;amp;» вместо «&amp;») и разбирается обратно на
     /// отправке; произвольные «&lt;» из аннотаций тегами не станут.
     /// </remarks>
     private static string ToHtml(string text) =>
-        ExploreLink.Replace(Escape(text), static match => Link(match.Groups[1].Value));
+        ExploreLink.Replace(Escape(text), static match => Link(match));
 
-    /// <summary>
-    /// Ссылка с короткой подписью и кликабельным адресом: длинный URL иначе
-    /// занимает пол-сообщения, а localhost Telegram не считает ссылкой.
-    /// </summary>
-    private static string Link(string url)
-    {
-        var href = LocalhostHost.Replace(
-            url,
-            static match => match.Groups[1].Value + LoopbackAddress
-        );
+    private static string Link(Match match) =>
+        $"<a href=\"{Clickable(match.Groups[2].Value)}\">{match.Groups[1].Value}</a>";
 
-        return $"<a href=\"{href}\">Grafana Explore</a>";
-    }
+    /// <summary>Адрес, который Telegram покажет ссылкой: localhost он не считает.</summary>
+    private static string Clickable(string url) =>
+        LocalhostHost.Replace(url, static match => match.Groups[1].Value + LoopbackAddress);
 
     /// <summary>
     /// Экранирует только символы разметки: остальной текст (эмодзи, кириллица)
@@ -186,33 +307,6 @@ public static class TelegramAlertFormatter
         }
 
         return string.IsNullOrWhiteSpace(result) ? "Alert" : result;
-    }
-
-    private static string FirstLabel(TelegramAlertWebhookRequest? request, string key)
-    {
-        var keys = key == "service" ? new[] { key, "container", "service_name" } : new[] { key };
-
-        foreach (var currentKey in keys)
-        {
-            var result = Value(request?.CommonLabels ?? [], currentKey);
-
-            if (string.IsNullOrWhiteSpace(result) && request?.Alerts.Count > 0)
-            {
-                result = Value(request.Alerts[0].Labels, currentKey);
-            }
-
-            if (string.IsNullOrWhiteSpace(result))
-            {
-                result = Value(request?.GroupLabels ?? [], currentKey);
-            }
-
-            if (!string.IsNullOrWhiteSpace(result))
-            {
-                return result;
-            }
-        }
-
-        return string.Empty;
     }
 
     private static string Value(IDictionary<string, string> source, string key)

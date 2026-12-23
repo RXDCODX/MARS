@@ -83,7 +83,7 @@ sum by (container, level, category) (
 - окно — 1 минута, порог — больше 0;
 - `Warning` и ниже по умолчанию не отправляются;
 - каждый набор `container/level/category` становится отдельным инстансом алерта;
-- аннотации содержат сервис, категорию, количество записей и ссылку на Grafana Explore с готовым LogQL-запросом.
+- аннотации содержат сервис, категорию, количество записей и ссылку на Grafana Explore с готовым LogQL-запросом; в начале сообщения печатается статистика группы (уровень, службы и число записей) и общая ссылка на все ошибки за час.
 
 ### `MarsTelegramFatalLog`
 
@@ -100,7 +100,7 @@ sum by (container, level, category) (
 ### Доставка и группировка
 
 - Маршрут и получатель — `infrastructure/alertmanager/alertmanager.yml`, receiver `telegram`, webhook `http://telegram:8080/api/internal/telegram/alerts`.
-- `group_by`: `alertname`, `service`, `instance`, `container`, `level`; категории внутри одной группы перечисляются в одном сообщении (до лимита форматтера).
+- `group_by`: только `alertname`; все ошибки всплеска приходят одним сообщением, а службы, уровни и счётчики перечисляются в его статистике. Больше 10 алертов в сообщение не влезает: лишние сворачиваются в «(+N ещё)», детали доступны по ссылке Explore.
 - `group_wait: 10s`, `group_interval: 5m`, `repeat_interval: 4h`; об изменениях этих значений думайте как об изменении конфигурации Alertmanager — нужен его перезапуск/перезагрузка, сервисы MARS перезапускать не нужно.
 - `send_resolved: true` — при снятии алерта приходит сообщение «Восстановлено».
 - Секрет `X-Api-Key` для webhook Alertmanager читается из файла `/run/secrets/alertmanager_service_api_key`, а не из репозитория.

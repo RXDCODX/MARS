@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Models;
@@ -76,21 +77,27 @@ public class TelegramAlertFormatterTests
         var request = new TelegramAlertWebhookRequest
         {
             Status = "firing",
-            CommonLabels = new Dictionary<string, string> { [label] = "twitch-core" },
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "firing",
+                    Labels = new Dictionary<string, string> { [label] = "twitch-core" },
+                },
+            ],
         };
 
         var text = TelegramAlertFormatter.Format(request);
 
-        Assert.Contains("Служба: twitch-core", text);
+        Assert.Contains("Службы: twitch-core 1", text);
     }
 
     [Fact]
-    public void Уровень_И_Категория_Берутся_Из_Меток_Алерта_И_Группы()
+    public void Уровень_Берётся_Из_Меток_Алерта()
     {
         var request = new TelegramAlertWebhookRequest
         {
             Status = "firing",
-            GroupLabels = new Dictionary<string, string> { ["category"] = "chat" },
             Alerts =
             [
                 new TelegramAlertWebhookItem
@@ -104,7 +111,32 @@ public class TelegramAlertFormatterTests
         var text = TelegramAlertFormatter.Format(request);
 
         Assert.Contains("Уровень: Error", text);
-        Assert.Contains("Категория: chat", text);
+    }
+
+    /// <summary>
+    /// Группа по имени алерта сходится из разных служб: в сообщении должна быть
+    /// сводка по уровням и службам со счётчиками, иначе по чату не понять
+    /// масштаб всплеска. Шапки с одной категорией при этом быть не должно.
+    /// </summary>
+    [Fact]
+    public void Статистика_Считает_Уровни_И_Службы()
+    {
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            Alerts =
+            [
+                Alert("media-storage", "Error", 3),
+                Alert("media-storage", "Error", 1),
+                Alert("twitch-core", "Fatal", 2),
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request);
+
+        Assert.Contains("Уровни: Error 4, Fatal 2", text);
+        Assert.Contains("Службы: media-storage 4, twitch-core 2 (всего 6)", text);
+        Assert.DoesNotContain("Категория:", text);
     }
 
     [Fact]
@@ -131,11 +163,6 @@ public class TelegramAlertFormatterTests
         Assert.True(text.Length <= TelegramAlertFormatterConstants.MaxMessageLength);
     }
 
-    /// <summary>
-    /// Telegram не делает кликабельными ссылки с хостом без точки, поэтому
-    /// localhost подменяется на 127.0.0.1; чужой хост, даже начинающийся с
-    /// «localhost», остаётся как есть.
-    /// </summary>
     [Fact]
     public void Ссылка_Grafana_Explore_Прячется_В_Текст()
     {
@@ -165,6 +192,11 @@ public class TelegramAlertFormatterTests
         Assert.DoesNotContain($": {url}", text);
     }
 
+    /// <summary>
+    /// Telegram не делает кликабельными ссылки с хостом без точки, поэтому
+    /// localhost подменяется на 127.0.0.1; чужой хост, даже начинающийся с
+    /// «localhost», остаётся как есть.
+    /// </summary>
     [Theory]
     [InlineData("http://grafana.example.org:6001/grafana/explore")]
     [InlineData("http://localhost.example.org:6001/grafana/explore")]
@@ -190,6 +222,57 @@ public class TelegramAlertFormatterTests
 
         Assert.Contains($"<a href=\"{url}\">Grafana Explore</a>", text);
     }
+
+    /// <summary>
+    /// Общая ссылка ведёт в Explore на все ошибки за час: адрес берётся из
+    /// ссылки аннотации, а запрос не сужается до одной категории.
+    /// </summary>
+    [Fact]
+    public void Общая_Ссылка_На_Ошибки_Собирается_Из_Адреса_Аннотации()
+    {
+        const string url =
+            "http://localhost:9155/grafana/explore?left=%7B%22datasource%22%3A%22loki%22%7D";
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "firing",
+                    Annotations = new Dictionary<string, string>
+                    {
+                        ["description"] = $"Grafana Explore: {url}",
+                    },
+                },
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request);
+
+        Assert.Contains(">Все ошибки за час</a>", text);
+
+        var href = Regex
+            .Match(text, @"<a href=""(?<url>[^""]+)"">Все ошибки за час</a>")
+            .Groups["url"]
+            .Value;
+        var decoded = Uri.UnescapeDataString(href);
+
+        Assert.StartsWith("http://127.0.0.1:9155/grafana/explore?left=", href);
+        Assert.Contains("\"expr\":\"{level=~\\u0022Error|Fatal\\u0022}\"", decoded);
+        Assert.Contains("\"range\":{\"from\":\"now-1h\",\"to\":\"now\"}", decoded);
+    }
+
+    private static TelegramAlertWebhookItem Alert(string service, string level, int count) =>
+        new()
+        {
+            Status = "firing",
+            Labels = new Dictionary<string, string> { ["service"] = service, ["level"] = level },
+            Annotations = new Dictionary<string, string>
+            {
+                ["__values__"] = $"{{\"B\":{count},\"C\":{count}}}",
+            },
+        };
 
     [Fact]
     public void Аннотации_Экранируются()
