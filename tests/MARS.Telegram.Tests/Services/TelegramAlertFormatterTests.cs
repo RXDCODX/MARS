@@ -131,11 +131,18 @@ public class TelegramAlertFormatterTests
         Assert.True(text.Length <= TelegramAlertFormatterConstants.MaxMessageLength);
     }
 
+    /// <summary>
+    /// Telegram не делает кликабельными ссылки с хостом без точки, поэтому
+    /// localhost подменяется на 127.0.0.1; чужой хост, даже начинающийся с
+    /// «localhost», остаётся как есть.
+    /// </summary>
     [Fact]
     public void Ссылка_Grafana_Explore_Прячется_В_Текст()
     {
         const string url =
             "http://localhost:9155/grafana/explore?left=%7B%22datasource%22%3A%22loki%22%7D";
+        const string clickableUrl =
+            "http://127.0.0.1:9155/grafana/explore?left=%7B%22datasource%22%3A%22loki%22%7D";
         var request = new TelegramAlertWebhookRequest
         {
             Status = "firing",
@@ -154,8 +161,34 @@ public class TelegramAlertFormatterTests
 
         var text = TelegramAlertFormatter.Format(request);
 
-        Assert.Contains($"<a href=\"{url}\">Grafana Explore</a>", text);
+        Assert.Contains($"<a href=\"{clickableUrl}\">Grafana Explore</a>", text);
         Assert.DoesNotContain($": {url}", text);
+    }
+
+    [Theory]
+    [InlineData("http://grafana.example.org:6001/grafana/explore")]
+    [InlineData("http://localhost.example.org:6001/grafana/explore")]
+    public void Не_Локальный_Хост_Не_Подменяется(string url)
+    {
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "firing",
+                    Annotations = new Dictionary<string, string>
+                    {
+                        ["description"] = $"Grafana Explore: {url}",
+                    },
+                },
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request);
+
+        Assert.Contains($"<a href=\"{url}\">Grafana Explore</a>", text);
     }
 
     [Fact]

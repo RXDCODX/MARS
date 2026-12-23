@@ -19,10 +19,23 @@ public static class TelegramAlertFormatter
 {
     private const int MaxAlerts = 10;
 
+    private const string LoopbackAddress = "127.0.0.1";
+
     /// <summary>Ссылка Grafana Explore из аннотации описания.</summary>
     private static readonly Regex ExploreLink = new(
         @"Grafana Explore: (https?://\S+)",
         RegexOptions.Compiled
+    );
+
+    /// <summary>Хост localhost в начале адреса.</summary>
+    /// <remarks>
+    /// Telegram не делает кликабельной inline-ссылку с хостом без точки:
+    /// сущность text_link молча снимается сервером, и «Grafana Explore»
+    /// остаётся обычным текстом. 127.0.0.1 ведёт туда же и кликабелен.
+    /// </remarks>
+    private static readonly Regex LocalhostHost = new(
+        @"^(https?://)localhost(?=[:/?#]|$)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase
     );
 
     public static string Format(TelegramAlertWebhookRequest? request)
@@ -137,10 +150,21 @@ public static class TelegramAlertFormatter
     /// отправке; произвольные «&lt;» из аннотаций тегами не станут.
     /// </remarks>
     private static string ToHtml(string text) =>
-        ExploreLink.Replace(
-            Escape(text),
-            static match => $"<a href=\"{match.Groups[1].Value}\">Grafana Explore</a>"
+        ExploreLink.Replace(Escape(text), static match => Link(match.Groups[1].Value));
+
+    /// <summary>
+    /// Ссылка с короткой подписью и кликабельным адресом: длинный URL иначе
+    /// занимает пол-сообщения, а localhost Telegram не считает ссылкой.
+    /// </summary>
+    private static string Link(string url)
+    {
+        var href = LocalhostHost.Replace(
+            url,
+            static match => match.Groups[1].Value + LoopbackAddress
         );
+
+        return $"<a href=\"{href}\">Grafana Explore</a>";
+    }
 
     /// <summary>
     /// Экранирует только символы разметки: остальной текст (эмодзи, кириллица)
