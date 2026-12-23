@@ -43,9 +43,16 @@ public sealed class DropAdminRootStateMigrationTests
             );
             Assert.True(targetIndex > 0, "Миграция DropAdminRootState не найдена.");
             var previousMigration = migrations[targetIndex - 1];
+            var copyIndex = migrations.FindIndex(name =>
+                name.Contains("AddConstantOverrides", StringComparison.Ordinal)
+            );
+            Assert.True(copyIndex > 0, "Миграция AddConstantOverrides не найдена.");
 
             var migrator = context.Database.GetService<IMigrator>();
-            await migrator.MigrateAsync(previousMigration, cancellationToken);
+            // Строки RootState сидятся до копирующей миграции: Up DropAdminRootState
+            // должен увидеть состояние стенда, где legacy-ключи уже лежат и в
+            // ConstantOverrides.
+            await migrator.MigrateAsync(migrations[copyIndex - 1], cancellationToken);
 
             await context.Database.ExecuteSqlRawAsync(
                 """
@@ -53,7 +60,8 @@ public sealed class DropAdminRootStateMigrationTests
                 VALUES ('SoundRequestLayout','deck','Тема пульта','string'),
                        ('WaifuRollCooldownMinutes','7','Кулдаун','long'),
                        ('TtsFilterEnabled','True','Без читателя','bool'),
-                       ('GooglePhotosAccessToken','token','Техническое состояние','string')
+                       ('GooglePhotosAccessToken','token','Техническое состояние','string'),
+                       ('SevenTvProxyUrl','http://user:pass@host:port','Секрет прокси','string')
                 ON CONFLICT ("Name") DO UPDATE
                 SET "Value" = EXCLUDED."Value",
                     "Description" = EXCLUDED."Description",
@@ -72,6 +80,7 @@ public sealed class DropAdminRootStateMigrationTests
             Assert.DoesNotContain("SoundRequestLayout", overrides.Keys);
             Assert.DoesNotContain("TtsFilterEnabled", overrides.Keys);
             Assert.DoesNotContain("GooglePhotosAccessToken", overrides.Keys);
+            Assert.DoesNotContain("SevenTvProxyUrl", overrides.Keys);
             Assert.False(await TableExistsAsync(context, "admin.\"RootState\"", cancellationToken));
 
             await migrator.MigrateAsync(previousMigration, cancellationToken);

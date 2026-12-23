@@ -32,31 +32,23 @@ public partial class _20261223120547_DropAdminRootState : Migration
         );
 
         // Копия из предыдущей миграции под старыми именами больше не нужна:
-        // пять ключей продублированы каноническими, у остальных нет читателя
-        // (RandomMemeOnlineIsStop, TtsFilterEnabled, TwitchFumoFridayNightVideoPath,
-        // RandomRewardCooldownSeconds), а WTelegram*/GooglePhotos* — техническое
-        // состояние и токены, которым место не в переопределениях констант.
+        // пять ключей продублированы каноническими, у остальных нет читателя,
+        // а WTelegram*/GooglePhotos*, прокси и прочие строки RootState —
+        // техническое состояние и токены, которым место не в переопределениях
+        // констант. Поэтому удаляем всё скопированное из RootState, кроме
+        // канонического allowlist: иначе любой забытый ключ остаётся в базе.
         migrationBuilder.Sql(
             """
-            DELETE FROM admin."ConstantOverrides"
-            WHERE "Key" IN (
-                'SoundRequestLayout',
-                'SoundRequestOverlayVariant',
-                'PuntoSwitcherFilterEnabled',
-                'WaifuRollCooldownMinutes',
-                'TekkenStreamsDiscordChannelId',
-                'RandomMemeOnlineIsStop',
-                'TtsFilterEnabled',
-                'TwitchFumoFridayNightVideoPath',
-                'RandomRewardCooldownSeconds',
-                'WTelegramMtProxyUrl',
-                'WTelegramProxyUrl',
-                'GooglePhotosAccessToken',
-                'GooglePhotosRefreshToken',
-                'GooglePhotosAccessTokenExpiresAtUtc',
-                'GooglePhotosOAuthState',
-                'GooglePhotosIsAuthorized'
-            );
+            DELETE FROM admin."ConstantOverrides" AS o
+            USING admin."RootState" AS r
+            WHERE o."Key" = r."Name"
+              AND o."Key" NOT IN (
+                  'SOUND_REQUEST_LAYOUT',
+                  'SOUND_REQUEST_OVERLAY_VARIANT',
+                  'PUNTO_SWITCHER_FILTER_ENABLED',
+                  'WAIFU_ROLL_COOLDOWN_MINUTES',
+                  'TEKKEN_STREAMS_DISCORD_CHANNEL_ID'
+              );
             """
         );
 

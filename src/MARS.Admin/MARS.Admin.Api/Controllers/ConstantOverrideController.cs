@@ -1,6 +1,7 @@
 using MARS.Admin.Api.Contracts;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Messaging;
@@ -8,6 +9,7 @@ using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Wolverine;
 
 namespace MARS.Admin.Api.Controllers;
@@ -22,14 +24,15 @@ namespace MARS.Admin.Api.Controllers;
 public class ConstantOverrideController(
     IDbContextFactory<AdminDbContext> dbContextFactory,
     IBusinessActivityLogger businessActivity,
-    IConfiguration configuration,
+    IOptions<ConstantsOptions> constantsOptions,
     ILogger<ConstantOverrideController> logger,
     IMessageBus? messageBus = null
 ) : ControllerBase
 {
-    private const string CatalogFileName = ".constants";
     private const int MaxKeyLength = 200;
     private const int MaxValueLength = 4000;
+
+    private string ConstantsFileName => constantsOptions.Value.FileName;
 
     [HttpGet]
     public async Task<ActionResult<AdminOperationResult<List<ConstantOverride>>>> GetAll(
@@ -176,12 +179,37 @@ public class ConstantOverrideController(
                     .ConstantOverrides.AsNoTracking()
                     .SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
 
-                result = entry is not null
-                    ? AdminOperationResult<ConstantOverride?>.Ok("Переопределение найдено", entry)
-                    : AdminOperationResult<ConstantOverride?>.Bad(
-                        $"Переопределение для ключа '{key}' не найдено",
-                        null
+                if (entry is not null)
+                {
+                    result = AdminOperationResult<ConstantOverride?>.Ok(
+                        "Переопределение найдено",
+                        entry
                     );
+                }
+                else
+                {
+                    // Переопределения нет, но ключ из .constants известен: отдаём
+                    // действующее значение файла, иначе UI не видит дефолт.
+                    var fileConstant = ReadFileConstants()
+                        .FirstOrDefault(constant =>
+                            string.Equals(constant.Key, key, StringComparison.Ordinal)
+                        );
+
+                    result = fileConstant is null
+                        ? AdminOperationResult<ConstantOverride?>.Bad(
+                            $"Переопределение для ключа '{key}' не найдено",
+                            null
+                        )
+                        : AdminOperationResult<ConstantOverride?>.Ok(
+                            "Значение по умолчанию из .constants",
+                            new ConstantOverride
+                            {
+                                Key = key,
+                                Value = fileConstant.Value,
+                                Description = "Значение по умолчанию из .constants",
+                            }
+                        );
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -223,6 +251,12 @@ public class ConstantOverrideController(
                 $"Ключ константы длиннее {MaxKeyLength} символов"
             );
         }
+        else if (string.IsNullOrWhiteSpace(request.Value))
+        {
+            result = AdminOperationResult<ConstantOverride>.Bad(
+                "Значение константы не может быть пустым"
+            );
+        }
         else if ((request.Value?.Length ?? 0) > MaxValueLength)
         {
             result = AdminOperationResult<ConstantOverride>.Bad(
@@ -246,7 +280,7 @@ public class ConstantOverrideController(
                 if (existing is null && !IsKnownConstant(key))
                 {
                     result = AdminOperationResult<ConstantOverride>.Bad(
-                        $"Ключ '{key}' отсутствует в {CatalogFileName}"
+                        $"Ключ '{key}' отсутствует в {ConstantsFileName}"
                     );
                 }
                 else
@@ -328,6 +362,12 @@ public class ConstantOverrideController(
                 "Ключ константы не может быть пустым"
             );
         }
+        else if (string.IsNullOrWhiteSpace(request.Value))
+        {
+            result = AdminOperationResult<ConstantOverride>.Bad(
+                "Значение константы не может быть пустым"
+            );
+        }
         else if ((request.Value?.Length ?? 0) > MaxValueLength)
         {
             result = AdminOperationResult<ConstantOverride>.Bad(
@@ -349,7 +389,7 @@ public class ConstantOverrideController(
                 if (entry is null && !IsKnownConstant(key))
                 {
                     result = AdminOperationResult<ConstantOverride>.Bad(
-                        $"Ключ '{key}' отсутствует в {CatalogFileName}"
+                        $"Ключ '{key}' отсутствует в {ConstantsFileName}"
                     );
                 }
                 else
@@ -520,7 +560,7 @@ public class ConstantOverrideController(
 
         if (path is null)
         {
-            logger.LogWarning("Файл констант {FileName} не найден.", CatalogFileName);
+            logger.LogWarning("Файл констант {FileName} не найден.", ConstantsFileName);
             return [];
         }
 
@@ -541,24 +581,24 @@ public class ConstantOverrideController(
 
     private string? ResolveConstantsFile()
     {
-        var configured = configuration["Constants:File"];
+        var fileName = ConstantsFileName;
 
-        if (!string.IsNullOrWhiteSpace(configured))
+        if (!string.IsNullOrWhiteSpace(fileName))
         {
-            var configuredPath = Path.IsPathRooted(configured)
-                ? configured
-                : Path.GetFullPath(configured);
+            var configuredPath = Path.IsPathRooted(fileName)
+                ? fileName
+                : Path.GetFullPath(fileName);
 
             if (System.IO.File.Exists(configuredPath))
             {
                 return configuredPath;
             }
 
-            logger.LogWarning("Файл констант {Path} из Constants:File не найден.", configured);
+            logger.LogWarning("Файл констант {Path} из Constants:FileName не найден.", fileName);
         }
 
-        return FindUpward(AppContext.BaseDirectory, CatalogFileName)
-            ?? FindUpward(Directory.GetCurrentDirectory(), CatalogFileName);
+        return FindUpward(AppContext.BaseDirectory, fileName)
+            ?? FindUpward(Directory.GetCurrentDirectory(), fileName);
     }
 
     private static string? FindUpward(string startPath, string fileName)

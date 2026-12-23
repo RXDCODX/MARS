@@ -2,12 +2,13 @@ using MARS.Admin.Api.Contracts;
 using MARS.Admin.Api.Controllers;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Tests.Services;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Wolverine;
 
@@ -248,6 +249,61 @@ public sealed class ConstantOverrideControllerTests : IDisposable
         Assert.False(PayloadResult(await controller.Delete(" ", cancellationToken)).Success);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task EmptyValueIsRejectedForUpsertAndPatch(string? value)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var controller = CreateController();
+
+        var upsert = await controller.Upsert(
+            new UpsertConstantOverrideRequest { Key = "TEST_KEY", Value = value },
+            cancellationToken
+        );
+        var patch = await controller.UpdateValue(
+            "TEST_KEY",
+            new UpdateValueRequest { Value = value! },
+            cancellationToken
+        );
+
+        Assert.False(Payload(upsert).Success);
+        Assert.False(Payload(patch).Success);
+        Assert.Empty(_published);
+        Assert.Null(await ReadOverrideAsync("TEST_KEY", cancellationToken));
+    }
+
+    [Fact]
+    public async Task GetReturnsFileDefaultWhenOverrideDoesNotExist()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var controller = CreateController();
+
+        var payload = Payload(await controller.Get("TEST_KEY", cancellationToken));
+
+        Assert.True(payload.Success);
+        Assert.NotNull(payload.Data);
+        Assert.Equal("TEST_KEY", payload.Data.Key);
+        Assert.Equal("default-value", payload.Data.Value);
+        Assert.Equal("Значение по умолчанию из .constants", payload.Data.Description);
+    }
+
+    [Fact]
+    public async Task GetReturnsStoredOverrideWhenItExists()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var controller = CreateController();
+        await controller.Upsert(
+            new UpsertConstantOverrideRequest { Key = "TEST_KEY", Value = "override" },
+            cancellationToken
+        );
+
+        var payload = Payload(await controller.Get("TEST_KEY", cancellationToken));
+
+        Assert.True(payload.Success);
+        Assert.Equal("override", payload.Data!.Value);
+    }
+
     public void Dispose()
     {
         _factory.Dispose();
@@ -260,16 +316,10 @@ public sealed class ConstantOverrideControllerTests : IDisposable
 
     private ConstantOverrideController CreateController(Mock<IMessageBus>? bus = null)
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-                new Dictionary<string, string?> { ["Constants:File"] = _constantsPath }
-            )
-            .Build();
-
         return new ConstantOverrideController(
             _factory,
             Mock.Of<IBusinessActivityLogger>(),
-            configuration,
+            Options.Create(new ConstantsOptions { FileName = _constantsPath }),
             NullLogger<ConstantOverrideController>.Instance,
             (bus ?? _bus).Object
         );

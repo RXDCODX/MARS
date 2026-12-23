@@ -152,6 +152,51 @@ public class ConstantsProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task EmptySourceOnRefreshKeepsAppliedOverride()
+    {
+        WriteConstants("MEDIA_GIT_ENABLED=false");
+        var (configuration, configurationProvider) = CreateConfiguration();
+        var source = new FakeOverrideSource();
+        using var provider = CreateProvider(configuration, configurationProvider, source);
+
+        await provider.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            provider.Apply("MEDIA_GIT_ENABLED", "true", "updated");
+            Assert.Equal("true", configuration["MediaGit:Enabled"]);
+
+            await provider.RefreshAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal("true", configuration["MediaGit:Enabled"]);
+        }
+        finally
+        {
+            await provider.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task EmptySourceAtStartupKeepsFileDefault()
+    {
+        WriteConstants("MEDIA_GIT_ENABLED=false");
+        var (configuration, configurationProvider) = CreateConfiguration();
+        var source = new FakeOverrideSource();
+        using var provider = CreateProvider(configuration, configurationProvider, source);
+
+        await provider.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            Assert.Equal("false", configuration["MediaGit:Enabled"]);
+        }
+        finally
+        {
+            await provider.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task FailingSourceAtStartupKeepsFileDefaults()
     {
         WriteConstants("MEDIA_GIT_ENABLED=false");

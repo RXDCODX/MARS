@@ -14,5 +14,5 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 /// </remarks>
 public class ShikimoriSiteOptions
 {
-    public string ShikimoriSite { get; set; } = "https://shikimori.io";
+    public string ShikimoriSite { get; set; } = "https://shikimori.one";
 }
