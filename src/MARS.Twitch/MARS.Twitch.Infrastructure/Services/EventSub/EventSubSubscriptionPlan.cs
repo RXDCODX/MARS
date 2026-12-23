@@ -33,18 +33,24 @@ internal static class EventSubSubscriptionPlan
 
     /// <summary>
     /// Типы обязательных подписок, которых нет в списке Twitch или которые не
-    /// активны. Статус сравнивается без учёта регистра, повторы по типу
-    /// схлопываются.
+    /// активны. Сравниваются и тип, и версия: подписка устаревшей версии
+    /// считается отсутствующей. Статус, тип и версия сравниваются без учёта
+    /// регистра, повторы схлопываются.
     /// </summary>
     internal static IReadOnlyList<string> FindMissing(
-        IEnumerable<(string Type, string Status)> existing
+        IEnumerable<(string Type, string Version, string Status)> existing
     )
     {
         var enabled = existing
             .Where(e => string.Equals(e.Status, "enabled", StringComparison.OrdinalIgnoreCase))
-            .Select(e => e.Type)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .Select(e => (Type: e.Type.ToLowerInvariant(), Version: e.Version.ToLowerInvariant()))
+            .ToHashSet();
 
-        return Required.Select(r => r.Type).Where(t => !enabled.Contains(t)).ToArray();
+        return Required
+            .Where(r =>
+                !enabled.Contains((r.Type.ToLowerInvariant(), r.Version.ToLowerInvariant()))
+            )
+            .Select(r => r.Type)
+            .ToArray();
     }
 }

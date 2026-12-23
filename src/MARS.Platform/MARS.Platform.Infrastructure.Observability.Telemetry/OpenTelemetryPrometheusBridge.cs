@@ -16,7 +16,13 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
     private const string MeterNamePrefix = "MARS.";
 
     private readonly MeterListener _listener;
-    private readonly Dictionary<string, Counter> _counters = [];
+
+    // Ключ — имя метрики, а внутри лежит ещё и отсортированный набор имён меток:
+    // одно имя может быть объявлено инструментами с разными метками, и
+    // prometheus-net такое объявление не принимает. Запись с Counter = null
+    // означает «это имя уже занято другим набором меток или сломанной метрикой»,
+    // и измерение по ней пропускается вместо исключения.
+    private readonly Dictionary<string, CounterEntry> _counters = [];
     private readonly Dictionary<string, Gauge> _gauges = [];
     private readonly Dictionary<string, Histogram> _histograms = [];
     private readonly object _sync = new();
@@ -82,21 +88,39 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
         }
     }
 
-    // Вызывается под _sync. Повторное объявление того же имени (например,
-    // MarsMetrics и CommandExecutorService объявляют mars.commands.succeeded
-    // разными инструментами) обязано вернуть существующий счётчик, а не упасть.
-    private Counter GetOrCreateCounter(
+    // Вызывается под _sync. Повторное объявление того же имени с тем же набором
+    // меток (MarsMetrics и CommandExecutorService объявляют
+    // mars.commands.succeeded разными инструментами) обязано вернуть
+    // существующий счётчик, а не упасть. Другое имя метки или ошибку
+    // prometheus-net возвращают как null: InstrumentPublished вызывается из
+    // MeterListener.Start и Meter.CreateCounter, и исключение оттуда уронило бы
+    // конструктор моста или статический инициализатор бизнес-класса.
+    private Counter? GetOrCreateCounter(
         string metricName,
         Instrument instrument,
         string[] labelNames
     )
     {
-        if (!_counters.TryGetValue(metricName, out var counter))
+        var labelKey = string.Join(",", labelNames.OrderBy(name => name, StringComparer.Ordinal));
+
+        if (_counters.TryGetValue(metricName, out var entry))
         {
-            counter = Metrics.CreateCounter(metricName, GetHelp(instrument), labelNames);
-            _counters[metricName] = counter;
+            return entry.LabelKey == labelKey ? entry.Counter : null;
         }
 
+        Counter? counter = null;
+
+        try
+        {
+            counter = Metrics.CreateCounter(metricName, GetHelp(instrument), labelNames);
+        }
+        catch (Exception)
+        {
+            // Имя могло уже достаться метрике другого типа (gauge, histogram)
+            // в том же реестре, либо набор меток недопустим.
+        }
+
+        _counters[metricName] = new CounterEntry(labelKey, counter);
         return counter;
     }
 
@@ -119,6 +143,11 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
                 case Counter<double>:
                 case Counter<decimal>:
                     var counter = GetOrCreateCounter(metricName, instrument, labelNames);
+
+                    if (counter is null)
+                    {
+                        break;
+                    }
 
                     if (labelValues.Length == 0)
                     {
@@ -303,4 +332,6 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
     {
         _listener.Dispose();
     }
+
+    private sealed record CounterEntry(string LabelKey, Counter? Counter);
 }

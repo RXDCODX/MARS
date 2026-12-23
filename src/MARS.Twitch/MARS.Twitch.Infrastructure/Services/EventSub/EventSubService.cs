@@ -47,14 +47,20 @@ public class EventSubService(
             if (tokenService.Token != null)
             {
                 var subs = await GetEventSubsAsync();
-                var hasActiveSubscriptions =
-                    subs != null
-                    && subs.Subscriptions.Any(e =>
-                        e.Status.Equals("enabled", StringComparison.OrdinalIgnoreCase)
-                    );
-                if (!hasActiveSubscriptions)
+                var missing =
+                    subs == null
+                        ? EventSubSubscriptionPlan.Required.Select(r => r.Type).ToArray()
+                        : EventSubSubscriptionPlan.FindMissing(
+                            subs.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
+                        );
+
+                if (missing.Count == EventSubSubscriptionPlan.Required.Count)
                 {
                     await ResubscribeToEventSubAsync();
+                }
+                else if (missing.Count > 0)
+                {
+                    await EnsureMissingSubscriptionsAsync(missing);
                 }
             }
         }
@@ -346,6 +352,68 @@ public class EventSubService(
         return result;
     }
 
+    /// <summary>
+    /// Досоздаёт только недостающие типы из каталога, не трогая живые подписки.
+    /// Периодический таймер не должен удалять всё и пересоздавать семь подписок
+    /// из-за одной пропавшей: это рвёт доставку событий у здоровых подписок.
+    /// </summary>
+    private async Task EnsureMissingSubscriptionsAsync(IReadOnlyList<string> missingTypes)
+    {
+        if (missingTypes.Count == 0)
+        {
+            return;
+        }
+
+        if (SemaphoreSlim.CurrentCount == 0)
+        {
+            logger.LogWarning(
+                "EventSub: досоздание подписок пропущено, предыдущая операция ещё выполняется: {MissingTypes}",
+                string.Join(", ", missingTypes)
+            );
+            return;
+        }
+
+        await SemaphoreSlim.WaitAsync(_cancellationToken);
+        try
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(tokenService.Token?.AccessToken);
+
+            var wsOk = await EnsureWebSocketConnectedAsync();
+            if (!wsOk)
+            {
+                logger.LogError("Не удалось подключить WebSocket для досоздания подписок EventSub");
+                return;
+            }
+
+            foreach (var subscription in EventSubSubscriptionPlan.Required)
+            {
+                if (!missingTypes.Contains(subscription.Type, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                await SubscribeWithRetryAsync(
+                    subscription.Type,
+                    subscription.Version,
+                    BuildCondition(subscription.Condition),
+                    $"создание подписки на {subscription.Type}"
+                );
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // graceful cancellation
+        }
+        catch (Exception ex)
+        {
+            logger.LogException(ex);
+        }
+        finally
+        {
+            SemaphoreSlim.Release(1);
+        }
+    }
+
     public async Task<string> ResubscribeToEventSubAsync()
     {
         var result = string.Empty;
@@ -405,14 +473,25 @@ public class EventSubService(
                     }
                 }
 
-                if (response == null || response.Subscriptions.Length < 1)
+                var missing =
+                    response == null
+                        ? EventSubSubscriptionPlan.Required.Select(r => r.Type).ToArray()
+                        : EventSubSubscriptionPlan.FindMissing(
+                            response.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
+                        );
+
+                if (missing.Count > 0)
                 {
-                    logger.LogError("Не получилось подписать EventSub");
-                    result = "Ошибка: не удалось подписаться на EventSub";
+                    logger.LogError(
+                        "Не получилось подписать EventSub. Отсутствуют или отключены: {MissingTypes}",
+                        string.Join(", ", missing)
+                    );
+                    result =
+                        $"Ошибка: не удалось подписаться на EventSub. Нет подписок: {string.Join(", ", missing)}";
                 }
                 else
                 {
-                    var subscriptions = response
+                    var subscriptions = response!
                         .Subscriptions.Select(e => e.Type)
                         .Distinct()
                         .ToArray();
@@ -445,6 +524,10 @@ public class EventSubService(
     ) =>
         kind switch
         {
+            EventSubSubscriptionPlan.ConditionKind.Broadcaster => new()
+            {
+                { "broadcaster_user_id", TwitchConstants.ChannelId },
+            },
             EventSubSubscriptionPlan.ConditionKind.RaidToBroadcaster => new()
             {
                 { "to_broadcaster_user_id", TwitchConstants.ChannelId },
@@ -454,7 +537,11 @@ public class EventSubService(
                 { "broadcaster_user_id", TwitchConstants.ChannelId },
                 { "moderator_user_id", TwitchConstants.ChannelId },
             },
-            _ => new() { { "broadcaster_user_id", TwitchConstants.ChannelId } },
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind),
+                kind,
+                "Неизвестный тип условия EventSub"
+            ),
         };
 
     private async Task SubscribeWithRetryAsync(
@@ -590,15 +677,15 @@ public class EventSubService(
             }
 
             var missing = EventSubSubscriptionPlan.FindMissing(
-                subs.Subscriptions.Select(s => (s.Type, s.Status))
+                subs.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
             );
             if (missing.Count > 0)
             {
                 logger.LogWarning(
-                    "EventSub: отсутствуют или отключены обязательные подписки: {MissingTypes}. Переподписываемся.",
+                    "EventSub: отсутствуют или отключены обязательные подписки: {MissingTypes}. Досоздаём только их.",
                     string.Join(", ", missing)
                 );
-                await ResubscribeToEventSubAsync();
+                await EnsureMissingSubscriptionsAsync(missing);
             }
         }
         catch (OperationCanceledException)
