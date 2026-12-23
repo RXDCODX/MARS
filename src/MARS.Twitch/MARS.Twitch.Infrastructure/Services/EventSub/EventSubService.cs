@@ -365,69 +365,15 @@ public class EventSubService(
             var wsOk = await EnsureWebSocketConnectedAsync();
             if (wsOk)
             {
-                var condition = new Dictionary<string, string>
+                foreach (var subscription in EventSubSubscriptionPlan.Required)
                 {
-                    { "to_broadcaster_user_id", TwitchConstants.ChannelId },
-                };
-
-                // channel.raid
-                await SubscribeWithRetryAsync(
-                    "channel.raid",
-                    "1",
-                    condition,
-                    "создание подписки на channel.raid"
-                );
-
-                // stream.online
-                condition.Clear();
-                condition.Add("broadcaster_user_id", TwitchConstants.ChannelId);
-                await SubscribeWithRetryAsync(
-                    "stream.online",
-                    "1",
-                    condition,
-                    "создание подписки на stream.online"
-                );
-
-                // stream.offline
-                await SubscribeWithRetryAsync(
-                    "stream.offline",
-                    "1",
-                    condition,
-                    "создание подписки на stream.offline"
-                );
-
-                // channel.channel_points_custom_reward_redemption.add
-                await SubscribeWithRetryAsync(
-                    "channel.channel_points_custom_reward_redemption.add",
-                    "1",
-                    condition,
-                    "создание подписки на channel.channel_points_custom_reward_redemption.add"
-                );
-
-                // channel.moderator.add
-                await SubscribeWithRetryAsync(
-                    "channel.moderator.add",
-                    "1",
-                    condition,
-                    "создание подписки на channel.moderator.add"
-                );
-
-                // channel.vip.add
-                await SubscribeWithRetryAsync(
-                    "channel.vip.add",
-                    "1",
-                    condition,
-                    "создание подписки на channel.vip.add"
-                );
-
-                // channel.follow v2 (требует broadcaster + moderator)
-                condition.Add("moderator_user_id", TwitchConstants.ChannelId);
-                await SubscribeWithRetryAsync(
-                    "channel.follow",
-                    "2",
-                    condition,
-                    "создание подписки на channel.follow"
-                );
+                    await SubscribeWithRetryAsync(
+                        subscription.Type,
+                        subscription.Version,
+                        BuildCondition(subscription.Condition),
+                        $"создание подписки на {subscription.Type}"
+                    );
+                }
 
                 // Проверяем итог
                 GetEventSubSubscriptionsResponse? response = null;
@@ -493,6 +439,23 @@ public class EventSubService(
 
         return result;
     }
+
+    private static Dictionary<string, string> BuildCondition(
+        EventSubSubscriptionPlan.ConditionKind kind
+    ) =>
+        kind switch
+        {
+            EventSubSubscriptionPlan.ConditionKind.RaidToBroadcaster => new()
+            {
+                { "to_broadcaster_user_id", TwitchConstants.ChannelId },
+            },
+            EventSubSubscriptionPlan.ConditionKind.BroadcasterAndModerator => new()
+            {
+                { "broadcaster_user_id", TwitchConstants.ChannelId },
+                { "moderator_user_id", TwitchConstants.ChannelId },
+            },
+            _ => new() { { "broadcaster_user_id", TwitchConstants.ChannelId } },
+        };
 
     private async Task SubscribeWithRetryAsync(
         string type,
@@ -618,17 +581,33 @@ public class EventSubService(
 
     private async void EventTimerOnElapsed(object? sender, System.Timers.ElapsedEventArgs e)
     {
-        await Task.Factory.StartNew(
-            async () =>
+        try
+        {
+            var subs = await GetEventSubsAsync();
+            if (subs == null)
             {
-                var subs = await GetEventSubsAsync();
-                var isEnabled = subs?.Subscriptions.Any(t => t.Status.Equals("enabled"));
-                if (!isEnabled ?? false)
-                {
-                    await ResubscribeToEventSubAsync();
-                }
-            },
-            _cancellationToken
-        );
+                return;
+            }
+
+            var missing = EventSubSubscriptionPlan.FindMissing(
+                subs.Subscriptions.Select(s => (s.Type, s.Status))
+            );
+            if (missing.Count > 0)
+            {
+                logger.LogWarning(
+                    "EventSub: отсутствуют или отключены обязательные подписки: {MissingTypes}. Переподписываемся.",
+                    string.Join(", ", missing)
+                );
+                await ResubscribeToEventSubAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // graceful cancellation
+        }
+        catch (Exception ex)
+        {
+            logger.LogException(ex);
+        }
     }
 }
