@@ -96,12 +96,8 @@ function RewardCard() {
         }}
       >
         <strong style={{ fontSize: 18 }}>🎰 Эмодзи-рулетка</strong>
-        <span style={{ color: "#ffd43b", fontWeight: 700 }}>8 баллов</span>
+        <span style={{ color: "#f700ff", fontWeight: 700 }}>8 баллов</span>
       </div>
-      <p style={{ margin: 0, fontSize: 13, opacity: 0.8 }}>
-        3 одинаковых эмодзи - возврат активации; 3 каппы - возврат всех баллов,
-        потраченных за баллы канала
-      </p>
     </div>
   );
 }
@@ -148,5 +144,7 @@ export const Default: Story = {
 
     expect(canvasElement.textContent).toContain(storyUsers.normal.displayName);
     expect(canvasElement.textContent).toContain("8 баллов");
+    // Правила награды живут в описании Twitch-награды, а не в стори.
+    expect(canvasElement.textContent).not.toContain("3 одинаковых эмодзи");
   },
 };

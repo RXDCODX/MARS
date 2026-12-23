@@ -7,39 +7,46 @@
   justify-content: center;
   width: 100vw;
   height: 100vh;
+  padding: 1vh 1vw;
   overflow: hidden;
   background: transparent;
   color: #fff;
 }
 
+// Оверлей встраивается маленьким окном OBS (от 480×300), поэтому все размеры
+// привязаны к вьюпорту с низкими минимумами и потолками для больших экранов.
 .panel {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(12px, 2.2vh, 28px);
-  max-width: min(92vw, 1100px);
-  padding: clamp(24px, 5vh, 56px) clamp(28px, 6vw, 88px);
-  border: 2px solid rgb(255 255 255 / 14%);
-  border-radius: 36px;
-  background: rgb(10 10 18 / 66%);
+  gap: clamp(3px, 1.2vh, 16px);
+  max-width: 96vw;
+  padding: clamp(6px, 2vh, 36px) clamp(10px, 3vw, 64px);
+  border: clamp(1px, 0.2vw, 2px) solid rgb(247 0 255 / 38%);
+  border-radius: clamp(10px, 2.5vw, 32px);
+  background: rgb(10 10 18 / 62%);
   box-shadow:
-    0 0 80px rgb(0 0 0 / 50%),
-    0 0 40px rgb(120 80 255 / 18%);
-  backdrop-filter: blur(12px);
+    0 0 clamp(16px, 4vw, 80px) rgb(0 0 0 / 50%),
+    0 0 clamp(8px, 2vw, 40px) rgb(247 0 255 / 22%);
+  backdrop-filter: blur(clamp(4px, 1vw, 12px));
   text-align: center;
 }
 
 .caption {
-  font-size: clamp(18px, 2.4vw, 34px);
+  font-size: clamp(9px, 1.6vw, 24px);
   font-weight: 900;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgb(255 255 255 / 78%);
-  text-shadow: 0 0 12px rgb(0 0 0 / 80%);
+  color: #f700ff;
+  text-shadow:
+    0 0 clamp(4px, 1vw, 12px) rgb(247 0 255 / 55%),
+    0 0 8px rgb(0 0 0 / 80%);
 }
 
 .userName {
-  font-size: clamp(26px, 4vw, 56px);
+  max-width: 100%;
+  font-size: clamp(16px, 7vw, 72px);
   font-weight: 900;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -49,22 +56,24 @@
 }
 
 .reels {
+  box-sizing: border-box;
   display: flex;
-  gap: clamp(12px, 2vw, 28px);
-  padding: clamp(10px, 1.6vh, 20px);
-  border-radius: 28px;
-  background: rgb(0 0 0 / 40%);
-  box-shadow: inset 0 0 30px rgb(0 0 0 / 60%);
+  gap: clamp(4px, 1.2vw, 20px);
+  max-width: 100%;
+  padding: clamp(3px, 0.8vh, 12px);
+  border-radius: clamp(8px, 1.6vw, 24px);
+  background: rgb(0 0 0 / 45%);
+  box-shadow: inset 0 0 clamp(8px, 2vw, 30px) rgb(0 0 0 / 60%);
 }
 
 .reel {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(96px, 12vw, 180px);
-  height: clamp(96px, 12vw, 180px);
-  border: 3px solid rgb(255 255 255 / 22%);
-  border-radius: 22px;
+  width: clamp(48px, min(24vw, 36vh), 300px);
+  height: clamp(48px, min(24vw, 36vh), 300px);
+  border: clamp(1px, 0.25vw, 3px) solid rgb(255 255 255 / 22%);
+  border-radius: clamp(8px, 1.8vw, 22px);
   background: rgb(255 255 255 / 6%);
   box-shadow:
     inset 0 0 24px rgb(0 0 0 / 55%),
@@ -73,15 +82,15 @@
 }
 
 .spinning {
-  border-color: rgb(255 214 51 / 65%);
+  border-color: rgb(247 0 255 / 75%);
   box-shadow:
     inset 0 0 24px rgb(0 0 0 / 55%),
-    0 0 22px rgb(255 214 51 / 35%);
+    0 0 clamp(6px, 1.5vw, 22px) rgb(247 0 255 / 45%);
 }
 
 .emote {
-  width: 72%;
-  height: 72%;
+  width: 76%;
+  height: 76%;
   object-fit: contain;
 }
 
@@ -90,30 +99,30 @@
 }
 
 .result {
-  max-width: 1000px;
+  max-width: 100%;
   font-weight: 1000;
-  line-height: 1.1;
+  line-height: 1.05;
   text-shadow: 0 0 18px rgb(0 0 0 / 90%);
 }
 
 .miss {
-  font-size: clamp(22px, 3vw, 44px);
+  font-size: clamp(12px, 5.5vw, 48px);
   color: rgb(255 255 255 / 62%);
   opacity: 0;
   animation: result-fade 500ms ease-out forwards;
 }
 
 .sameEmoji {
-  font-size: clamp(26px, 3.6vw, 52px);
-  color: #ffd43b;
+  font-size: clamp(14px, 6vw, 60px);
+  color: #f700ff;
   text-shadow:
-    0 0 20px rgb(255 212 59 / 55%),
+    0 0 clamp(6px, 1.5vw, 20px) rgb(247 0 255 / 60%),
     0 0 12px rgb(0 0 0 / 90%);
   animation: result-pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
 .jackpot {
-  font-size: clamp(30px, 4.6vw, 72px);
+  font-size: clamp(16px, 6.5vw, 76px);
   color: #fff3bf;
   text-shadow:
     0 0 24px rgb(255 212 59 / 70%),
