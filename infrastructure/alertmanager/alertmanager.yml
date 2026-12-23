@@ -7,7 +7,9 @@ global:
 
 route:
   receiver: telegram
-  group_by: [alertname, service, instance, container, level]
+  # Одна группа на имя алерта: всплеск ошибок приходит одним сообщением со
+  # сводкой по уровням и службам, а не пачкой однотипных сообщений.
+  group_by: [alertname]
   group_wait: 10s
   group_interval: 5m
   repeat_interval: 4h

@@ -521,11 +521,12 @@ public sealed partial class ObservabilityStackTests
     }
 
     /// <summary>
-    /// Alertmanager группирует алерты логирования по контейнеру и уровню: иначе
-    /// ошибки разных сервисов склеивались бы в одно сообщение без разбивки.
+    /// Alertmanager собирает в одну группу все алерты журнала с одним именем:
+    /// иначе всплеск ошибок рассыпается на пачку однотипных сообщений, а
+    /// разбивка по службам и уровням и так есть в статистике сообщения.
     /// </summary>
     [Fact]
-    public void Alertmanager_Группирует_Алерты_ПоКонтейнеру_И_Уровню()
+    public void Alertmanager_Группирует_Алерты_ПоИмени()
     {
         var config = File.ReadAllText(
             ClientUiImageWorkflowTests.FindRepositoryFile(
@@ -535,11 +536,7 @@ public sealed partial class ObservabilityStackTests
             )
         );
 
-        Assert.Contains(
-            "group_by: [alertname, service, instance, container, level]",
-            config,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("group_by: [alertname]", config, StringComparison.Ordinal);
         Assert.Contains(
             "url: http://telegram:8080/api/internal/telegram/alerts",
             config,
