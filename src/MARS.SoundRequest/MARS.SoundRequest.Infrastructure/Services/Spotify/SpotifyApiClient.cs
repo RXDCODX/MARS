@@ -61,6 +61,16 @@ public sealed class SpotifyApiClient(
                     );
                     result = dto is null ? null : Map(dto, trackId);
                 }
+                else if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    // Токен отозван или истёк раньше срока: следующий запрос получит новый.
+                    _accessToken = null;
+                    _accessTokenExpiresAt = default;
+                    logger.LogWarning(
+                        "Токен Spotify отклонён при запросе трека {TrackId}; сбрасываю кеш токена",
+                        trackId
+                    );
+                }
                 else if (response.StatusCode != HttpStatusCode.NotFound)
                 {
                     logger.LogWarning(

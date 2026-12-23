@@ -94,10 +94,14 @@ const platformFromUrl = (value?: string | null): TrackPlatform | null => {
     return "yandexmusic";
   }
 
-  if (hostname === "open.spotify.com" || hostname.endsWith(".spotify.com")) {
+  if (hostname === "open.spotify.com") {
     const segments = pathname.split("/").filter(Boolean);
+    const trackIndex = segments[0]?.startsWith("intl-") ? 1 : 0;
 
-    return segments.includes("track") ? "spotify" : null;
+    return segments.length === trackIndex + 2 &&
+      segments[trackIndex] === "track"
+      ? "spotify"
+      : null;
   }
 
   return null;

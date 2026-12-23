@@ -16,10 +16,10 @@ namespace MARS.SoundRequest.Integration.Tests;
 /// Заказ Spotify-трека в SoundRequest: настоящий хост, настоящий MARS.YouTube
 /// (поиск и загрузка звука с YouTube), PostgreSQL/RabbitMQ.
 ///
-/// Spotify требует приложения и секретов, поэтому его HTTP-граница подменена
-/// локальной заглушкой: глубоко проверяются распознавание ссылки, метаданные,
-/// подбор видео по длительности и кеш аудио. Секрет Client Credentials в тест
-/// не попадает.
+/// Детерминированный тест подменяет HTTP-границу Spotify Web API локальной
+/// заглушкой (секрет Client Credentials в обычный прогон не попадает); живой
+/// тест идёт в настоящий Spotify и пропускается без SPOTIFY_CLIENT_ID и
+/// SPOTIFY_CLIENT_SECRET или без сети.
 /// </summary>
 public sealed class SpotifyPlaybackIntegrationTests
 {
@@ -32,6 +32,56 @@ public sealed class SpotifyPlaybackIntegrationTests
     public async Task QueuesSpotifyTrackAndCachesAudioFromYouTube()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        await using var spotify = SpotifyStub.Start();
+
+        await RunQueuedSpotifyTrackAsync(
+            spotify.BaseAddress,
+            "integration-client",
+            "integration-secret",
+            ArtworkUrl,
+            cancellationToken
+        );
+    }
+
+    [Fact]
+    public async Task LiveSpotifyTrackCachesAudioFromYouTube()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var clientId = Environment.GetEnvironmentVariable("SPOTIFY_CLIENT_ID")?.Trim();
+        var clientSecret = Environment.GetEnvironmentVariable("SPOTIFY_CLIENT_SECRET")?.Trim();
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+        {
+            Assert.Skip(
+                "Spotify requires a Developer app: set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET."
+            );
+        }
+
+        var spotifyNetworkError = await LiveDependencies.CheckHttpReachableAsync(
+            "https://open.spotify.com/",
+            cancellationToken
+        );
+        if (spotifyNetworkError is not null)
+        {
+            Assert.Skip($"Spotify network is unavailable: {spotifyNetworkError}");
+        }
+
+        await RunQueuedSpotifyTrackAsync(
+            spotifyStubBaseAddress: null,
+            clientId!,
+            clientSecret!,
+            expectedArtworkUrl: null,
+            cancellationToken
+        );
+    }
+
+    private static async Task RunQueuedSpotifyTrackAsync(
+        Uri? spotifyStubBaseAddress,
+        string clientId,
+        string clientSecret,
+        string? expectedArtworkUrl,
+        CancellationToken cancellationToken
+    )
+    {
         var networkError = await LiveDependencies.CheckHttpReachableAsync(
             "https://www.youtube.com/",
             cancellationToken
@@ -49,8 +99,6 @@ public sealed class SpotifyPlaybackIntegrationTests
             Assert.Skip(binaryError ?? "yt-dlp binary is unavailable.");
         }
 
-        await using var spotify = SpotifyStub.Start();
-
         var root = Path.Combine(
             Path.GetTempPath(),
             "mars-soundrequest-spotify-" + Guid.NewGuid().ToString("N")
@@ -59,6 +107,17 @@ public sealed class SpotifyPlaybackIntegrationTests
         var cacheWork = Path.Combine(root, "cache-work");
         Directory.CreateDirectory(youtubeWork);
         Directory.CreateDirectory(cacheWork);
+
+        List<string> spotifyArguments =
+        [
+            $"--Spotify:ClientId={clientId}",
+            $"--Spotify:ClientSecret={clientSecret}",
+        ];
+        if (spotifyStubBaseAddress is not null)
+        {
+            spotifyArguments.Add($"--Spotify:ApiBaseUrl={spotifyStubBaseAddress}");
+            spotifyArguments.Add($"--Spotify:AccountsBaseUrl={spotifyStubBaseAddress}");
+        }
 
         try
         {
@@ -89,10 +148,7 @@ public sealed class SpotifyPlaybackIntegrationTests
                     $"--YouTubeCache:WorkDirectory={cacheWork}",
                     "--YouTubeCache:PersistentWindowTracks=1",
                     "--YouTubeCache:MemoryWindowTracks=1",
-                    $"--Spotify:ClientId=integration-client",
-                    $"--Spotify:ClientSecret=integration-secret",
-                    $"--Spotify:ApiBaseUrl={spotify.BaseAddress}",
-                    $"--Spotify:AccountsBaseUrl={spotify.BaseAddress}",
+                    .. spotifyArguments,
                     $"--ServiceAuth:ApiKey={ApiKey}",
                 ],
                 cancellationToken: cancellationToken
@@ -160,7 +216,15 @@ public sealed class SpotifyPlaybackIntegrationTests
             Assert.Equal("audio", mediaKind);
             Assert.Equal($"spotify:{SpotifyId}", videoId);
             Assert.Equal("Never Gonna Give You Up", trackName);
-            Assert.Equal(ArtworkUrl, artworkUrl);
+            if (expectedArtworkUrl is null)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(artworkUrl));
+            }
+            else
+            {
+                Assert.Equal(expectedArtworkUrl, artworkUrl);
+            }
+
             Assert.Contains("youtube.com", url, StringComparison.OrdinalIgnoreCase);
             Assert.False(string.IsNullOrWhiteSpace(mediaUrl));
             Assert.Contains("/api/SoundRequest/cache/sp-", mediaUrl);

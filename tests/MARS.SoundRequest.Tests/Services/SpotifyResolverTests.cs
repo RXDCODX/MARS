@@ -53,6 +53,27 @@ public sealed class SpotifyResolverTests
     }
 
     [Theory]
+    [InlineData($"https://open.spotify.com/track/{TrackId}")]
+    [InlineData($"https://open.spotify.com/intl-ru/track/{TrackId}")]
+    [InlineData($"spotify:track:{TrackId}")]
+    [InlineData("https://open.spotify.com/track/short")]
+    public void RecognisesTrackLinksEvenWithInvalidId(string value)
+    {
+        Assert.True(SpotifyResolver.IsTrackLink(value));
+    }
+
+    [Theory]
+    [InlineData("https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX")]
+    [InlineData("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")]
+    [InlineData("https://open.spotify.com/artist/0gxyHStUsqpMadRV0Di1Qt")]
+    [InlineData("spotify:album:1ATL5GLyefJaxhQzSPVrLX")]
+    [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
+    public void DoesNotTreatNonTrackLinksAsTrackLinks(string value)
+    {
+        Assert.False(SpotifyResolver.IsTrackLink(value));
+    }
+
+    [Theory]
     [InlineData("https://soundcloud.com/forss/flickermood")]
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
     [InlineData("just a search query")]
@@ -124,6 +145,54 @@ public sealed class SpotifyResolverTests
             await resolver.ResolveTrackAsync(TrackId, TestContext.Current.CancellationToken)
         );
         Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task RejectedAccessTokenIsDiscardedForNextRequest()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var trackRequests = 0;
+        var handler = new RecordingHttpMessageHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/api/token", StringComparison.Ordinal))
+            {
+                return RecordingHttpMessageHandler.Json(TokenJson);
+            }
+
+            trackRequests++;
+
+            return trackRequests == 1
+                ? RecordingHttpMessageHandler.Json("{}", HttpStatusCode.Unauthorized)
+                : RecordingHttpMessageHandler.Json(TrackJson);
+        });
+        var resolver = CreateResolver(handler, configured: true);
+
+        Assert.Null(await resolver.ResolveTrackAsync(TrackId, cancellationToken));
+        var second = await resolver.ResolveTrackAsync(TrackId, cancellationToken);
+
+        Assert.NotNull(second);
+        Assert.Equal(
+            2,
+            handler.Requests.Count(request =>
+                request.RequestUri!.AbsolutePath.EndsWith("/api/token", StringComparison.Ordinal)
+            )
+        );
+    }
+
+    [Fact]
+    public void RejectsSpotifySubdomainsAndNestedTrackPaths()
+    {
+        Assert.False(SpotifyResolver.IsSpotifyUrl($"https://evil.spotify.com/track/{TrackId}"));
+        Assert.Null(
+            SpotifyResolver.ExtractTrackId(
+                $"https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX/track/{TrackId}"
+            )
+        );
+        Assert.False(
+            SpotifyResolver.IsTrackLink(
+                $"https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX/track/{TrackId}"
+            )
+        );
     }
 
     [Fact]

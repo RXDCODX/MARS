@@ -135,6 +135,16 @@ describe("resolveTrackPlatform", () => {
         url: "https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX",
       })
     ).toBeNull();
+    expect(
+      resolveTrackPlatform({
+        url: "https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX/track/4uLU6hMCjMI75M1A2tKUQC",
+      })
+    ).toBeNull();
+    expect(
+      resolveTrackPlatform({
+        url: "https://evil.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+      })
+    ).toBeNull();
   });
 
   it("невалидный videoId не мешает fallback по url", () => {

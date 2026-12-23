@@ -62,11 +62,11 @@ public class SoundRequestCommandsService(
         var isYandexMusicUrl = IsYandexMusicUrl(normalizedQuery);
         var isSpotifyUrl = SpotifyResolver.IsSpotifyUrl(normalizedQuery);
         var spotifyTrackId = isSpotifyUrl ? SpotifyResolver.ExtractTrackId(normalizedQuery) : null;
+        var isSpotifyTrackLink = isSpotifyUrl && SpotifyResolver.IsTrackLink(normalizedQuery);
         var isYouTubeAllowed = IsPlatformAllowed("YouTube");
         var isSoundCloudAllowed = IsPlatformAllowed("SoundCloud");
         var isYandexMusicAllowed = IsPlatformAllowed("YandexMusic");
-        // Без реквизитов приложения Spotify платформа считается отключённой.
-        var isSpotifyAllowed = IsPlatformAllowed("Spotify") && spotifyResolver.IsConfigured;
+        var isSpotifyAllowed = IsSpotifyAllowed();
 
         if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed && !isSpotifyAllowed)
         {
@@ -74,7 +74,9 @@ public class SoundRequestCommandsService(
             return result;
         }
 
-        if (isSpotifyUrl && spotifyTrackId is null)
+        // Ссылка на альбом/плейлист/артиста или нераспознанный URI Spotify.
+        // Ссылка на трек с битым id проходит дальше и получает ошибку распознавания.
+        if (isSpotifyUrl && !isSpotifyTrackLink)
         {
             result = isSpotifyAllowed
                 ? "Поддерживаются только ссылки на отдельные треки Spotify"
@@ -125,9 +127,10 @@ public class SoundRequestCommandsService(
                 }
                 else if (isSpotifyUrl)
                 {
-                    info = isSpotifyAllowed
-                        ? await ResolveSpotifyTrackAsync(spotifyTrackId!, cancellationToken)
-                        : null;
+                    if (isSpotifyAllowed && spotifyTrackId is not null)
+                    {
+                        info = await ResolveSpotifyTrackAsync(spotifyTrackId, cancellationToken);
+                    }
                 }
                 else if (isYouTubeAllowed)
                 {
@@ -362,13 +365,9 @@ public class SoundRequestCommandsService(
         var isYouTubeAllowed = IsPlatformAllowed("YouTube");
         var isSoundCloudAllowed = IsPlatformAllowed("SoundCloud");
         var isYandexMusicAllowed = IsPlatformAllowed("YandexMusic");
+        var isSpotifyAllowed = IsSpotifyAllowed();
 
-        if (
-            !isYouTubeAllowed
-            && !isSoundCloudAllowed
-            && !isYandexMusicAllowed
-            && !IsPlatformAllowed("Spotify")
-        )
+        if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed && !isSpotifyAllowed)
         {
             return "SoundRequest отключен в конфигурации";
         }
@@ -401,7 +400,9 @@ public class SoundRequestCommandsService(
         }
         else if (SpotifyResolver.IsSpotifyUrl(normalizedPlaylistUrl))
         {
-            return "Плейлисты и альбомы Spotify не поддерживаются: используйте ссылку на отдельный трек";
+            return isSpotifyAllowed
+                ? "Плейлисты и альбомы Spotify не поддерживаются: используйте ссылку на отдельный трек"
+                : "Spotify отключен в конфигурации SoundRequest";
         }
         else
         {
@@ -1269,7 +1270,7 @@ public class SoundRequestCommandsService(
         {
             result = $"yandexmusic:{normalizedQuery}";
         }
-        else if (SpotifyResolver.IsSpotifyUrl(normalizedQuery) && IsPlatformAllowed("Spotify"))
+        else if (SpotifyResolver.IsSpotifyUrl(normalizedQuery) && IsSpotifyAllowed())
         {
             var spotifyTrackId = SpotifyResolver.ExtractTrackId(normalizedQuery);
             result = string.IsNullOrWhiteSpace(spotifyTrackId)
@@ -1622,6 +1623,9 @@ public class SoundRequestCommandsService(
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Без реквизитов приложения Spotify платформа считается отключённой.</summary>
+    private bool IsSpotifyAllowed() => IsPlatformAllowed("Spotify") && spotifyResolver.IsConfigured;
 
     private bool IsPlatformAllowed(string platformName)
     {

@@ -12,6 +12,8 @@ public sealed class SpotifyResolver(SpotifyApiClient apiClient)
     private const string SpotifyScheme = "spotify:";
     private const string TrackUriPrefix = "spotify:track:";
     private const string SpotifyHost = "open.spotify.com";
+    private const string TrackSegment = "track";
+    private const string LocalePrefix = "intl-";
 
     private static readonly Regex TrackIdPattern = new(
         "^[0-9A-Za-z]{22}$",
@@ -33,27 +35,28 @@ public sealed class SpotifyResolver(SpotifyApiClient apiClient)
         if (!string.IsNullOrWhiteSpace(value))
         {
             var trimmed = value.Trim();
+            result =
+                trimmed.StartsWith(SpotifyScheme, StringComparison.OrdinalIgnoreCase)
+                || TryGetWebUri(trimmed, out _);
+        }
 
-            if (trimmed.StartsWith(SpotifyScheme, StringComparison.OrdinalIgnoreCase))
-            {
-                result = true;
-            }
-            else if (
-                Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-                && (
-                    string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(
-                        uri.Scheme,
-                        Uri.UriSchemeHttps,
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
-            )
-            {
-                result =
-                    uri.Host.Equals(SpotifyHost, StringComparison.OrdinalIgnoreCase)
-                    || uri.Host.EndsWith(".spotify.com", StringComparison.OrdinalIgnoreCase);
-            }
+        return result;
+    }
+
+    /// <summary>
+    /// Ссылка или URI, адресующий трек, даже если id в нём некорректен: по
+    /// такой ссылке ответ отличается от альбома или плейлиста.
+    /// </summary>
+    public static bool IsTrackLink(string? value)
+    {
+        var result = false;
+
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            var trimmed = value.Trim();
+            result =
+                trimmed.StartsWith(TrackUriPrefix, StringComparison.OrdinalIgnoreCase)
+                || (TryGetWebUri(trimmed, out var uri) && TryGetTrackIdSegment(uri, out _));
         }
 
         return result;
@@ -73,36 +76,62 @@ public sealed class SpotifyResolver(SpotifyApiClient apiClient)
                 result = ValidateTrackId(trimmed[TrackUriPrefix.Length..]);
             }
             else if (
-                Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-                && (
-                    string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(
-                        uri.Scheme,
-                        Uri.UriSchemeHttps,
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
-                && (
-                    uri.Host.Equals(SpotifyHost, StringComparison.OrdinalIgnoreCase)
-                    || uri.Host.EndsWith(".spotify.com", StringComparison.OrdinalIgnoreCase)
-                )
+                TryGetWebUri(trimmed, out var uri) && TryGetTrackIdSegment(uri, out var candidate)
             )
             {
-                var segments = uri.AbsolutePath.Split(
-                    '/',
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                );
-
-                // Путь может начинаться с локали: /intl-ru/track/{id}.
-                for (var index = 0; index < segments.Length - 1; index++)
-                {
-                    if (string.Equals(segments[index], "track", StringComparison.OrdinalIgnoreCase))
-                    {
-                        result = ValidateTrackId(segments[index + 1]);
-                        break;
-                    }
-                }
+                result = ValidateTrackId(candidate);
             }
+        }
+
+        return result;
+    }
+
+    private static bool TryGetWebUri(string value, out Uri uri)
+    {
+        var result = false;
+        uri = null!;
+
+        if (
+            Uri.TryCreate(value, UriKind.Absolute, out var parsed)
+            && parsed.Host.Equals(SpotifyHost, StringComparison.OrdinalIgnoreCase)
+            && (
+                string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    parsed.Scheme,
+                    Uri.UriSchemeHttps,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+        )
+        {
+            result = true;
+            uri = parsed;
+        }
+
+        return result;
+    }
+
+    /// <summary>Путь веб-ссылки: только /track/{id} или /intl-xx/track/{id}.</summary>
+    private static bool TryGetTrackIdSegment(Uri uri, out string candidate)
+    {
+        candidate = string.Empty;
+        var segments = uri.AbsolutePath.Split(
+            '/',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+        var trackIndex =
+            segments.Length > 0
+            && segments[0].StartsWith(LocalePrefix, StringComparison.OrdinalIgnoreCase)
+                ? 1
+                : 0;
+        var result =
+            segments.Length == trackIndex + 2
+            && string.Equals(segments[trackIndex], TrackSegment, StringComparison.OrdinalIgnoreCase)
+            && segments[trackIndex + 1].Length > 0;
+
+        if (result)
+        {
+            candidate = segments[trackIndex + 1];
         }
 
         return result;
