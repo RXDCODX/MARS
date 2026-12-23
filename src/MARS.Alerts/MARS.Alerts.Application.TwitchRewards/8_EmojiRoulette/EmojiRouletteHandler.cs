@@ -26,12 +26,13 @@ public class EmojiRouletteHandler(
     IRewardEventManager rewardEventManager
 ) : RewardHandlerBase
 {
-    public override int RewardCost { get; } = 8;
+    private const int ActivationCost = 8;
+
     public override string AlertDisplayName { get; set; } = "🎰 Эмодзи-рулетка";
     public override string AlertDescription { get; set; } =
         "Крути три барабана эмодзи: три одинаковых вернут активацию, а три Kappa вернут все баллы, потраченные на канале!";
     public override Color Color { get; set; } = Color.FromArgb(155, 89, 182);
-    public override int Cost { get; init; } = 8;
+    public override int Cost { get; init; } = ActivationCost;
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
@@ -111,7 +112,14 @@ public class EmojiRouletteHandler(
             return;
         }
 
-        if (queue.TryEnqueueRedemption(user, rewardEvent.RewardId, rewardEvent.MessageId))
+        if (
+            queue.TryEnqueueRedemption(
+                user,
+                rewardEvent.RewardId,
+                rewardEvent.MessageId,
+                rewardEvent.Cost
+            )
+        )
         {
             logger.LogInformation(
                 "EmojiRoulette: погашение {UserName} поставлено в очередь",

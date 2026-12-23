@@ -11,7 +11,8 @@ using Moq;
 namespace MARS.Alerts.Tests.EmojiRoulette;
 
 /// <summary>
-/// Один ход Эмодзи-рулетки: событие оверлея, возвраты по итогу и их отказ.
+/// Один ход Эмодзи-рулетки: событие оверлея, возвраты по итогу, их отказ и
+/// накопление частичного результата между попытками.
 /// </summary>
 public class EmojiRouletteTurnProcessorTests
 {
@@ -55,8 +56,9 @@ public class EmojiRouletteTurnProcessorTests
         var ct = TestContext.Current.CancellationToken;
         var events = CaptureHubEvents();
 
-        await CreateProcessor(50).ProcessAsync(Redemption(), ct);
+        var played = await CreateProcessor(50).ProcessAsync(Redemption(), ct);
 
+        Assert.True(played);
         var sent = Assert.Single(events);
         Assert.Equal(EmojiRouletteOutcome.Miss, sent.Outcome);
         Assert.Equal(0, sent.RefundedPoints);
@@ -92,6 +94,21 @@ public class EmojiRouletteTurnProcessorTests
         Assert.Empty(_chat);
     }
 
+    /// <summary>
+    /// Возвращается стоимость самой активации, а не зашитые 8 баллов.
+    /// </summary>
+    [Fact]
+    public async Task SameEmojiReportsActivationCost()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var events = CaptureHubEvents();
+        SetupRewardRefund(true);
+
+        await CreateProcessor(0).ProcessAsync(Redemption(cost: 12), ct);
+
+        Assert.Equal(12, Assert.Single(events).RefundedPoints);
+    }
+
     [Fact]
     public async Task SameEmojiCommandHasNothingToRefund()
     {
@@ -99,12 +116,13 @@ public class EmojiRouletteTurnProcessorTests
         var events = CaptureHubEvents();
 
         await CreateProcessor(0)
-            .ProcessAsync(new EmojiRouletteActivation(User(), null, null, true), ct);
+            .ProcessAsync(new EmojiRouletteActivation(User(), null, null, true, 0), ct);
 
         var sent = Assert.Single(events);
         Assert.Equal(EmojiRouletteOutcome.SameEmoji, sent.Outcome);
         Assert.Equal(0, sent.RefundedPoints);
         VerifyNoRefunds();
+        Assert.Empty(_chat);
     }
 
     [Fact]
@@ -132,6 +150,70 @@ public class EmojiRouletteTurnProcessorTests
         Assert.Single(_chat);
     }
 
+    /// <summary>
+    /// Вторая попытка возврата после сбоя: событие несёт результат успешной
+    /// попытки, а не ноль.
+    /// </summary>
+    [Fact]
+    public async Task JackpotRetryReportsResultOfSecondAttempt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var events = CaptureHubEvents();
+        _twitch
+            .SetupSequence(twitch =>
+                twitch.RefundUserPendingRedemptionsAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new RpcException(new Status(StatusCode.Unavailable, "twitch down")))
+            .ReturnsAsync(new UserRefundResult(true, 2, 16));
+
+        await CreateProcessor(15).ProcessAsync(Redemption(), ct);
+
+        var sent = Assert.Single(events);
+        Assert.Equal(16, sent.RefundedPoints);
+        Assert.Equal(2, sent.RefundedRedemptions);
+        _twitch.Verify(
+            twitch =>
+                twitch.RefundUserPendingRedemptionsAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Exactly(2)
+        );
+        Assert.Single(_chat);
+    }
+
+    /// <summary>
+    /// Частичный возврат первой попытки не теряется, когда вторая падает.
+    /// </summary>
+    [Fact]
+    public async Task JackpotAccumulatesPartialRefundsBetweenAttempts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var events = CaptureHubEvents();
+        _twitch
+            .SetupSequence(twitch =>
+                twitch.RefundUserPendingRedemptionsAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new UserRefundResult(false, 1, 8))
+            .ThrowsAsync(new RpcException(new Status(StatusCode.Unavailable, "twitch down")));
+
+        await CreateProcessor(15).ProcessAsync(Redemption(), ct);
+
+        var sent = Assert.Single(events);
+        Assert.Equal(8, sent.RefundedPoints);
+        Assert.Equal(1, sent.RefundedRedemptions);
+        Assert.Single(_chat);
+    }
+
     [Fact]
     public async Task EmptyCatalogRefundsAndSendsNoEvent()
     {
@@ -142,8 +224,9 @@ public class EmojiRouletteTurnProcessorTests
             .ReturnsAsync([]);
         SetupRewardRefund(true);
 
-        await CreateProcessor(0).ProcessAsync(Redemption(), ct);
+        var played = await CreateProcessor(0).ProcessAsync(Redemption(), ct);
 
+        Assert.False(played);
         Assert.Empty(events);
         _twitch.Verify(
             twitch =>
@@ -155,7 +238,36 @@ public class EmojiRouletteTurnProcessorTests
                 ),
             Times.Once
         );
-        Assert.Single(_chat);
+        Assert.Contains("возвращены", Assert.Single(_chat));
+    }
+
+    /// <summary>
+    /// Если возврат не удался, чат не должен утверждать, что баллы вернулись:
+    /// сообщение одно и говорит о неудаче.
+    /// </summary>
+    [Fact]
+    public async Task EmptyCatalogWithFailedRefundReportsFailure()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var events = CaptureHubEvents();
+        _catalogCache
+            .Setup(cache => cache.GetCatalogAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        _twitch
+            .Setup(twitch =>
+                twitch.RefundRewardAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<IReadOnlyList<string>>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new RpcException(new Status(StatusCode.Unavailable, "twitch down")));
+
+        await CreateProcessor(0).ProcessAsync(Redemption(), ct);
+
+        Assert.Empty(events);
+        Assert.Contains("вернуть баллы не удалось", Assert.Single(_chat));
     }
 
     [Fact]
@@ -252,8 +364,8 @@ public class EmojiRouletteTurnProcessorTests
         );
     }
 
-    private static EmojiRouletteActivation Redemption() =>
-        new(User(), "reward-1", "message-1", false);
+    private static EmojiRouletteActivation Redemption(int cost = 8) =>
+        new(User(), "reward-1", "message-1", false, cost);
 
     private static TwitchUserDto User() =>
         new()

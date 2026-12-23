@@ -108,14 +108,11 @@ public class Program
         // MikuMondayTracksService удалён: логика теперь в MARS.WaifuGacha,
         // куда Alerts обращается через IMarsGrpcClient.WaifuGacha.
 
-        // Все награды наследуются от RewardHandlerBase. Менеджер получает события
-        // погашения, обычного чата, reward-input и EventSub; общие Twitch-события
-        // рассылаются подписчикам RewardHandlerBase. Каждый обработчик регистрируется один раз.
-        builder.Services.AddMarsRewardHandlers();
-        builder.Services.AddSingleton<IRewardEventManager, RewardEventManager>();
-
         // Эмодзи-рулетка: одна игра за раз через очередь, персональный кулдаун,
-        // кэш каталога эмодзи и обработчик одного хода.
+        // кэш каталога эмодзи и обработчик одного хода. Очередь регистрируется
+        // ДО обработчиков наград: hosted-сервисы останавливаются в обратном
+        // порядке, и очередь должна остановиться последней, чтобы успеть
+        // вернуть баллы за несыгранные активации.
         builder.Services.AddSingleton<EmojiRouletteCooldowns>();
         builder.Services.AddSingleton<IEmojiCatalogCache, EmojiCatalogCache>();
         builder.Services.AddSingleton<EmojiRouletteOutcomePicker>();
@@ -123,6 +120,12 @@ public class Program
         builder.Services.AddSingleton<IEmojiRouletteTurnProcessor, EmojiRouletteTurnProcessor>();
         builder.Services.AddSingleton<EmojiRouletteQueue>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<EmojiRouletteQueue>());
+
+        // Все награды наследуются от RewardHandlerBase. Менеджер получает события
+        // погашения, обычного чата, reward-input и EventSub; общие Twitch-события
+        // рассылаются подписчикам RewardHandlerBase. Каждый обработчик регистрируется один раз.
+        builder.Services.AddMarsRewardHandlers();
+        builder.Services.AddSingleton<IRewardEventManager, RewardEventManager>();
 
         // Потребители RabbitMQ теперь являются Wolverine-лисенерами и
         // обнаруживаются автоматически через AddMarsWolverine. Отдельная

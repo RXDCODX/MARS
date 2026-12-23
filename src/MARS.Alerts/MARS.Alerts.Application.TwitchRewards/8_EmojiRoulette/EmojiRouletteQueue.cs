@@ -11,6 +11,7 @@ namespace MARS.Alerts.Application.TwitchRewards._8_EmojiRoulette;
 /// Заблокированный кулдауном зритель остаётся в очереди, а играет первый
 /// готовый: иначе один зритель на кулдауне задерживал бы всех остальных.
 /// Ход выполняет фоновый цикл, поэтому редемпшен обрабатывается сразу.
+/// При остановке хоста несыгранные активации возвращаются зрителям.
 /// </remarks>
 public sealed class EmojiRouletteQueue(
     IEmojiRouletteTurnProcessor turnProcessor,
@@ -22,12 +23,6 @@ public sealed class EmojiRouletteQueue(
     /// <summary>Длительность хода: столько оверлей проигрывает анимацию барабанов.</summary>
     public TimeSpan TurnInterval { get; init; } = TimeSpan.FromSeconds(8);
 
-    /// <summary>
-    /// Максимальный кусок ожидания кулдауна: новый редемпшен не должен ждать
-    /// конца чужого пятиминутного кулдауна, чтобы попасть в очередь.
-    /// </summary>
-    private static readonly TimeSpan MaxCooldownSlice = TimeSpan.FromSeconds(1);
-
     private readonly Lock _lock = new();
     private readonly Queue<EmojiRouletteActivation> _pending = new();
     private readonly HashSet<string> _slotOwners = new(StringComparer.Ordinal);
@@ -38,7 +33,12 @@ public sealed class EmojiRouletteQueue(
     /// есть рулетка в очереди или на экране: повтор игнорируется, баллы не
     /// возвращаются.
     /// </summary>
-    public bool TryEnqueueRedemption(TwitchUserDto user, string? rewardId, string? messageId)
+    public bool TryEnqueueRedemption(
+        TwitchUserDto user,
+        string? rewardId,
+        string? messageId,
+        int cost
+    )
     {
         ArgumentNullException.ThrowIfNull(user);
 
@@ -49,7 +49,7 @@ public sealed class EmojiRouletteQueue(
                 return false;
             }
 
-            _pending.Enqueue(new EmojiRouletteActivation(user, rewardId, messageId, false));
+            _pending.Enqueue(new EmojiRouletteActivation(user, rewardId, messageId, false, cost));
         }
 
         _signal.Release();
@@ -66,7 +66,7 @@ public sealed class EmojiRouletteQueue(
 
         lock (_lock)
         {
-            _pending.Enqueue(new EmojiRouletteActivation(user, null, null, true));
+            _pending.Enqueue(new EmojiRouletteActivation(user, null, null, true, 0));
         }
 
         _signal.Release();
@@ -74,6 +74,8 @@ public sealed class EmojiRouletteQueue(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        EmojiRouletteActivation? interrupted = null;
+
         while (!stoppingToken.IsCancellationRequested)
         {
             EmojiRouletteActivation? activation;
@@ -94,17 +96,16 @@ public sealed class EmojiRouletteQueue(
                 continue;
             }
 
-            if (!activation.IsCommand)
-            {
-                cooldowns.MarkStarted(activation.User.TwitchId);
-            }
+            var startedAt = timeProvider.GetUtcNow();
+            var played = false;
 
             try
             {
-                await turnProcessor.ProcessAsync(activation, stoppingToken);
+                played = await turnProcessor.ProcessAsync(activation, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
+                interrupted = activation;
                 break;
             }
             catch (Exception ex)
@@ -120,10 +121,63 @@ public sealed class EmojiRouletteQueue(
                 ReleaseSlot(activation);
             }
 
+            // Кулдаун начисляется только за состоявшуюся игру: отменённый ход и
+            // возвращённая активация не должны блокировать зрителя.
+            if (played && !activation.IsCommand)
+            {
+                cooldowns.MarkStarted(activation.User.TwitchId, startedAt);
+            }
+
             if (TurnInterval > TimeSpan.Zero && !await WaitAsync(TurnInterval, stoppingToken))
             {
                 break;
             }
+        }
+
+        await DrainAsync(interrupted);
+    }
+
+    /// <summary>
+    /// Возврат несыгранных активаций при остановке: очередь опустошается, места
+    /// зрителей освобождаются, обычные погашения возвращаются best-effort без
+    /// токена остановки. Прерванный ход тоже возвращается: он не состоялся.
+    /// </summary>
+    private async Task DrainAsync(EmojiRouletteActivation? interrupted)
+    {
+        List<EmojiRouletteActivation> dropped;
+
+        lock (_lock)
+        {
+            dropped = [.. _pending];
+            _pending.Clear();
+
+            if (interrupted is not null)
+            {
+                dropped.Insert(0, interrupted);
+            }
+
+            foreach (var activation in dropped.Where(activation => !activation.IsCommand))
+            {
+                _slotOwners.Remove(activation.User.TwitchId);
+            }
+        }
+
+        foreach (var activation in dropped)
+        {
+            if (activation.IsCommand)
+            {
+                logger.LogInformation(
+                    "EmojiRoulette: команда {UserId} отброшена при остановке хоста",
+                    activation.User.TwitchId
+                );
+                continue;
+            }
+
+            logger.LogWarning(
+                "EmojiRoulette: активация {UserId} отброшена при остановке хоста, возвращаем баллы",
+                activation.User.TwitchId
+            );
+            await turnProcessor.RefundDroppedAsync(activation, CancellationToken.None);
         }
     }
 
@@ -196,21 +250,33 @@ public sealed class EmojiRouletteQueue(
         }
     }
 
+    /// <summary>
+    /// Ждёт новую активацию или конец ближайшего кулдауна. Ожидание
+    /// прерывается сигналом: новый редемпшен не ждёт конца чужого кулдауна.
+    /// </summary>
     private async Task<bool> WaitForWorkAsync(TimeSpan wait, CancellationToken stoppingToken)
     {
         try
         {
-            if (wait > TimeSpan.Zero)
-            {
-                var slice = wait < MaxCooldownSlice ? wait : MaxCooldownSlice;
-                await Task.Delay(slice, timeProvider, stoppingToken);
-            }
-            else
+            if (wait <= TimeSpan.Zero)
             {
                 await _signal.WaitAsync(stoppingToken);
+                return true;
             }
 
-            return true;
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            var signal = _signal.WaitAsync(linked.Token);
+            var delay = Task.Delay(wait, timeProvider, linked.Token);
+
+            var winner = await Task.WhenAny(signal, delay);
+            await linked.CancelAsync();
+
+            if (winner == signal)
+            {
+                await signal;
+            }
+
+            return !stoppingToken.IsCancellationRequested;
         }
         catch (OperationCanceledException)
         {
@@ -229,5 +295,11 @@ public sealed class EmojiRouletteQueue(
         {
             return false;
         }
+    }
+
+    public override void Dispose()
+    {
+        _signal.Dispose();
+        base.Dispose();
     }
 }

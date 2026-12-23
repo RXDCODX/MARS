@@ -71,12 +71,20 @@ public sealed class EmojiRouletteOutcomePicker
         return items.Select(ToSlot).ToList();
     }
 
-    private static EmoteCatalogItemDto[] SameEmojiSlots(
+    private EmoteCatalogItemDto[] SameEmojiSlots(
         IReadOnlyList<EmoteCatalogItemDto> catalog,
         Random random
     )
     {
-        var item = Pick(catalog, random);
+        // Kappa-эмодзи выглядят как джекпот: для «три одинаковых» берём что-то
+        // другое, если каталог это позволяет.
+        var pool = catalog.Where(item => !IsKappaFamily(item.Name)).ToList();
+        if (pool.Count == 0)
+        {
+            pool = [.. catalog];
+        }
+
+        var item = Pick(pool, random);
         return [item, item, item];
     }
 

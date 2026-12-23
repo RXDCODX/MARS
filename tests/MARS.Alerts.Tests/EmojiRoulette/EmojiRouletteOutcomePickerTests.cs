@@ -64,6 +64,25 @@ public class EmojiRouletteOutcomePickerTests
         }
     }
 
+    /// <summary>
+    /// «Три одинаковых» не показывает Kappa, если в каталоге есть другие эмодзи:
+    /// иначе выигрыш выглядел бы джекпотом.
+    /// </summary>
+    [Fact]
+    public void SameEmojiAvoidsKappaWhenPossible()
+    {
+        for (var seed = 0; seed < 100; seed++)
+        {
+            var slots = _picker.PickSlots(
+                EmojiRouletteOutcome.SameEmoji,
+                Catalog,
+                new Random(seed)
+            );
+
+            Assert.False(_picker.IsKappaFamily(slots[0].Name));
+        }
+    }
+
     [Fact]
     public void JackpotSlotsAreAllKappaFamily()
     {

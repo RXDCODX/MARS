@@ -12,12 +12,18 @@ public sealed class EmojiRouletteCooldowns(TimeProvider timeProvider)
     /// <summary>Длительность кулдауна между играми одного зрителя.</summary>
     public TimeSpan Cooldown { get; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>Отмечает начало игры зрителя: с этого момента считается кулдаун.</summary>
-    public void MarkStarted(string userId)
+    /// <summary>
+    /// Отмечает начало игры зрителя: с этого момента считается кулдаун.
+    /// <paramref name="startedAt"/> передаёт момент старта хода, если он известен
+    /// раньше окончания обработки.
+    /// </summary>
+    public void MarkStarted(string userId, DateTimeOffset? startedAt = null)
     {
         lock (_lock)
         {
-            _lastStart[userId] = timeProvider.GetUtcNow();
+            var now = timeProvider.GetUtcNow();
+            Prune(now);
+            _lastStart[userId] = startedAt ?? now;
         }
     }
 
@@ -41,4 +47,21 @@ public sealed class EmojiRouletteCooldowns(TimeProvider timeProvider)
 
     /// <summary>Зритель не на кулдауне.</summary>
     public bool IsReady(string userId) => Remaining(userId) <= TimeSpan.Zero;
+
+    /// <summary>
+    /// Убирает истёкшие записи: словарь живёт столько же, сколько сервис, и без
+    /// чистки хранил бы каждого зрителя, когда-либо игравшего.
+    /// </summary>
+    private void Prune(DateTimeOffset now)
+    {
+        var expired = _lastStart
+            .Where(pair => pair.Value + Cooldown <= now)
+            .Select(pair => pair.Key)
+            .ToList();
+
+        foreach (var userId in expired)
+        {
+            _lastStart.Remove(userId);
+        }
+    }
 }

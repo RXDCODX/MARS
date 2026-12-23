@@ -24,9 +24,7 @@ public sealed class EmojiRouletteTurnProcessor(
     Random random
 ) : IEmojiRouletteTurnProcessor
 {
-    private const int ActivationCost = 8;
-
-    public async Task ProcessAsync(
+    public async Task<bool> ProcessAsync(
         EmojiRouletteActivation activation,
         CancellationToken cancellationToken = default
     )
@@ -37,7 +35,7 @@ public sealed class EmojiRouletteTurnProcessor(
         if (catalog.Count == 0)
         {
             await HandleUnavailableCatalogAsync(activation, cancellationToken);
-            return;
+            return false;
         }
 
         var outcome = outcomePicker.PickOutcome(random.Next(100));
@@ -58,6 +56,14 @@ public sealed class EmojiRouletteTurnProcessor(
         {
             case EmojiRouletteOutcome.SameEmoji:
                 refundedPoints = await RefundActivationAsync(activation, cancellationToken);
+                if (refundedPoints == 0 && !activation.IsCommand)
+                {
+                    await SendChatAsync(
+                        $"@{DisplayName(activation)}, не удалось вернуть баллы за рулетку — Twitch не ответил.",
+                        cancellationToken
+                    );
+                }
+
                 break;
             case EmojiRouletteOutcome.Jackpot:
                 (refundedPoints, refundedRedemptions) = await RefundUserAsync(
@@ -84,6 +90,28 @@ public sealed class EmojiRouletteTurnProcessor(
             outcome,
             refundedPoints
         );
+
+        return true;
+    }
+
+    public async Task RefundDroppedAsync(
+        EmojiRouletteActivation activation,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(activation);
+
+        if (activation.IsCommand)
+        {
+            return;
+        }
+
+        var refunded = await RefundActivationAsync(activation, cancellationToken);
+        logger.LogWarning(
+            "EmojiRoulette: снятая с очереди активация {UserId} обработана, возвращено {Points} баллов",
+            activation.User.TwitchId,
+            refunded
+        );
     }
 
     private async Task HandleUnavailableCatalogAsync(
@@ -100,9 +128,11 @@ public sealed class EmojiRouletteTurnProcessor(
             return;
         }
 
-        await RefundActivationAsync(activation, cancellationToken);
+        var refunded = await RefundActivationAsync(activation, cancellationToken);
         await SendChatAsync(
-            $"@{DisplayName(activation)}, каталог эмодзи недоступен — баллы за рулетку возвращены.",
+            refunded > 0
+                ? $"@{DisplayName(activation)}, каталог эмодзи недоступен — баллы за рулетку возвращены."
+                : $"@{DisplayName(activation)}, каталог эмодзи недоступен, и вернуть баллы не удалось.",
             cancellationToken
         );
     }
@@ -125,7 +155,7 @@ public sealed class EmojiRouletteTurnProcessor(
         )
         {
             refunded = await RefundRewardWithRetryAsync(activation, cancellationToken)
-                ? ActivationCost
+                ? activation.Cost
                 : 0;
         }
 
@@ -167,21 +197,24 @@ public sealed class EmojiRouletteTurnProcessor(
             "EmojiRoulette: возврат награды {MessageId} не удался после повтора",
             activation.MessageId
         );
-        await SendChatAsync(
-            $"@{DisplayName(activation)}, не удалось вернуть баллы за рулетку — Twitch не ответил.",
-            cancellationToken
-        );
         return false;
     }
 
+    /// <summary>
+    /// Возврат всех ожидающих погашений зрителя. Попытки накапливаются: если
+    /// первая вернула часть баллов, а вторая упала, оверлею и в чат уходит
+    /// фактический частичный итог, а не ноль.
+    /// </summary>
     private async Task<(int Points, int Redemptions)> RefundUserAsync(
         EmojiRouletteActivation activation,
         CancellationToken cancellationToken
     )
     {
-        UserRefundResult? result = null;
+        long points = 0;
+        var redemptions = 0;
+        var succeeded = false;
 
-        for (var attempt = 1; attempt <= 2 && result is null; attempt++)
+        for (var attempt = 1; attempt <= 2 && !succeeded; attempt++)
         {
             try
             {
@@ -190,10 +223,9 @@ public sealed class EmojiRouletteTurnProcessor(
                     "EmojiRoulette jackpot",
                     cancellationToken
                 );
-                if (response.Success)
-                {
-                    result = response;
-                }
+                points += response.RefundedPoints;
+                redemptions += response.RefundedCount;
+                succeeded = response.Success;
             }
             catch (RpcException ex)
             {
@@ -206,24 +238,24 @@ public sealed class EmojiRouletteTurnProcessor(
             }
         }
 
-        if (result is null)
+        if (succeeded || points > 0 || redemptions > 0)
         {
-            logger.LogError(
-                "EmojiRoulette: возврат погашений {UserId} не удался после повтора",
-                activation.User.TwitchId
-            );
             await SendChatAsync(
-                $"@{DisplayName(activation)}, джекпот есть, но вернуть баллы не удалось — Twitch не ответил.",
+                $"@{DisplayName(activation)}, ДЖЕКПОТ! Эмодзи-рулетка вернула {points} баллов за {redemptions} погашений!",
                 cancellationToken
             );
-            return (0, 0);
+            return ((int)points, redemptions);
         }
 
+        logger.LogError(
+            "EmojiRoulette: возврат погашений {UserId} не удался после повтора",
+            activation.User.TwitchId
+        );
         await SendChatAsync(
-            $"@{DisplayName(activation)}, ДЖЕКПОТ! Эмодзи-рулетка вернула {result.RefundedPoints} баллов за {result.RefundedCount} погашений!",
+            $"@{DisplayName(activation)}, джекпот есть, но вернуть баллы не удалось — Twitch не ответил.",
             cancellationToken
         );
-        return ((int)result.RefundedPoints, result.RefundedCount);
+        return (0, 0);
     }
 
     private async Task SendChatAsync(string message, CancellationToken cancellationToken)
