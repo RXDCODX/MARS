@@ -35,6 +35,25 @@ public class EmojiRouletteHandlerTests
             .ReturnsAsync([Item("Kappa")]);
     }
 
+    /// <summary>
+    /// Метаданные награды: цвет как у мини-игр на 6-7 баллов, стоимость 8 и
+    /// промпт с обоими правилами, влезающий в лимит Twitch.
+    /// </summary>
+    [Fact]
+    public void RewardMetadataDescribesRules()
+    {
+        var handler = CreateHandler(CreateQueue(new RecordingTurnProcessor()));
+
+        Assert.Equal(8, handler.Cost);
+        Assert.Equal(System.Drawing.Color.FromArgb(247, 0, 255), handler.Color);
+        Assert.Contains("3 одинаковых", handler.AlertDescription, StringComparison.Ordinal);
+        Assert.Contains("капп", handler.AlertDescription, StringComparison.OrdinalIgnoreCase);
+        Assert.True(
+            handler.AlertDescription.Length <= 200,
+            $"Промпт длиннее лимита Twitch: {handler.AlertDescription.Length}"
+        );
+    }
+
     [Fact]
     public async Task DuplicateRedemptionIsIgnoredWithChatNotice()
     {
