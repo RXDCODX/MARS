@@ -8,6 +8,7 @@ import AutoMessageBillboard from "@/overlays/AutoMessageBillboard";
 import ChatHorizontal from "@/overlays/ChatHorizontal/ChatHorizontal";
 import ChatVertical from "@/overlays/ChatVertical/ChatVertical";
 import Credits from "@/overlays/Credits/Credits";
+import EmojiRoulette from "@/overlays/EmojiRoulette";
 import FrogAlerts from "@/overlays/FrogAlerts/FrogAlerts";
 import FumoAlerts from "@/overlays/FumoAlerts/FumoAlerts";
 import { FumoFridayController } from "@/overlays/FumoFriday";
@@ -119,6 +120,49 @@ const entries: GalleryEntry[] = [
     node: (
       <OverlayStoryStage event="Credits" variants={[[]]} label="Credits">
         <Credits />
+      </OverlayStoryStage>
+    ),
+  },
+  {
+    id: "emoji-roulette",
+    title: "Эмодзи-рулетка",
+    storyTitle: "OBS Components/EmojiRoulette",
+    node: (
+      <OverlayStoryStage
+        event="EmojiRoulette"
+        variants={[
+          [
+            {
+              user: storyUsers.normal,
+              slots: [
+                {
+                  provider: "twitch",
+                  scope: "global",
+                  emoteId: "25",
+                  name: "Kappa",
+                },
+                {
+                  provider: "twitch",
+                  scope: "global",
+                  emoteId: "25",
+                  name: "Kappa",
+                },
+                {
+                  provider: "twitch",
+                  scope: "global",
+                  emoteId: "25",
+                  name: "Kappa",
+                },
+              ],
+              outcome: "Jackpot",
+              refundedPoints: 320,
+              refundedRedemptions: 3,
+            },
+          ],
+        ]}
+        label="EmojiRoulette"
+      >
+        <EmojiRoulette />
       </OverlayStoryStage>
     ),
   },
