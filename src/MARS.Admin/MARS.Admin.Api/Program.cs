@@ -54,15 +54,7 @@ public class Program
 
         // Services
         builder.Services.AddSingleton<IServiceManager, ServiceManager>();
-        builder.Services.AddSingleton<ConstantOverrideAdminService>(provider =>
-            new(
-                provider.GetRequiredService<IDbContextFactory<AdminDbContext>>(),
-                provider.GetRequiredService<IBusinessActivityLogger>(),
-                provider.GetRequiredService<IOptions<ConstantsOptions>>(),
-                provider.GetRequiredService<ILogger<ConstantOverrideAdminService>>(),
-                provider.GetService<IMessageBus>()
-            )
-        );
+        builder.Services.AddScoped<ConstantOverrideAdminService>();
 
         // SignalR для живой ленты бизнес-событий дашборда.
         builder.Services.AddSignalR();
