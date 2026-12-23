@@ -10,6 +10,7 @@ using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.AutoMessages;
 using MARS.Twitch.Infrastructure.Services.BlackList;
 using MARS.Twitch.Infrastructure.Services.Connection;
+using MARS.Twitch.Infrastructure.Services.Emotes;
 using MARS.Twitch.Infrastructure.Services.EventSub;
 using MARS.Twitch.Infrastructure.Services.HelloVideos;
 using MARS.Twitch.Infrastructure.Services.Management;
@@ -45,6 +46,8 @@ public sealed class TwitchControlGrpcService(
     TwitchUserInfoService? twitchUserInfoService = null,
     IDbContextFactory<TwitchDbContext>? twitchDbContextFactory = null,
     IBusinessActivityLogger? businessActivity = null,
+    IEmoteCatalogCache? emoteCatalogCache = null,
+    PendingRedemptionRefunder? pendingRedemptionRefunder = null,
     ILogger<TwitchControlGrpcService> logger = null!
 ) : ProtoTwitch.TwitchControlService.TwitchControlServiceBase
 {
@@ -362,6 +365,41 @@ public sealed class TwitchControlGrpcService(
             );
             return new ProtoTwitch.BoolResult { Success = false };
         }
+    }
+
+    public override async Task<ProtoTwitch.UserRefundResponse> RefundUserPendingRedemptions(
+        ProtoTwitch.UserRefundRequest request,
+        ServerCallContext context
+    )
+    {
+        var userId = (request?.UserId ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new RpcException(
+                new Status(StatusCode.InvalidArgument, "Twitch ID пользователя не передан")
+            );
+        }
+
+        if (pendingRedemptionRefunder is null)
+        {
+            logger?.LogWarning("User refund: refunder service unavailable");
+            return new ProtoTwitch.UserRefundResponse { Success = false };
+        }
+
+        if (string.IsNullOrWhiteSpace(tokenService.Token?.AccessToken))
+        {
+            logger?.LogWarning("User refund: no access token available");
+            return new ProtoTwitch.UserRefundResponse { Success = false };
+        }
+
+        var result = await pendingRedemptionRefunder.RefundAsync(userId, context.CancellationToken);
+
+        return new ProtoTwitch.UserRefundResponse
+        {
+            Success = result.Success,
+            RefundedCount = result.RefundedCount,
+            RefundedPoints = result.RefundedPoints,
+        };
     }
 
     public override async Task<ProtoTwitch.BoolResult> RecordMiniGameResult(
@@ -784,6 +822,36 @@ public sealed class TwitchControlGrpcService(
         {
             logger?.LogError(ex, "Failed to read 7TV emotes from database");
         }
+
+        return response;
+    }
+
+    public override async Task<ProtoTwitch.EmoteCatalogResponse> GetEmoteCatalog(
+        Empty request,
+        ServerCallContext context
+    )
+    {
+        var response = new ProtoTwitch.EmoteCatalogResponse();
+        if (emoteCatalogCache is null)
+        {
+            return response;
+        }
+
+        var entries = await emoteCatalogCache.GetCatalogAsync(context.CancellationToken);
+        if (entries is null)
+        {
+            return response;
+        }
+
+        response.Entries.AddRange(
+            entries.Select(entry => new ProtoTwitch.EmoteCatalogEntry
+            {
+                Provider = entry.Provider,
+                Scope = entry.Scope,
+                EmoteId = entry.EmoteId,
+                Name = entry.Name,
+            })
+        );
 
         return response;
     }

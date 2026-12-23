@@ -100,4 +100,14 @@ public interface ITwitchApi
     Task<IReadOnlyList<string>> GetSevenTvEmotesAsync(
         CancellationToken cancellationToken = default
     );
+
+    Task<IReadOnlyList<EmoteCatalogItemDto>> GetEmoteCatalogAsync(
+        CancellationToken cancellationToken = default
+    );
+
+    Task<UserRefundResult> RefundUserPendingRedemptionsAsync(
+        string userId,
+        string? reason,
+        CancellationToken cancellationToken = default
+    );
 }
