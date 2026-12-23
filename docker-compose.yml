@@ -493,6 +493,9 @@ services:
       YouTube__BaseUrl: "http://youtube:8080"
       YouTubeCache__DbSizeMb: "${SOUND_REQUEST_TRACK_CACHE_DB_SIZE_MB:-4096}"
       YouTubeCache__RamSizeMb: "${SOUND_REQUEST_TRACK_CACHE_RAM_SIZE_MB:-1024}"
+      # Spotify Web API (Client Credentials). Пустые ключи отключают заказ Spotify.
+      Spotify__ClientId: "${SPOTIFY_CLIENT_ID:-}"
+      Spotify__ClientSecret: "${SPOTIFY_CLIENT_SECRET:-}"
 
   tts:
     <<: *service-defaults

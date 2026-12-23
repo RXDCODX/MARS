@@ -12,12 +12,14 @@ const PLATFORM_LABELS: Record<TrackPlatform, string> = {
   youtube: "YouTube",
   soundcloud: "SoundCloud",
   yandexmusic: "Яндекс.Музыка",
+  spotify: "Spotify",
 };
 
 const PLATFORM_ICONS: Record<TrackPlatform, string> = {
   youtube: assetUrl("icons/providers/youtube.svg"),
   soundcloud: assetUrl("icons/providers/soundcloud.svg"),
   yandexmusic: assetUrl("icons/providers/yandex-music.svg"),
+  spotify: assetUrl("icons/providers/spotify.svg"),
 };
 
 interface TrackPlatformBadgeProperties {

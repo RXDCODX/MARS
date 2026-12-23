@@ -16,7 +16,7 @@ public class SrCommand(IMarsGrpcClient grpcClient, ILogger<SrCommand>? logger = 
     public override string CommandName => "sr";
 
     public override string Description =>
-        "Добавляет трек в очередь SoundRequest. Доступные платформы: YouTube, SoundCloud, Я.Музыка";
+        "Добавляет трек в очередь SoundRequest. Доступные платформы: YouTube, SoundCloud, Я.Музыка, Spotify";
 
     public override bool IsAdminCommand => false;
 

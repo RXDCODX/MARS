@@ -11,9 +11,9 @@ export interface PlayableTrackIdentity {
   videoId?: string;
 }
 
-const EXTERNAL_AUDIO_VIDEO_ID_PREFIXES = ["soundcloud:", "yandexmusic:"];
+const EXTERNAL_AUDIO_VIDEO_ID_PREFIXES = ["soundcloud:", "yandexmusic:", "spotify:"];
 
-/** Внешние аудио-треки (SoundCloud, Яндекс.Музыка) получают VideoId вида `{источник}:{id}`. */
+/** Внешние аудио-треки (SoundCloud, Яндекс.Музыка, Spotify) получают VideoId вида `{источник}:{id}`. */
 export function isExternalAudioTrack(
   track: PlayableTrackIdentity | undefined
 ): boolean {

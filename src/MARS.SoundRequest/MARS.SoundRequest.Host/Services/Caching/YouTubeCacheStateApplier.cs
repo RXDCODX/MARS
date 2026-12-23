@@ -55,6 +55,7 @@ public sealed class YouTubeCacheStateApplier(
                     && (
                         track.VideoId.StartsWith(MediaCacheIdentityConstants.SoundCloudIdPrefix)
                         || track.VideoId.StartsWith(MediaCacheIdentityConstants.YandexMusicIdPrefix)
+                        || track.VideoId.StartsWith(MediaCacheIdentityConstants.SpotifyIdPrefix)
                     )
                 )
             )
@@ -119,6 +120,7 @@ public sealed class YouTubeCacheStateApplier(
                     ActorDisplayName = "MARS.SoundRequest",
                     Platform =
                         MediaCacheIdentity.IsYandexMusicTrack(currentTrack) ? "YandexMusic"
+                        : MediaCacheIdentity.IsSpotifyTrack(currentTrack) ? "Spotify"
                         : MediaCacheIdentity.IsSoundCloudTrack(currentTrack) ? "SoundCloud"
                         : "YouTube",
                     SubjectType = "track",
@@ -141,6 +143,7 @@ public sealed class YouTubeCacheStateApplier(
                     && (
                         track.VideoId.StartsWith(MediaCacheIdentityConstants.SoundCloudIdPrefix)
                         || track.VideoId.StartsWith(MediaCacheIdentityConstants.YandexMusicIdPrefix)
+                        || track.VideoId.StartsWith(MediaCacheIdentityConstants.SpotifyIdPrefix)
                     )
                 )
             )

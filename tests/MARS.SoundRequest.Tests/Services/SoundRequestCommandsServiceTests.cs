@@ -11,6 +11,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Tests.Grpc;
 using MARS.TestKit;
@@ -98,12 +99,28 @@ public class SoundRequestCommandsServiceTests : IDisposable
         _commands = CreateCommands(new SoundRequestConfiguration());
     }
 
-    private SoundRequestCommandsService CreateCommands(SoundRequestConfiguration configuration) =>
+    private SoundRequestCommandsService CreateCommands(
+        SoundRequestConfiguration configuration,
+        SpotifyConfiguration? spotifyConfiguration = null,
+        RecordingHttpMessageHandler? spotifyHandler = null
+    ) =>
         new(
             _youTubeApi.Object,
             _youTubeCache.Object,
             new SoundCloudResolver(_mediaApi.Object, NullLogger<SoundCloudResolver>.Instance),
             new YandexMusicResolver(_mediaApi.Object, NullLogger<YandexMusicResolver>.Instance),
+            new SpotifyResolver(
+                new SpotifyApiClient(
+                    new HttpClient(
+                        spotifyHandler
+                            ?? new RecordingHttpMessageHandler(_ =>
+                                RecordingHttpMessageHandler.Json("{}")
+                            )
+                    ),
+                    Options.Create(spotifyConfiguration ?? new SpotifyConfiguration()),
+                    NullLogger<SpotifyApiClient>.Instance
+                )
+            ),
             _queue,
             _factory,
             _player,
@@ -202,6 +219,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
     [InlineData("https://youtu.be/dQw4w9WgXcQ")]
     [InlineData("https://soundcloud.com/artist/track")]
     [InlineData("https://music.yandex.ru/album/39688866/track/143540328")]
+    [InlineData("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")]
     public async Task KnownLinksAreRecognisedAsLinks(string link)
     {
         await InitializeAsync();
@@ -1249,6 +1267,158 @@ public class SoundRequestCommandsServiceTests : IDisposable
             Times.Never
         );
         Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    [Fact]
+    public async Task SpotifyLinkResolvesMetadataAndPicksClosestYouTubeDuration()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        const string spotifyId = "4uLU6hMCjMI75M1A2tKUQC";
+        var handler = new RecordingHttpMessageHandler(request =>
+            request.RequestUri!.AbsolutePath.EndsWith("/api/token", StringComparison.Ordinal)
+                ? RecordingHttpMessageHandler.Json(
+                    """{ "access_token": "token", "expires_in": 3600 }"""
+                )
+                : RecordingHttpMessageHandler.Json(
+                    """
+                    {
+                      "name": "Never Gonna Give You Up",
+                      "duration_ms": 213000,
+                      "artists": [{ "name": "Rick Astley" }],
+                      "album": { "images": [{ "url": "https://img.test/cover.jpg", "width": 640 }] }
+                    }
+                    """
+                )
+        );
+        _youTubeApi
+            .Setup(api =>
+                api.SearchVideosAsync(
+                    "Rick Astley - Never Gonna Give You Up",
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync([
+                new YouTubeVideoInfo(
+                    "aaaaaaaaaaa",
+                    "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+                    "Clip",
+                    "Rick Astley",
+                    TimeSpan.FromSeconds(60),
+                    null
+                ),
+                new YouTubeVideoInfo(
+                    "bbbbbbbbbbb",
+                    "https://www.youtube.com/watch?v=bbbbbbbbbbb",
+                    "Official",
+                    "Rick Astley",
+                    TimeSpan.FromSeconds(212),
+                    null
+                ),
+            ]);
+        var commands = CreateCommands(
+            new SoundRequestConfiguration(),
+            new SpotifyConfiguration
+            {
+                ClientId = "client-id",
+                ClientSecret = "client-secret",
+                ApiBaseUrl = "https://api.spotify.test",
+                AccountsBaseUrl = "https://accounts.spotify.test",
+            },
+            handler
+        );
+
+        var answer = await commands.AddTrackAsync(
+            $"https://open.spotify.com/track/{spotifyId}",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer, StringComparison.Ordinal);
+        var added = (await _queue.GetQueueAsync()).Single(item =>
+            item.Track!.VideoId == $"spotify:{spotifyId}"
+        );
+        Assert.Equal("Never Gonna Give You Up", added.Track!.TrackName);
+        Assert.Equal(["Rick Astley"], added.Track.Authors!);
+        Assert.Equal("https://img.test/cover.jpg", added.Track.ArtworkUrl?.ToString());
+        Assert.Contains("bbbbbbbbbbb", added.Track.Url.ToString(), StringComparison.Ordinal);
+        Assert.Equal(TimeSpan.FromSeconds(212), added.Track.Duration);
+        _youTubeCache.Verify(
+            cache =>
+                cache.EnsureAsync(
+                    $"sp-{spotifyId}",
+                    It.IsAny<string>(),
+                    false,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task SpotifyLinkWithoutCredentialsReportsConfigurationMessage()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+
+        var answer = await _commands.AddTrackAsync(
+            "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Spotify отключен в конфигурации SoundRequest", answer);
+        _youTubeApi.Verify(
+            api =>
+                api.SearchVideosAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    [Theory]
+    [InlineData("https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX")]
+    [InlineData("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")]
+    public async Task SpotifyAlbumAndPlaylistLinksAreRejected(string link)
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var commands = CreateCommands(
+            new SoundRequestConfiguration(),
+            new SpotifyConfiguration { ClientId = "client-id", ClientSecret = "client-secret" }
+        );
+
+        var answer = await commands.AddTrackAsync(
+            link,
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Поддерживаются только ссылки на отдельные треки Spotify", answer);
+        Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    [Fact]
+    public async Task SpotifyPlaylistIsRejectedThroughPlaylistCommand()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+
+        var answer = await _commands.AddPlaylistAsync(
+            "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(
+            "Плейлисты и альбомы Spotify не поддерживаются: используйте ссылку на отдельный трек",
+            answer
+        );
     }
 
     [Fact]

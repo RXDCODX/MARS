@@ -83,6 +83,35 @@ public sealed class MediaCacheIdentityTests
     }
 
     [Fact]
+    public void SpotifyTrackUsesSpKeyAndYouTubeSourceUrl()
+    {
+        const string youtubeUrl = "https://www.youtube.com/watch?v=MV_3Dpw-BRY";
+        var track = new BaseTrackInfo
+        {
+            TrackName = "Never Gonna Give You Up",
+            Url = new Uri(youtubeUrl),
+            VideoId = "spotify:4uLU6hMCjMI75M1A2tKUQC",
+        };
+
+        var found = MediaCacheIdentity.TryGetCacheTarget(
+            track,
+            out var cacheKey,
+            out var sourceUrl,
+            out var isAudioOnly
+        );
+
+        Assert.True(found);
+        Assert.Equal("sp-4uLU6hMCjMI75M1A2tKUQC", cacheKey);
+        Assert.Equal(youtubeUrl, sourceUrl);
+        Assert.True(isAudioOnly);
+        Assert.True(MediaCacheIdentity.IsSpotifyTrack(track));
+        Assert.False(MediaCacheIdentity.IsSoundCloudTrack(track));
+        Assert.True(MediaCacheIdentity.IsAudioOnlyTrack(track));
+        Assert.True(MediaCacheIdentity.MatchesCacheKey(track, "sp-4uLU6hMCjMI75M1A2tKUQC"));
+        Assert.False(MediaCacheIdentity.MatchesCacheKey(track, "MV_3Dpw-BRY"));
+    }
+
+    [Fact]
     public void YandexMusicUnsafeAndLongIdIsSanitized()
     {
         var unsafeTrack = new BaseTrackInfo

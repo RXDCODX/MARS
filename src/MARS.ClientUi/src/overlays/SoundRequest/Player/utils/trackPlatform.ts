@@ -1,6 +1,6 @@
 /* eslint-disable unicorn/no-null -- неизвестный источник по контракту резолвится как null */
 
-export type TrackPlatform = "youtube" | "soundcloud" | "yandexmusic";
+export type TrackPlatform = "youtube" | "soundcloud" | "yandexmusic" | "spotify";
 
 export interface TrackPlatformSource {
   videoId?: string | null;
@@ -94,6 +94,12 @@ const platformFromUrl = (value?: string | null): TrackPlatform | null => {
     return "yandexmusic";
   }
 
+  if (hostname === "open.spotify.com" || hostname.endsWith(".spotify.com")) {
+    const segments = pathname.split("/").filter(Boolean);
+
+    return segments.includes("track") ? "spotify" : null;
+  }
+
   return null;
 };
 
@@ -119,6 +125,10 @@ export const resolveTrackPlatform = (
 
     if (normalized.startsWith("yandexmusic:")) {
       return "yandexmusic";
+    }
+
+    if (normalized.startsWith("spotify:")) {
+      return "spotify";
     }
 
     if (YOUTUBE_VIDEO_ID_PATTERN.test(videoId)) {
