@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MARS.SoundRequest.Application.Models;
@@ -13,13 +10,11 @@ using Npgsql;
 namespace MARS.SoundRequest.Integration.Tests;
 
 /// <summary>
-/// Заказ Spotify-трека в SoundRequest: настоящий хост, настоящий MARS.YouTube
-/// (поиск и загрузка звука с YouTube), PostgreSQL/RabbitMQ.
-///
-/// Детерминированный тест подменяет HTTP-границу Spotify Web API локальной
-/// заглушкой (секрет Client Credentials в обычный прогон не попадает); живой
-/// тест идёт в настоящий Spotify и пропускается без SPOTIFY_CLIENT_ID и
-/// SPOTIFY_CLIENT_SECRET или без сети.
+/// Заказ Spotify-трека в SoundRequest: настоящий хост, PostgreSQL/RabbitMQ,
+/// медиакеш. Детерминированный тест заменяет заглушками на loopback HTTP-границу
+/// Spotify Web API и MARS.YouTube (поиск и файл аудио), поэтому не зависит от
+/// сети. Живой тест идёт в настоящие Spotify и MARS.YouTube с yt-dlp и
+/// пропускается без SPOTIFY_CLIENT_ID/SPOTIFY_CLIENT_SECRET или без сети.
 /// </summary>
 public sealed class SpotifyPlaybackIntegrationTests
 {
@@ -28,13 +23,39 @@ public sealed class SpotifyPlaybackIntegrationTests
     private const string SpotifyUrl = $"https://open.spotify.com/track/{SpotifyId}";
     private const string ArtworkUrl = "https://i.scdn.co/image/spotify-test";
 
+    private const string SpotifyTrackJson = """
+        {
+          "name": "Never Gonna Give You Up",
+          "duration_ms": 212000,
+          "artists": [{ "name": "Rick Astley" }],
+          "album": { "images": [{ "url": "https://i.scdn.co/image/spotify-test", "width": 640 }] }
+        }
+        """;
+
+    private const string YouTubeSearchJson = """
+        [
+          {
+            "videoId": "aaaaaaaaaaa",
+            "title": "Rick Astley - Never Gonna Give You Up",
+            "author": "Rick Astley",
+            "durationSeconds": 212,
+            "thumbnailUrl": null,
+            "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa"
+          }
+        ]
+        """;
+
+    private const int StubAudioSizeBytes = 120_000;
+
     [Fact]
     public async Task QueuesSpotifyTrackAndCachesAudioFromYouTube()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var spotify = SpotifyStub.Start();
+        await using var spotify = LoopbackHttpStub.Start(RespondSpotify);
+        await using var youtube = LoopbackHttpStub.Start(RespondYouTube);
 
         await RunQueuedSpotifyTrackAsync(
+            youtube.BaseAddress,
             spotify.BaseAddress,
             "integration-client",
             "integration-secret",
@@ -65,30 +86,13 @@ public sealed class SpotifyPlaybackIntegrationTests
             Assert.Skip($"Spotify network is unavailable: {spotifyNetworkError}");
         }
 
-        await RunQueuedSpotifyTrackAsync(
-            spotifyStubBaseAddress: null,
-            clientId!,
-            clientSecret!,
-            expectedArtworkUrl: null,
-            cancellationToken
-        );
-    }
-
-    private static async Task RunQueuedSpotifyTrackAsync(
-        Uri? spotifyStubBaseAddress,
-        string clientId,
-        string clientSecret,
-        string? expectedArtworkUrl,
-        CancellationToken cancellationToken
-    )
-    {
-        var networkError = await LiveDependencies.CheckHttpReachableAsync(
+        var youtubeNetworkError = await LiveDependencies.CheckHttpReachableAsync(
             "https://www.youtube.com/",
             cancellationToken
         );
-        if (networkError is not null)
+        if (youtubeNetworkError is not null)
         {
-            Assert.Skip($"YouTube network is unavailable: {networkError}");
+            Assert.Skip($"YouTube network is unavailable: {youtubeNetworkError}");
         }
 
         var (binaryDirectory, binaryError) = await LiveDependencies.EnsureYtDlpBinaryAsync(
@@ -101,23 +105,10 @@ public sealed class SpotifyPlaybackIntegrationTests
 
         var root = Path.Combine(
             Path.GetTempPath(),
-            "mars-soundrequest-spotify-" + Guid.NewGuid().ToString("N")
+            "mars-soundrequest-spotify-youtube-" + Guid.NewGuid().ToString("N")
         );
         var youtubeWork = Path.Combine(root, "youtube-work");
-        var cacheWork = Path.Combine(root, "cache-work");
         Directory.CreateDirectory(youtubeWork);
-        Directory.CreateDirectory(cacheWork);
-
-        List<string> spotifyArguments =
-        [
-            $"--Spotify:ClientId={clientId}",
-            $"--Spotify:ClientSecret={clientSecret}",
-        ];
-        if (spotifyStubBaseAddress is not null)
-        {
-            spotifyArguments.Add($"--Spotify:ApiBaseUrl={spotifyStubBaseAddress}");
-            spotifyArguments.Add($"--Spotify:AccountsBaseUrl={spotifyStubBaseAddress}");
-        }
 
         try
         {
@@ -136,6 +127,50 @@ public sealed class SpotifyPlaybackIntegrationTests
                 cancellationToken: cancellationToken
             );
 
+            await RunQueuedSpotifyTrackAsync(
+                youtube.BaseAddress,
+                spotifyStubBaseAddress: null,
+                clientId!,
+                clientSecret!,
+                expectedArtworkUrl: null,
+                cancellationToken
+            );
+        }
+        finally
+        {
+            TryDeleteDirectory(root);
+        }
+    }
+
+    private static async Task RunQueuedSpotifyTrackAsync(
+        Uri youtubeBaseAddress,
+        Uri? spotifyStubBaseAddress,
+        string clientId,
+        string clientSecret,
+        string? expectedArtworkUrl,
+        CancellationToken cancellationToken
+    )
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            "mars-soundrequest-spotify-" + Guid.NewGuid().ToString("N")
+        );
+        var cacheWork = Path.Combine(root, "cache-work");
+        Directory.CreateDirectory(cacheWork);
+
+        List<string> spotifyArguments =
+        [
+            $"--Spotify:ClientId={clientId}",
+            $"--Spotify:ClientSecret={clientSecret}",
+        ];
+        if (spotifyStubBaseAddress is not null)
+        {
+            spotifyArguments.Add($"--Spotify:ApiBaseUrl={spotifyStubBaseAddress}");
+            spotifyArguments.Add($"--Spotify:AccountsBaseUrl={spotifyStubBaseAddress}");
+        }
+
+        try
+        {
             await using var soundRequest = await ServiceHostScenario.StartAsync(
                 "src/MARS.SoundRequest/MARS.SoundRequest.Host/MARS.SoundRequest.Host.csproj",
                 usesDatabase: true,
@@ -143,7 +178,7 @@ public sealed class SpotifyPlaybackIntegrationTests
                 usesRabbitMq: true,
                 extraArguments:
                 [
-                    $"--YouTube:BaseUrl={youtube.BaseAddress}",
+                    $"--YouTube:BaseUrl={youtubeBaseAddress}",
                     "--YouTube:TimeoutMinutes=3",
                     $"--YouTubeCache:WorkDirectory={cacheWork}",
                     "--YouTubeCache:PersistentWindowTracks=1",
@@ -246,6 +281,43 @@ public sealed class SpotifyPlaybackIntegrationTests
         {
             TryDeleteDirectory(root);
         }
+    }
+
+    private static LoopbackHttpStub.Response RespondSpotify(string method, string path)
+    {
+        if (method == "POST" && path == "/api/token")
+        {
+            return LoopbackHttpStub.Response.Json(
+                """{ "access_token": "integration-token", "expires_in": 3600 }"""
+            );
+        }
+
+        if (method == "GET" && path.StartsWith("/v1/tracks/", StringComparison.Ordinal))
+        {
+            return LoopbackHttpStub.Response.Json(SpotifyTrackJson);
+        }
+
+        return LoopbackHttpStub.Response.NotFound();
+    }
+
+    private static LoopbackHttpStub.Response RespondYouTube(string method, string path)
+    {
+        if (method == "GET" && path == "/api/YouTube/search")
+        {
+            return LoopbackHttpStub.Response.Json(YouTubeSearchJson);
+        }
+
+        if (method == "GET" && path == "/api/YouTube/media/file")
+        {
+            return new LoopbackHttpStub.Response(
+                200,
+                "OK",
+                "audio/mp4",
+                new byte[StubAudioSizeBytes]
+            );
+        }
+
+        return LoopbackHttpStub.Response.NotFound();
     }
 
     private static async Task ClearLegacySeedAsync(
@@ -378,133 +450,5 @@ public sealed class SpotifyPlaybackIntegrationTests
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-    }
-
-    /// <summary>
-    /// Spotify Web API на loopback: выдача токена и метаданные трека. Граница
-    /// секрета (Client Credentials) заменена заглушкой, клиент и парсинг настоящие.
-    /// </summary>
-    private sealed class SpotifyStub : IAsyncDisposable
-    {
-        private const string TrackJson = """
-            {
-              "name": "Never Gonna Give You Up",
-              "duration_ms": 212000,
-              "artists": [{ "name": "Rick Astley" }],
-              "album": { "images": [{ "url": "https://i.scdn.co/image/spotify-test", "width": 640 }] }
-            }
-            """;
-
-        private readonly TcpListener _listener;
-        private readonly CancellationTokenSource _cts = new();
-        private readonly Task _acceptLoop;
-
-        private SpotifyStub(TcpListener listener, Uri baseAddress)
-        {
-            _listener = listener;
-            BaseAddress = baseAddress;
-            _acceptLoop = AcceptLoopAsync(_cts.Token);
-        }
-
-        public Uri BaseAddress { get; }
-
-        public static SpotifyStub Start()
-        {
-            var listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
-            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-
-            return new SpotifyStub(listener, new Uri($"http://127.0.0.1:{port}"));
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await _cts.CancelAsync();
-            _listener.Stop();
-
-            try
-            {
-                await _acceptLoop;
-            }
-            catch (OperationCanceledException) { }
-
-            _cts.Dispose();
-        }
-
-        private async Task AcceptLoopAsync(CancellationToken cancellationToken)
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                TcpClient client;
-                try
-                {
-                    client = await _listener.AcceptTcpClientAsync(cancellationToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-                catch (ObjectDisposedException)
-                {
-                    return;
-                }
-
-                _ = HandleAsync(client, cancellationToken);
-            }
-        }
-
-        private static async Task HandleAsync(TcpClient client, CancellationToken cancellationToken)
-        {
-            using (client)
-            {
-                try
-                {
-                    var stream = client.GetStream();
-                    using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
-                    var requestLine = await reader.ReadLineAsync(cancellationToken);
-                    if (requestLine is null)
-                    {
-                        return;
-                    }
-
-                    string? header;
-                    do
-                    {
-                        header = await reader.ReadLineAsync(cancellationToken);
-                    } while (!string.IsNullOrEmpty(header));
-
-                    var parts = requestLine.Split(' ');
-                    var method = parts[0];
-                    var path = parts.Length > 1 ? parts[1] : "/";
-                    var (status, body) = Respond(method, path.Split('?')[0]);
-                    var payload = Encoding.UTF8.GetBytes(body);
-                    var head =
-                        $"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {payload.Length}\r\nConnection: close\r\n\r\n";
-
-                    await stream.WriteAsync(Encoding.ASCII.GetBytes(head), cancellationToken);
-                    await stream.WriteAsync(payload, cancellationToken);
-                }
-                catch (IOException) { }
-                catch (OperationCanceledException) { }
-            }
-        }
-
-        private static (string Status, string Body) Respond(string method, string path)
-        {
-            if (method == "POST" && path == "/api/token")
-            {
-                return (
-                    "200 OK",
-                    """{ "access_token": "integration-token", "expires_in": 3600 }"""
-                );
-            }
-
-            if (method == "GET" && path.StartsWith("/v1/tracks/", StringComparison.Ordinal))
-            {
-                return ("200 OK", TrackJson);
-            }
-
-            return ("404 Not Found", "{}");
-        }
     }
 }
