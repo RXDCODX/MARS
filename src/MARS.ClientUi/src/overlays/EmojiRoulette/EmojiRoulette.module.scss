@@ -22,9 +22,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(2px, 1vh, 10px);
+  gap: clamp(2px, 0.8vh, 8px);
   max-width: 96vw;
-  padding: clamp(6px, 1.5vh, 24px) clamp(8px, 2vw, 40px);
+  max-height: 100%;
+  padding: clamp(4px, 1.2vh, 20px) clamp(4px, 1.5vw, 32px);
   border: clamp(1px, 0.2vw, 2px) solid rgb(247 0 255 / 38%);
   border-radius: clamp(10px, 2.5vw, 32px);
   background: rgb(10 10 18 / 62%);
@@ -37,7 +38,7 @@
 
 .userName {
   max-width: 100%;
-  font-size: clamp(14px, min(7vw, 9vh), 64px);
+  font-size: clamp(16px, min(8vw, 11vh), 72px);
   font-weight: 900;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -49,9 +50,9 @@
 .reels {
   box-sizing: border-box;
   display: flex;
-  gap: clamp(3px, 1vw, 16px);
+  gap: clamp(2px, 0.6vw, 12px);
   max-width: 100%;
-  padding: clamp(2px, 0.6vh, 10px);
+  padding: clamp(1px, 0.4vh, 8px);
   border-radius: clamp(8px, 1.6vw, 24px);
   background: rgb(0 0 0 / 45%);
   box-shadow: inset 0 0 clamp(8px, 2vw, 30px) rgb(0 0 0 / 60%);
@@ -61,8 +62,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(64px, min(24vw, 32vh), 320px);
-  height: clamp(64px, min(24vw, 32vh), 320px);
+  width: clamp(64px, min(25vw, 42vh), 320px);
+  height: clamp(64px, min(25vw, 42vh), 320px);
   border: clamp(1px, 0.25vw, 3px) solid rgb(255 255 255 / 22%);
   border-radius: clamp(8px, 1.8vw, 22px);
   background: rgb(255 255 255 / 6%);
@@ -80,8 +81,8 @@
 }
 
 .emote {
-  width: 78%;
-  height: 78%;
+  width: 82%;
+  height: 82%;
   object-fit: contain;
 }
 
@@ -97,14 +98,14 @@
 }
 
 .miss {
-  font-size: clamp(11px, 5vw, 48px);
+  font-size: clamp(22px, min(6vw, 10vh), 48px);
   color: rgb(255 255 255 / 62%);
   opacity: 0;
   animation: result-fade 500ms ease-out forwards;
 }
 
 .sameEmoji {
-  font-size: clamp(12px, 5.5vw, 56px);
+  font-size: clamp(24px, min(7vw, 11vh), 64px);
   color: #f700ff;
   text-shadow:
     0 0 clamp(6px, 1.5vw, 20px) rgb(247 0 255 / 60%),
@@ -113,7 +114,7 @@
 }
 
 .jackpot {
-  font-size: clamp(13px, 6vw, 64px);
+  font-size: clamp(28px, min(8vw, 12vh), 84px);
   color: #fff3bf;
   text-shadow:
     0 0 24px rgb(255 212 59 / 70%),
