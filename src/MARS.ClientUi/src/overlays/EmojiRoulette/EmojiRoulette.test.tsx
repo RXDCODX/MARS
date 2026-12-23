@@ -145,9 +145,37 @@ describe("EmojiRoulette", () => {
     });
 
     expect(screen.getByTestId("text-result")).toHaveTextContent(
-      "ДЖЕКПОТ! Возвращено 320 баллов (3 погашений)"
+      "ДЖЕКПОТ! Возвращено 320 баллов (3 погашения)"
     );
   });
+
+  it.each([
+    [1, 1, "ДЖЕКПОТ! Возвращено 1 балл (1 погашение)"],
+    [3, 3, "ДЖЕКПОТ! Возвращено 3 балла (3 погашения)"],
+    [5, 5, "ДЖЕКПОТ! Возвращено 5 баллов (5 погашений)"],
+    [21, 21, "ДЖЕКПОТ! Возвращено 21 балл (21 погашение)"],
+  ])(
+    "Jackpot согласует числительные: %i баллов, %i погашений",
+    (refundedPoints, refundedRedemptions, expected) => {
+      render(
+        <EmojiRoulette
+          result={result({
+            slots: [kappa, kappa, kappa],
+            outcome: "Jackpot",
+            refundedPoints,
+            refundedRedemptions,
+          })}
+          onComplete={vi.fn()}
+        />
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(7500);
+      });
+
+      expect(screen.getByTestId("text-result")).toHaveTextContent(expected);
+    }
+  );
 
   it("барабаны крутятся и останавливаются на выпавших эмодзи", () => {
     render(<EmojiRoulette result={result()} onComplete={vi.fn()} />);

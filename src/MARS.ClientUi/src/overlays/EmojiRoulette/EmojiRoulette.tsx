@@ -28,6 +28,27 @@ export const TOTAL_DURATION_MS = 8000;
 
 const SPIN_FRAME_MS = 100;
 
+/** Русская форма слова для числа: 1 балл, 3 балла, 5 баллов. */
+function plural(count: number, one: string, few: string, many: string): string {
+  const absolute = Math.abs(count) % 100;
+  const lastDigit = absolute % 10;
+
+  if (absolute > 10 && absolute < 20) {
+    return many;
+  }
+
+  if (lastDigit === 1) {
+    return one;
+  }
+
+  return lastDigit >= 2 && lastDigit <= 4 ? few : many;
+}
+
+const pointsWord = (count: number) =>
+  plural(count, "балл", "балла", "баллов");
+const redemptionsWord = (count: number) =>
+  plural(count, "погашение", "погашения", "погашений");
+
 export function emoteImageUrl(slot: EmojiRouletteSlot): string {
   return `${getApiBaseUrl()}/api/Twitch/emotes/${slot.provider}/${slot.scope}/${slot.emoteId}/image`;
 }
@@ -69,10 +90,10 @@ export default function EmojiRoulette({ result, onComplete }: Properties) {
         : styles.miss;
   const resultText =
     outcome === "Jackpot"
-      ? `ДЖЕКПОТ! Возвращено ${refundedPoints} баллов (${refundedRedemptions} погашений)`
+      ? `ДЖЕКПОТ! Возвращено ${refundedPoints} ${pointsWord(refundedPoints)} (${refundedRedemptions} ${redemptionsWord(refundedRedemptions)})`
       : outcome === "SameEmoji"
         ? refundedPoints > 0
-          ? `+${refundedPoints} баллов возвращено`
+          ? `+${refundedPoints} ${pointsWord(refundedPoints)} возвращено`
           : "возврат баллов не удался"
         : "Не повезло...";
 
