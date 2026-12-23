@@ -3,6 +3,152 @@
     <IntermediateOutputPath>$(IntermediateOutputPath.Replace('\\', '/'))</IntermediateOutputPath>
   </PropertyGroup>
 
+  <!--
+    Единый файл общих констант. Путь можно переопределить свойством
+    ConstantsFilePath: так тест проверяет валидатор на временных фикстурах.
+  -->
+  <PropertyGroup>
+    <ConstantsFilePath Condition="'$(ConstantsFilePath)' == ''">$(MSBuildThisFileDirectory).constants</ConstantsFilePath>
+  </PropertyGroup>
+
+  <!--
+    Валидация .constants перед каждой сборкой: пустое значение, заглушка,
+    дубликат ключа или отсутствие обязательных двух строк комментария роняют
+    сборку проекта, а не только CI. Задача инлайновая: отдельная сборка
+    инструмента в каждом образе была бы дороже самой проверки.
+  -->
+  <UsingTask TaskName="ValidateConstantsFileTask" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ConstantsFilePath ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+        const string ReferencePrefix = "# Где в C#:";
+
+        var keyPattern = new Regex("^[A-Za-z_][A-Za-z0-9_]*=");
+        var placeholderPattern = new Regex(
+            "^\\s*(<.*>|TODO|CHANGE_ME|REPLACE_ME)\\s*$",
+            RegexOptions.IgnoreCase);
+
+        if (string.IsNullOrWhiteSpace(ConstantsFilePath) || !File.Exists(ConstantsFilePath))
+        {
+            Log.LogError(
+                "Файл констант не найден: {0}. Он лежит в корне репозитория (или задан ConstantsFilePath) и копируется в Docker-образ.",
+                ConstantsFilePath);
+        }
+        else
+        {
+            var lines = File.ReadAllLines(ConstantsFilePath);
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            for (var index = 0; index < lines.Length; index++)
+            {
+                var trimmed = lines[index].Trim();
+
+                if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var lineNumber = index + 1;
+                var keyMatch = keyPattern.Match(trimmed);
+
+                if (!keyMatch.Success)
+                {
+                    Log.LogError(
+                        "{0}:{1}: строка не похожа на KEY=VALUE: '{2}'.",
+                        ConstantsFilePath,
+                        lineNumber,
+                        trimmed);
+                    continue;
+                }
+
+                var key = trimmed.Substring(0, trimmed.IndexOf('='));
+                var value = trimmed.Substring(trimmed.IndexOf('=') + 1).Trim();
+
+                if (seen.TryGetValue(key, out var firstLine))
+                {
+                    Log.LogError(
+                        "{0}:{1}: ключ {2} уже объявлен в строке {3}.",
+                        ConstantsFilePath,
+                        lineNumber,
+                        key,
+                        firstLine);
+                }
+                else
+                {
+                    seen[key] = lineNumber;
+                }
+
+                if (value.Length == 0)
+                {
+                    Log.LogError(
+                        "{0}:{1}: у ключа {2} пустое значение.",
+                        ConstantsFilePath,
+                        lineNumber,
+                        key);
+                }
+                else if (placeholderPattern.IsMatch(value))
+                {
+                    Log.LogError(
+                        "{0}:{1}: у ключа {2} значение-заглушка '{3}'.",
+                        ConstantsFilePath,
+                        lineNumber,
+                        key,
+                        value);
+                }
+
+                if (index < 2)
+                {
+                    Log.LogError(
+                        "{0}:{1}: перед ключом {2} нужны две строки комментария: описание и '{3}'.",
+                        ConstantsFilePath,
+                        lineNumber,
+                        key,
+                        ReferencePrefix);
+                    continue;
+                }
+
+                var descriptionLine = lines[index - 2].Trim();
+                var referenceLine = lines[index - 1].Trim();
+
+                if (!descriptionLine.StartsWith("#", StringComparison.Ordinal)
+                    || descriptionLine.StartsWith(ReferencePrefix, StringComparison.Ordinal)
+                    || descriptionLine.Length <= 1)
+                {
+                    Log.LogError(
+                        "{0}:{1}: первой строкой комментария перед ключом {2} должно быть описание константы.",
+                        ConstantsFilePath,
+                        lineNumber,
+                        key);
+                }
+
+                if (!referenceLine.StartsWith(ReferencePrefix, StringComparison.Ordinal)
+                    || referenceLine.Substring(ReferencePrefix.Length).Trim().Length == 0)
+                {
+                    Log.LogError(
+                        "{0}:{1}: второй строкой комментария перед ключом {2} должна быть ссылка '{3} <путь: Тип.Член>' или '{3} нет объявления (используется в compose/скриптах)'.",
+                        ConstantsFilePath,
+                        lineNumber,
+                        key,
+                        ReferencePrefix);
+                }
+            }
+        }
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="ValidateConstantsFile" BeforeTargets="PrepareForBuild">
+    <ValidateConstantsFileTask ConstantsFilePath="$(ConstantsFilePath)" />
+  </Target>
+
   <!-- EF Core generates block-scoped namespaces. Include the same design-time
        services in every project that references EFCore.Design, including test
        helpers, so migrations, metadata and snapshots use file-scoped namespaces. -->

@@ -13,7 +13,8 @@ BuildKit cache mounts, пересборка одного сервиса и пр�
 Каждый .NET-образ собирается из четырёх стадий:
 
 1. `restore` — копирует `Directory.*.props`, `Directory.Build.targets`,
-   `global.json`, `nuget.config`, `docker/shared.csproj` и только `.csproj`
+   `global.json`, `nuget.config`, `.constants`, `docker/shared.csproj` и только
+   `.csproj`
    проектов из `src`, затем выполняет `dotnet restore shared.csproj` с cache
    mount для NuGet. `docker/shared.csproj` через wildcard-ссылки покрывает все
    общие проекты и не содержит кода: новые проекты в этих каталогах не требуют

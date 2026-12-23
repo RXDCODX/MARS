@@ -24,7 +24,7 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
 # собранный слой restore/shared переиспользуется всеми образами сервисов.
 # Меняется только код конкретного сервиса — его слой publish и пересобирается.
 FROM sdk AS restore
-COPY Directory.Packages.props Directory.Build.props Directory.Build.targets global.json nuget.config docker/shared.csproj ./
+COPY Directory.Packages.props Directory.Build.props Directory.Build.targets global.json nuget.config .constants docker/shared.csproj ./
 COPY --parents src/*/*.csproj src/*/*/*.csproj ./
 RUN --mount=type=cache,target=/root/.nuget/packages,id=mars-nuget-packages \
     --mount=type=cache,target=/root/.local/share/NuGet,id=mars-nuget-http \

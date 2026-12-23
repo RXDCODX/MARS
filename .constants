@@ -1,0 +1,107 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# MARS — общие константы стенда.
+#
+# Здесь лежат значения, одинаковые для разработки и боя. Они не секреты:
+# секреты и переменные, различающиеся между стендами, остаются в
+# .env.development.example / .env.production.example.
+#
+# Формат: KEY=VALUE, UPPER_SNAKE. Перед каждым ключом обязательны ровно две
+# строки комментария:
+#   1) что это за константа;
+#   2) `# Где в C#:` — путь к .cs и явное объявление (Тип.Член), либо
+#      `нет объявления (используется в compose/скриптах)`.
+# Сборка падает, если ключ пуст, задублирован, похож на заглушку или не имеет
+# этих двух комментариев.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Логин суперпользователя PostgreSQL.
+# Где в C#: нет объявления (используется в compose/скриптах)
+POSTGRES_USER=mars
+
+# Имя базы-кластера PostgreSQL.
+# Где в C#: нет объявления (используется в compose/скриптах)
+POSTGRES_DB=mars
+
+# Сайт Shikimori API.
+# Где в C#: src/MARS.Shikimori/MARS.Shikimori.Application/Configuration/ShikimoriSettings.cs: ShikimoriSettings.ShikimoriSite
+SHIKIMORI_SITE=https://shikimori.one
+
+# Базовый адрес MARS.AudioController (Windows-хост вне Docker).
+# Где в C#: src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/Configuration/AudioControllerConfiguration.cs: AudioControllerConfiguration.BaseUrl
+AUDIO_CONTROLLER_URL=http://host.docker.internal:30695
+
+# Telegram-канал, куда публикует конвейер 365.
+# Где в C#: src/MARS.Videos365/MARS.Videos365.Application/Configuration/Config365.cs: Config365.TelegramChannelId
+CONFIG365_TELEGRAM_CHANNEL_ID=0
+
+# Размер постоянного кеша треков SoundRequest в PostgreSQL, МБ.
+# Где в C#: src/MARS.SoundRequest/MARS.SoundRequest.Application/YouTubeCache/YouTubeCacheOptions.cs: YouTubeCacheOptions.DbSizeMb
+SOUND_REQUEST_TRACK_CACHE_DB_SIZE_MB=4096
+
+# Размер RAM-кеша треков SoundRequest, МБ.
+# Где в C#: src/MARS.SoundRequest/MARS.SoundRequest.Application/YouTubeCache/YouTubeCacheOptions.cs: YouTubeCacheOptions.RamSizeMb
+SOUND_REQUEST_TRACK_CACHE_RAM_SIZE_MB=1024
+
+# Пользователь Discord, присутствие которого в голосовом канале включает релей TTS.
+# Где в C#: src/MARS.Discord/MARS.Discord.Application/Configuration/DiscordConfiguration.cs: DiscordConfiguration.TtsRelayTargetUserId
+DISCORD_TTS_RELAY_TARGET_USER_ID=0
+
+# Голосовой канал Discord для релея TTS.
+# Где в C#: src/MARS.Discord/MARS.Discord.Application/Configuration/DiscordConfiguration.cs: DiscordConfiguration.TtsRelayTargetVoiceChannelId
+DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID=0
+
+# Гильдия для живых интеграционных тестов Discord.
+# Где в C#: нет объявления (используется в compose/скриптах)
+MARS_DISCORD_TTS_RELAY_GUILD_ID=0
+
+# Голосовой канал для живых интеграционных тестов Discord.
+# Где в C#: нет объявления (используется в compose/скриптах)
+MARS_DISCORD_TTS_RELAY_VOICE_CHANNEL_ID=0
+
+# Пользователь RabbitMQ.
+# Где в C#: src/MARS.Platform/MARS.Platform.Infrastructure.Web.AspNetCore/Configuration/RabbitMqOptions.cs: RabbitMqOptions.UserName
+RABBITMQ_USER=mars
+
+# Интервал повторной просьбы пройти авторизацию Twitch.
+# Где в C#: src/MARS.Twitch/MARS.Twitch.Application/Configuration/TwitchConfiguration.cs: TwitchConfiguration.AuthRequestInterval
+TWITCH_AUTH_REQUEST_INTERVAL=1.00:00:00
+
+# Включает commit/push в git-синхронизации хранилища.
+# Где в C#: src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MediaGitOptions.cs: MediaGitOptions.Enabled
+MEDIA_GIT_ENABLED=false
+
+# Ожидаемый remote git-синхронизации хранилища.
+# Где в C#: src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MediaGitOptions.cs: MediaGitOptions.RepositoryUrl
+MEDIA_GIT_REPOSITORY_URL=https://github.com/RXDCODX/random-memes.git
+
+# Максимальный размер одного загружаемого файла хранилища, МБ.
+# Где в C#: src/MARS.MediaStorage/MARS.MediaStorage.Application/Storage/MediaStorageOptions.cs: MediaStorageOptions.MaxUploadSizeMb
+MEDIA_STORAGE__MAXUPLOAD_SIZEMB=95
+
+# Сколько дней удалённый файл лежит в корзине хранилища.
+# Где в C#: src/MARS.MediaStorage/MARS.MediaStorage.Application/Storage/MediaStorageOptions.cs: MediaStorageOptions.TrashRetentionDays
+MEDIA_STORAGE__TRASHRETENTIONDAYS=30
+
+# Адрес прокси для клиента Telegram.
+# Где в C#: src/MARS.Telegram/MARS.Telegram.Application/Configuration/TelegramConfiguration.cs: TelegramConfiguration.ProxyServer
+TELEGRAM_PROXY_SERVER=egress-proxy
+
+# Порт прокси для клиента Telegram.
+# Где в C#: src/MARS.Telegram/MARS.Telegram.Application/Configuration/TelegramConfiguration.cs: TelegramConfiguration.ProxyPort
+TELEGRAM_PROXY_PORT=7890
+
+# Режим подключения Telegram: MTProto, Http или None.
+# Где в C#: src/MARS.Telegram/MARS.Telegram.Application/Configuration/TelegramConfiguration.cs: TelegramConfiguration.ProxyMode
+TELEGRAM_PROXY_MODE=Http
+
+# Лимит сообщений PyroAlerts от одного пользователя в минуту.
+# Где в C#: src/MARS.Telegram/MARS.Telegram.Application/Configuration/TelegramConfiguration.cs: TelegramConfiguration.PyroAlertsPerUserPerMinute
+TELEGRAM_PYRO_ALERTS_PER_USER_PER_MINUTE=3
+
+# Общий лимит сообщений PyroAlerts в минуту.
+# Где в C#: src/MARS.Telegram/MARS.Telegram.Application/Configuration/TelegramConfiguration.cs: TelegramConfiguration.PyroAlertsGlobalPerMinute
+TELEGRAM_PYRO_ALERTS_GLOBAL_PER_MINUTE=20
+
+# Максимальный размер файла PyroAlerts, МБ.
+# Где в C#: src/MARS.Telegram/MARS.Telegram.Application/Configuration/TelegramConfiguration.cs: TelegramConfiguration.PyroAlertsMaxFileMb
+TELEGRAM_PYRO_ALERTS_MAX_FILE_MB=20
