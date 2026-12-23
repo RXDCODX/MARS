@@ -217,6 +217,42 @@ public sealed class SteamPresenceWorkerTests
     }
 
     [Fact]
+    public async Task LateSessionReplacementIsParkedOnNextRun()
+    {
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            AccountName = "mars",
+            RefreshToken = "token",
+        };
+
+        var worker = Worker();
+        using var cancellation = new CancellationTokenSource();
+
+        // Обрыв случился, но LoggedOffCallback пришёл после проверки в опросе:
+        // первый прогон завершается отменой, а флаг остаётся на сессии.
+        _session.OnLogOn = () =>
+        {
+            _session.IsSessionReplaced = true;
+            cancellation.Cancel();
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            worker.RunOnceAsync(cancellation.Token)
+        );
+
+        _session.OnLogOn = null;
+
+        Assert.False(await worker.RunOnceAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, _session.LogOnCalls);
+        Assert.Contains(
+            "заменена",
+            _connectionState.LastError ?? string.Empty,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public async Task ExecuteLoopRunsUntilStopped()
     {
         var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

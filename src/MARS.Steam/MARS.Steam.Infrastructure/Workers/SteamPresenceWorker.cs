@@ -43,6 +43,7 @@ public sealed class SteamPresenceWorker(
         "Сессия Steam заменена входом с того же аккаунта в другом месте. Войдите заново или остановите второй стенд.";
 
     private string? _rejectedToken;
+    private string? _lastAttemptToken;
     private bool _missingAccountLogged;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -110,6 +111,21 @@ public sealed class SteamPresenceWorker(
             // Steam уже отказал в этом токене: ждём, пока его заменят из UI.
             return false;
         }
+
+        // Поздний LoggedOffCallback: обрыв уже случился, а воркер его ещё не видел.
+        // Тот же токен не пробуем, иначе стенды выбивают друг друга по кругу.
+        if (
+            session.IsSessionReplaced
+            && string.Equals(_lastAttemptToken, account.RefreshToken, StringComparison.Ordinal)
+        )
+        {
+            _rejectedToken = account.RefreshToken;
+            await ReportFailureAsync(account, SessionReplacedMessage, stoppingToken);
+
+            return false;
+        }
+
+        _lastAttemptToken = account.RefreshToken;
 
         var logon = await session.LogOnAsync(
             account.AccountName,
