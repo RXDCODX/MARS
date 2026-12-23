@@ -46,11 +46,21 @@ public class EmojiRouletteHandlerTests
 
         Assert.Equal(8, handler.Cost);
         Assert.Equal(System.Drawing.Color.FromArgb(247, 0, 255), handler.Color);
-        Assert.Contains("3 одинаковых", handler.AlertDescription, StringComparison.Ordinal);
-        Assert.Contains("капп", handler.AlertDescription, StringComparison.OrdinalIgnoreCase);
+
+        var description = handler.AlertDescription;
+        Assert.Equal(
+            "Крути три эмодзи: 3 одинаковых — возврат активации (8 баллов), 3 каппы — возврат всех баллов, потраченных на награды канала!",
+            description
+        );
+        Assert.Contains("3 одинаковых", description, StringComparison.Ordinal);
+        Assert.Contains("возврат активации", description, StringComparison.Ordinal);
+        Assert.Contains("8 баллов", description, StringComparison.Ordinal);
+        Assert.Contains("3 каппы", description, StringComparison.Ordinal);
+        Assert.Contains("возврат всех баллов", description, StringComparison.Ordinal);
+        Assert.Contains("награды канала", description, StringComparison.Ordinal);
         Assert.True(
-            handler.AlertDescription.Length <= 200,
-            $"Промпт длиннее лимита Twitch: {handler.AlertDescription.Length}"
+            description.Length <= 200,
+            $"Промпт длиннее лимита Twitch: {description.Length}"
         );
     }
 

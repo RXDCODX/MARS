@@ -30,7 +30,7 @@ public class EmojiRouletteHandler(
 
     public override string AlertDisplayName { get; set; } = "🎰 Эмодзи-рулетка";
     public override string AlertDescription { get; set; } =
-        "Крути три эмодзи: 3 одинаковых — возврат 8 баллов, 3 каппы — возврат всех баллов, потраченных за баллы канала!";
+        "Крути три эмодзи: 3 одинаковых — возврат активации (8 баллов), 3 каппы — возврат всех баллов, потраченных на награды канала!";
     public override Color Color { get; set; } = Color.FromArgb(247, 0, 255);
     public override int Cost { get; init; } = ActivationCost;
 
