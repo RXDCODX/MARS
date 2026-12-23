@@ -142,8 +142,6 @@ public class HelpCommand(ICommandService commandService) : BaseCommand
                 ? $"\n\n💡 Использование:\n{prefix}{command.CommandName} {string.Join(" ", command.Parameters.Select(p => p.Required ? $"<{p.Name}>" : $"[{p.Name}]"))}"
                 : $"\n\n💡 Использование:\n{prefix}{command.CommandName}";
 
-        var platforms = string.Join(", ", command.AvailablePlatforms.Select(p => p.ToString()));
-
         return $"""
             {commandType}: {prefix}{command.CommandName}
 
@@ -151,8 +149,6 @@ public class HelpCommand(ICommandService commandService) : BaseCommand
             {command.Description}
             {parametersInfo}
             {usage}
-
-            🌐 Доступна на платформах: {platforms}
             """;
     }
 }

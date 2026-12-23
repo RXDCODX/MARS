@@ -33,6 +33,8 @@ service TwitchControlService {
   rpc TimeoutUser (TimeoutUserRequest) returns (BoolResult);
   rpc JoinChannelAndSend (JoinChannelAndSendRequest) returns (BoolResult);
   rpc GetSevenTvEmotes (google.protobuf.Empty) returns (SevenTvEmotesResponse);
+  rpc GetEmoteCatalog (google.protobuf.Empty) returns (EmoteCatalogResponse);
+  rpc RefundUserPendingRedemptions (UserRefundRequest) returns (UserRefundResponse);
 }
 
 message GetUserByLoginRequest {
@@ -157,4 +159,26 @@ message TwitchConnectionState {
 
 message SevenTvEmotesResponse {
   repeated string names = 1;
+}
+
+message EmoteCatalogEntry {
+  string provider = 1;
+  string scope = 2;
+  string emote_id = 3;
+  string name = 4;
+}
+
+message EmoteCatalogResponse {
+  repeated EmoteCatalogEntry entries = 1;
+}
+
+message UserRefundRequest {
+  string user_id = 1;
+  string reason = 2;
+}
+
+message UserRefundResponse {
+  bool success = 1;
+  int32 refunded_count = 2;
+  int64 refunded_points = 3;
 }

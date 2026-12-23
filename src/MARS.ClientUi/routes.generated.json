@@ -66,6 +66,11 @@
       "name": "Edit Random Meme"
     },
     {
+      "path": "/emoji-roulette",
+      "type": "obs",
+      "name": "Эмодзи-рулетка"
+    },
+    {
       "path": "/all-refund",
       "type": "obs",
       "name": "All Refund"

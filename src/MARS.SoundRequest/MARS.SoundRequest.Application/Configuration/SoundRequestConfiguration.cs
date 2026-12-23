@@ -4,5 +4,6 @@ namespace MARS.SoundRequest.Application.Configuration;
 
 public class SoundRequestConfiguration
 {
-    public string[] EnabledPlatforms { get; set; } = ["YouTube", "SoundCloud", "YandexMusic"];
+    public string[] EnabledPlatforms { get; set; } =
+    ["YouTube", "SoundCloud", "YandexMusic", "Spotify"];
 }

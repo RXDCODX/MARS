@@ -19,6 +19,7 @@ using MARS.SoundRequest.Host.Services.Caching;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
@@ -47,6 +48,9 @@ public class Program
         // Configuration
         builder.Services.Configure<SoundRequestConfiguration>(
             builder.Configuration.GetSection(SoundRequestConfigurationConstants.SectionName)
+        );
+        builder.Services.Configure<SpotifyConfiguration>(
+            builder.Configuration.GetSection(SpotifyConfigurationConstants.SectionName)
         );
         builder.Services.Configure<YouTubeCacheOptions>(
             builder.Configuration.GetSection(YouTubeCacheOptionsConstants.SectionName)
@@ -90,6 +94,13 @@ public class Program
         builder.Services.AddSingleton<YouTubeCatalogService>();
         builder.Services.AddSingleton<SoundCloudResolver>();
         builder.Services.AddSingleton<YandexMusicResolver>();
+        builder.Services.AddHttpClient<SpotifyApiClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+        });
+        // Синглтон поверх transient-клиента: кеш токена Spotify живёт в экземпляре,
+        // и новый клиент на каждый резолв терял бы его.
+        builder.Services.AddSingleton<SpotifyResolver>();
 
         builder.Services.AddSingleton<YouTubeCacheRepository>();
         builder.Services.AddSingleton(sp => new YouTubeMediaCacheStore(

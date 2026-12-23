@@ -38,9 +38,10 @@ export const OVERLAY_EVENT_NAMES = [
   "MikuRoll",
   "AdhdConfig",
   "VipAlert",
+  "EmojiRoulette",
 ] as const;
 
-/** Имя одного из 27 методов хаба. Вне списка — ошибка компиляции. */
+/** Имя одного из 28 методов хаба. Вне списка — ошибка компиляции. */
 export type OverlayEventName = (typeof OVERLAY_EVENT_NAMES)[number];
 
 /**
@@ -88,6 +89,7 @@ export type OverlayEventArgs = {
   MikuRoll: [payload: OverlayPayload];
   AdhdConfig: [payload: OverlayPayload];
   VipAlert: [payload: OverlayPayload];
+  EmojiRoulette: [payload: OverlayPayload];
 };
 
 /**

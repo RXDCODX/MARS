@@ -92,6 +92,26 @@ describe("источник плеера SoundRequest", () => {
     expect(isWaitingForCache(ready)).toBe(false);
   });
 
+  it("Spotify с videoId ждёт mediaUrl и не отдаёт ссылку на YouTube-страницу", () => {
+    const pending = {
+      url: "https://www.youtube.com/watch?v=MV_3Dpw-BRY",
+      videoId: "spotify:4uLU6hMCjMI75M1A2tKUQC",
+      cacheStatus: "queued" as const,
+    };
+
+    expect(isExternalAudioTrack(pending)).toBe(true);
+    expect(resolvePlayerSource(pending)).toBeUndefined();
+    expect(isWaitingForCache(pending)).toBe(true);
+
+    const ready = {
+      ...pending,
+      mediaUrl: "/api/SoundRequest/cache/sp-4uLU6hMCjMI75M1A2tKUQC/audio.m4a",
+      cacheStatus: "ready" as const,
+    };
+    expect(resolvePlayerSource(ready)).toBe(ready.mediaUrl);
+    expect(isWaitingForCache(ready)).toBe(false);
+  });
+
   it("не отдаёт url, пока кеш не готов", () => {
     const track = { url, cacheStatus: "downloading" as const };
 

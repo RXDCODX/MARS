@@ -4,10 +4,13 @@ using Grpc.Core;
 using MARS.Shared.Contracts.Twitch.Control;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Grpc;
+using MARS.Twitch.Domain.Entities;
+using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.AutoMessages;
 using MARS.Twitch.Infrastructure.Services.BlackList;
 using MARS.Twitch.Infrastructure.Services.Connection;
+using MARS.Twitch.Infrastructure.Services.Emotes;
 using MARS.Twitch.Infrastructure.Services.EventSub;
 using MARS.Twitch.Infrastructure.Services.HelloVideos;
 using MARS.Twitch.Infrastructure.Services.Management;
@@ -16,6 +19,7 @@ using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 using MARS.Twitch.Infrastructure.Services.Rewards;
 using MARS.Twitch.Infrastructure.Services.StreamManagement;
 using MARS.Twitch.Tests.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -58,6 +62,8 @@ public class TwitchControlGrpcServiceTests
             null,
             null,
             Mock.Of<IBusinessActivityLogger>(),
+            null, // IEmoteCatalogCache
+            null, // PendingRedemptionRefunder
             NullLogger<TwitchControlGrpcService>.Instance
         );
 
@@ -97,7 +103,43 @@ public class TwitchControlGrpcServiceTests
         );
     }
 
-    private static TwitchControlGrpcService CreateService(ITwitchClient client)
+    [Fact]
+    public async Task GetEmoteCatalogFallsBackToDatabaseAndWarmsCache()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new TwitchTestDbContextFactory();
+        await using (var db = await factory.CreateDbContextAsync(cancellationToken))
+        {
+            db.Emotes.Add(
+                new ChatEmote
+                {
+                    Provider = "twitch",
+                    Scope = "global",
+                    EmoteId = "25",
+                    Name = "Kappa",
+                    ContentType = "image/png",
+                    ImageBytes = [1, 2, 3],
+                }
+            );
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        var cache = new InMemoryEmoteCatalogCache();
+        var service = CreateService(Mock.Of<ITwitchClient>(), factory, cache);
+
+        var response = await service.GetEmoteCatalog(new Empty(), Mock.Of<ServerCallContext>());
+
+        var entry = Assert.Single(response.Entries);
+        Assert.Equal("twitch", entry.Provider);
+        Assert.Equal("Kappa", entry.Name);
+        Assert.NotNull(cache.Catalog);
+        Assert.Equal("25", Assert.Single(cache.Catalog!).EmoteId);
+    }
+
+    private static TwitchControlGrpcService CreateService(
+        ITwitchClient client,
+        IDbContextFactory<TwitchDbContext>? twitchDbContextFactory = null,
+        IEmoteCatalogCache? emoteCatalogCache = null
+    )
     {
         var eventSub = new Mock<EventSubService>(
             Mock.Of<ITwitchAPI>(),
@@ -123,9 +165,11 @@ public class TwitchControlGrpcServiceTests
             null,
             null,
             null,
-            null,
-            null,
+            null, // TwitchUserInfoService
+            twitchDbContextFactory,
             Mock.Of<IBusinessActivityLogger>(),
+            emoteCatalogCache,
+            null, // PendingRedemptionRefunder
             NullLogger<TwitchControlGrpcService>.Instance
         );
     }

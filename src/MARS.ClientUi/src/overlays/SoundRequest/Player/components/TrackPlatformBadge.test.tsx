@@ -44,6 +44,18 @@ describe("TrackPlatformBadge", () => {
     expect(
       screen.getByTestId("track-platform").querySelector("img")
     ).toHaveAttribute("src", expect.stringContaining("yandex-music.svg"));
+
+    rerender(
+      <TrackPlatformBadge track={{ videoId: "spotify:4uLU6hMCjMI75M1A2tKUQC" }} />
+    );
+    expect(screen.getByTestId("track-platform")).toHaveAttribute(
+      "data-platform",
+      "spotify"
+    );
+    expect(screen.getByTestId("track-platform")).toHaveTextContent("Spotify");
+    expect(
+      screen.getByTestId("track-platform").querySelector("img")
+    ).toHaveAttribute("src", expect.stringContaining("spotify.svg"));
   });
 
   it("для неизвестного источника не рендерится", () => {

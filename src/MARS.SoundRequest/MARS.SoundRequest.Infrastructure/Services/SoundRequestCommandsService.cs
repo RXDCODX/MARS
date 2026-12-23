@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.YouTube;
+using MARS.Shared.Constants.SoundRequest;
 using MARS.Shared.Kernel.Observability;
 using MARS.SoundRequest.Application.Configuration;
 using MARS.SoundRequest.Application.Models;
@@ -8,6 +9,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +23,7 @@ public class SoundRequestCommandsService(
     IYouTubeMediaCache youTubeCache,
     SoundCloudResolver soundCloudResolver,
     YandexMusicResolver yandexMusicResolver,
+    SpotifyResolver spotifyResolver,
     SoundRequestUserQueue queue,
     IDbContextFactory<MediaDbContext> dbFactory,
     MainPlayer mainPlayer,
@@ -57,13 +60,27 @@ public class SoundRequestCommandsService(
         var normalizedQuery = NormalizeUrl(query);
         var isSoundCloudUrl = IsSoundCloudUrl(normalizedQuery);
         var isYandexMusicUrl = IsYandexMusicUrl(normalizedQuery);
+        var isSpotifyUrl = SpotifyResolver.IsSpotifyUrl(normalizedQuery);
+        var spotifyTrackId = isSpotifyUrl ? SpotifyResolver.ExtractTrackId(normalizedQuery) : null;
+        var isSpotifyTrackLink = isSpotifyUrl && SpotifyResolver.IsTrackLink(normalizedQuery);
         var isYouTubeAllowed = IsPlatformAllowed("YouTube");
         var isSoundCloudAllowed = IsPlatformAllowed("SoundCloud");
         var isYandexMusicAllowed = IsPlatformAllowed("YandexMusic");
+        var isSpotifyAllowed = IsSpotifyAllowed();
 
-        if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed)
+        if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed && !isSpotifyAllowed)
         {
             result = "SoundRequest отключен в конфигурации";
+            return result;
+        }
+
+        // Ссылка на альбом/плейлист/артиста или нераспознанный URI Spotify.
+        // Ссылка на трек с битым id проходит дальше и получает ошибку распознавания.
+        if (isSpotifyUrl && !isSpotifyTrackLink)
+        {
+            result = isSpotifyAllowed
+                ? "Поддерживаются только ссылки на отдельные треки Spotify"
+                : "Spotify отключен в конфигурации SoundRequest";
             return result;
         }
 
@@ -107,6 +124,13 @@ public class SoundRequestCommandsService(
                         normalizedQuery,
                         cancellationToken
                     );
+                }
+                else if (isSpotifyUrl)
+                {
+                    if (isSpotifyAllowed && spotifyTrackId is not null)
+                    {
+                        info = await ResolveSpotifyTrackAsync(spotifyTrackId, cancellationToken);
+                    }
                 }
                 else if (isYouTubeAllowed)
                 {
@@ -227,6 +251,12 @@ public class SoundRequestCommandsService(
                     ? "не удалось распознать трек Яндекс.Музыки по ссылке"
                     : "Яндекс.Музыка отключена в конфигурации SoundRequest";
             }
+            else if (isSpotifyUrl)
+            {
+                result = isSpotifyAllowed
+                    ? "не удалось распознать трек Spotify по ссылке"
+                    : "Spotify отключен в конфигурации SoundRequest";
+            }
             else
             {
                 result = isYouTubeAllowed
@@ -335,8 +365,9 @@ public class SoundRequestCommandsService(
         var isYouTubeAllowed = IsPlatformAllowed("YouTube");
         var isSoundCloudAllowed = IsPlatformAllowed("SoundCloud");
         var isYandexMusicAllowed = IsPlatformAllowed("YandexMusic");
+        var isSpotifyAllowed = IsSpotifyAllowed();
 
-        if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed)
+        if (!isYouTubeAllowed && !isSoundCloudAllowed && !isYandexMusicAllowed && !isSpotifyAllowed)
         {
             return "SoundRequest отключен в конфигурации";
         }
@@ -366,6 +397,12 @@ public class SoundRequestCommandsService(
                 normalizedPlaylistUrl,
                 cancellationToken
             );
+        }
+        else if (SpotifyResolver.IsSpotifyUrl(normalizedPlaylistUrl))
+        {
+            return isSpotifyAllowed
+                ? "Плейлисты и альбомы Spotify не поддерживаются: используйте ссылку на отдельный трек"
+                : "Spotify отключен в конфигурации SoundRequest";
         }
         else
         {
@@ -1152,6 +1189,7 @@ public class SoundRequestCommandsService(
                     || trimmedUrl.StartsWith("music.yandex.", StringComparison.OrdinalIgnoreCase)
                     || trimmedUrl.Contains("youtube.com", StringComparison.OrdinalIgnoreCase)
                     || trimmedUrl.Contains("youtu.be", StringComparison.OrdinalIgnoreCase)
+                    || trimmedUrl.StartsWith("open.spotify.com", StringComparison.OrdinalIgnoreCase)
                 )
             )
             {
@@ -1232,6 +1270,13 @@ public class SoundRequestCommandsService(
         {
             result = $"yandexmusic:{normalizedQuery}";
         }
+        else if (SpotifyResolver.IsSpotifyUrl(normalizedQuery) && IsSpotifyAllowed())
+        {
+            var spotifyTrackId = SpotifyResolver.ExtractTrackId(normalizedQuery);
+            result = string.IsNullOrWhiteSpace(spotifyTrackId)
+                ? null
+                : string.Concat(MediaCacheIdentityConstants.SpotifyIdPrefix, spotifyTrackId);
+        }
         else
         {
             result = YouTubeVideoId.TryExtract(normalizedQuery, out var videoId) ? videoId : null;
@@ -1302,6 +1347,100 @@ public class SoundRequestCommandsService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Не удалось выполнить поиск YouTube по запросу {Query}", query);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Spotify даёт метаданные, звук играется с YouTube: трек получает
+    /// <c>spotify:{id}</c> и ссылку на подобранное видео, чтобы работали
+    /// дедупликация и обычный медиакеш.
+    /// </summary>
+    private async Task<BaseTrackInfo?> ResolveSpotifyTrackAsync(
+        string trackId,
+        CancellationToken cancellationToken
+    )
+    {
+        BaseTrackInfo? result = null;
+
+        try
+        {
+            var metadata = await spotifyResolver.ResolveTrackAsync(trackId, cancellationToken);
+
+            if (metadata is not null)
+            {
+                var searchQuery =
+                    metadata.Authors.Length > 0
+                        ? $"{string.Join(", ", metadata.Authors)} - {metadata.TrackName}"
+                        : metadata.TrackName;
+                var videos = await youTubeApi.SearchVideosAsync(
+                    searchQuery,
+                    SearchResultLimit,
+                    cancellationToken
+                );
+                var best = PickClosestByDuration(videos, metadata.Duration);
+
+                if (best is not null)
+                {
+                    var youtubeTrack = CreateTrackInfo(best);
+                    result = new BaseTrackInfo
+                    {
+                        Id = Guid.CreateVersion7(DateTime.Now),
+                        VideoId = string.Concat(
+                            MediaCacheIdentityConstants.SpotifyIdPrefix,
+                            trackId
+                        ),
+                        TrackName = metadata.TrackName,
+                        Authors = metadata.Authors,
+                        // Прогресс и автоскип сверяются с реальным аудио.
+                        Duration =
+                            best.Duration is { } duration && duration > TimeSpan.Zero
+                                ? duration
+                                : metadata.Duration,
+                        Url = youtubeTrack.Url,
+                        ArtworkUrl = metadata.ArtworkUrl,
+                        CreatedAt = DateTime.Now,
+                    };
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Не удалось разрешить трек Spotify {TrackId}", trackId);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Видео с длительностью, ближайшей к оригиналу: первый результат поиска
+    /// часто оказывается клипом или ремиксом. Без известной длительности —
+    /// первый результат.
+    /// </summary>
+    private static YouTubeVideoInfo? PickClosestByDuration(
+        IReadOnlyList<YouTubeVideoInfo> videos,
+        TimeSpan target
+    )
+    {
+        YouTubeVideoInfo? result = videos.FirstOrDefault();
+
+        if (target > TimeSpan.Zero)
+        {
+            var timed = videos
+                .Where(video => video.Duration is { } duration && duration > TimeSpan.Zero)
+                .ToList();
+
+            if (timed.Count > 0)
+            {
+                result = timed.MinBy(video =>
+                    Math.Abs((video.Duration!.Value - target).TotalSeconds)
+                );
+            }
         }
 
         return result;
@@ -1484,6 +1623,9 @@ public class SoundRequestCommandsService(
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Без реквизитов приложения Spotify платформа считается отключённой.</summary>
+    private bool IsSpotifyAllowed() => IsPlatformAllowed("Spotify") && spotifyResolver.IsConfigured;
 
     private bool IsPlatformAllowed(string platformName)
     {

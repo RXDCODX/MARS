@@ -268,6 +268,10 @@ public class Program
         // Каталог эмодзи: 7TV, BTTV, FFZ, Twitch (PostgreSQL + Redis + REST).
         builder.Services.AddEmoteCatalog();
 
+        // Возврат ожидающих погашений: Helix-адаптер и обход управляемых наград.
+        builder.Services.AddSingleton<ITwitchRedemptionApi, TwitchLibRedemptionApi>();
+        builder.Services.AddSingleton<PendingRedemptionRefunder>();
+
         // TwitchFollowers
         builder.Services.AddSingleton<FollowerDbService>();
         builder.Services.AddSingleton<TwitchViewersService>();

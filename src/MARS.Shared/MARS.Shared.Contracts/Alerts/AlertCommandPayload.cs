@@ -19,4 +19,5 @@ namespace MARS.Shared.Contracts.Alerts;
 [JsonDerivedType(typeof(MikuRollAlertCommandPayload), "miku_roll")]
 [JsonDerivedType(typeof(MikuMondayAlertCommandPayload), "miku_monday")]
 [JsonDerivedType(typeof(VipAlertCommandPayload), "vip_alert")]
+[JsonDerivedType(typeof(EmojiRouletteAlertCommandPayload), "emoji_roulette")]
 public abstract record AlertCommandPayload;

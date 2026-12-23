@@ -409,9 +409,9 @@ public sealed partial class YouTubeCacheWindowWorker(
             if (kind != YouTubeMediaKind.Audio)
             {
                 throw new InvalidOperationException(
-                    track.IsYandexMusic
-                        ? "Для Яндекс.Музыки кешируется только аудио."
-                        : "Для SoundCloud кешируется только аудио."
+                    track.IsYandexMusic ? "Для Яндекс.Музыки кешируется только аудио."
+                    : track.IsSpotify ? "Для Spotify кешируется только аудио."
+                    : "Для SoundCloud кешируется только аудио."
                 );
             }
 
@@ -576,7 +576,8 @@ public sealed partial class YouTubeCacheWindowWorker(
                         cacheKey,
                         sourceUrl,
                         MediaCacheIdentity.IsSoundCloudTrack(track),
-                        MediaCacheIdentity.IsYandexMusicTrack(track)
+                        MediaCacheIdentity.IsYandexMusicTrack(track),
+                        MediaCacheIdentity.IsSpotifyTrack(track)
                     )
                 );
             }
@@ -684,18 +685,21 @@ public sealed partial class YouTubeCacheWindowWorker(
         string CacheKey,
         string Url,
         bool IsSoundCloud,
-        bool IsYandexMusic
+        bool IsYandexMusic,
+        bool IsSpotify
     )
     {
-        public bool IsAudioOnly => IsSoundCloud || IsYandexMusic;
+        public bool IsAudioOnly => IsSoundCloud || IsYandexMusic || IsSpotify;
 
         public string Platform =>
             IsYandexMusic ? "YandexMusic"
+            : IsSpotify ? "Spotify"
             : IsSoundCloud ? "SoundCloud"
             : "YouTube";
 
         public string SubjectType =>
             IsYandexMusic ? "yandex-music-track"
+            : IsSpotify ? "spotify-track"
             : IsSoundCloud ? "soundcloud-track"
             : "youtube-video";
     }

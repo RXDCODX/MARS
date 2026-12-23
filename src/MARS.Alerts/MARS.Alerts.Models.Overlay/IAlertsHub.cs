@@ -111,4 +111,7 @@ public interface IAlertsHub
 
     /// <summary>Зритель получил VIP на канале.</summary>
     Task VipAlert(VipAlertEvent vipAlert);
+
+    /// <summary>Эмодзи-рулетка.</summary>
+    Task EmojiRoulette(EmojiRouletteEvent emojiRoulette);
 }

@@ -367,6 +367,7 @@ Telegram через `MARS.Telegram`. Старый per-service Serilog sink уд�
 | `APPINSIGHTS_CONNECTION_STRING` | Application Insights, пусто — отключено |
 | `SHIKIMORI_CLIENT_NAME` / `SHIKIMORI_CLIENT_ID` / `SHIKIMORI_CLIENT_SECRET` | Реквизиты приложения Shikimori API для MARS.Shikimori. Пустые значения допустимы: сервис стартует, но запросы к Shikimori будут отклонены как анонимные |
 | `SHIKIMORI_SITE` | Адрес сайта Shikimori, `https://shikimori.one` по умолчанию |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | Реквизиты приложения Spotify Web API (Client Credentials) для заказа треков по ссылке через MARS.SoundRequest. Пустые значения допустимы: сервис стартует, но заказ Spotify отключён; звук берётся с YouTube |
 | `CONFIG365_*` | Конвейер MARS.Videos365. Пустая конфигурация допустима: воркер пишет предупреждение и не запускается |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_ADMIN_ID` | Уведомления администраторам. Пустое значение допустимо: сервис стартует, уведомление пропускается с предупреждением в логе. Второй адресат — `TELEGRAM_ADMIN_ID_2` и так далее |
 | `TELEGRAM_LOG_CHAT_ID` | Чат для уведомлений: cookie-уведомления (например, YouTube) и алерты Grafana (ошибки/фатальные логи через Alertmanager→`MARS.Telegram`). Пусто — откат на `TELEGRAM_ADMIN_ID`. Журнал бизнес-активностей идёт в Loki, а не в этот чат |

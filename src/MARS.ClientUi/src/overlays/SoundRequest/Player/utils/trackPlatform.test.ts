@@ -91,6 +91,9 @@ describe("resolveTrackPlatform", () => {
     expect(resolveTrackPlatform({ videoId: "YANDEXMUSIC:456" })).toBe(
       "yandexmusic"
     );
+    expect(resolveTrackPlatform({ videoId: "SPOTIFY:4uLU6hMCjMI75M1A2tKUQC" })).toBe(
+      "spotify"
+    );
   });
 
   it("не принимает поддельные хосты Яндекс.Музыки", () => {
@@ -111,7 +114,37 @@ describe("resolveTrackPlatform", () => {
         url: "https://example.test/track",
       })
     ).toBeNull();
-    expect(resolveTrackPlatform({ videoId: "spotify:123" })).toBeNull();
+  });
+
+  it("определяет Spotify по videoId и ссылке на трек", () => {
+    expect(resolveTrackPlatform({ videoId: "spotify:4uLU6hMCjMI75M1A2tKUQC" })).toBe(
+      "spotify"
+    );
+    expect(
+      resolveTrackPlatform({
+        url: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc",
+      })
+    ).toBe("spotify");
+    expect(
+      resolveTrackPlatform({
+        url: "https://open.spotify.com/intl-ru/track/4uLU6hMCjMI75M1A2tKUQC",
+      })
+    ).toBe("spotify");
+    expect(
+      resolveTrackPlatform({
+        url: "https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX",
+      })
+    ).toBeNull();
+    expect(
+      resolveTrackPlatform({
+        url: "https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX/track/4uLU6hMCjMI75M1A2tKUQC",
+      })
+    ).toBeNull();
+    expect(
+      resolveTrackPlatform({
+        url: "https://evil.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+      })
+    ).toBeNull();
   });
 
   it("невалидный videoId не мешает fallback по url", () => {

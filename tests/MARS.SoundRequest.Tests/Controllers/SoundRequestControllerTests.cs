@@ -15,6 +15,7 @@ using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Data;
 using MARS.SoundRequest.Infrastructure.Services;
 using MARS.SoundRequest.Infrastructure.Services.SoundCloud;
+using MARS.SoundRequest.Infrastructure.Services.Spotify;
 using MARS.SoundRequest.Infrastructure.Services.YandexMusic;
 using MARS.SoundRequest.Infrastructure.Services.YouTube;
 using MARS.SoundRequest.Tests.Grpc;
@@ -112,6 +113,13 @@ public class SoundRequestControllerTests : IDisposable
             new YandexMusicResolver(
                 new Mock<IYtDlpMediaApi>().Object,
                 NullLogger<YandexMusicResolver>.Instance
+            ),
+            new SpotifyResolver(
+                new SpotifyApiClient(
+                    new HttpClient(),
+                    Options.Create(new SpotifyConfiguration()),
+                    NullLogger<SpotifyApiClient>.Instance
+                )
             ),
             _queue,
             _factory,

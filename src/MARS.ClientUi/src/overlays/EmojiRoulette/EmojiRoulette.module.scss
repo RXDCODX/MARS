@@ -1,0 +1,185 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  padding: 1vh 1vw;
+  overflow: hidden;
+  background: transparent;
+  color: #fff;
+}
+
+// Оверлей встраивается маленьким окном OBS (от 480×300), поэтому все размеры
+// привязаны к вьюпорту с низкими минимумами и потолками для больших экранов.
+// Заголовок «Эмодзи-рулетка» здесь не выводится: название и описание награды
+// живут в метаданных Twitch-награды, а не в оверлее.
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.8vh, 8px);
+  max-width: 96vw;
+  max-height: 100%;
+  padding: clamp(4px, 1.2vh, 20px) clamp(4px, 1.5vw, 32px);
+  border: clamp(1px, 0.2vw, 2px) solid rgb(247 0 255 / 38%);
+  border-radius: clamp(10px, 2.5vw, 32px);
+  background: rgb(10 10 18 / 62%);
+  box-shadow:
+    0 0 clamp(16px, 4vw, 80px) rgb(0 0 0 / 50%),
+    0 0 clamp(8px, 2vw, 40px) rgb(247 0 255 / 22%);
+  backdrop-filter: blur(clamp(4px, 1vw, 12px));
+  text-align: center;
+}
+
+.userName {
+  max-width: 100%;
+  font-size: clamp(16px, min(8vw, 11vh), 72px);
+  font-weight: 900;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-shadow:
+    0 0 16px rgb(0 0 0 / 90%),
+    0 0 12px currentcolor;
+}
+
+.reels {
+  box-sizing: border-box;
+  display: flex;
+  gap: clamp(2px, 0.6vw, 12px);
+  max-width: 100%;
+  padding: clamp(1px, 0.4vh, 8px);
+  border-radius: clamp(8px, 1.6vw, 24px);
+  background: rgb(0 0 0 / 45%);
+  box-shadow: inset 0 0 clamp(8px, 2vw, 30px) rgb(0 0 0 / 60%);
+}
+
+.reel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(64px, min(25vw, 42vh), 320px);
+  height: clamp(64px, min(25vw, 42vh), 320px);
+  border: clamp(1px, 0.25vw, 3px) solid rgb(255 255 255 / 22%);
+  border-radius: clamp(8px, 1.8vw, 22px);
+  background: rgb(255 255 255 / 6%);
+  box-shadow:
+    inset 0 0 24px rgb(0 0 0 / 55%),
+    0 0 18px rgb(0 0 0 / 40%);
+  overflow: hidden;
+}
+
+.spinning {
+  border-color: rgb(247 0 255 / 75%);
+  box-shadow:
+    inset 0 0 24px rgb(0 0 0 / 55%),
+    0 0 clamp(6px, 1.5vw, 22px) rgb(247 0 255 / 45%);
+}
+
+.emote {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+.spinning .emote {
+  animation: reel-shake 120ms linear infinite;
+}
+
+.result {
+  max-width: 100%;
+  font-weight: 1000;
+  line-height: 1.05;
+  text-shadow: 0 0 18px rgb(0 0 0 / 90%);
+}
+
+.miss {
+  font-size: clamp(22px, min(6vw, 10vh), 48px);
+  color: rgb(255 255 255 / 62%);
+  opacity: 0;
+  animation: result-fade 500ms ease-out forwards;
+}
+
+.sameEmoji {
+  font-size: clamp(24px, min(7vw, 11vh), 64px);
+  color: #f700ff;
+  text-shadow:
+    0 0 clamp(6px, 1.5vw, 20px) rgb(247 0 255 / 60%),
+    0 0 12px rgb(0 0 0 / 90%);
+  animation: result-pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.jackpot {
+  font-size: clamp(28px, min(8vw, 12vh), 84px);
+  color: #fff3bf;
+  text-shadow:
+    0 0 24px rgb(255 212 59 / 70%),
+    0 0 48px rgb(255 140 0 / 55%),
+    0 0 12px rgb(0 0 0 / 90%);
+  animation:
+    result-pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1),
+    jackpot-glow 900ms ease-in-out 420ms infinite alternate;
+}
+
+@keyframes reel-shake {
+  0% {
+    transform: translateY(-8%) scale(0.94);
+    filter: blur(1px);
+  }
+
+  50% {
+    transform: translateY(8%) scale(1.04);
+    filter: blur(2px);
+  }
+
+  100% {
+    transform: translateY(-8%) scale(0.94);
+    filter: blur(1px);
+  }
+}
+
+@keyframes result-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes result-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes jackpot-glow {
+  from {
+    filter: brightness(1);
+  }
+
+  to {
+    filter: brightness(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinning .emote,
+  .miss,
+  .sameEmoji,
+  .jackpot {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

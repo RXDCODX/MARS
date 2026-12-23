@@ -6,6 +6,7 @@ using MARS.Alerts.Application.TwitchMessages;
 using MARS.Alerts.Application.TwitchMessages.TriggerWords;
 using MARS.Alerts.Application.TwitchRewards;
 using MARS.Alerts.Application.TwitchRewards._11_RandomMemReward.Services;
+using MARS.Alerts.Application.TwitchRewards._8_EmojiRoulette;
 using MARS.Alerts.Application.TwitchRewards.DependencyInjection;
 using MARS.Alerts.Application.TwitchRewards.Listeners;
 using MARS.Alerts.Application.TwitchRewards.RewardInput;
@@ -106,6 +107,19 @@ public class Program
         builder.Services.AddSingleton<RickRollerService>();
         // MikuMondayTracksService удалён: логика теперь в MARS.WaifuGacha,
         // куда Alerts обращается через IMarsGrpcClient.WaifuGacha.
+
+        // Эмодзи-рулетка: одна игра за раз через очередь, персональный кулдаун,
+        // кэш каталога эмодзи и обработчик одного хода. Очередь регистрируется
+        // ДО обработчиков наград: hosted-сервисы останавливаются в обратном
+        // порядке, и очередь должна остановиться последней, чтобы успеть
+        // вернуть баллы за несыгранные активации.
+        builder.Services.AddSingleton<EmojiRouletteCooldowns>();
+        builder.Services.AddSingleton<IEmojiCatalogCache, EmojiCatalogCache>();
+        builder.Services.AddSingleton<EmojiRouletteOutcomePicker>();
+        builder.Services.AddSingleton(Random.Shared);
+        builder.Services.AddSingleton<IEmojiRouletteTurnProcessor, EmojiRouletteTurnProcessor>();
+        builder.Services.AddSingleton<EmojiRouletteQueue>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<EmojiRouletteQueue>());
 
         // Все награды наследуются от RewardHandlerBase. Менеджер получает события
         // погашения, обычного чата, reward-input и EventSub; общие Twitch-события
