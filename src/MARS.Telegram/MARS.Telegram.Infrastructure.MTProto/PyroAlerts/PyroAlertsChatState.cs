@@ -1,48 +1,92 @@
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Kernel.Observability;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 
 /// <summary>
 /// Пауза ленты PyroAlerts. Действующее значение читается из общих констант;
-/// ручное переключение живёт до перезапуска, а постоянное задаётся
-/// переопределением в Admin.
+/// ручное переключение пишется в переопределения Admin и применяется локально,
+/// а поле сессии используется только если запись в Admin не удалась.
 /// </summary>
 public sealed class PyroAlertsChatState(
     IConstantsProvider constants,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    IAdminConstantOverrideApi? adminOverrides = null,
+    IConstantsOverrideApplier? overrideApplier = null,
+    ILogger<PyroAlertsChatState>? logger = null
 )
 {
-    // shortcut: переключение живёт до перезапуска, потому что gRPC Admin только
-    // читает переопределения; когда появится запись ConstantOverride из сервиса,
-    // сохранять значение там.
+    private const string UpdatedChangeKind = "updated";
+
     private bool? _sessionStopped;
 
     public Task<bool> IsStoppedAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(_sessionStopped ?? ReadStoppedFromConstants());
 
-    public Task<bool> SetStoppedAsync(bool stopped, CancellationToken cancellationToken = default)
+    public async Task<bool> SetStoppedAsync(
+        bool stopped,
+        CancellationToken cancellationToken = default
+    )
     {
-        _sessionStopped = stopped;
+        var stoppedValue = stopped ? "true" : "false";
 
+        try
+        {
+            if (adminOverrides is null)
+            {
+                throw new InvalidOperationException(
+                    "IAdminConstantOverrideApi не зарегистрирован."
+                );
+            }
+
+            await adminOverrides.SetOverrideAsync(
+                TelegramSettingsKeys.PyroAlertsChatIsStopped,
+                stoppedValue,
+                null,
+                cancellationToken
+            );
+            overrideApplier?.Apply(
+                TelegramSettingsKeys.PyroAlertsChatIsStopped,
+                stoppedValue,
+                UpdatedChangeKind
+            );
+            _sessionStopped = null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _sessionStopped = stopped;
+            logger?.LogWarning(
+                "Не удалось сохранить переопределение константы {Key} ({ExceptionType}); переключение действует до перезапуска.",
+                TelegramSettingsKeys.PyroAlertsChatIsStopped,
+                exception.GetType().Name
+            );
+        }
+
+        var active = await IsStoppedAsync(cancellationToken);
         businessActivity.Log(
             new BusinessActivity
             {
                 Category = "pyro-alerts",
-                Action = stopped ? "feed-paused" : "feed-resumed",
+                Action = active ? "feed-paused" : "feed-resumed",
                 Outcome = BusinessActivityOutcome.Succeeded,
                 ActorType = "admin",
                 ActorDisplayName = "MARS.Telegram",
                 Platform = "telegram",
                 SubjectType = "pyro-alerts-chat",
-                Summary = stopped
+                Summary = active
                     ? "приём медиа из донатного чата остановлен"
                     : "приём медиа из донатного чата возобновлён",
             }
         );
 
-        return Task.FromResult(stopped);
+        return active;
     }
 
     private bool ReadStoppedFromConstants() =>

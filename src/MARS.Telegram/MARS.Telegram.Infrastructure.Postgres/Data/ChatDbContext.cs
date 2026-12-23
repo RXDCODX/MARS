@@ -15,7 +15,7 @@ public class ChatDbContext : DbContext
     public DbSet<ChannelProcessingState> ChannelProcessingStates { get; set; } = null!;
     public DbSet<GooglePhotosAuthState> GooglePhotosAuthState { get; set; } = null!;
     public DbSet<TelegramBotState> TelegramBotState { get; set; } = null!;
-    public DbSet<TelegramProxyState> TelegramProxyState { get; set; } = null!;
+    public DbSet<ConstantOverrideBackfill> ConstantOverrideBackfill { get; set; } = null!;
 
     public DbSet<TelegramChatReadState> TelegramChatReadStates { get; set; } = null!;
 
@@ -77,10 +77,10 @@ public class ChatDbContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
         });
 
-        modelBuilder.Entity<TelegramProxyState>(entity =>
+        modelBuilder.Entity<ConstantOverrideBackfill>(entity =>
         {
-            entity.ToTable("TelegramProxyState");
-            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.ToTable("ConstantOverrideBackfill", "chat");
+            entity.HasKey(e => e.Key);
         });
 
         modelBuilder.Entity<PostedImageRecord>(entity =>

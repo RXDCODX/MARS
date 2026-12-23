@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -7,47 +9,63 @@ namespace MARS.Admin.Infrastructure.Postgres.Data.Migrations;
 /// <inheritdoc />
 public partial class _20261223120547_DropAdminRootState : Migration
 {
+    // Единственный список действующих legacy-ключей Admin: из него строятся и
+    // вставка под каноническими именами, и allowlist очистки, и обратный маппинг.
+    // Остальные строки RootState — техническое состояние и секреты, которым не
+    // место в переопределениях констант.
+    private static readonly (string Name, string Key)[] ActiveMappings =
+    [
+        ("SoundRequestLayout", "SOUND_REQUEST_LAYOUT"),
+        ("SoundRequestOverlayVariant", "SOUND_REQUEST_OVERLAY_VARIANT"),
+        ("PuntoSwitcherFilterEnabled", "PUNTO_SWITCHER_FILTER_ENABLED"),
+        ("WaifuRollCooldownMinutes", "WAIFU_ROLL_COOLDOWN_MINUTES"),
+        ("TekkenStreamsDiscordChannelId", "TEKKEN_STREAMS_DISCORD_CHANNEL_ID"),
+        ("DiscordTtsRelayTargetUserId", "DISCORD_TTS_RELAY_TARGET_USER_ID"),
+        ("DiscordTtsRelayTargetVoiceChannelId", "DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID"),
+        ("RandomMemeOnlineIsStop", "RANDOM_MEME_ONLINE_IS_STOP"),
+    ];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        var mappingValues = string.Join(
+            ",\n                    ",
+            ActiveMappings.Select(mapping => $"('{mapping.Name}', '{mapping.Key}')")
+        );
+        var canonicalKeys = string.Join(
+            ",\n                    ",
+            ActiveMappings.Select(mapping => $"'{mapping.Key}'")
+        );
+
         // Действующие значения RootState переезжают под канонические ключи
-        // .constants: PascalCase-имя RootState -> UPPER_SNAKE-ключ. Пустые
-        // значения пропускаются: это «не задано», а не переопределение.
+        // .constants: PascalCase-имя RootState -> UPPER_SNAKE-ключ. Пустые,
+        // слишком длинные и неизвестные ключи пропускаются.
         migrationBuilder.Sql(
-            """
+            $"""
             INSERT INTO admin."ConstantOverrides" ("Key","Value","Description","UpdatedAt")
             SELECT mapping."Key", state."Value", state."Description", now()
             FROM admin."RootState" AS state
             JOIN (
                 VALUES
-                    ('SoundRequestLayout', 'SOUND_REQUEST_LAYOUT'),
-                    ('SoundRequestOverlayVariant', 'SOUND_REQUEST_OVERLAY_VARIANT'),
-                    ('PuntoSwitcherFilterEnabled', 'PUNTO_SWITCHER_FILTER_ENABLED'),
-                    ('WaifuRollCooldownMinutes', 'WAIFU_ROLL_COOLDOWN_MINUTES'),
-                    ('TekkenStreamsDiscordChannelId', 'TEKKEN_STREAMS_DISCORD_CHANNEL_ID')
+                    {mappingValues}
             ) AS mapping("Name","Key") ON mapping."Name" = state."Name"
-            WHERE state."Value" IS NOT NULL AND state."Value" <> ''
+            WHERE state."Value" IS NOT NULL
+              AND state."Value" <> ''
+              AND char_length(state."Value") <= 4000
             ON CONFLICT ("Key") DO NOTHING;
             """
         );
 
-        // Копия из предыдущей миграции под старыми именами больше не нужна:
-        // пять ключей продублированы каноническими, у остальных нет читателя,
-        // а WTelegram*/GooglePhotos*, прокси и прочие строки RootState —
-        // техническое состояние и токены, которым место не в переопределениях
-        // констант. Поэтому удаляем всё скопированное из RootState, кроме
-        // канонического allowlist: иначе любой забытый ключ остаётся в базе.
+        // Копия из прежней миграции под старыми именами больше не нужна:
+        // удаляем строки ConstantOverrides, совпавшие с именами RootState, кроме
+        // канонического allowlist. Так забытый ключ не остаётся в базе.
         migrationBuilder.Sql(
-            """
+            $"""
             DELETE FROM admin."ConstantOverrides" AS o
             USING admin."RootState" AS r
             WHERE o."Key" = r."Name"
               AND o."Key" NOT IN (
-                  'SOUND_REQUEST_LAYOUT',
-                  'SOUND_REQUEST_OVERLAY_VARIANT',
-                  'PUNTO_SWITCHER_FILTER_ENABLED',
-                  'WAIFU_ROLL_COOLDOWN_MINUTES',
-                  'TEKKEN_STREAMS_DISCORD_CHANNEL_ID'
+                  {canonicalKeys}
               );
             """
         );
@@ -78,19 +96,20 @@ public partial class _20261223120547_DropAdminRootState : Migration
             }
         );
 
+        var reverseCases = string.Join(
+            "\n            ",
+            ActiveMappings.Select(mapping => $"WHEN '{mapping.Key}' THEN '{mapping.Name}'")
+        );
+
         // Возвращаем действующие переопределения в старую таблицу под её
         // историческими именами. Технические ключи, удалённые в Up, не
         // восстанавливаются: их значения не переопределения констант.
         migrationBuilder.Sql(
-            """
+            $"""
             INSERT INTO admin."RootState" ("Name","Value","Description","TypeDescription")
             SELECT
                 CASE "Key"
-                    WHEN 'SOUND_REQUEST_LAYOUT' THEN 'SoundRequestLayout'
-                    WHEN 'SOUND_REQUEST_OVERLAY_VARIANT' THEN 'SoundRequestOverlayVariant'
-                    WHEN 'PUNTO_SWITCHER_FILTER_ENABLED' THEN 'PuntoSwitcherFilterEnabled'
-                    WHEN 'WAIFU_ROLL_COOLDOWN_MINUTES' THEN 'WaifuRollCooldownMinutes'
-                    WHEN 'TEKKEN_STREAMS_DISCORD_CHANNEL_ID' THEN 'TekkenStreamsDiscordChannelId'
+                    {reverseCases}
                     ELSE "Key"
                 END,
                 COALESCE("Value", ''),

@@ -13,12 +13,17 @@ scripts/unix/env-sync.sh зовут этот файл. Две независим
 string» и поднимает стенд с ПУСТЫМ портом, а docker на пустом порту выдаёт
 случайный хост-порт. Снаружи это выглядит как работающий стенд.
 
-`check` только читает и печатает имена ключей. `sync` создаёт отсутствующий файл
-из шаблона, а существующий пересобирает построчно по шаблону: комментарии,
-пустые строки и порядок ключей (а значит, и номера строк) остаются шаблонными,
-значения берутся из реального файла. Ключи, которых в шаблоне нет, сохраняются
-и дописываются в конец под отдельным заголовком. Перед заменой делается
-`<файл>.bak`, запись идёт через временный файл и `os.replace`.
+`check` только читает и печатает имена ключей: проверяет `.constants` и
+наличие, дубликаты и расхождение значений в реальных файлах. `sync` создаёт
+отсутствующий файл из шаблона вместе с блоком `.constants`, а существующий
+пересобирает построчно по шаблону: комментарии, пустые строки и порядок ключей
+(а значит, и номера строк) остаются шаблонными, значения берутся из реального
+файла. Значения `.constants` авторитетны: они подмешиваются в результат и
+дописываются отдельным блоком в конце, а дублировать их в шаблоне запрещено.
+Ключи, которых в шаблоне нет, сохраняются и дописываются в конец под отдельным
+заголовком. Перед заменой делается `<файл>.bak`, запись идёт через временный
+файл и `os.replace`; права существующего файла при этом сохраняются (например,
+0600 у файла с секретами).
 
 Значения не печатаются никогда: это секреты стенда. Наружу выходят только имена
 ключей, счётчики и имена файлов.
@@ -168,10 +173,12 @@ def read_lines(path):
 
 
 def load_constants(root):
-    """Читает .constants и проверяет формат.
+    """Читает .constants и проверяет формат теми же правилами, что и MSBuild.
 
-    Возвращает (значения, порядок, ошибки). Ошибки печатаются именами ключей и
-    номерами строк: значения сюда не попадают.
+    Строка сначала обрезается по краям, пустые и начинающиеся с `#`
+    пропускаются; остальные обязаны начинаться с `KEY=` без пробелов вокруг
+    `=`. Возвращает (значения, порядок, ошибки). Ошибки печатаются именами
+    ключей и номерами строк: значения сюда не попадают.
     """
     path = os.path.join(root, CONSTANTS_FILE)
     errors = []
@@ -179,26 +186,39 @@ def load_constants(root):
     if not os.path.isfile(path):
         return {}, [], ["файл %s не найден" % CONSTANTS_FILE]
 
-    lines = read_lines(path)
-    contents = [content for content, _ending in lines]
-    values, order, duplicates = collect(lines)
+    contents = [content for content, _ending in read_lines(path)]
+    key_pattern = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+    values = {}
+    order = []
+    seen = {}
 
-    for key in duplicates:
-        errors.append("дубликат ключа %s" % key)
+    for index, raw in enumerate(contents):
+        line_number = index + 1
+        trimmed = raw.strip()
 
-    for index, content in enumerate(contents):
-        key = key_of(content)
-
-        if key is None:
+        if not trimmed or trimmed.startswith("#"):
             continue
 
-        line_number = index + 1
-        value = value_of(content).strip()
-
-        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", content):
+        if not key_pattern.match(trimmed):
             errors.append(
                 "%s:%d: строка не формата KEY=VALUE" % (CONSTANTS_FILE, line_number)
             )
+            continue
+
+        separator = trimmed.find("=")
+        key = trimmed[:separator]
+        value = trimmed[separator + 1 :].strip()
+
+        if key in seen:
+            errors.append(
+                "%s:%d: дубликат ключа %s (впервые в строке %d)"
+                % (CONSTANTS_FILE, line_number, key, seen[key])
+            )
+        else:
+            seen[key] = line_number
+            order.append(key)
+
+        values[key] = value
 
         if not value:
             errors.append(
@@ -608,11 +628,19 @@ def command_sync(root, environment, force):
 
 
 def write_target(path, text):
-    """Пишет файл через временный и атомарную подмену."""
+    """Пишет файл через временный и атомарную подмену.
+
+    Права существующего файла (например, 0600 у файла с секретами) переносятся
+    на временный до `os.replace`: новый файл создаётся с umask и иначе открыл бы
+    секреты другим пользователям.
+    """
     temporary_path = path + ".tmp"
 
     with open(temporary_path, "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
+
+    if os.path.exists(path):
+        copy_mode(path, temporary_path)
 
     os.replace(temporary_path, path)
 
@@ -775,6 +803,25 @@ def run_selftest():
         expect(result.endswith("\r\n"), "CRLF-файл потерял завершающий перевод строки")
         expect("\n" not in result.replace("\r\n", ""), "в CRLF-файле появился одиночный LF")
         expect("A=keep\r\n" in result, "значение CRLF-файла не сохранено")
+
+    # --- Права существующего файла сохраняются (POSIX) ----------------------
+    with tempfile.TemporaryDirectory(prefix="env-sync-selftest-mode-") as root:
+        write_constants(root)
+        template_name, target_name = ENVIRONMENTS["dev"]
+        prod_template_name = ENVIRONMENTS["prod"][0]
+        template_path = os.path.join(root, template_name)
+        target_path = os.path.join(root, target_name)
+
+        write_file(template_path, "# Шаблон\nA=1\n")
+        write_file(os.path.join(root, prod_template_name), "A=1\n")
+        write_file(target_path, "A=secret\n")
+
+        if os.name == "posix":
+            os.chmod(target_path, 0o600)
+            code, _output = invoke(["sync", "--root", root, "--env", "dev", "--force"])
+            expect(code == 0, "sync файла с правами 0600 должен вернуть 0")
+            mode = os.stat(target_path).st_mode & 0o777
+            expect(mode == 0o600, "sync изменил права .env: %o" % mode)
 
     # --- Создание отсутствующего файла без --force -------------------------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-create-") as root:
@@ -954,6 +1001,93 @@ def run_selftest():
         code, output = invoke(["check", "--root", root, "--env", "dev"])
         expect(code == 1, "дубликат ключа константы должен давать код 1")
         expect("дубликат" in output, "проверка не сообщила о дубликате константы")
+
+    # --- .constants: строгий разбор теми же правилами, что и MSBuild --------
+    with tempfile.TemporaryDirectory(
+        prefix="env-sync-selftest-constants-validation-"
+    ) as root:
+        template_name, target_name = ENVIRONMENTS["dev"]
+        prod_template_name = ENVIRONMENTS["prod"][0]
+
+        write_file(os.path.join(root, template_name), "# Шаблон\nA=1\n")
+        write_file(os.path.join(root, prod_template_name), "A=1\n")
+        write_file(
+            os.path.join(root, target_name),
+            "A=1\nSHARED_CONSTANT=from-constants\n",
+        )
+
+        # Ведущие и хвостовые пробелы MSBuild снимает Trim, поэтому строка
+        # с отступом и пробелами вокруг значения допустима.
+        write_constants(
+            root,
+            "# Описание константы.\n"
+            "# Где в C#: нет объявления (используется в compose/скриптах)\n"
+            "   SHARED_CONSTANT=from-constants   \n",
+        )
+        code, _output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 0, "отступы вокруг строки и значения .constants допустимы")
+
+        write_constants(root, valid_constants() + "BROKEN LINE\n")
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "невалидная строка .constants должна давать код 1")
+        expect(
+            "строка не формата KEY=VALUE" in output,
+            "проверка не сообщила о невалидной строке .constants",
+        )
+        expect(":4:" in output, "ошибка невалидной строки без номера строки")
+
+        write_constants(root, valid_constants() + "=value\n")
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "пустой ключ .constants должен давать код 1")
+        expect(
+            "строка не формата KEY=VALUE" in output,
+            "проверка не сообщила о пустом ключе .constants",
+        )
+
+        write_constants(
+            root,
+            "# Описание константы.\n"
+            "# Где в C#: нет объявления (используется в compose/скриптах)\n"
+            "SHARED_CONSTANT = from-constants\n",
+        )
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "пробелы вокруг = в .constants должны давать код 1")
+        expect(
+            "строка не формата KEY=VALUE" in output,
+            "проверка приняла пробелы вокруг = в .constants",
+        )
+
+        write_constants(root, valid_constants() + valid_constants())
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "дубликат .constants должен давать код 1")
+        expect("дубликат" in output, "проверка не сообщила о дубликате")
+        expect(":6:" in output, "ошибка дубликата без номера строки")
+
+        write_constants(root, valid_constants(value="TODO"))
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "заглушка в .constants должна давать код 1")
+        expect("значение-заглушка" in output, "проверка не сообщила о заглушке")
+
+        write_constants(root, "SHARED_CONSTANT=from-constants\n")
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "ключ без комментариев должен давать код 1")
+        expect(
+            "нужны две строки комментария" in output,
+            "проверка не сообщила об отсутствии двух строк комментария",
+        )
+
+        write_constants(
+            root,
+            "# Описание константы.\n"
+            "# ещё комментарий\n"
+            "SHARED_CONSTANT=from-constants\n",
+        )
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "ключ без ссылки # Где в C#: должен давать код 1")
+        expect(
+            "второй строкой комментария" in output,
+            "проверка не сообщила об отсутствии ссылки # Где в C#:",
+        )
 
 
 # --- Точка входа -----------------------------------------------------------

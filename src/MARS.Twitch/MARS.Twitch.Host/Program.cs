@@ -1,5 +1,7 @@
 using System;
 using System.Threading.Tasks;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Http;
@@ -23,6 +25,7 @@ using MARS.Twitch.Infrastructure.Services.Chat;
 using MARS.Twitch.Infrastructure.Services.Client;
 using MARS.Twitch.Infrastructure.Services.Commands;
 using MARS.Twitch.Infrastructure.Services.Connection;
+using MARS.Twitch.Infrastructure.Services.Constants;
 using MARS.Twitch.Infrastructure.Services.Emotes;
 using MARS.Twitch.Infrastructure.Services.EventSub;
 using MARS.Twitch.Infrastructure.Services.HelloVideos;
@@ -59,6 +62,9 @@ public class Program
         builder.AddMarsDefaults("MARS.Twitch", "TwitchDb");
         builder.AddMarsGrpcHosting();
         builder.Services.AddMarsGrpcClient();
+        builder.Services.AddSingleton<IAdminConstantOverrideApi>(sp =>
+            sp.GetRequiredService<IMarsGrpcClient>().AdminConstants
+        );
         builder.AddMarsWolverine(
             "MARS.Twitch",
             typeof(Program).Assembly,
@@ -181,6 +187,9 @@ public class Program
         builder.Services.AddHostedService(sp =>
             (PuntoSwitcherService)sp.GetRequiredService<IPuntoSwitcherService>()
         );
+
+        // Перенос значений TwitchRootState в переопределения Admin после старта.
+        builder.Services.AddHostedService<ConstantOverrideBackfillService>();
 
         // ChannelRewards
         builder.Services.AddSingleton<ChannelRewardsService>();

@@ -1,5 +1,6 @@
 using MARS.Admin.Api.Contracts;
 using MARS.Admin.Api.Controllers;
+using MARS.Admin.Api.Services;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Tests.Services;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
@@ -316,12 +317,18 @@ public sealed class ConstantOverrideControllerTests : IDisposable
 
     private ConstantOverrideController CreateController(Mock<IMessageBus>? bus = null)
     {
-        return new ConstantOverrideController(
+        var overrides = new ConstantOverrideAdminService(
             _factory,
             Mock.Of<IBusinessActivityLogger>(),
             Options.Create(new ConstantsOptions { FileName = _constantsPath }),
-            NullLogger<ConstantOverrideController>.Instance,
+            NullLogger<ConstantOverrideAdminService>.Instance,
             (bus ?? _bus).Object
+        );
+
+        return new ConstantOverrideController(
+            _factory,
+            overrides,
+            NullLogger<ConstantOverrideController>.Instance
         );
     }
 

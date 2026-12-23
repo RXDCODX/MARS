@@ -143,6 +143,20 @@ partial class _20261223131537_ReplaceTelegramRootState
                 b.ToTable("ChannelProcessingStates", "chat");
             });
 
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.ConstantOverrideBackfill", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Key");
+
+                b.ToTable("ConstantOverrideBackfill", "chat");
+            });
+
         modelBuilder.Entity("MARS.Telegram.Domain.Entities.GooglePhotosAuthState", b =>
             {
                 b.Property<int>("Id")
@@ -264,24 +278,6 @@ partial class _20261223131537_ReplaceTelegramRootState
                 b.HasKey("Id");
 
                 b.ToTable("TelegramPeers", "chat");
-            });
-
-        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramProxyState", b =>
-            {
-                b.Property<int>("Id")
-                    .HasColumnType("integer");
-
-                b.Property<string>("MtProxyUrl")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("ProxyUrl")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Id");
-
-                b.ToTable("TelegramProxyState", "chat");
             });
 
         modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramUser", b =>

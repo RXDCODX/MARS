@@ -1,3 +1,4 @@
+using MARS.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -17,7 +18,7 @@ public class MediaGitInitializerTests
         var service = new StubGitService(new GitSyncResult(true, true, false, true, null));
         var initializer = new MediaGitInitializer(
             service,
-            new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl },
+            Monitor(new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl }),
             NullLogger<MediaGitInitializer>.Instance
         );
 
@@ -33,7 +34,7 @@ public class MediaGitInitializerTests
         var service = new ThrowingGitService();
         var initializer = new MediaGitInitializer(
             service,
-            new MediaGitOptions { Enabled = false },
+            Monitor(new MediaGitOptions { Enabled = false }),
             NullLogger<MediaGitInitializer>.Instance
         );
 
@@ -50,7 +51,7 @@ public class MediaGitInitializerTests
         var service = new ThrowingGitService();
         var initializer = new MediaGitInitializer(
             service,
-            new MediaGitOptions { Enabled = false, RepositoryUrl = "ext::sh -c evil" },
+            Monitor(new MediaGitOptions { Enabled = false, RepositoryUrl = "ext::sh -c evil" }),
             NullLogger<MediaGitInitializer>.Instance
         );
 
@@ -65,12 +66,14 @@ public class MediaGitInitializerTests
         var service = new StubGitService(new GitSyncResult(true, true, false, true, null));
         var initializer = new MediaGitInitializer(
             service,
-            new MediaGitOptions
-            {
-                Enabled = true,
-                RepositoryUrl = RepositoryUrl,
-                Branch = "master",
-            },
+            Monitor(
+                new MediaGitOptions
+                {
+                    Enabled = true,
+                    RepositoryUrl = RepositoryUrl,
+                    Branch = "master",
+                }
+            ),
             NullLogger<MediaGitInitializer>.Instance
         );
 
@@ -78,6 +81,24 @@ public class MediaGitInitializerTests
 
         Assert.Equal(1, service.ValidationCalls);
         Assert.Equal(0, service.InitializeCalls);
+    }
+
+    [Fact]
+    public async Task StartAsync_ReadsOptionsMonitorCurrentValue()
+    {
+        var service = new StubGitService(new GitSyncResult(true, true, false, true, null));
+        var monitor = Monitor(new MediaGitOptions { Enabled = false });
+        var initializer = new MediaGitInitializer(
+            service,
+            monitor,
+            NullLogger<MediaGitInitializer>.Instance
+        );
+
+        monitor.Set(new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl });
+
+        await initializer.StartAsync(CancellationToken.None);
+
+        Assert.Equal(1, service.ValidationCalls);
     }
 
     [Fact]
@@ -91,7 +112,7 @@ public class MediaGitInitializerTests
         );
         var initializer = new MediaGitInitializer(
             service,
-            new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl },
+            Monitor(new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl }),
             NullLogger<MediaGitInitializer>.Instance
         );
 
@@ -109,7 +130,7 @@ public class MediaGitInitializerTests
         var service = new StubGitService(GitSyncResult.Failed("Неверный Git remote"));
         var initializer = new MediaGitInitializer(
             service,
-            new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl },
+            Monitor(new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl }),
             NullLogger<MediaGitInitializer>.Instance
         );
 
@@ -123,13 +144,16 @@ public class MediaGitInitializerTests
     {
         var initializer = new MediaGitInitializer(
             new StubGitService(new GitSyncResult(true, true, false, true, null)),
-            new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl },
+            Monitor(new MediaGitOptions { Enabled = false, RepositoryUrl = RepositoryUrl }),
             NullLogger<MediaGitInitializer>.Instance
         );
 
         await initializer.StartAsync(TestContext.Current.CancellationToken);
         await initializer.StopAsync(TestContext.Current.CancellationToken);
     }
+
+    private static MutableOptionsMonitor<MediaGitOptions> Monitor(MediaGitOptions options) =>
+        new(options);
 
     private sealed class ThrowingGitService : IMediaGitService
     {

@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using MARS.MediaStorage.Models;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Contracts.Alerts;
@@ -41,9 +42,13 @@ public class TelegramRandomMemService(
     IMemoryMediaUploader uploader,
     IHostApplicationLifetime lifetime,
     IConstantsProvider constantsProvider,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    IAdminConstantOverrideApi? adminOverrides = null,
+    IConstantsOverrideApplier? overrideApplier = null
 ) : BackgroundService, IRandomMemService
 {
+    private const string UpdatedChangeKind = "updated";
+
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly IMemoryMediaUploader _uploader = uploader;
     private readonly IConstantsProvider _constantsProvider = constantsProvider;
@@ -52,10 +57,8 @@ public class TelegramRandomMemService(
     private CancellationToken _stoppingToken = CancellationToken.None;
     private IWTelegramChannelClient? _client;
 
-    // Ручное переключение живёт до перезапуска: постоянное значение задаётся
-    // переопределением Admin, а не таблицей сервиса.
-    // shortcut: запись ConstantOverride из сервиса появится вместе с write-API
-    // Admin; до этого значение сессии не сохраняется.
+    // Постоянное значение хранится в переопределениях Admin; поле сессии
+    // используется только если запись в Admin не удалась.
     private bool? _sessionEnabled;
 
     public bool IsEnabled => _sessionEnabled ?? ReadEnabledFromConstants();
@@ -366,27 +369,67 @@ public class TelegramRandomMemService(
         base.Dispose();
     }
 
-    public Task<bool> SetEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
+    public async Task<bool> SetEnabledAsync(
+        bool enabled,
+        CancellationToken cancellationToken = default
+    )
     {
-        _sessionEnabled = enabled;
+        var stoppedValue = enabled ? "false" : "true";
 
+        try
+        {
+            if (adminOverrides is null)
+            {
+                throw new InvalidOperationException(
+                    "IAdminConstantOverrideApi не зарегистрирован."
+                );
+            }
+
+            await adminOverrides.SetOverrideAsync(
+                TelegramSettingsKeys.RandomMemOnlineIsStop,
+                stoppedValue,
+                null,
+                cancellationToken
+            );
+            overrideApplier?.Apply(
+                TelegramSettingsKeys.RandomMemOnlineIsStop,
+                stoppedValue,
+                UpdatedChangeKind
+            );
+            _sessionEnabled = null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _sessionEnabled = enabled;
+            logger.LogWarning(
+                "Не удалось сохранить переопределение константы {Key} ({ExceptionType}); переключение действует до перезапуска.",
+                TelegramSettingsKeys.RandomMemOnlineIsStop,
+                exception.GetType().Name
+            );
+        }
+
+        var active = IsEnabled;
         businessActivity.Log(
             new BusinessActivity
             {
                 Category = "random-memes",
-                Action = enabled ? "feed-enabled" : "feed-disabled",
+                Action = active ? "feed-enabled" : "feed-disabled",
                 Outcome = BusinessActivityOutcome.Succeeded,
                 ActorType = "admin",
                 ActorDisplayName = "MARS.Telegram",
                 Platform = "telegram",
                 SubjectType = "random-memes-feed",
-                Summary = enabled
+                Summary = active
                     ? "лента случайных мемов включена"
                     : "лента случайных мемов выключена",
             }
         );
 
-        return Task.FromResult(IsEnabled);
+        return active;
     }
 
     /// <summary>

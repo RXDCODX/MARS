@@ -13,6 +13,7 @@ interface ConstantEditorFormProperties {
   row: ConstantRow;
   saving: boolean;
   resetting: boolean;
+  busy: boolean;
   onClose: () => void;
   onSave: (row: ConstantRow, value: string) => Promise<boolean>;
   onReset: (row: ConstantRow) => void;
@@ -29,6 +30,7 @@ const ConstantEditorForm = ({
   row,
   saving,
   resetting,
+  busy,
   onClose,
   onSave,
   onReset,
@@ -51,6 +53,10 @@ const ConstantEditorForm = ({
     !row.orphan && !isEmpty && trimmedValue === defaultText;
 
   const handleSave = async () => {
+    if (busy) {
+      return;
+    }
+
     setSubmitted(true);
 
     if (isEmpty || isTooLong) {
@@ -155,26 +161,31 @@ const ConstantEditorForm = ({
             }
             description={
               row.orphan
-                ? "Ключа нет в .constants: запись останется только в базе."
+                ? "Ключа нет в .constants: переопределение будет удалено из базы."
                 : `Вернётся значение из .constants: ${row.value ?? "пусто"}.`
             }
             okText={row.orphan ? "Удалить" : "Сбросить"}
             cancelText="Отмена"
-            okButtonProps={{ danger: row.orphan }}
-            onConfirm={() => onReset(row)}
+            okButtonProps={{ danger: row.orphan, disabled: busy }}
+            onConfirm={() => {
+              if (!busy) {
+                onReset(row);
+              }
+            }}
           >
-            <Button danger={row.orphan} loading={resetting} disabled={saving}>
+            <Button danger={row.orphan} loading={resetting} disabled={busy}>
               {row.orphan ? "Удалить" : "Сбросить"}
             </Button>
           </Popconfirm>
         )}
         <div className={styles.modalActions}>
-          <Button onClick={onClose} disabled={saving}>
+          <Button onClick={onClose} disabled={busy}>
             Отмена
           </Button>
           <Button
             type="primary"
             loading={saving}
+            disabled={busy}
             onClick={() => void handleSave()}
           >
             Сохранить
@@ -189,6 +200,7 @@ interface ConstantEditorModalProperties {
   row?: ConstantRow;
   saving: boolean;
   resetting: boolean;
+  busy: boolean;
   onClose: () => void;
   onSave: (row: ConstantRow, value: string) => Promise<boolean>;
   onReset: (row: ConstantRow) => void;
@@ -198,6 +210,7 @@ const ConstantEditorModal = ({
   row,
   saving,
   resetting,
+  busy,
   onClose,
   onSave,
   onReset,
@@ -205,7 +218,14 @@ const ConstantEditorModal = ({
   <Modal
     open={Boolean(row)}
     title="Редактирование константы"
-    onCancel={onClose}
+    onCancel={() => {
+      if (!busy) {
+        onClose();
+      }
+    }}
+    closable={!busy}
+    mask={{ closable: !busy }}
+    keyboard={!busy}
     width={640}
     destroyOnHidden
     footer={false}
@@ -219,9 +239,11 @@ const ConstantEditorModal = ({
   >
     {row && (
       <ConstantEditorForm
+        key={row.key}
         row={row}
         saving={saving}
         resetting={resetting}
+        busy={busy}
         onClose={onClose}
         onSave={onSave}
         onReset={onReset}

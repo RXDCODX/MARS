@@ -1,4 +1,5 @@
 using Grpc.Core;
+using MARS.Admin.Api.Services;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Shared.Contracts.Admin;
 using Microsoft.EntityFrameworkCore;
@@ -6,10 +7,12 @@ using Microsoft.EntityFrameworkCore;
 namespace MARS.Admin.Api.Grpc;
 
 /// <summary>
-/// Выдача runtime-переопределений констант всем сервисам стенда.
+/// Выдача и запись runtime-переопределений констант.
 /// </summary>
-public sealed class ConstantOverrideGrpcService(IDbContextFactory<AdminDbContext> dbContextFactory)
-    : ConstantOverrideService.ConstantOverrideServiceBase
+public sealed class ConstantOverrideGrpcService(
+    IDbContextFactory<AdminDbContext> dbContextFactory,
+    ConstantOverrideAdminService overrides
+) : ConstantOverrideService.ConstantOverrideServiceBase
 {
     public override async Task<ConstantOverridesReply> GetOverrides(
         GetConstantOverridesRequest request,
@@ -35,5 +38,44 @@ public sealed class ConstantOverrideGrpcService(IDbContextFactory<AdminDbContext
         }
 
         return reply;
+    }
+
+    public override async Task<ConstantOverride> SetOverride(
+        SetConstantOverrideRequest request,
+        ServerCallContext context
+    )
+    {
+        try
+        {
+            var outcome = await overrides.UpsertAsync(
+                request.Key,
+                request.Value,
+                request.Description,
+                context.CancellationToken
+            );
+
+            return new ConstantOverride
+            {
+                Key = outcome.Override.Key,
+                Value = outcome.Override.Value ?? string.Empty,
+            };
+        }
+        catch (ConstantOverrideValidationException ex)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            throw new RpcException(new Status(StatusCode.Cancelled, "Операция отменена"));
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(
+                new Status(
+                    StatusCode.Internal,
+                    $"Ошибка при сохранении переопределения: {ex.Message}"
+                )
+            );
+        }
     }
 }

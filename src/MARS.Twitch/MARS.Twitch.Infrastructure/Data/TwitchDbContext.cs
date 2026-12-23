@@ -17,6 +17,7 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
     public DbSet<SevenTvEmote> SevenTvEmotes { get; set; } = null!;
     public DbSet<ChatEmote> Emotes { get; set; } = null!;
     public DbSet<EmoteProviderState> EmoteProviderStates { get; set; } = null!;
+    public DbSet<ConstantOverrideBackfill> ConstantOverrideBackfill { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -82,6 +83,12 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
                 e.EmoteId,
             });
         modelBuilder.Entity<ChatEmote>().HasIndex(e => new { e.Provider, e.Name });
+
+        modelBuilder.Entity<ConstantOverrideBackfill>(entity =>
+        {
+            entity.ToTable("ConstantOverrideBackfill", "twitch");
+            entity.HasKey(e => e.Key);
+        });
     }
 
     /// <summary>

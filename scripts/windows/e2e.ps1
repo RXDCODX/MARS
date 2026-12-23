@@ -10,7 +10,8 @@
       подключает базу и публикует RabbitMQ на `5672`. Без этого
       `RewardAlertFlowTests` не видит брокер с `--network host`, и локальный
       прогон расходится с CI;
-    - `.env.production` создаётся из `.env.production.example`: файлы окружений
+    - `.env.production` создаётся из шаблона `.env.production.example` и
+      корневого `.constants` через `scripts/env_sync.py`: файлы окружений
       в git не попадают, compose получает нужный флагом `--env-file`, а без
       файла стенд поднимается со значениями по умолчанию, то есть с пустыми
       паролями, и db-init останавливается на первой проверке;

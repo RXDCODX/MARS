@@ -14,7 +14,7 @@ import type {
   ConstantCatalogEntry,
   ConstantOverride,
   OperationResult,
-  UpdateConstantValueRequest,
+  UpdateValueRequest,
   UpsertConstantOverrideRequest,
 } from "../types/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
@@ -28,7 +28,7 @@ export class ConstantOverride<
    * @tags ConstantOverride
    * @name ConstantOverrideList
    * @request GET:/api/ConstantOverride
-   * @response `200` `OperationResult` OK
+   * @response `200` `OperationResult<ConstantOverride[]>` OK
    */
   constantOverrideList = (params: RequestParams = {}) =>
     this.request<OperationResult<ConstantOverride[]>, any>({
@@ -41,24 +41,9 @@ export class ConstantOverride<
    * No description
    *
    * @tags ConstantOverride
-   * @name ConstantOverrideCatalogList
-   * @request GET:/api/ConstantOverride/catalog
-   * @response `200` `OperationResult` OK
-   */
-  constantOverrideCatalogList = (params: RequestParams = {}) =>
-    this.request<OperationResult<ConstantCatalogEntry[]>, any>({
-      path: `/api/ConstantOverride/catalog`,
-      method: "GET",
-      format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags ConstantOverride
    * @name ConstantOverrideCreate
    * @request POST:/api/ConstantOverride
-   * @response `200` `OperationResult` OK
+   * @response `200` `OperationResult<ConstantOverride>` OK
    */
   constantOverrideCreate = (
     data: UpsertConstantOverrideRequest,
@@ -76,9 +61,24 @@ export class ConstantOverride<
    * No description
    *
    * @tags ConstantOverride
+   * @name ConstantOverrideCatalogList
+   * @request GET:/api/ConstantOverride/catalog
+   * @response `200` `OperationResult<ConstantCatalogEntry[]>` OK
+   */
+  constantOverrideCatalogList = (params: RequestParams = {}) =>
+    this.request<OperationResult<ConstantCatalogEntry[]>, any>({
+      path: `/api/ConstantOverride/catalog`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags ConstantOverride
    * @name ConstantOverrideDetail
    * @request GET:/api/ConstantOverride/{key}
-   * @response `200` `OperationResult` OK
+   * @response `200` `OperationResult<ConstantOverride>` OK
    */
   constantOverrideDetail = (key: string, params: RequestParams = {}) =>
     this.request<OperationResult<ConstantOverride>, any>({
@@ -108,11 +108,11 @@ export class ConstantOverride<
    * @tags ConstantOverride
    * @name ConstantOverrideValuePartialUpdate
    * @request PATCH:/api/ConstantOverride/{key}/value
-   * @response `200` `OperationResult` OK
+   * @response `200` `OperationResult<ConstantOverride>` OK
    */
   constantOverrideValuePartialUpdate = (
     key: string,
-    data: UpdateConstantValueRequest,
+    data: UpdateValueRequest,
     params: RequestParams = {}
   ) =>
     this.request<OperationResult<ConstantOverride>, any>({

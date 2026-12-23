@@ -10,7 +10,8 @@ namespace MARS.Platform.Infrastructure.Grpc.Admin;
 
 /// <summary>
 /// Переопределения констант из Admin по gRPC. Без настроенного эндпоинта Admin
-/// или в самом Admin источник молчит: файл и окружение остаются рабочими.
+/// или в самом Admin источник возвращает <c>null</c> (недоступен): последние
+/// известные значения сохраняются, файл и окружение остаются рабочими.
 /// </summary>
 public sealed class GrpcConstantsOverrideSource(
     IMarsGrpcClient grpcClient,
@@ -18,23 +19,37 @@ public sealed class GrpcConstantsOverrideSource(
     IServiceIdentity serviceIdentity
 ) : IConstantsOverrideSource
 {
-    private static readonly IReadOnlyDictionary<string, string> Empty = new Dictionary<
-        string,
-        string
-    >(StringComparer.Ordinal);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
 
-    public Task<IReadOnlyDictionary<string, string>> LoadAsync(
+    public Task<IReadOnlyDictionary<string, string>?> LoadAsync(
         CancellationToken cancellationToken
     ) => ReadAsync(cancellationToken);
 
-    public Task<IReadOnlyDictionary<string, string>> RefreshAsync(
+    public Task<IReadOnlyDictionary<string, string>?> RefreshAsync(
         CancellationToken cancellationToken
     ) => ReadAsync(cancellationToken);
 
-    private Task<IReadOnlyDictionary<string, string>> ReadAsync(
+    private async Task<IReadOnlyDictionary<string, string>?> ReadAsync(
         CancellationToken cancellationToken
-    ) =>
-        serviceIdentity.IsSelf("Admin") || !grpcOptions.Value.Endpoints.ContainsKey("Admin")
-            ? Task.FromResult(Empty)
-            : grpcClient.AdminConstants.GetOverridesAsync(cancellationToken);
+    )
+    {
+        if (serviceIdentity.IsSelf("Admin") || !grpcOptions.Value.Endpoints.ContainsKey("Admin"))
+        {
+            return null;
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(RequestTimeout);
+
+        try
+        {
+            return await grpcClient
+                .AdminConstants.GetOverridesAsync(timeout.Token)
+                .WaitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
 }

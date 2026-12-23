@@ -243,10 +243,14 @@ function collectOperationResultReplacements(content) {
     }
 
     const declaration = content.slice(start, end);
-    const resultMatch = declaration.match(/\bresult\??:\s*([^,;\n}]+)/);
+    // MARS.Admin отвечает конвертом AdminOperationResult { success, message, data },
+    // остальные сервисы — { success, result, errorMessage }.
+    const payloadMatch =
+      declaration.match(/\bresult\??:\s*([^,;\n}]+)/) ??
+      declaration.match(/\bdata\??:\s*([^,;\n}]+)/);
 
-    if (name !== "OperationResult" && resultMatch) {
-      let base = resultMatch[1].trim();
+    if (name !== "OperationResult" && payloadMatch) {
+      let base = payloadMatch[1].trim();
       // Сгенерированное `(AutoMessageDto)[]` приводим к `AutoMessageDto[]`.
       base = base.replace(/^\((.*)\)(\[\])?$/, "$1$2");
       replacements.set(name, `OperationResult<${base}>`);
@@ -481,7 +485,9 @@ async function generateHttpClients(swaggerApiJsonPath) {
     "./scripts/templates/http-client.ts"
   );
   if (!fs.existsSync(httpClientTemplatePath)) {
-    throw new Error("Не найден шаблон HTTP-транспорта: " + httpClientTemplatePath);
+    throw new Error(
+      "Не найден шаблон HTTP-транспорта: " + httpClientTemplatePath
+    );
   }
   fs.copyFileSync(
     httpClientTemplatePath,
@@ -580,8 +586,19 @@ async function generateHttpClients(swaggerApiJsonPath) {
               // Это обычный enum, сохраняем
               enumTypes.add(trimmed);
             } else if (trimmed.endsWith("OperationResult")) {
-              // Пропускаем конкретные OperationResult типы - они будут заменены на generic
-              // Не добавляем их в импорты
+              // Пропускаем конкретные OperationResult типы - они будут заменены на generic,
+              // но типы внутри generic обязаны остаться в импортах.
+              const replacement = operationResultReplacements.get(trimmed);
+              const innerMatch = replacement?.match(/^OperationResult<(.+)>$/);
+              const innerType = innerMatch?.[1].replace(/\[\]$/, "");
+              if (
+                innerType &&
+                !innerType.match(
+                  /^(string|number|boolean|object|any|Int32|String|Object)$/i
+                )
+              ) {
+                baseTypes.add(innerType);
+              }
             } else if (trimmed !== "OperationResult") {
               // Обычный тип, сохраняем
               baseTypes.add(trimmed);
@@ -648,7 +665,9 @@ async function generateHttpClients(swaggerApiJsonPath) {
 
   console.log("\n✅ HTTP клиенты сгенерированы и обработаны в http-clients/");
   console.log("   ✓ Импорты переведены на общий источник типов");
-  console.log("   ✓ Приводимые типы OperationResult заменены на OperationResult<T>");
+  console.log(
+    "   ✓ Приводимые типы OperationResult заменены на OperationResult<T>"
+  );
 }
 
 // Функция для извлечения всех экспортируемых типов из файла

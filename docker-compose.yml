@@ -9,7 +9,9 @@ name: mars-prod
 #   стенд разработки: --env-file .env.development -f docker-compose.dev.yml
 #
 # Шаблоны .env.production.example и .env.development.example лежат в
-# репозитории; реальные файлы с секретами — нет. Флаг подставляют скрипты
+# репозитории, а реальные файлы собираются из шаблона и корневого .constants
+# командой `scripts/env_sync.py sync --root . --env ...` (значения .constants
+# авторитетны) и в git не попадают. Флаг подставляют скрипты
 # (scripts/windows/stack.ps1 и scripts/unix/stack.sh, переключатель `-Dev`),
 # CI и человек вручную.
 
@@ -107,8 +109,9 @@ services:
       # Дефолт `mars` у всех — тот же, что у POSTGRES_PASSWORD, RABBITMQ_PASSWORD,
       # MATOI_REDIS_PASSWORD и GRAFANA_PASSWORD, и по той же причине: боевой шаблон
       # `.env.production.example` эти ключи обязательно оставляет пустыми (иначе
-      # пароль уедет в репозиторий), а задача e2e в CI начинается ровно с
-      # `cp .env.production.example .env.production`. С пустым значением стенд не
+      # пароль уедет в репозиторий), а задача e2e в CI собирает `.env.production`
+      # командой `python3 scripts/env_sync.py sync --root . --env prod` (шаблон +
+      # `.constants`). С пустым значением стенд не
       # поднимался: postgres на пустом томе включает SCRAM, сервисы приходили с
       # `Password=` и падали с «No password has been provided but the backend
       # requires one». Первым падал twitch-core, и на нём останавливался весь

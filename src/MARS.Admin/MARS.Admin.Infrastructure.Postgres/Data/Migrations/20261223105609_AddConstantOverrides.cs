@@ -38,18 +38,9 @@ public partial class _20261223105609_AddConstantOverrides : Migration
             }
         );
 
-        // Действующие значения RootState переезжают в новую таблицу; сама
-        // RootState остаётся до отдельной задачи. Пустые значения не копируются:
-        // это «не задано», а не переопределение.
-        migrationBuilder.Sql(
-            """
-            INSERT INTO admin."ConstantOverrides" ("Key","Value","Description","UpdatedAt")
-            SELECT "Name","Value","Description", now()
-            FROM admin."RootState"
-            WHERE "Value" IS NOT NULL AND "Value" <> ''
-            ON CONFLICT ("Key") DO NOTHING;
-            """
-        );
+        // Таблица создаётся пустой: перенос действующих значений RootState под
+        // канонические ключи .constants принадлежит следующей миграции
+        // DropAdminRootState, чтобы здесь не копировать технические строки.
     }
 
     /// <inheritdoc />

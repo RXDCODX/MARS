@@ -33,4 +33,25 @@ internal sealed class AdminConstantOverrideApi(GrpcClientFactory clientFactory)
 
         return values;
     }
+
+    public async Task SetOverrideAsync(
+        string key,
+        string value,
+        string? description,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await clientFactory
+            .CreateClient<ConstantOverrideService.ConstantOverrideServiceClient>("Admin")
+            .SetOverrideAsync(
+                new SetConstantOverrideRequest
+                {
+                    Key = key,
+                    Value = value,
+                    Description = description ?? string.Empty,
+                },
+                cancellationToken: cancellationToken
+            )
+            .ResponseAsync;
+    }
 }

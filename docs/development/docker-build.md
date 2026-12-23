@@ -75,12 +75,15 @@ docker compose --env-file .env.development -f docker-compose.dev.yml --progress=
 Повторная сборка после правки кода сервиса должна пересобирать только
 `COPY`/`publish` этого сервиса; остальные шаги показывают `CACHED`.
 Проверка dev-инварианта (готовый publish-артефакт, без `/src` и `dotnet`
-внутри контейнера):
+внутри контейнера). Сначала создаются объединённые файлы окружения (шаблон +
+корневой `.constants`), потому что compose проверяется с реальными именами
+`.env.<среда>`:
 
 ```bash
+python scripts/env_sync.py sync --root . --env all
 python scripts/check_dev_volumes.py --root .
-docker compose --env-file .env.development.example -f docker-compose.dev.yml config --quiet
-docker compose --env-file .env.production.example -f docker-compose.yml config --quiet
+docker compose --env-file .env.development -f docker-compose.dev.yml config --quiet
+docker compose --env-file .env.production -f docker-compose.yml config --quiet
 ```
 
 BuildKit проверяет синтаксис всех Dockerfile в CI командой

@@ -4,10 +4,13 @@ package mars.admin;
 
 option csharp_namespace = "MARS.Shared.Contracts.Admin";
 
-// Выдача runtime-переопределений констант подписчикам.
+// Выдача и запись runtime-переопределений констант.
 service ConstantOverrideService {
   // Полный набор действующих переопределений.
   rpc GetOverrides (GetConstantOverridesRequest) returns (ConstantOverridesReply);
+
+  // Создаёт или обновляет переопределение и возвращает сохранённые ключ и значение.
+  rpc SetOverride (SetConstantOverrideRequest) returns (ConstantOverride);
 }
 
 // Запрос без параметров: подписчик забирает все переопределения целиком.
@@ -24,4 +27,13 @@ message ConstantOverride {
 
 message ConstantOverridesReply {
   repeated ConstantOverride overrides = 1;
+}
+
+message SetConstantOverrideRequest {
+  // Ключ константы из .constants.
+  string key = 1;
+  // Новое значение; пустое отклоняется.
+  string value = 2;
+  // Необязательное описание для панели.
+  string description = 3;
 }

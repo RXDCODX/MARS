@@ -1205,20 +1205,16 @@ export interface ConstantOverride {
   value?: string;
   description?: string;
   /** @format date-time */
-  updatedAt?: string;
+  updatedAt: string;
 }
 
 export interface ConstantCatalogEntry {
   key: string;
-  /** Значение по умолчанию из .constants */
   value?: string;
   description?: string;
-  /** Где константа используется в C# */
   csharpReference?: string;
-  /** Текущее переопределение, если оно задано */
   overrideValue?: string;
-  /** Переопределение без ключа в .constants */
-  orphan?: boolean;
+  orphan: boolean;
 }
 
 export interface UpsertConstantOverrideRequest {

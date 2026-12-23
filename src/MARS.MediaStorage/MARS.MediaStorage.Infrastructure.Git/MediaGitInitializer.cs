@@ -1,6 +1,7 @@
 using MARS.MediaStorage.Application.Git;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MARS.MediaStorage.Infrastructure.Git;
 
@@ -14,13 +15,14 @@ namespace MARS.MediaStorage.Infrastructure.Git;
 /// </remarks>
 public sealed class MediaGitInitializer(
     IMediaGitService gitService,
-    MediaGitOptions options,
+    IOptionsMonitor<MediaGitOptions> options,
     ILogger<MediaGitInitializer> logger
 ) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var problems = options.Validate();
+        var currentOptions = options.CurrentValue;
+        var problems = currentOptions.Validate();
 
         if (problems.Count > 0)
         {
@@ -48,12 +50,12 @@ public sealed class MediaGitInitializer(
             );
         }
 
-        if (!options.Enabled)
+        if (!currentOptions.Enabled)
         {
             logger.LogInformation(
                 "Рабочая копия media-storage проверена: remote={Remote}. "
                     + "Git-синхронизация выключена (MediaGit:Enabled=false).",
-                options.RemoteName
+                currentOptions.RemoteName
             );
 
             return;
@@ -61,8 +63,8 @@ public sealed class MediaGitInitializer(
 
         logger.LogInformation(
             "Рабочая копия media-storage проверена: branch={Branch}, remote={Remote}",
-            options.Branch,
-            options.RemoteName
+            currentOptions.Branch,
+            currentOptions.RemoteName
         );
     }
 

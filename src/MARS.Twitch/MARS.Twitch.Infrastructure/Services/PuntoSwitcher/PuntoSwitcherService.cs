@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.Models;
@@ -8,6 +9,7 @@ using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Infrastructure.Services.Validation;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
@@ -17,13 +19,18 @@ namespace MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 [ExcludeFromCodeCoverage]
 public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
 {
+    private const string UpdatedChangeKind = "updated";
+
     private readonly ITwitchClient? _twitchClient;
     private readonly ITwitchEventValidationService? _validator;
     private readonly IBusinessActivityLogger? _businessActivity;
     private readonly IConstantsProvider? _constantsProvider;
+    private readonly IAdminConstantOverrideApi? _adminOverrides;
+    private readonly IConstantsOverrideApplier? _overrideApplier;
+    private readonly ILogger<PuntoSwitcherService>? _logger;
 
-    // Переключатель из чата живёт до перезапуска: постоянное значение
-    // хранится в переопределениях Admin, а не в таблице сервиса.
+    // Переключатель из чата живёт до перезапуска только при отказе записи в
+    // Admin; успешное переключение читается из общих констант.
     private bool? _sessionFilterEnabled;
 
     /// <summary>
@@ -37,9 +44,46 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
         set => _sessionFilterEnabled = value;
     }
 
-    public Task<bool> ToggleFilterAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> ToggleFilterAsync(CancellationToken cancellationToken = default)
     {
-        IsFilterEnabled = !IsFilterEnabled;
+        var enabled = !IsFilterEnabled;
+        var value = enabled ? "true" : "false";
+
+        try
+        {
+            if (_adminOverrides is null)
+            {
+                throw new InvalidOperationException(
+                    "IAdminConstantOverrideApi не зарегистрирован."
+                );
+            }
+
+            await _adminOverrides.SetOverrideAsync(
+                TwitchSettingsKeys.PuntoSwitcherFilterEnabled,
+                value,
+                null,
+                cancellationToken
+            );
+            _overrideApplier?.Apply(
+                TwitchSettingsKeys.PuntoSwitcherFilterEnabled,
+                value,
+                UpdatedChangeKind
+            );
+            _sessionFilterEnabled = null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _sessionFilterEnabled = enabled;
+            _logger?.LogWarning(
+                "Не удалось сохранить переопределение константы {Key} ({ExceptionType}); переключение действует до перезапуска.",
+                TwitchSettingsKeys.PuntoSwitcherFilterEnabled,
+                exception.GetType().Name
+            );
+        }
 
         _businessActivity?.Log(
             new BusinessActivity
@@ -61,7 +105,7 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
             }
         );
 
-        return Task.FromResult(IsFilterEnabled);
+        return IsFilterEnabled;
     }
 
     public PuntoSwitcherService() { }
@@ -70,13 +114,19 @@ public class PuntoSwitcherService : BackgroundService, IPuntoSwitcherService
         ITwitchClient twitchClient,
         ITwitchEventValidationService validator,
         IConstantsProvider constantsProvider,
-        IBusinessActivityLogger? businessActivity = null
+        IBusinessActivityLogger? businessActivity = null,
+        IAdminConstantOverrideApi? adminOverrides = null,
+        IConstantsOverrideApplier? overrideApplier = null,
+        ILogger<PuntoSwitcherService>? logger = null
     )
     {
         _twitchClient = twitchClient;
         _validator = validator;
         _constantsProvider = constantsProvider;
         _businessActivity = businessActivity;
+        _adminOverrides = adminOverrides;
+        _overrideApplier = overrideApplier;
+        _logger = logger;
     }
 
     private bool ReadFilterEnabled()

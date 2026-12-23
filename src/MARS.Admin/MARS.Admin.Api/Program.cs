@@ -12,10 +12,15 @@ using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.Platform;
+using MARS.Shared.Kernel.Observability;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Wolverine;
 
 namespace MARS.Admin.Api;
 
@@ -49,6 +54,15 @@ public class Program
 
         // Services
         builder.Services.AddSingleton<IServiceManager, ServiceManager>();
+        builder.Services.AddSingleton<ConstantOverrideAdminService>(provider =>
+            new(
+                provider.GetRequiredService<IDbContextFactory<AdminDbContext>>(),
+                provider.GetRequiredService<IBusinessActivityLogger>(),
+                provider.GetRequiredService<IOptions<ConstantsOptions>>(),
+                provider.GetRequiredService<ILogger<ConstantOverrideAdminService>>(),
+                provider.GetService<IMessageBus>()
+            )
+        );
 
         // SignalR для живой ленты бизнес-событий дашборда.
         builder.Services.AddSignalR();

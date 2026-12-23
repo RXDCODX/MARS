@@ -9,9 +9,10 @@ using Npgsql;
 namespace MARS.Admin.Tests.Migrations;
 
 /// <summary>
-/// DropAdminRootState на живой PostgreSQL: значения пяти ключей переезжают под
-/// канонические имена, старые/технические строки удаляются, таблица исчезает, а
-/// откат возвращает её с действующими значениями.
+/// DropAdminRootState на живой PostgreSQL: известные legacy-ключи переезжают
+/// под канонические имена (с проверкой длины), технические строки и старые
+/// копии удаляются, таблица исчезает, а откат возвращает её с действующими
+/// значениями под историческими именами.
 /// </summary>
 public sealed class DropAdminRootStateMigrationTests
 {
@@ -49,23 +50,31 @@ public sealed class DropAdminRootStateMigrationTests
             Assert.True(copyIndex > 0, "Миграция AddConstantOverrides не найдена.");
 
             var migrator = context.Database.GetService<IMigrator>();
-            // Строки RootState сидятся до копирующей миграции: Up DropAdminRootState
-            // должен увидеть состояние стенда, где legacy-ключи уже лежат и в
-            // ConstantOverrides.
-            await migrator.MigrateAsync(migrations[copyIndex - 1], cancellationToken);
+            await migrator.MigrateAsync(migrations[copyIndex], cancellationToken);
 
             await context.Database.ExecuteSqlRawAsync(
                 """
                 INSERT INTO admin."RootState" ("Name","Value","Description","TypeDescription")
                 VALUES ('SoundRequestLayout','deck','Тема пульта','string'),
+                       ('SoundRequestOverlayVariant','','Пустое значение','string'),
+                       ('PuntoSwitcherFilterEnabled','false','Флаг фильтра','bool'),
                        ('WaifuRollCooldownMinutes','7','Кулдаун','long'),
+                       ('TekkenStreamsDiscordChannelId',repeat('9', 4001),'Слишком длинное','string'),
+                       ('DiscordTtsRelayTargetUserId','111','TTS пользователь','long'),
+                       ('DiscordTtsRelayTargetVoiceChannelId','222','TTS канал','long'),
+                       ('RandomMemeOnlineIsStop','true','Пауза мема','bool'),
                        ('TtsFilterEnabled','True','Без читателя','bool'),
-                       ('GooglePhotosAccessToken','token','Техническое состояние','string'),
                        ('SevenTvProxyUrl','http://user:pass@host:port','Секрет прокси','string')
                 ON CONFLICT ("Name") DO UPDATE
                 SET "Value" = EXCLUDED."Value",
                     "Description" = EXCLUDED."Description",
                     "TypeDescription" = EXCLUDED."TypeDescription";
+
+                INSERT INTO admin."ConstantOverrides" ("Key","Value","Description","UpdatedAt")
+                VALUES ('SOUND_REQUEST_OVERLAY_VARIANT','compact','Существующее',now()),
+                       ('PUNTO_SWITCHER_FILTER_ENABLED','true','Существующее',now()),
+                       ('SoundRequestLayout','stale','Старая копия',now()),
+                       ('TtsFilterEnabled','stale','Старая копия',now());
                 """,
                 cancellationToken
             );
@@ -76,10 +85,27 @@ public sealed class DropAdminRootStateMigrationTests
                 .ConstantOverrides.AsNoTracking()
                 .ToDictionaryAsync(entry => entry.Key, entry => entry.Value, cancellationToken);
             Assert.Equal("deck", overrides["SOUND_REQUEST_LAYOUT"]);
+            Assert.Equal("compact", overrides["SOUND_REQUEST_OVERLAY_VARIANT"]);
+            Assert.Equal("true", overrides["PUNTO_SWITCHER_FILTER_ENABLED"]);
             Assert.Equal("7", overrides["WAIFU_ROLL_COOLDOWN_MINUTES"]);
+            Assert.Equal("111", overrides["DISCORD_TTS_RELAY_TARGET_USER_ID"]);
+            Assert.Equal("222", overrides["DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID"]);
+            Assert.Equal("true", overrides["RANDOM_MEME_ONLINE_IS_STOP"]);
+            Assert.Equal(
+                [
+                    "DISCORD_TTS_RELAY_TARGET_USER_ID",
+                    "DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID",
+                    "PUNTO_SWITCHER_FILTER_ENABLED",
+                    "RANDOM_MEME_ONLINE_IS_STOP",
+                    "SOUND_REQUEST_LAYOUT",
+                    "SOUND_REQUEST_OVERLAY_VARIANT",
+                    "WAIFU_ROLL_COOLDOWN_MINUTES",
+                ],
+                overrides.Keys.Order(StringComparer.Ordinal)
+            );
+            Assert.DoesNotContain("TEKKEN_STREAMS_DISCORD_CHANNEL_ID", overrides.Keys);
             Assert.DoesNotContain("SoundRequestLayout", overrides.Keys);
             Assert.DoesNotContain("TtsFilterEnabled", overrides.Keys);
-            Assert.DoesNotContain("GooglePhotosAccessToken", overrides.Keys);
             Assert.DoesNotContain("SevenTvProxyUrl", overrides.Keys);
             Assert.False(await TableExistsAsync(context, "admin.\"RootState\"", cancellationToken));
 
@@ -91,6 +117,39 @@ public sealed class DropAdminRootStateMigrationTests
                 await ScalarAsync(
                     context,
                     """SELECT "Value" FROM admin."RootState" WHERE "Name"='SoundRequestLayout'""",
+                    cancellationToken
+                )
+            );
+            Assert.Equal(
+                "111",
+                await ScalarAsync(
+                    context,
+                    """
+                    SELECT "Value" FROM admin."RootState"
+                    WHERE "Name"='DiscordTtsRelayTargetUserId'
+                    """,
+                    cancellationToken
+                )
+            );
+            Assert.Equal(
+                "222",
+                await ScalarAsync(
+                    context,
+                    """
+                    SELECT "Value" FROM admin."RootState"
+                    WHERE "Name"='DiscordTtsRelayTargetVoiceChannelId'
+                    """,
+                    cancellationToken
+                )
+            );
+            Assert.Equal(
+                "true",
+                await ScalarAsync(
+                    context,
+                    """
+                    SELECT "Value" FROM admin."RootState"
+                    WHERE "Name"='RandomMemeOnlineIsStop'
+                    """,
                     cancellationToken
                 )
             );

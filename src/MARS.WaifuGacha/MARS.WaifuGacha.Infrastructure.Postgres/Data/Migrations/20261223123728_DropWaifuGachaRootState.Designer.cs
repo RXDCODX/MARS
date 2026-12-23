@@ -647,6 +647,20 @@ partial class _20261223123728_DropWaifuGachaRootState
                     });
             });
 
+        modelBuilder.Entity("MARS.WaifuGacha.Domain.Entities.ConstantOverrideBackfill", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Key");
+
+                b.ToTable("ConstantOverrideBackfill", "waifu");
+            });
+
         modelBuilder.Entity("MARS.WaifuGacha.Domain.Entities.Frog", b =>
             {
                 var pid = b.Property<int>("Pid")

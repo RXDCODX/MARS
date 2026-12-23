@@ -12,4 +12,11 @@ public interface IAdminConstantOverrideApi
     Task<IReadOnlyDictionary<string, string>> GetOverridesAsync(
         CancellationToken cancellationToken = default
     );
+
+    Task SetOverrideAsync(
+        string key,
+        string value,
+        string? description,
+        CancellationToken cancellationToken = default
+    );
 }

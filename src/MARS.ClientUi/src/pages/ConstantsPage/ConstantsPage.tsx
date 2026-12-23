@@ -1,5 +1,5 @@
 import { Alert, Button, Card } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { StateBlock } from "@/components/ui";
 import { defaultApiConfig } from "@/shared/api/api-config";
@@ -42,7 +42,11 @@ const ConstantsPage: React.FC = () => {
   const [filter, setFilter] = useState<ConstantFilter>("all");
   const [editorKey, setEditorKey] = useState<string>();
   const [saving, setSaving] = useState(false);
-  const [resettingKey, setResettingKey] = useState<string>();
+  const [resettingKeys, setResettingKeys] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
+  const mutationInFlight = useRef(false);
+  const mutationPending = saving || resettingKeys.size > 0;
   const [lastRefreshed, setLastRefreshed] = useState<Date>();
 
   const { data, loading, error, retry } = useAsyncResource<CatalogSnapshot>(
@@ -171,6 +175,11 @@ const ConstantsPage: React.FC = () => {
 
   const handleSave = useCallback(
     async (row: ConstantRow, value: string): Promise<boolean> => {
+      if (mutationInFlight.current) {
+        return false;
+      }
+
+      mutationInFlight.current = true;
       setSaving(true);
 
       try {
@@ -196,7 +205,7 @@ const ConstantsPage: React.FC = () => {
           success: true,
           message: operation.message ?? `Сохранено: ${row.key}`,
         });
-        setEditorKey(undefined);
+        setEditorKey(current => (current === row.key ? undefined : current));
         retry();
 
         return true;
@@ -209,6 +218,7 @@ const ConstantsPage: React.FC = () => {
         return false;
       } finally {
         setSaving(false);
+        mutationInFlight.current = false;
       }
     },
     [client, retry, showToast]
@@ -216,7 +226,12 @@ const ConstantsPage: React.FC = () => {
 
   const handleReset = useCallback(
     async (row: ConstantRow) => {
-      setResettingKey(row.key);
+      if (mutationInFlight.current) {
+        return;
+      }
+
+      mutationInFlight.current = true;
+      setResettingKeys(current => new Set(current).add(row.key));
 
       try {
         const response = await client.constantOverrideDelete(row.key);
@@ -236,10 +251,7 @@ const ConstantsPage: React.FC = () => {
           message: operation.message ?? `Переопределение ${row.key} удалено`,
         });
 
-        if (editorKey === row.key) {
-          setEditorKey(undefined);
-        }
-
+        setEditorKey(current => (current === row.key ? undefined : current));
         retry();
       } catch (error_) {
         showToast({
@@ -247,11 +259,24 @@ const ConstantsPage: React.FC = () => {
           message: messageOf(error_, `Не удалось удалить ${row.key}`),
         });
       } finally {
-        setResettingKey(undefined);
+        setResettingKeys(current => {
+          const next = new Set(current);
+          next.delete(row.key);
+          return next;
+        });
+        mutationInFlight.current = false;
       }
     },
-    [client, editorKey, retry, showToast]
+    [client, retry, showToast]
   );
+
+  const handleCloseEditor = useCallback(() => {
+    if (mutationInFlight.current) {
+      return;
+    }
+
+    setEditorKey(undefined);
+  }, []);
 
   if (error && !data) {
     return (
@@ -312,7 +337,8 @@ const ConstantsPage: React.FC = () => {
             rows={filteredRows}
             loading={loading}
             hasActiveQuery={normalizedSearch.length > 0 || filter !== "all"}
-            resettingKey={resettingKey}
+            resettingKeys={resettingKeys}
+            mutationPending={mutationPending}
             onEdit={row => setEditorKey(row.key)}
             onReset={row => void handleReset(row)}
           />
@@ -322,8 +348,9 @@ const ConstantsPage: React.FC = () => {
       <ConstantEditorModal
         row={editorRow}
         saving={saving}
-        resetting={resettingKey === editorRow?.key}
-        onClose={() => setEditorKey(undefined)}
+        resetting={editorRow ? resettingKeys.has(editorRow.key) : false}
+        busy={mutationPending}
+        onClose={handleCloseEditor}
         onSave={handleSave}
         onReset={row => void handleReset(row)}
       />

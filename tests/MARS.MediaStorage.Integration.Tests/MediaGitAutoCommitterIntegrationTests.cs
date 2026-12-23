@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+﻿using MARS.TestKit;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace MARS.MediaStorage.Integration.Tests;
@@ -103,7 +104,7 @@ public class MediaGitAutoCommitterIntegrationTests : IDisposable
             Branch = "master",
         };
 
-        return new MediaGitService(options, _workDir);
+        return new MediaGitService(new MutableOptionsMonitor<MediaGitOptions>(options), _workDir);
     }
 
     private static MediaGitAutoCommitter CreateCommitter(IMediaGitService gitService) =>

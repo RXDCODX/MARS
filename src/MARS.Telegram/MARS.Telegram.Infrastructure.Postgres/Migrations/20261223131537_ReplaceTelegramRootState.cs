@@ -48,17 +48,16 @@ public partial class _20261223131537_ReplaceTelegramRootState : Migration
         );
 
         migrationBuilder.CreateTable(
-            name: "TelegramProxyState",
+            name: "ConstantOverrideBackfill",
             schema: "chat",
             columns: table => new
             {
-                Id = table.Column<int>(type: "integer", nullable: false),
-                ProxyUrl = table.Column<string>(type: "text", nullable: false),
-                MtProxyUrl = table.Column<string>(type: "text", nullable: false),
+                Key = table.Column<string>(type: "text", nullable: false),
+                Value = table.Column<string>(type: "text", nullable: false),
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_TelegramProxyState", x => x.Id);
+                table.PrimaryKey("PK_ConstantOverrideBackfill", x => x.Key);
             }
         );
 
@@ -84,12 +83,22 @@ public partial class _20261223131537_ReplaceTelegramRootState : Migration
             FROM chat."TelegramRootState"
             WHERE "Name" = 'WTelegramBotUpdatesState';
 
-            INSERT INTO chat."TelegramProxyState" ("Id","ProxyUrl","MtProxyUrl")
-            SELECT 1,
-                COALESCE(MAX("Value") FILTER (WHERE "Name" = 'WTelegramProxyUrl'), ''),
-                COALESCE(MAX("Value") FILTER (WHERE "Name" = 'WTelegramMtProxyUrl'), '')
+            -- Паузы лент переезжают в переопределения Admin: значения ждут
+            -- отправки в фоновой службе хоста. WTelegramProxyUrl и
+            -- WTelegramMtProxyUrl не копируются: прокси теперь задаётся
+            -- TelegramConfiguration через TELEGRAM_PROXY_SERVER/PORT/MODE, и
+            -- переносить старые мёртвые адреса некуда.
+            INSERT INTO chat."ConstantOverrideBackfill" ("Key","Value")
+            SELECT CASE "Name"
+                    WHEN 'RandomMemOnlineIsStop' THEN 'RANDOM_MEME_ONLINE_IS_STOP'
+                    WHEN 'PyroAlertsChatIsStopped' THEN 'PYRO_ALERTS_CHAT_IS_STOPPED'
+                END,
+                "Value"
             FROM chat."TelegramRootState"
-            HAVING COUNT(*) FILTER (WHERE "Name" IN ('WTelegramProxyUrl','WTelegramMtProxyUrl')) > 0;
+            WHERE "Value" IS NOT NULL
+              AND "Value" <> ''
+              AND "Name" IN ('RandomMemOnlineIsStop','PyroAlertsChatIsStopped')
+            ON CONFLICT ("Key") DO NOTHING;
             """
         );
 
@@ -139,11 +148,13 @@ public partial class _20261223131537_ReplaceTelegramRootState : Migration
             SELECT 'WTelegramBotUpdatesState', "BotUpdatesState", '', 'string'
             FROM chat."TelegramBotState" WHERE "Id" = 1
             UNION ALL
-            SELECT 'WTelegramProxyUrl', "ProxyUrl", '', 'string'
-            FROM chat."TelegramProxyState" WHERE "Id" = 1
-            UNION ALL
-            SELECT 'WTelegramMtProxyUrl', "MtProxyUrl", '', 'string'
-            FROM chat."TelegramProxyState" WHERE "Id" = 1
+            SELECT CASE "Key"
+                    WHEN 'RANDOM_MEME_ONLINE_IS_STOP' THEN 'RandomMemOnlineIsStop'
+                    WHEN 'PYRO_ALERTS_CHAT_IS_STOPPED' THEN 'PyroAlertsChatIsStopped'
+                END,
+                "Value", '', 'string'
+            FROM chat."ConstantOverrideBackfill"
+            WHERE "Key" IN ('RANDOM_MEME_ONLINE_IS_STOP','PYRO_ALERTS_CHAT_IS_STOPPED')
             ON CONFLICT ("Name") DO NOTHING;
             """
         );
@@ -152,6 +163,6 @@ public partial class _20261223131537_ReplaceTelegramRootState : Migration
 
         migrationBuilder.DropTable(name: "TelegramBotState", schema: "chat");
 
-        migrationBuilder.DropTable(name: "TelegramProxyState", schema: "chat");
+        migrationBuilder.DropTable(name: "ConstantOverrideBackfill", schema: "chat");
     }
 }

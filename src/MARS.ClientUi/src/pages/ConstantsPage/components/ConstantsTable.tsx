@@ -17,7 +17,8 @@ interface ConstantsTableProperties {
   rows: ConstantRow[];
   loading: boolean;
   hasActiveQuery: boolean;
-  resettingKey?: string;
+  resettingKeys: ReadonlySet<string>;
+  mutationPending: boolean;
   onEdit: (row: ConstantRow) => void;
   onReset: (row: ConstantRow) => void;
 }
@@ -37,13 +38,15 @@ const TruncatedText: React.FC<{ value?: string; mono?: boolean }> = ({
 
 interface OverrideActionProperties {
   row: ConstantRow;
-  resettingKey?: string;
+  resettingKeys: ReadonlySet<string>;
+  mutationPending: boolean;
   onReset: (row: ConstantRow) => void;
 }
 
 const OverrideAction: React.FC<OverrideActionProperties> = ({
   row,
-  resettingKey,
+  resettingKeys,
+  mutationPending,
   onReset,
 }) => (
   <Popconfirm
@@ -52,18 +55,23 @@ const OverrideAction: React.FC<OverrideActionProperties> = ({
     }
     description={
       row.orphan
-        ? "Ключа нет в .constants: запись останется только в базе."
+        ? "Ключа нет в .constants: переопределение будет удалено из базы."
         : `Вернётся значение из .constants: ${row.value ?? "пусто"}.`
     }
     okText={row.orphan ? "Удалить" : "Сбросить"}
     cancelText="Отмена"
-    okButtonProps={{ danger: row.orphan }}
-    onConfirm={() => onReset(row)}
+    okButtonProps={{ danger: row.orphan, disabled: mutationPending }}
+    onConfirm={() => {
+      if (!mutationPending) {
+        onReset(row);
+      }
+    }}
   >
     <Button
       size="small"
       danger={row.orphan}
-      loading={resettingKey === row.key}
+      loading={resettingKeys.has(row.key)}
+      disabled={mutationPending}
       aria-label={`${row.orphan ? "Удалить" : "Сбросить"} ${row.key}`}
     >
       {row.orphan ? "Удалить" : "Сбросить"}
@@ -73,7 +81,8 @@ const OverrideAction: React.FC<OverrideActionProperties> = ({
 
 interface ConstantCardsProperties {
   rows: ConstantRow[];
-  resettingKey?: string;
+  resettingKeys: ReadonlySet<string>;
+  mutationPending: boolean;
   onEdit: (row: ConstantRow) => void;
   onReset: (row: ConstantRow) => void;
 }
@@ -81,7 +90,8 @@ interface ConstantCardsProperties {
 /** Узкий экран: таблица с восемью колонками нечитаема, показываем карточки. */
 const ConstantCards: React.FC<ConstantCardsProperties> = ({
   rows,
-  resettingKey,
+  resettingKeys,
+  mutationPending,
   onEdit,
   onReset,
 }) => (
@@ -138,7 +148,8 @@ const ConstantCards: React.FC<ConstantCardsProperties> = ({
           {row.isOverridden && (
             <OverrideAction
               row={row}
-              resettingKey={resettingKey}
+              resettingKeys={resettingKeys}
+              mutationPending={mutationPending}
               onReset={onReset}
             />
           )}
@@ -152,7 +163,8 @@ const ConstantsTable: React.FC<ConstantsTableProperties> = ({
   rows,
   loading,
   hasActiveQuery,
-  resettingKey,
+  resettingKeys,
+  mutationPending,
   onEdit,
   onReset,
 }) => {
@@ -281,7 +293,8 @@ const ConstantsTable: React.FC<ConstantsTableProperties> = ({
             {row.isOverridden && (
               <OverrideAction
                 row={row}
-                resettingKey={resettingKey}
+                resettingKeys={resettingKeys}
+                mutationPending={mutationPending}
                 onReset={onReset}
               />
             )}
@@ -289,14 +302,15 @@ const ConstantsTable: React.FC<ConstantsTableProperties> = ({
         ),
       },
     ],
-    [onEdit, onReset, resettingKey]
+    [onEdit, onReset, mutationPending, resettingKeys]
   );
 
   if (isMobile) {
     return (
       <ConstantCards
         rows={rows}
-        resettingKey={resettingKey}
+        resettingKeys={resettingKeys}
+        mutationPending={mutationPending}
         onEdit={onEdit}
         onReset={onReset}
       />

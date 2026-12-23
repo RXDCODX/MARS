@@ -8,7 +8,8 @@
     ConstantsFilePath: так тест проверяет валидатор на временных фикстурах.
   -->
   <PropertyGroup>
-    <ConstantsFilePath Condition="'$(ConstantsFilePath)' == ''">$(MSBuildThisFileDirectory).constants</ConstantsFilePath>
+    <ConstantsFilePath Condition="'$(ConstantsFilePath)' == ''"
+      >$(MSBuildThisFileDirectory).constants</ConstantsFilePath>
   </PropertyGroup>
 
   <!--
@@ -17,7 +18,11 @@
     сборку проекта, а не только CI. Задача инлайновая: отдельная сборка
     инструмента в каждом образе была бы дороже самой проверки.
   -->
-  <UsingTask TaskName="ValidateConstantsFileTask" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+  <UsingTask
+    TaskName="ValidateConstantsFileTask"
+    TaskFactory="RoslynCodeTaskFactory"
+    AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll"
+  >
     <ParameterGroup>
       <ConstantsFilePath ParameterType="System.String" Required="true" />
     </ParameterGroup>

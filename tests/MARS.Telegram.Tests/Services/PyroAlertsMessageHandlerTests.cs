@@ -1,3 +1,5 @@
+using MARS.Platform.Infrastructure.Grpc.Admin;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
@@ -35,6 +37,8 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
     private readonly RecordingUploader _uploader = new();
     private readonly Mock<ITelegramBotConnection> _client = new(MockBehavior.Loose);
     private readonly Mock<IBusinessActivityLogger> _activity = new();
+    private readonly Mock<IAdminConstantOverrideApi> _admin = new();
+    private readonly Mock<IConstantsOverrideApplier> _applier = new();
     private readonly FakeConstantsProvider _constants = new();
     private readonly PyroAlertsChatState _chatState;
     private readonly TelegramConfiguration _configuration = new()
@@ -44,7 +48,23 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
 
     public PyroAlertsMessageHandlerTests()
     {
-        _chatState = new PyroAlertsChatState(_constants, _activity.Object);
+        _applier
+            .Setup(target =>
+                target.Apply(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())
+            )
+            .Callback(
+                (string key, string value, string _) =>
+                {
+                    _constants.Set(key, value);
+                }
+            );
+        _chatState = new PyroAlertsChatState(
+            _constants,
+            _activity.Object,
+            _admin.Object,
+            _applier.Object,
+            NullLogger<PyroAlertsChatState>.Instance
+        );
 
         _client
             .Setup(client => client.GetUserAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
@@ -184,6 +204,16 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
         await handler.HandleAsync(_client.Object, ChatMessage(MemberId, "пауза"), Token);
 
         Assert.Empty(_publisher.Alerts);
+        _admin.Verify(
+            api =>
+                api.SetOverrideAsync(
+                    TelegramSettingsKeys.PyroAlertsChatIsStopped,
+                    "true",
+                    null,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
         _activity.Verify(
             activity =>
                 activity.Log(

@@ -152,7 +152,7 @@ public class ConstantsProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task EmptySourceOnRefreshKeepsAppliedOverride()
+    public async Task AuthoritativeEmptyRefreshClearsAppliedOverride()
     {
         WriteConstants("MEDIA_GIT_ENABLED=false");
         var (configuration, configurationProvider) = CreateConfiguration();
@@ -168,7 +168,135 @@ public class ConstantsProviderTests : IDisposable
 
             await provider.RefreshAsync(TestContext.Current.CancellationToken);
 
+            Assert.Equal("false", configuration["MediaGit:Enabled"]);
+        }
+        finally
+        {
+            await provider.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task UnavailableRefreshKeepsLastKnownOverride()
+    {
+        WriteConstants("MEDIA_GIT_ENABLED=false");
+        var (configuration, configurationProvider) = CreateConfiguration();
+        var source = new FakeOverrideSource
+        {
+            Values = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["MEDIA_GIT_ENABLED"] = "true",
+            },
+        };
+        using var provider = CreateProvider(configuration, configurationProvider, source);
+
+        await provider.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
             Assert.Equal("true", configuration["MediaGit:Enabled"]);
+
+            source.Values = null;
+            await provider.RefreshAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal("true", configuration["MediaGit:Enabled"]);
+        }
+        finally
+        {
+            await provider.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task StaleRefreshDoesNotOverwriteNewerAppliedOverride()
+    {
+        WriteConstants("MEDIA_GIT_ENABLED=false");
+        var (configuration, configurationProvider) = CreateConfiguration();
+        var source = new BlockingRefreshOverrideSource
+        {
+            Values = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["MEDIA_GIT_ENABLED"] = "stale-from-refresh",
+            },
+        };
+        using var provider = CreateProvider(configuration, configurationProvider, source);
+
+        await provider.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            source.BlockNextRefresh = true;
+            var refresh = provider.RefreshAsync(TestContext.Current.CancellationToken);
+            await source.ReadStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+            provider.Apply("MEDIA_GIT_ENABLED", "newer", "updated");
+            source.Release.SetResult();
+            await refresh;
+
+            Assert.Equal("newer", configuration["MediaGit:Enabled"]);
+        }
+        finally
+        {
+            source.Release.TrySetResult();
+            await provider.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task ConstantsFileWinsOverAppSettingsJsonButEnvironmentWinsOverFile()
+    {
+        WriteConstants("MEDIA_GIT_ENABLED=false");
+        var appSettingsPath = Path.Combine(_root.FullName, "appsettings.json");
+        File.WriteAllText(
+            appSettingsPath,
+            """
+            {
+              "MediaGit": {
+                "Enabled": "true"
+              }
+            }
+            """
+        );
+        var configurationProvider = new ConstantsConfigurationProvider();
+        var builder = new ConfigurationBuilder();
+        builder.AddJsonFile(appSettingsPath, optional: false);
+        builder.Add(new ConstantsConfigurationSource(configurationProvider));
+        var configuration = builder.Build();
+        using var provider = CreateProvider(
+            configuration,
+            configurationProvider,
+            new NullConstantsOverrideSource()
+        );
+
+        await provider.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            Assert.Equal("false", configuration["MediaGit:Enabled"]);
+
+            var withEnvironmentProvider = new ConstantsConfigurationProvider();
+            var withEnvironment = new ConfigurationBuilder();
+            withEnvironment.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["MediaGit:Enabled"] = "from-env" }
+            );
+            withEnvironment.Add(new ConstantsConfigurationSource(withEnvironmentProvider));
+            var environmentConfiguration = withEnvironment.Build();
+            using var environmentProvider = CreateProvider(
+                environmentConfiguration,
+                withEnvironmentProvider,
+                new NullConstantsOverrideSource()
+            );
+
+            await environmentProvider.StartAsync(TestContext.Current.CancellationToken);
+
+            try
+            {
+                Assert.Equal("from-env", environmentConfiguration["MediaGit:Enabled"]);
+            }
+            finally
+            {
+                await environmentProvider.StopAsync(TestContext.Current.CancellationToken);
+            }
         }
         finally
         {
@@ -376,23 +504,59 @@ public class ConstantsProviderTests : IDisposable
 
     private sealed class FakeOverrideSource : IConstantsOverrideSource
     {
-        public IReadOnlyDictionary<string, string> Values { get; set; } =
+        public IReadOnlyDictionary<string, string>? Values { get; set; } =
             new Dictionary<string, string>(StringComparer.Ordinal);
 
         public Exception? Failure { get; set; }
 
-        public Task<IReadOnlyDictionary<string, string>> LoadAsync(
+        public Task<IReadOnlyDictionary<string, string>?> LoadAsync(
             CancellationToken cancellationToken
         ) => Read();
 
-        public Task<IReadOnlyDictionary<string, string>> RefreshAsync(
+        public Task<IReadOnlyDictionary<string, string>?> RefreshAsync(
             CancellationToken cancellationToken
         ) => Read();
 
-        private Task<IReadOnlyDictionary<string, string>> Read() =>
+        private Task<IReadOnlyDictionary<string, string>?> Read() =>
             Failure is null
                 ? Task.FromResult(Values)
-                : Task.FromException<IReadOnlyDictionary<string, string>>(Failure);
+                : Task.FromException<IReadOnlyDictionary<string, string>?>(Failure);
+    }
+
+    private sealed class BlockingRefreshOverrideSource : IConstantsOverrideSource
+    {
+        public IReadOnlyDictionary<string, string>? Values { get; set; }
+
+        public bool BlockNextRefresh { get; set; }
+
+        public TaskCompletionSource ReadStarted { get; private set; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; private set; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<IReadOnlyDictionary<string, string>?> LoadAsync(
+            CancellationToken cancellationToken
+        ) => Task.FromResult(Values);
+
+        public async Task<IReadOnlyDictionary<string, string>?> RefreshAsync(
+            CancellationToken cancellationToken
+        )
+        {
+            if (!BlockNextRefresh)
+            {
+                return Values;
+            }
+
+            BlockNextRefresh = false;
+            ReadStarted = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            Release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            ReadStarted.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken);
+            return Values;
+        }
     }
 
     private sealed class RecordingLogger<T> : ILogger<T>

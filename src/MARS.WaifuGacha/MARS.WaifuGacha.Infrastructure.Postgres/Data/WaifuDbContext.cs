@@ -26,6 +26,7 @@ public class WaifuDbContext : DbContext
     public DbSet<MikuMondayTrack> MikuMondayTracks { get; set; } = null!;
     public DbSet<MikuMondayActivation> MikuMondayActivations { get; set; } = null!;
     public DbSet<RollCooldown> RollCooldowns { get; set; } = null!;
+    public DbSet<ConstantOverrideBackfill> ConstantOverrideBackfill { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,6 +44,12 @@ public class WaifuDbContext : DbContext
             .IsUnique();
 
         modelBuilder.Entity<AutoHelloMessage>().HasData(AutoHelloMessageSeed.Build());
+
+        modelBuilder.Entity<ConstantOverrideBackfill>(entity =>
+        {
+            entity.ToTable("ConstantOverrideBackfill", "waifu");
+            entity.HasKey(e => e.Key);
+        });
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

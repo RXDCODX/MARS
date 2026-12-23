@@ -8,9 +8,10 @@ using Npgsql;
 namespace MARS.Telegram.Tests.Migrations;
 
 /// <summary>
-/// ReplaceTelegramRootState на живой PostgreSQL: известные ключи переносятся в
-/// отдельные таблицы, пауза лент больше не хранится в базе, а откат возвращает
-/// legacy-таблицу.
+/// ReplaceTelegramRootState на живой PostgreSQL: Google/Bot переносятся в
+/// отдельные таблицы, паузы лент — в очередь переноса в Admin, WTelegram-прокси
+/// не копируется (его заменяет TelegramConfiguration), legacy-таблица и
+/// мёртвая таблица прокси не создаются; откат возвращает legacy-таблицу.
 /// </summary>
 public sealed class ReplaceTelegramRootStateMigrationTests
 {
@@ -36,8 +37,7 @@ public sealed class ReplaceTelegramRootStateMigrationTests
             var migrator = context.Database.GetService<IMigrator>();
 
             await migrator.MigrateAsync(previousMigration, cancellationToken);
-            await ExecuteAsync(
-                context,
+            await context.Database.ExecuteSqlRawAsync(
                 """
                 INSERT INTO chat."TelegramRootState" ("Name","Value","Description","TypeDescription")
                 VALUES
@@ -46,10 +46,11 @@ public sealed class ReplaceTelegramRootStateMigrationTests
                     ('GooglePhotosAccessTokenExpiresAtUtc','2026-12-23T12:00:00.0000000+04:00','','string'),
                     ('GooglePhotosOAuthState','oauth-1','','string'),
                     ('GooglePhotosIsAuthorized','true','','string'),
-                    ('WTelegramBotUpdatesState','{"1":{"pts":7}}','','string'),
+                    ('WTelegramBotUpdatesState','{{"1":{{"pts":7}}}}','','string'),
                     ('WTelegramProxyUrl','http://proxy:8080','','string'),
                     ('WTelegramMtProxyUrl','mt://proxy:443','','string'),
-                    ('RandomMemOnlineIsStop','true','','bool')
+                    ('RandomMemOnlineIsStop','true','','bool'),
+                    ('PyroAlertsChatIsStopped','true','','bool')
                 ON CONFLICT ("Name") DO UPDATE SET "Value" = EXCLUDED."Value";
                 """,
                 cancellationToken
@@ -60,6 +61,10 @@ public sealed class ReplaceTelegramRootStateMigrationTests
             Assert.False(
                 await TableExistsAsync(context, "chat.\"TelegramRootState\"", cancellationToken),
                 "legacy-таблица не удалена"
+            );
+            Assert.False(
+                await TableExistsAsync(context, "chat.\"TelegramProxyState\"", cancellationToken),
+                "таблица TelegramProxyState не должна создаваться"
             );
 
             var google = await context
@@ -74,17 +79,34 @@ public sealed class ReplaceTelegramRootStateMigrationTests
             var bot = await context.TelegramBotState.AsNoTracking().SingleAsync(cancellationToken);
             Assert.Equal("{\"1\":{\"pts\":7}}", bot.BotUpdatesState);
 
-            var proxy = await context
-                .TelegramProxyState.AsNoTracking()
-                .SingleAsync(cancellationToken);
-            Assert.Equal("http://proxy:8080", proxy.ProxyUrl);
-            Assert.Equal("mt://proxy:443", proxy.MtProxyUrl);
+            var backfill = await context
+                .ConstantOverrideBackfill.AsNoTracking()
+                .ToDictionaryAsync(row => row.Key, row => row.Value, cancellationToken);
+            Assert.Equal(
+                ["PYRO_ALERTS_CHAT_IS_STOPPED", "RANDOM_MEME_ONLINE_IS_STOP"],
+                backfill.Keys.Order(StringComparer.Ordinal)
+            );
+            Assert.Equal("true", backfill["RANDOM_MEME_ONLINE_IS_STOP"]);
+            Assert.Equal("true", backfill["PYRO_ALERTS_CHAT_IS_STOPPED"]);
+            Assert.DoesNotContain("WTelegramProxyUrl", backfill.Keys);
+            Assert.DoesNotContain("WTelegramMtProxyUrl", backfill.Keys);
 
             await migrator.MigrateAsync(previousMigration, cancellationToken);
 
             Assert.True(
                 await TableExistsAsync(context, "chat.\"TelegramRootState\"", cancellationToken),
                 "откат не вернул legacy-таблицу"
+            );
+            Assert.False(
+                await TableExistsAsync(context, "chat.\"TelegramProxyState\"", cancellationToken),
+                "откат не должен возвращать мёртвую таблицу прокси"
+            );
+            Assert.False(
+                await TableExistsAsync(
+                    context,
+                    "chat.\"ConstantOverrideBackfill\"",
+                    cancellationToken
+                )
             );
             Assert.Equal(
                 "access-1",
@@ -96,6 +118,38 @@ public sealed class ReplaceTelegramRootStateMigrationTests
                     """,
                     cancellationToken
                 ) as string
+            );
+            Assert.Equal(
+                "true",
+                await ScalarAsync(
+                    context,
+                    """
+                    SELECT "Value" FROM chat."TelegramRootState"
+                    WHERE "Name" = 'RandomMemOnlineIsStop'
+                    """,
+                    cancellationToken
+                ) as string
+            );
+            Assert.Equal(
+                "true",
+                await ScalarAsync(
+                    context,
+                    """
+                    SELECT "Value" FROM chat."TelegramRootState"
+                    WHERE "Name" = 'PyroAlertsChatIsStopped'
+                    """,
+                    cancellationToken
+                ) as string
+            );
+            Assert.Null(
+                await ScalarAsync(
+                    context,
+                    """
+                    SELECT "Value" FROM chat."TelegramRootState"
+                    WHERE "Name" = 'WTelegramProxyUrl'
+                    """,
+                    cancellationToken
+                )
             );
         }
         finally
@@ -116,7 +170,7 @@ public sealed class ReplaceTelegramRootStateMigrationTests
         );
 
     private static async Task<bool> TableExistsAsync(
-        DbContext context,
+        ChatDbContext context,
         string qualifiedTable,
         CancellationToken cancellationToken
     ) =>
@@ -130,7 +184,7 @@ public sealed class ReplaceTelegramRootStateMigrationTests
             )!;
 
     private static async Task<object?> ScalarAsync(
-        DbContext context,
+        ChatDbContext context,
         string sql,
         CancellationToken cancellationToken
     )
@@ -146,23 +200,5 @@ public sealed class ReplaceTelegramRootStateMigrationTests
         command.CommandText = sql;
 
         return await command.ExecuteScalarAsync(cancellationToken);
-    }
-
-    private static async Task ExecuteAsync(
-        DbContext context,
-        string sql,
-        CancellationToken cancellationToken
-    )
-    {
-        var connection = context.Database.GetDbConnection();
-
-        if (connection.State != System.Data.ConnectionState.Open)
-        {
-            await connection.OpenAsync(cancellationToken);
-        }
-
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }

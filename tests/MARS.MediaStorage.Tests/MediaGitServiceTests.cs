@@ -1,3 +1,5 @@
+using MARS.TestKit;
+
 namespace MARS.MediaStorage.Tests;
 
 /// <summary>
@@ -107,6 +109,9 @@ public class MediaGitServiceTests : IDisposable
         Assert.True(remote.Success, remote.StandardError);
     }
 
+    private MediaGitService CreateService(MediaGitOptions options) =>
+        new(new MutableOptionsMonitor<MediaGitOptions>(options), _workDir);
+
     private MediaGitOptions EnabledOptions(string? token = Token) =>
         new()
         {
@@ -138,6 +143,26 @@ public class MediaGitServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OptionsMonitorChangeIsObservedWithoutRebuildingService()
+    {
+        Arrange();
+        await PrepareWorkingRepositoryAsync();
+        var monitor = new MutableOptionsMonitor<MediaGitOptions>(
+            new MediaGitOptions { Enabled = false, RepositoryUrl = _remote }
+        );
+        var service = new MediaGitService(monitor, _workDir);
+
+        var disabled = await service.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+        Assert.False(disabled.Attempted);
+
+        monitor.Set(EnabledOptions());
+
+        var enabled = await service.EnsureInitializedAsync(TestContext.Current.CancellationToken);
+        Assert.True(enabled.Attempted);
+        Assert.True(enabled.Success, enabled.Error);
+    }
+
+    [Fact]
     public async Task SyncAsync_WhenDisabled_DoesNothing()
     {
         Arrange();
@@ -147,9 +172,8 @@ public class MediaGitServiceTests : IDisposable
             TestContext.Current.CancellationToken
         );
 
-        var service = new MediaGitService(
-            new MediaGitOptions { Enabled = false, RepositoryUrl = _remote },
-            _workDir
+        var service = CreateService(
+            new MediaGitOptions { Enabled = false, RepositoryUrl = _remote }
         );
 
         var result = await service.SyncAsync(
@@ -169,9 +193,8 @@ public class MediaGitServiceTests : IDisposable
     public async Task EnsureInitializedAsync_WhenDisabled_DoesNothing()
     {
         Arrange();
-        var service = new MediaGitService(
-            new MediaGitOptions { Enabled = false, RepositoryUrl = _remote },
-            _workDir
+        var service = CreateService(
+            new MediaGitOptions { Enabled = false, RepositoryUrl = _remote }
         );
 
         var result = await service.EnsureInitializedAsync(CancellationToken.None);
@@ -184,7 +207,7 @@ public class MediaGitServiceTests : IDisposable
     public async Task EnsureInitializedAsync_WhenRepositoryMissing_FailsWithoutCreatingIt()
     {
         Arrange();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
 
         var result = await service.EnsureInitializedAsync(CancellationToken.None);
 
@@ -205,7 +228,7 @@ public class MediaGitServiceTests : IDisposable
 
         var options = EnabledOptions();
         options.RepositoryUrl = Path.Combine(_root, "another.git");
-        var service = new MediaGitService(options, _workDir);
+        var service = CreateService(options);
 
         var result = await service.ValidateRepositoryAsync(CancellationToken.None);
 
@@ -233,7 +256,7 @@ public class MediaGitServiceTests : IDisposable
 
         var options = EnabledOptions();
         options.RepositoryUrl = "https://github.com/RXDCODX/random-memes.git";
-        var service = new MediaGitService(options, _workDir);
+        var service = CreateService(options);
 
         var result = await service.ValidateRepositoryAsync(CancellationToken.None);
 
@@ -260,7 +283,7 @@ public class MediaGitServiceTests : IDisposable
         );
         Assert.True(pushRemote.Success, pushRemote.StandardError);
 
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         var result = await service.ValidateRepositoryAsync(CancellationToken.None);
 
         Assert.False(result.Success);
@@ -277,7 +300,7 @@ public class MediaGitServiceTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(existing)!);
         await File.WriteAllTextAsync(existing, "precious", TestContext.Current.CancellationToken);
 
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         var result = await service.EnsureInitializedAsync(CancellationToken.None);
 
         Assert.True(result.Success, result.Error);
@@ -293,7 +316,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
 
         var first = await service.EnsureInitializedAsync(CancellationToken.None);
         var second = await service.EnsureInitializedAsync(CancellationToken.None);
@@ -309,7 +332,7 @@ public class MediaGitServiceTests : IDisposable
         // в образ и в любой дамп. В config должен лежать URL без учётных данных.
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
 
         await service.EnsureInitializedAsync(CancellationToken.None);
 
@@ -323,7 +346,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         await WriteFileAsync("Alerts/videos/a.mp4", "video");
@@ -351,7 +374,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         await WriteFileAsync("Alerts/videos/selected.mp4", "selected");
@@ -383,7 +406,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         var result = await service.SyncAsync(
@@ -409,7 +432,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         await WriteFileAsync("Alerts/videos/selected.mp4", "selected");
@@ -457,7 +480,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
         await WriteFileAsync("Alerts/videos/keep-local.mp4", "local");
 
@@ -484,7 +507,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         // Первый коммит возможен только если есть что коммитить: на пустом
@@ -522,7 +545,7 @@ public class MediaGitServiceTests : IDisposable
         options.AuthorName = "MARS Bot";
         options.AuthorEmail = "mars-bot@example.test";
 
-        var service = new MediaGitService(options, _workDir);
+        var service = CreateService(options);
         await service.EnsureInitializedAsync(CancellationToken.None);
         await WriteFileAsync("a.txt", "a");
 
@@ -557,7 +580,7 @@ public class MediaGitServiceTests : IDisposable
         options.AuthorName = "MARS Bot";
         options.AuthorEmail = "mars-bot@example.test";
 
-        var service = new MediaGitService(options, _workDir);
+        var service = CreateService(options);
         await service.EnsureInitializedAsync(CancellationToken.None);
         await WriteFileAsync("a.txt", "a");
 
@@ -582,7 +605,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         var victim = Path.Combine(_workDir, "a.txt");
@@ -610,7 +633,7 @@ public class MediaGitServiceTests : IDisposable
     public async Task GetStatusAsync_WhenDisabled_ReportsNotReady()
     {
         Arrange();
-        var service = new MediaGitService(new MediaGitOptions { Enabled = false }, _workDir);
+        var service = CreateService(new MediaGitOptions { Enabled = false });
 
         var status = await service.GetStatusAsync(CancellationToken.None);
 
@@ -622,7 +645,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
         await WriteFileAsync("a.txt", "a");
 
@@ -639,7 +662,7 @@ public class MediaGitServiceTests : IDisposable
         // тихо проглотить её — иначе сервис будет считать синхронизацию успешной.
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
         await WriteFileAsync("a.txt", "a");
 
@@ -664,7 +687,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         await WriteFileAsync("Alerts/videos/victim.mp4", "meme");
@@ -703,7 +726,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         await WriteFileAsync("Alerts/videos/old.mp4", "meme");
@@ -730,7 +753,7 @@ public class MediaGitServiceTests : IDisposable
     {
         Arrange();
         await PrepareWorkingRepositoryAsync();
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         await WriteFileAsync("Alerts/videos/old.mp4", "meme");
@@ -780,7 +803,7 @@ public class MediaGitServiceTests : IDisposable
         await WriteFileAsync("Alerts/videos/_converted/cache.mp4", "cache");
         await WriteFileAsync("Alerts/videos/meme.mp4", "meme");
 
-        var service = new MediaGitService(EnabledOptions(), _workDir);
+        var service = CreateService(EnabledOptions());
         await service.EnsureInitializedAsync(CancellationToken.None);
 
         var status = await service.GetStatusAsync(TestContext.Current.CancellationToken);

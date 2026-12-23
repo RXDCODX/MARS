@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.Shared.Constants.Platform;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -21,12 +22,14 @@ namespace MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 /// Приоритет значения: runtime-переопределение &gt; значение окружения, уже
 /// бывшее в конфигурации на старте &gt; значение из <c>.constants</c>. Значения
 /// окружения запоминаются один раз до первой записи: иначе собственные же
-/// значения констант выглядели бы как окружение.
+/// значения констант выглядели бы как окружение. Дефолты из appsettings JSON
+/// окружением не считаются и <c>.constants</c> не перекрывают.
 /// </para>
 /// <para>
-/// Файл и переопределения перечитываются по таймеру; ошибка чтения или пустой
-/// ответ источника оставляют последние известные значения. В журнал попадают
-/// только имена ключей и файлов, никогда значения.
+/// Файл и переопределения перечитываются по таймеру. Ошибка чтения или
+/// недоступность источника (<c>null</c>) оставляют последние известные
+/// значения; успешный пустой набор переопределений очищает их. В журнал
+/// попадают только имена ключей и файлов, никогда значения.
 /// </para>
 /// </remarks>
 public sealed class ConstantsProvider
@@ -53,6 +56,7 @@ public sealed class ConstantsProvider
     private IReadOnlyDictionary<string, string> _values = new Dictionary<string, string>(
         StringComparer.Ordinal
     );
+    private int _overrideVersion;
     private CancellationTokenSource? _stopping;
     private Task? _refreshLoop;
     private bool _missingFileLogged;
@@ -106,15 +110,7 @@ public sealed class ConstantsProvider
     {
         lock (_gate)
         {
-            foreach (var descriptor in ConstantsRegistry.All)
-            {
-                var value = _configuration[descriptor.ConfigurationPath];
-
-                if (value is not null)
-                {
-                    _environmentValues[descriptor.ConfigurationPath] = value;
-                }
-            }
+            CaptureEnvironmentValues();
         }
 
         await ReloadAsync(initial: true, cancellationToken);
@@ -160,6 +156,8 @@ public sealed class ConstantsProvider
 
         lock (_gate)
         {
+            _overrideVersion++;
+
             if (deleted)
             {
                 if (!_overrideValues.Remove(key))
@@ -226,6 +224,12 @@ public sealed class ConstantsProvider
 
     private async Task ReloadAsync(bool initial, CancellationToken cancellationToken)
     {
+        int overrideVersion;
+        lock (_gate)
+        {
+            overrideVersion = _overrideVersion;
+        }
+
         var fileValues = ReadFileValues();
         var overrideValues = await LoadOverrideValuesAsync(initial, cancellationToken);
         Action? changed;
@@ -237,10 +241,10 @@ public sealed class ConstantsProvider
                 _fileValues = fileValues;
             }
 
-            // Пустой успешный ответ не доказывает, что переопределений нет:
-            // источник может просто молчать (Admin не читает себя по gRPC).
-            // Поэтому пустой набор сохраняет последние известные значения.
-            if (overrideValues is { Count: > 0 })
+            // Снимок переопределений, начатый до Apply, не должен перетереть
+            // более свежее применённое значение. null — источник недоступен,
+            // последние известные переопределения сохраняются.
+            if (overrideValues is not null && overrideVersion == _overrideVersion)
             {
                 _overrideValues.Clear();
 
@@ -277,12 +281,24 @@ public sealed class ConstantsProvider
                     ? await source.LoadAsync(cancellationToken)
                     : await source.RefreshAsync(cancellationToken);
 
+                if (values is null)
+                {
+                    continue;
+                }
+
                 foreach (var pair in values)
                 {
                     merged[pair.Key] = pair.Value;
                 }
 
                 anySucceeded = true;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Таймаут источника — недоступность, а не отмена хоста.
+                _logger.LogWarning(
+                    "Не удалось прочитать runtime-переопределения констант (OperationCanceledException); остаются прежние значения."
+                );
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -336,6 +352,45 @@ public sealed class ConstantsProvider
             );
             return null;
         }
+    }
+
+    private void CaptureEnvironmentValues()
+    {
+        var providers = (_configuration as IConfigurationRoot)
+            ?.Providers.Where(provider =>
+                provider is not JsonConfigurationProvider
+                && provider is not ConstantsConfigurationProvider
+            )
+            .Reverse()
+            .ToArray();
+
+        foreach (var descriptor in ConstantsRegistry.All)
+        {
+            var value = providers is null
+                ? _configuration[descriptor.ConfigurationPath]
+                : FirstProviderValue(providers, descriptor.ConfigurationPath);
+
+            if (value is not null)
+            {
+                _environmentValues[descriptor.ConfigurationPath] = value;
+            }
+        }
+    }
+
+    private static string? FirstProviderValue(
+        IReadOnlyList<IConfigurationProvider> providers,
+        string key
+    )
+    {
+        foreach (var provider in providers)
+        {
+            if (provider.TryGet(key, out var value) && value is not null)
+            {
+                return value;
+            }
+        }
+
+        return null;
     }
 
     private string? FindConstantsFile(string fileName) =>

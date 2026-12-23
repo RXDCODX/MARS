@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -71,6 +72,19 @@ const openEditor = async (key: string) => {
     dialog,
     input: within(dialog).getByLabelText("Значение переопределения"),
   };
+};
+
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(res => {
+    resolve = res;
+  });
+
+  return { promise, resolve };
+};
+
+type OperationResponse = {
+  data: { success: boolean; message?: string };
 };
 
 describe("ConstantsPage", () => {
@@ -263,6 +277,11 @@ describe("ConstantsPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Удалить LEGACY_ORPHAN" })
     );
+    expect(
+      await screen.findByText(
+        "Ключа нет в .constants: переопределение будет удалено из базы."
+      )
+    ).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Удалить" }));
 
     await waitFor(() => {
@@ -324,5 +343,207 @@ describe("ConstantsPage", () => {
     await waitFor(() => {
       expect(apiState.catalogCalls).toBeGreaterThan(before);
     });
+  });
+
+  it("блокирует сохранение, пока выполняется сброс той же строки", async () => {
+    renderPage();
+    await screen.findByText("MARS_HTTP_TIMEOUT");
+
+    const pending = deferred<OperationResponse>();
+    api.remove.mockReturnValue(pending.promise);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Сбросить MARS_HTTP_TIMEOUT" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Сбросить" }));
+
+    await waitFor(() => {
+      expect(api.remove).toHaveBeenCalledWith("MARS_HTTP_TIMEOUT");
+    });
+
+    const { dialog, input } = await openEditor("MARS_HTTP_TIMEOUT");
+    fireEvent.change(input, { target: { value: "90" } });
+
+    const saveButton = within(dialog).getByRole("button", {
+      name: /Сохранить/,
+    });
+    const resetButton = within(dialog).getByRole("button", {
+      name: /Сбросить/,
+    });
+
+    expect(saveButton).toHaveProperty("disabled", true);
+    expect(resetButton).toHaveProperty("disabled", true);
+
+    fireEvent.click(saveButton);
+    expect(api.updateValue).not.toHaveBeenCalled();
+    expect(api.create).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pending.resolve({
+        data: { success: true, message: "Переопределение удалено" },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("блокирует сброс, пока выполняется сохранение", async () => {
+    renderPage();
+
+    const { dialog, input } = await openEditor("MARS_HTTP_TIMEOUT");
+    const pending = deferred<OperationResponse>();
+    api.updateValue.mockReturnValue(pending.promise);
+
+    fireEvent.change(input, { target: { value: "90" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.updateValue).toHaveBeenCalledWith("MARS_HTTP_TIMEOUT", {
+        value: "90",
+      });
+    });
+
+    const resetButton = within(dialog).getByRole("button", {
+      name: /Сбросить/,
+    });
+    const saveButton = within(dialog).getByRole("button", {
+      name: /Сохранить/,
+    });
+
+    expect(resetButton).toHaveProperty("disabled", true);
+    expect(saveButton).toHaveProperty("disabled", true);
+
+    fireEvent.click(resetButton);
+    expect(api.remove).not.toHaveBeenCalled();
+    expect(api.updateValue).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      pending.resolve({
+        data: { success: true, message: "Значение обновлено" },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("не закрывает редактор во время сохранения", async () => {
+    renderPage();
+
+    const { dialog, input } = await openEditor("MARS_HTTP_TIMEOUT");
+    const pending = deferred<OperationResponse>();
+    api.updateValue.mockReturnValue(pending.promise);
+
+    fireEvent.change(input, { target: { value: "90" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.updateValue).toHaveBeenCalled();
+    });
+
+    const cancelButton = within(dialog).getByRole("button", {
+      name: "Отмена",
+    });
+    expect(cancelButton).toHaveProperty("disabled", true);
+    expect(document.querySelector(".ant-modal-close")).toBeNull();
+
+    fireEvent.click(cancelButton);
+    fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
+    fireEvent.keyDown(dialog, { key: "Escape", code: "Escape" });
+    const mask = document.querySelector<HTMLElement>(".ant-modal-wrap");
+    if (mask) {
+      fireEvent.click(mask);
+    }
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      within(dialog).getByLabelText("Значение переопределения")
+    ).toHaveValue("90");
+
+    await act(async () => {
+      pending.resolve({
+        data: { success: true, message: "Значение обновлено" },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("позднее сохранение строки A не закрывает черновик строки B", async () => {
+    renderPage();
+
+    const { dialog, input } = await openEditor("MARS_HTTP_TIMEOUT");
+    const pending = deferred<OperationResponse>();
+    api.updateValue.mockReturnValue(pending.promise);
+
+    fireEvent.change(input, { target: { value: "90" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+
+    await waitFor(() => {
+      expect(api.updateValue).toHaveBeenCalledWith("MARS_HTTP_TIMEOUT", {
+        value: "90",
+      });
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Изменить MARS_FEATURE_FLAG" })
+    );
+
+    const switchedInput = within(screen.getByRole("dialog")).getByLabelText(
+      "Значение переопределения"
+    );
+    expect(switchedInput).toHaveValue("");
+    fireEvent.change(switchedInput, { target: { value: "true" } });
+
+    await act(async () => {
+      pending.resolve({
+        data: { success: true, message: "Значение обновлено" },
+      });
+    });
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      within(screen.getByRole("dialog")).getByLabelText(
+        "Значение переопределения"
+      )
+    ).toHaveValue("true");
+  });
+
+  it("поздний сброс строки A не закрывает черновик строки B", async () => {
+    renderPage();
+    await screen.findByText("MARS_HTTP_TIMEOUT");
+
+    const pending = deferred<OperationResponse>();
+    api.remove.mockReturnValue(pending.promise);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Сбросить MARS_HTTP_TIMEOUT" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Сбросить" }));
+
+    await waitFor(() => {
+      expect(api.remove).toHaveBeenCalledWith("MARS_HTTP_TIMEOUT");
+    });
+
+    const { input } = await openEditor("MARS_FEATURE_FLAG");
+    fireEvent.change(input, { target: { value: "true" } });
+
+    await act(async () => {
+      pending.resolve({
+        data: { success: true, message: "Переопределение удалено" },
+      });
+    });
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      within(screen.getByRole("dialog")).getByLabelText(
+        "Значение переопределения"
+      )
+    ).toHaveValue("true");
   });
 });
