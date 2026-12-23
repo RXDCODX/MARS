@@ -24,7 +24,7 @@ public sealed class TekkenCosmosClient(
 {
     private const string TitleCode = "025448";
     private const int Platform = 3;
-    private const int BattleVersion = 30301;
+    private const int BattleVersion = 30305;
 
     private const string AuthUrl = "https://cosmos.channel.or.jp/000000/api/user/auth";
     private const string RunUrl = "https://polaris.cosmos.channel.or.jp/025448/api/apimanager/run";
@@ -81,7 +81,9 @@ public sealed class TekkenCosmosClient(
             new
             {
                 playerType = 0,
-                battleType = 2,
+                // Все режимы: серверный фильтр по battleType отсекал бы записи,
+                // а ParseHistory сам оставляет только ранговые (battleType=2).
+                battleType = 0,
                 charaId = string.Empty,
                 enemyCharaId = string.Empty,
                 tagType = 0,

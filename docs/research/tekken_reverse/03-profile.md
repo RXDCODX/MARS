@@ -23,8 +23,9 @@
 Резолв Tekken ID → `userId` (проверено 23.12.2026): опкод **102**,
 `[ 102, "{\"searchType\":2,\"word\":\"65B7tD5FDF4E\"}" ]` → `userList[].userListData.userId`
 (там же `pUserId` = Steam ID, `playerName`, `mainCharaId`, `mainCharaRank`, `userStatus`, `atTime`).
-`userStatus` в захвате был `0`; точная семантика (онлайн/оффлайн) не подтверждена, `atTime` —
-время последней активности профиля.
+`userStatus` и `atTime` (проверено 23.12.2026 на друге, который сначала был оффлайн, потом зашёл
+в игру): `userStatus=0` — оффлайн, `userStatus=1` — онлайн; `atTime` — время последней активности
+(у оффлайн-игрока — когда он был в сети последний раз, у онлайн — текущее).
 
 Ответ — JSON-строка с профилем (пример сокращён):
 
@@ -151,7 +152,9 @@ Full of Fight=Fighting Spirit, Hyper Focused=Concentration, Respectful=Respect, 
 Fair and Square=Fairness, Myriad=Versatility.
 
 Подтверждено названия и группировка по 4 (ключи `TEXT_000_UI_PROFILE_010..014` + `TEXT_000_UI_PLAYSTYLE_001..020`).
-Назначение букв `A..E` и порядка `a..d` — по порядку ключей/экрана 🟡.
+Маппинг групп `A..E` → Attack/Defense/Technique/Spirit/Appeal подтверждён сверкой с экраном CHART в игре
+(23.12.2026: суммы игрока bankai `84/87/90/75/85` совпали точно). Соответствие подканалов `a..d`
+конкретным сабстатам внутри группы — по порядку ключей 🟡.
 
 Ошибка в текущем клиенте: `PrintPlayStyleRadar` усредняет 4 подканала и подписывает их как режимы
 `Rnk/Qck/Lby/Plr`, а категории — как `Assault/Defense/Technical/Movement/Combo`. Это не режимы и не те названия;

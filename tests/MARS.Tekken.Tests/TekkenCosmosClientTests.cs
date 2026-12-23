@@ -158,6 +158,14 @@ public sealed class TekkenCosmosClientTests
         Assert.Equal("chr_0008", records[0].CharaId);
         Assert.False(records[1].IsWin);
         Assert.Equal("chr_0014", records[1].CharaId);
+
+        // Версия боевого протокола из живого захвата 23.12.2026: с устаревшей
+        // сервер возвращает пустой replayDetailList.
+        var envelope = Assert.IsType<List<object?>>(MsgPackCodec.Decode(handler.Bodies[1], out _));
+        var payload = (string)Assert.IsType<List<object?>>(envelope[1])[1]!;
+
+        Assert.Contains("\"battleVersion\":30305", payload, StringComparison.Ordinal);
+        Assert.Contains("\"battleType\":0", payload, StringComparison.Ordinal);
     }
 
     [Fact]
