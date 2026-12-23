@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Grpc.Net.ClientFactory;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Grpc.Alerts;
 using MARS.Platform.Infrastructure.Grpc.Commands;
 using MARS.Platform.Infrastructure.Grpc.CommandsCatalog;
@@ -42,6 +43,9 @@ public sealed class MarsGrpcClient(
     private readonly Lazy<ITtsApi> _tts = new(() => new TtsApi(clientFactory));
     private readonly Lazy<ILinkRulesApi> _settings = new(() => new LinkRulesApi(clientFactory));
     private readonly Lazy<ISteamAuthApi> _steamAuth = new(() => new SteamAuthApi(clientFactory));
+    private readonly Lazy<IAdminConstantOverrideApi> _adminConstants = new(() =>
+        new AdminConstantOverrideApi(clientFactory)
+    );
 
     public IWaifuGachaApi WaifuGacha
     {
@@ -153,6 +157,15 @@ public sealed class MarsGrpcClient(
         {
             ThrowIfSelf("Steam");
             return _steamAuth.Value;
+        }
+    }
+
+    public IAdminConstantOverrideApi AdminConstants
+    {
+        get
+        {
+            ThrowIfSelf("Admin");
+            return _adminConstants.Value;
         }
     }
 

@@ -36,6 +36,8 @@ public static class ServiceNameRegistry
         ["WaifuGacha"] = "WaifuGacha",
         ["MARS.AudioController"] = "AudioController",
         ["AudioController"] = "AudioController",
+        ["MARS.Admin"] = "Admin",
+        ["Admin"] = "Admin",
     };
 
     public static string Canonicalize(string value) =>

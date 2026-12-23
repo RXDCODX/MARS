@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package mars.admin;
+
+option csharp_namespace = "MARS.Shared.Contracts.Admin";
+
+// Выдача runtime-переопределений констант подписчикам.
+service ConstantOverrideService {
+  // Полный набор действующих переопределений.
+  rpc GetOverrides (GetConstantOverridesRequest) returns (ConstantOverridesReply);
+}
+
+// Запрос без параметров: подписчик забирает все переопределения целиком.
+message GetConstantOverridesRequest {
+}
+
+// Переопределение одной константы.
+message ConstantOverride {
+  // Ключ константы, UPPER_SNAKE.
+  string key = 1;
+  // Действующее значение.
+  string value = 2;
+}
+
+message ConstantOverridesReply {
+  repeated ConstantOverride overrides = 1;
+}

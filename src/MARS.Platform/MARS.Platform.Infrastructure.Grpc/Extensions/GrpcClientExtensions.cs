@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Grpc.Net.ClientFactory;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Grpc.Alerts;
 using MARS.Platform.Infrastructure.Grpc.Authentication;
 using MARS.Platform.Infrastructure.Grpc.Commands;
@@ -10,6 +11,8 @@ using MARS.Platform.Infrastructure.Grpc.Shikimori;
 using MARS.Platform.Infrastructure.Grpc.Twitch;
 using MARS.Platform.Infrastructure.Grpc.WaifuGacha;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
+using MARS.Shared.Contracts.Admin;
 using MARS.Shared.Contracts.Alerts.Control;
 using MARS.Shared.Contracts.Commands.Catalog;
 using MARS.Shared.Contracts.Commands.Control;
@@ -25,6 +28,7 @@ using MARS.Shared.Contracts.Tts.Control;
 using MARS.Shared.Contracts.Twitch.Control;
 using MARS.Shared.Contracts.WaifuGacha.Control;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Platform.Infrastructure.Grpc.Extensions;
@@ -35,6 +39,19 @@ public static class GrpcClientExtensions
     public static IServiceCollection AddMarsGrpcClient(this IServiceCollection services)
     {
         services.AddSingleton<ServiceApiKeyGrpcClientInterceptor>();
+
+        services
+            .AddGrpcClient<ConstantOverrideService.ConstantOverrideServiceClient>(
+                "Admin",
+                (serviceProvider, options) =>
+                {
+                    var endpoints = serviceProvider
+                        .GetRequiredService<IOptions<GrpcOptions>>()
+                        .Value;
+                    options.Address = new Uri(ResolveEndpoint(endpoints, "Admin"));
+                }
+            )
+            .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
 
         services
             .AddGrpcClient<AlertsControlService.AlertsControlServiceClient>(
@@ -219,6 +236,12 @@ public static class GrpcClientExtensions
             .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
 
         services.AddSingleton<IMarsGrpcClient, MarsGrpcClient>();
+
+        // Runtime-переопределения констант приходят из Admin. Если AddMarsConstants
+        // не вызывался, заменять нечего и источник остаётся нулевым.
+        services.Replace(
+            ServiceDescriptor.Singleton<IConstantsOverrideSource, GrpcConstantsOverrideSource>()
+        );
 
         return services;
     }

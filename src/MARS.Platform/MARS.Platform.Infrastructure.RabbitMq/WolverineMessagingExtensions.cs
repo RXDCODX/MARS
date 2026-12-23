@@ -101,6 +101,11 @@ public static class WolverineMessagingExtensions
             .ServiceLocationPolicy
             .AlwaysAllowed;
         options.Discovery.IncludeAssembly(applicationAssembly);
+
+        // Слушатель переопределений констант живёт в этой инфраструктурной сборке,
+        // а не в сборке сервиса, поэтому discovery должен видеть и её.
+        options.Discovery.IncludeAssembly(typeof(ConstantOverrideChangedListener).Assembly);
+
         foreach (var assembly in additionalApplicationAssemblies)
         {
             options.Discovery.IncludeAssembly(assembly);
