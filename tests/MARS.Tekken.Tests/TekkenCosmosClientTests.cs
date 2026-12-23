@@ -37,6 +37,15 @@ public sealed class TekkenCosmosClientTests
         Assert.Equal("P:session-2", repository.Connection!.ProtectedSession);
         Assert.Equal("backend-user", repository.Connection.BackendUserId);
         Assert.Equal(2, handler.Requests.Count);
+
+        // Auth-конверт: [header, [steamId, ticketHex, 0]] — третьим элементом
+        // именно 0, как у игры: с 1 Cosmos отвечает result=1.
+        var authEnvelope = Assert.IsType<List<object?>>(
+            MsgPackCodec.Decode(handler.Bodies[0], out _)
+        );
+        var authPayload = Assert.IsType<List<object?>>(authEnvelope[1]);
+
+        Assert.Equal(0L, authPayload[2]);
     }
 
     [Fact]
@@ -173,6 +182,8 @@ public sealed class TekkenCosmosClientTests
 
         public List<string> Requests { get; } = [];
 
+        public List<byte[]> Bodies { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken
@@ -181,6 +192,7 @@ public sealed class TekkenCosmosClientTests
             Requests.Add(request.RequestUri!.AbsoluteUri);
             var body = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
             Assert.NotEmpty(body);
+            Bodies.Add(body);
             var response = _responses.Dequeue();
 
             return new HttpResponseMessage(HttpStatusCode.OK)

@@ -35,6 +35,13 @@ public sealed class SteamPresenceWorker(
     /// <summary>Пауза перед повторной попыткой, чтобы не долбить Steam и базу.</summary>
     public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Steam выбил сессию входом с того же аккаунта в другом месте. Повторять
+    /// вход нельзя: два стенда будут выбивать друг друга по кругу.
+    /// </summary>
+    private const string SessionReplacedMessage =
+        "Сессия Steam заменена входом с того же аккаунта в другом месте. Войдите заново или остановите второй стенд.";
+
     private string? _rejectedToken;
     private bool _missingAccountLogged;
 
@@ -131,6 +138,15 @@ public sealed class SteamPresenceWorker(
         {
             await PollAsync(stoppingToken);
         }
+        catch (SessionReplacedException)
+        {
+            // Парковка: тот же токен больше не пробуем. Смена токена из UI
+            // (новый QR-вход) или рестарт контейнера снимут парковку.
+            _rejectedToken = account.RefreshToken;
+            await ReportFailureAsync(account, SessionReplacedMessage, stoppingToken);
+
+            return false;
+        }
         finally
         {
             await session.DisconnectAsync();
@@ -150,6 +166,11 @@ public sealed class SteamPresenceWorker(
             {
                 // Обрыв соединения не виден в presence: без этой проверки цикл
                 // опрашивал бы кэш и молчал, пока сервис не остановят.
+                if (session.IsSessionReplaced)
+                {
+                    throw new SessionReplacedException();
+                }
+
                 throw new InvalidOperationException("Соединение со Steam потеряно.");
             }
 
@@ -225,4 +246,6 @@ public sealed class SteamPresenceWorker(
             }
         );
     }
+
+    private sealed class SessionReplacedException : Exception;
 }

@@ -156,8 +156,10 @@ public sealed class TekkenCosmosClient(
             ["platform"] = Platform,
         };
 
+        // Третий элемент: 0 — так шлёт сама игра (docs/research/tekken_reverse/02-authentication.md).
+        // С 1 Cosmos отвечает result=1 и не выдаёт сессию.
         var body = MsgPackCodec.Encode(
-            new object?[] { header, new object?[] { ticket.SteamId64, ticket.TicketHex, 1 } }
+            new object?[] { header, new object?[] { ticket.SteamId64, ticket.TicketHex, 0 } }
         );
 
         var envelope = await SendAsync(AuthUrl, body, cancellationToken);

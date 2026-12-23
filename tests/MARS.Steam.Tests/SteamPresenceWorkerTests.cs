@@ -167,6 +167,56 @@ public sealed class SteamPresenceWorkerTests
     }
 
     [Fact]
+    public async Task ReplacedSessionParksUntilTokenChanges()
+    {
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            AccountName = "mars",
+            RefreshToken = "token",
+        };
+        _session.OnLogOn = () =>
+        {
+            _session.IsConnected = false;
+            _session.IsSessionReplaced = true;
+        };
+
+        var worker = Worker();
+
+        Assert.False(await worker.RunOnceAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, _session.LogOnCalls);
+        Assert.Contains(
+            "заменена",
+            _accounts.Account.LastError ?? string.Empty,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "заменена",
+            _connectionState.LastError ?? string.Empty,
+            StringComparison.Ordinal
+        );
+
+        // Тот же токен больше не пробуем: вход только после смены токена.
+        Assert.False(await worker.RunOnceAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, _session.LogOnCalls);
+
+        _accounts.Account.RefreshToken = "new-token";
+        _session.IsSessionReplaced = false;
+        _session.IsConnected = true;
+        _session.OnLogOn = null;
+
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            worker.RunOnceAsync(cancellation.Token)
+        );
+
+        Assert.Equal(2, _session.LogOnCalls);
+    }
+
+    [Fact]
     public async Task ExecuteLoopRunsUntilStopped()
     {
         var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

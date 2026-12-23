@@ -13,11 +13,16 @@ internal sealed class FakeSteamSession : ISteamSession
 
     public bool IsConnected { get; set; } = true;
 
+    public bool IsSessionReplaced { get; set; }
+
     public string? SteamId64 { get; set; } = "76561197960287930";
 
     public string? AccountName { get; set; } = "mars";
 
     public SteamLogonResult LogOnResult { get; set; } = SteamLogonResult.Ok();
+
+    /// <summary>Действие, выполняемое во время попытки входа (например, обрыв).</summary>
+    public Action? OnLogOn { get; set; }
 
     public IReadOnlyList<SteamPresence> Presences { get; set; } = [];
 
@@ -35,6 +40,7 @@ internal sealed class FakeSteamSession : ISteamSession
     )
     {
         LogOnCalls++;
+        OnLogOn?.Invoke();
 
         return Task.FromResult(LogOnResult);
     }
