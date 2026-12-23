@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
+using MARS.Platform.Infrastructure.Observability.Telemetry;
 using Microsoft.Extensions.Hosting;
 
 namespace MARS.Commands.Application.Services;
@@ -343,6 +344,10 @@ public class CommandExecutorService(CommandFactory commandFactory)
             CommandErrorCode.UnknownCommand
         );
 
+        // Вторая перегрузка считает метрики сама; флаг не даёт посчитать один
+        // исход дважды.
+        var delegated = false;
+
         if (!string.IsNullOrWhiteSpace(commandName))
         {
             if (_aliases.TryGetValue(commandName, out var actualCommandName))
@@ -397,9 +402,15 @@ public class CommandExecutorService(CommandFactory commandFactory)
                             isAdmin,
                             cancellationToken
                         );
+                        delegated = true;
                     }
                 }
             }
+        }
+
+        if (!delegated)
+        {
+            RecordMetrics(result);
         }
 
         return result;
@@ -469,7 +480,29 @@ public class CommandExecutorService(CommandFactory commandFactory)
             }
         }
 
+        RecordMetrics(result);
+
         return result;
+    }
+
+    /// <summary>
+    /// Счётчики дашборда mars-overview: исход каждой попытки выполнить команду.
+    /// Неизвестная команда считается отдельно от проваленного выполнения.
+    /// </summary>
+    private static void RecordMetrics(CommandResult result)
+    {
+        if (result.ErrorCode == CommandErrorCode.UnknownCommand)
+        {
+            MarsMetrics.CommandsUnknown.Add(1);
+        }
+        else if (result.Success)
+        {
+            MarsMetrics.CommandsSucceeded.Add(1);
+        }
+        else
+        {
+            MarsMetrics.CommandsFailed.Add(1);
+        }
     }
 
     /// <summary>
