@@ -107,13 +107,13 @@ public static class MarsMetrics
         "mars.rabbitmq.consumed",
         description: "Messages consumed",
         unit: null,
-        tags: [new KeyValuePair<string, object?>("queue", string.Empty)]
+        tags: [new KeyValuePair<string, object?>("listener", string.Empty)]
     );
     public static readonly Counter<long> RabbitMqConsumerErrors = RabbitMq.CreateCounter<long>(
         "mars.rabbitmq.consumer_errors",
         description: "Consumer errors",
         unit: null,
-        tags: [new KeyValuePair<string, object?>("queue", string.Empty)]
+        tags: [new KeyValuePair<string, object?>("listener", string.Empty)]
     );
     public static readonly Counter<long> RabbitMqUnhandledMessages = RabbitMq.CreateCounter<long>(
         "mars.rabbitmq.unhandled_messages",

@@ -56,9 +56,9 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
         ReadOnlySpan<KeyValuePair<string, object?>> tags
     )
     {
-        var labelValues = ExtractLabelValues(tags);
         var metricName = ToPrometheusName(instrument.Name);
         var labelNames = ExtractLabelNames(instrument);
+        var labelValues = ExtractLabelValues(labelNames, tags);
 
         lock (_sync)
         {
@@ -210,18 +210,48 @@ public sealed class OpenTelemetryPrometheusBridge : IDisposable
             : instrument.Description;
     }
 
-    private static string[] ExtractLabelValues(ReadOnlySpan<KeyValuePair<string, object?>> tags)
+    /// <summary>
+    /// Значения меток в порядке имён, а не в порядке измерения.
+    ///
+    /// Prometheus-net упорядочивает имена меток по алфавиту, а
+    /// <c>WithLabels</c> сопоставляет значения позиционно. Порядок тегов в
+    /// измерении OTel произволен, поэтому значения обязаны раскладываться по
+    /// своим именам: иначе у <c>mars_business_activities</c> поле
+    /// <c>outcome</c> содержало имя действия, а исход попадал в
+    /// <c>platform</c>.
+    ///
+    /// Объявленной метки, которой нет в измерении, здесь соответствует пустая
+    /// строка: <c>WithLabels</c> требует ровно столько значений, сколько имён
+    /// объявил инструмент.
+    /// </summary>
+    private static string[] ExtractLabelValues(
+        string[] labelNames,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags
+    )
     {
-        if (tags.Length == 0)
+        if (labelNames.Length == 0)
         {
             return [];
         }
 
-        var values = new string[tags.Length];
+        var orderedNames = labelNames.OrderBy(name => name, StringComparer.Ordinal);
+        var values = new string[labelNames.Length];
+        var index = 0;
 
-        for (var i = 0; i < tags.Length; i++)
+        foreach (var name in orderedNames)
         {
-            values[i] = tags[i].Value?.ToString() ?? string.Empty;
+            var value = string.Empty;
+
+            foreach (var tag in tags)
+            {
+                if (string.Equals(tag.Key, name, StringComparison.Ordinal))
+                {
+                    value = tag.Value?.ToString() ?? string.Empty;
+                    break;
+                }
+            }
+
+            values[index++] = value;
         }
 
         return values;

@@ -167,6 +167,56 @@ public class OpenTelemetryPrometheusBridgeTests
     }
 
     /// <summary>
+    /// Значение метки обязано попасть под своё имя, а не под соседнее.
+    ///
+    /// Регрессия на живой баг: prometheus-net упорядочивает имена меток по
+    /// алфавиту, а мост отдавал значения в порядке измерения OTel. В итоге у
+    /// <c>mars_business_activities</c> <c>action</c> содержал имя сервиса,
+    /// <c>outcome</c> — имя действия, а <c>platform</c> — исход, и фильтр
+    /// дашборда по <c>outcome="rejected|failed"</c> не находил ничего.
+    /// </summary>
+    [Fact]
+    public async Task Record_MatchesTagValuesToTheirOwnLabelNames()
+    {
+        using var bridge = new OpenTelemetryPrometheusBridge();
+        using var meter = new Meter("MARS.BridgeLabelMapping", "1.0.0");
+
+        var counter = meter.CreateCounter<long>(
+            "mars.bridge.mapping.counter",
+            description: "multi label",
+            unit: null,
+            tags:
+            [
+                new KeyValuePair<string, object?>("service", string.Empty),
+                new("category", string.Empty),
+                new("action", string.Empty),
+                new("outcome", string.Empty),
+            ]
+        );
+
+        counter.Add(
+            1,
+            new KeyValuePair<string, object?>("service", "MARS.Alerts"),
+            new KeyValuePair<string, object?>("category", "overlay"),
+            new KeyValuePair<string, object?>("action", "playback-confirmed"),
+            new KeyValuePair<string, object?>("outcome", "succeeded")
+        );
+
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            stream,
+            TestContext.Current.CancellationToken
+        );
+
+        var exported = Encoding.UTF8.GetString(stream.ToArray());
+
+        Assert.Contains("service=\"MARS.Alerts\"", exported);
+        Assert.Contains("category=\"overlay\"", exported);
+        Assert.Contains("action=\"playback-confirmed\"", exported);
+        Assert.Contains("outcome=\"succeeded\"", exported);
+    }
+
+    /// <summary>
     /// Объявленные метки обязаны совпадать с теми, что передают вызовы в
     /// <c>MarsMetrics</c>: иначе мост создаёт метрику без меток, а измерение
     /// приходит с меткой — ровно тот случай, что ронял каждое сообщение.
@@ -184,11 +234,11 @@ public class OpenTelemetryPrometheusBridgeTests
             );
             MarsMetrics.RabbitMqConsumed.Add(
                 1,
-                new KeyValuePair<string, object?>("queue", "orders")
+                new KeyValuePair<string, object?>("listener", "RewardAlertListener")
             );
             MarsMetrics.RabbitMqConsumerErrors.Add(
                 1,
-                new KeyValuePair<string, object?>("queue", "orders")
+                new KeyValuePair<string, object?>("listener", "RewardAlertListener")
             );
             MarsMetrics.RabbitMqUnhandledMessages.Add(
                 1,
@@ -207,6 +257,6 @@ public class OpenTelemetryPrometheusBridgeTests
         var exported = Encoding.UTF8.GetString(stream.ToArray());
 
         Assert.Contains("mars_rabbitmq_consumed", exported);
-        Assert.Contains("queue=\"orders\"", exported);
+        Assert.Contains("listener=\"RewardAlertListener\"", exported);
     }
 }
