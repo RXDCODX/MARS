@@ -142,7 +142,6 @@ public class HelpCommand(ICommandService commandService) : BaseCommand
                 ? $"\n\n💡 Использование:\n{prefix}{command.CommandName} {string.Join(" ", command.Parameters.Select(p => p.Required ? $"<{p.Name}>" : $"[{p.Name}]"))}"
                 : $"\n\n💡 Использование:\n{prefix}{command.CommandName}";
 
-
         return $"""
             {commandType}: {prefix}{command.CommandName}
 
