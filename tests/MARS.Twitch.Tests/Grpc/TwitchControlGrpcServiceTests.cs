@@ -58,6 +58,8 @@ public class TwitchControlGrpcServiceTests
             null,
             null,
             Mock.Of<IBusinessActivityLogger>(),
+            null, // IEmoteCatalogCache
+            null, // PendingRedemptionRefunder
             NullLogger<TwitchControlGrpcService>.Instance
         );
 
@@ -126,6 +128,8 @@ public class TwitchControlGrpcServiceTests
             null,
             null,
             Mock.Of<IBusinessActivityLogger>(),
+            null, // IEmoteCatalogCache
+            null, // PendingRedemptionRefunder
             NullLogger<TwitchControlGrpcService>.Instance
         );
     }
