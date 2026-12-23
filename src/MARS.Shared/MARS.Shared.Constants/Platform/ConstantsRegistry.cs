@@ -26,6 +26,17 @@ public static class ConstantsRegistry
         ),
         new("RABBITMQ_USER", "RabbitMq:UserName"),
         new("TWITCH_AUTH_REQUEST_INTERVAL", "Twitch:AuthRequestInterval"),
+        // Тему пульта и оверлея читает MARS.ClientUi; путь заведён под будущие
+        // типизированные SoundRequestOptions.
+        new("SOUND_REQUEST_LAYOUT", "SoundRequest:Layout"),
+        new("SOUND_REQUEST_OVERLAY_VARIANT", "SoundRequest:OverlayVariant"),
+        // Читатели PuntoSwitcher и TekkenStreams живут в MARS.Twitch; путь
+        // заведён под будущие типизированные TwitchOptions.
+        new("PUNTO_SWITCHER_FILTER_ENABLED", "Twitch:PuntoSwitcherFilterEnabled"),
+        // Читатель кулдауна живёт в MARS.WaifuGacha; путь заведён под будущие
+        // типизированные WaifuGachaOptions.
+        new("WAIFU_ROLL_COOLDOWN_MINUTES", "WaifuGacha:RollCooldownMinutes"),
+        new("TEKKEN_STREAMS_DISCORD_CHANNEL_ID", "Twitch:TekkenStreamsDiscordChannelId"),
         new("MEDIA_GIT_ENABLED", "MediaGit:Enabled"),
         new("MEDIA_GIT_REPOSITORY_URL", "MediaGit:RepositoryUrl"),
         new("MEDIA_STORAGE__MAXUPLOAD_SIZEMB", "MediaStorage:MaxUploadSizeMb"),

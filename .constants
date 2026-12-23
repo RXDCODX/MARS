@@ -66,6 +66,26 @@ RABBITMQ_USER=mars
 # Где в C#: src/MARS.Twitch/MARS.Twitch.Application/Configuration/TwitchConfiguration.cs: TwitchConfiguration.AuthRequestInterval
 TWITCH_AUTH_REQUEST_INTERVAL=1.00:00:00
 
+# Раскладка пульта SoundRequest по умолчанию (id из MARS.ClientUi, classic).
+# Где в C#: нет объявления (используется в MARS.ClientUi)
+SOUND_REQUEST_LAYOUT=classic
+
+# Вариант оверлея SoundRequest для OBS по умолчанию (id из MARS.ClientUi, classic).
+# Где в C#: нет объявления (используется в MARS.ClientUi)
+SOUND_REQUEST_OVERLAY_VARIANT=classic
+
+# Включает фильтр PuntoSwitcher для сообщений Twitch-чата.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchRootStateKeys.cs: TwitchRootStateKeys.PuntoSwitcherFilterEnabled
+PUNTO_SWITCHER_FILTER_ENABLED=true
+
+# Кулдаун ролла вайфу в минутах.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/WaifuGacha/WaifuGachaRootStateKeysConstants.cs: WaifuGachaRootStateKeysConstants.WaifuRollCooldownMinutes
+WAIFU_ROLL_COOLDOWN_MINUTES=20
+
+# Discord-канал пересылки чатов теккен-стримов; 0 выключает пересылку.
+# Где в C#: src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchRootStateKeys.cs: TwitchRootStateKeys.TekkenStreamsDiscordChannelId
+TEKKEN_STREAMS_DISCORD_CHANNEL_ID=0
+
 # Включает commit/push в git-синхронизации хранилища.
 # Где в C#: src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MediaGitOptions.cs: MediaGitOptions.Enabled
 MEDIA_GIT_ENABLED=false

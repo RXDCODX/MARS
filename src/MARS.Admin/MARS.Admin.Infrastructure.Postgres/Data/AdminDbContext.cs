@@ -13,7 +13,6 @@ public class AdminDbContext : DbContext
 
     public DbSet<ServiceState> ServiceStates { get; set; } = null!;
     public DbSet<EnvironmentVariable> EnvironmentVariables { get; set; } = null!;
-    public DbSet<RootState> RootState { get; set; } = null!;
     public DbSet<ConstantOverride> ConstantOverrides { get; set; } = null!;
     public DbSet<AdminSevenTvEmote> SevenTvEmotes { get; set; } = null!;
     public DbSet<AdminFollowerInfo> FollowerInfos { get; set; } = null!;
@@ -29,7 +28,6 @@ public class AdminDbContext : DbContext
         builder.HasDefaultSchema("admin");
 
         builder.Entity<EnvironmentVariable>().Property(e => e.Key).HasMaxLength(500);
-        builder.Entity<RootState>().Property(e => e.Name).HasMaxLength(500);
         builder.Entity<ConstantOverride>().Property(e => e.Key).HasMaxLength(200);
         builder.Entity<ConstantOverride>().Property(e => e.Value).HasMaxLength(4000);
 

@@ -56,7 +56,9 @@ public sealed class AddConstantOverridesMigrationTests
                 cancellationToken
             );
 
-            await migrator.MigrateAsync(null, cancellationToken);
+            // Только эта миграция: следующая (DropAdminRootState) удаляет
+            // RootState, а тест проверяет копирование и откат именно здесь.
+            await migrator.MigrateAsync(migrations[targetIndex], cancellationToken);
 
             var copied = await context
                 .ConstantOverrides.AsNoTracking()
@@ -91,12 +93,14 @@ public sealed class AddConstantOverridesMigrationTests
 
             await migrator.MigrateAsync(previousMigration, cancellationToken);
 
-            // RootState не удаляется: старая таблица остаётся до отдельной задачи.
-            Assert.True(
-                await context
-                    .RootState.AsNoTracking()
-                    .AnyAsync(entry => entry.Name == "COPIED_KEY", cancellationToken)
-            );
+            // RootState не удаляется этой миграцией: таблица остаётся до
+            // DropAdminRootState.
+            var legacyNames = await context
+                .Database.SqlQueryRaw<string>(
+                    """SELECT "Name" AS "Value" FROM admin."RootState" WHERE "Name"='COPIED_KEY'"""
+                )
+                .ToListAsync(cancellationToken);
+            Assert.Single(legacyNames);
             var failure = await Assert.ThrowsAsync<PostgresException>(() =>
                 context.ConstantOverrides.AsNoTracking().CountAsync(cancellationToken)
             );

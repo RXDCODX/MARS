@@ -1,7 +1,5 @@
-using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Configuration;
 using MARS.Admin.Infrastructure.Postgres.Data;
-using MARS.Shared.Constants.Admin;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -9,118 +7,11 @@ using Moq;
 namespace MARS.Admin.Tests.Services;
 
 /// <summary>
-/// Автозаполнение ключей конфигурации при старте админки: проверяется, что
-/// известные ключи RootState появляются, а секреты из окружения в БД не
-/// попадают — таблица читается неаутентифицированным GET.
+/// Автозаполнение ключей конфигурации при старте админки: переменные окружения
+/// попадают в БД без секретов — таблица читается неаутентифицированным GET.
 /// </summary>
 public class ConfigurationKeysBootstrapHostedServiceTests
 {
-    [Fact]
-    public async Task RootStateKeysAreCreatedOnFirstRun()
-    {
-        var factory = new AdminDbContextFactory();
-        var service = new ConfigurationKeysBootstrapHostedService(
-            factory,
-            NullLogger<ConfigurationKeysBootstrapHostedService>.Instance
-        );
-
-        await service.StartAsync(TestContext.Current.CancellationToken);
-
-        await using var dbContext = await factory.CreateDbContextAsync(
-            TestContext.Current.CancellationToken
-        );
-        var names = await dbContext
-            .RootState.Select(state => state.Name)
-            .ToListAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains(names, name => name == RootStateKeys.RandomMemeOnlineIsStop);
-        Assert.Contains(names, name => name == RootStateKeys.TtsFilterEnabled);
-        Assert.All(names, name => Assert.False(string.IsNullOrWhiteSpace(name)));
-    }
-
-    /// <summary>
-    /// Повторный запуск не должен ни дублировать ключи, ни перетирать значения,
-    /// которые администратор поменял вручную.
-    /// </summary>
-    [Fact]
-    public async Task SecondRunKeepsExistingKeysAndValues()
-    {
-        var factory = new AdminDbContextFactory();
-        await using (
-            var seed = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken)
-        )
-        {
-            seed.RootState.Add(
-                new RootState
-                {
-                    Name = "waifuRollCooldownMinutes",
-                    Value = "999",
-                    Description = "изменено администратором",
-                    TypeDescription = "long",
-                }
-            );
-            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
-
-        var service = new ConfigurationKeysBootstrapHostedService(
-            factory,
-            NullLogger<ConfigurationKeysBootstrapHostedService>.Instance
-        );
-
-        await service.StartAsync(TestContext.Current.CancellationToken);
-        await service.StartAsync(TestContext.Current.CancellationToken);
-
-        await using var dbContext = await factory.CreateDbContextAsync(
-            TestContext.Current.CancellationToken
-        );
-        var names = await dbContext
-            .RootState.Select(state => state.Name)
-            .ToListAsync(TestContext.Current.CancellationToken);
-        var edited = await dbContext.RootState.SingleAsync(
-            state => state.Name == "waifuRollCooldownMinutes",
-            TestContext.Current.CancellationToken
-        );
-
-        Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal("999", edited.Value);
-    }
-
-    /// <summary>
-    /// Имена ключей известны заранее, и их набор должен совпадать с
-    /// <see cref="Shared.Security.RootStateKeys"/>: расхождение означало бы, что
-    /// ключ читается в коде, но не создаётся при старте.
-    /// </summary>
-    [Fact]
-    public async Task EveryKnownRootStateKeyExistsAfterBootstrap()
-    {
-        var factory = new AdminDbContextFactory();
-        var service = new ConfigurationKeysBootstrapHostedService(
-            factory,
-            NullLogger<ConfigurationKeysBootstrapHostedService>.Instance
-        );
-
-        await service.StartAsync(TestContext.Current.CancellationToken);
-
-        await using var dbContext = await factory.CreateDbContextAsync(
-            TestContext.Current.CancellationToken
-        );
-        var names = await dbContext
-            .RootState.Select(state => state.Name)
-            .ToListAsync(TestContext.Current.CancellationToken);
-        var known = typeof(RootStateKeys)
-            .GetFields(
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static
-            )
-            .Where(field =>
-                field is { IsLiteral: true, IsInitOnly: false } && field.FieldType == typeof(string)
-            )
-            .Select(field => (string)field.GetRawConstantValue()!)
-            .ToArray();
-
-        Assert.NotEmpty(known);
-        Assert.All(known, key => Assert.Contains(key, names));
-    }
-
     [Fact]
     public async Task EnvironmentVariablesAreCopiedWithoutSecrets()
     {

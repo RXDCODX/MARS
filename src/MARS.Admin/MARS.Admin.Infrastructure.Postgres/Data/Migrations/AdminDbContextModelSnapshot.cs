@@ -16,7 +16,7 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223105609_AddConstantOverrides";
+    public override string LastMigrationId => "20261223120547_DropAdminRootState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -151,29 +151,6 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("EventLogs", "admin");
-            });
-
-        modelBuilder.Entity("MARS.Admin.Domain.Entities.RootState", b =>
-            {
-                b.Property<string>("Name")
-                    .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("TypeDescription")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Name");
-
-                b.ToTable("RootState", "admin");
             });
 
         modelBuilder.Entity("MARS.Admin.Domain.Entities.ServiceState", b =>
