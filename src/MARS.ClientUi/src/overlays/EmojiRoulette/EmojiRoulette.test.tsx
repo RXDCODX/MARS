@@ -55,6 +55,7 @@ describe("EmojiRoulette", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("показывает зрителя и три барабана до результата", () => {
@@ -208,6 +209,25 @@ describe("EmojiRoulette", () => {
     expect(
       screen.getByTestId("reel-2").querySelector("img")?.getAttribute("src")
     ).toContain(kappa.emoteId);
+  });
+
+  it("prefers-reduced-motion: не прокручивает барабаны", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+
+    render(<EmojiRoulette result={result()} onComplete={vi.fn()} />);
+
+    const initialSource = screen
+      .getByTestId("reel-0")
+      .querySelector("img")
+      ?.getAttribute("src");
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(
+      screen.getByTestId("reel-0").querySelector("img")?.getAttribute("src")
+    ).toBe(initialSource);
   });
 
   it("завершается через 8 секунд ровно один раз", () => {

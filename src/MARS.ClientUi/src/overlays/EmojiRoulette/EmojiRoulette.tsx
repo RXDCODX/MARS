@@ -80,6 +80,8 @@ export default function EmojiRoulette({ result, onComplete }: Properties) {
   const displayName =
     user?.displayName || user?.userLogin || user?.twitchId || "Зритель";
   const userColor = user?.chatColor || "#ffffff";
+  const prefersReducedMotion =
+    globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   const spinFrame = Math.floor(elapsedMs / SPIN_FRAME_MS);
   const resultVisible = elapsedMs >= REEL_STOP_TIMES_MS[2];
   const outcomeClassName =
@@ -110,7 +112,8 @@ export default function EmojiRoulette({ result, onComplete }: Properties) {
 
         <div className={styles.reels}>
           {slots.slice(0, 3).map((slot, index) => {
-            const spinning = elapsedMs < REEL_STOP_TIMES_MS[index];
+            const spinning =
+              !prefersReducedMotion && elapsedMs < REEL_STOP_TIMES_MS[index];
             const shown =
               spinning && slots.length > 0
                 ? slots[(spinFrame + index) % slots.length]

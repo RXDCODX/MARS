@@ -143,8 +143,15 @@ export const Default: Story = {
     );
 
     expect(canvasElement.textContent).toContain(storyUsers.normal.displayName);
-    expect(canvasElement.textContent).toContain("8 баллов");
-    // Правила награды живут в описании Twitch-награды, а не в стори.
-    expect(canvasElement.textContent).not.toContain("3 одинаковых эмодзи");
+
+    const rewardCard = within(canvas.getByTestId("reward-card"));
+    expect(rewardCard.getByText("🎰 Эмодзи-рулетка")).toBeTruthy();
+    expect(rewardCard.getByText("8 баллов")).toBeTruthy();
+
+    // Правила награды живут в описании Twitch-награды, а не в стори или оверлее.
+    const content = canvasElement.textContent ?? "";
+    expect(content).not.toContain("3 одинаковых");
+    expect(content).not.toContain("3 каппы");
+    expect(content).not.toContain("возврат активации");
   },
 };
