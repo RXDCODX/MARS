@@ -9,9 +9,13 @@
     - `docker-compose.dev.yml` подключается только с `-Dev`. Он переименован из
       `override` намеренно, чтобы обычный `docker compose up` не подхватывал
       dev-сборку (`dotnet run`) молча;
-    - `up` собирает образы по умолчанию: compose собирает образ только тогда,
-      когда его нет, и после правки кода молча запускал предыдущую сборку.
-      Явный отказ — `-NoBuild`;
+    - `up` собирает только изменившиеся образы по умолчанию: compose собирает
+      образ только тогда, когда его нет, и после правки кода молча запускал
+      предыдущую сборку, а безусловный `build` гонял все сервисы на каждом
+      запуске. Хэш входов Dockerfile хранится в метке образа
+      `mars.build.inputs`; неизменённые образы пропускаются. `-ForceBuild`
+      (или устаревший `-Build`) пересобирает всё выбранное, `-NoBuild` —
+      явный отказ от сборки;
     - `up` всегда с `--wait`: compose возвращается, когда контейнеры запустились,
       а не когда готовы. Без него следующий шаг (или разработчик) полезет в
       Gateway, который ещё не слушает; `--remove-orphans` удаляет контейнеры
@@ -35,11 +39,14 @@
     Up, Down, Remove, Restart, Logs, Ps, Pull, Config.
 
 .PARAMETER Dev
-    Подключить `docker-compose.dev.yml`: backend собирается и запускается в контейнере через `dotnet run` (без наблюдения за файлами; изменения применяются после restart), client-ui как обычный статический nginx-образ. В dev-режиме client-ui пересобирается автоматически при `Up` и при `Restart -Recreate`.
+    Подключить `docker-compose.dev.yml`: backend запускается готовым publish-артефактом в контейнере (без наблюдения за файлами; изменения применяются после пересборки образа и restart), client-ui как обычный статический nginx-образ. В dev-режиме client-ui пересобирается автоматически при `Up` и при `Restart -Recreate`, если изменились его входы.
 
 .PARAMETER Build
-    (Устарело) сборка теперь выполняется по умолчанию; переключатель оставлен для
-    совместимости.
+    (Устарело) синоним `-ForceBuild`: собирать выбранные образы принудительно,
+    даже если хэш входов совпадает с меткой образа.
+
+.PARAMETER ForceBuild
+    Собирать выбранные образы принудительно, не пропуская неизменённые.
 
 .PARAMETER NoBuild
     Не пересобирать образы при `Up` и `Restart -Recreate`.
@@ -67,9 +74,9 @@
     Погасить стенд вместе с томами — следующий запуск будет с чистой базой.
 
 .EXAMPLE
-    .\scripts\windows\stack.ps1 -Action Restart -Recreate -Build -Service alerts,client-ui
-    Пересоздать выбранные контейнеры с пересборкой образов; в dev-режиме
-    client-ui пересобирается автоматически даже без `-Build`.
+    .\scripts\windows\stack.ps1 -Action Restart -Recreate -ForceBuild -Service alerts,client-ui
+    Пересоздать выбранные контейнеры с принудительной пересборкой образов; в dev-режиме
+    client-ui пересобирается автоматически при изменении входов и без `-ForceBuild`.
 #>
 [CmdletBinding()]
 param(
@@ -81,6 +88,8 @@ param(
     [switch]$Dev,
 
     [switch]$Build,
+
+    [switch]$ForceBuild,
 
     [switch]$NoBuild,
 
@@ -177,8 +186,10 @@ try {
 
     $mode = if ($Dev) { "Dev" } else { "Local" }
 
-    if ($Build -and $NoBuild) {
-        throw "Переключатели -Build и -NoBuild взаимоисключающие: сборка теперь по умолчанию, -Build оставлен для совместимости."
+    $forceBuild = $ForceBuild -or $Build
+
+    if ($forceBuild -and $NoBuild) {
+        throw "Переключатели -ForceBuild/-Build и -NoBuild взаимоисключающие."
     }
 
     $compose = @("compose") + @(Get-MarsComposeArgument -Mode $mode)
@@ -220,7 +231,7 @@ try {
             $env:MARS_COMPOSE_DRY_RUN = "1"
 
             try {
-                Invoke-MarsComposeBuildSequential -ComposeArgument $compose -Service $Service
+                Invoke-MarsComposeBuildSequential -ComposeArgument $compose -Service $Service -Force:$forceBuild
             }
             finally {
                 $env:MARS_COMPOSE_DRY_RUN = $previous
@@ -311,7 +322,7 @@ try {
 
     if ($buildsImages) {
         Write-Step "compose: последовательная сборка образов"
-        Invoke-MarsComposeBuildSequential -ComposeArgument $compose -Service $Service
+        Invoke-MarsComposeBuildSequential -ComposeArgument $compose -Service $Service -Force:$forceBuild
     }
 
     $null = Invoke-MarsToolOrFail `

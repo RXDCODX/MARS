@@ -104,8 +104,10 @@ docker compose --env-file .env.development -f docker-compose.dev.yml up -d --bui
 .\scripts\windows\stack.ps1 -Action Up -NoBuild # образы уже собраны
 ```
 
-`stack up` собирает образы по умолчанию: `docker compose up` собирает образ
-только когда его нет, и после правки кода молча запускает предыдущую сборку.
+`stack up` собирает только изменившиеся образы: хэш входов Dockerfile хранится
+в метке `mars.build.inputs`, поэтому повторный запуск без правок кода не гоняет
+`docker compose build` для неизменённых сервисов. `-ForceBuild`/`--force-build`
+пересобирает выбранное принудительно, `-NoBuild`/`--no-build` отключает сборку.
 `deploy` — единственный путь запуска опубликованных образов, и он никогда не
 собирает. Устройство кэша сборки и быстрая пересборка одного сервиса описаны в
 [docs/development/docker-build.md](docs/development/docker-build.md).

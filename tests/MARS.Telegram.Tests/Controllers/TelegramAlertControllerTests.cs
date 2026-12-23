@@ -26,7 +26,7 @@ public class TelegramAlertControllerTests
     {
         _sender
             .Setup(sender =>
-                sender.SendPlainToChatsAsync(
+                sender.SendHtmlToChatsAsync(
                     It.IsAny<IReadOnlyList<long>>(),
                     It.IsAny<string>(),
                     It.IsAny<CancellationToken>()
@@ -82,7 +82,7 @@ public class TelegramAlertControllerTests
     {
         _sender
             .Setup(sender =>
-                sender.SendPlainToChatsAsync(
+                sender.SendHtmlToChatsAsync(
                     It.IsAny<IReadOnlyList<long>>(),
                     It.IsAny<string>(),
                     It.IsAny<CancellationToken>()
