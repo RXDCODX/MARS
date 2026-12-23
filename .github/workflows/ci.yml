@@ -1118,7 +1118,7 @@ jobs:
       # --env-file. Без этого шага compose взял бы дефолтный .env, которого в
       # репозитории нет. Стенд боевой: docker-compose.e2e.yml, ASPNETCORE_ENVIRONMENT=Production.
       - name: Подготовить файл окружения
-        run: cp .env.production.example .env.production
+        run: python3 scripts/env_sync.py sync --root . --env prod
 
       # MediaStorage проверяет не только путь, но и Git remote в локальном
       # webroot. В E2E создаём пустую рабочую копию с тем же origin:

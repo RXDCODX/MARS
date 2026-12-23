@@ -30,6 +30,7 @@ import sys
 PROFILE_NAME = "MARS.Local"
 DATA_FILE = os.path.join("scripts", "local-launch.conf")
 ENVIRONMENT_TEMPLATE = ".env.development.example"
+CONSTANTS_FILE = ".constants"
 
 # Configuration sections use logical service names, not always project names.
 DATA_SECTION_ALIASES = {
@@ -81,6 +82,25 @@ def read_variable_file(root, name):
 
     if not values:
         fail("В %s не нашлось ни одной переменной." % name)
+
+    return values
+
+
+def read_environment(root, template):
+    """Значения шаблона поверх .constants.
+
+    Общие константы одинаковы для обоих стендов и лежат отдельным файлом, а
+    шаблон среды содержит только различающиеся значения и секреты. Шаблон
+    важнее констант: если ключ случайно остался в обоих, побеждает значение
+    среды, как и в объединённом файле окружения.
+    """
+    values = {}
+    constants_path = os.path.join(root, CONSTANTS_FILE)
+
+    if os.path.isfile(constants_path):
+        values.update(read_variable_file(root, CONSTANTS_FILE))
+
+    values.update(read_variable_file(root, template))
 
     return values
 
@@ -321,7 +341,7 @@ def main():
     print()
     print("==> Профиль %s: сервисы, запускаемые на хосте" % PROFILE_NAME)
 
-    environment = read_variable_file(root, template)
+    environment = read_environment(root, template)
     common, services, secrets = read_launch_data(root)
 
     sources = os.path.join(root, "src")

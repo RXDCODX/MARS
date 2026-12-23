@@ -40,6 +40,22 @@ KEY_PATTERN = re.compile(r"^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)[ \t]
 
 EXTRAS_HEADER = "# --- Ключи, которых нет в шаблоне (сохранены env-sync) ---"
 
+# Общий файл констант: значения, одинаковые для обоих стендов. Он лежит в корне
+# рядом с шаблонами и не является секретом.
+CONSTANTS_FILE = ".constants"
+
+# Формат обязательного комментария перед каждым ключом .constants: описание и
+# ссылка на C#-объявление. Вторую строку проверяет и MSBuild-таргет в
+# Directory.Build.targets, поэтому префикс здесь тот же.
+REFERENCE_PREFIX = "# Где в C#:"
+
+# Значение-заглушка: такой ключ считается незаполненным.
+PLACEHOLDER_PATTERN = re.compile(
+    r"^\s*(<.*>|TODO|CHANGE_ME|REPLACE_ME)\s*$", re.IGNORECASE
+)
+
+CONSTANTS_HEADER = "# --- Общие константы (.constants) ---"
+
 # Имя среды -> (шаблон, реальный файл). Оба имени относительны корня репозитория.
 ENVIRONMENTS = {
     "dev": (".env.development.example", ".env.development"),
@@ -151,6 +167,81 @@ def read_lines(path):
     return split_lines(read_text(path))
 
 
+def load_constants(root):
+    """Читает .constants и проверяет формат.
+
+    Возвращает (значения, порядок, ошибки). Ошибки печатаются именами ключей и
+    номерами строк: значения сюда не попадают.
+    """
+    path = os.path.join(root, CONSTANTS_FILE)
+    errors = []
+
+    if not os.path.isfile(path):
+        return {}, [], ["файл %s не найден" % CONSTANTS_FILE]
+
+    lines = read_lines(path)
+    contents = [content for content, _ending in lines]
+    values, order, duplicates = collect(lines)
+
+    for key in duplicates:
+        errors.append("дубликат ключа %s" % key)
+
+    for index, content in enumerate(contents):
+        key = key_of(content)
+
+        if key is None:
+            continue
+
+        line_number = index + 1
+        value = value_of(content).strip()
+
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", content):
+            errors.append(
+                "%s:%d: строка не формата KEY=VALUE" % (CONSTANTS_FILE, line_number)
+            )
+
+        if not value:
+            errors.append(
+                "%s:%d: у ключа %s пустое значение"
+                % (CONSTANTS_FILE, line_number, key)
+            )
+        elif PLACEHOLDER_PATTERN.match(value):
+            errors.append(
+                "%s:%d: у ключа %s значение-заглушка"
+                % (CONSTANTS_FILE, line_number, key)
+            )
+
+        if index < 2:
+            errors.append(
+                "%s:%d: перед ключом %s нужны две строки комментария"
+                % (CONSTANTS_FILE, line_number, key)
+            )
+            continue
+
+        description = contents[index - 2].strip()
+        reference = contents[index - 1].strip()
+
+        if (
+            not description.startswith("#")
+            or description.startswith(REFERENCE_PREFIX)
+            or len(description) <= 1
+        ):
+            errors.append(
+                "%s:%d: первой строкой комментария перед ключом %s должно быть описание"
+                % (CONSTANTS_FILE, line_number, key)
+            )
+
+        if not reference.startswith(REFERENCE_PREFIX) or not reference[
+            len(REFERENCE_PREFIX) :
+        ].strip():
+            errors.append(
+                "%s:%d: второй строкой комментария перед ключом %s должна быть ссылка %s"
+                % (CONSTANTS_FILE, line_number, key, REFERENCE_PREFIX)
+            )
+
+    return values, order, errors
+
+
 # --- Пересборка ------------------------------------------------------------
 
 def replace_value(content, value):
@@ -159,14 +250,22 @@ def replace_value(content, value):
     return content[: separator + 1] + value
 
 
-def rebuild(template_text, target_text):
+def rebuild(template_text, target_text, constants_values=None, constants_order=None):
     """Собирает новый реальный файл по шаблону и значениям реального файла.
 
-    Возвращает (текст, добавлено, сохранено, лишних).
+    Значения `.constants` авторитетны: они не берутся из целевого файла и
+    дописываются отдельным блоком в конце. Возвращает
+    (текст, добавлено, сохранено, лишних).
     """
+    constants_values = constants_values or {}
+    constants_order = constants_order or []
+
     template_lines = split_lines(template_text)
     template_values, _template_order, _template_duplicates = collect(template_lines)
     target_values, target_order, _target_duplicates = collect(split_lines(target_text))
+
+    merged_values = dict(target_values)
+    merged_values.update(constants_values)
 
     newline = detect_newline(template_text)
     final_newline = template_text.endswith("\n")
@@ -184,18 +283,27 @@ def rebuild(template_text, target_text):
             result.append((content, ending))
             continue
 
-        if key in target_values:
+        if key in merged_values:
             preserved += 1
-            value = target_values[key]
+            value = merged_values[key]
         else:
             added += 1
             value = template_values.get(key, value_of(content))
 
         result.append((replace_value(content, value), ending))
 
+    # Блок констант идёт перед лишними ключами: он часть ожидаемого набора, а
+    # не ручная правка владельца.
+    if constants_order:
+        result.extend(constants_block(constants_values, constants_order, newline))
+
     # Лишние ключи реального файла не выбрасываются: владелец мог завести их
     # руками, и молчаливая потеря секрета была бы худшим из возможных исходов.
-    extras = [key for key in target_order if key not in template_values]
+    extras = [
+        key
+        for key in target_order
+        if key not in template_values and key not in constants_values
+    ]
 
     if extras:
         result.append(("", newline))
@@ -205,6 +313,32 @@ def rebuild(template_text, target_text):
             result.append(("%s=%s" % (key, target_values[key]), newline))
 
     return serialize(result, newline, final_newline), added, preserved, len(extras)
+
+
+def constants_block(constants_values, constants_order, newline):
+    """Строки блока `.constants` для реального файла окружения."""
+    lines = [("", newline), (CONSTANTS_HEADER, newline)]
+
+    for key in constants_order:
+        lines.append(("%s=%s" % (key, constants_values[key]), newline))
+
+    return lines
+
+
+def append_constants(template_text, constants_values, constants_order):
+    """Текст нового файла окружения: шаблон плюс блок `.constants`."""
+    if not constants_order:
+        return template_text
+
+    newline = detect_newline(template_text)
+    lines = split_lines(template_text)
+
+    if lines and lines[-1][0].strip():
+        lines.append(("", newline))
+
+    lines.extend(constants_block(constants_values, constants_order, newline))
+
+    return serialize(lines, newline, True)
 
 
 def serialize(lines, newline, final_newline):
@@ -252,6 +386,17 @@ def command_check(root, environment):
     """
     status = 0
 
+    constants_values, constants_order, constants_errors = load_constants(root)
+
+    print("константы: %s" % CONSTANTS_FILE)
+
+    if constants_errors:
+        for error in constants_errors:
+            print("    ! %s" % error)
+        status = 1
+    else:
+        print("    в порядке (ключей %d)" % len(constants_values))
+
     for name in selected(environment):
         template_name, target_name = ENVIRONMENTS[name]
         template_path = os.path.join(root, template_name)
@@ -273,13 +418,41 @@ def command_check(root, environment):
         template_values, template_order, _ = collect(read_lines(template_path))
         target_values, target_order, duplicates = collect(read_lines(target_path))
 
-        missing = [key for key in template_order if key not in target_values]
-        extra = [key for key in target_order if key not in template_values]
+        moved = [key for key in constants_order if key in template_values]
+        expected_order = template_order + [
+            key for key in constants_order if key not in template_values
+        ]
+
+        missing = [key for key in expected_order if key not in target_values]
+        stale = [
+            key
+            for key in constants_order
+            if key in target_values and target_values[key] != constants_values[key]
+        ]
+        extra = [
+            key
+            for key in target_order
+            if key not in template_values and key not in constants_values
+        ]
 
         print("%s: %s" % (name, target_name))
 
+        if moved:
+            print(
+                "    ключи должны жить только в %s (%d): %s"
+                % (CONSTANTS_FILE, len(moved), ", ".join(moved))
+            )
+            status = 1
+
         if missing:
             print("    нет ключей (%d): %s" % (len(missing), ", ".join(missing)))
+
+        if stale:
+            print(
+                "    значения расходятся с %s (%d): %s"
+                % (CONSTANTS_FILE, len(stale), ", ".join(stale))
+            )
+            status = 1
 
         if extra:
             print("    лишние ключи (%d): %s" % (len(extra), ", ".join(extra)))
@@ -293,11 +466,11 @@ def command_check(root, environment):
         if missing or duplicates:
             status = 1
 
-        if not missing and not duplicates:
+        if not missing and not duplicates and not stale and not moved:
             if extra:
                 print("    набор ключей полный; лишние сохранены sync")
             else:
-                print("    в порядке (ключей %d)" % len(template_values))
+                print("    в порядке (ключей %d)" % len(expected_order))
 
     # Расхождение шаблонов — глобальная проблема обеих сред, а не приговор
     # конкретному файлу. Код `check --env <одна среда>` обязан отражать только
@@ -358,9 +531,21 @@ def template_parity(root):
 def command_sync(root, environment, force):
     """Создаёт отсутствующие файлы и пересобирает существующие.
 
-    Возвращает 0 при успехе, 1 при отсутствующем шаблоне и 2, если существующий
-    файл не разрешено перезаписывать без --force.
+    Значения `.constants` подмешиваются в результат: при создании файла блок
+    дописывается к шаблону, при пересборке значения констант авторитетны.
+    Возвращает 0 при успехе, 1 при некорректных константах или отсутствующем
+    шаблоне и 2, если существующий файл не разрешено перезаписывать без --force.
     """
+    constants_values, constants_order, constants_errors = load_constants(root)
+
+    if constants_errors:
+        sys.stderr.write(
+            "    x %s некорректен: исправьте его до записи окружения\n" % CONSTANTS_FILE
+        )
+        for error in constants_errors:
+            sys.stderr.write("      %s\n" % error)
+        return 1
+
     plans = []
 
     # Сначала проверяются все среды: отказ на второй не должен оставить первую
@@ -388,36 +573,48 @@ def command_sync(root, environment, force):
 
     for name, template_name, template_path, target_name, target_path, exists in plans:
         if not exists:
-            # Путь создания: шаблон копируется дословно, без разбора.
-            shutil.copyfile(template_path, target_path)
+            # Путь создания: шаблон плюс блок общих констант. Без констант
+            # compose поднял бы стенд с пустыми значениями.
+            created = append_constants(
+                read_text(template_path), constants_values, constants_order
+            )
+            write_target(target_path, created)
             copy_mode(template_path, target_path)
             print("%s: создан %s из %s" % (name, target_name, template_name))
+            print("    добавлено констант: %d." % len(constants_order))
             continue
 
         template_text = read_text(template_path)
         target_text = read_text(target_path)
-        rebuilt, added, preserved, extra = rebuild(template_text, target_text)
+        rebuilt, added, preserved, extra = rebuild(
+            template_text, target_text, constants_values, constants_order
+        )
 
         backup_path = target_path + ".bak"
         shutil.copyfile(target_path, backup_path)
         copy_mode(target_path, backup_path)
 
-        temporary_path = target_path + ".tmp"
-
-        with open(temporary_path, "w", encoding="utf-8", newline="") as handle:
-            handle.write(rebuilt)
-
-        copy_mode(target_path, temporary_path)
-        os.replace(temporary_path, target_path)
+        write_target(target_path, rebuilt)
 
         print("%s: %s пересобран из %s" % (name, target_name, template_name))
         print(
             "    добавлено ключей: %d, сохранено значений: %d, лишних ключей: %d."
             % (added, preserved, extra)
         )
+        print("    констант из %s: %d." % (CONSTANTS_FILE, len(constants_order)))
         print("    резервная копия: %s" % os.path.basename(backup_path))
 
     return 0
+
+
+def write_target(path, text):
+    """Пишет файл через временный и атомарную подмену."""
+    temporary_path = path + ".tmp"
+
+    with open(temporary_path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+
+    os.replace(temporary_path, path)
 
 
 # --- Самопроверка ----------------------------------------------------------
@@ -430,6 +627,20 @@ def expect(condition, message):
 def write_file(path, text):
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
+
+
+def write_constants(root, text="# Только заголовок\n"):
+    """Кладёт .constants в тестовый корень: без него слой констант не проверить."""
+    write_file(os.path.join(root, CONSTANTS_FILE), text)
+
+
+def valid_constants(key="SHARED_CONSTANT", value="from-constants"):
+    """Строка .constants с обязательными комментариями."""
+    return (
+        "# Описание константы.\n"
+        "# Где в C#: нет объявления (используется в compose/скриптах)\n"
+        "%s=%s\n" % (key, value)
+    )
 
 
 def snapshot(root):
@@ -463,6 +674,7 @@ def run_selftest():
 
     # --- Основной сценарий: LF, значения, дубликаты, лишние ключи ---------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-") as root:
+        write_constants(root)
         template_name, target_name = ENVIRONMENTS["dev"]
         prod_template_name = ENVIRONMENTS["prod"][0]
 
@@ -544,6 +756,7 @@ def run_selftest():
 
     # --- CRLF сохраняется --------------------------------------------------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-crlf-") as root:
+        write_constants(root)
         template_name, target_name = ENVIRONMENTS["dev"]
         prod_template_name = ENVIRONMENTS["prod"][0]
 
@@ -565,6 +778,7 @@ def run_selftest():
 
     # --- Создание отсутствующего файла без --force -------------------------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-create-") as root:
+        write_constants(root)
         template_name, target_name = ENVIRONMENTS["dev"]
         prod_template_name = ENVIRONMENTS["prod"][0]
 
@@ -586,6 +800,7 @@ def run_selftest():
 
     # --- Отсутствующий target: check даёт 1 и ничего не создаёт -----------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-missing-") as root:
+        write_constants(root)
         template_name, target_name = ENVIRONMENTS["dev"]
         prod_template_name = ENVIRONMENTS["prod"][0]
 
@@ -607,6 +822,7 @@ def run_selftest():
 
     # --- BOM, export, дубликаты и значения с `=` --------------------------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-bom-") as root:
+        write_constants(root)
         template_name, target_name = ENVIRONMENTS["dev"]
         prod_template_name = ENVIRONMENTS["prod"][0]
 
@@ -666,6 +882,7 @@ def run_selftest():
 
     # --- Расхождение шаблонов ----------------------------------------------
     with tempfile.TemporaryDirectory(prefix="env-sync-selftest-parity-") as root:
+        write_constants(root)
         dev_template_name, dev_target_name = ENVIRONMENTS["dev"]
         prod_template_name, prod_target_name = ENVIRONMENTS["prod"]
 
@@ -693,6 +910,50 @@ def run_selftest():
             output.count("шаблоны:") == 1,
             "расхождение шаблонов напечатано не один раз",
         )
+
+
+    # --- .constants: подмешивание, авторитетность и валидация ---------------
+    with tempfile.TemporaryDirectory(prefix="env-sync-selftest-constants-") as root:
+        template_name, target_name = ENVIRONMENTS["dev"]
+        prod_template_name = ENVIRONMENTS["prod"][0]
+
+        write_file(os.path.join(root, template_name), "# Шаблон\nA=1\n")
+        write_file(os.path.join(root, prod_template_name), "A=1\n")
+        write_constants(root, valid_constants())
+
+        code, _output = invoke(["sync", "--root", root, "--env", "dev"])
+        expect(code == 0, "sync с .constants должен вернуть 0")
+
+        created = read_text(os.path.join(root, target_name))
+        expect(
+            "SHARED_CONSTANT=from-constants" in created,
+            "константа не попала в созданный файл окружения",
+        )
+
+        code, _output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 0, "check после sync с .constants должен вернуть 0")
+
+        write_file(
+            os.path.join(root, target_name),
+            created.replace("SHARED_CONSTANT=from-constants", "SHARED_CONSTANT=stale"),
+        )
+
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "расхождение значения константы должно давать код 1")
+        expect("SHARED_CONSTANT" in output, "check не показал ключ константы")
+        expect("stale" not in output, "check напечатал значение константы")
+
+        write_constants(root, valid_constants(value=""))
+
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "пустое значение константы должно давать код 1")
+        expect("пустое значение" in output, "проверка не сообщила о пустой константе")
+
+        write_constants(root, valid_constants() + valid_constants())
+
+        code, output = invoke(["check", "--root", root, "--env", "dev"])
+        expect(code == 1, "дубликат ключа константы должен давать код 1")
+        expect("дубликат" in output, "проверка не сообщила о дубликате константы")
 
 
 # --- Точка входа -----------------------------------------------------------

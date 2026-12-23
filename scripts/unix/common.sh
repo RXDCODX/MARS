@@ -642,9 +642,11 @@ MARS_INFRA_WAIT_TIMEOUT=600
 #
 ensure_env_file() {
     environment=".env.production"
+    env_name="prod"
 
     if [ "${1:-}" = "dev" ]; then
         environment=".env.development"
+        env_name="dev"
     fi
 
     if [ -f "$environment" ]; then
@@ -656,8 +658,14 @@ ensure_env_file() {
         fail "Нет шаблона $environment.example, из которого можно создать $environment."
     fi
 
-    cp "$environment.example" "$environment"
-    ok "Создан $environment из шаблона. Значения в нём — стендовые, секреты в нём пустые."
+    # Создаётся не копия шаблона, а объединённый файл: значения из .constants
+    # одинаковы для обоих стендов и живут отдельно, поэтому без них compose
+    # поднялся бы с пустыми портами и адресами.
+    "$(python_cmd)" "$MARS_SCRIPT_DIR/../env_sync.py" \
+        sync --root "$(mars_root_or_die "$MARS_SCRIPT_DIR")" --env "$env_name" ||
+        fail "Не удалось создать $environment из шаблона и .constants."
+
+    ok "Создан $environment из шаблона и .constants. Значения в нём — стендовые, секреты в нём пустые."
 }
 
 # env_value печатает значение переменной из файла окружения первым аргументом.
@@ -718,7 +726,7 @@ test_env_file_parity() {
         if [ -n "$key" ] && ! grep -q "^$key=" "$file"; then
             missing="$missing $key"
         fi
-    done < <(env_keys "$template")
+    done < <(env_keys "$template"; if [ -f .constants ]; then env_keys .constants; fi)
 
     if [ -n "$missing" ]; then
         note "$file отстал от $template: нет ключей —$missing."

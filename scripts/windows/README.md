@@ -16,7 +16,7 @@ PowerShell 5.1. Запускаются из любого каталога — к
 | `coverage.ps1` | локальный замер покрытия .NET; `-Frontend` — покрытие фронтенда, `-All` — то и другое |
 | `deploy.ps1` | развёртывание стенда из опубликованных образов GHCR (Pull/Up) |
 | `e2e.ps1` | стенд целиком + навигационные тесты клиента |
-| `env-sync.ps1` | сверка и пересборка `.env.development`/`.env.production` по шаблону с сохранением значений |
+| `env-sync.ps1` | сверка и пересборка `.env.development`/`.env.production` по шаблону и `.constants` с сохранением значений |
 | `format.ps1` | CSharpier format / check |
 | `frontend.ps1` | сборка фронтендов (gateway client, MediaStorage) |
 | `generate-contracts.ps1` | офлайн-снимки контрактов MARS.Alerts |

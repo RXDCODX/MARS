@@ -1244,8 +1244,18 @@ function Initialize-MarsEnvironmentFile {
         throw "Нет шаблона ${environment}.example, из которого можно создать ${environment}: $template"
     }
 
-    Copy-Item -LiteralPath $template -Destination $target
-    Write-Success "Создан $environment из шаблона. Значения в нём — стендовые, секреты в нём пустые."
+    # Создаёт не просто копию шаблона, а объединённый файл: значения из
+    # .constants одинаковы для обоих стендов и живут отдельно, поэтому без них
+    # compose поднялся бы с пустыми портами и адресами.
+    $python = Get-MarsPythonCommand
+    $generator = Join-Path $script:MarsRoot "scripts\env_sync.py"
+    $environmentName = if ($Dev) { "dev" } else { "prod" }
+
+    $null = Invoke-MarsToolOrFail -FilePath $python `
+        -Arguments @($generator, "sync", "--root", $script:MarsRoot, "--env", $environmentName) `
+        -Description "Создание ${environment} из шаблона и .constants"
+
+    Write-Success "Создан $environment из шаблона и .constants. Значения в нём — стендовые, секреты в нём пустые."
 
     return $target
 }
@@ -1333,6 +1343,12 @@ function Test-MarsEnvironmentFileParity {
     )
 
     $known = @(Get-MarsEnvironmentKey -File $Template)
+    $constants = Join-Path $script:MarsRoot ".constants"
+
+    if (Test-Path -LiteralPath $constants) {
+        $known += @(Get-MarsEnvironmentKey -File $constants)
+    }
+
     $present = @(Get-MarsEnvironmentKey -File $File)
 
     $missing = @($known | Where-Object { $present -notcontains $_ } | Sort-Object -Unique)
