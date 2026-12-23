@@ -7,9 +7,21 @@ public interface IEmojiRouletteTurnProcessor
 {
     /// <summary>
     /// Разыгрывает активацию и отправляет одно событие <c>EmojiRoulette</c>.
-    /// Возвраты выполняются здесь же, поэтому вызывающий не хранит состояние хода.
+    /// Возвраты выполняются здесь же, поэтому вызывающий не хранит состояние
+    /// хода. false означает, что игра не состоялась (например, каталог эмодзи
+    /// недоступен), и кулдаун за неё не начисляется.
     /// </summary>
-    Task ProcessAsync(
+    Task<bool> ProcessAsync(
+        EmojiRouletteActivation activation,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Возвращает баллы за активацию, которую очередь не успела разыграть при
+    /// остановке хоста. Best-effort: вызывается без токена остановки, команда
+    /// ничего не возвращает.
+    /// </summary>
+    Task RefundDroppedAsync(
         EmojiRouletteActivation activation,
         CancellationToken cancellationToken = default
     );

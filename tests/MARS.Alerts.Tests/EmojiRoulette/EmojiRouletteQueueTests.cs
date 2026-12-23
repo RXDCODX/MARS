@@ -6,7 +6,8 @@ namespace MARS.Alerts.Tests.EmojiRoulette;
 
 /// <summary>
 /// Очередь Эмодзи-рулетки: FIFO, пропуск зрителя на кулдауне, обход кулдауна и
-/// одного места командой, отказ повторной активации и пауза между ходами.
+/// одного места командой, отказ повторной активации, пауза между ходами,
+/// отсутствие наложения ходов и возврат при остановке хоста.
 /// </summary>
 public class EmojiRouletteQueueTests
 {
@@ -26,9 +27,9 @@ public class EmojiRouletteQueueTests
         {
             var ct = TestContext.Current.CancellationToken;
 
-            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1"));
-            Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2"));
-            Assert.True(queue.TryEnqueueRedemption(User("C"), "reward", "m3"));
+            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1", 8));
+            Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2", 8));
+            Assert.True(queue.TryEnqueueRedemption(User("C"), "reward", "m3", 8));
 
             Assert.Equal("A", (await NextPlayedAsync(ct)).User.TwitchId);
             Assert.Equal("B", (await NextPlayedAsync(ct)).User.TwitchId);
@@ -45,8 +46,8 @@ public class EmojiRouletteQueueTests
 
             // A только что играл: он в очереди, но ждёт кулдаун.
             _cooldowns.MarkStarted("A");
-            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1"));
-            Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2"));
+            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1", 8));
+            Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2", 8));
 
             Assert.Equal("B", (await NextPlayedAsync(ct)).User.TwitchId);
 
@@ -56,6 +57,10 @@ public class EmojiRouletteQueueTests
         });
     }
 
+    /// <summary>
+    /// Команда обходит кулдаун и занятое место: ожидание кулдауна прерывается
+    /// сигналом очереди, а не досыпает свой срок.
+    /// </summary>
     [Fact]
     public async Task CommandBypassesCooldownAndSlotWithoutSettingCooldown()
     {
@@ -65,14 +70,19 @@ public class EmojiRouletteQueueTests
 
             _cooldowns.MarkStarted("A");
             _time.Advance(TimeSpan.FromMinutes(4));
-            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1"));
+            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1", 8));
             queue.EnqueueCommand(User("A"));
 
-            var played = await NextPlayedAsync(ct);
+            var command = await NextPlayedAsync(ct);
 
-            Assert.True(played.IsCommand);
+            Assert.True(command.IsCommand);
             // Команда не сдвинула кулдаун: от прежней игры осталась минута.
             Assert.Equal(TimeSpan.FromMinutes(1), _cooldowns.Remaining("A"));
+
+            // Обычная активация не потерялась и играет, когда кулдаун истёк.
+            await AdvanceUntilAsync(() => _processor.PlayedCount == 2, TimeSpan.FromMinutes(1));
+
+            Assert.False((await NextPlayedAsync(ct)).IsCommand);
         });
     }
 
@@ -85,11 +95,11 @@ public class EmojiRouletteQueueTests
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _processor.Gate = gate.Task;
 
-            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1"));
-            Assert.False(queue.TryEnqueueRedemption(User("A"), "reward", "m2"));
+            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1", 8));
+            Assert.False(queue.TryEnqueueRedemption(User("A"), "reward", "m2", 8));
 
             await _processor.Started.WaitAsync(TimeSpan.FromSeconds(10), ct);
-            Assert.False(queue.TryEnqueueRedemption(User("A"), "reward", "m3"));
+            Assert.False(queue.TryEnqueueRedemption(User("A"), "reward", "m3", 8));
 
             gate.SetResult();
             Assert.Equal("A", (await NextPlayedAsync(ct)).User.TwitchId);
@@ -98,7 +108,7 @@ public class EmojiRouletteQueueTests
             var accepted = false;
             for (var attempt = 0; attempt < 100 && !accepted; attempt++)
             {
-                accepted = queue.TryEnqueueRedemption(User("A"), "reward", "m4");
+                accepted = queue.TryEnqueueRedemption(User("A"), "reward", "m4", 8);
                 if (!accepted)
                 {
                     await Task.Delay(10, ct);
@@ -117,8 +127,8 @@ public class EmojiRouletteQueueTests
             {
                 var ct = TestContext.Current.CancellationToken;
 
-                Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1"));
-                Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2"));
+                Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1", 8));
+                Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2", 8));
 
                 Assert.Equal("A", (await NextPlayedAsync(ct)).User.TwitchId);
                 // B не играет без сдвига времени: идёт пауза между ходами.
@@ -130,6 +140,57 @@ public class EmojiRouletteQueueTests
             },
             turnInterval: TimeSpan.FromMinutes(1)
         );
+    }
+
+    /// <summary>
+    /// Ходы идут строго по одному: пока первый висит на Gate, второй не начинается.
+    /// </summary>
+    [Fact]
+    public async Task TurnsNeverOverlap()
+    {
+        await WithQueueAsync(async queue =>
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _processor.Gate = gate.Task;
+
+            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1", 8));
+            Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2", 8));
+
+            await _processor.Started.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            await Task.Delay(100, ct);
+
+            Assert.Equal(1, _processor.StartedCount);
+            Assert.Equal(0, _processor.PlayedCount);
+
+            gate.SetResult();
+
+            Assert.Equal("A", (await NextPlayedAsync(ct)).User.TwitchId);
+            Assert.Equal("B", (await NextPlayedAsync(ct)).User.TwitchId);
+        });
+    }
+
+    /// <summary>
+    /// Остановка хоста не теряет баллы: прерванный ход и активации из очереди
+    /// возвращаются, места зрителей освобождаются.
+    /// </summary>
+    [Fact]
+    public async Task ShutdownRefundsQueuedActivations()
+    {
+        await WithQueueAsync(async queue =>
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _processor.Gate = gate.Task;
+
+            Assert.True(queue.TryEnqueueRedemption(User("A"), "reward", "m1", 8));
+            Assert.True(queue.TryEnqueueRedemption(User("B"), "reward", "m2", 8));
+            await _processor.Started.WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+            await queue.StopAsync(CancellationToken.None);
+
+            Assert.Equal(["A", "B"], _processor.Refunded.Select(item => item.User.TwitchId));
+        });
     }
 
     private async Task WithQueueAsync(

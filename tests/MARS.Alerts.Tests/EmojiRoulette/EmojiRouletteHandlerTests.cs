@@ -61,6 +61,33 @@ public class EmojiRouletteHandlerTests
                 ),
             Times.Once
         );
+        // Повтор игнорируется без возврата баллов.
+        _twitch.Verify(
+            twitch =>
+                twitch.RefundRewardAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<IReadOnlyList<string>>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task CommandWithUnknownUserReturnsErrorText()
+    {
+        _twitch
+            .Setup(twitch => twitch.EnsureUserByLoginAsync("ghost", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TwitchUserDto?)null);
+        var handler = CreateHandler(CreateQueue(new RecordingTurnProcessor()));
+
+        var result = await handler.InvokeFromCommandAsync(
+            new EmojiRouletteAlertCommandPayload(string.Empty, "ghost", null),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Не удалось определить Twitch ID", result);
     }
 
     [Fact]
