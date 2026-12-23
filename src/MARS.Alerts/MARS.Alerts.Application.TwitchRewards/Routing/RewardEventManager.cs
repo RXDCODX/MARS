@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics.Metrics;
+using MARS.Platform.Infrastructure.Observability.Telemetry;
 using MARS.Shared.Contracts.Messaging;
 using Microsoft.Extensions.Logging;
 
@@ -37,7 +39,14 @@ public sealed class RewardEventManager(ILogger<RewardEventManager>? logger = nul
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        await InvokeAllAsync(OnTwitchRewardRedeem, message, ct, "OnTwitchRewardRedeem");
+        await InvokeAllAsync(
+            OnTwitchRewardRedeem,
+            message,
+            ct,
+            "OnTwitchRewardRedeem",
+            MarsMetrics.TwitchRewardsProcessed,
+            MarsMetrics.TwitchRewardsFailed
+        );
     }
 
     public Task HandleTwitchChatMessageAsync(ChatEventMessageEvent message, CancellationToken ct) =>
@@ -58,7 +67,9 @@ public sealed class RewardEventManager(ILogger<RewardEventManager>? logger = nul
         Func<T, CancellationToken, Task> multicast,
         T message,
         CancellationToken ct,
-        string eventName
+        string eventName,
+        Counter<long>? succeeded = null,
+        Counter<long>? failed = null
     )
     {
         foreach (
@@ -68,9 +79,11 @@ public sealed class RewardEventManager(ILogger<RewardEventManager>? logger = nul
             try
             {
                 await handler(message, ct);
+                succeeded?.Add(1);
             }
             catch (Exception ex)
             {
+                failed?.Add(1);
                 _logger.LogError(ex, "Обработчик {Event} упал, продолжаем с остальными", eventName);
             }
         }
