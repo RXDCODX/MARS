@@ -141,7 +141,7 @@ public partial class EnvironmentFilesTests
         ".github/workflows/ci.yml",
         "README.md",
         "AGENTS.md",
-        "docs/media-storage-git-token.md",
+        "docs/services/media-storage-git-token.md",
     ];
 
     /// <summary>

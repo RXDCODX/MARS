@@ -94,8 +94,8 @@
 - `src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/CachedMediaGitStatusService.cs`: post-`SyncAsync` invalidation defers the walk (`MarkStaleLocked`, generation guard); explicit `Invalidate()` still starts it. `PushAsync`/`HasPendingPush` forwarding is covered by `CachedMediaGitStatusServiceTests.PushAndPendingPushAreForwardedToInnerService`.
 - `src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MediaGitAutoCommitter.cs`: skips silently while the status cache is loading, so startup no longer logs ERROR/sends Telegram.
 - `src/MARS.MediaStorage/MARS.MediaStorage.Infrastructure.Git/MediaGitService.cs`: removed unreachable rename-details branch; rename is documented and tested as delete + untracked add.
-- `docs/media-storage-git-token.md`, `.env.production.example`: real auto-commit latency (cache TTL + tick) and in-process-only push retry.
-- `README.md`, `docs/SERVICE_MIGRATION_CHECKLIST.md`, `.qa/test-plan.md`: Discord TTS relay requires a client on `/hubs/tts`.
+- `docs/services/media-storage-git-token.md`, `.env.production.example`: real auto-commit latency (cache TTL + tick) and in-process-only push retry.
+- `README.md`, `.qa/test-plan.md`: Discord TTS relay requires a client on `/hubs/tts`.
 - `tests/MARS.Discord.Tests/Live/DiscordTtsVoiceRelayLiveTests.cs`: live tests now go through one `ReadSettings()` helper that calls `Assert.Skip`; without keys or off Windows they are reported as skipped.
 
 ## UI Flows

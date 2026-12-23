@@ -181,9 +181,9 @@ builder.AddMarsWolverine("MARS.WaifuGacha", typeof(Program).Assembly);
 Обновить все тесты, которые ссылаются на `RabbitMqConfig`: `MARS.Alerts.Tests`,
 `MARS.TwitchCore.Tests`, `MARS.WaifuGacha.Tests`, `MARS.Shared.Tests`.
 
-Исторические документы (`docs/SERVICE_MIGRATION_CHECKLIST.md`,
-`docs/MIGRATION_QUESTIONS.md`, `src/MIGRATION_CHECKLIST.md`) не переписываем — по
-`AGENTS.md` это исторический статус, не контракт.
+Исторические документы миграции (`src/MIGRATION_CHECKLIST.md`; бывшие
+`docs/SERVICE_MIGRATION_CHECKLIST.md` и `docs/MIGRATION_QUESTIONS.md` удалены) не
+переписываем — по `AGENTS.md` исторический статус не контракт.
 
 ---
 

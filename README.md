@@ -108,7 +108,7 @@ docker compose --env-file .env.development -f docker-compose.dev.yml up -d --bui
 только когда его нет, и после правки кода молча запускает предыдущую сборку.
 `deploy` — единственный путь запуска опубликованных образов, и он никогда не
 собирает. Устройство кэша сборки и быстрая пересборка одного сервиса описаны в
-[docs/docker-build.md](docs/docker-build.md).
+[docs/development/docker-build.md](docs/development/docker-build.md).
 
 Стек поднимается на 25 сервисов. Проверка (боевой стенд, Gateway на `7001`):
 
@@ -275,7 +275,7 @@ Telegram через `MARS.Telegram`. Старый per-service Serilog sink уд�
 
 `TELEGRAM_LOG_CHAT_ID` используется для уведомлений: cookie-уведомлений (например, YouTube) и алертов Grafana (ошибки/фатальные логи через Alertmanager→`MARS.Telegram`). Журнал бизнес-активностей идёт в Loki.
 
-Как настраивать правила, чёрные/белые списки и проверять доставку — в [docs/telegram-log-alerts.md](docs/telegram-log-alerts.md).
+Как настраивать правила, чёрные/белые списки и проверять доставку — в [docs/services/telegram-log-alerts.md](docs/services/telegram-log-alerts.md).
 
 ## Базы данных
 
@@ -366,7 +366,7 @@ Telegram через `MARS.Telegram`. Старый per-service Serilog sink уд�
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_ADMIN_ID` | Уведомления администраторам. Пустое значение допустимо: сервис стартует, уведомление пропускается с предупреждением в логе. Второй адресат — `TELEGRAM_ADMIN_ID_2` и так далее |
 | `TELEGRAM_LOG_CHAT_ID` | Чат для уведомлений: cookie-уведомления (например, YouTube) и алерты Grafana (ошибки/фатальные логи через Alertmanager→`MARS.Telegram`). Пусто — откат на `TELEGRAM_ADMIN_ID`. Журнал бизнес-активностей идёт в Loki, а не в этот чат |
 | `DISCORD_BOT_TOKEN` / `DISCORD_TTS_RELAY_TARGET_USER_ID` / `DISCORD_TTS_RELAY_TARGET_VOICE_CHANNEL_ID` | Бот Discord и цель голосового релея озвученного TTS. Пустой токен или нулевые ID отключают интеграцию: сервис стартует, но к Discord не подключается. Релей работает только когда к `/hubs/tts` подключён хотя бы один клиент: без слушателей TTS-очередь отбрасывает сообщения до синтеза |
-| `LAVALINK_PASSWORD` | Пароль аудио-узла Lavalink (`lavalink:2333`, только внутри сети). Значение одно на две стороны: `LAVALINK_PASSWORD` у службы `lavalink` и `Lavalink__Password` у `discord`. В бою задаётся явно: без переменной compose подставляет dev-дефолт `mars`, а Lavalink переносит значение из окружения в свой `application.yml` без умолчаний. Подробности — [docs/lavalink.md](docs/lavalink.md) |
+| `LAVALINK_PASSWORD` | Пароль аудио-узла Lavalink (`lavalink:2333`, только внутри сети). Значение одно на две стороны: `LAVALINK_PASSWORD` у службы `lavalink` и `Lavalink__Password` у `discord`. В бою задаётся явно: без переменной compose подставляет dev-дефолт `mars`, а Lavalink переносит значение из окружения в свой `application.yml` без умолчаний. Подробности — [docs/services/lavalink.md](docs/services/lavalink.md) |
 
 провайдеру, а проверку безопасности делает каталог.
 
@@ -616,7 +616,7 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    GHCR/BuildKit-кеш не используется. Mutation testing в PR не запускается (он
    идёт на push в `main` и вручную), чтобы укладывать PR-проверки в 12 минут.
    Измерения, архитектура и ограничения — в
-   [`docs/e2e-ci-optimization.md`](docs/e2e-ci-optimization.md).
+   [`docs/development/e2e-ci-optimization.md`](docs/development/e2e-ci-optimization.md).
 6. **`tests / backend coverage`** — после успешных backend-тестов объединяет
    Cobertura-отчёты через ReportGenerator, прикладывает HTML-отчёт и проверяет
    порог **98% методов**.
@@ -676,7 +676,7 @@ dotnet csharpier check .    # только проверить
 E2E-джоба релизного workflow использует тот же быстрый путь, что и CI:
 `e2e-build.sh stand`, три шарда `e2e-tests.sh` и диагностику
 `e2e-collect-diagnostics.sh` вместо повторной сборки всех образов из исходников
-(см. [`docs/e2e-ci-optimization.md`](docs/e2e-ci-optimization.md)).
+(см. [`docs/development/e2e-ci-optimization.md`](docs/development/e2e-ci-optimization.md)).
 
 Workflow `.github/workflows/release-microservices.yml` по тегу `v*` собирает
 каждый сервис отдельной задачей и пушит в `ghcr.io/rxdcodx/mars-<service>`.
@@ -758,7 +758,7 @@ cp .env.production.example .env.production
   Swagger/YARP.
 - **`IMarsSchemaReady<T>`** — миграции применяются синхронно до `app.Run()`,
   иначе фоновые сервисы успевают обратиться к несуществующим таблицам (42P01).
-- **Типизированная шина RabbitMQ.** Публикация выполняется через Wolverine `IMessageBus`, а входящие события обрабатывают автоматически обнаруживаемые `MarsEventListener<T>`. Каждый listener получает отдельную очередь, для сервиса настраивается собственная DLQ. Правила контрактов, discovery, именования и конфигурации описаны в [руководстве по Wolverine](docs/messaging-wolverine.md).
+- **Типизированная шина RabbitMQ.** Публикация выполняется через Wolverine `IMessageBus`, а входящие события обрабатывают автоматически обнаруживаемые `MarsEventListener<T>`. Каждый listener получает отдельную очередь, для сервиса настраивается собственная DLQ. Правила контрактов, discovery, именования и конфигурации описаны в [руководстве по Wolverine](docs/architecture/messaging-wolverine.md).
   показать. Правило «какой рейтинг допустим у какого провайдера» живёт в одном
   она проверяла бы уже не то; безопасность читается из поля `rating`.
   а `latest` менял бы поведение вместе с `docker compose pull`.

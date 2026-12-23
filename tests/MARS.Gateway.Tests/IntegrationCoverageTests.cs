@@ -2,7 +2,7 @@ namespace MARS.Gateway.Tests;
 
 /// <summary>
 /// Каждый host-сервис обязан иметь интеграционный проект и запись в матрице
-/// <c>docs/integration-tests.md</c>; новые проекты обязаны быть в решении и CI.
+/// <c>docs/development/integration-tests.md</c>; новые проекты обязаны быть в решении и CI.
 /// </summary>
 public sealed class IntegrationCoverageTests
 {
@@ -11,7 +11,9 @@ public sealed class IntegrationCoverageTests
     {
         var root = RepositoryRoot();
         var hosts = HostServices(root);
-        var matrix = File.ReadAllText(Path.Combine(root, "docs", "integration-tests.md"));
+        var matrix = File.ReadAllText(
+            Path.Combine(root, "docs", "development", "integration-tests.md")
+        );
         var solution = File.ReadAllText(Path.Combine(root, "MARS.slnx"));
         var ci = File.ReadAllText(Path.Combine(root, ".github", "workflows", "ci.yml"));
 
@@ -30,7 +32,9 @@ public sealed class IntegrationCoverageTests
 
             if (!matrix.Contains($"tests/{project}", StringComparison.Ordinal))
             {
-                missing.Add($"{service}: нет записи tests/{project} в docs/integration-tests.md");
+                missing.Add(
+                    $"{service}: нет записи tests/{project} в docs/development/integration-tests.md"
+                );
             }
 
             if (!solution.Contains($"tests/{project}/{project}.csproj", StringComparison.Ordinal))

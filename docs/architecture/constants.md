@@ -22,7 +22,7 @@
    `ProjectReference` в каждом `.csproj` не нужна.
 6. В Docker-образах все `.csproj` (включая `MARS.Shared.Constants`) копируются
    до общего `dotnet restore`, а каталог `src/MARS.Shared/` — до стадии
-   `shared`; см. [Сборка Docker-образов](docker-build.md).
+   `shared`; см. [Сборка Docker-образов](../development/docker-build.md).
 
 ## Структура
 

@@ -1,0 +1,14 @@
+# Сервисы и интеграции
+
+Руководства по конкретным сервисам MARS и внешним интеграциям: устройство, настройка, эксплуатация и диагностика. Источник истины — код соответствующего сервиса, `docker-compose*.yml`, `.env.*.example` и тесты.
+
+| Документ | Назначение |
+|---|---|
+| [Lavalink — аудио-узел Discord](lavalink.md) | Релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
+| [Как получить токен для синхронизации хранилища](media-storage-git-token.md) | Git-токен для `MARS.MediaStorage`, права, проверка и отзыв |
+| [Локальный каталог MediaStorage: путь, URL и Git](media-storage-local-path.md) | Настройка локального расположения файлов, проверка при старте и Git-синхронизация |
+| [UI хранилища Media Storage](media-storage-ui.md) | Razor-страница хранилища: хостинг, взаимодействие, безопасность, контейнеры и API |
+| [Подключение бота к Telegram](telegram-bot-connection.md) | Цикл входа и проб живости, таймауты, повтор отправки, метрика `mars_telegram_bot_connected`, алерт и диагностика инцидентов |
+| [Правила логов и алерты в Telegram](telegram-log-alerts.md) | Настройка правил Grafana Alerting по логам Loki: чёрный/белый списки, встроенные правила, Alertmanager, проверка и ограничения |
+| [Управляемые cookies YouTube и Яндекс.Музыки](youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и userscript |
+| [YouTube: yt-dlp, PO token и cookies](youtube-yt-dlp.md) | Провайдер и плагин PO token, cookies, SoundCloud и Яндекс.Музыка по URL, диагностика статуса и повтор при 403 |

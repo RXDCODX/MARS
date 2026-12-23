@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.Metrics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Commands.Application.Services.Entitys.Commands;
-using MARS.Platform.Infrastructure.Observability.Telemetry;
 using Microsoft.Extensions.Hosting;
 
 namespace MARS.Commands.Application.Services;
@@ -16,6 +16,24 @@ public class CommandExecutorService(CommandFactory commandFactory)
     : BackgroundService,
         ICommandService
 {
+    // Счётчики дашборда mars-overview. Meter объявлен здесь, а не через
+    // MarsMetrics: тот живёт в Infrastructure.Telemetry, а Application не имеет
+    // права ссылаться на Infrastructure. Имя метра начинается с «MARS.» —
+    // OpenTelemetryPrometheusBridge забирает такие инструменты сам.
+    private static readonly Meter Metrics = new("MARS.Commands", "1.0.0");
+    private static readonly Counter<long> CommandsSucceeded = Metrics.CreateCounter<long>(
+        "mars.commands.succeeded",
+        description: "Commands succeeded"
+    );
+    private static readonly Counter<long> CommandsFailed = Metrics.CreateCounter<long>(
+        "mars.commands.failed",
+        description: "Commands failed"
+    );
+    private static readonly Counter<long> CommandsUnknown = Metrics.CreateCounter<long>(
+        "mars.commands.unknown",
+        description: "Unknown commands"
+    );
+
     private readonly Dictionary<string, BaseCommand> _commands = new(
         StringComparer.OrdinalIgnoreCase
     );
@@ -493,15 +511,15 @@ public class CommandExecutorService(CommandFactory commandFactory)
     {
         if (result.ErrorCode == CommandErrorCode.UnknownCommand)
         {
-            MarsMetrics.CommandsUnknown.Add(1);
+            CommandsUnknown.Add(1);
         }
         else if (result.Success)
         {
-            MarsMetrics.CommandsSucceeded.Add(1);
+            CommandsSucceeded.Add(1);
         }
         else
         {
-            MarsMetrics.CommandsFailed.Add(1);
+            CommandsFailed.Add(1);
         }
     }
 

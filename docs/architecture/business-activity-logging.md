@@ -217,4 +217,4 @@ Loki хранит логи до 168 часов. Dashboard ограничивае
 - [Межсервисные события: Wolverine + RabbitMQ](messaging-wolverine.md) — typed
   pub/sub. Бизнес-логи не дублируют RabbitMQ-события и не используют
   универсальный event с полем `kind`.
-- [README проекта](../README.md) — стек наблюдаемости и порты.
+- [README проекта](../../README.md) — стек наблюдаемости и порты.
