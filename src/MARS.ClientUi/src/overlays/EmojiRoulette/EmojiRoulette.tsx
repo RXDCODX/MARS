@@ -64,14 +64,16 @@ export default function EmojiRoulette({ result, onComplete }: Properties) {
   const outcomeClassName =
     outcome === "Jackpot"
       ? styles.jackpot
-      : outcome === "SameEmoji"
+      : outcome === "SameEmoji" && refundedPoints > 0
         ? styles.sameEmoji
         : styles.miss;
   const resultText =
     outcome === "Jackpot"
       ? `ДЖЕКПОТ! Возвращено ${refundedPoints} баллов (${refundedRedemptions} погашений)`
       : outcome === "SameEmoji"
-        ? `+${refundedPoints} баллов возвращено`
+        ? refundedPoints > 0
+          ? `+${refundedPoints} баллов возвращено`
+          : "возврат баллов не удался"
         : "Не повезло...";
 
   return (
