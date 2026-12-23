@@ -15,7 +15,7 @@ public sealed class ChatUserListener(
     ILogger<ChatUserListener> logger
 ) : MarsEventListener<ChatEventMessageEvent>
 {
-    public override Task Handle(ChatEventMessageEvent message, CancellationToken ct)
+    protected override Task HandleCore(ChatEventMessageEvent message, CancellationToken ct)
     {
         if (message is null || string.IsNullOrWhiteSpace(message.UserId))
         {

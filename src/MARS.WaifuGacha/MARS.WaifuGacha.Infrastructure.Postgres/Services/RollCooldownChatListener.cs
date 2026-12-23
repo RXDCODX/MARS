@@ -19,7 +19,10 @@ public sealed class RollCooldownChatListener(
     ILogger<RollCooldownChatListener> logger
 ) : MarsEventListener<ChatEventMessageEvent>
 {
-    public override async Task Handle(ChatEventMessageEvent chatMessage, CancellationToken ct)
+    protected override async Task HandleCore(
+        ChatEventMessageEvent chatMessage,
+        CancellationToken ct
+    )
     {
         if (chatMessage is null || string.IsNullOrWhiteSpace(chatMessage.UserId))
         {

@@ -19,7 +19,7 @@ public sealed class ChatSendEventListener(
     ILogger<ChatSendEventListener> logger
 ) : MarsEventListener<ChatSendEvent>
 {
-    public override async Task Handle(ChatSendEvent message, CancellationToken ct)
+    protected override async Task HandleCore(ChatSendEvent message, CancellationToken ct)
     {
         await EventLogWriter.WriteAsync(
             dbFactory,

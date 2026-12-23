@@ -18,7 +18,7 @@ public sealed class RandomMemRequestedListener(
     ILogger<RandomMemRequestedListener> logger
 ) : MarsEventListener<RandomMemRequested>
 {
-    public override async Task Handle(RandomMemRequested message, CancellationToken ct)
+    protected override async Task HandleCore(RandomMemRequested message, CancellationToken ct)
     {
         if (message is null || message.Media is null)
         {

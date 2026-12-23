@@ -23,7 +23,10 @@ public sealed class HelloVideoPlaybackReportedListener(
     ILogger<HelloVideoPlaybackReportedListener> logger
 ) : MarsEventListener<OverlayPlaybackReportedEvent>
 {
-    public override async Task Handle(OverlayPlaybackReportedEvent message, CancellationToken ct)
+    protected override async Task HandleCore(
+        OverlayPlaybackReportedEvent message,
+        CancellationToken ct
+    )
     {
         await EventLogWriter.WriteAsync(
             dbFactory,

@@ -11,7 +11,7 @@ namespace MARS.Alerts.Application.TwitchMessages;
 public class TwitchRewardInputMessageListener(ILogger<TwitchRewardInputMessageListener> logger)
     : MarsEventListener<RewardInputChatMessageEvent>
 {
-    public override Task Handle(
+    protected override Task HandleCore(
         RewardInputChatMessageEvent message,
         CancellationToken cancellationToken
     ) => OnRewardInputReceivedAsync(message.Message, cancellationToken);

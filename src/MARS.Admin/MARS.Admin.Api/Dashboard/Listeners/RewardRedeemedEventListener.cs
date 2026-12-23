@@ -19,7 +19,7 @@ public sealed class RewardRedeemedEventListener(
     ILogger<RewardRedeemedEventListener> logger
 ) : MarsEventListener<RewardRedeemedEvent>
 {
-    public override async Task Handle(RewardRedeemedEvent message, CancellationToken ct)
+    protected override async Task HandleCore(RewardRedeemedEvent message, CancellationToken ct)
     {
         await EventLogWriter.WriteAsync(
             dbFactory,

@@ -11,7 +11,7 @@ public sealed class TtsRewardInputChatMessageListener(
     ILogger<TtsRewardInputChatMessageListener> logger
 ) : MarsEventListener<RewardInputChatMessageEvent>
 {
-    public override Task Handle(
+    protected override Task HandleCore(
         RewardInputChatMessageEvent message,
         CancellationToken cancellationToken
     )

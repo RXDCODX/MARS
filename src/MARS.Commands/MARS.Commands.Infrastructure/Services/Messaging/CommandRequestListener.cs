@@ -37,7 +37,7 @@ public sealed class CommandRequestListener(
     private static readonly char[] DiscordPrefixes = ['/', '!'];
     private static readonly char[] TelegramPrefixes = ['/'];
 
-    public override async Task Handle(
+    protected override async Task HandleCore(
         CommandExecuteRequestedEvent message,
         CancellationToken cancellationToken
     )

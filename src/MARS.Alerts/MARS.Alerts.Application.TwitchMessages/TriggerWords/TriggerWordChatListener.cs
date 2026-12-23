@@ -12,7 +12,7 @@ namespace MARS.Alerts.Application.TwitchMessages.TriggerWords;
 public sealed class TriggerWordChatListener(TriggerWordAlertDispatcher dispatcher)
     : MarsEventListener<ChatEventMessageEvent>
 {
-    public override async Task Handle(ChatEventMessageEvent message, CancellationToken ct)
+    protected override async Task HandleCore(ChatEventMessageEvent message, CancellationToken ct)
     {
         if (message is null || string.IsNullOrWhiteSpace(message.Message))
         {

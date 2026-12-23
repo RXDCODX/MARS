@@ -13,7 +13,7 @@ namespace MARS.Alerts.Application.TwitchRewards.RewardInput;
 public sealed class CostMatchedRewardListener(RewardBoundAlertDispatcher dispatcher)
     : MarsEventListener<RewardRedeemedEvent>
 {
-    public override async Task Handle(RewardRedeemedEvent rewardEvent, CancellationToken ct)
+    protected override async Task HandleCore(RewardRedeemedEvent rewardEvent, CancellationToken ct)
     {
         if (rewardEvent is null)
         {

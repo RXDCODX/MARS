@@ -13,7 +13,10 @@ namespace MARS.Alerts.Application.TwitchRewards.RewardInput;
 public sealed class RewardInputMessageListener(RewardBoundAlertDispatcher dispatcher)
     : MarsEventListener<RewardInputChatMessageEvent>
 {
-    public override async Task Handle(RewardInputChatMessageEvent message, CancellationToken ct)
+    protected override async Task HandleCore(
+        RewardInputChatMessageEvent message,
+        CancellationToken ct
+    )
     {
         if (message?.Message is null)
         {

@@ -1,11 +1,14 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Text;
+using MARS.Platform.Infrastructure.Observability.Telemetry;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Contracts.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Prometheus;
 using Wolverine;
 using Wolverine.RabbitMQ;
 using Wolverine.Runtime;
@@ -390,8 +393,73 @@ public sealed class MarsMessagingInfrastructureTests
 
     private sealed class ProbeListener : MarsEventListener<ProbeMessage>
     {
-        public override Task Handle(ProbeMessage message, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
+        protected override Task HandleCore(
+            ProbeMessage message,
+            CancellationToken cancellationToken
+        ) => Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Базовый Handle обязан считать прочитанное сообщение и ошибку
+    /// консьюмера: это единственная точка входа всех MARS-событий, и без
+    /// счётчиков панели RabbitMQ на дашборде пустые.
+    /// </summary>
+    [Fact]
+    public async Task ListenerHandleCountsConsumedMessagesAndConsumerErrors()
+    {
+        using var bridge = new OpenTelemetryPrometheusBridge();
+
+        await new ProbeListener().Handle(new ProbeMessage(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new FailingProbeListener().Handle(new ProbeMessage(), CancellationToken.None)
+        );
+
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            stream,
+            TestContext.Current.CancellationToken
+        );
+
+        var exported = Encoding.UTF8.GetString(stream.ToArray());
+
+        Assert.Contains("mars_rabbitmq_consumed", exported);
+        Assert.Contains("listener=\"ProbeListener\"", exported);
+        Assert.Contains("mars_rabbitmq_consumer_errors", exported);
+        Assert.Contains("listener=\"FailingProbeListener\"", exported);
+    }
+
+    private sealed class FailingProbeListener : MarsEventListener<ProbeMessage>
+    {
+        protected override Task HandleCore(
+            ProbeMessage message,
+            CancellationToken cancellationToken
+        ) => throw new InvalidOperationException("boom");
+    }
+
+    /// <summary>
+    /// Правило исходящих конвертов считает только MARS-события: системные
+    /// сообщения Wolverine и ответы не должны попадать в mars_rabbitmq_published.
+    /// </summary>
+    [Fact]
+    public async Task PublishedRuleCountsOnlyMarsEvents()
+    {
+        using var bridge = new OpenTelemetryPrometheusBridge();
+
+        var rule = new RabbitMqPublishedMetricRule();
+        rule.Modify(new Envelope(new ProbeMessage()));
+        rule.Modify(new Envelope("не событие"));
+
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            stream,
+            TestContext.Current.CancellationToken
+        );
+
+        var exported = Encoding.UTF8.GetString(stream.ToArray());
+
+        Assert.Contains("mars_rabbitmq_published", exported);
+        Assert.Contains("exchange=\"mars.probe-message\"", exported);
     }
 
     private sealed class ProbeHandler
@@ -401,7 +469,7 @@ public sealed class MarsMessagingInfrastructureTests
 
     private sealed class RewardAlertListener : MarsEventListener<RewardRedeemedEvent>
     {
-        public override Task Handle(
+        protected override Task HandleCore(
             RewardRedeemedEvent message,
             CancellationToken cancellationToken
         ) => Task.CompletedTask;
@@ -409,7 +477,7 @@ public sealed class MarsMessagingInfrastructureTests
 
     private sealed class TwitchMediaListener : MarsEventListener<ChatEventMessageEvent>
     {
-        public override Task Handle(
+        protected override Task HandleCore(
             ChatEventMessageEvent message,
             CancellationToken cancellationToken
         ) => Task.CompletedTask;
@@ -417,7 +485,7 @@ public sealed class MarsMessagingInfrastructureTests
 
     private sealed class Listener : MarsEventListener<RewardRedeemedEvent>
     {
-        public override Task Handle(
+        protected override Task HandleCore(
             RewardRedeemedEvent message,
             CancellationToken cancellationToken
         ) => Task.CompletedTask;
@@ -436,7 +504,7 @@ public sealed class MarsMessagingInfrastructureTests
     private sealed class OpenGenericListener<TMessage> : MarsEventListener<TMessage>
         where TMessage : IMarsEventMessage
     {
-        public override Task Handle(TMessage message, CancellationToken cancellationToken) =>
+        protected override Task HandleCore(TMessage message, CancellationToken cancellationToken) =>
             Task.CompletedTask;
     }
 

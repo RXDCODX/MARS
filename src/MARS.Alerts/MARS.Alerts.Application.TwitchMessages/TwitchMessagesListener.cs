@@ -10,7 +10,7 @@ namespace MARS.Alerts.Application.TwitchMessages;
 public class TwitchMessagesListener(ILogger<TwitchMessagesListener> logger)
     : MarsEventListener<ChatEventMessageEvent>
 {
-    public override Task Handle(
+    protected override Task HandleCore(
         ChatEventMessageEvent message,
         CancellationToken cancellationToken
     ) => OnMessageReceivedAsync(message, cancellationToken);

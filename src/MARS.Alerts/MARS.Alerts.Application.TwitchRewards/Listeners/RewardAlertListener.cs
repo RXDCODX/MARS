@@ -14,6 +14,6 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 public sealed class RewardAlertListener(IRewardEventManager eventManager)
     : MarsEventListener<RewardRedeemedEvent>
 {
-    public override Task Handle(RewardRedeemedEvent message, CancellationToken ct) =>
+    protected override Task HandleCore(RewardRedeemedEvent message, CancellationToken ct) =>
         eventManager.HandleRewardRedeemedAsync(message, ct);
 }

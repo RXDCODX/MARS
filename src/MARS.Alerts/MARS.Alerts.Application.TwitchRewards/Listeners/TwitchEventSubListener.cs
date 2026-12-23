@@ -15,7 +15,10 @@ public sealed class TwitchEventSubListener(
     ILogger<TwitchEventSubListener> logger
 ) : MarsEventListener<EventSubRawEvent>
 {
-    public override Task Handle(EventSubRawEvent eventSubEvent, CancellationToken cancellationToken)
+    protected override Task HandleCore(
+        EventSubRawEvent eventSubEvent,
+        CancellationToken cancellationToken
+    )
     {
         if (eventSubEvent is null)
         {

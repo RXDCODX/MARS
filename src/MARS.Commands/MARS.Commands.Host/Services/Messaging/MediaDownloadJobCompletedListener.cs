@@ -15,7 +15,7 @@ public sealed class MediaDownloadJobCompletedListener(
     ILogger<MediaDownloadJobCompletedListener> logger
 ) : MarsEventListener<MediaDownloadJobCompletedEvent>
 {
-    public override async Task Handle(
+    protected override async Task HandleCore(
         MediaDownloadJobCompletedEvent message,
         CancellationToken cancellationToken
     )

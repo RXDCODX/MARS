@@ -10,7 +10,7 @@ namespace MARS.SoundRequest.Host.Services.Messaging;
 public sealed class RootStateChangedListener(SoundRequestNotifier notifier)
     : MarsEventListener<RootStateChangedEvent>
 {
-    public override async Task Handle(
+    protected override async Task HandleCore(
         RootStateChangedEvent message,
         CancellationToken cancellationToken
     )

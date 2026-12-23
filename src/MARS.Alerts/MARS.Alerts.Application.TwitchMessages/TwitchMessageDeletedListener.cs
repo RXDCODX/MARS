@@ -8,7 +8,7 @@ namespace MARS.Alerts.Application.TwitchMessages;
 public class TwitchMessageDeletedListener(ILogger<TwitchMessageDeletedListener> logger)
     : MarsEventListener<ChatMessageDeletedEvent>
 {
-    public override Task Handle(
+    protected override Task HandleCore(
         ChatMessageDeletedEvent message,
         CancellationToken cancellationToken
     ) => OnMessageDeletedAsync(message, cancellationToken);

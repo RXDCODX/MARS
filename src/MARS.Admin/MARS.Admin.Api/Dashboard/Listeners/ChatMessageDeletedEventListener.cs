@@ -19,7 +19,7 @@ public sealed class ChatMessageDeletedEventListener(
     ILogger<ChatMessageDeletedEventListener> logger
 ) : MarsEventListener<ChatMessageDeletedEvent>
 {
-    public override async Task Handle(ChatMessageDeletedEvent message, CancellationToken ct)
+    protected override async Task HandleCore(ChatMessageDeletedEvent message, CancellationToken ct)
     {
         await EventLogWriter.WriteAsync(
             dbFactory,

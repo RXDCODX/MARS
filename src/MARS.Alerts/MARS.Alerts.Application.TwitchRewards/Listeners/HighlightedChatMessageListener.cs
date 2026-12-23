@@ -40,7 +40,7 @@ public sealed class HighlightedChatMessageListener(
     RickRollerService rickRoller
 ) : MarsEventListener<ChatEventMessageEvent>
 {
-    public override async Task Handle(
+    protected override async Task HandleCore(
         ChatEventMessageEvent message,
         CancellationToken cancellationToken
     )

@@ -15,7 +15,7 @@ public sealed class TwitchRewardInputListener(
     ILogger<TwitchRewardInputListener> logger
 ) : MarsEventListener<RewardInputChatMessageEvent>
 {
-    public override Task Handle(RewardInputChatMessageEvent message, CancellationToken ct)
+    protected override Task HandleCore(RewardInputChatMessageEvent message, CancellationToken ct)
     {
         if (message?.Message is null || string.IsNullOrWhiteSpace(message.Message.UserId))
         {

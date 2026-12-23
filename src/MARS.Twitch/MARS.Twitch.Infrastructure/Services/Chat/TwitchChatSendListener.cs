@@ -29,7 +29,7 @@ public sealed class TwitchChatSendListener(
 {
     private const int MaxMessageLength = 500;
 
-    public override async Task Handle(ChatSendEvent message, CancellationToken ct)
+    protected override async Task HandleCore(ChatSendEvent message, CancellationToken ct)
     {
         if (message is null || string.IsNullOrWhiteSpace(message.Message))
         {

@@ -19,7 +19,10 @@ public sealed class CommandExecuteEventListener(
     ILogger<CommandExecuteEventListener> logger
 ) : MarsEventListener<CommandExecuteRequestedEvent>
 {
-    public override async Task Handle(CommandExecuteRequestedEvent message, CancellationToken ct)
+    protected override async Task HandleCore(
+        CommandExecuteRequestedEvent message,
+        CancellationToken ct
+    )
     {
         await EventLogWriter.WriteAsync(
             dbFactory,

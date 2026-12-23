@@ -56,6 +56,10 @@ public static class WolverineMessagingExtensions
                 options.ServiceName = serviceName;
                 options.ApplicationAssembly = applicationAssembly;
 
+                // Единственная точка, видящая все исходящие конверты: считает
+                // публикации MARS-событий для дашборда.
+                options.MetadataRules.Add(new RabbitMqPublishedMetricRule());
+
                 ConfigureDiscovery(options, applicationAssembly, additionalApplicationAssemblies);
                 ConfigureRabbitMq(
                     options,

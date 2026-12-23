@@ -37,7 +37,10 @@ public sealed class HelloVideoAlertListener(
     private const string EventName = "Alert";
     private static readonly TimeSpan PickupTimeout = TimeSpan.FromSeconds(30);
 
-    public override async Task Handle(HelloVideoAlertRequestedEvent message, CancellationToken ct)
+    protected override async Task HandleCore(
+        HelloVideoAlertRequestedEvent message,
+        CancellationToken ct
+    )
     {
         if (message.AttemptId == Guid.Empty)
         {

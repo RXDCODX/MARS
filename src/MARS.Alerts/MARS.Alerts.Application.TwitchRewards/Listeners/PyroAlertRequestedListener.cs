@@ -18,7 +18,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 public sealed class PyroAlertRequestedListener(IHubContext<AlertsHub, IAlertsHub> hubContext)
     : MarsEventListener<PyroAlertRequested>
 {
-    public override async Task Handle(PyroAlertRequested message, CancellationToken ct)
+    protected override async Task HandleCore(PyroAlertRequested message, CancellationToken ct)
     {
         if (message?.Media is null)
         {

@@ -8,7 +8,7 @@ namespace MARS.TTS.Infrastructure.Services;
 public sealed class TtsChatMessageDeletedListener(ITtsQueue queue)
     : MarsEventListener<ChatMessageDeletedEvent>
 {
-    public override Task Handle(
+    protected override Task HandleCore(
         ChatMessageDeletedEvent message,
         CancellationToken cancellationToken
     ) => queue.HandleDeletedAsync(message.MessageId, cancellationToken);

@@ -9,7 +9,10 @@ namespace MARS.TTS.Infrastructure.Services;
 public sealed class TtsChatMessageListener(ITtsQueue queue, ILogger<TtsChatMessageListener> logger)
     : MarsEventListener<ChatEventMessageEvent>
 {
-    public override Task Handle(ChatEventMessageEvent message, CancellationToken cancellationToken)
+    protected override Task HandleCore(
+        ChatEventMessageEvent message,
+        CancellationToken cancellationToken
+    )
     {
         logger.LogInformation(
             "TTS received chat message {MessageId} from {UserName}",

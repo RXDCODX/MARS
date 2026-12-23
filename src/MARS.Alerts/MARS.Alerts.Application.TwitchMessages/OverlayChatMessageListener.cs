@@ -33,7 +33,7 @@ public sealed class OverlayChatMessageListener(
     IHubContext<AlertsHub, IAlertsHub> hubContext
 ) : MarsEventListener<ChatEventMessageEvent>
 {
-    public override async Task Handle(ChatEventMessageEvent message, CancellationToken ct)
+    protected override async Task HandleCore(ChatEventMessageEvent message, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         logger.LogDebug("Chat message received from {UserName}", message.UserName);

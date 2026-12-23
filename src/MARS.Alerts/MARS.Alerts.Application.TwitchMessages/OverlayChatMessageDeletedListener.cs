@@ -17,7 +17,7 @@ public sealed class OverlayChatMessageDeletedListener(
 {
     private readonly IHubContext<AlertsHub, IAlertsHub> _hubContext = hubContext;
 
-    public override async Task Handle(ChatMessageDeletedEvent message, CancellationToken ct)
+    protected override async Task HandleCore(ChatMessageDeletedEvent message, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         logger.LogDebug("Chat message {MessageId} deleted", message.MessageId);

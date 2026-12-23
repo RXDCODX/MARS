@@ -19,7 +19,10 @@ public sealed class RewardInputChatEventListener(
     ILogger<RewardInputChatEventListener> logger
 ) : MarsEventListener<RewardInputChatMessageEvent>
 {
-    public override async Task Handle(RewardInputChatMessageEvent message, CancellationToken ct)
+    protected override async Task HandleCore(
+        RewardInputChatMessageEvent message,
+        CancellationToken ct
+    )
     {
         await EventLogWriter.WriteAsync(
             dbFactory,

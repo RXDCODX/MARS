@@ -18,7 +18,10 @@ public sealed class VipAlertListener(
     private const string VipGrantSubscription = "channel.vip.add";
     private const string NotificationMessageType = "notification";
 
-    public override async Task Handle(EventSubRawEvent message, CancellationToken cancellationToken)
+    protected override async Task HandleCore(
+        EventSubRawEvent message,
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 

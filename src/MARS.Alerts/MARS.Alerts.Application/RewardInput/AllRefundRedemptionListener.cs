@@ -15,7 +15,7 @@ public sealed class AllRefundRedemptionListener(
     ILogger<AllRefundRedemptionListener> logger
 ) : MarsEventListener<RewardRedeemedEvent>
 {
-    public override async Task Handle(RewardRedeemedEvent message, CancellationToken ct)
+    protected override async Task HandleCore(RewardRedeemedEvent message, CancellationToken ct)
     {
         if (message is null || !state.IsActive)
         {
