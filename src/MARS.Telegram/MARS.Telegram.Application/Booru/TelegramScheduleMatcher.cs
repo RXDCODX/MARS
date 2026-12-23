@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Domain.Models;
 
 namespace MARS.Telegram.Application.Booru;
@@ -7,14 +8,12 @@ namespace MARS.Telegram.Application.Booru;
 /// Telegram.
 /// </summary>
 /// <remarks>
-/// Совпадение определяется с допуском <see cref="Tolerance"/>, а не по точному
+/// Совпадение определяется с допуском <see cref="TelegramScheduleMatcherConstants.Tolerance"/>, а не по точному
 /// равенству: WTelegram округляет время отправки, и точное сравнение заставило
 /// бы планировщик создавать дубликаты уже отложенных сообщений при каждом проходе.
 /// </remarks>
 public static class TelegramScheduleMatcher
 {
-    public static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(2);
-
     public static int CountMatches(
         IReadOnlyList<TelegramScheduledMessageInfo> scheduledMessages,
         IReadOnlyList<DateTime> occurrences
@@ -96,7 +95,10 @@ public static class TelegramScheduleMatcher
 
         foreach (var occurrence in occurrences)
         {
-            if ((messageDateUtc - occurrence).Duration() <= Tolerance)
+            if (
+                (messageDateUtc - occurrence).Duration()
+                <= TelegramScheduleMatcherConstants.Tolerance
+            )
             {
                 result = true;
                 break;
@@ -115,7 +117,10 @@ public static class TelegramScheduleMatcher
 
         foreach (var message in scheduledMessages)
         {
-            if ((message.ScheduledAtUtc - occurrence).Duration() <= Tolerance)
+            if (
+                (message.ScheduledAtUtc - occurrence).Duration()
+                <= TelegramScheduleMatcherConstants.Tolerance
+            )
             {
                 result = true;
                 break;

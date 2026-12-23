@@ -34,7 +34,7 @@ public class Program
         builder.AddMarsWolverine("MARS.Discord", typeof(Program).Assembly);
 
         builder.Services.Configure<DiscordConfiguration>(
-            builder.Configuration.GetSection(DiscordConfiguration.Configuration)
+            builder.Configuration.GetSection(DiscordConfigurationConstants.Configuration)
         );
         builder.Services.Configure<LavalinkOptions>(
             builder.Configuration.GetSection(LavalinkOptionsConstants.SectionName)

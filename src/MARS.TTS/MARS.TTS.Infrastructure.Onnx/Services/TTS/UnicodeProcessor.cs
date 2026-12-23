@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MARS.Shared.Constants.TTS;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -207,10 +208,10 @@ public class UnicodeProcessor
         }
 
         // Validate language
-        if (!TtsLanguages.Available.Contains(lang))
+        if (!TtsLanguagesConstants.Available.Contains(lang))
         {
             throw new ArgumentException(
-                $"Invalid language: {lang}. Available: {string.Join(", ", TtsLanguages.Available)}"
+                $"Invalid language: {lang}. Available: {string.Join(", ", TtsLanguagesConstants.Available)}"
             );
         }
 

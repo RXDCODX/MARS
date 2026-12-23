@@ -1,16 +1,9 @@
-using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
-using Microsoft.Extensions.Logging;
-using Microsoft.ML.OnnxRuntime;
-using Microsoft.ML.OnnxRuntime.Tensors;
-using SessionOptions = Microsoft.ML.OnnxRuntime.SessionOptions;
+namespace MARS.Shared.Constants.TTS;
 
-namespace MARS.TTS.Infrastructure.Onnx.Services.TTS;
-
-// Available languages for multilingual TTS
-public static class TtsLanguages
+/// <summary>Языки, которые понимает мультиязычная модель TTS.</summary>
+public static class TtsLanguagesConstants
 {
+    /// <summary>Коды доступных языков.</summary>
     public static readonly string[] Available =
     [
         "en",

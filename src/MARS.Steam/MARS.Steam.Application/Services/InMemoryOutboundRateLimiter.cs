@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MARS.Shared.Constants.Steam;
 using MARS.Steam.Application.Ports;
 
 namespace MARS.Steam.Application.Services;
@@ -13,8 +14,6 @@ namespace MARS.Steam.Application.Services;
 /// </remarks>
 public sealed class InMemoryOutboundRateLimiter : IOutboundRateLimiter
 {
-    public static readonly TimeSpan Window = TimeSpan.FromSeconds(10);
-
     private readonly ConcurrentDictionary<string, DateTimeOffset> _lastSent = new(
         StringComparer.Ordinal
     );
@@ -33,7 +32,7 @@ public sealed class InMemoryOutboundRateLimiter : IOutboundRateLimiter
             },
             (_, previous) =>
             {
-                if (now - previous < Window)
+                if (now - previous < InMemoryOutboundRateLimiterConstants.Window)
                 {
                     return previous;
                 }

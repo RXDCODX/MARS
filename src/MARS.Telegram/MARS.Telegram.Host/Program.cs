@@ -50,7 +50,7 @@ public class Program
 
         // Configuration
         builder.Services.Configure<TelegramConfiguration>(
-            builder.Configuration.GetSection(TelegramConfiguration.TelegramSection)
+            builder.Configuration.GetSection(TelegramConfigurationConstants.TelegramSection)
         );
         builder.Services.Configure<TelegramConnectionOptions>(
             builder.Configuration.GetSection(TelegramConnectionOptionsConstants.SectionName)

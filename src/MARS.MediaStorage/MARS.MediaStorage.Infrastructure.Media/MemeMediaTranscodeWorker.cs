@@ -36,15 +36,6 @@ public class MemeMediaTranscodeWorker(
     TimeProvider? timeProvider = null
 ) : BackgroundService
 {
-    /// <summary>Интервал прохода. В монолите — три часа.</summary>
-    public static readonly TimeSpan PassInterval = TimeSpan.FromHours(3);
-
-    /// <summary>Дайджест отправляется не чаще одного раза в сутки.</summary>
-    public static readonly TimeSpan DigestInterval = TimeSpan.FromHours(24);
-
-    /// <summary>Доставленные записи хранятся как аудит и старше этого срока удаляются.</summary>
-    public static readonly TimeSpan DigestRetention = TimeSpan.FromDays(30);
-
     private readonly SemaphoreSlim _runLock = new(1, 1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -93,7 +84,10 @@ public class MemeMediaTranscodeWorker(
             }
         }
 
-        using var timer = new PeriodicTimer(PassInterval, timeProvider ?? TimeProvider.System);
+        using var timer = new PeriodicTimer(
+            MemeMediaTranscodeWorkerConstants.PassInterval,
+            timeProvider ?? TimeProvider.System
+        );
 
         while (
             !stoppingToken.IsCancellationRequested
@@ -303,7 +297,7 @@ public class MemeMediaTranscodeWorker(
             var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
 
             await digestRepository.DeleteDeliveredBeforeAsync(
-                now - DigestRetention,
+                now - MemeMediaTranscodeWorkerConstants.DigestRetention,
                 cancellationToken
             );
         }
@@ -347,7 +341,10 @@ public class MemeMediaTranscodeWorker(
         {
             var lastDeliveredAt = await digestRepository.GetLastDeliveredAtAsync(cancellationToken);
 
-            if (lastDeliveredAt is not null && now - lastDeliveredAt.Value < DigestInterval)
+            if (
+                lastDeliveredAt is not null
+                && now - lastDeliveredAt.Value < MemeMediaTranscodeWorkerConstants.DigestInterval
+            )
             {
                 return;
             }
