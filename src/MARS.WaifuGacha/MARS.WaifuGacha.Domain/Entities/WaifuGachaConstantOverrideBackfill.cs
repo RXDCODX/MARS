@@ -5,7 +5,7 @@ namespace MARS.WaifuGacha.Domain.Entities;
 /// из прежней таблицы WaifuGachaRootState ждёт отправки в Admin и удаляется
 /// после успешной записи.
 /// </summary>
-public class ConstantOverrideBackfill
+public class WaifuGachaConstantOverrideBackfill
 {
     public string Key { get; set; } = string.Empty;
 

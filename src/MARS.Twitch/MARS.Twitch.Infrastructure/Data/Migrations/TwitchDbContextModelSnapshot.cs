@@ -178,7 +178,7 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Emotes", "twitch");
             });
 
-        modelBuilder.Entity("MARS.Twitch.Domain.Entities.ConstantOverrideBackfill", b =>
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchConstantOverrideBackfill", b =>
             {
                 b.Property<string>("Key")
                     .HasColumnType("text");

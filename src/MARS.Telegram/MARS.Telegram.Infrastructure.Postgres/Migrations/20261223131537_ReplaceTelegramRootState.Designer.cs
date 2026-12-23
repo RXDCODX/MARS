@@ -143,7 +143,7 @@ partial class _20261223131537_ReplaceTelegramRootState
                 b.ToTable("ChannelProcessingStates", "chat");
             });
 
-        modelBuilder.Entity("MARS.Telegram.Domain.Entities.ConstantOverrideBackfill", b =>
+        modelBuilder.Entity("MARS.Telegram.Domain.Entities.TelegramConstantOverrideBackfill", b =>
             {
                 b.Property<string>("Key")
                     .HasColumnType("text");

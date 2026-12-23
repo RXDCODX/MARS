@@ -5,7 +5,7 @@ namespace MARS.Telegram.Domain.Entities;
 /// из прежней таблицы TelegramRootState ждёт отправки в Admin и удаляется после
 /// успешной записи.
 /// </summary>
-public class ConstantOverrideBackfill
+public class TelegramConstantOverrideBackfill
 {
     public string Key { get; set; } = string.Empty;
 

@@ -649,7 +649,7 @@ partial class WaifuDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
-        modelBuilder.Entity("MARS.WaifuGacha.Domain.Entities.ConstantOverrideBackfill", b =>
+        modelBuilder.Entity("MARS.WaifuGacha.Domain.Entities.WaifuGachaConstantOverrideBackfill", b =>
             {
                 b.Property<string>("Key")
                     .HasColumnType("text");

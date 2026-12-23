@@ -176,7 +176,7 @@ partial class _20261223123802_DropTwitchRootState
                 b.ToTable("Emotes", "twitch");
             });
 
-        modelBuilder.Entity("MARS.Twitch.Domain.Entities.ConstantOverrideBackfill", b =>
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchConstantOverrideBackfill", b =>
             {
                 b.Property<string>("Key")
                     .HasColumnType("text");

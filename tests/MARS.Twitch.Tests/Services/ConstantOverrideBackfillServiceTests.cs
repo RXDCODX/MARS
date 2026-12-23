@@ -28,12 +28,12 @@ public sealed class ConstantOverrideBackfillServiceTests
             );
             await dbContext.SaveChangesAsync(cancellationToken);
             dbContext.ConstantOverrideBackfill.AddRange(
-                new ConstantOverrideBackfill
+                new TwitchConstantOverrideBackfill
                 {
                     Key = TwitchSettingsKeys.PuntoSwitcherFilterEnabled,
                     Value = "false",
                 },
-                new ConstantOverrideBackfill
+                new TwitchConstantOverrideBackfill
                 {
                     Key = TwitchSettingsKeys.TekkenStreamsDiscordChannelId,
                     Value = "12345",

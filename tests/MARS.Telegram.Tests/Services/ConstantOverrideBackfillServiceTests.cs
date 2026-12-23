@@ -28,12 +28,12 @@ public sealed class ConstantOverrideBackfillServiceTests
             );
             await dbContext.SaveChangesAsync(cancellationToken);
             dbContext.ConstantOverrideBackfill.AddRange(
-                new ConstantOverrideBackfill
+                new TelegramConstantOverrideBackfill
                 {
                     Key = TelegramSettingsKeys.RandomMemOnlineIsStop,
                     Value = "true",
                 },
-                new ConstantOverrideBackfill
+                new TelegramConstantOverrideBackfill
                 {
                     Key = TelegramSettingsKeys.PyroAlertsChatIsStopped,
                     Value = "false",

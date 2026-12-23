@@ -28,12 +28,12 @@ public sealed class ConstantOverrideBackfillServiceTests
             );
             await dbContext.SaveChangesAsync(cancellationToken);
             dbContext.ConstantOverrideBackfill.AddRange(
-                new ConstantOverrideBackfill
+                new WaifuGachaConstantOverrideBackfill
                 {
                     Key = WaifuGachaConstants.WaifuRollCooldownMinutes,
                     Value = "5",
                 },
-                new ConstantOverrideBackfill
+                new WaifuGachaConstantOverrideBackfill
                 {
                     Key = WaifuGachaConstants.FumoRollCooldownMinutes,
                     Value = "10",

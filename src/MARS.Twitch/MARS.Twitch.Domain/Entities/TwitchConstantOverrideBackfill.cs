@@ -5,7 +5,7 @@ namespace MARS.Twitch.Domain.Entities;
 /// из прежней таблицы TwitchRootState ждёт отправки в Admin и удаляется после
 /// успешной записи.
 /// </summary>
-public class ConstantOverrideBackfill
+public class TwitchConstantOverrideBackfill
 {
     public string Key { get; set; } = string.Empty;
 
