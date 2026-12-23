@@ -100,8 +100,6 @@ export default function EmojiRoulette({ result, onComplete }: Properties) {
   return (
     <div className={styles.root} data-testid="emoji-roulette-content">
       <div className={styles.panel}>
-        <div className={styles.caption}>Эмодзи-рулетка</div>
-
         <div
           className={styles.userName}
           style={{ color: userColor }}
