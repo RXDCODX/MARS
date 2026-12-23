@@ -430,6 +430,23 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
       },
     }),
   },
+  {
+    event: "EmojiRoulette",
+    title: "Emoji Roulette",
+    description: "Эмодзи-рулетка: три барабана, джекпот и возврат баллов.",
+    overlayRoutes: ["/overlays/emoji-roulette"],
+    buildPayload: () => ({
+      user: sampleTwitchUser(),
+      slots: [
+        { provider: "twitch", scope: "global", emoteId: "25", name: "Kappa" },
+        { provider: "twitch", scope: "global", emoteId: "25", name: "Kappa" },
+        { provider: "twitch", scope: "global", emoteId: "25", name: "Kappa" },
+      ],
+      outcome: "Jackpot",
+      refundedPoints: 320,
+      refundedRedemptions: 3,
+    }),
+  },
 ];
 
 export const TEMPLATE_BY_EVENT = new Map(
