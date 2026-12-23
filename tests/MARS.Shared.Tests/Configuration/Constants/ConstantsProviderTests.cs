@@ -77,6 +77,9 @@ public class ConstantsProviderTests : IDisposable
         try
         {
             Assert.Equal("false", configuration["MediaGit:Enabled"]);
+            Assert.Equal("false", provider.Get("MEDIA_GIT_ENABLED"));
+            Assert.Equal("false", provider.Values["MEDIA_GIT_ENABLED"]);
+            Assert.Null(provider.Get("UNKNOWN_KEY"));
         }
         finally
         {

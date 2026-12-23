@@ -305,6 +305,26 @@ public sealed class ConstantOverrideControllerTests : IDisposable
         Assert.Equal("override", payload.Data!.Value);
     }
 
+    [Fact]
+    public async Task MissingConstantsFileYieldsEmptyCatalogAndRejectsUnknownKey()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var controller = CreateController(
+            constantsFileName: $"missing-{Guid.NewGuid():N}.constants"
+        );
+
+        var catalog = Payload(await controller.GetCatalog(cancellationToken));
+        var upsert = await controller.Upsert(
+            new UpsertConstantOverrideRequest { Key = "TEST_KEY", Value = "x" },
+            cancellationToken
+        );
+
+        Assert.True(catalog.Success);
+        Assert.DoesNotContain(catalog.Data, entry => entry.Key == "TEST_KEY");
+        Assert.All(catalog.Data, entry => Assert.True(entry.Orphan));
+        Assert.False(Payload(upsert).Success);
+    }
+
     public void Dispose()
     {
         _factory.Dispose();
@@ -315,12 +335,15 @@ public sealed class ConstantOverrideControllerTests : IDisposable
         }
     }
 
-    private ConstantOverrideController CreateController(Mock<IMessageBus>? bus = null)
+    private ConstantOverrideController CreateController(
+        Mock<IMessageBus>? bus = null,
+        string? constantsFileName = null
+    )
     {
         var overrides = new ConstantOverrideAdminService(
             _factory,
             Mock.Of<IBusinessActivityLogger>(),
-            Options.Create(new ConstantsOptions { FileName = _constantsPath }),
+            Options.Create(new ConstantsOptions { FileName = constantsFileName ?? _constantsPath }),
             NullLogger<ConstantOverrideAdminService>.Instance,
             (bus ?? _bus).Object
         );
