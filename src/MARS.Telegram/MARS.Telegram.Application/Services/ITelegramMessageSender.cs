@@ -18,4 +18,10 @@ public interface ITelegramMessageSender
         string message,
         CancellationToken cancellationToken
     );
+
+    Task<int> SendHtmlToChatsAsync(
+        IReadOnlyList<long> chatIds,
+        string message,
+        CancellationToken cancellationToken
+    );
 }

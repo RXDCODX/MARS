@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using MARS.Telegram.Models;
 using static MARS.Shared.Constants.Telegram.TelegramAlertFormatterConstants;
 
@@ -10,12 +11,19 @@ namespace MARS.Telegram.Application.Logging;
 /// </summary>
 /// <remarks>
 /// Сообщение читает человек в чате, поэтому здесь важны имя алерта, служба,
-/// инстанс и аннотации. Разметка не используется: текст аннотаций содержит
-/// произвольные символы, и наш разбор HTML превратил бы их в теги.
+/// инстанс и аннотации. Текст аннотаций содержит произвольные символы, поэтому
+/// он экранируется, а разметку добавляем только сами: ссылку Grafana Explore
+/// прячем в текст «Grafana Explore», иначе длинный URL занимает пол-сообщения.
 /// </remarks>
 public static class TelegramAlertFormatter
 {
     private const int MaxAlerts = 10;
+
+    /// <summary>Ссылка Grafana Explore из аннотации описания.</summary>
+    private static readonly Regex ExploreLink = new(
+        @"Grafana Explore: (https?://\S+)",
+        RegexOptions.Compiled
+    );
 
     public static string Format(TelegramAlertWebhookRequest? request)
     {
@@ -117,8 +125,32 @@ public static class TelegramAlertFormatter
             text = string.Concat(text.AsSpan(0, MaxMessageLength - 1), "…");
         }
 
-        return text;
+        return ToHtml(text);
     }
+
+    /// <summary>
+    /// Экранирует текст и прячет ссылку Grafana Explore в короткую подпись.
+    /// </summary>
+    /// <remarks>
+    /// Экранирование идёт до поиска ссылки, поэтому URL в атрибуте остаётся
+    /// экранированным («&amp;amp;» вместо «&amp;») и разбирается обратно на
+    /// отправке; произвольные «&lt;» из аннотаций тегами не станут.
+    /// </remarks>
+    private static string ToHtml(string text) =>
+        ExploreLink.Replace(
+            Escape(text),
+            static match => $"<a href=\"{match.Groups[1].Value}\">Grafana Explore</a>"
+        );
+
+    /// <summary>
+    /// Экранирует только символы разметки: остальной текст (эмодзи, кириллица)
+    /// остаётся как есть, иначе сообщение раздувалось бы numeric entities.
+    /// </summary>
+    private static string Escape(string text) =>
+        text.Replace("&", "&amp;")
+            .Replace("<", "&lt;")
+            .Replace(">", "&gt;")
+            .Replace("\"", "&quot;");
 
     private static string AlertName(TelegramAlertWebhookRequest? request)
     {

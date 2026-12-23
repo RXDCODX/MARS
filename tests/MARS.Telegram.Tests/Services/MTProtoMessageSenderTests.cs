@@ -90,6 +90,40 @@ public class MTProtoMessageSenderTests
     }
 
     /// <summary>
+    /// Разметка в рассылке по чатам уходит сущностями: ссылка Grafana Explore
+    /// должна остаться ссылкой, а не текстом с тегами.
+    /// </summary>
+    [Fact]
+    public async Task Разметка_В_Чаты_Уходит_Сущностями()
+    {
+        var connection = Connection();
+        var sender = Create(connection.Object, [42]);
+
+        var delivered = await sender.SendHtmlToChatsAsync(
+            [100],
+            "<a href=\"http://localhost:9155/grafana/explore\">Grafana Explore</a>",
+            Token
+        );
+
+        Assert.Equal(1, delivered);
+        connection.Verify(
+            item =>
+                item.SendTextAsync(
+                    It.IsAny<InputPeer>(),
+                    "Grafana Explore",
+                    It.Is<MessageEntity[]?>(entities =>
+                        entities != null
+                        && entities.Length == 1
+                        && ((MessageEntityTextUrl)entities[0]).url
+                            == "http://localhost:9155/grafana/explore"
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    /// <summary>
     /// Ошибка доставки не выходит наружу: вызывающий — это gRPC-приёмник, и
     /// исключение у него стало бы «Неизвестная ошибка» вместо честного статуса.
     /// </summary>

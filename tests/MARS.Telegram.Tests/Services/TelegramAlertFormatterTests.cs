@@ -130,4 +130,55 @@ public class TelegramAlertFormatterTests
 
         Assert.True(text.Length <= TelegramAlertFormatterConstants.MaxMessageLength);
     }
+
+    [Fact]
+    public void Ссылка_Grafana_Explore_Прячется_В_Текст()
+    {
+        const string url =
+            "http://localhost:9155/grafana/explore?left=%7B%22datasource%22%3A%22loki%22%7D";
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "firing",
+                    Annotations = new Dictionary<string, string>
+                    {
+                        ["description"] = $"За последнюю минуту: 1. Grafana Explore: {url}",
+                    },
+                },
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request);
+
+        Assert.Contains($"<a href=\"{url}\">Grafana Explore</a>", text);
+        Assert.DoesNotContain($": {url}", text);
+    }
+
+    [Fact]
+    public void Аннотации_Экранируются()
+    {
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "firing",
+                    Annotations = new Dictionary<string, string>
+                    {
+                        ["summary"] = "<b>не тег</b> & просто текст",
+                    },
+                },
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request);
+
+        Assert.Contains("&lt;b&gt;не тег&lt;/b&gt; &amp; просто текст", text);
+    }
 }
