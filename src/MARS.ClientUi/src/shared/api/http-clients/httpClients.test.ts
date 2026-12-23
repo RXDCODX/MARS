@@ -26,7 +26,6 @@ import { Memory } from "./Memory";
 import { Obs } from "./Obs";
 import { OverlayTest } from "./OverlayTest";
 import { RandomMeme } from "./RandomMeme";
-import { RootState } from "./RootState";
 import { RxdcodxViewers } from "./RxdcodxViewers";
 import { ServerStats } from "./ServerStats";
 import { Shikimori } from "./Shikimori";
@@ -68,7 +67,6 @@ const clients: Array<[string, ClientCtor]> = [
   ["Obs", Obs],
   ["OverlayTest", OverlayTest],
   ["RandomMeme", RandomMeme],
-  ["RootState", RootState],
   ["RxdcodxViewers", RxdcodxViewers],
   ["ServerStats", ServerStats],
   ["Shikimori", Shikimori],

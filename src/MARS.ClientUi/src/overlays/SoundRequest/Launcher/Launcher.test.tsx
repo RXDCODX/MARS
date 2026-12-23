@@ -119,9 +119,11 @@ describe("SoundRequestLauncher", () => {
     expect(window.localStorage.getItem("SoundRequestOverlayVariant")).toBe(
       "ticker"
     );
-    expect(findRootStateWrite(transport, "SoundRequestOverlayVariant")).toEqual(
+    expect(
+      findRootStateWrite(transport, "SOUND_REQUEST_OVERLAY_VARIANT")
+    ).toEqual(
       expect.objectContaining({
-        name: "SoundRequestOverlayVariant",
+        key: "SOUND_REQUEST_OVERLAY_VARIANT",
         value: "ticker",
       })
     );

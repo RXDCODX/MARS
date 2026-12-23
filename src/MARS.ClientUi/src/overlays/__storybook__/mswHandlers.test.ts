@@ -152,18 +152,22 @@ describe("storybook msw handlers", () => {
     });
   });
 
-  it("RootState GET отвечает «не найдена», POST — success", async () => {
-    const missing = await fetch(`${BASE}/api/RootState/SoundRequestProvider`);
+  it("ConstantOverride GET отвечает «не найдено», POST — success", async () => {
+    const missing = await fetch(
+      `${BASE}/api/ConstantOverride/SOUND_REQUEST_LAYOUT`
+    );
     const missingBody = (await missing.json()) as {
       success: boolean;
       message: string;
     };
     expect(missingBody).toEqual({
       success: false,
-      message: "Переменная с именем 'SoundRequestProvider' не найдена",
+      message: "Переопределение для ключа 'SOUND_REQUEST_LAYOUT' не найдено",
     });
 
-    const saved = await fetch(`${BASE}/api/RootState`, { method: "POST" });
+    const saved = await fetch(`${BASE}/api/ConstantOverride`, {
+      method: "POST",
+    });
     expect(((await saved.json()) as { success: boolean }).success).toBe(true);
   });
 

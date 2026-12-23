@@ -1200,13 +1200,6 @@ export interface EnvironmentVariable {
   updatedAt: string;
 }
 
-export interface RootState {
-  name: string;
-  value: string;
-  description: string;
-  typeDescription: string;
-}
-
 export interface ConstantOverride {
   key: string;
   value?: string;

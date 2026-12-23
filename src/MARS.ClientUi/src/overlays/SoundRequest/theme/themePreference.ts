@@ -16,7 +16,7 @@ import {
  * что оно своё.
  */
 export interface ThemePreferenceDefinition<TValue extends string> {
-  /** Запись в `RootState`, общая для всех браузеров. */
+  /** Запись в `ConstantOverride`, общая для всех браузеров. */
   server: ServerThemeKey;
   /** Ключ localStorage — кэш и офлайн-фолбэк. */
   storageKey: string;
@@ -298,9 +298,9 @@ const getStore = <TValue extends string>(
  * Тема пульта или оверлея с живым обновлением.
  *
  * Начальное значение без сети: `?layout=`/`?overlay=` или localStorage. Значение
- * из RootState подхватывается асинхронно, а live-события RootStateChanged из
- * SoundRequestHub и storage-события соседних вкладок обновляют тему и адрес
- * без перезагрузки страницы.
+ * из ConstantOverride подхватывается асинхронно, а live-события
+ * RootStateChanged из SoundRequestHub и storage-события соседних вкладок
+ * обновляют тему и адрес без перезагрузки страницы.
  */
 export const useThemePreference = <TValue extends string>(
   definition: ThemePreferenceDefinition<TValue>

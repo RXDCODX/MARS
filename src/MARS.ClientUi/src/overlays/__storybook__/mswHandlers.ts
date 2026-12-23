@@ -150,14 +150,16 @@ export const storybookHandlers = [
   http.get("*/api/TwitchUsers/streamer", () =>
     HttpResponse.json({ success: true, result: STREAMER })
   ),
-  // Темы SoundRequest живут в RootState. В Storybook бэкенда нет: отвечаем
-  // «переменная не найдена». Для клиента это штатное отсутствие значения —
-  // он молча остаётся на localStorage и не пишет ошибку в консоль.
-  http.get("*/api/RootState/:name", ({ params }) =>
+  // Темы SoundRequest живут в ConstantOverride. В Storybook бэкенда нет:
+  // отвечаем «переопределение не найдено». Для клиента это штатное отсутствие
+  // значения — он молча остаётся на localStorage и не пишет ошибку в консоль.
+  http.get("*/api/ConstantOverride/:key", ({ params }) =>
     HttpResponse.json({
       success: false,
-      message: `Переменная с именем '${String(params.name)}' не найдена`,
+      message: `Переопределение для ключа '${String(params.key)}' не найдено`,
     })
   ),
-  http.post("*/api/RootState", () => HttpResponse.json({ success: true })),
+  http.post("*/api/ConstantOverride", () =>
+    HttpResponse.json({ success: true })
+  ),
 ];

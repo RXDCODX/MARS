@@ -36,8 +36,8 @@ function SoundRequestConsolePage() {
  * Экран `/sr`: выбор источника и темы.
  *
  * Хуки темы живут здесь, а не в `SoundRequestLauncher`: на `/sr/player` и
- * `/sr/tracklist` они не нужны, и лишний запрос `RootState` на каждом открытии
- * источника OBS только грел бы сеть.
+ * `/sr/tracklist` они не нужны, и лишний запрос `ConstantOverride` на каждом
+ * открытии источника OBS только грел бы сеть.
  */
 function SoundRequestStartScreen() {
   const { layout, setLayout } = useSelectedLayout();

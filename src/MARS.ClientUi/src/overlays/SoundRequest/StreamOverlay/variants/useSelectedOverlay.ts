@@ -31,10 +31,10 @@ export interface SelectedOverlayState {
 /**
  * Текущий вариант оверлея.
  *
- * Приоритет: `?overlay=` в адресе → `SoundRequestOverlayVariant` из
- * `RootState` → localStorage → `classic`. Адрес важнее всего: источник OBS
- * можно закрепить ссылкой, и он не будет зависеть от того, что кто-то выбрал
- * на другом экране.
+ * Приоритет: `?overlay=` в адресе → `SOUND_REQUEST_OVERLAY_VARIANT` из
+ * `ConstantOverride` → localStorage → `classic`. Адрес важнее всего: источник
+ * OBS можно закрепить ссылкой, и он не будет зависеть от того, что кто-то
+ * выбрал на другом экране.
  */
 export const useSelectedOverlay = (): SelectedOverlayState => {
   const { value, setValue } = useThemePreference(OVERLAY_PREFERENCE);

@@ -108,14 +108,16 @@ describe("serviceApiKey", () => {
     });
 
     it("skips routes where Gateway injects the key itself", () => {
-      expect(shouldAttachServiceApiKey("/api/RootState/root")).toBe(false);
+      expect(
+        shouldAttachServiceApiKey("/api/ConstantOverride/SOUND_REQUEST_LAYOUT")
+      ).toBe(false);
       expect(shouldAttachServiceApiKey("/api/Dashboard/overview")).toBe(false);
       expect(shouldAttachServiceApiKey("/api/EnvironmentVariable/all")).toBe(
         false
       );
-      expect(
-        shouldAttachServiceApiKey("/api/ConstantOverride/catalog")
-      ).toBe(false);
+      expect(shouldAttachServiceApiKey("/api/ConstantOverride/catalog")).toBe(
+        false
+      );
       expect(shouldAttachServiceApiKey("/api/StreamArchive/items")).toBe(false);
       expect(
         shouldAttachServiceApiKey("/api/ShikimoriRateLimiter/status")
@@ -137,7 +139,9 @@ describe("serviceApiKey", () => {
         shouldAttachServiceApiKey("https://example.test/api/Shikimori/anime")
       ).toBe(true);
       expect(
-        shouldAttachServiceApiKey("https://example.test/api/RootState/root")
+        shouldAttachServiceApiKey(
+          "https://example.test/api/ConstantOverride/SOUND_REQUEST_LAYOUT"
+        )
       ).toBe(false);
     });
   });
@@ -266,7 +270,9 @@ describe("serviceApiKey", () => {
     it("does not add the header to gateway-managed routes", async () => {
       setServiceApiKey("secret");
 
-      const headers = await createInstance().run("/api/RootState/root");
+      const headers = await createInstance().run(
+        "/api/ConstantOverride/SOUND_REQUEST_LAYOUT"
+      );
 
       expect(headers.has(SERVICE_API_KEY_HEADER)).toBe(false);
     });
@@ -339,7 +345,7 @@ describe("serviceApiKey", () => {
       await (async () => {
         try {
           await reject({
-            config: { url: "/api/RootState/root" },
+            config: { url: "/api/ConstantOverride/SOUND_REQUEST_LAYOUT" },
             response: {
               status: 401,
               headers: { "www-authenticate": "ServiceApiKey" },
