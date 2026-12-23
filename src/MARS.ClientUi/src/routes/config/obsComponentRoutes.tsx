@@ -141,7 +141,7 @@ registerPrefetchComponents([
 // Массив OBS компонентов (без Layout для интеграции в OBS)
 export const obsComponentRoutes: RouteConfig[] = [
   {
-    path: "/overlays/emoji-roulette",
+    path: "/emoji-roulette",
     name: "Эмодзи-рулетка",
     type: "obs",
     element: (
