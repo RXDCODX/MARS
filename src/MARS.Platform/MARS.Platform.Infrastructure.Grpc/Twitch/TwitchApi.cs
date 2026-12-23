@@ -495,6 +495,49 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         }
     }
 
+    public async Task<IReadOnlyList<EmoteCatalogItemDto>> GetEmoteCatalogAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await clientFactory
+            .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>("TwitchCore")
+            .GetEmoteCatalogAsync(new Empty(), cancellationToken: cancellationToken);
+
+        return response
+            .Entries.Select(entry => new EmoteCatalogItemDto
+            {
+                Provider = entry.Provider,
+                Scope = entry.Scope,
+                EmoteId = entry.EmoteId,
+                Name = entry.Name,
+            })
+            .ToList();
+    }
+
+    public async Task<UserRefundResult> RefundUserPendingRedemptionsAsync(
+        string userId,
+        string? reason,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await clientFactory
+            .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>("TwitchCore")
+            .RefundUserPendingRedemptionsAsync(
+                new ProtoTwitch.UserRefundRequest
+                {
+                    UserId = userId,
+                    Reason = reason ?? string.Empty,
+                },
+                cancellationToken: cancellationToken
+            );
+
+        return new UserRefundResult(
+            response.Success,
+            response.RefundedCount,
+            response.RefundedPoints
+        );
+    }
+
     private static DomainTwitch.LeaderboardEntry ToModel(ProtoTwitch.LeaderboardEntry proto) =>
         new(
             proto.TwitchId,

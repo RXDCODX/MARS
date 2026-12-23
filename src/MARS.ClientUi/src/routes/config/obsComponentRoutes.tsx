@@ -106,6 +106,7 @@ const tikTokEditLoader = () =>
 const TikTokLayoutManager = lazy(tikTokEditLoader);
 
 import { AllRefundManager } from "./AllRefundLoader";
+import { EmojiRouletteManager } from "./EmojiRouletteLoader";
 
 // Регистрируем OBS компоненты для фоновой загрузки
 // Эти компоненты загружаются редко, поэтому у них низкий приоритет
@@ -139,6 +140,18 @@ registerPrefetchComponents([
 
 // Массив OBS компонентов (без Layout для интеграции в OBS)
 export const obsComponentRoutes: RouteConfig[] = [
+  {
+    path: "/emoji-roulette",
+    name: "Эмодзи-рулетка",
+    type: "obs",
+    element: (
+      <OBSComponentWrapper>
+        <Suspense fallback={<OBSLazyLoader />}>
+          <EmojiRouletteManager />
+        </Suspense>
+      </OBSComponentWrapper>
+    ),
+  },
   {
     path: "/all-refund",
     name: "All Refund",

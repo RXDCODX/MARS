@@ -85,12 +85,12 @@ describe("FakeHubAdapter", () => {
     expect(adapter.status).toBe("disconnected");
   });
 
-  it("покрывает все 27 имён событий хаба", () => {
+  it("покрывает все 28 имён событий хаба", () => {
     // Имена приходят из манифеста на стороне C#, и тест на C# сверяет его с
     // интерфейсом хаба. Здесь проверяется, что карта типов и манифест не
     // разошлись: emit() с именем вне манифеста невозможен по типам, а лишний
     // ключ в манифесте поймал бы vitest-тест манифеста.
-    expect(OVERLAY_EVENT_NAMES).toHaveLength(27);
+    expect(OVERLAY_EVENT_NAMES).toHaveLength(28);
     expect(new Set(OVERLAY_EVENT_NAMES).size).toBe(OVERLAY_EVENT_NAMES.length);
   });
 
