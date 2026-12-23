@@ -24,19 +24,63 @@ public sealed class TekkenCosmosClient(
 {
     private const string TitleCode = "025448";
     private const int Platform = 3;
-    private const int BattleVersion = 30301;
+    private const int BattleVersion = 30305;
 
     private const string AuthUrl = "https://cosmos.channel.or.jp/000000/api/user/auth";
     private const string RunUrl = "https://polaris.cosmos.channel.or.jp/025448/api/apimanager/run";
 
     private readonly SemaphoreSlim _chainGate = new(1, 1);
 
-    public async Task<TekkenProfile> GetProfileAsync(
+    public async Task<string> ResolveUserIdAsync(
         string polarisId,
         CancellationToken cancellationToken = default
     )
     {
-        var payload = JsonSerializer.Serialize(new { polarisId });
+        var payload = JsonSerializer.Serialize(new { searchType = 2, word = polarisId });
+        var data = await RunAsync(102, payload, cancellationToken);
+
+        using var document = TekkenJson.Parse(data);
+
+        if (
+            document.RootElement.TryGetProperty("userList", out var list)
+            && list.ValueKind == JsonValueKind.Array
+        )
+        {
+            foreach (var item in list.EnumerateArray())
+            {
+                if (
+                    item.TryGetProperty("userListData", out var user)
+                    && TekkenJson.GetString(user, "userId") is { Length: > 0 } userId
+                )
+                {
+                    return userId;
+                }
+            }
+        }
+
+        // Себя поиск не показывает (userList пуст), поэтому сверяем с
+        // собственным профилем сессии.
+        var connection = await repository.GetConnectionAsync(cancellationToken);
+
+        if (connection?.BackendUserId is { Length: > 0 } ownUserId)
+        {
+            var own = await GetProfileAsync(ownUserId, cancellationToken);
+
+            if (string.Equals(own.PolarisId, polarisId, StringComparison.OrdinalIgnoreCase))
+            {
+                return ownUserId;
+            }
+        }
+
+        throw new TekkenApiException("Игрок с таким Tekken ID не найден.");
+    }
+
+    public async Task<TekkenProfile> GetProfileAsync(
+        string userId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var payload = JsonSerializer.Serialize(new { userId });
         var data = await RunAsync(601, payload, cancellationToken);
 
         return ParseProfile(data);
@@ -51,7 +95,9 @@ public sealed class TekkenCosmosClient(
             new
             {
                 playerType = 0,
-                battleType = 2,
+                // Все режимы: серверный фильтр по battleType отсекал бы записи,
+                // а ParseHistory сам оставляет только ранговые (battleType=2).
+                battleType = 0,
                 charaId = string.Empty,
                 enemyCharaId = string.Empty,
                 tagType = 0,
@@ -156,8 +202,10 @@ public sealed class TekkenCosmosClient(
             ["platform"] = Platform,
         };
 
+        // Третий элемент: 0 — так шлёт сама игра (docs/research/tekken_reverse/02-authentication.md).
+        // С 1 Cosmos отвечает result=1 и не выдаёт сессию.
         var body = MsgPackCodec.Encode(
-            new object?[] { header, new object?[] { ticket.SteamId64, ticket.TicketHex, 1 } }
+            new object?[] { header, new object?[] { ticket.SteamId64, ticket.TicketHex, 0 } }
         );
 
         var envelope = await SendAsync(AuthUrl, body, cancellationToken);

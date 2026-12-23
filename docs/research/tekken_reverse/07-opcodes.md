@@ -4,12 +4,17 @@
 Значения могут меняться с патчами игры. Таблица собрана по декодированным TCP-потокам
 (не по порядку экспортированных файлов — тот порядок даёт ошибки).
 
+Опкод в MessagePack-конверте кодируется беззнаковым целым (`0xcd` для `601`/`2600`).
+`int64` (`0xd3`) сервер отвергает: `result=1`, `API番号が不正です` (проверено 23.12.2026).
+
+
 ## Проверенные ✅
 
 | Opcode | Payload запроса | Ответ (JSON-ключи) |
 |---:|---|---|
 | 100 | `{"areaId","language","place","version","pUserId"}` | **своя сводка**: `polarisId, firstFlag, banType, crossplayOffFlag, playerName, tekkenPower, charaBattleList, playStyleData, playerTag, seasonId, seasonResetFlag, past*BattleCount` |
 | 101 | `{}` | `notifyList, informationList, systemConfigVersion` |
+| 102 | `{"searchType","word"}` | **поиск игрока**: `userList[].userListData` — `userId, pUserId, playerName, polarisId, onlineId, platform, mainCharaId, mainCharaRank, userStatus, atTime, friend/follow/rival/blockStatus`. `searchType=2`, `word=<Tekken ID без дефисов>` (проверено 23.12.2026) |
 | 105 | `{"country","language"}` | `distributeList, disconnectNotice` |
 | 204 | `{"language","place"}` | `lobbyList` |
 | 256 | заголовок без user/session | окружение: `[0, cosmosUrl, polarisUrl]` (совпадает с `get_env_v3`) |

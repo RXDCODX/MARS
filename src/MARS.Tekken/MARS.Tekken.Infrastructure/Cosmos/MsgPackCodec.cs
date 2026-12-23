@@ -78,10 +78,51 @@ internal static class MsgPackCodec
             return;
         }
 
+        // Положительные значения пишем беззнаковыми: Cosmos API отвергает
+        // опкод, закодированный как int64 ("API番号が不正です").
+        if (value >= 0)
+        {
+            WriteUnsigned(stream, value);
+            return;
+        }
+
         stream.WriteByte(0xd3);
         Span<byte> buffer = stackalloc byte[8];
         BinaryPrimitives.WriteInt64BigEndian(buffer, value);
         stream.Write(buffer);
+    }
+
+    private static void WriteUnsigned(Stream stream, long value)
+    {
+        if (value <= byte.MaxValue)
+        {
+            stream.WriteByte(0xcc);
+            stream.WriteByte((byte)value);
+            return;
+        }
+
+        if (value <= ushort.MaxValue)
+        {
+            stream.WriteByte(0xcd);
+            Span<byte> two = stackalloc byte[2];
+            BinaryPrimitives.WriteUInt16BigEndian(two, (ushort)value);
+            stream.Write(two);
+            return;
+        }
+
+        if (value <= uint.MaxValue)
+        {
+            stream.WriteByte(0xce);
+            Span<byte> four = stackalloc byte[4];
+            BinaryPrimitives.WriteUInt32BigEndian(four, (uint)value);
+            stream.Write(four);
+            return;
+        }
+
+        stream.WriteByte(0xcf);
+        Span<byte> eight = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt64BigEndian(eight, (ulong)value);
+        stream.Write(eight);
     }
 
     private static void WriteString(Stream stream, string value)

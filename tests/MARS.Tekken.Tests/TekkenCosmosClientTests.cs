@@ -37,6 +37,15 @@ public sealed class TekkenCosmosClientTests
         Assert.Equal("P:session-2", repository.Connection!.ProtectedSession);
         Assert.Equal("backend-user", repository.Connection.BackendUserId);
         Assert.Equal(2, handler.Requests.Count);
+
+        // Auth-конверт: [header, [steamId, ticketHex, 0]] — третьим элементом
+        // именно 0, как у игры: с 1 Cosmos отвечает result=1.
+        var authEnvelope = Assert.IsType<List<object?>>(
+            MsgPackCodec.Decode(handler.Bodies[0], out _)
+        );
+        var authPayload = Assert.IsType<List<object?>>(authEnvelope[1]);
+
+        Assert.Equal(0L, authPayload[2]);
     }
 
     [Fact]
@@ -68,6 +77,86 @@ public sealed class TekkenCosmosClientTests
     }
 
     [Fact]
+    public async Task ResolveUserId_SearchesTekkenIdAndReadsUserList()
+    {
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend"),
+            EncodeRun(
+                0,
+                "s2",
+                "{\"userList\":[{\"userListData\":{\"userId\":\"951220201127081021\",\"polarisId\":\"65B7tD5FDF4E\"}}]}"
+            )
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        var userId = await client.ResolveUserIdAsync(
+            "65B7tD5FDF4E",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("951220201127081021", userId);
+
+        var envelope = Assert.IsType<List<object?>>(MsgPackCodec.Decode(handler.Bodies[1], out _));
+        var call = Assert.IsType<List<object?>>(envelope[1]);
+
+        Assert.Equal(102L, call[0]);
+        Assert.Contains("\"searchType\":2", (string)call[1]!, StringComparison.Ordinal);
+        Assert.Contains("\"word\":\"65B7tD5FDF4E\"", (string)call[1]!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ResolveUserId_FallsBackToOwnProfileWhenSearchHidesSelf()
+    {
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend-user"),
+            EncodeRun(0, "s2", "{\"userList\":[]}"),
+            EncodeRun(0, "s3", ProfileJson())
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        var userId = await client.ResolveUserIdAsync(
+            "2MB5qq2YQ7N8",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("backend-user", userId);
+        Assert.Equal(3, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task ResolveUserId_WithoutUserThrows()
+    {
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend"),
+            EncodeRun(0, "s2", "{\"userList\":[]}"),
+            EncodeRun(0, "s3", "{\"polarisId\":\"other\"}")
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        await Assert.ThrowsAsync<TekkenApiException>(() =>
+            client.ResolveUserIdAsync("65B7tD5FDF4E", TestContext.Current.CancellationToken)
+        );
+    }
+
+    [Fact]
     public async Task GetRankedHistory_ParsesTargetAsFirstAndSecondPlayer()
     {
         var history =
@@ -95,6 +184,14 @@ public sealed class TekkenCosmosClientTests
         Assert.Equal("chr_0008", records[0].CharaId);
         Assert.False(records[1].IsWin);
         Assert.Equal("chr_0014", records[1].CharaId);
+
+        // Версия боевого протокола из живого захвата 23.12.2026: с устаревшей
+        // сервер возвращает пустой replayDetailList.
+        var envelope = Assert.IsType<List<object?>>(MsgPackCodec.Decode(handler.Bodies[1], out _));
+        var payload = (string)Assert.IsType<List<object?>>(envelope[1])[1]!;
+
+        Assert.Contains("\"battleVersion\":30305", payload, StringComparison.Ordinal);
+        Assert.Contains("\"battleType\":0", payload, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -103,6 +200,20 @@ public sealed class TekkenCosmosClientTests
         using var document = TekkenJson.Parse("{\"playerName\":\"Bad\u0001Name\",\"platform\":3}");
 
         Assert.Equal("Bad\u0001Name", TekkenJson.GetString(document.RootElement, "playerName"));
+    }
+
+    [Fact]
+    public void MsgPackCodec_EncodesPositiveIntegersAsUnsigned()
+    {
+        // Opcode 601 = 0x0259: Cosmos принимает его только как uint16 (0xcd),
+        // а int64 (0xd3) отвергает с "API番号が不正です".
+        var encoded = MsgPackCodec.Encode(new object?[] { 601, 1 });
+
+        Assert.Equal(new byte[] { 0x92, 0xcd, 0x02, 0x59, 0x01 }, encoded);
+        Assert.Equal(
+            new long[] { 601, 1 },
+            Assert.IsType<List<object?>>(MsgPackCodec.Decode(encoded, out _))!.Cast<long>()
+        );
     }
 
     [Fact]
@@ -173,6 +284,8 @@ public sealed class TekkenCosmosClientTests
 
         public List<string> Requests { get; } = [];
 
+        public List<byte[]> Bodies { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken
@@ -181,6 +294,7 @@ public sealed class TekkenCosmosClientTests
             Requests.Add(request.RequestUri!.AbsoluteUri);
             var body = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
             Assert.NotEmpty(body);
+            Bodies.Add(body);
             var response = _responses.Dequeue();
 
             return new HttpResponseMessage(HttpStatusCode.OK)

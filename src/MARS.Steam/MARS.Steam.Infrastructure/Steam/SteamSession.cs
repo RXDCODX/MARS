@@ -55,6 +55,11 @@ public sealed class SteamSession
     private Task? _pump;
     private IDisposable? _friendsListSubscription;
     private IDisposable? _friendAddedSubscription;
+    private IDisposable? _loggedOffSubscription;
+
+    // Steam выбивает сессию при входе с тем же аккаунтом в другом месте.
+    // Причина приходит в LoggedOffCallback, а DisconnectedCallback её не несёт.
+    private volatile bool _sessionReplaced;
 
     public SteamSession(ILogger<SteamSession> logger)
     {
@@ -66,6 +71,8 @@ public sealed class SteamSession
     public string? SteamId64 { get; private set; }
 
     public string? AccountName { get; private set; }
+
+    public bool IsSessionReplaced => _sessionReplaced;
 
     /// <summary>Список друзей, наполняемый по событиям SteamKit2.</summary>
     public SteamFriendRegistry Friends { get; } = new();
@@ -95,6 +102,9 @@ public sealed class SteamSession
                 "Войдите в Steam заново в панели: в сохранённой записи нет имени аккаунта."
             );
         }
+
+        // Новая попытка входа: пометка конфликта относится к прошлой сессии.
+        _sessionReplaced = false;
 
         await DisconnectAsync();
 
@@ -140,6 +150,9 @@ public sealed class SteamSession
         );
         _friendAddedSubscription = callbacks.Subscribe<SteamFriends.FriendAddedCallback>(_ =>
             RefreshFriends()
+        );
+        _loggedOffSubscription = callbacks.Subscribe<SteamUser.LoggedOffCallback>(callback =>
+            OnLoggedOff(callback.Result)
         );
 
         try
@@ -422,6 +435,8 @@ public sealed class SteamSession
         _friendsListSubscription = null;
         _friendAddedSubscription?.Dispose();
         _friendAddedSubscription = null;
+        _loggedOffSubscription?.Dispose();
+        _loggedOffSubscription = null;
 
         foreach (var waiter in LobbyWaiters.Values)
         {
@@ -552,5 +567,14 @@ public sealed class SteamSession
         {
             waiter.TrySetResult(message);
         }
+    }
+
+    /// <summary>
+    /// Запоминает причину выхода из Steam: конфликт сессий означает, что
+    /// переподключаться нельзя до нового входа.
+    /// </summary>
+    internal void OnLoggedOff(EResult result)
+    {
+        _sessionReplaced = result is EResult.LoggedInElsewhere or EResult.LogonSessionReplaced;
     }
 }

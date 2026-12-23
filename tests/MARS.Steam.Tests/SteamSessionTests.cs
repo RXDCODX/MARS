@@ -170,6 +170,20 @@ public sealed class SteamSessionTests
         );
     }
 
+    [Theory]
+    [InlineData(EResult.LoggedInElsewhere, true)]
+    [InlineData(EResult.LogonSessionReplaced, true)]
+    [InlineData(EResult.OK, false)]
+    [InlineData(EResult.RemoteDisconnect, false)]
+    public void LoggedOffMarksOnlySessionReplacement(EResult result, bool replaced)
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        session.OnLoggedOff(result);
+
+        Assert.Equal(replaced, session.IsSessionReplaced);
+    }
+
     [Fact]
     public async Task DisconnectCancelsPendingLobbyAndClearsPresence()
     {

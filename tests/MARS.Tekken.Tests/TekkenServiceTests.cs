@@ -29,6 +29,7 @@ public sealed class TekkenServiceTests
         Assert.Equal("https://avatars.example/a.jpg", result.Result.AvatarUrl);
         Assert.Equal("Kazuya Mishima", result.Result.MainCharaName);
         Assert.Equal("Tekken King", result.Result.MainCharaRankName);
+        Assert.Equal(1, fixture.Api.ResolveCalls);
     }
 
     [Fact]
@@ -43,6 +44,7 @@ public sealed class TekkenServiceTests
 
         Assert.False(result.Success);
         Assert.Equal(0, fixture.Api.ProfileCalls);
+        Assert.Equal(0, fixture.Api.ResolveCalls);
     }
 
     [Fact]
@@ -413,14 +415,33 @@ public sealed class TekkenServiceTests
     {
         public int ProfileCalls { get; private set; }
 
+        public int ResolveCalls { get; private set; }
+
+        public string UserId { get; set; } = "017104210405202738";
+
         public Exception? Throw { get; set; }
 
         public TekkenProfile Profile { get; set; } = Profile("RXDCODX", 25, 200_000);
 
         public IReadOnlyList<TekkenBattleRecord> History { get; set; } = [];
 
-        public Task<TekkenProfile> GetProfileAsync(
+        public Task<string> ResolveUserIdAsync(
             string polarisId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            ResolveCalls++;
+
+            if (Throw is not null)
+            {
+                throw Throw;
+            }
+
+            return Task.FromResult(UserId);
+        }
+
+        public Task<TekkenProfile> GetProfileAsync(
+            string userId,
             CancellationToken cancellationToken = default
         )
         {

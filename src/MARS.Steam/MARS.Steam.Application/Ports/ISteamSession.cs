@@ -25,6 +25,14 @@ public interface ISteamSession
     /// </summary>
     bool IsFriend(string steamId64);
 
+    /// <summary>
+    /// Последний вход в Steam был выбит входом с того же аккаунта в другом месте
+    /// (<c>LoggedInElsewhere</c>/<c>LogonSessionReplaced</c>). Автоматически
+    /// переподключаться в этом случае нельзя: стенды будут выбивать друг друга
+    /// по кругу.
+    /// </summary>
+    bool IsSessionReplaced { get; }
+
     Task<SteamLogonResult> LogOnAsync(
         string? accountName,
         string refreshToken,
