@@ -14,4 +14,12 @@ public static class MediaTranscodePathPolicyConstants
     /// хранилища, ни в автокоммит git, ни в файловый браузер.
     /// </summary>
     public const string TempFolderName = ".tmp";
+
+    /// <summary>
+    /// Запас сравнения времени: бинд-маунты Docker Desktop (9p/virtiofs)
+    /// сохраняют доли секунды у исходника, но теряют их при установке времени
+    /// кэша. Без допуска кэш всегда «старше» исходника на несколько сотен
+    /// миллисекунд, и файл перекодируется на каждом проходе.
+    /// </summary>
+    public static readonly TimeSpan CacheWriteTolerance = TimeSpan.FromSeconds(1);
 }

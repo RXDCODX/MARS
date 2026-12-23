@@ -47,9 +47,27 @@ src/MARS.Shared/MARS.Shared.Constants/
 
 ## Проверка
 
-Правило контролируется архитектурным тестом в
-`tests/MARS.Gateway.Tests` (рядом с `ProjectLayeringTests`): он запрещает
-`public`/`internal` `const` в `src` вне `MARS.Shared.Constants` и проверяет,
-что каждый .NET `Dockerfile` копирует проект `MARS.Shared.Constants` до
-восстановления и сборки.
+Правило контролирует Roslyn-инструмент
+`.github/tools/ConstantsConformance` (`dotnet run --project
+.github/tools/ConstantsConformance/ConstantsConformance.csproj -c Release --
+--all --max-files 20`). Он запускается шагом в job `build` workflow CI и в
+локальных гейтах `scripts/windows/verify.ps1` / `scripts/unix/verify.sh` и
+запрещает в `src` вне `MARS.Shared.Constants`:
+
+- `public`/`internal` `const`;
+- `public`/`internal` `static readonly`, кроме объектов инфраструктуры
+  времени выполнения: метрик (`Meter`, `Counter`, `Histogram`,
+  `UpDownCounter` и наблюдаемых счётчиков), `ActivitySource`, `Regex`,
+  `JsonSerializerOptions`, кэшей и коллекций (`ConcurrentDictionary`,
+  `Dictionary`, `HashSet`, `List`, `IReadOnly*`, `Immutable*`). Массивы
+  неизменяемых значений не являются исключением и переносятся.
+
+Приватные и локальные `const`, instance-поля и исключённые `static readonly`
+остаются у владельца.
+
+Архитектурный тест в `tests/MARS.Gateway.Tests` (рядом с
+`ProjectLayeringTests`) остаётся быстрой дополнительной проверкой: он
+запрещает `public`/`internal` `const` в `src` вне `MARS.Shared.Constants` и
+проверяет, что каждый .NET `Dockerfile` копирует проект
+`MARS.Shared.Constants` до восстановления и сборки.
 "

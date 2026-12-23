@@ -58,7 +58,7 @@ public class TekkenStreamsDiscordForwarderService(
 
         try
         {
-            using var timer = new PeriodicTimer(TekkenStreamsSyncPolicy.RefreshInterval);
+            using var timer = new PeriodicTimer(TekkenStreamsSyncPolicyConstants.RefreshInterval);
 
             await SyncStreamsAsync(stoppingToken);
 
@@ -211,7 +211,7 @@ public class TekkenStreamsDiscordForwarderService(
                 }
             );
 
-            await Task.Delay(TekkenStreamsSyncPolicy.JoinDelay, cancellationToken);
+            await Task.Delay(TekkenStreamsSyncPolicyConstants.JoinDelay, cancellationToken);
         }
     }
 

@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Booru;
 using MARS.Telegram.Domain.Models;
 
@@ -19,7 +20,7 @@ public class TelegramScheduleMatcherTests
     /// </summary>
     [Fact]
     public void Tolerance_IsTwoMinutes() =>
-        Assert.Equal(TimeSpan.FromMinutes(2), TelegramScheduleMatcher.Tolerance);
+        Assert.Equal(TimeSpan.FromMinutes(2), TelegramScheduleMatcherConstants.Tolerance);
 
     [Fact]
     public void MatchesAny_AcceptsMessageInsideTolerance()

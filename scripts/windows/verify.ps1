@@ -238,6 +238,9 @@ try {
     $duplicateTypeNamesProject = Join-Path $script:MarsRoot (
         ".github\tools\DuplicateTypeNames\DuplicateTypeNames.csproj"
     )
+    $constantsConformanceProject = Join-Path $script:MarsRoot (
+        ".github\tools\ConstantsConformance\ConstantsConformance.csproj"
+    )
 
     # Шаги идут по очереди и каждый следующий имеет смысл только после
     # предыдущего: тесты на красной сборке не проверяют ничего, а фронтенд на
@@ -292,6 +295,27 @@ try {
         Write-Note "Поправить дубликаты имён: .github/tools/DuplicateTypeNames"
         $null = Complete-MarsGate
         exit $duplicateCheckExit
+    }
+
+    $constantsCheckExit = Invoke-MarsGateStep -Name "Константы в MARS.Shared.Constants" -Body {
+        $analyzerArguments = @(
+            "run",
+            "--project",
+            $constantsConformanceProject,
+            "--configuration",
+            "Release",
+            "--",
+            "--all",
+            "--max-files",
+            $MaxClassViolationFiles
+        )
+        & dotnet @analyzerArguments
+    }
+
+    if ($constantsCheckExit -ne 0) {
+        Write-Note "Перенести константы: .github/tools/ConstantsConformance"
+        $null = Complete-MarsGate
+        exit $constantsCheckExit
     }
 
     $devVolumesExit = Invoke-MarsGateStep -Name "Dev compose prebuilt-инвариант" -Body {

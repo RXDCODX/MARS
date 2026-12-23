@@ -179,6 +179,15 @@ jobs:
           --all
           --max-files 20
 
+      - name: Проверить, что константы живут в MARS.Shared.Constants
+        run: >
+          dotnet run
+          --project .github/tools/ConstantsConformance/ConstantsConformance.csproj
+          --configuration Release
+          --
+          --all
+          --max-files 20
+
       - name: Проверить дубликаты имён моделей и контрактов
         run: >
           dotnet run
