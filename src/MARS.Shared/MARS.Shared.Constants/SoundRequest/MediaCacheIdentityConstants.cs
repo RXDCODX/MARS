@@ -7,4 +7,6 @@ public static class MediaCacheIdentityConstants
     public const string SoundCloudIdPrefix = "soundcloud:";
 
     public const string YandexMusicIdPrefix = "yandexmusic:";
+
+    public const string SpotifyIdPrefix = "spotify:";
 }

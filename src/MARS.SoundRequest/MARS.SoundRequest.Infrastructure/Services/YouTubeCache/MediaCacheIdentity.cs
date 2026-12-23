@@ -11,9 +11,11 @@ namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 /// </summary>
 /// <remarks>
 /// YouTube-треки хранят 11-символьный id, SoundCloud — <c>soundcloud:{id}</c>,
-/// Яндекс.Музыка — <c>yandexmusic:{id}</c>. Ключ кеша должен проходить проверку
-/// сегмента URL, поэтому аудио-источники получают производный ключ
-/// <c>sc-{id}</c> и <c>ym-{id}</c>; старые записи БД не меняются.
+/// Яндекс.Музыка — <c>yandexmusic:{id}</c>, Spotify — <c>spotify:{id}</c>
+/// (звук играется с найденного YouTube-видео, оно в <c>Url</c>). Ключ кеша
+/// должен проходить проверку сегмента URL, поэтому аудио-источники получают
+/// производный ключ <c>sc-{id}</c>, <c>ym-{id}</c> и <c>sp-{id}</c>; старые
+/// записи БД не меняются.
 /// </remarks>
 public static class MediaCacheIdentity
 {
@@ -23,8 +25,10 @@ public static class MediaCacheIdentity
     public static bool IsYandexMusicTrack(BaseTrackInfo? track) =>
         HasIdPrefix(track, YandexMusicIdPrefix);
 
+    public static bool IsSpotifyTrack(BaseTrackInfo? track) => HasIdPrefix(track, SpotifyIdPrefix);
+
     public static bool IsAudioOnlyTrack(BaseTrackInfo? track) =>
-        IsSoundCloudTrack(track) || IsYandexMusicTrack(track);
+        IsSoundCloudTrack(track) || IsYandexMusicTrack(track) || IsSpotifyTrack(track);
 
     public static bool TryGetCacheTarget(
         BaseTrackInfo? track,
@@ -76,6 +80,15 @@ public static class MediaCacheIdentity
                 out cacheKey,
                 out sourceUrl
             )
+        )
+        {
+            isAudioOnly = true;
+            return true;
+        }
+
+        if (
+            IsSpotifyTrack(track)
+            && TryBuildAudioOnlyTarget(track, SpotifyIdPrefix, "sp-", out cacheKey, out sourceUrl)
         )
         {
             isAudioOnly = true;
