@@ -1,11 +1,13 @@
 using System.Diagnostics.Metrics;
 using System.IO;
+using System.Runtime.Loader;
 using System.Text;
 using MARS.Platform.Infrastructure.Observability.Telemetry;
 using Prometheus;
 
 namespace MARS.Shared.Tests.Telemetry;
 
+[Collection(PrometheusRegistryCollection.Name)]
 public class OpenTelemetryPrometheusBridgeTests
 {
     [Theory]
@@ -258,5 +260,243 @@ public class OpenTelemetryPrometheusBridgeTests
 
         Assert.Contains("mars_rabbitmq_consumed", exported);
         Assert.Contains("listener=\"RewardAlertListener\"", exported);
+    }
+
+    /// <summary>
+    /// Счётчик без единого измерения обязан попасть в /metrics нулём.
+    ///
+    /// Регрессия на живой баг: prometheus-net создавал серию только в первом
+    /// Record, поэтому до первого события панель Grafana показывала «No data»
+    /// вместо 0.
+    /// </summary>
+    [Fact]
+    public async Task CounterWithoutMeasurement_IsExportedWithZero()
+    {
+        using var meter = new Meter("MARS.BridgePrecreate", "1.0.0");
+        meter.CreateCounter<long>("mars.bridge.precreate.counter", description: "never measured");
+
+        using var bridge = new OpenTelemetryPrometheusBridge();
+
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            stream,
+            TestContext.Current.CancellationToken
+        );
+
+        var exported = Encoding.UTF8.GetString(stream.ToArray());
+
+        Assert.Matches("(?m)^mars_bridge_precreate_counter 0\r?$", exported);
+    }
+
+    /// <summary>
+    /// Одно имя метрики может быть объявлено двумя инструментами (MarsMetrics и
+    /// CommandExecutorService объявляют mars.commands.succeeded независимо),
+    /// и предсоздание не имеет права упасть на повторе.
+    /// </summary>
+    [Fact]
+    public async Task DuplicateCounterInstrumentsWithSameName_DoNotThrow()
+    {
+        using var firstMeter = new Meter("MARS.BridgeDuplicate", "1.0.0");
+        using var secondMeter = new Meter("MARS.BridgeDuplicate", "1.0.0");
+        var first = firstMeter.CreateCounter<long>("mars.bridge.duplicate.counter");
+        var second = secondMeter.CreateCounter<long>("mars.bridge.duplicate.counter");
+
+        using var bridge = new OpenTelemetryPrometheusBridge();
+
+        // Оба инструмента с одним именем сливаются в одну prometheus-серию:
+        // если бизнес-код посчитает одно событие через оба, на дашборде будет 2.
+        var exception = Record.Exception(() =>
+        {
+            first.Add(1);
+            second.Add(1);
+        });
+
+        Assert.Null(exception);
+
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            stream,
+            TestContext.Current.CancellationToken
+        );
+
+        var exported = Encoding.UTF8.GetString(stream.ToArray());
+
+        // Оба инструмента пишут в один prometheus-счётчик по имени.
+        Assert.Matches("(?m)^mars_bridge_duplicate_counter 2\r?$", exported);
+    }
+
+    /// <summary>
+    /// UpDownCounter не предсоздаётся gauge'ом: ноль означал бы ложное
+    /// состояние (mars.telegram.bot_connected = «бот отключён»), пока бот жив.
+    /// Серия обязана появиться только после измерения.
+    /// </summary>
+    [Fact]
+    public async Task UpDownCounter_IsNotPreCreatedAsGauge()
+    {
+        using var meter = new Meter("MARS.BridgeUpDown", "1.0.0");
+        var upDown = meter.CreateUpDownCounter<int>(
+            "mars.bridge.updown.never",
+            description: "connection state"
+        );
+
+        using var bridge = new OpenTelemetryPrometheusBridge();
+
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            stream,
+            TestContext.Current.CancellationToken
+        );
+
+        var exported = Encoding.UTF8.GetString(stream.ToArray());
+
+        Assert.DoesNotContain("mars_bridge_updown_never", exported);
+
+        upDown.Add(1);
+
+        using var measured = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            measured,
+            TestContext.Current.CancellationToken
+        );
+
+        var measuredText = Encoding.UTF8.GetString(measured.ToArray());
+
+        Assert.Matches("(?m)^mars_bridge_updown_never 1\r?$", measuredText);
+    }
+
+    /// <summary>
+    /// Мост обязан сам инициализировать MarsMetrics: инструменты объявлены
+    /// полями статического класса и без явного запуска не существовали бы до
+    /// первого события, а панель показывала бы «No data» вместо нуля.
+    ///
+    /// MarsMetrics статичен на весь процесс, и в общем контексте теста вызов из
+    /// конструктора моста неотличим от no-op: любой другой тест мог уже
+    /// инициализировать класс. Поэтому копия сборки Telemetry загружается в
+    /// отдельный AssemblyLoadContext со своим статическим состоянием, и
+    /// MeterListener увидит объявленные инструменты только если их действительно
+    /// создал конструктор моста.
+    /// </summary>
+    [Fact]
+    public void Bridge_InitializesMarsMetricsSoDeclaredInstrumentsArePublished()
+    {
+        var published = new HashSet<string>(StringComparer.Ordinal);
+
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, _) =>
+            {
+                if (instrument.Meter.Name.StartsWith("MARS.", StringComparison.Ordinal))
+                {
+                    published.Add(instrument.Name);
+                }
+            },
+        };
+        listener.Start();
+
+        var context = new AssemblyLoadContext("MARS.BridgeProbe", isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromAssemblyPath(
+                typeof(OpenTelemetryPrometheusBridge).Assembly.Location
+            );
+            var bridgeType = assembly.GetType(
+                typeof(OpenTelemetryPrometheusBridge).FullName!,
+                throwOnError: true
+            )!;
+
+            using var bridge = (IDisposable)Activator.CreateInstance(bridgeType)!;
+
+            Assert.Contains("mars.alerts.sent", published);
+            Assert.Contains("mars.telegram.bot_connected", published);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    /// <summary>
+    /// Предсоздание не имеет права уронить конструктор моста: имя метрики могло
+    /// уже достаться метрике другого типа в общем реестре, а InstrumentPublished
+    /// вызывается прямо из MeterListener.Start.
+    /// </summary>
+    [Fact]
+    public void PreCreation_DoesNotThrowWhenNameIsTakenByAnotherMetricType()
+    {
+        Metrics.CreateGauge("mars_bridge_collision_counter", "occupied by a gauge");
+
+        using var meter = new Meter("MARS.BridgeCollision", "1.0.0");
+        var counter = meter.CreateCounter<long>("mars.bridge.collision.counter");
+
+        var exception = Record.Exception(() =>
+        {
+            using var bridge = new OpenTelemetryPrometheusBridge();
+            counter.Add(1);
+        });
+
+        Assert.Null(exception);
+    }
+
+    /// <summary>
+    /// Одно имя с разным набором меток: второй инструмент обязан быть пропущен.
+    /// Иначе WithLabels получает больше значений, чем объявил счётчик, и
+    /// ArgumentException уходит в бизнес-вызов.
+    /// </summary>
+    [Fact]
+    public async Task SameNameWithDifferentLabels_IsSkippedWithoutThrowing()
+    {
+        using var firstMeter = new Meter("MARS.BridgeLabelsFirst", "1.0.0");
+        using var secondMeter = new Meter("MARS.BridgeLabelsSecond", "1.0.0");
+        var first = firstMeter.CreateCounter<long>(
+            "mars.bridge.label.collision.counter",
+            description: "one label",
+            unit: null,
+            tags: [new KeyValuePair<string, object?>("queue", string.Empty)]
+        );
+        var second = secondMeter.CreateCounter<long>(
+            "mars.bridge.label.collision.counter",
+            description: "two labels",
+            unit: null,
+            tags:
+            [
+                new KeyValuePair<string, object?>("queue", string.Empty),
+                new("listener", string.Empty),
+            ]
+        );
+
+        using var bridge = new OpenTelemetryPrometheusBridge();
+
+        var exception = Record.Exception(() =>
+        {
+            first.Add(1, new KeyValuePair<string, object?>("queue", "orders"));
+            second.Add(
+                1,
+                new KeyValuePair<string, object?>("queue", "orders"),
+                new KeyValuePair<string, object?>("listener", "RewardAlertListener")
+            );
+        });
+
+        Assert.Null(exception);
+
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
+            stream,
+            TestContext.Current.CancellationToken
+        );
+
+        var exported = Encoding.UTF8.GetString(stream.ToArray());
+
+        // Порядок объявления инструментов не определён, поэтому проверяется,
+        // что записался ровно один из них, а не который именно.
+        var series = exported
+            .Split('\n')
+            .Where(line =>
+                line.StartsWith("mars_bridge_label_collision_counter{", StringComparison.Ordinal)
+            )
+            .Select(line => line.Trim())
+            .ToArray();
+
+        Assert.Single(series);
+        Assert.EndsWith(" 1", series[0]);
     }
 }

@@ -1,9 +1,23 @@
 using System.Diagnostics.Metrics;
+using System.Runtime.CompilerServices;
 
 namespace MARS.Platform.Infrastructure.Observability.Telemetry;
 
 public static class MarsMetrics
 {
+    /// <summary>
+    /// Гарантирует, что все инструменты созданы.
+    ///
+    /// <see cref="OpenTelemetryPrometheusBridge"/> вызывает это после подписки:
+    /// InstrumentPublished приходит в момент создания инструмента, поэтому без
+    /// явного запуска типа счётчики, объявленные ниже, не попали бы в /metrics
+    /// до первого события.
+    /// </summary>
+    public static void EnsureInitialized()
+    {
+        RuntimeHelpers.RunClassConstructor(typeof(MarsMetrics).TypeHandle);
+    }
+
     private static readonly Meter Core = new("MARS.Core", "1.0.0");
     private static readonly Meter Twitch = new("MARS.Twitch", "1.0.0");
     private static readonly Meter Media = new("MARS.Media", "1.0.0");

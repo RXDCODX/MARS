@@ -47,14 +47,20 @@ public class EventSubService(
             if (tokenService.Token != null)
             {
                 var subs = await GetEventSubsAsync();
-                var hasActiveSubscriptions =
-                    subs != null
-                    && subs.Subscriptions.Any(e =>
-                        e.Status.Equals("enabled", StringComparison.OrdinalIgnoreCase)
-                    );
-                if (!hasActiveSubscriptions)
+                var missing =
+                    subs == null
+                        ? EventSubSubscriptionPlan.Required.Select(r => r.Type).ToArray()
+                        : EventSubSubscriptionPlan.FindMissing(
+                            subs.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
+                        );
+
+                if (missing.Count == EventSubSubscriptionPlan.Required.Count)
                 {
                     await ResubscribeToEventSubAsync();
+                }
+                else if (missing.Count > 0)
+                {
+                    await EnsureMissingSubscriptionsAsync(missing);
                 }
             }
         }
@@ -284,10 +290,20 @@ public class EventSubService(
             await WebsocketConnectSemaphoreSlim.WaitAsync(_cancellationToken);
             lockTaken = true;
 
-            result = await wsClient.ReconnectAsync();
-            if (!result)
+            // ReconnectAsync без ожидающего запроса рвёт живую сессию и открывает
+            // новую: подписки, привязанные к старой, умирают. Поэтому переподключаемся
+            // только когда соединения действительно нет.
+            if (IsWebSocketConnected)
             {
-                logger.LogError("Не удалось подключить WebSocket для создания подписок");
+                result = true;
+            }
+            else
+            {
+                result = await wsClient.ReconnectAsync();
+                if (!result)
+                {
+                    logger.LogError("Не удалось подключить WebSocket для создания подписок");
+                }
             }
         }
         catch (InvalidOperationException ex)
@@ -346,16 +362,123 @@ public class EventSubService(
         return result;
     }
 
-    public async Task<string> ResubscribeToEventSubAsync()
+    /// <summary>
+    /// Досоздаёт только недостающие типы из каталога, не трогая живые подписки.
+    /// Периодический таймер не должен удалять всё и пересоздавать семь подписок
+    /// из-за одной пропавшей: это рвёт доставку событий у здоровых подписок.
+    /// Исключение — реконнект WebSocket внутри вызова: новая сессия привязывает
+    /// к себе все подписки, поэтому после неё выполняется полная переподписка.
+    /// </summary>
+    private async Task EnsureMissingSubscriptionsAsync(IReadOnlyList<string> missingTypes)
     {
-        var result = string.Empty;
+        if (missingTypes.Count == 0)
+        {
+            return;
+        }
+
         if (SemaphoreSlim.CurrentCount == 0)
         {
-            result = "Семафор запретил заход";
-            return result;
+            logger.LogWarning(
+                "EventSub: досоздание подписок пропущено, предыдущая операция ещё выполняется: {MissingTypes}",
+                string.Join(", ", missingTypes)
+            );
+            return;
         }
 
         await SemaphoreSlim.WaitAsync(_cancellationToken);
+        try
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(tokenService.Token?.AccessToken);
+
+            // Пока ждали семафор, подписки мог пересоздать обработчик WebSocket или
+            // событие токена: список перечитывается, иначе устаревшие create дают 409.
+            var subs = await GetEventSubsAsync();
+            var missing =
+                subs == null
+                    ? EventSubSubscriptionPlan.Required.Select(r => r.Type).ToArray()
+                    : EventSubSubscriptionPlan.FindMissing(
+                        subs.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
+                    );
+
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            var sessionBefore = wsClient.SessionId;
+            var wsOk = await EnsureWebSocketConnectedAsync();
+            if (!wsOk)
+            {
+                logger.LogError("Не удалось подключить WebSocket для досоздания подписок EventSub");
+                return;
+            }
+
+            // Реконнект открывает новую сессию, а все подписки привязаны к старой:
+            // досоздание только «недостающих» оставило бы остальные мёртвыми до
+            // следующего таймера. Новая сессия => полная переподписка.
+            if (!string.Equals(sessionBefore, wsClient.SessionId, StringComparison.Ordinal))
+            {
+                logger.LogWarning(
+                    "EventSub: WebSocket переподключился в новой сессии, пересоздаём все подписки"
+                );
+                await ResubscribeLockedAsync();
+                return;
+            }
+
+            foreach (var subscription in EventSubSubscriptionPlan.Required)
+            {
+                if (!missing.Contains(subscription.Type, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                await SubscribeWithRetryAsync(
+                    subscription.Type,
+                    subscription.Version,
+                    BuildCondition(subscription.Condition),
+                    $"создание подписки на {subscription.Type}"
+                );
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // graceful cancellation
+        }
+        catch (Exception ex)
+        {
+            logger.LogException(ex);
+        }
+        finally
+        {
+            SemaphoreSlim.Release(1);
+        }
+    }
+
+    public async Task<string> ResubscribeToEventSubAsync()
+    {
+        if (SemaphoreSlim.CurrentCount == 0)
+        {
+            return "Семафор запретил заход";
+        }
+
+        await SemaphoreSlim.WaitAsync(_cancellationToken);
+        try
+        {
+            return await ResubscribeLockedAsync();
+        }
+        finally
+        {
+            SemaphoreSlim.Release(1);
+        }
+    }
+
+    /// <summary>
+    /// Полная переподписка; вызывается только под взятым <see cref="SemaphoreSlim"/>,
+    /// чтобы её можно было выполнить из досоздания подписок после реконнекта.
+    /// </summary>
+    private async Task<string> ResubscribeLockedAsync()
+    {
+        var result = string.Empty;
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(tokenService.Token?.AccessToken);
@@ -365,69 +488,15 @@ public class EventSubService(
             var wsOk = await EnsureWebSocketConnectedAsync();
             if (wsOk)
             {
-                var condition = new Dictionary<string, string>
+                foreach (var subscription in EventSubSubscriptionPlan.Required)
                 {
-                    { "to_broadcaster_user_id", TwitchConstants.ChannelId },
-                };
-
-                // channel.raid
-                await SubscribeWithRetryAsync(
-                    "channel.raid",
-                    "1",
-                    condition,
-                    "создание подписки на channel.raid"
-                );
-
-                // stream.online
-                condition.Clear();
-                condition.Add("broadcaster_user_id", TwitchConstants.ChannelId);
-                await SubscribeWithRetryAsync(
-                    "stream.online",
-                    "1",
-                    condition,
-                    "создание подписки на stream.online"
-                );
-
-                // stream.offline
-                await SubscribeWithRetryAsync(
-                    "stream.offline",
-                    "1",
-                    condition,
-                    "создание подписки на stream.offline"
-                );
-
-                // channel.channel_points_custom_reward_redemption.add
-                await SubscribeWithRetryAsync(
-                    "channel.channel_points_custom_reward_redemption.add",
-                    "1",
-                    condition,
-                    "создание подписки на channel.channel_points_custom_reward_redemption.add"
-                );
-
-                // channel.moderator.add
-                await SubscribeWithRetryAsync(
-                    "channel.moderator.add",
-                    "1",
-                    condition,
-                    "создание подписки на channel.moderator.add"
-                );
-
-                // channel.vip.add
-                await SubscribeWithRetryAsync(
-                    "channel.vip.add",
-                    "1",
-                    condition,
-                    "создание подписки на channel.vip.add"
-                );
-
-                // channel.follow v2 (требует broadcaster + moderator)
-                condition.Add("moderator_user_id", TwitchConstants.ChannelId);
-                await SubscribeWithRetryAsync(
-                    "channel.follow",
-                    "2",
-                    condition,
-                    "создание подписки на channel.follow"
-                );
+                    await SubscribeWithRetryAsync(
+                        subscription.Type,
+                        subscription.Version,
+                        BuildCondition(subscription.Condition),
+                        $"создание подписки на {subscription.Type}"
+                    );
+                }
 
                 // Проверяем итог
                 GetEventSubSubscriptionsResponse? response = null;
@@ -459,14 +528,25 @@ public class EventSubService(
                     }
                 }
 
-                if (response == null || response.Subscriptions.Length < 1)
+                var missing =
+                    response == null
+                        ? EventSubSubscriptionPlan.Required.Select(r => r.Type).ToArray()
+                        : EventSubSubscriptionPlan.FindMissing(
+                            response.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
+                        );
+
+                if (missing.Count > 0)
                 {
-                    logger.LogError("Не получилось подписать EventSub");
-                    result = "Ошибка: не удалось подписаться на EventSub";
+                    logger.LogError(
+                        "Не получилось подписать EventSub. Отсутствуют или отключены: {MissingTypes}",
+                        string.Join(", ", missing)
+                    );
+                    result =
+                        $"Ошибка: не удалось подписаться на EventSub. Нет подписок: {string.Join(", ", missing)}";
                 }
                 else
                 {
-                    var subscriptions = response
+                    var subscriptions = response!
                         .Subscriptions.Select(e => e.Type)
                         .Distinct()
                         .ToArray();
@@ -486,13 +566,34 @@ public class EventSubService(
             logger.LogException(ex);
             result = $"Ошибка при реконекте EventSub: {ex.Message}";
         }
-        finally
-        {
-            SemaphoreSlim.Release(1);
-        }
 
         return result;
     }
+
+    private static Dictionary<string, string> BuildCondition(
+        EventSubSubscriptionPlan.ConditionKind kind
+    ) =>
+        kind switch
+        {
+            EventSubSubscriptionPlan.ConditionKind.Broadcaster => new()
+            {
+                { "broadcaster_user_id", TwitchConstants.ChannelId },
+            },
+            EventSubSubscriptionPlan.ConditionKind.RaidToBroadcaster => new()
+            {
+                { "to_broadcaster_user_id", TwitchConstants.ChannelId },
+            },
+            EventSubSubscriptionPlan.ConditionKind.BroadcasterAndModerator => new()
+            {
+                { "broadcaster_user_id", TwitchConstants.ChannelId },
+                { "moderator_user_id", TwitchConstants.ChannelId },
+            },
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind),
+                kind,
+                "Неизвестный тип условия EventSub"
+            ),
+        };
 
     private async Task SubscribeWithRetryAsync(
         string type,
@@ -501,26 +602,11 @@ public class EventSubService(
         string operationName
     )
     {
-        try
+        var canRefreshToken = true;
+
+        while (true)
         {
-            await api.Helix.EventSub.CreateEventSubSubscriptionAsync(
-                type,
-                version,
-                condition,
-                EventSubTransportMethod.Websocket,
-                wsClient.SessionId,
-                null,
-                null,
-                null,
-                api.Settings.ClientId,
-                tokenService.Token!.AccessToken
-            );
-        }
-        catch (HttpRequestException httpEx)
-            when (httpEx.Message.Contains("401") || httpEx.Message.Contains("Unauthorized"))
-        {
-            var refreshed = await HandleUnauthorizedError(operationName);
-            if (refreshed)
+            try
             {
                 await api.Helix.EventSub.CreateEventSubSubscriptionAsync(
                     type,
@@ -534,12 +620,37 @@ public class EventSubService(
                     api.Settings.ClientId,
                     tokenService.Token!.AccessToken
                 );
+                return;
             }
-        }
-        catch (HttpRequestException httpEx)
-            when (httpEx.Message.Contains("403") || httpEx.Message.Contains("Forbidden"))
-        {
-            logger.LogError("Ошибка: нет доступа (403) при {Operation}", operationName);
+            catch (HttpRequestException httpEx)
+                when (httpEx.Message.Contains("409") || httpEx.Message.Contains("Conflict"))
+            {
+                // Подписку мог создать обработчик WebSocket, пока мы ждали семафор:
+                // уже существующая подписка не повод бросать остальные типы.
+                logger.LogInformation(
+                    "Подписка {Type} уже существует (409), пропускаем: {Operation}",
+                    type,
+                    operationName
+                );
+                return;
+            }
+            catch (HttpRequestException httpEx)
+                when (canRefreshToken
+                    && (httpEx.Message.Contains("401") || httpEx.Message.Contains("Unauthorized"))
+                )
+            {
+                canRefreshToken = false;
+                if (!await HandleUnauthorizedError(operationName))
+                {
+                    return;
+                }
+            }
+            catch (HttpRequestException httpEx)
+                when (httpEx.Message.Contains("403") || httpEx.Message.Contains("Forbidden"))
+            {
+                logger.LogError("Ошибка: нет доступа (403) при {Operation}", operationName);
+                return;
+            }
         }
     }
 
@@ -618,17 +729,33 @@ public class EventSubService(
 
     private async void EventTimerOnElapsed(object? sender, System.Timers.ElapsedEventArgs e)
     {
-        await Task.Factory.StartNew(
-            async () =>
+        try
+        {
+            var subs = await GetEventSubsAsync();
+            if (subs == null)
             {
-                var subs = await GetEventSubsAsync();
-                var isEnabled = subs?.Subscriptions.Any(t => t.Status.Equals("enabled"));
-                if (!isEnabled ?? false)
-                {
-                    await ResubscribeToEventSubAsync();
-                }
-            },
-            _cancellationToken
-        );
+                return;
+            }
+
+            var missing = EventSubSubscriptionPlan.FindMissing(
+                subs.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
+            );
+            if (missing.Count > 0)
+            {
+                logger.LogWarning(
+                    "EventSub: отсутствуют или отключены обязательные подписки: {MissingTypes}. Досоздаём только их.",
+                    string.Join(", ", missing)
+                );
+                await EnsureMissingSubscriptionsAsync(missing);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // graceful cancellation
+        }
+        catch (Exception ex)
+        {
+            logger.LogException(ex);
+        }
     }
 }
