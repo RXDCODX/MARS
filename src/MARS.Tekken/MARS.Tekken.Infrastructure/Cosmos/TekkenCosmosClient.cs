@@ -58,6 +58,20 @@ public sealed class TekkenCosmosClient(
             }
         }
 
+        // Себя поиск не показывает (userList пуст), поэтому сверяем с
+        // собственным профилем сессии.
+        var connection = await repository.GetConnectionAsync(cancellationToken);
+
+        if (connection?.BackendUserId is { Length: > 0 } ownUserId)
+        {
+            var own = await GetProfileAsync(ownUserId, cancellationToken);
+
+            if (string.Equals(own.PolarisId, polarisId, StringComparison.OrdinalIgnoreCase))
+            {
+                return ownUserId;
+            }
+        }
+
         throw new TekkenApiException("Игрок с таким Tekken ID не найден.");
     }
 

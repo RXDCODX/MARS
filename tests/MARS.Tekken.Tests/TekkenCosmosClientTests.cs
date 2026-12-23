@@ -111,11 +111,37 @@ public sealed class TekkenCosmosClientTests
     }
 
     [Fact]
+    public async Task ResolveUserId_FallsBackToOwnProfileWhenSearchHidesSelf()
+    {
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend-user"),
+            EncodeRun(0, "s2", "{\"userList\":[]}"),
+            EncodeRun(0, "s3", ProfileJson())
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        var userId = await client.ResolveUserIdAsync(
+            "2MB5qq2YQ7N8",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("backend-user", userId);
+        Assert.Equal(3, handler.Requests.Count);
+    }
+
+    [Fact]
     public async Task ResolveUserId_WithoutUserThrows()
     {
         var handler = new QueueHandler(
             EncodeAuth("s1", "backend"),
-            EncodeRun(0, "s2", "{\"userList\":[]}")
+            EncodeRun(0, "s2", "{\"userList\":[]}"),
+            EncodeRun(0, "s3", "{\"polarisId\":\"other\"}")
         );
         var client = new TekkenCosmosClient(
             new SingleClientFactory(handler),
