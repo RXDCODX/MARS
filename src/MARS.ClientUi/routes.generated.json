@@ -66,7 +66,7 @@
       "name": "Edit Random Meme"
     },
     {
-      "path": "/overlays/emoji-roulette",
+      "path": "/emoji-roulette",
       "type": "obs",
       "name": "Эмодзи-рулетка"
     },

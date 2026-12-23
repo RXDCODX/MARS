@@ -434,7 +434,7 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     event: "EmojiRoulette",
     title: "Emoji Roulette",
     description: "Эмодзи-рулетка: три барабана, джекпот и возврат баллов.",
-    overlayRoutes: ["/overlays/emoji-roulette"],
+    overlayRoutes: ["/emoji-roulette"],
     buildPayload: () => ({
       user: sampleTwitchUser(),
       slots: [
