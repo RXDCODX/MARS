@@ -290,10 +290,20 @@ public class EventSubService(
             await WebsocketConnectSemaphoreSlim.WaitAsync(_cancellationToken);
             lockTaken = true;
 
-            result = await wsClient.ReconnectAsync();
-            if (!result)
+            // ReconnectAsync без ожидающего запроса рвёт живую сессию и открывает
+            // новую: подписки, привязанные к старой, умирают. Поэтому переподключаемся
+            // только когда соединения действительно нет.
+            if (IsWebSocketConnected)
             {
-                logger.LogError("Не удалось подключить WebSocket для создания подписок");
+                result = true;
+            }
+            else
+            {
+                result = await wsClient.ReconnectAsync();
+                if (!result)
+                {
+                    logger.LogError("Не удалось подключить WebSocket для создания подписок");
+                }
             }
         }
         catch (InvalidOperationException ex)
@@ -356,6 +366,8 @@ public class EventSubService(
     /// Досоздаёт только недостающие типы из каталога, не трогая живые подписки.
     /// Периодический таймер не должен удалять всё и пересоздавать семь подписок
     /// из-за одной пропавшей: это рвёт доставку событий у здоровых подписок.
+    /// Исключение — реконнект WebSocket внутри вызова: новая сессия привязывает
+    /// к себе все подписки, поэтому после неё выполняется полная переподписка.
     /// </summary>
     private async Task EnsureMissingSubscriptionsAsync(IReadOnlyList<string> missingTypes)
     {
@@ -378,6 +390,22 @@ public class EventSubService(
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(tokenService.Token?.AccessToken);
 
+            // Пока ждали семафор, подписки мог пересоздать обработчик WebSocket или
+            // событие токена: список перечитывается, иначе устаревшие create дают 409.
+            var subs = await GetEventSubsAsync();
+            var missing =
+                subs == null
+                    ? EventSubSubscriptionPlan.Required.Select(r => r.Type).ToArray()
+                    : EventSubSubscriptionPlan.FindMissing(
+                        subs.Subscriptions.Select(s => (s.Type, s.Version, s.Status))
+                    );
+
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            var sessionBefore = wsClient.SessionId;
             var wsOk = await EnsureWebSocketConnectedAsync();
             if (!wsOk)
             {
@@ -385,9 +413,21 @@ public class EventSubService(
                 return;
             }
 
+            // Реконнект открывает новую сессию, а все подписки привязаны к старой:
+            // досоздание только «недостающих» оставило бы остальные мёртвыми до
+            // следующего таймера. Новая сессия => полная переподписка.
+            if (!string.Equals(sessionBefore, wsClient.SessionId, StringComparison.Ordinal))
+            {
+                logger.LogWarning(
+                    "EventSub: WebSocket переподключился в новой сессии, пересоздаём все подписки"
+                );
+                await ResubscribeLockedAsync();
+                return;
+            }
+
             foreach (var subscription in EventSubSubscriptionPlan.Required)
             {
-                if (!missingTypes.Contains(subscription.Type, StringComparer.OrdinalIgnoreCase))
+                if (!missing.Contains(subscription.Type, StringComparer.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -416,14 +456,29 @@ public class EventSubService(
 
     public async Task<string> ResubscribeToEventSubAsync()
     {
-        var result = string.Empty;
         if (SemaphoreSlim.CurrentCount == 0)
         {
-            result = "Семафор запретил заход";
-            return result;
+            return "Семафор запретил заход";
         }
 
         await SemaphoreSlim.WaitAsync(_cancellationToken);
+        try
+        {
+            return await ResubscribeLockedAsync();
+        }
+        finally
+        {
+            SemaphoreSlim.Release(1);
+        }
+    }
+
+    /// <summary>
+    /// Полная переподписка; вызывается только под взятым <see cref="SemaphoreSlim"/>,
+    /// чтобы её можно было выполнить из досоздания подписок после реконнекта.
+    /// </summary>
+    private async Task<string> ResubscribeLockedAsync()
+    {
+        var result = string.Empty;
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(tokenService.Token?.AccessToken);
@@ -511,10 +566,6 @@ public class EventSubService(
             logger.LogException(ex);
             result = $"Ошибка при реконекте EventSub: {ex.Message}";
         }
-        finally
-        {
-            SemaphoreSlim.Release(1);
-        }
 
         return result;
     }
@@ -551,26 +602,11 @@ public class EventSubService(
         string operationName
     )
     {
-        try
+        var canRefreshToken = true;
+
+        while (true)
         {
-            await api.Helix.EventSub.CreateEventSubSubscriptionAsync(
-                type,
-                version,
-                condition,
-                EventSubTransportMethod.Websocket,
-                wsClient.SessionId,
-                null,
-                null,
-                null,
-                api.Settings.ClientId,
-                tokenService.Token!.AccessToken
-            );
-        }
-        catch (HttpRequestException httpEx)
-            when (httpEx.Message.Contains("401") || httpEx.Message.Contains("Unauthorized"))
-        {
-            var refreshed = await HandleUnauthorizedError(operationName);
-            if (refreshed)
+            try
             {
                 await api.Helix.EventSub.CreateEventSubSubscriptionAsync(
                     type,
@@ -584,12 +620,37 @@ public class EventSubService(
                     api.Settings.ClientId,
                     tokenService.Token!.AccessToken
                 );
+                return;
             }
-        }
-        catch (HttpRequestException httpEx)
-            when (httpEx.Message.Contains("403") || httpEx.Message.Contains("Forbidden"))
-        {
-            logger.LogError("Ошибка: нет доступа (403) при {Operation}", operationName);
+            catch (HttpRequestException httpEx)
+                when (httpEx.Message.Contains("409") || httpEx.Message.Contains("Conflict"))
+            {
+                // Подписку мог создать обработчик WebSocket, пока мы ждали семафор:
+                // уже существующая подписка не повод бросать остальные типы.
+                logger.LogInformation(
+                    "Подписка {Type} уже существует (409), пропускаем: {Operation}",
+                    type,
+                    operationName
+                );
+                return;
+            }
+            catch (HttpRequestException httpEx)
+                when (canRefreshToken
+                    && (httpEx.Message.Contains("401") || httpEx.Message.Contains("Unauthorized"))
+                )
+            {
+                canRefreshToken = false;
+                if (!await HandleUnauthorizedError(operationName))
+                {
+                    return;
+                }
+            }
+            catch (HttpRequestException httpEx)
+                when (httpEx.Message.Contains("403") || httpEx.Message.Contains("Forbidden"))
+            {
+                logger.LogError("Ошибка: нет доступа (403) при {Operation}", operationName);
+                return;
+            }
         }
     }
 

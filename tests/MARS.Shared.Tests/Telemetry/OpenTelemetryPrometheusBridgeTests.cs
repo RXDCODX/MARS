@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using System.IO;
+using System.Runtime.Loader;
 using System.Text;
 using MARS.Platform.Infrastructure.Observability.Telemetry;
 using Prometheus;
@@ -368,24 +369,50 @@ public class OpenTelemetryPrometheusBridgeTests
     /// полями статического класса и без явного запуска не существовали бы до
     /// первого события, а панель показывала бы «No data» вместо нуля.
     ///
-    /// MarsMetrics общий на весь процесс, поэтому тест не зависит от порядка
-    /// других тестов: mars.alerts.sent не измеряет никто, проверяется наличие
-    /// серии (и ноль, пока счётчик никто не трогал).
+    /// MarsMetrics статичен на весь процесс, и в общем контексте теста вызов из
+    /// конструктора моста неотличим от no-op: любой другой тест мог уже
+    /// инициализировать класс. Поэтому копия сборки Telemetry загружается в
+    /// отдельный AssemblyLoadContext со своим статическим состоянием, и
+    /// MeterListener увидит объявленные инструменты только если их действительно
+    /// создал конструктор моста.
     /// </summary>
     [Fact]
-    public async Task Bridge_InitializesMarsMetricsSoDeclaredCountersExist()
+    public void Bridge_InitializesMarsMetricsSoDeclaredInstrumentsArePublished()
     {
-        using var bridge = new OpenTelemetryPrometheusBridge();
+        var published = new HashSet<string>(StringComparer.Ordinal);
 
-        using var stream = new MemoryStream();
-        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(
-            stream,
-            TestContext.Current.CancellationToken
-        );
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, _) =>
+            {
+                if (instrument.Meter.Name.StartsWith("MARS.", StringComparison.Ordinal))
+                {
+                    published.Add(instrument.Name);
+                }
+            },
+        };
+        listener.Start();
 
-        var exported = Encoding.UTF8.GetString(stream.ToArray());
+        var context = new AssemblyLoadContext("MARS.BridgeProbe", isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromAssemblyPath(
+                typeof(OpenTelemetryPrometheusBridge).Assembly.Location
+            );
+            var bridgeType = assembly.GetType(
+                typeof(OpenTelemetryPrometheusBridge).FullName!,
+                throwOnError: true
+            )!;
 
-        Assert.Matches("(?m)^mars_alerts_sent 0\r?$", exported);
+            using var bridge = (IDisposable)Activator.CreateInstance(bridgeType)!;
+
+            Assert.Contains("mars.alerts.sent", published);
+            Assert.Contains("mars.telegram.bot_connected", published);
+        }
+        finally
+        {
+            context.Unload();
+        }
     }
 
     /// <summary>
