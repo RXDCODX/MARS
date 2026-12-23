@@ -77,6 +77,60 @@ public sealed class TekkenCosmosClientTests
     }
 
     [Fact]
+    public async Task ResolveUserId_SearchesTekkenIdAndReadsUserList()
+    {
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend"),
+            EncodeRun(
+                0,
+                "s2",
+                "{\"userList\":[{\"userListData\":{\"userId\":\"951220201127081021\",\"polarisId\":\"65B7tD5FDF4E\"}}]}"
+            )
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        var userId = await client.ResolveUserIdAsync(
+            "65B7tD5FDF4E",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("951220201127081021", userId);
+
+        var envelope = Assert.IsType<List<object?>>(MsgPackCodec.Decode(handler.Bodies[1], out _));
+        var call = Assert.IsType<List<object?>>(envelope[1]);
+
+        Assert.Equal(102L, call[0]);
+        Assert.Contains("\"searchType\":2", (string)call[1]!, StringComparison.Ordinal);
+        Assert.Contains("\"word\":\"65B7tD5FDF4E\"", (string)call[1]!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ResolveUserId_WithoutUserThrows()
+    {
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend"),
+            EncodeRun(0, "s2", "{\"userList\":[]}")
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        await Assert.ThrowsAsync<TekkenApiException>(() =>
+            client.ResolveUserIdAsync("65B7tD5FDF4E", TestContext.Current.CancellationToken)
+        );
+    }
+
+    [Fact]
     public async Task GetRankedHistory_ParsesTargetAsFirstAndSecondPlayer()
     {
         var history =

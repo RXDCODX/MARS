@@ -4,8 +4,17 @@ namespace MARS.Tekken.Application.Ports;
 
 public interface ITekkenApiClient
 {
-    Task<TekkenProfile> GetProfileAsync(
+    /// <summary>
+    /// Резолвит Tekken ID (<c>polarisId</c>) в числовой <c>userId</c>: опкод 601
+    /// принимает только его.
+    /// </summary>
+    Task<string> ResolveUserIdAsync(
         string polarisId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<TekkenProfile> GetProfileAsync(
+        string userId,
         CancellationToken cancellationToken = default
     );
 

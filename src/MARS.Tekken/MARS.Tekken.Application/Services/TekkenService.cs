@@ -315,7 +315,9 @@ public sealed class TekkenService(
         CancellationToken cancellationToken
     )
     {
-        var profile = await api.GetProfileAsync(polarisId, cancellationToken);
+        // 601 принимает только числовой userId, поэтому Tekken ID сначала резолвится.
+        var userId = await api.ResolveUserIdAsync(polarisId, cancellationToken);
+        var profile = await api.GetProfileAsync(userId, cancellationToken);
         var platform = profile.Platform ?? 0;
         var steamId = platform == 3 ? profile.PUserId ?? profile.OnlineId : null;
         SteamPublicProfile? steam = null;
@@ -362,7 +364,8 @@ public sealed class TekkenService(
         try
         {
             var history = await api.GetRankedHistoryAsync(target.PolarisId, cancellationToken);
-            var profile = await api.GetProfileAsync(target.PolarisId, cancellationToken);
+            var userId = await api.ResolveUserIdAsync(target.PolarisId, cancellationToken);
+            var profile = await api.GetProfileAsync(userId, cancellationToken);
             var known = await repository.GetKnownBattleIdsAsync(
                 target.PolarisId,
                 cancellationToken

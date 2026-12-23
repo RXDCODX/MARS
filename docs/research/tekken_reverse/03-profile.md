@@ -20,6 +20,12 @@
 `リクエストパラメータエラー`. `601` работает только с числовым `userId`; Tekken ID сначала нужно
 резолвить в `userId` (как это делает игра при поиске).
 
+Резолв Tekken ID → `userId` (проверено 23.12.2026): опкод **102**,
+`[ 102, "{\"searchType\":2,\"word\":\"65B7tD5FDF4E\"}" ]` → `userList[].userListData.userId`
+(там же `pUserId` = Steam ID, `playerName`, `mainCharaId`, `mainCharaRank`, `userStatus`, `atTime`).
+`userStatus` в захвате был `0`; точная семантика (онлайн/оффлайн) не подтверждена, `atTime` —
+время последней активности профиля.
+
 Ответ — JSON-строка с профилем (пример сокращён):
 
 ```json

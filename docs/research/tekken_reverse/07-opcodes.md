@@ -14,6 +14,7 @@
 |---:|---|---|
 | 100 | `{"areaId","language","place","version","pUserId"}` | **своя сводка**: `polarisId, firstFlag, banType, crossplayOffFlag, playerName, tekkenPower, charaBattleList, playStyleData, playerTag, seasonId, seasonResetFlag, past*BattleCount` |
 | 101 | `{}` | `notifyList, informationList, systemConfigVersion` |
+| 102 | `{"searchType","word"}` | **поиск игрока**: `userList[].userListData` — `userId, pUserId, playerName, polarisId, onlineId, platform, mainCharaId, mainCharaRank, userStatus, atTime, friend/follow/rival/blockStatus`. `searchType=2`, `word=<Tekken ID без дефисов>` (проверено 23.12.2026) |
 | 105 | `{"country","language"}` | `distributeList, disconnectNotice` |
 | 204 | `{"language","place"}` | `lobbyList` |
 | 256 | заголовок без user/session | окружение: `[0, cosmosUrl, polarisUrl]` (совпадает с `get_env_v3`) |

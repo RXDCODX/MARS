@@ -31,12 +31,42 @@ public sealed class TekkenCosmosClient(
 
     private readonly SemaphoreSlim _chainGate = new(1, 1);
 
-    public async Task<TekkenProfile> GetProfileAsync(
+    public async Task<string> ResolveUserIdAsync(
         string polarisId,
         CancellationToken cancellationToken = default
     )
     {
-        var payload = JsonSerializer.Serialize(new { polarisId });
+        var payload = JsonSerializer.Serialize(new { searchType = 2, word = polarisId });
+        var data = await RunAsync(102, payload, cancellationToken);
+
+        using var document = TekkenJson.Parse(data);
+
+        if (
+            document.RootElement.TryGetProperty("userList", out var list)
+            && list.ValueKind == JsonValueKind.Array
+        )
+        {
+            foreach (var item in list.EnumerateArray())
+            {
+                if (
+                    item.TryGetProperty("userListData", out var user)
+                    && TekkenJson.GetString(user, "userId") is { Length: > 0 } userId
+                )
+                {
+                    return userId;
+                }
+            }
+        }
+
+        throw new TekkenApiException("Игрок с таким Tekken ID не найден.");
+    }
+
+    public async Task<TekkenProfile> GetProfileAsync(
+        string userId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var payload = JsonSerializer.Serialize(new { userId });
         var data = await RunAsync(601, payload, cancellationToken);
 
         return ParseProfile(data);
