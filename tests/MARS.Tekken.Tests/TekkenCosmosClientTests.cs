@@ -115,6 +115,20 @@ public sealed class TekkenCosmosClientTests
     }
 
     [Fact]
+    public void MsgPackCodec_EncodesPositiveIntegersAsUnsigned()
+    {
+        // Opcode 601 = 0x0259: Cosmos принимает его только как uint16 (0xcd),
+        // а int64 (0xd3) отвергает с "API番号が不正です".
+        var encoded = MsgPackCodec.Encode(new object?[] { 601, 1 });
+
+        Assert.Equal(new byte[] { 0x92, 0xcd, 0x02, 0x59, 0x01 }, encoded);
+        Assert.Equal(
+            new long[] { 601, 1 },
+            Assert.IsType<List<object?>>(MsgPackCodec.Decode(encoded, out _))!.Cast<long>()
+        );
+    }
+
+    [Fact]
     public void MsgPackCodec_RoundTripsNestedEnvelope()
     {
         var original = new object?[]
