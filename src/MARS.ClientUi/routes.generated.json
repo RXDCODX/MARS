@@ -196,9 +196,9 @@
       "name": "Tekken оверлей"
     },
     {
-      "path": "/root-state",
+      "path": "/constants",
       "type": "control panel",
-      "name": "RootState"
+      "name": "Константы"
     },
     {
       "path": "/twitch-rewards",

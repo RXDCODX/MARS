@@ -1207,6 +1207,37 @@ export interface RootState {
   typeDescription: string;
 }
 
+export interface ConstantOverride {
+  key: string;
+  value?: string;
+  description?: string;
+  /** @format date-time */
+  updatedAt?: string;
+}
+
+export interface ConstantCatalogEntry {
+  key: string;
+  /** Значение по умолчанию из .constants */
+  value?: string;
+  description?: string;
+  /** Где константа используется в C# */
+  csharpReference?: string;
+  /** Текущее переопределение, если оно задано */
+  overrideValue?: string;
+  /** Переопределение без ключа в .constants */
+  orphan?: boolean;
+}
+
+export interface UpsertConstantOverrideRequest {
+  key: string;
+  value?: string;
+  description?: string;
+}
+
+export interface UpdateConstantValueRequest {
+  value: string;
+}
+
 export interface SetEnvironmentVariableRequest {
   key: string;
   value?: string;

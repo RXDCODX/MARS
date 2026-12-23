@@ -113,6 +113,9 @@ describe("serviceApiKey", () => {
       expect(shouldAttachServiceApiKey("/api/EnvironmentVariable/all")).toBe(
         false
       );
+      expect(
+        shouldAttachServiceApiKey("/api/ConstantOverride/catalog")
+      ).toBe(false);
       expect(shouldAttachServiceApiKey("/api/StreamArchive/items")).toBe(false);
       expect(
         shouldAttachServiceApiKey("/api/ShikimoriRateLimiter/status")
@@ -413,6 +416,8 @@ describe("serviceApiKey", () => {
       expect(isGatewayManagedPath("/api/Steam")).toBe(true);
       expect(isGatewayManagedPath("/api/Steam/account")).toBe(true);
       expect(isGatewayManagedPath("/api/SteamX")).toBe(false);
+      expect(isGatewayManagedPath("/api/ConstantOverride")).toBe(true);
+      expect(isGatewayManagedPath("/api/ConstantOverrideX")).toBe(false);
       expect(isClientKeyPath("/api/Shikimori/anime")).toBe(true);
       expect(isClientKeyPath("https://example.com/api/Shikimori")).toBe(true);
       expect(isClientKeyPath("/api/WaifuRoll")).toBe(false);

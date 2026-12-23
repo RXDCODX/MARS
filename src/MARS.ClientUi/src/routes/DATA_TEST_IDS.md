@@ -32,7 +32,7 @@ This file contains the full list of route-level components where `data-test-id` 
 | `/logs`                  | Панель логов          | `LogsPage`                 |
 | `/activity`              | Бизнес-активности     | `ActivityPage`             |
 | `/environment-variables` | Переменные окружения  | `EnvironmentVariablesPage` |
-| `/root-state`            | RootState             | `RootStatePage`            |
+| `/constants`             | Константы             | `ConstantsPage`            |
 | `/twitch-users`          | Пользователи Twitch   | `TwitchUsersPage`          |
 | `/twitch-users/create`   | Создание пользователя | `TwitchUserCreatePage`     |
 | `/twitch-users/:id/edit` | Редактирование        | `TwitchUserEditPage`       |

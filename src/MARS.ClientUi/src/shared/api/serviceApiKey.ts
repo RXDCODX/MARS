@@ -38,6 +38,7 @@ const GATEWAY_MANAGED_PATH_PREFIXES = [
   "/api/RootState",
   "/api/Dashboard",
   "/api/EnvironmentVariable",
+  "/api/ConstantOverride",
   "/api/StreamArchive",
   "/api/ShikimoriRateLimiter",
   "/api/Steam",

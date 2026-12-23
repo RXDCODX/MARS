@@ -25,11 +25,11 @@ const SteamPage = lazy(steamPageLoader);
 const tekkenPageLoader = () => import("@/pages/TekkenPage");
 const TekkenPage = lazy(tekkenPageLoader);
 
-const rootStatePageLoader = () =>
+const constantsPageLoader = () =>
   import("@/pages").then(m => ({
-    default: m.RootStatePage,
+    default: m.ConstantsPage,
   }));
-const RootStatePage = lazy(rootStatePageLoader);
+const ConstantsPage = lazy(constantsPageLoader);
 
 // Загрузчики ниже остались в registerPrefetchComponents: страница нужна не
 // только как маршрут, но и для фоновой подгрузки. После удаления дублей
@@ -95,7 +95,7 @@ registerPrefetchComponents([
   steamPageLoader,
   tekkenPageLoader,
   environmentVariablesPageLoader,
-  rootStatePageLoader,
+  constantsPageLoader,
   commandsPageLoader,
   twitchUsersPageLoader,
   twitchUserCreatePageLoader,
@@ -109,13 +109,13 @@ registerPrefetchComponents([
 // Массив панелей управления (с Layout)
 export const adminRoutes: RouteConfig[] = [
   {
-    path: "/root-state",
-    name: "RootState",
+    path: "/constants",
+    name: "Константы",
     type: "control panel",
     element: (
       <Layout>
         <Suspense fallback={<PageLoader />}>
-          <RootStatePage />
+          <ConstantsPage />
         </Suspense>
       </Layout>
     ),

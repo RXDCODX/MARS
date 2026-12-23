@@ -13,6 +13,7 @@ export * from "./manual";
 export { AutoMessages } from "./http-clients/AutoMessages";
 export { ChannelRewardsManager } from "./http-clients/ChannelRewardsManager";
 export { Commands } from "./http-clients/Commands";
+export { ConstantOverride } from "./http-clients/ConstantOverride";
 export { Discord } from "./http-clients/Discord";
 export { EnvironmentVariable } from "./http-clients/EnvironmentVariable";
 export { GooglePhotos } from "./http-clients/GooglePhotos";

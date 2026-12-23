@@ -8,6 +8,7 @@ import {
 import { AutoMessages } from "./AutoMessages";
 import { ChannelRewardsManager } from "./ChannelRewardsManager";
 import { Commands } from "./Commands";
+import { ConstantOverride } from "./ConstantOverride";
 import { Discord } from "./Discord";
 import { EnvironmentVariable } from "./EnvironmentVariable";
 import { GooglePhotos } from "./GooglePhotos";
@@ -55,6 +56,7 @@ const clients: Array<[string, ClientCtor]> = [
   ["AutoMessages", AutoMessages],
   ["ChannelRewardsManager", ChannelRewardsManager],
   ["Commands", Commands],
+  ["ConstantOverride", ConstantOverride],
   ["Discord", Discord],
   ["EnvironmentVariable", EnvironmentVariable],
   ["GooglePhotos", GooglePhotos],
