@@ -30,11 +30,11 @@ public class ShikimoriService
     private readonly ILogger<ShikimoriService> _logger;
     private readonly IShikimoriRateLimiter _rateLimiter;
     private readonly IShikimoriClient _client;
-    private readonly ShikimoriSettings _options;
+    private readonly IOptionsMonitor<ShikimoriSettings> _options;
 
     public ShikimoriService(
         ILogger<ShikimoriService> logger,
-        IOptions<ShikimoriSettings> configuration,
+        IOptionsMonitor<ShikimoriSettings> configuration,
         IShikimoriRateLimiter rateLimiter,
         IShikimoriClient client
     )
@@ -42,7 +42,7 @@ public class ShikimoriService
         _logger = logger;
         _rateLimiter = rateLimiter;
         _client = client;
-        _options = configuration.Value;
+        _options = configuration;
     }
 
     /// <summary>Случайное аниме с оценкой не ниже <see cref="MinimumScore"/>.</summary>
@@ -198,6 +198,6 @@ public class ShikimoriService
 
     private string BuildUrl(string path)
     {
-        return $"{_options.ShikimoriSite.TrimEnd('/')}/{path.TrimStart('/')}";
+        return $"{_options.CurrentValue.ShikimoriSite.TrimEnd('/')}/{path.TrimStart('/')}";
     }
 }

@@ -45,7 +45,7 @@ public class DiscordTtsVoiceRelayService(
     ITtsHubClient ttsHubClient,
     ILavalinkNodeClient lavalink,
     ITtsAudioBuffer audioBuffer,
-    IOptions<DiscordConfiguration> configuration,
+    IOptionsMonitor<DiscordConfiguration> configuration,
     IOptions<ServiceEndpoints> endpoints,
     IBusinessActivityLogger activityLogger,
     ILogger<DiscordTtsVoiceRelayService> logger
@@ -82,7 +82,7 @@ public class DiscordTtsVoiceRelayService(
     private static readonly TimeSpan HubConnectTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan HubStateTimeout = TimeSpan.FromSeconds(5);
 
-    private readonly DiscordConfiguration _configuration = configuration.Value;
+    private readonly IOptionsMonitor<DiscordConfiguration> _configuration = configuration;
     private readonly ServiceEndpoints _endpoints = endpoints.Value;
     private readonly ITtsHubClient _ttsHubClient = ttsHubClient;
     private readonly ILavalinkNodeClient _lavalink = lavalink;
@@ -146,8 +146,8 @@ public class DiscordTtsVoiceRelayService(
     public Task StartAsync(CancellationToken cancellationToken)
     {
         if (
-            _configuration.TtsRelayTargetUserId == 0
-            || _configuration.TtsRelayTargetVoiceChannelId == 0
+            _configuration.CurrentValue.TtsRelayTargetUserId == 0
+            || _configuration.CurrentValue.TtsRelayTargetVoiceChannelId == 0
         )
         {
             logger.LogWarning(
@@ -265,8 +265,8 @@ public class DiscordTtsVoiceRelayService(
 
     internal bool IsTargetUserInTargetChannel()
     {
-        var userId = _configuration.TtsRelayTargetUserId;
-        var channelId = _configuration.TtsRelayTargetVoiceChannelId;
+        var userId = _configuration.CurrentValue.TtsRelayTargetUserId;
+        var channelId = _configuration.CurrentValue.TtsRelayTargetVoiceChannelId;
 
         // Источник истины — голосовое состояние из gateway-кэша, а не список
         // участников канала: он мог не обновиться к моменту проверки.
@@ -584,12 +584,15 @@ public class DiscordTtsVoiceRelayService(
         // считает голосовое состояние неизменным), поэтому сначала пробуем
         // последнюю полученную сессию.
         var cached = gatewayService.GetCachedVoiceSession(guildId);
-        if (cached is not null && cached.ChannelId == _configuration.TtsRelayTargetVoiceChannelId)
+        if (
+            cached is not null
+            && cached.ChannelId == _configuration.CurrentValue.TtsRelayTargetVoiceChannelId
+        )
         {
             if (
                 await _lavalink.SendVoiceUpdateAsync(
                     guildId,
-                    _configuration.TtsRelayTargetVoiceChannelId,
+                    _configuration.CurrentValue.TtsRelayTargetVoiceChannelId,
                     cached.SessionId,
                     cached.Token,
                     cached.Endpoint,
@@ -638,7 +641,7 @@ public class DiscordTtsVoiceRelayService(
         {
             session = await gatewayService.JoinVoiceChannelAsync(
                 guildId,
-                _configuration.TtsRelayTargetVoiceChannelId,
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId,
                 cancellationToken
             );
         }
@@ -651,7 +654,7 @@ public class DiscordTtsVoiceRelayService(
             logger.LogError(
                 ex,
                 "Ошибка повторного входа в голосовой канал {ChannelId} при восстановлении",
-                _configuration.TtsRelayTargetVoiceChannelId
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId
             );
             return await FailRecoveryAsync("повторный вход завершился ошибкой");
         }
@@ -674,7 +677,7 @@ public class DiscordTtsVoiceRelayService(
         if (
             !await _lavalink.SendVoiceUpdateAsync(
                 guildId,
-                _configuration.TtsRelayTargetVoiceChannelId,
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId,
                 session.SessionId,
                 session.Token,
                 session.Endpoint,
@@ -839,13 +842,13 @@ public class DiscordTtsVoiceRelayService(
         }
 
         var guildId = gatewayService.GetGuildIdWithChannel(
-            _configuration.TtsRelayTargetVoiceChannelId
+            _configuration.CurrentValue.TtsRelayTargetVoiceChannelId
         );
         if (guildId is null)
         {
             logger.LogError(
                 "Не удалось определить гильдию голосового канала {ChannelId}",
-                _configuration.TtsRelayTargetVoiceChannelId
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId
             );
             return;
         }
@@ -877,7 +880,7 @@ public class DiscordTtsVoiceRelayService(
         {
             session = await gatewayService.JoinVoiceChannelAsync(
                 guildId.Value,
-                _configuration.TtsRelayTargetVoiceChannelId,
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId,
                 cancellationToken
             );
         }
@@ -891,7 +894,7 @@ public class DiscordTtsVoiceRelayService(
             logger.LogError(
                 ex,
                 "Ошибка входа в голосовой канал {ChannelId} гильдии {GuildId}",
-                _configuration.TtsRelayTargetVoiceChannelId,
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId,
                 guildId.Value
             );
             LogVoiceConnectedFailure();
@@ -904,7 +907,7 @@ public class DiscordTtsVoiceRelayService(
         {
             logger.LogError(
                 "Discord не подтвердил вход бота в голосовой канал {ChannelId} гильдии {GuildId}",
-                _configuration.TtsRelayTargetVoiceChannelId,
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId,
                 guildId.Value
             );
             LogVoiceConnectedFailure();
@@ -916,7 +919,7 @@ public class DiscordTtsVoiceRelayService(
         if (
             !await _lavalink.SendVoiceUpdateAsync(
                 guildId.Value,
-                _configuration.TtsRelayTargetVoiceChannelId,
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId,
                 session.SessionId,
                 session.Token,
                 session.Endpoint,
@@ -1014,7 +1017,7 @@ public class DiscordTtsVoiceRelayService(
             await gatewayService.SendVoiceLeaveAsync(guildId, CancellationToken.None);
             logger.LogInformation(
                 "Discord получил запрос на выход бота из голосового канала {ChannelId}",
-                _configuration.TtsRelayTargetVoiceChannelId
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId
             );
         }
         catch (Exception ex)
@@ -1022,7 +1025,7 @@ public class DiscordTtsVoiceRelayService(
             logger.LogWarning(
                 ex,
                 "Не удалось попросить Discord отключить бота от голосового канала {ChannelId}",
-                _configuration.TtsRelayTargetVoiceChannelId
+                _configuration.CurrentValue.TtsRelayTargetVoiceChannelId
             );
         }
     }
@@ -1233,11 +1236,11 @@ public class DiscordTtsVoiceRelayService(
     private Task HandleVoiceStateUpdatedAsync(DiscordClient client, VoiceStateUpdatedEventArgs args)
     {
         if (
-            _configuration.TtsRelayTargetUserId != 0
-            && args.UserId == _configuration.TtsRelayTargetUserId
+            _configuration.CurrentValue.TtsRelayTargetUserId != 0
+            && args.UserId == _configuration.CurrentValue.TtsRelayTargetUserId
         )
         {
-            if (args.ChannelId == _configuration.TtsRelayTargetVoiceChannelId)
+            if (args.ChannelId == _configuration.CurrentValue.TtsRelayTargetVoiceChannelId)
             {
                 QueueBackgroundWork(RefreshRoutingStateAsync);
             }
@@ -1656,7 +1659,7 @@ public class DiscordTtsVoiceRelayService(
                 ActorDisplayName = "MARS.Discord",
                 Platform = "Discord",
                 SubjectType = "voice-channel",
-                SubjectId = _configuration.TtsRelayTargetVoiceChannelId.ToString(),
+                SubjectId = _configuration.CurrentValue.TtsRelayTargetVoiceChannelId.ToString(),
                 Summary = summary,
                 Metadata = reason is null
                     ? null

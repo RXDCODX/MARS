@@ -1,5 +1,6 @@
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
+using MARS.TestKit;
 using Microsoft.Extensions.Options;
 
 namespace MARS.Telegram.Tests.Services;
@@ -56,7 +57,36 @@ public sealed class PyroAlertsRateLimiterTests
         Assert.True(limiter.ShouldSendRefusal(7));
     }
 
-    private PyroAlertsRateLimiter CreateLimiter() => new(Options.Create(_configuration), _clock);
+    /// <summary>
+    /// Лимит читается из монитора опций на каждый вызов: новое значение
+    /// действует в том же экземпляре лимитера, без перезапуска.
+    /// </summary>
+    [Fact]
+    public void LimitChangeIsObservedWithoutRestart()
+    {
+        _configuration.PyroAlertsPerUserPerMinute = 1;
+        var monitor = new MutableOptionsMonitor<TelegramConfiguration>(_configuration);
+        var limiter = new PyroAlertsRateLimiter(monitor, _clock);
+
+        Assert.True(limiter.TryAcquire(1, out _));
+        Assert.False(limiter.TryAcquire(1, out var reason));
+        Assert.Equal("per-user", reason);
+
+        monitor.Set(
+            new TelegramConfiguration
+            {
+                PyroAlertsPerUserPerMinute = 2,
+                PyroAlertsGlobalPerMinute = 10,
+            }
+        );
+
+        Assert.True(limiter.TryAcquire(1, out _));
+        Assert.False(limiter.TryAcquire(1, out var afterChange));
+        Assert.Equal("per-user", afterChange);
+    }
+
+    private PyroAlertsRateLimiter CreateLimiter() =>
+        new(new MutableOptionsMonitor<TelegramConfiguration>(_configuration), _clock);
 
     private sealed class TestClock(DateTimeOffset now) : TimeProvider
     {

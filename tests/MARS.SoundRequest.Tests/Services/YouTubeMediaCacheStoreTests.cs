@@ -3,6 +3,7 @@ using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using MARS.SoundRequest.Tests.Grpc;
+using MARS.TestKit;
 using Microsoft.Extensions.Options;
 
 namespace MARS.SoundRequest.Tests.Services;
@@ -121,6 +122,41 @@ public sealed class YouTubeMediaCacheStoreTests
         Assert.True(store.Contains("video-1", YouTubeMediaKind.Audio));
         Assert.True(store.Contains("video-3", YouTubeMediaKind.Video));
         Assert.Equal(14, store.TotalBytes);
+    }
+
+    /// <summary>
+    /// Лимит RAM читается при каждом вытеснении: после увеличения значения в
+    /// мониторе новые записи помещаются без вытеснения старых.
+    /// </summary>
+    [Fact]
+    public void RamLimitChangeIsObservedWithoutRestart()
+    {
+        var monitor = new MutableOptionsMonitor<YouTubeCacheOptions>(
+            new YouTubeCacheOptions { RamSizeMb = "1" }
+        );
+        var store = new YouTubeMediaCacheStore(monitor);
+
+        store.Write("video-1", YouTubeMediaKind.Audio, CreateLargeBuffer(), "1");
+        store.Write("video-2", YouTubeMediaKind.Audio, CreateLargeBuffer(), "2");
+
+        // Лимит 1 МБ: две записи по 600 КБ не помещаются, старая вытеснена.
+        Assert.Equal(600_000, store.TotalBytes);
+
+        monitor.Set(new YouTubeCacheOptions { RamSizeMb = "2" });
+        store.Write("video-3", YouTubeMediaKind.Audio, CreateLargeBuffer(), "3");
+
+        // Лимит 2 МБ: обе оставшиеся записи помещаются.
+        Assert.Equal(1_200_000, store.TotalBytes);
+    }
+
+    private static ChunkedBuffer CreateLargeBuffer()
+    {
+        var buffer = new ChunkedBuffer(chunkSizeBytes: 64 * 1024);
+        var data = new byte[600_000];
+        Array.Fill(data, (byte)'a');
+        buffer.Append(data);
+        buffer.Complete();
+        return buffer;
     }
 
     private static ChunkedBuffer CreateBuffer(string content)

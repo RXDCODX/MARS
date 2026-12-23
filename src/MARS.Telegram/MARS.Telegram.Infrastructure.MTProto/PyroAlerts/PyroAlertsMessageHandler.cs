@@ -20,7 +20,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 /// или текущее членство.
 /// </remarks>
 public sealed class PyroAlertsMessageHandler(
-    IOptions<TelegramConfiguration> options,
+    IOptionsMonitor<TelegramConfiguration> options,
     PyroAlertsMediaFactory mediaFactory,
     PyroAlertsAccessService accessService,
     PyroAlertsRateLimiter rateLimiter,
@@ -39,7 +39,7 @@ public sealed class PyroAlertsMessageHandler(
         CancellationToken cancellationToken
     )
     {
-        var configuration = options.Value;
+        var configuration = options.CurrentValue;
         if (configuration.PyroAlertsChatId is not { } configuredChatId)
         {
             return;

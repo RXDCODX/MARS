@@ -13,7 +13,7 @@ namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 public sealed class YouTubeMediaCacheService(
     YouTubeCacheRepository repository,
     YouTubeMediaCacheStore store,
-    IOptions<YouTubeCacheOptions> options,
+    IOptionsMonitor<YouTubeCacheOptions> options,
     YouTubeCacheRelay? relay = null
 ) : IYouTubeMediaCache
 {
@@ -116,7 +116,7 @@ public sealed class YouTubeMediaCacheService(
         var buffer = await repository.ReadBufferAsync(
             videoId,
             kind,
-            Math.Max(1, options.Value.ChunkSizeBytes),
+            Math.Max(1, options.CurrentValue.ChunkSizeBytes),
             cancellationToken
         );
         if (buffer is null)
@@ -305,7 +305,7 @@ public sealed class YouTubeMediaCacheService(
                         availableKind,
                         true,
                         YouTubeCachePaths.MediaUrl(
-                            options.Value.PublicPathPrefix,
+                            options.CurrentValue.PublicPathPrefix,
                             videoId,
                             availableKind,
                             container
@@ -332,7 +332,7 @@ public sealed class YouTubeMediaCacheService(
         var mediaUrl =
             videoReady || audioReady
                 ? YouTubeCachePaths.MediaUrl(
-                    options.Value.PublicPathPrefix,
+                    options.CurrentValue.PublicPathPrefix,
                     videoId,
                     kind,
                     container

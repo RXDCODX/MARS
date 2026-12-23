@@ -6,6 +6,7 @@ using MARS.Telegram.Application.Services;
 using MARS.Telegram.Infrastructure.MTProto.Messaging;
 using MARS.Telegram.Infrastructure.MTProto.Models;
 using MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
+using MARS.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -228,10 +229,13 @@ public sealed class PyroAlertsMessageHandlerTests : IDisposable
 
     private PyroAlertsMessageHandler CreateHandler() =>
         new(
-            Options.Create(_configuration),
+            new MutableOptionsMonitor<TelegramConfiguration>(_configuration),
             new PyroAlertsMediaFactory(_uploader, NullLogger<PyroAlertsMediaFactory>.Instance),
             new PyroAlertsAccessService(_factory, _activity.Object),
-            new PyroAlertsRateLimiter(Options.Create(_configuration), _time),
+            new PyroAlertsRateLimiter(
+                new MutableOptionsMonitor<TelegramConfiguration>(_configuration),
+                _time
+            ),
             _chatState,
             _publisher,
             _activity.Object,

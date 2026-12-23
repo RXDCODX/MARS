@@ -12,7 +12,7 @@ namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 /// без ожидания.
 /// </remarks>
 public sealed class PyroAlertsRateLimiter(
-    IOptions<TelegramConfiguration> options,
+    IOptionsMonitor<TelegramConfiguration> options,
     TimeProvider timeProvider
 )
 {
@@ -29,7 +29,7 @@ public sealed class PyroAlertsRateLimiter(
     {
         var now = timeProvider.GetUtcNow();
         var windowStart = now.AddMinutes(-1);
-        var configuration = options.Value;
+        var configuration = options.CurrentValue;
 
         lock (_sync)
         {
@@ -73,7 +73,7 @@ public sealed class PyroAlertsRateLimiter(
     {
         var now = timeProvider.GetUtcNow();
         var throttle = TimeSpan.FromMinutes(
-            Math.Max(1, options.Value.PyroAlertsDmRefusalThrottleMinutes)
+            Math.Max(1, options.CurrentValue.PyroAlertsDmRefusalThrottleMinutes)
         );
 
         lock (_sync)

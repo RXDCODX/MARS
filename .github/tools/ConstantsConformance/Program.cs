@@ -33,29 +33,30 @@ internal static class ConstantsConformance
     /// Типы <c>static readonly</c>, которые остаются у владельца: это
     /// инфраструктура времени выполнения, а не общее неизменяемое значение.
     /// </summary>
-    private static readonly HashSet<string> ExemptStaticReadonlyTypeNames =
-        new(StringComparer.Ordinal)
-        {
-            "Regex",
-            "JsonSerializerOptions",
-            "ActivitySource",
-            "Meter",
-            "Counter",
-            "Histogram",
-            "UpDownCounter",
-            "ObservableCounter",
-            "ObservableUpDownCounter",
-            "ObservableGauge",
-            "ConcurrentDictionary",
-            "Dictionary",
-            "HashSet",
-            "List",
-            "IReadOnlySet",
-            "IReadOnlyDictionary",
-            "IReadOnlyList",
-            "ImmutableArray",
-            "ImmutableDictionary",
-        };
+    private static readonly HashSet<string> ExemptStaticReadonlyTypeNames = new(
+        StringComparer.Ordinal
+    )
+    {
+        "Regex",
+        "JsonSerializerOptions",
+        "ActivitySource",
+        "Meter",
+        "Counter",
+        "Histogram",
+        "UpDownCounter",
+        "ObservableCounter",
+        "ObservableUpDownCounter",
+        "ObservableGauge",
+        "ConcurrentDictionary",
+        "Dictionary",
+        "HashSet",
+        "List",
+        "IReadOnlySet",
+        "IReadOnlyDictionary",
+        "IReadOnlyList",
+        "ImmutableArray",
+        "ImmutableDictionary",
+    };
 
     /// <summary>
     /// Начала инициализаторов <c>static readonly</c>, которые остаются у
@@ -125,9 +126,7 @@ internal static class ConstantsConformance
                 displayed = violations.Take(limit).ToList();
             }
 
-            Console.Error.WriteLine(
-                $"Found {violations.Count} constant conformance violation(s)."
-            );
+            Console.Error.WriteLine($"Found {violations.Count} constant conformance violation(s).");
             Console.Error.WriteLine($"Displaying {displayed.Count} of {violations.Count}.");
 
             foreach (var violation in displayed)
@@ -178,9 +177,7 @@ internal static class ConstantsConformance
                 continue;
             }
 
-            var isConst = field.Modifiers.Any(modifier =>
-                modifier.IsKind(SyntaxKind.ConstKeyword)
-            );
+            var isConst = field.Modifiers.Any(modifier => modifier.IsKind(SyntaxKind.ConstKeyword));
             var isStatic = field.Modifiers.Any(modifier =>
                 modifier.IsKind(SyntaxKind.StaticKeyword)
             );
@@ -505,7 +502,11 @@ internal static class ConstantsConformance
             0
         );
 
-        if (!IsConstantsProjectFile("src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchConstants.cs"))
+        if (
+            !IsConstantsProjectFile(
+                "src/MARS.Shared/MARS.Shared.Constants/Twitch/TwitchConstants.cs"
+            )
+        )
         {
             throw new InvalidOperationException(
                 "Self-test failed: constants project file must be excluded."

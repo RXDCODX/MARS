@@ -387,7 +387,7 @@ docker secrets.
 Admin-API закрыт ключом `SERVICE_API_KEY`. Без ключа — 401.
 
 ```bash
-curl -H "X-Api-Key: $SERVICE_API_KEY" http://localhost:7001/api/RootState
+curl -H "X-Api-Key: $SERVICE_API_KEY" http://localhost:7001/api/ConstantOverride
 ```
 
 ## Сборка и тесты
@@ -738,7 +738,7 @@ cp .env.production.example .env.production
 
 ## Архитектурные решения
 
-- **Общие константы.** Все `public`/`internal` `const` из `src` вынесены в `MARS.Shared.Constants`; приватные/локальные константы остаются в типах. Сборка автоматически доступна всем проектам через `Directory.Build.props`, а правило контролируется архитектурным тестом.
+- **Общие константы.** Все `public`/`internal` `const` из `src` вынесены в `MARS.Shared.Constants`; приватные/локальные константы остаются в типах. Сборка автоматически доступна всем проектам через `Directory.Build.props`, а правило контролируется архитектурным тестом. Настраиваемые значения лежат в корневом `.constants` с обязательными двумя строками комментария перед ключом и могут меняться на работающем стенде через runtime-переопределения Admin (`docs/architecture/constants.md`).
 
 - **Один владелец Twitch-подключения.** Только `MARS.TwitchCore` держит IRC/EventSub.
   Остальные сервисы общаются с ним через RabbitMQ, а не открывают второе соединение

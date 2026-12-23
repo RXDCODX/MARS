@@ -2,6 +2,7 @@ using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using MARS.SoundRequest.Tests.Grpc;
+using MARS.TestKit;
 using Microsoft.Extensions.Options;
 
 namespace MARS.SoundRequest.Tests.Services;
@@ -19,7 +20,7 @@ public sealed class YouTubeMediaCacheServiceTests : IDisposable
         _service = new YouTubeMediaCacheService(
             _repository,
             _store,
-            Options.Create(
+            new MutableOptionsMonitor<YouTubeCacheOptions>(
                 new YouTubeCacheOptions
                 {
                     ChunkSizeBytes = 4,

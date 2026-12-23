@@ -1,3 +1,4 @@
+using MARS.TestKit;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Host.Controllers;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
@@ -170,7 +171,9 @@ public class WaifuRollControllerImageUrlTests : IDisposable
     private WaifuRollController CreateController() =>
         new(
             _factory,
-            Options.Create(new ShikimoriSiteOptions { ShikimoriSite = Site }),
+            new MutableOptionsMonitor<ShikimoriSiteOptions>(
+                new ShikimoriSiteOptions { ShikimoriSite = Site }
+            ),
             ControllerMergeWaifuServiceFactory.Create(_factory),
             NullLogger<WaifuRollController>.Instance
         );

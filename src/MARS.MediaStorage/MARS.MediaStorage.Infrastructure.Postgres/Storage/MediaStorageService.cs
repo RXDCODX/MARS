@@ -7,6 +7,7 @@ using MARS.MediaStorage.Models;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MARS.MediaStorage.Infrastructure.Postgres.Storage;
 
@@ -25,8 +26,7 @@ public sealed class MediaStorageService(
     string webRootPath,
     IMediaGitService gitService,
     TimeProvider timeProvider,
-    TimeSpan trashRetention,
-    long maxUploadBytes,
+    IOptionsMonitor<MediaStorageOptions> options,
     IBusinessActivityLogger businessActivity,
     ILogger<MediaStorageService> logger
 ) : IMediaStorageService
@@ -380,10 +380,11 @@ public sealed class MediaStorageService(
 
         var purged = 0;
         var changedPaths = new HashSet<string>(StringComparer.Ordinal);
+        var retention = options.CurrentValue.TrashRetention;
 
         foreach (var entry in expired)
         {
-            if (!entry.IsPurgeable(now, trashRetention))
+            if (!entry.IsPurgeable(now, retention))
             {
                 continue;
             }
@@ -467,6 +468,7 @@ public sealed class MediaStorageService(
         var now = timeProvider.GetUtcNow();
         var uploaded = 0;
         var changedPaths = new HashSet<string>(StringComparer.Ordinal);
+        var maxUploadBytes = options.CurrentValue.MaxUploadBytes;
 
         foreach (var file in files)
         {

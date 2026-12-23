@@ -10,6 +10,7 @@ using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Constants.Discord;
 using MARS.Shared.Contracts.TTS;
 using MARS.Shared.Kernel.Observability;
+using MARS.TestKit;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -79,6 +80,36 @@ public class DiscordTtsVoiceRelayServiceTests
         Assert.False(service.IsTargetUserInTargetChannel());
 
         SetupTargetPresence(null);
+        Assert.False(service.IsTargetUserInTargetChannel());
+    }
+
+    /// <summary>
+    /// Идентификаторы цели читаются из монитора опций в момент проверки: смена
+    /// переопределения действует без пересоздания сервиса.
+    /// </summary>
+    [Fact]
+    public void TargetIdsChangeIsObservedWithoutRestart()
+    {
+        SetupTargetPresence(TargetChannel);
+        var monitor = new MutableOptionsMonitor<DiscordConfiguration>(
+            new DiscordConfiguration
+            {
+                TtsRelayTargetUserId = TargetUser,
+                TtsRelayTargetVoiceChannelId = TargetChannel,
+            }
+        );
+        var service = CreateService(monitor);
+
+        Assert.True(service.IsTargetUserInTargetChannel());
+
+        monitor.Set(
+            new DiscordConfiguration
+            {
+                TtsRelayTargetUserId = TargetUser + 1,
+                TtsRelayTargetVoiceChannelId = TargetChannel,
+            }
+        );
+
         Assert.False(service.IsTargetUserInTargetChannel());
     }
 
@@ -1010,18 +1041,27 @@ public class DiscordTtsVoiceRelayServiceTests
         ulong targetChannel = TargetChannel,
         ILogger<DiscordTtsVoiceRelayService>? logger = null
     ) =>
-        new(
-            _gateway.Object,
-            _hub,
-            _lavalink,
-            _buffer,
-            Options.Create(
+        CreateService(
+            new MutableOptionsMonitor<DiscordConfiguration>(
                 new DiscordConfiguration
                 {
                     TtsRelayTargetUserId = targetUser,
                     TtsRelayTargetVoiceChannelId = targetChannel,
                 }
             ),
+            logger
+        );
+
+    private TestRelayService CreateService(
+        IOptionsMonitor<DiscordConfiguration> configuration,
+        ILogger<DiscordTtsVoiceRelayService>? logger = null
+    ) =>
+        new(
+            _gateway.Object,
+            _hub,
+            _lavalink,
+            _buffer,
+            configuration,
             Options.Create(new ServiceEndpoints { Discord = DiscordEndpoint }),
             _activities.Object,
             logger ?? NullLogger<DiscordTtsVoiceRelayService>.Instance
@@ -1057,7 +1097,7 @@ public class DiscordTtsVoiceRelayServiceTests
             _hub,
             _lavalink,
             _buffer,
-            Options.Create(
+            new MutableOptionsMonitor<DiscordConfiguration>(
                 new DiscordConfiguration
                 {
                     TtsRelayTargetUserId = TargetUser,
@@ -1119,7 +1159,7 @@ public class DiscordTtsVoiceRelayServiceTests
         ITtsHubClient ttsHubClient,
         ILavalinkNodeClient lavalink,
         ITtsAudioBuffer audioBuffer,
-        IOptions<DiscordConfiguration> configuration,
+        IOptionsMonitor<DiscordConfiguration> configuration,
         IOptions<ServiceEndpoints> endpoints,
         IBusinessActivityLogger activityLogger,
         ILogger<DiscordTtsVoiceRelayService> logger

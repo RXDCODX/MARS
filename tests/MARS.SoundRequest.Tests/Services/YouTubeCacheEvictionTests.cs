@@ -6,6 +6,7 @@ using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using MARS.SoundRequest.Tests.Grpc;
+using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -436,7 +437,7 @@ public sealed class YouTubeCacheEvictionTests : IDisposable
         var cache = new YouTubeMediaCacheService(
             _repository,
             store,
-            Options.Create(options),
+            new MutableOptionsMonitor<YouTubeCacheOptions>(options),
             relay
         );
         var api = new RecordingYouTubeApi();
@@ -448,7 +449,7 @@ public sealed class YouTubeCacheEvictionTests : IDisposable
             relay,
             api,
             new Mock<IYtDlpMediaApi>().Object,
-            Options.Create(options),
+            new MutableOptionsMonitor<YouTubeCacheOptions>(options),
             Mock.Of<IBusinessActivityLogger>(),
             NullLogger<YouTubeCacheWindowWorker>.Instance
         );

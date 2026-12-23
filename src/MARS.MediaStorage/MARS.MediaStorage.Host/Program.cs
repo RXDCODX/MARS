@@ -186,17 +186,15 @@ public class Program
         builder.Services.Configure<MediaStorageOptions>(
             builder.Configuration.GetSection(MediaStorageOptionsConstants.SectionName)
         );
-        builder.Services.AddSingleton(provider =>
-            provider.GetRequiredService<IOptions<MediaStorageOptions>>().Value
-        );
         builder.Services.TryAddSingleton(TimeProvider.System);
+        // Значения читаются из монитора при создании scoped-сервиса: изменённое
+        // переопределение действует на следующий запрос без перезапуска.
         builder.Services.AddScoped<IMediaStorageService>(provider => new MediaStorageService(
             provider.GetRequiredService<IDbContextFactory<MediaStorageDbContext>>(),
             provider.GetRequiredService<IWebHostEnvironment>().WebRootPath,
             provider.GetRequiredService<IMediaGitService>(),
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<MediaStorageOptions>().TrashRetention,
-            provider.GetRequiredService<MediaStorageOptions>().MaxUploadBytes,
+            provider.GetRequiredService<IOptionsMonitor<MediaStorageOptions>>(),
             provider.GetRequiredService<IBusinessActivityLogger>(),
             provider.GetRequiredService<ILogger<MediaStorageService>>()
         ));

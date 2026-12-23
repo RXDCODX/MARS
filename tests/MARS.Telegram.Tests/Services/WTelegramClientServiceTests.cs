@@ -1,6 +1,7 @@
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Infrastructure.MTProto.Services;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
+using MARS.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -115,7 +116,7 @@ public class WTelegramClientServiceTests
     public async Task MissingCredentialsAreReported()
     {
         var factory = new WTelegramClientFactory(
-            Options.Create(new TelegramConfiguration()),
+            new MutableOptionsMonitor<TelegramConfiguration>(new TelegramConfiguration()),
             new ChatTestDbContextFactory(),
             NullLogger<WTelegramClientFactory>.Instance
         );

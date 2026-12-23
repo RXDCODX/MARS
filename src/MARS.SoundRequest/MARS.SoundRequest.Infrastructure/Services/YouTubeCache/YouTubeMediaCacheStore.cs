@@ -1,6 +1,7 @@
 using MARS.Shared.Constants.SoundRequest;
 using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
+using Microsoft.Extensions.Options;
 
 namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 
@@ -12,6 +13,7 @@ public sealed class YouTubeMediaCacheStore
 {
     private readonly Lock _sync = new();
     private readonly Dictionary<YouTubeCacheKey, Entry> _entries = new();
+    private readonly IOptionsMonitor<YouTubeCacheOptions>? _options;
     private readonly long _ramMaxBytes;
     private HashSet<string> _protectedVideoIds = new(StringComparer.Ordinal);
     private long _totalBytes;
@@ -34,7 +36,19 @@ public sealed class YouTubeMediaCacheStore
         _ramMaxBytes = Math.Max(1, ramMaxBytes);
     }
 
-    public long RamMaxBytes => _ramMaxBytes;
+    public YouTubeMediaCacheStore(IOptionsMonitor<YouTubeCacheOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _options = options;
+    }
+
+    /// <summary>
+    /// Действующий лимит RAM: из монитора опций, если он передан. Читается при
+    /// каждом вытеснении, поэтому изменённое переопределение действует без
+    /// перезапуска.
+    /// </summary>
+    public long RamMaxBytes =>
+        _options is null ? _ramMaxBytes : Math.Max(1, _options.CurrentValue.ResolveRamMaxBytes());
 
     public long TotalBytes
     {
@@ -162,7 +176,7 @@ public sealed class YouTubeMediaCacheStore
     {
         var evicted = new List<string>();
 
-        while (_totalBytes > _ramMaxBytes)
+        while (_totalBytes > RamMaxBytes)
         {
             var oldest = _entries
                 .GroupBy(pair => pair.Key.VideoId, StringComparer.Ordinal)
