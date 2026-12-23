@@ -6,6 +6,7 @@ using Prometheus;
 
 namespace MARS.Shared.Tests.Telemetry;
 
+[Collection(PrometheusRegistryCollection.Name)]
 public class OpenTelemetryPrometheusBridgeTests
 {
     [Theory]
