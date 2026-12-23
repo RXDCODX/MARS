@@ -50,6 +50,7 @@ LABEL mars.build.inputs=$MARS_BUILD_INPUTS_HASH
 WORKDIR /app
 COPY --from=publish /app/publish .
 COPY ["src/MARS.TTS/assets/", "assets/"]
+COPY .constants .
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
 USER $APP_UID
 

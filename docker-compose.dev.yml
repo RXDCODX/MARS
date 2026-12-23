@@ -225,6 +225,7 @@ services:
       DOTNET_ROLL_FORWARD: latestMajor
     ports:
       - "${MARS_PORT_ADMIN}:8080"
+      - "${MARS_PORT_ADMIN_GRPC}:8081"
 
   shikimori:
     ports:

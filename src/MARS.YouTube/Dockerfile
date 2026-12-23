@@ -61,6 +61,7 @@ COPY --from=publish /app/publish .
 # отдаём app: Docker копирует владельца пустого тома из образа.
 RUN mkdir -p /app/yt-dlp /app/dataprotection-keys /run/cookies \
     && chown -R $APP_UID:$APP_UID /app/yt-dlp /app/dataprotection-keys /run/cookies
+COPY .constants .
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
 USER $APP_UID
 

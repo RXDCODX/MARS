@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 WORKDIR /app
-EXPOSE 8080
+EXPOSE 8080 8081
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS sdk
 WORKDIR /src
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
@@ -49,6 +49,7 @@ ARG MARS_BUILD_INPUTS_HASH=
 LABEL mars.build.inputs=$MARS_BUILD_INPUTS_HASH
 WORKDIR /app
 COPY --from=publish /app/publish .
+COPY .constants .
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
 USER $APP_UID
 

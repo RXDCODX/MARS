@@ -49,6 +49,7 @@ ARG MARS_BUILD_INPUTS_HASH=
 LABEL mars.build.inputs=$MARS_BUILD_INPUTS_HASH
 WORKDIR /app
 COPY --from=publish /app/publish .
+COPY .constants .
 USER $APP_UID
 
 ENTRYPOINT ["dotnet", "MARS.Tekken.Host.dll"]

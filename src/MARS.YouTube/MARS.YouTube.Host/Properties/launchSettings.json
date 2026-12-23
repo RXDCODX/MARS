@@ -48,6 +48,7 @@
         "Grpc__Endpoints__Shikimori": "http://localhost:6039",
         "Grpc__Endpoints__Settings": "http://localhost:6042",
         "Grpc__Endpoints__Steam": "http://localhost:6043",
+        "Grpc__Endpoints__Admin": "http://localhost:6045",
         "AudioController__BaseUrl": "http://localhost:30695",
         "Dev__MetricsPort": "6012"
       },

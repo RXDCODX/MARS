@@ -52,6 +52,7 @@ WORKDIR /app
 # volume наследует его права, иначе key ring не пишется под USER $APP_UID.
 RUN mkdir -p /app/dataprotection-keys && chown "$APP_UID" /app/dataprotection-keys
 COPY --from=publish /app/publish .
+COPY .constants .
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
 USER $APP_UID
 

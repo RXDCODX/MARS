@@ -16,7 +16,7 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218135325_RemoveSpotifyRootStateKeys";
+    public override string LastMigrationId => "20261223105609_AddConstantOverrides";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -78,6 +78,27 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("TwitchId");
 
                 b.ToTable("TwitchUsers", "admin");
+            });
+
+        modelBuilder.Entity("MARS.Admin.Domain.Entities.ConstantOverride", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Value")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
+
+                b.HasKey("Key");
+
+                b.ToTable("ConstantOverrides", "admin");
             });
 
         modelBuilder.Entity("MARS.Admin.Domain.Entities.EnvironmentVariable", b =>

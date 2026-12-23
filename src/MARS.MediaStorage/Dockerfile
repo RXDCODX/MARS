@@ -63,6 +63,7 @@ EXPOSE 8080 8081
 # задаём в образе, иначе процесс под app не сможет писать ключи.
 RUN mkdir -p /app/dataprotection-keys \
     && chown -R $APP_UID:$APP_UID /app/dataprotection-keys
+COPY .constants .
 # Прод не работает под root: aspnet-образ содержит пользователя app ($APP_UID).
 USER $APP_UID
 

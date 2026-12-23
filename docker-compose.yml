@@ -51,6 +51,7 @@ x-service-defaults: &service-defaults
     Grpc__Endpoints__Shikimori: http://shikimori:8081
     Grpc__Endpoints__Settings: http://settings:8081
     Grpc__Endpoints__Steam: http://steam:8081
+    Grpc__Endpoints__Admin: http://admin:8081
     # Egress идёт через локальный egress-proxy (мост fail-open), который всегда
     # поднимается вместе со стеком. Мост слушает 7890 в mars-network и проксирует
     # во внешний mihomo, а если тот остановлен или недоступен — уходит напрямую.
@@ -709,6 +710,8 @@ services:
     healthcheck:
       <<: *service-healthcheck
       interval: 16s
+    # 8080 — REST/SignalR, 8081 — gRPC-выдача переопределений констант.
+    expose: ["8080", "8081"]
     depends_on:
       db-init: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }

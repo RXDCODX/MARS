@@ -48,7 +48,10 @@
         "Grpc__Endpoints__Shikimori": "http://localhost:6039",
         "Grpc__Endpoints__Settings": "http://localhost:6042",
         "Grpc__Endpoints__Steam": "http://localhost:6043",
+        "Grpc__Endpoints__Admin": "http://localhost:6045",
         "AudioController__BaseUrl": "http://localhost:30695",
+        "Grpc__HttpPort": "6014",
+        "Grpc__GrpcPort": "6045",
         "ConnectionStrings__AdminDb": "Host=localhost;Port=6017;Database=mars_admin;Username=mars_admin;Password=mars",
         "Dev__MetricsPort": "6014"
       },

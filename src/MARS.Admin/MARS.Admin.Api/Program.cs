@@ -8,9 +8,11 @@ using MARS.Admin.Application.Services.ServiceManager;
 using MARS.Admin.Infrastructure.Postgres.Data;
 using MARS.Admin.Infrastructure.Postgres.DependencyInjection;
 using MARS.Admin.Infrastructure.Shikimori.DependencyInjection;
+using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
+using MARS.Shared.Constants.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +26,9 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         builder.AddMarsDefaults("MARS.Admin", "AdminDb");
+        // HTTP/1.1 остаётся на Grpc:HttpPort, h2c gRPC — на Grpc:GrpcPort.
+        // Через gRPC сервисы стенда читают переопределения констант.
+        builder.AddMarsGrpcHosting();
 
         // Database context.
         // Строка подключения обязательна: fallback на DefaultConnection маскировал бы
@@ -99,6 +104,8 @@ public class Program
         }
 
         app.MapControllers();
+        app.MapGrpcService<MARS.Admin.Api.Grpc.ConstantOverrideGrpcService>()
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapHub<MARS.Admin.Api.Hubs.DashboardHub>("/hubs/dashboard");
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают
