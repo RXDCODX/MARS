@@ -388,17 +388,49 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     expect(screen.queryByTestId("add-track-search-result")).toBeNull();
   });
 
-  it("не запускает автопоиск для прямой ссылки", async () => {
-    const user = userEvent.setup();
-    const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    hookMocks.addTrack.mockResolvedValue(true);
+  it("не запускает автопоиск для прямой ссылки", () => {
+    vi.useFakeTimers();
+    try {
+      const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      hookMocks.addTrack.mockResolvedValue(true);
+
+      renderModal();
+
+      fireEvent.change(screen.getByTestId("input-add-track-query"), {
+        target: { value: url },
+      });
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+
+      expect(hookMocks.search).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("не показывает пустое состояние старого запроса после смены ввода", async () => {
+    hookMocks.search
+      .mockResolvedValueOnce({ results: [] })
+      .mockReturnValueOnce(new Promise(() => {}));
 
     renderModal();
 
-    await user.type(screen.getByTestId("input-add-track-query"), url);
-    await new Promise(resolve => setTimeout(resolve, 800));
+    const input = screen.getByTestId("input-add-track-query");
+    fireEvent.change(input, { target: { value: "old query" } });
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
+    expect(
+      await screen.findByTestId("add-track-search-empty")
+    ).toHaveTextContent("«old query»");
 
-    expect(hookMocks.search).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "new query" } });
+    expect(screen.queryByTestId("add-track-search-empty")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
+    expect(
+      await screen.findByTestId("add-track-search-loading")
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("add-track-search-empty")).toBeNull();
   });
 
   it("добавляет прямую ссылку без поиска", async () => {

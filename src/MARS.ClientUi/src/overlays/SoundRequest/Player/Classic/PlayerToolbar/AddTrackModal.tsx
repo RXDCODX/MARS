@@ -122,7 +122,6 @@ function AddTrackModalComponent() {
 
       setIsSearching(true);
       setError(undefined);
-      setSearchedQuery(trimmed);
 
       const outcome = (await search(trimmed, {
         signal: controller.signal,
@@ -140,6 +139,7 @@ function AddTrackModalComponent() {
       }
 
       if (outcome.aborted) {
+        setIsSearching(false);
         return;
       }
 
@@ -147,6 +147,7 @@ function AddTrackModalComponent() {
         setError({ scope: "search", message: outcome.error });
       } else {
         setResults(outcome.results);
+        setSearchedQuery(trimmed);
       }
 
       setIsSearching(false);
