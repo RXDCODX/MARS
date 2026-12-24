@@ -1,5 +1,6 @@
 using Grpc.Core;
 using MARS.Discord.Api.Grpc;
+using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Platform.Infrastructure.Http.MediaArtifact;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -103,6 +104,7 @@ public class DiscordVoiceGrpcServiceTests
         return new DiscordMessageGrpcService(
             gateway.Object,
             Mock.Of<IMediaArtifactDownloader>(),
+            Mock.Of<IDiscordInteractionDelivery>(),
             NullLogger<DiscordMessageGrpcService>.Instance
         );
     }

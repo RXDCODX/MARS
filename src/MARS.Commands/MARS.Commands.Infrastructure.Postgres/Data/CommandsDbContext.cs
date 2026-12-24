@@ -42,6 +42,7 @@ public class CommandsDbContext : DbContext
             entity.Property(x => x.CallerUserName).HasMaxLength(256);
             entity.Property(x => x.ReplyTo).HasMaxLength(256);
             entity.Property(x => x.SourceMessageId).HasMaxLength(128);
+            entity.Property(x => x.InteractionCorrelationId).HasMaxLength(128);
             entity.Property(x => x.InputHash).IsRequired().HasMaxLength(128);
             entity.Property(x => x.Status).IsRequired();
             entity.Property(x => x.ErrorCode).HasMaxLength(128);

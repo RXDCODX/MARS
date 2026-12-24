@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
+using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Platform.Infrastructure.Http.MediaArtifact;
@@ -17,6 +18,7 @@ using ProtoDiscord = MARS.Shared.Contracts.Discord.Control;
 public sealed class DiscordMessageGrpcService(
     IDiscordGatewayService gatewayService,
     IMediaArtifactDownloader mediaArtifactDownloader,
+    IDiscordInteractionDelivery interactionDelivery,
     ILogger<DiscordMessageGrpcService> logger
 ) : DiscordMessageService.DiscordMessageServiceBase
 {
@@ -179,5 +181,55 @@ public sealed class DiscordMessageGrpcService(
         }
 
         return new Google.Protobuf.WellKnownTypes.Empty();
+    }
+
+    public override async Task<ProtoDiscord.DiscordInteractionResponseResult> DeliverInteractionResponse(
+        ProtoDiscord.DiscordInteractionResponseRequest request,
+        ServerCallContext context
+    )
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.CorrelationId))
+        {
+            throw new RpcException(
+                new Status(StatusCode.InvalidArgument, "Корреляция interaction обязательна")
+            );
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Text) && request.Attachments.Count == 0)
+        {
+            throw new RpcException(
+                new Status(StatusCode.InvalidArgument, "Пустой ответ для interaction")
+            );
+        }
+
+        var attachments = request
+            .Attachments.Select(attachment => new DiscordInteractionDeliveryAttachment(
+                attachment.Url,
+                attachment.FileName,
+                attachment.MimeType,
+                attachment.Caption,
+                attachment.MediaKind
+            ))
+            .ToArray();
+        var status = await interactionDelivery.DeliverAsync(
+            request.CorrelationId,
+            request.Text,
+            attachments,
+            context.CancellationToken
+        );
+
+        return new ProtoDiscord.DiscordInteractionResponseResult
+        {
+            Status = status switch
+            {
+                Application.Models.DiscordInteractionDeliveryStatus.Delivered => ProtoDiscord
+                    .DiscordInteractionDeliveryStatus
+                    .Delivered,
+                Application.Models.DiscordInteractionDeliveryStatus.NotFound => ProtoDiscord
+                    .DiscordInteractionDeliveryStatus
+                    .NotFound,
+                _ => ProtoDiscord.DiscordInteractionDeliveryStatus.Failed,
+            },
+        };
     }
 }

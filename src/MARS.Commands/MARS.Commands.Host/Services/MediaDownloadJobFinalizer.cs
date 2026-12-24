@@ -176,6 +176,7 @@ public sealed class MediaDownloadJobFinalizer(
                     CallerId = execution.CallerId,
                     CallerUserName = execution.CallerUserName,
                     CallerDisplayName = execution.CallerDisplayName,
+                    InteractionCorrelationId = execution.InteractionCorrelationId,
                 }
             );
 

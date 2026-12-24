@@ -29,6 +29,22 @@ internal sealed class CommandsCatalogApi(GrpcClientFactory clientFactory) : ICom
             .ResponseAsync;
     }
 
+    public async Task<DiscordCommandsResponse> GetDiscordCommandsAsync(
+        string userId,
+        bool isAdmin,
+        IReadOnlyList<string> roles,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var request = new GetDiscordCommandsRequest { UserId = userId, IsAdmin = isAdmin };
+        request.Roles.AddRange(roles ?? Array.Empty<string>());
+
+        return await clientFactory
+            .CreateClient<CommandsCatalogService.CommandsCatalogServiceClient>("CommandsCatalog")
+            .GetDiscordCommandsAsync(request, cancellationToken: cancellationToken)
+            .ResponseAsync;
+    }
+
     public async Task<InlineCommandsResponse> SearchInlineCommandsAsync(
         string userId,
         bool isAdmin,
