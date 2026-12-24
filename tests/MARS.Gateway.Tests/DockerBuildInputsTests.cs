@@ -155,6 +155,99 @@ public class DockerBuildInputsTests
         }
     }
 
+    private static string CreateProjectFixture()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            "mars-docker-inputs-graph-" + Guid.NewGuid().ToString("N")
+        );
+
+        void WriteProject(string project, string references = "")
+        {
+            var directory = Path.Combine(root, project.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(directory);
+            var name = project.Split('/')[^1];
+            File.WriteAllText(
+                Path.Combine(directory, name + ".csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\">\n"
+                    + (references.Length == 0 ? "" : $"  <ItemGroup>{references}</ItemGroup>\n")
+                    + "</Project>\n"
+            );
+        }
+
+        WriteProject("src/MARS.Shared/MARS.Shared.Constants");
+        WriteProject("src/MARS.Shared/MARS.Shared.Contracts.A");
+        WriteProject("src/MARS.Shared/MARS.Shared.Contracts.B");
+        WriteProject(
+            "src/ServiceA",
+            "<ProjectReference Include=\"../MARS.Shared/MARS.Shared.Contracts.A/MARS.Shared.Contracts.A.csproj\" />"
+        );
+
+        File.WriteAllText(
+            Path.Combine(root, "Dockerfile"),
+            "FROM scratch\n"
+                + "COPY --parents src/MARS.Shared/ src/ServiceA/ ./\n"
+                + "RUN dotnet publish src/ServiceA/ServiceA.csproj -c Release\n"
+        );
+
+        File.WriteAllText(
+            Path.Combine(root, "src", "MARS.Shared", "MARS.Shared.Constants", "constants.txt"),
+            "constants"
+        );
+        File.WriteAllText(
+            Path.Combine(root, "src", "MARS.Shared", "MARS.Shared.Contracts.A", "a.txt"),
+            "contract a"
+        );
+        File.WriteAllText(
+            Path.Combine(root, "src", "MARS.Shared", "MARS.Shared.Contracts.B", "b.txt"),
+            "contract b"
+        );
+        File.WriteAllText(Path.Combine(root, "src", "ServiceA", "service.txt"), "service");
+
+        return root;
+    }
+
+    [Fact]
+    public void HashDependsOnlyOnServiceProjectClosure()
+    {
+        var root = CreateProjectFixture();
+
+        try
+        {
+            var baseHash = RunHash(root);
+
+            File.WriteAllText(
+                Path.Combine(root, "src", "MARS.Shared", "MARS.Shared.Contracts.B", "b.txt"),
+                "changed unrelated contract"
+            );
+            Assert.Equal(baseHash, RunHash(root));
+
+            File.WriteAllText(
+                Path.Combine(root, "src", "MARS.Shared", "MARS.Shared.Contracts.A", "a.txt"),
+                "changed dependency"
+            );
+            var afterDependency = RunHash(root);
+            Assert.NotEqual(baseHash, afterDependency);
+
+            File.WriteAllText(
+                Path.Combine(root, "src", "MARS.Shared", "MARS.Shared.Constants", "constants.txt"),
+                "changed implicit dependency"
+            );
+            var afterConstants = RunHash(root);
+            Assert.NotEqual(afterDependency, afterConstants);
+
+            File.WriteAllText(
+                Path.Combine(root, "src", "ServiceA", "service.txt"),
+                "changed service"
+            );
+            Assert.NotEqual(afterConstants, RunHash(root));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void HashIncludesDockerfileAndBuildConfig()
     {

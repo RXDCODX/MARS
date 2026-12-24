@@ -24,8 +24,13 @@ import re
 import shlex
 import subprocess
 import sys
+import xml.etree.ElementTree as ElementTree
 
-HASH_VERSION = "mars-docker-inputs-v1"
+HASH_VERSION = "mars-docker-inputs-v2"
+
+CONSTANTS_PROJECT = (
+    "src/MARS.Shared/MARS.Shared.Constants/MARS.Shared.Constants.csproj"
+)
 
 
 class InputHashError(Exception):
@@ -233,6 +238,121 @@ def _collect_files(
     return files
 
 
+def _project_index(
+    context: str, project_cache: dict | None = None
+) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """Карта csproj и их ProjectReference из src/ (с неявной ссылкой на Constants)."""
+    if project_cache is not None and "projects" in project_cache:
+        return project_cache["projects"]
+
+    projects: dict[str, str] = {}
+    references: dict[str, list[str]] = {}
+    src_root = os.path.join(context, "src")
+    skipped = {"obj", "bin", "node_modules", ".git"}
+
+    if os.path.isdir(src_root):
+        for base, directories, names in os.walk(src_root):
+            directories[:] = [name for name in directories if name not in skipped]
+            for name in names:
+                if not name.endswith(".csproj"):
+                    continue
+                absolute = os.path.join(base, name)
+                relative = _normalize_rel(os.path.relpath(absolute, context))
+                projects[relative] = _normalize_rel(os.path.relpath(base, context))
+
+    for relative in sorted(projects):
+        absolute = os.path.join(context, *relative.split("/"))
+        refs: list[str] = []
+        try:
+            document = ElementTree.parse(absolute).getroot()
+        except (ElementTree.ParseError, OSError):
+            references[relative] = refs
+            continue
+        for element in document.iter():
+            if element.tag.rsplit("}", 1)[-1] != "ProjectReference":
+                continue
+            include = element.attrib.get("Include")
+            if not include:
+                continue
+            target = os.path.normpath(
+                os.path.join(
+                    os.path.dirname(absolute),
+                    include.replace("\\", "/"),
+                )
+            )
+            refs.append(_normalize_rel(os.path.relpath(target, context)))
+        references[relative] = refs
+
+    if CONSTANTS_PROJECT in projects:
+        for relative in projects:
+            if relative == CONSTANTS_PROJECT:
+                continue
+            refs = references.setdefault(relative, [])
+            if CONSTANTS_PROJECT not in refs:
+                refs.append(CONSTANTS_PROJECT)
+
+    result = (projects, references)
+    if project_cache is not None:
+        project_cache["projects"] = result
+    return result
+
+
+def _project_closure(
+    start: str, references: dict[str, list[str]]
+) -> set[str]:
+    seen = {start}
+    pending = [start]
+    while pending:
+        current = pending.pop()
+        for reference in references.get(current, ()):
+            if reference not in seen:
+                seen.add(reference)
+                pending.append(reference)
+    return seen
+
+
+def _publish_project(dockerfile: str) -> str | None:
+    for instruction in _dockerfile_instructions(dockerfile):
+        match = re.search(
+            r"\bdotnet\s+publish\s+[\"']?([^\"'\s]+\.csproj)",
+            instruction,
+        )
+        if match:
+            return _normalize_rel(match.group(1))
+    return None
+
+
+def _filter_to_project_closure(
+    context: str,
+    dockerfile: str,
+    files: dict[str, str],
+    project_cache: dict | None,
+) -> dict[str, str]:
+    host = _publish_project(dockerfile)
+    if host is None:
+        return files
+
+    project_dirs, references = _project_index(context, project_cache)
+    if host not in project_dirs:
+        return files
+
+    closure = _project_closure(host, references)
+    ordered = sorted(project_dirs.items(), key=lambda item: len(item[1]), reverse=True)
+    filtered: dict[str, str] = {}
+
+    for relative, absolute in files.items():
+        owner = None
+        for project, directory in ordered:
+            if relative.startswith(directory + "/"):
+                owner = project
+                break
+        if owner is not None and owner not in closure:
+            continue
+        filtered[relative] = absolute
+
+    return filtered
+
+
 def _file_digest(path: str, cache: dict[str, str]) -> str:
     cached = cache.get(path)
     if cached is not None:
@@ -268,6 +388,7 @@ def compute_hash(
     dockerfile: str,
     build_config: dict,
     digest_cache: dict[str, str],
+    project_cache: dict | None = None,
 ) -> str:
     root = os.path.abspath(root)
     context = os.path.abspath(context)
@@ -278,6 +399,9 @@ def compute_hash(
 
     ignore = DockerIgnore(context)
     files = _collect_files(context, dockerfile, ignore)
+    files = _filter_to_project_closure(
+        context, dockerfile, files, project_cache
+    )
 
     try:
         dockerfile_relative = _normalize_rel(
@@ -370,6 +494,7 @@ def command_plan(argv: list[str]) -> int:
     project = data.get("name") or "default"
     services = data.get("services") or {}
     digest_cache: dict[str, str] = {}
+    project_cache: dict = {}
     lines: list[str] = []
 
     for service, definition in sorted(services.items()):
@@ -393,7 +518,12 @@ def command_plan(argv: list[str]) -> int:
 
         try:
             value = compute_hash(
-                root, context_abs, dockerfile_abs, build_config, digest_cache
+                root,
+                context_abs,
+                dockerfile_abs,
+                build_config,
+                digest_cache,
+                project_cache,
             )
         except InputHashError as error:
             raise InputHashError(f"{service}: {error}") from error
