@@ -62,7 +62,7 @@ public class SoundRequestUserQueueRelationalTests
     }
 
     [Fact]
-    public async Task RemoveFromQueueAsync_WhenNextItemIsReferencedByState_DoesNotBreakForeignKeys()
+    public async Task RemoveFromQueueAsync_WhenNextItemIsRemoved_KeepsCurrentStateReference()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var ids = await SeedQueueAsync();

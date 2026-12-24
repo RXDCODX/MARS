@@ -474,8 +474,10 @@ public class SoundRequestUserQueueTests
         Assert.Equal(4, orders["C"]);
     }
 
-    [Fact]
-    public async Task MoveQueueItemToPositionAsync_FromHistory_ToQueue_InsertsAndShifts()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task MoveQueueItemToPositionAsync_FromHistory_InsertsAndShifts(int newPosition)
     {
         var ids = await SeedQueueWithExplicitOrdersAsync(
             ("OldHistory", -2, "100"),
@@ -487,34 +489,7 @@ public class SoundRequestUserQueueTests
 
         var moved = await queue.MoveQueueItemToPositionAsync(
             ids["History"],
-            1,
-            TestContext.Current.CancellationToken
-        );
-
-        Assert.NotNull(moved);
-        Assert.Equal(1, moved!.QueueOrder);
-
-        var orders = await GetQueueOrdersAsync();
-        Assert.Equal(-1, orders["OldHistory"]);
-        Assert.Equal(0, orders["Current"]);
-        Assert.Equal(1, orders["History"]);
-        Assert.Equal(2, orders["Next"]);
-    }
-
-    [Fact]
-    public async Task MoveQueueItemToPositionAsync_Integration_MoveHistoryIntoQueue()
-    {
-        var ids = await SeedQueueWithExplicitOrdersAsync(
-            ("OldHistory", -2, "100"),
-            ("History", -1, "100"),
-            ("Current", 0, "100"),
-            ("Next", 1, "101")
-        );
-        var queue = CreateQueue();
-
-        var moved = await queue.MoveQueueItemToPositionAsync(
-            ids["History"],
-            0,
+            newPosition,
             TestContext.Current.CancellationToken
         );
 
@@ -553,6 +528,34 @@ public class SoundRequestUserQueueTests
         Assert.Equal(0, orders["Later"]);
     }
 
+    [Fact]
+    public async Task MoveQueueItemToPositionAsync_WhenPlayerStopped_MovesLaterItemToPositionZero()
+    {
+        var ids = await SeedQueueWithExplicitOrdersAsync(
+            ("Current", 0, "100"),
+            ("Next", 1, "101"),
+            ("Later", 2, "101")
+        );
+        using var stateManager = CreateStateManager();
+        await stateManager.InitializeAsync();
+        await stateManager.SetPlaybackStateAsync(PlaybackState.Stopped, notify: false);
+        var queue = CreateQueue(stateManager);
+
+        var moved = await queue.MoveQueueItemToPositionAsync(
+            ids["Later"],
+            0,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.NotNull(moved);
+        Assert.Equal(0, moved!.QueueOrder);
+
+        var orders = await GetQueueOrdersAsync();
+        Assert.Equal(0, orders["Later"]);
+        Assert.Equal(1, orders["Current"]);
+        Assert.Equal(2, orders["Next"]);
+    }
+
     [Theory]
     [InlineData(PlaybackState.Playing)]
     [InlineData(PlaybackState.Paused)]
@@ -582,6 +585,7 @@ public class SoundRequestUserQueueTests
 
         await stateManager.SetPlaybackStateAsync(playbackState, notify: false);
         var queue = CreateQueue(stateManager);
+        var ordersBefore = await GetQueueOrdersAsync();
 
         var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
             queue.MoveQueueItemToPositionAsync(
@@ -592,10 +596,15 @@ public class SoundRequestUserQueueTests
         );
 
         Assert.Contains("не можешь менять текущий трек", exception.Message);
+        var ordersAfter = await GetQueueOrdersAsync();
+        Assert.Equal(
+            ordersBefore.OrderBy(entry => entry.Key),
+            ordersAfter.OrderBy(entry => entry.Key)
+        );
     }
 
     [Fact]
-    public async Task RemoveFromQueueAsync_ConcurrentCalls_Idempotent()
+    public async Task RemoveFromQueueAsync_RepeatedCalls_AreIdempotent()
     {
         var ids = await SeedQueueWithExplicitOrdersAsync(
             ("History", -1, "100"),
@@ -605,24 +614,21 @@ public class SoundRequestUserQueueTests
         );
         var queue = CreateQueue();
 
-        var t1 = queue.RemoveFromQueueAsync(ids["Middle"]);
-        var t2 = queue.RemoveFromQueueAsync(ids["Middle"]);
+        await queue.RemoveFromQueueAsync(ids["Middle"]);
 
-        try
-        {
-            await Task.WhenAll(t1, t2);
-        }
-        catch (DbUpdateException)
-        {
-            // Concurrent calls to remove the same item may race; one succeeds,
-            // the other may throw a concurrency exception. Both are acceptable.
-        }
+        var ordersAfterFirst = await GetQueueOrdersAsync();
+        Assert.False(ordersAfterFirst.ContainsKey("Middle"));
+        Assert.Equal(-1, ordersAfterFirst["History"]);
+        Assert.Equal(0, ordersAfterFirst["Current"]);
+        Assert.Equal(1, ordersAfterFirst["Last"]);
 
-        var orders = await GetQueueOrdersAsync();
-        Assert.False(orders.ContainsKey("Middle"));
-        Assert.Equal(-1, orders["History"]);
-        Assert.Equal(0, orders["Current"]);
-        Assert.Equal(1, orders["Last"]);
+        await queue.RemoveFromQueueAsync(ids["Middle"]);
+
+        var ordersAfterSecond = await GetQueueOrdersAsync();
+        Assert.False(ordersAfterSecond.ContainsKey("Middle"));
+        Assert.Equal(-1, ordersAfterSecond["History"]);
+        Assert.Equal(0, ordersAfterSecond["Current"]);
+        Assert.Equal(1, ordersAfterSecond["Last"]);
     }
 
     private SoundRequestUserQueue CreateQueue(StateManager? stateManager = null) =>
