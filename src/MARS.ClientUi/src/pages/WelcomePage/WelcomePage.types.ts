@@ -24,6 +24,15 @@ export interface ServerStats {
   isTtsFilterEnabled: boolean;
   isDiscordTtsRelayEnabled: boolean;
   discordGatewayConnected: boolean;
+  discordGatewayState?: string | null;
+  discordGatewayLastConnectedAtUtc?: string | null;
+  discordGatewayLastDisconnectedAtUtc?: string | null;
+  discordGatewayDisconnectReason?: string | null;
+  discordGatewayLastError?: string | null;
+  discordGatewayLastHeartbeatAtUtc?: string | null;
+  discordGatewayLastHeartbeatLatencyMs?: number | null;
+  discordGatewayReconnectAttempts?: number | null;
+  discordGatewayNextReconnectAtUtc?: string | null;
   lavalinkConnected: boolean;
   ttsHubConnected: boolean;
   discordRelayState?: string | null;

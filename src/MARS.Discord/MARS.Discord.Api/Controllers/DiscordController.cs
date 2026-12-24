@@ -16,10 +16,35 @@ public class DiscordController(
     [HttpGet("status")]
     public ActionResult<DiscordOperationResult<DiscordStatusResponse>> GetStatus()
     {
+        var gatewayStatus =
+            gatewayService.GetGatewayStatus()
+            ?? new DiscordGatewayStatusSnapshot(
+                DiscordGatewayConnectionState.Disconnected,
+                gatewayService.IsConnected,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0,
+                null
+            );
         var status = new DiscordStatusResponse(
-            gatewayService.IsConnected,
+            gatewayStatus.IsConnected, // было IsConnected шлюза; сохраняем имя и смысл поля
             relayService.GetStatus()
-        );
+        )
+        {
+            State = gatewayStatus.State,
+            LastConnectedAtUtc = gatewayStatus.LastConnectedAtUtc,
+            LastDisconnectedAtUtc = gatewayStatus.LastDisconnectedAtUtc,
+            DisconnectReason = gatewayStatus.LastDisconnectReason,
+            LastError = gatewayStatus.LastError,
+            LastHeartbeatAtUtc = gatewayStatus.LastHeartbeatAtUtc,
+            LastHeartbeatLatencyMs = gatewayStatus.LastHeartbeatLatencyMs,
+            ReconnectAttempts = gatewayStatus.ReconnectAttempts,
+            NextReconnectAtUtc = gatewayStatus.NextReconnectAtUtc,
+        };
 
         return Ok(DiscordOperationResult<DiscordStatusResponse>.Ok("Status retrieved", status));
     }

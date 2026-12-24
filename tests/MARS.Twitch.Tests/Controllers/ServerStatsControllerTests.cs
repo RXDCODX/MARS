@@ -72,7 +72,12 @@ public class ServerStatsControllerTests
             .ReturnsAsync(
                 new DiscordStatus(
                     true,
-                    new DiscordRelayStatus(true, true, true, true, true, true, null)
+                    new DiscordRelayStatus(true, true, true, true, true, true, null),
+                    State: "Connected",
+                    LastConnectedAtUtc: new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero),
+                    LastHeartbeatAtUtc: new DateTimeOffset(2026, 12, 25, 10, 0, 30, TimeSpan.Zero),
+                    LastHeartbeatLatencyMs: 42,
+                    ReconnectAttempts: 1
                 )
             );
 
@@ -155,6 +160,12 @@ public class ServerStatsControllerTests
         Assert.True(payload.Result.IsTtsFilterEnabled);
         Assert.True(payload.Result.IsDiscordTtsRelayEnabled);
         Assert.Equal("routing-active", payload.Result.DiscordRelayState);
+        Assert.True(payload.Result.DiscordGatewayConnected);
+        Assert.Equal("Connected", payload.Result.DiscordGatewayState);
+        Assert.Equal(42, payload.Result.DiscordGatewayLastHeartbeatLatencyMs);
+        Assert.Equal(1, payload.Result.DiscordGatewayReconnectAttempts);
+        Assert.NotNull(payload.Result.DiscordGatewayLastConnectedAtUtc);
+        Assert.NotNull(payload.Result.DiscordGatewayLastHeartbeatAtUtc);
     }
 
     /// <summary>

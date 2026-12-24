@@ -29,6 +29,15 @@ public class ServerStatsResponse
     public bool IsTtsFilterEnabled { get; set; }
     public bool IsDiscordTtsRelayEnabled { get; set; }
     public bool DiscordGatewayConnected { get; set; }
+    public string? DiscordGatewayState { get; set; }
+    public DateTimeOffset? DiscordGatewayLastConnectedAtUtc { get; set; }
+    public DateTimeOffset? DiscordGatewayLastDisconnectedAtUtc { get; set; }
+    public string? DiscordGatewayDisconnectReason { get; set; }
+    public string? DiscordGatewayLastError { get; set; }
+    public DateTimeOffset? DiscordGatewayLastHeartbeatAtUtc { get; set; }
+    public int? DiscordGatewayLastHeartbeatLatencyMs { get; set; }
+    public int DiscordGatewayReconnectAttempts { get; set; }
+    public DateTimeOffset? DiscordGatewayNextReconnectAtUtc { get; set; }
     public bool LavalinkConnected { get; set; }
     public bool TtsHubConnected { get; set; }
 

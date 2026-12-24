@@ -277,6 +277,80 @@ describe("WelcomePage", () => {
     }
   });
 
+  it("показывает диагностику Discord Gateway при подключении", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordGatewayState: "Connected",
+      discordGatewayLastHeartbeatAtUtc: new Date().toISOString(),
+      discordGatewayLastHeartbeatLatencyMs: 37,
+      discordGatewayReconnectAttempts: 0,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-discord-gateway");
+    expect(card).toHaveTextContent("Discord Gateway");
+    expect(card).toHaveTextContent("Подключено");
+    expect(card).toHaveTextContent("Heartbeat:");
+    expect(card).toHaveTextContent("37 мс");
+    expect(card).not.toHaveTextContent("Попыток переподключения");
+  });
+
+  it("показывает переподключение Discord Gateway с причиной, ошибкой и попытками", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordGatewayConnected: false,
+      discordGatewayState: "Reconnecting",
+      discordGatewayDisconnectReason: "heartbeat-timeout",
+      discordGatewayLastError: "heartbeat не приходил 120с",
+      discordGatewayReconnectAttempts: 3,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-discord-gateway");
+    expect(card).toHaveTextContent("Переподключение");
+    expect(card).toHaveTextContent("Причина: heartbeat не приходил");
+    expect(card).toHaveTextContent("Ошибка: heartbeat не приходил 120с");
+    expect(card).toHaveTextContent("Попыток переподключения: 3");
+  });
+
+  it("показывает ошибку невалидного токена Discord Gateway", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordGatewayConnected: false,
+      discordGatewayState: "Faulted",
+      discordGatewayDisconnectReason: "token-unauthorized",
+      discordGatewayLastError: "401 Unauthorized",
+      discordGatewayReconnectAttempts: 2,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-discord-gateway");
+    expect(card).toHaveTextContent("Ошибка");
+    expect(card).toHaveTextContent("Причина: токен Discord отклонён");
+    expect(card).toHaveTextContent("Ошибка: 401 Unauthorized");
+    expect(card).toHaveTextContent("Попыток переподключения: 2");
+  });
+
+  it("показывает отключённый Discord Gateway по старому флагу без состояния", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordGatewayConnected: false,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-discord-gateway");
+    expect(card).toHaveTextContent("Отключено");
+    expect(card).toHaveTextContent("Нет соединения с Discord");
+  });
+
   it("показывает описания relay в состояниях routing-active и lavalink-down", async () => {
     const { default: WelcomePage } = await import("./WelcomePage");
 

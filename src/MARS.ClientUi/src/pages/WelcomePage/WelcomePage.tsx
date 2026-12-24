@@ -15,11 +15,15 @@ import RandomMemCard from "./components/RandomMemCard";
 import ServiceTiles from "./components/ServiceTiles";
 import SoundRequestCard from "./components/SoundRequestCard";
 import StatCard from "./components/StatCard";
-import StatusCard from "./components/StatusCard";
+import StatusCard, { type StatusTone } from "./components/StatusCard";
 import WaifuCountCard from "./components/WaifuCountCard";
 import WeddingAnniversaryCard from "./components/WeddingAnniversaryCard";
 import { loadServerStats } from "./welcomeApi";
-import { formatBytes, formatUptime } from "./welcomeFormatters";
+import {
+  formatBytes,
+  formatRelativeTime,
+  formatUptime,
+} from "./welcomeFormatters";
 import type { ServerStats } from "./WelcomePage.types";
 
 type MetricKey = "cpu" | "memory" | "gc" | "uptime" | "threads";
@@ -75,6 +79,88 @@ const ttsState = (stats: ServerStats): string => {
   return stats.isTtsServiceAvailable ? "Плеер не подключён" : "Недоступно";
 };
 
+const DISCORD_GATEWAY_STATES: Record<
+  string,
+  { state: string; tone: StatusTone }
+> = {
+  Connected: { state: "Подключено", tone: "ok" },
+  Connecting: { state: "Подключение…", tone: "warning" },
+  Reconnecting: { state: "Переподключение", tone: "warning" },
+  Faulted: { state: "Ошибка", tone: "error" },
+  Disconnected: { state: "Отключено", tone: "error" },
+};
+
+const DISCORD_DISCONNECT_REASONS: Record<string, string> = {
+  "socket-closed": "соединение закрыто",
+  zombied: "нет ответа на heartbeat",
+  "heartbeat-timeout": "heartbeat не приходил",
+  "session-not-connected": "сессия gateway не активна",
+  "token-unauthorized": "токен Discord отклонён",
+  "token-missing": "токен Discord не задан",
+};
+
+interface DiscordGatewayView {
+  state: string;
+  tone: StatusTone;
+  description: string;
+}
+
+const describeDiscordGateway = (stats: ServerStats): DiscordGatewayView => {
+  const knownState = stats.discordGatewayState
+    ? DISCORD_GATEWAY_STATES[stats.discordGatewayState]
+    : undefined;
+  const state =
+    knownState ??
+    (stats.discordGatewayConnected
+      ? { state: "Подключено", tone: "ok" as const }
+      : { state: "Отключено", tone: "error" as const });
+
+  const parts: string[] = [];
+  const heartbeatAt = stats.discordGatewayLastHeartbeatAtUtc;
+  if (heartbeatAt) {
+    const latency = stats.discordGatewayLastHeartbeatLatencyMs;
+    parts.push(
+      `Heartbeat: ${formatRelativeTime(heartbeatAt)}${
+        typeof latency === "number" ? `, ${latency} мс` : ""
+      }`
+    );
+  } else if (state.state === "Подключено") {
+    parts.push("Heartbeat: нет данных");
+  }
+
+  if (stats.discordGatewayDisconnectReason) {
+    parts.push(
+      `Причина: ${
+        DISCORD_DISCONNECT_REASONS[stats.discordGatewayDisconnectReason] ??
+        stats.discordGatewayDisconnectReason
+      }`
+    );
+  }
+
+  if (stats.discordGatewayLastError) {
+    parts.push(`Ошибка: ${stats.discordGatewayLastError}`);
+  }
+
+  const attempts = stats.discordGatewayReconnectAttempts ?? 0;
+  if (attempts > 0) {
+    parts.push(`Попыток переподключения: ${attempts}`);
+  }
+
+  if (parts.length === 0) {
+    parts.push(
+      stats.discordGatewayConnected
+        ? "Нет данных о heartbeat"
+        : "Нет соединения с Discord"
+    );
+  }
+
+  return {
+    state: state.state,
+    tone: state.tone,
+    description: parts.join(" · "),
+  };
+};
+
 const WelcomePage: React.FC = () => {
   const [metric, setMetric] = useState<MetricKey | null>(null);
 
@@ -121,6 +207,7 @@ const WelcomePage: React.FC = () => {
   );
 
   const stats = serverStats.data;
+  const gateway = stats ? describeDiscordGateway(stats) : null;
   const services = overview.data?.services ?? [];
 
   const aggregate = useMemo(() => {
@@ -171,7 +258,7 @@ const WelcomePage: React.FC = () => {
           />
         )}
 
-        {stats && (
+        {stats && gateway && (
           <>
             <section
               aria-label="Основные метрики"
@@ -299,6 +386,14 @@ const WelcomePage: React.FC = () => {
                 icon="🔇"
                 tone={toggleTone(stats.isTtsFilterEnabled)}
                 dataTestId="stat-tts-filter"
+              />
+              <StatusCard
+                title="Discord Gateway"
+                state={gateway.state}
+                description={gateway.description}
+                icon="🛰️"
+                tone={gateway.tone}
+                dataTestId="stat-discord-gateway"
               />
               <StatusCard
                 title="Discord TTS Relay"
