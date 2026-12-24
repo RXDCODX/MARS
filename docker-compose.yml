@@ -95,6 +95,10 @@ services:
   postgres:
     image: postgres:18
     restart: unless-stopped
+    # Штатная остановка должна дать Postgres завершиться чисто: иначе после
+    # убийства контейнера PG18 при следующем старте делает полный fsync каталога
+    # данных (на медленном диске — минуты).
+    stop_grace_period: 60s
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mars}
       POSTGRES_USER: ${POSTGRES_USER:-mars}
@@ -149,10 +153,13 @@ services:
       # зеленеет ровно там, где подключиться можно, — уже после создания баз
       # сервисов из 01-databases.sh.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-mars} -d ${POSTGRES_DB:-mars}"]
-      interval: 5s
+      # После прерванной остановки PG18 синхронизирует весь каталог данных
+      # (fsync занимал ~10 минут), поэтому окно до unhealthy должно переживать
+      # recovery: 300s + 90 × 10s ≈ 20 минут.
+      interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 10s
+      retries: 90
+      start_period: 300s
     networks:
       - mars-network
 
@@ -774,10 +781,13 @@ services:
       - tempo_data:/var/tempo
     healthcheck:
       test: ["CMD", "/tempo", "-health"]
+      # backend-worker при старте синхронно опрашивает blocklist: на томе с
+      # ~30k блоков это занимало ~6 минут, старые 20s + 12×10s не дожидались.
+      # 480s + 12×10s ≈ 10 минут до unhealthy.
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      start_period: 480s
     networks:
       - mars-network
 
