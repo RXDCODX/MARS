@@ -21,6 +21,9 @@ public sealed class CookieLogsService(
 {
     private const string StorageUnavailableMessage =
         "Хранилище журнала cookies недоступно. Повторите попытку позже.";
+    private const string UserscriptStateUnavailableMessage =
+        "Хранилище состояния userscript cookies недоступно. Повторите попытку позже.";
+    private const string UnknownProviderMessage = "Неизвестный провайдер cookies.";
     private const int MaxLoaderVersionLength = 64;
 
     private static readonly Regex ActionPattern = new(
@@ -169,6 +172,150 @@ public sealed class CookieLogsService(
         }
 
         return OperationResult.Ok();
+    }
+
+    public async Task<
+        OperationResult<CookieUserscriptHeartbeatResultDto>
+    > RecordUserscriptHeartbeatAsync(
+        CookieUserscriptHeartbeatRequest? request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (request is null)
+        {
+            return OperationResult<CookieUserscriptHeartbeatResultDto>.Fail(
+                "Пустой heartbeat userscript."
+            );
+        }
+
+        if (
+            string.IsNullOrWhiteSpace(request.Provider)
+            || !CookieProviderIds.TryParse(request.Provider, out var provider)
+        )
+        {
+            return OperationResult<CookieUserscriptHeartbeatResultDto>.Fail(
+                "Провайдер cookies обязателен и должен быть известен."
+            );
+        }
+
+        if (userscriptStateStore is null)
+        {
+            return OperationResult<CookieUserscriptHeartbeatResultDto>.Ok(
+                new CookieUserscriptHeartbeatResultDto(false)
+            );
+        }
+
+        var loaderVersion = SanitizeLoaderVersion(request.LoaderVersion);
+        var scriptRevision = request.ScriptRevision is >= 0 ? request.ScriptRevision : null;
+        var seenAtUtc = timeProvider.GetUtcNow();
+
+        try
+        {
+            await userscriptStateStore.RecordUserscriptHeartbeatAsync(
+                provider,
+                seenAtUtc,
+                "heartbeat",
+                loaderVersion,
+                scriptRevision,
+                request.Capabilities,
+                cancellationToken
+            );
+            var states = await userscriptStateStore.GetAllAsync(cancellationToken);
+            var state = states.FirstOrDefault(item => item.Provider == provider);
+
+            return OperationResult<CookieUserscriptHeartbeatResultDto>.Ok(
+                new CookieUserscriptHeartbeatResultDto(state?.SyncRequestPending == true)
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось обработать heartbeat userscript cookies {Provider}.",
+                CookieProviderIds.ToSlug(provider)
+            );
+
+            return OperationResult<CookieUserscriptHeartbeatResultDto>.Ok(
+                new CookieUserscriptHeartbeatResultDto(false)
+            );
+        }
+    }
+
+    public async Task<OperationResult> RequestUserscriptSyncAsync(
+        string provider,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!CookieProviderIds.TryParse(provider, out var cookieProvider))
+        {
+            return OperationResult.Fail(UnknownProviderMessage);
+        }
+
+        return await RequestUserscriptCommandAsync(
+            cookieProvider,
+            "запрос синхронизации",
+            (store, requestedAtUtc) =>
+                store.RequestSyncAsync(cookieProvider, requestedAtUtc, cancellationToken),
+            cancellationToken
+        );
+    }
+
+    public async Task<OperationResult> RequestUserscriptPingAsync(
+        string provider,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!CookieProviderIds.TryParse(provider, out var cookieProvider))
+        {
+            return OperationResult.Fail(UnknownProviderMessage);
+        }
+
+        return await RequestUserscriptCommandAsync(
+            cookieProvider,
+            "запрос ping",
+            (store, requestedAtUtc) =>
+                store.RequestPingAsync(cookieProvider, requestedAtUtc, cancellationToken),
+            cancellationToken
+        );
+    }
+
+    private async Task<OperationResult> RequestUserscriptCommandAsync(
+        CookieProvider provider,
+        string commandName,
+        Func<ICookieUserscriptStateStore, DateTimeOffset, Task> request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (userscriptStateStore is null)
+        {
+            return OperationResult.Fail(UserscriptStateUnavailableMessage);
+        }
+
+        try
+        {
+            await request(userscriptStateStore, timeProvider.GetUtcNow());
+
+            return OperationResult.Ok();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось выполнить {Command} userscript cookies {Provider}.",
+                commandName,
+                CookieProviderIds.ToSlug(provider)
+            );
+
+            return OperationResult.Fail(UserscriptStateUnavailableMessage);
+        }
     }
 
     private async Task UpdateUserscriptStateAsync(

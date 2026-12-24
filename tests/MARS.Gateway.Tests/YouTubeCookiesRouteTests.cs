@@ -14,6 +14,7 @@ public sealed class YouTubeCookiesRouteTests
         ("youtube-cookies-userscript-file", "/api/YouTube/cookies/userscript.user.js"),
         ("youtube-cookies-userscript-runtime", "/api/YouTube/cookies/userscript-runtime"),
         ("youtube-cookies-client-log", "/api/YouTube/cookies/userscript/client-log"),
+        ("youtube-cookies-heartbeat", "/api/YouTube/cookies/userscript/heartbeat"),
     ];
 
     [Fact]

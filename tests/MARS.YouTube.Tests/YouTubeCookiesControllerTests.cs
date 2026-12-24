@@ -1,4 +1,5 @@
 using MARS.Shared.Contracts.YouTube.Rest;
+using MARS.Shared.Kernel;
 using MARS.YouTube.Api.Rest.Controllers;
 using MARS.YouTube.Application.Services;
 using Microsoft.AspNetCore.Http;
@@ -49,10 +50,52 @@ public class YouTubeCookiesControllerTests
         );
         var delete = await controller.Delete("unknown", TestContext.Current.CancellationToken);
         var verify = await controller.Verify("unknown", TestContext.Current.CancellationToken);
+        var syncRequest = await controller.RequestUserscriptSync(
+            "unknown",
+            TestContext.Current.CancellationToken
+        );
+        var pingRequest = await controller.RequestUserscriptPing(
+            "unknown",
+            TestContext.Current.CancellationToken
+        );
 
         AssertProblem(upload.Result);
         AssertProblem(delete.Result);
         AssertProblem(verify.Result);
+        AssertProblem(syncRequest.Result);
+        AssertProblem(pingRequest.Result);
+    }
+
+    [Fact]
+    public async Task UserscriptCommandsDelegateAndReturnEnvelope()
+    {
+        var logs = new StubLogsService();
+        var controller = Create(new StubManagedCookiesService(), logs);
+
+        var sync = await controller.RequestUserscriptSync(
+            "youtube",
+            TestContext.Current.CancellationToken
+        );
+        var ping = await controller.RequestUserscriptPing(
+            "yandex-music",
+            TestContext.Current.CancellationToken
+        );
+
+        var syncOk = Assert.IsType<OkObjectResult>(sync.Result);
+        Assert.True(Assert.IsType<MARS.Shared.Kernel.OperationResult>(syncOk.Value).Success);
+        var pingOk = Assert.IsType<OkObjectResult>(ping.Result);
+        Assert.True(Assert.IsType<MARS.Shared.Kernel.OperationResult>(pingOk.Value).Success);
+        Assert.Equal(["youtube", "yandex-music"], logs.RequestedProviders);
+
+        logs.CommandResult = MARS.Shared.Kernel.OperationResult.Fail("storage down");
+        var failed = await controller.RequestUserscriptSync(
+            "youtube",
+            TestContext.Current.CancellationToken
+        );
+        var failedOk = Assert.IsType<OkObjectResult>(failed.Result);
+        var envelope = Assert.IsType<MARS.Shared.Kernel.OperationResult>(failedOk.Value);
+        Assert.False(envelope.Success);
+        Assert.Equal("storage down", envelope.ErrorMessage);
     }
 
     [Fact]
@@ -129,8 +172,11 @@ public class YouTubeCookiesControllerTests
         Assert.Equal("yandex-music", service.LastVerifyProvider);
     }
 
-    private static YouTubeCookiesController Create(IManagedCookiesService service) =>
-        new(service, new StubCookieHealthService())
+    private static YouTubeCookiesController Create(
+        IManagedCookiesService service,
+        ICookieLogsService? logs = null
+    ) =>
+        new(service, new StubCookieHealthService(), logs ?? new StubLogsService())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
@@ -149,6 +195,53 @@ public class YouTubeCookiesControllerTests
 
         public Task<CookieHealthDto> GetHealthAsync(CancellationToken cancellationToken) =>
             Task.FromResult(Health);
+    }
+
+    private sealed class StubLogsService : ICookieLogsService
+    {
+        public List<string> RequestedProviders { get; } = [];
+
+        public MARS.Shared.Kernel.OperationResult CommandResult { get; set; } =
+            MARS.Shared.Kernel.OperationResult.Ok();
+
+        public Task<OperationResult<IReadOnlyList<CookieEventDto>>> GetLogsAsync(
+            string? provider,
+            string? source,
+            int? limit,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult> RecordClientLogAsync(
+            CookieClientLogRequest? request,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<
+            OperationResult<CookieUserscriptHeartbeatResultDto>
+        > RecordUserscriptHeartbeatAsync(
+            CookieUserscriptHeartbeatRequest? request,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult> RequestUserscriptSyncAsync(
+            string provider,
+            CancellationToken cancellationToken
+        )
+        {
+            RequestedProviders.Add(provider);
+
+            return Task.FromResult(CommandResult);
+        }
+
+        public Task<OperationResult> RequestUserscriptPingAsync(
+            string provider,
+            CancellationToken cancellationToken
+        )
+        {
+            RequestedProviders.Add(provider);
+
+            return Task.FromResult(CommandResult);
+        }
     }
 
     private sealed class StubManagedCookiesService : IManagedCookiesService

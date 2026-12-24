@@ -34,6 +34,8 @@ const mocks = vi.hoisted(() => ({
   setUserscriptRevisionPinned: vi.fn(),
   getLogs: vi.fn(),
   getUserscriptLoader: vi.fn(),
+  requestUserscriptSync: vi.fn(),
+  pingUserscript: vi.fn(),
 }));
 
 vi.mock("@/shared/api/manual/youtubeCookies", async importOriginal => {
@@ -57,6 +59,8 @@ vi.mock("@/shared/api/manual/youtubeCookies", async importOriginal => {
       setUserscriptRevisionPinned = mocks.setUserscriptRevisionPinned;
       getLogs = mocks.getLogs;
       getUserscriptLoader = mocks.getUserscriptLoader;
+      requestUserscriptSync = mocks.requestUserscriptSync;
+      pingUserscript = mocks.pingUserscript;
     },
   };
 });
@@ -235,6 +239,15 @@ const waitForCards = async () => {
   await screen.findByTestId("media-cookie-provider-yandex-music");
 };
 
+const openTab = (tab: string) => {
+  fireEvent.click(screen.getByTestId(`media-cookies-tab-${tab}`));
+};
+
+const openProviders = async () => {
+  await waitForCards();
+  openTab("cookies");
+};
+
 const cardOf = (provider: "youtube" | "yandex-music") =>
   screen.getByTestId(`media-cookie-provider-${provider}`);
 
@@ -344,6 +357,16 @@ describe("MediaCookiesPage", () => {
     mocks.getUserscriptLoader.mockResolvedValue(
       "// ==UserScript==\n// loader\n"
     );
+    mocks.requestUserscriptSync.mockResolvedValue({
+      success: true,
+      errorMessage: undefined,
+      statusCode: 200,
+    });
+    mocks.pingUserscript.mockResolvedValue({
+      success: true,
+      errorMessage: undefined,
+      statusCode: 200,
+    });
   });
 
   afterEach(() => {
@@ -358,7 +381,7 @@ describe("MediaCookiesPage", () => {
       screen.getByRole("heading", { name: "Cookies медиа", level: 1 })
     ).toBeTruthy();
 
-    await waitForCards();
+    await openProviders();
 
     expect(mocks.getStatus).toHaveBeenCalledTimes(1);
 
@@ -435,7 +458,7 @@ describe("MediaCookiesPage", () => {
     );
 
     renderPage();
-    await waitForCards();
+    await openProviders();
 
     expect(
       screen.getByText("Хранилище управляемых cookies недоступно")
@@ -481,7 +504,7 @@ describe("MediaCookiesPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
 
-    await waitForCards();
+    await openProviders();
     expect(mocks.getStatus).toHaveBeenCalledTimes(2);
   });
 
@@ -510,7 +533,7 @@ describe("MediaCookiesPage", () => {
 
   it("показывает кнопку ключа при 401 во время обновления состояния", async () => {
     renderPage();
-    await waitForCards();
+    await openProviders();
 
     mocks.getStatus.mockRejectedValueOnce(
       new MediaCookiesHttpError(
@@ -550,7 +573,7 @@ describe("MediaCookiesPage", () => {
       setServiceApiKey("test-service-key");
     });
 
-    await waitForCards();
+    await openProviders();
     expect(mocks.getStatus).toHaveBeenCalledTimes(2);
     await waitFor(() => {
       expect(mocks.getUserscript.mock.calls.length).toBeGreaterThan(
@@ -593,7 +616,7 @@ describe("MediaCookiesPage", () => {
     );
 
     renderPage();
-    await waitForCards();
+    await openProviders();
 
     const file = cookieFile();
     selectFile("youtube", file);
@@ -625,7 +648,7 @@ describe("MediaCookiesPage", () => {
     mocks.upload.mockReturnValue(pending.promise);
 
     renderPage();
-    await waitForCards();
+    await openProviders();
 
     const youtube = cardOf("youtube");
     selectFile("youtube", cookieFile());
@@ -694,7 +717,7 @@ describe("MediaCookiesPage", () => {
       );
 
       renderPage();
-      await waitForCards();
+      await openProviders();
 
       const youtube = cardOf("youtube");
       selectFile("youtube", cookieFile());
@@ -731,7 +754,7 @@ describe("MediaCookiesPage", () => {
       );
 
     renderPage();
-    await waitForCards();
+    await openProviders();
     const youtube = cardOf("youtube");
     const uploadButton = () =>
       within(youtube).getByRole("button", {
@@ -761,7 +784,7 @@ describe("MediaCookiesPage", () => {
 
   it("проверяет размер файла до отправки и не вызывает API", async () => {
     renderPage();
-    await waitForCards();
+    await openProviders();
 
     const bigFile = cookieFile("x".repeat(256 * 1024 + 1), "big-cookies.txt");
 
@@ -780,7 +803,7 @@ describe("MediaCookiesPage", () => {
 
   it("удаляет cookies только после подтверждения; отмена ничего не делает", async () => {
     renderPage();
-    await waitForCards();
+    await openProviders();
 
     const youtube = cardOf("youtube");
 
@@ -834,7 +857,7 @@ describe("MediaCookiesPage", () => {
     );
 
     renderPage();
-    await waitForCards();
+    await openProviders();
     const youtube = cardOf("youtube");
 
     fireEvent.click(
@@ -878,7 +901,7 @@ describe("MediaCookiesPage", () => {
     );
 
     renderPage();
-    await waitForCards();
+    await openProviders();
     const youtube = cardOf("youtube");
 
     fireEvent.click(
@@ -923,7 +946,7 @@ describe("MediaCookiesPage", () => {
       );
 
     renderPage();
-    await waitForCards();
+    await openProviders();
     const youtube = cardOf("youtube");
     const verifyButton = within(youtube).getByRole("button", {
       name: "Проверить cookies YouTube",
@@ -947,7 +970,7 @@ describe("MediaCookiesPage", () => {
     mocks.verify.mockReturnValue(pending.promise);
 
     renderPage();
-    await waitForCards();
+    await openProviders();
     const youtube = cardOf("youtube");
     const verifyButton = within(youtube).getByRole("button", {
       name: "Проверить cookies YouTube",
@@ -974,6 +997,8 @@ describe("MediaCookiesPage", () => {
         level: 2,
       })
     ).toBeTruthy();
+
+    openTab("script");
     expect(
       screen.getByRole("heading", {
         name: "Редактируемое тело userscript",
@@ -983,13 +1008,15 @@ describe("MediaCookiesPage", () => {
     expect(
       screen.getByRole("heading", { name: "История ревизий", level: 2 })
     ).toBeTruthy();
-    expect(
-      screen.getByRole("heading", { name: "Логи cookies", level: 2 })
-    ).toBeTruthy();
     expect(await screen.findByLabelText("Код userscript")).toHaveValue(
       "return 1;\n"
     );
     expect(await screen.findByTestId("media-cookie-revision-2")).toBeTruthy();
+
+    openTab("logs");
+    expect(
+      screen.getByRole("heading", { name: "Логи cookies", level: 2 })
+    ).toBeTruthy();
     expect(await screen.findByText("Логов cookies пока нет.")).toBeTruthy();
   });
 
@@ -997,7 +1024,7 @@ describe("MediaCookiesPage", () => {
     mocks.upload.mockRejectedValue(new Error("Сервис недоступен"));
 
     renderPage();
-    await waitForCards();
+    await openProviders();
     const youtube = cardOf("youtube");
     selectFile("youtube", cookieFile());
     fireEvent.click(
@@ -1014,15 +1041,8 @@ describe("MediaCookiesPage", () => {
 
   it("показывает панель состояния связки, этапы и бейдж вердикта в карточке", async () => {
     renderPage();
-    await waitForCards();
+    await openProviders();
     await screen.findByText("Cookies YouTube работают.");
-
-    const panel = screen.getByRole("region", { name: "Состояние связки" });
-    expect(within(panel).getByText("Работает")).toBeTruthy();
-    expect(within(panel).getByText("Действий не требуется.")).toBeTruthy();
-    expect(
-      within(panel).getByTestId("media-cookie-health-stages")
-    ).toBeTruthy();
 
     const youtube = cardOf("youtube");
     expect(within(youtube).getByText("Работает")).toBeTruthy();
@@ -1035,6 +1055,14 @@ describe("MediaCookiesPage", () => {
     expect(
       within(cardOf("yandex-music")).getByText("Резервный файл")
     ).toBeTruthy();
+
+    openTab("diagnostics");
+    const panel = screen.getByRole("region", { name: "Состояние связки" });
+    expect(within(panel).getByText("Работает")).toBeTruthy();
+    expect(within(panel).getByText("Действий не требуется.")).toBeTruthy();
+    expect(
+      within(panel).getByTestId("media-cookie-health-stages")
+    ).toBeTruthy();
   });
 
   it("показывает загрузку вердикта в карточке до ответа health", async () => {
@@ -1043,16 +1071,19 @@ describe("MediaCookiesPage", () => {
     mocks.getHealth.mockReturnValueOnce(pendingHealth.promise);
 
     renderPage();
-    await waitForCards();
+    await openProviders();
 
     const youtube = cardOf("youtube");
     expect(within(youtube).getByText("Состояние загружается")).toBeTruthy();
+    openTab("diagnostics");
     expect(screen.getByText("Загрузка состояния связки...")).toBeTruthy();
 
     await act(async () => {
       pendingHealth.resolve(envelope(healthDto()));
     });
 
+    expect(await screen.findByText("Cookies YouTube работают.")).toBeTruthy();
+    openTab("cookies");
     expect(await within(youtube).findByText("Работает")).toBeTruthy();
   });
 
@@ -1060,12 +1091,7 @@ describe("MediaCookiesPage", () => {
     mocks.getHealth.mockRejectedValueOnce(new Error("Health недоступен"));
 
     renderPage();
-    await waitForCards();
-
-    expect(
-      await screen.findByText("Не удалось загрузить состояние связки")
-    ).toBeTruthy();
-    expect(screen.getByText("Health недоступен")).toBeTruthy();
+    await openProviders();
 
     const youtube = cardOf("youtube");
     expect(within(youtube).getByText("Состояние неизвестно")).toBeTruthy();
@@ -1075,18 +1101,25 @@ describe("MediaCookiesPage", () => {
       })
     ).not.toBeDisabled();
 
+    openTab("diagnostics");
+    expect(
+      await screen.findByText("Не удалось загрузить состояние связки")
+    ).toBeTruthy();
+    expect(screen.getByText("Health недоступен")).toBeTruthy();
+
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
 
     await waitFor(() => {
       expect(mocks.getHealth).toHaveBeenCalledTimes(2);
     });
     expect(await screen.findByText("Cookies YouTube работают.")).toBeTruthy();
+    openTab("cookies");
     expect(await within(youtube).findByText("Работает")).toBeTruthy();
   });
 
   it("обновляет состояние связки после операции и по кнопке «Обновить»", async () => {
     renderPage();
-    await waitForCards();
+    await openProviders();
     await screen.findByText("Cookies YouTube работают.");
 
     expect(mocks.getHealth).toHaveBeenCalledTimes(1);
@@ -1113,5 +1146,121 @@ describe("MediaCookiesPage", () => {
       expect(mocks.getHealth).toHaveBeenCalledTimes(3);
       expect(mocks.getStatus).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("по умолчанию открывает вкладку Userscript и переключает панели", async () => {
+    renderPage();
+    await waitForCards();
+
+    const userscriptTab = screen.getByTestId("media-cookies-tab-userscript");
+    expect(userscriptTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByTestId("media-cookies-panel-userscript")
+    ).not.toHaveAttribute("hidden");
+    expect(screen.getByTestId("media-cookie-userscript-panel")).toBeTruthy();
+    expect(screen.getByTestId("media-cookie-userscript-loader")).toBeTruthy();
+    expect(screen.getByTestId("media-cookies-panel-cookies")).toHaveAttribute(
+      "hidden"
+    );
+
+    openTab("cookies");
+    expect(screen.getByTestId("media-cookies-tab-cookies")).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(userscriptTab).toHaveAttribute("aria-selected", "false");
+    expect(
+      screen.getByTestId("media-cookies-panel-cookies")
+    ).not.toHaveAttribute("hidden");
+    expect(
+      screen.getByTestId("media-cookies-panel-userscript")
+    ).toHaveAttribute("hidden");
+    expect(
+      within(cardOf("youtube")).getByRole("button", {
+        name: "Заменить cookies YouTube",
+      })
+    ).toBeTruthy();
+
+    openTab("diagnostics");
+    expect(
+      screen.getByRole("region", { name: "Состояние связки" })
+    ).toBeTruthy();
+
+    openTab("script");
+    expect(
+      screen.getByRole("heading", {
+        name: "Редактируемое тело userscript",
+        level: 2,
+      })
+    ).toBeTruthy();
+    expect(screen.getByTestId("media-cookies-panel-script")).toBeTruthy();
+    expect(
+      within(screen.getByTestId("media-cookies-panel-script")).queryByTestId(
+        "media-cookie-userscript-loader"
+      )
+    ).toBeNull();
+    expect(await screen.findByLabelText("Код userscript")).toHaveValue(
+      "return 1;\n"
+    );
+
+    openTab("logs");
+    expect(
+      screen.getByRole("heading", { name: "Логи cookies", level: 2 })
+    ).toBeTruthy();
+    expect(await screen.findByText("Логов cookies пока нет.")).toBeTruthy();
+  });
+
+  it("переключает вкладки клавиатурой и не сбрасывает их при обновлении", async () => {
+    renderPage();
+    await waitForCards();
+
+    const userscriptTab = screen.getByTestId("media-cookies-tab-userscript");
+    userscriptTab.focus();
+    fireEvent.keyDown(userscriptTab, { key: "ArrowRight" });
+
+    const cookiesTab = screen.getByTestId("media-cookies-tab-cookies");
+    expect(cookiesTab).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement).toBe(cookiesTab);
+
+    fireEvent.keyDown(cookiesTab, { key: "End" });
+    const logsTab = screen.getByTestId("media-cookies-tab-logs");
+    expect(logsTab).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(logsTab, { key: "Home" });
+    expect(userscriptTab).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(userscriptTab, { key: "ArrowLeft" });
+    expect(logsTab).toHaveAttribute("aria-selected", "true");
+
+    openTab("cookies");
+    expect(cookiesTab).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Обновить состояние cookies" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.getStatus).toHaveBeenCalledTimes(2);
+    });
+    expect(cookiesTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByTestId("media-cookies-panel-cookies")
+    ).not.toHaveAttribute("hidden");
+  });
+
+  it("оставляет установку userscript на вкладке Userscript без данных health", async () => {
+    mocks.getHealth.mockRejectedValueOnce(new Error("Health недоступен"));
+
+    renderPage();
+    await waitForCards();
+    await screen.findByText("Не удалось загрузить состояние userscript");
+
+    expect(
+      screen.getByTestId("media-cookies-panel-userscript")
+    ).not.toHaveAttribute("hidden");
+    expect(
+      screen.getByTestId("media-cookie-userscript-installation")
+    ).toBeTruthy();
+    expect(screen.getByTestId("media-cookie-userscript-loader")).toBeTruthy();
   });
 });

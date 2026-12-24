@@ -188,6 +188,19 @@ public class YouTubeCookiesDbContext(DbContextOptions<YouTubeCookiesDbContext> o
         userscriptState
             .Property(item => item.LastSyncMatchesJar)
             .HasColumnName("last_sync_matches_jar");
+        userscriptState
+            .Property(item => item.Capabilities)
+            .HasColumnName("capabilities")
+            .HasColumnType("text");
+        userscriptState
+            .Property(item => item.CapabilitiesUpdatedAtUtc)
+            .HasColumnName("capabilities_updated_at_utc");
+        userscriptState
+            .Property(item => item.SyncRequestedAtUtc)
+            .HasColumnName("sync_requested_at_utc");
+        userscriptState
+            .Property(item => item.PingRequestedAtUtc)
+            .HasColumnName("ping_requested_at_utc");
 
         var probeState = modelBuilder.Entity<CookieProbeStateEntity>();
         probeState.ToTable("cookie_probe_state");

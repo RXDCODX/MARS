@@ -76,13 +76,19 @@ export type MediaCookieHealthVerdict =
   | "verification_unavailable"
   | "unavailable"
   | "not_configured"
-  | "environment_fallback";
+  | "environment_fallback"
+  | "capabilities-missing";
 
 export interface MediaCookieHealthClientLogDto {
   occurredAtUtc: string;
   level: string;
   action: string;
   message: string;
+}
+
+export interface MediaCookieHealthCapabilityDto {
+  key: string;
+  available: boolean;
 }
 
 export interface MediaCookieHealthUserscriptDto {
@@ -94,6 +100,9 @@ export interface MediaCookieHealthUserscriptDto {
   loaderOutdated: boolean;
   scriptRevision?: number | null;
   activeScriptRevision?: number | null;
+  capabilities?: MediaCookieHealthCapabilityDto[] | null;
+  syncRequestPending?: boolean | null;
+  pingPending?: boolean | null;
   lastClientLog?: MediaCookieHealthClientLogDto | null;
 }
 
@@ -359,6 +368,28 @@ export class YouTubeCookiesApi extends HttpClient<unknown> {
   ) =>
     this.requestEnvelope<MediaCookieOperationResultDto>({
       url: `/api/YouTube/cookies/${provider}/verify`,
+      method: "POST",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  requestUserscriptSync = (
+    provider: MediaCookieProvider,
+    parameters: MediaCookieRequestParameters = {}
+  ) =>
+    this.requestEnvelope<undefined>({
+      url: `/api/YouTube/cookies/${provider}/userscript/sync-request`,
+      method: "POST",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  pingUserscript = (
+    provider: MediaCookieProvider,
+    parameters: MediaCookieRequestParameters = {}
+  ) =>
+    this.requestEnvelope<undefined>({
+      url: `/api/YouTube/cookies/${provider}/userscript/ping`,
       method: "POST",
       signal: parameters.signal,
       headers: { Accept: "application/json" },

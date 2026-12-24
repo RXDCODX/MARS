@@ -234,7 +234,7 @@ public class CookieLogsServiceTests
                 "info",
                 "heartbeat",
                 "Userscript активен.",
-                "1.1.3",
+                "1.1.4",
                 4
             ),
             ct
@@ -246,7 +246,7 @@ public class CookieLogsServiceTests
         Assert.Equal(CookieProvider.YouTube, state.Provider);
         Assert.Equal(_time.GetUtcNow(), state.LastSeenAtUtc);
         Assert.Equal("heartbeat", state.LastSeenKind);
-        Assert.Equal("1.1.3", state.LoaderVersion);
+        Assert.Equal("1.1.4", state.LoaderVersion);
         Assert.Equal(4, state.ScriptRevision);
         Assert.Null(state.LastClientLogAtUtc);
         Assert.Null(state.LastClientLogLevel);
@@ -265,7 +265,7 @@ public class CookieLogsServiceTests
                 "error",
                 "runtime-exec-failed",
                 "boom",
-                " 1.1.3 ",
+                " 1.1.4 ",
                 2
             ),
             ct
@@ -275,7 +275,7 @@ public class CookieLogsServiceTests
         var state = Assert.Single(stateStore.Rows);
         Assert.Equal(_time.GetUtcNow(), state.LastSeenAtUtc);
         Assert.Equal("runtime-exec-failed", state.LastSeenKind);
-        Assert.Equal("1.1.3", state.LoaderVersion);
+        Assert.Equal("1.1.4", state.LoaderVersion);
         Assert.Equal(2, state.ScriptRevision);
         Assert.Equal(_time.GetUtcNow(), state.LastClientLogAtUtc);
         Assert.Equal("error", state.LastClientLogLevel);
@@ -304,6 +304,164 @@ public class CookieLogsServiceTests
         Assert.True(log.Success);
         var eventEntry = Assert.Single(_store.Events);
         Assert.Equal("sync-failed", eventEntry.Action);
+    }
+
+    [Fact]
+    public async Task HeartbeatRecordsFilteredCapabilitiesAndReturnsPendingSync()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore();
+        var service = CreateService(stateStore);
+        var ct = TestContext.Current.CancellationToken;
+
+        var request = await service.RequestUserscriptSyncAsync("youtube", ct);
+        var result = await service.RecordUserscriptHeartbeatAsync(
+            new CookieUserscriptHeartbeatRequest(
+                " YouTube ",
+                " 1.1.4 ",
+                4,
+                ["unknown", "gm-set-value", "gm-cookie", "gm-cookie"]
+            ),
+            ct
+        );
+
+        Assert.True(request.Success);
+        Assert.True(result.Success);
+        Assert.True(result.Result!.SyncRequested);
+        var state = Assert.Single(stateStore.Rows);
+        Assert.Equal(CookieProvider.YouTube, state.Provider);
+        Assert.Equal(_time.GetUtcNow(), state.LastSeenAtUtc);
+        Assert.Equal("heartbeat", state.LastSeenKind);
+        Assert.Equal("1.1.4", state.LoaderVersion);
+        Assert.Equal(4, state.ScriptRevision);
+        Assert.Equal(["gm-cookie", "gm-set-value"], state.Capabilities);
+        Assert.Equal(_time.GetUtcNow(), state.CapabilitiesUpdatedAtUtc);
+        Assert.True(state.SyncRequestPending);
+    }
+
+    [Fact]
+    public async Task HeartbeatWithoutCapabilitiesPreservesThemAndClearsPendingSyncAfterSync()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore();
+        var service = CreateService(stateStore);
+        var ct = TestContext.Current.CancellationToken;
+        var firstSeenAt = _time.GetUtcNow();
+
+        await service.RecordUserscriptHeartbeatAsync(
+            new CookieUserscriptHeartbeatRequest(
+                "youtube",
+                "1.1.4",
+                1,
+                ["gm-cookie", "gm-xmlhttp-request", "gm-get-value", "gm-set-value"]
+            ),
+            ct
+        );
+        _time.Advance(TimeSpan.FromSeconds(10));
+        await service.RequestUserscriptSyncAsync("youtube", ct);
+        _time.Advance(TimeSpan.FromSeconds(10));
+        await stateStore.RecordSyncAsync(
+            new CookieSyncAttempt(
+                CookieProvider.YouTube,
+                _time.GetUtcNow(),
+                "saved",
+                "ok",
+                1,
+                ["youtube.com"],
+                1,
+                1,
+                true
+            ),
+            ct
+        );
+        _time.Advance(TimeSpan.FromSeconds(10));
+
+        var result = await service.RecordUserscriptHeartbeatAsync(
+            new CookieUserscriptHeartbeatRequest("youtube", "1.1.4", 1, null),
+            ct
+        );
+
+        Assert.True(result.Success);
+        Assert.False(result.Result!.SyncRequested);
+        var state = Assert.Single(stateStore.Rows);
+        Assert.Equal(
+            ["gm-cookie", "gm-xmlhttp-request", "gm-get-value", "gm-set-value"],
+            state.Capabilities
+        );
+        Assert.Equal(firstSeenAt, state.CapabilitiesUpdatedAtUtc);
+        Assert.Equal(_time.GetUtcNow(), state.LastSeenAtUtc);
+    }
+
+    [Fact]
+    public async Task HeartbeatRejectsMissingOrUnknownProvider()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore();
+        var service = CreateService(stateStore);
+        var ct = TestContext.Current.CancellationToken;
+
+        var nullRequest = await service.RecordUserscriptHeartbeatAsync(null, ct);
+        var emptyProvider = await service.RecordUserscriptHeartbeatAsync(
+            new CookieUserscriptHeartbeatRequest(" "),
+            ct
+        );
+        var unknown = await service.RecordUserscriptHeartbeatAsync(
+            new CookieUserscriptHeartbeatRequest("unknown"),
+            ct
+        );
+
+        Assert.False(nullRequest.Success);
+        Assert.False(emptyProvider.Success);
+        Assert.False(unknown.Success);
+        Assert.Empty(stateStore.Rows);
+    }
+
+    [Fact]
+    public async Task HeartbeatStorageFailureReturnsSuccessWithNoSyncRequest()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore { FailWrites = true };
+        var service = CreateService(stateStore);
+
+        var result = await service.RecordUserscriptHeartbeatAsync(
+            new CookieUserscriptHeartbeatRequest("youtube"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(result.Success);
+        Assert.False(result.Result!.SyncRequested);
+    }
+
+    [Fact]
+    public async Task AdminUserscriptCommandsSetRequestsAndValidateProvider()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore();
+        var service = CreateService(stateStore);
+        var ct = TestContext.Current.CancellationToken;
+        var requestedAt = _time.GetUtcNow();
+
+        var sync = await service.RequestUserscriptSyncAsync("youtube", ct);
+        var ping = await service.RequestUserscriptPingAsync("yandex-music", ct);
+        var unknown = await service.RequestUserscriptSyncAsync("unknown", ct);
+        var unknownPing = await service.RequestUserscriptPingAsync("unknown", ct);
+
+        Assert.True(sync.Success);
+        Assert.True(ping.Success);
+        Assert.False(unknown.Success);
+        Assert.False(unknownPing.Success);
+        var youtube = Assert.Single(
+            stateStore.Rows,
+            item => item.Provider == CookieProvider.YouTube
+        );
+        var yandex = Assert.Single(
+            stateStore.Rows,
+            item => item.Provider == CookieProvider.YandexMusic
+        );
+        Assert.Equal(requestedAt, youtube.SyncRequestedAtUtc);
+        Assert.Null(youtube.PingRequestedAtUtc);
+        Assert.Equal(requestedAt, yandex.PingRequestedAtUtc);
+        Assert.Null(yandex.SyncRequestedAtUtc);
+
+        stateStore.FailWrites = true;
+        var failed = await service.RequestUserscriptPingAsync("youtube", ct);
+        Assert.False(failed.Success);
+        Assert.False(string.IsNullOrWhiteSpace(failed.ErrorMessage));
     }
 
     private CookieLogsService CreateService(

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 
@@ -40,6 +41,69 @@ public class UserscriptTemplateTests
     }
 
     [Fact]
+    public void DefaultBodyImplementsCommandHeartbeatContract()
+    {
+        var body = UserscriptTemplateConstants.DefaultBody;
+
+        Assert.Contains("api/YouTube/cookies/userscript/heartbeat", body, StringComparison.Ordinal);
+        Assert.Contains("'Content-Type': 'application/json'", body, StringComparison.Ordinal);
+        Assert.Contains("provider: provider", body, StringComparison.Ordinal);
+        Assert.Contains("loaderVersion: loaderVersion", body, StringComparison.Ordinal);
+        Assert.Contains("scriptRevision: scriptRevision", body, StringComparison.Ordinal);
+        Assert.Contains("capabilities: collectCapabilities()", body, StringComparison.Ordinal);
+        Assert.Contains("gm-cookie", body, StringComparison.Ordinal);
+        Assert.Contains("gm-xmlhttp-request", body, StringComparison.Ordinal);
+        Assert.Contains("gm-get-value", body, StringComparison.Ordinal);
+        Assert.Contains("gm-set-value", body, StringComparison.Ordinal);
+        Assert.Contains("gm-notification", body, StringComparison.Ordinal);
+        Assert.Contains("gm-register-menu-command", body, StringComparison.Ordinal);
+        Assert.Contains("unsafe-window", body, StringComparison.Ordinal);
+        Assert.Contains("typeof unsafeWindow !== 'undefined'", body, StringComparison.Ordinal);
+        Assert.Contains("parsed.result.syncRequested === true", body, StringComparison.Ordinal);
+        Assert.Contains("checkAndSync(true)", body, StringComparison.Ordinal);
+        Assert.Contains("heartbeatIntervalMs = 15000", body, StringComparison.Ordinal);
+        Assert.Contains("heartbeatThrottleMs = 5000", body, StringComparison.Ordinal);
+        Assert.Contains("visibilitychange", body, StringComparison.Ordinal);
+        Assert.Contains("}, heartbeatIntervalMs);", body, StringComparison.Ordinal);
+        Assert.Contains("onabort: function () {", body, StringComparison.Ordinal);
+        Assert.True(
+            Regex.Matches(body, @"(?<!var )\bheartbeatInFlight = false;").Count >= 5,
+            "heartbeatInFlight должен сбрасываться в onload/onerror/ontimeout/onabort и catch."
+        );
+        Assert.Contains("triggerHeartbeat();", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CapabilityKeysMatchConstantsAndDefaultBody()
+    {
+        var expected = new[]
+        {
+            "gm-cookie",
+            "gm-xmlhttp-request",
+            "gm-get-value",
+            "gm-set-value",
+            "gm-notification",
+            "gm-register-menu-command",
+            "unsafe-window",
+        };
+
+        Assert.Equal(expected, UserscriptCapabilityConstants.All);
+        Assert.Equal(expected.Take(4), UserscriptCapabilityConstants.Required);
+
+        var body = UserscriptTemplateConstants.DefaultBody;
+        var detectedKeys = Regex
+            .Matches(body, @"capabilities\.push\('([^']+)'\)")
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+
+        Assert.Equal(UserscriptCapabilityConstants.All, detectedKeys);
+        Assert.All(
+            UserscriptCapabilityConstants.All,
+            key => Assert.Contains($"capabilities.push('{key}');", body, StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
     public void LoaderSendsHeartbeatWithVersionAndThrottlesFocus()
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
@@ -70,7 +134,7 @@ public class UserscriptTemplateTests
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
 
-        Assert.Contains("@version      1.1.3", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      1.1.4", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.google.com/*", loader, StringComparison.Ordinal);
         Assert.Contains(

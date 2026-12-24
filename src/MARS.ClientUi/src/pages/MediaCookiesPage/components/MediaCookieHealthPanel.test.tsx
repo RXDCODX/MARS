@@ -88,6 +88,7 @@ describe("MediaCookieHealthPanel", () => {
     ["unavailable", "Cookies недоступны", "red"],
     ["not_configured", "Не настроено", undefined],
     ["environment_fallback", "Резервный файл", "blue"],
+    ["capabilities-missing", "Не хватает прав", "gold"],
   ])("показывает вердикт %s как «%s» с цветом %s", (verdict, label, color) => {
     renderPanel({
       health: healthDto([youtubeHealth({ verdict })]),

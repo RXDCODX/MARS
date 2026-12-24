@@ -115,7 +115,6 @@ const createApi = () => {
     setUserscriptRevisionPinned: vi
       .fn()
       .mockResolvedValue(envelope(revision({ isPinned: true }))),
-    getUserscriptLoader: vi.fn().mockResolvedValue("// loader\n"),
     getLogs: vi.fn().mockResolvedValue(envelope([] as CookieEventDto[])),
   };
 
@@ -146,6 +145,7 @@ describe("MediaCookieUserscriptSection", () => {
     await renderLoaded(api);
     await screen.findByTestId("media-cookie-revision-2");
 
+    expect(screen.queryByTestId("media-cookie-userscript-loader")).toBeNull();
     expect(apiMocks.getUserscript).toHaveBeenCalledTimes(1);
     expect(codeEditor()).toHaveValue("return 1;\n");
     expect(within(editorCard()).getByText("Ревизия 2")).toBeTruthy();
