@@ -182,8 +182,7 @@ public class SoundRequestCommandsService(
             }
 
             var currentState = await stateManager.GetStateAsync();
-            var wasPlayerStopped = currentState.State == PlaybackState.Stopped;
-            var wasPlayerWaiting = currentState.State == PlaybackState.WaitingForTrack;
+            var hasCurrentQueueItemBefore = currentState.CurrentQueueItem != null;
             var queueCountBefore = await queue.GetQueueCountAsync();
 
             var requestedAt = DateTime.Now;
@@ -210,7 +209,7 @@ public class SoundRequestCommandsService(
 
                 youTubeCache.RequestReconcile();
 
-                if ((wasPlayerStopped || wasPlayerWaiting) && queueCountBefore == 0)
+                if (!hasCurrentQueueItemBefore && queueCountBefore == 0)
                 {
                     await mainPlayer.PlayAsync(queueItem, cancellationToken);
                     await NotifyQueueChangedAsync();
@@ -301,8 +300,7 @@ public class SoundRequestCommandsService(
         }
 
         var currentState = await stateManager.GetStateAsync();
-        var wasPlayerStopped = currentState.State == PlaybackState.Stopped;
-        var wasPlayerWaiting = currentState.State == PlaybackState.WaitingForTrack;
+        var hasCurrentQueueItemBefore = currentState.CurrentQueueItem != null;
         var queueCountBefore = await queue.GetQueueCountAsync();
 
         var requestedAt = DateTime.Now;
@@ -315,7 +313,7 @@ public class SoundRequestCommandsService(
 
         if (queueItem != null)
         {
-            if ((wasPlayerStopped || wasPlayerWaiting) && queueCountBefore == 0)
+            if (!hasCurrentQueueItemBefore && queueCountBefore == 0)
             {
                 await mainPlayer.PlayAsync(queueItem, cancellationToken);
                 await NotifyQueueChangedAsync();
@@ -417,8 +415,7 @@ public class SoundRequestCommandsService(
         if (items is { Length: > 0 })
         {
             var currentState = await stateManager.GetStateAsync();
-            var wasPlayerStopped = currentState.State == PlaybackState.Stopped;
-            var wasPlayerWaiting = currentState.State == PlaybackState.WaitingForTrack;
+            var hasCurrentQueueItemBefore = currentState.CurrentQueueItem != null;
             var queueCountBefore = await queue.GetQueueCountAsync();
 
             QueueItem? firstQueueItem = null;
@@ -479,11 +476,7 @@ public class SoundRequestCommandsService(
                 }
             }
 
-            if (
-                (wasPlayerStopped || wasPlayerWaiting)
-                && queueCountBefore == 0
-                && firstQueueItem != null
-            )
+            if (!hasCurrentQueueItemBefore && queueCountBefore == 0 && firstQueueItem != null)
             {
                 await mainPlayer.PlayAsync(firstQueueItem, cancellationToken);
                 await NotifyQueueChangedAsync();

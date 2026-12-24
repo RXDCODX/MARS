@@ -351,7 +351,10 @@ public class MainPlayerTests : IDisposable
 
         await _player.OnTrackErrorAsync(queueItem.Track!);
 
-        Assert.Null(_player.GetState().CurrentQueueItem);
+        var state = _player.GetState();
+        Assert.Null(state.CurrentQueueItem);
+        Assert.Null(state.CurrentQueueItemId);
+        Assert.Equal(PlaybackState.WaitingForTrack, state.State);
     }
 
     [Fact]
@@ -651,6 +654,415 @@ public class MainPlayerTests : IDisposable
         );
     }
 
+    [Fact]
+    public async Task PlayFromStoppedWithEmptyQueueWaitsForTrack()
+    {
+        await StartAsync();
+
+        await _player.PlayAsync();
+
+        var state = _player.GetState();
+        Assert.Equal(PlaybackState.WaitingForTrack, state.State);
+        Assert.Null(state.CurrentQueueItem);
+        Assert.Null(state.CurrentQueueItemId);
+    }
+
+    [Fact]
+    public async Task TogglePlayPauseFromStoppedWithQueuePauses()
+    {
+        await StartAsync();
+        await AddToQueueAsync("трек-1");
+
+        await _player.TogglePlayPauseAsync();
+
+        Assert.Equal(PlaybackState.Paused, _player.GetState().State);
+    }
+
+    [Fact]
+    public async Task TrackErrorWithNextTracksPlaysNext()
+    {
+        var seeded = await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+        await _stateManager.SetPlaybackStateAsync(PlaybackState.Playing, notify: false);
+
+        await _player.OnTrackErrorAsync(seeded["Current"].Track!);
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal("Next", state.CurrentQueueItem?.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task SkipPlaysNextTrack()
+    {
+        await StartAsync();
+        var first = await AddToQueueAsync("трек-1");
+        await AddToQueueAsync("трек-2");
+        await _player.PlayAsync(first, TestContext.Current.CancellationToken);
+
+        await _player.SkipAsync(TestContext.Current.CancellationToken);
+
+        var state = _player.GetState();
+        Assert.Equal(PlaybackState.Playing, state.State);
+        Assert.Equal("трек-2", state.CurrentQueueItem?.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task SkipWithoutCurrentPlaysNextOrderedItem()
+    {
+        await StartAsync();
+        await AddToQueueAsync("трек-1");
+        await AddToQueueAsync("трек-2");
+
+        await _player.SkipAsync(TestContext.Current.CancellationToken);
+
+        var state = _player.GetState();
+        Assert.Equal(PlaybackState.Playing, state.State);
+        Assert.Equal("трек-2", state.CurrentQueueItem?.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task PlayNextFromEmptyQueueWaitsForTrack()
+    {
+        await StartAsync();
+
+        await _player.PlayNextFromQueueAsync();
+
+        var state = _player.GetState();
+        Assert.Equal(PlaybackState.WaitingForTrack, state.State);
+        Assert.Null(state.CurrentQueueItem);
+    }
+
+    [Fact]
+    public async Task EnsureCurrentQueueItemLoadedTwiceChangesNothing()
+    {
+        await StartAsync();
+        await AddToQueueAsync("трек-1");
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+        var loadedId = _player.GetState().CurrentQueueItemId;
+
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+
+        var state = _player.GetState();
+        Assert.Equal(loadedId, state.CurrentQueueItemId);
+        Assert.Equal("трек-1", state.CurrentQueueItem?.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task HostedServiceStopDoesNotThrow()
+    {
+        await StartAsync();
+
+        await ((IHostedService)_player).StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task StartLoadsSeededCurrentTrackByOrderZero()
+    {
+        await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var dbCurrent = await db
+            .QueueItems.AsNoTracking()
+            .Include(item => item.Track)
+            .SingleAsync(item => item.QueueOrder == 0, TestContext.Current.CancellationToken);
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal(dbCurrent.Id, state.CurrentQueueItemId);
+        Assert.Equal("Current", state.CurrentQueueItem?.Track?.TrackName);
+        Assert.Equal("Current", dbCurrent.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task PlayPreviousFromHistoryMovesItToCurrentAndShiftsForward()
+    {
+        var seeded = await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+
+        await _player.PlayPreviousFromHistoryAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Playing, state.State);
+        Assert.Equal("History", state.CurrentQueueItem?.Track?.TrackName);
+
+        var orders = await ReadOrdersAsync();
+        Assert.Equal(0, orders[seeded["History"].Id]);
+        Assert.Equal(1, orders[seeded["Current"].Id]);
+        Assert.Equal(2, orders[seeded["Next"].Id]);
+    }
+
+    [Fact]
+    public async Task PlayPreviousThenPlayNextReturnsToPreviousTrack()
+    {
+        var seeded = await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+
+        await _player.PlayPreviousFromHistoryAsync();
+        await _player.PlayNextFromQueueAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal("Current", state.CurrentQueueItem?.Track?.TrackName);
+
+        var orders = await ReadOrdersAsync();
+        Assert.Equal(-1, orders[seeded["History"].Id]);
+        Assert.Equal(0, orders[seeded["Current"].Id]);
+        Assert.Equal(1, orders[seeded["Next"].Id]);
+    }
+
+    [Fact]
+    public async Task PlayHistoryItemKeepsForwardNavigation()
+    {
+        var seeded = await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+
+        await _player.PlayQueueItemAsync(seeded["History"].Id);
+        await _player.PlayNextFromQueueAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal("Current", state.CurrentQueueItem?.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task EnsureCurrentQueueItemLoadedPersistsCurrentInDatabase()
+    {
+        await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal("Current", state.CurrentQueueItem?.Track?.TrackName);
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var dbState = await db
+            .PlayerStates.AsNoTracking()
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var orderZeroId = await db
+            .QueueItems.AsNoTracking()
+            .Where(item => item.QueueOrder == 0)
+            .Select(item => item.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(orderZeroId, dbState.CurrentQueueItemId);
+        Assert.Equal(orderZeroId, state.CurrentQueueItemId);
+    }
+
+    [Fact]
+    public async Task HistoryReturnsLatestTracksInDescendingOrderWithLimit()
+    {
+        await SeedQueueAsync([("Oldest", -3), ("Middle", -2), ("Latest", -1), ("Current", 0)]);
+        await StartAsync();
+
+        var history = await _player.GetHistoryAsync(2);
+        var historyQueue = await _player.GetHistoryQueueItemsAsync(2);
+
+        Assert.Equal(2, history.Count);
+        Assert.Equal("Latest", history[0].TrackName);
+        Assert.Equal("Middle", history[1].TrackName);
+        Assert.Equal(2, historyQueue.Count);
+        Assert.Equal(-1, historyQueue[0].QueueOrder);
+        Assert.Equal(-2, historyQueue[1].QueueOrder);
+    }
+
+    [Fact]
+    public async Task PlayPreviousWithoutHistoryChangesNothing()
+    {
+        var seeded = await SeedQueueAsync([("Current", 0), ("Next", 1)]);
+        await StartAsync();
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+
+        await _player.PlayPreviousFromHistoryAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal("Current", state.CurrentQueueItem?.Track?.TrackName);
+        var orders = await ReadOrdersAsync();
+        Assert.Equal(0, orders[seeded["Current"].Id]);
+        Assert.Equal(1, orders[seeded["Next"].Id]);
+    }
+
+    [Fact]
+    public async Task PlayPreviousThenForwardTwiceMovesHistoryBackwardAndQueueForward()
+    {
+        var seeded = await SeedQueueAsync([
+            ("History2", -2),
+            ("History1", -1),
+            ("Current", 0),
+            ("Next1", 1),
+            ("Next2", 2),
+        ]);
+        await StartAsync();
+
+        await _player.PlayPreviousFromHistoryAsync();
+        await _player.PlayNextFromQueueAsync();
+        await _player.PlayNextFromQueueAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal("Next1", state.CurrentQueueItem?.Track?.TrackName);
+
+        var orders = await ReadOrdersAsync();
+        Assert.Equal(-3, orders[seeded["History2"].Id]);
+        Assert.Equal(-2, orders[seeded["History1"].Id]);
+        Assert.Equal(-1, orders[seeded["Current"].Id]);
+        Assert.Equal(0, orders[seeded["Next1"].Id]);
+        Assert.Equal(1, orders[seeded["Next2"].Id]);
+    }
+
+    [Fact]
+    public async Task PlayNextTrimsHistoryToLatestThousand()
+    {
+        var entries = new List<(string Name, int Order)>();
+        for (var i = 0; i < 1002; i++)
+        {
+            entries.Add(($"History-{i}", -(1002 - i)));
+        }
+
+        entries.Add(("Current", 0));
+        entries.Add(("Next", 1));
+        await SeedQueueAsync(entries);
+        await StartAsync();
+
+        await _player.PlayNextFromQueueAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal("Next", state.CurrentQueueItem?.Track?.TrackName);
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var history = await db
+            .QueueItems.AsNoTracking()
+            .Include(item => item.Track)
+            .Where(item => item.QueueOrder < 0)
+            .Select(item => item.Track!.TrackName)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1000, history.Count);
+        Assert.DoesNotContain("History-0", history);
+        Assert.DoesNotContain("History-1", history);
+        Assert.DoesNotContain("History-2", history);
+        Assert.Contains("Current", history);
+    }
+
+    [Fact]
+    public async Task PlayNextFromQueueKeepsStateAndOrderZeroInSync()
+    {
+        var seeded = await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+
+        await _player.PlayNextFromQueueAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.NotNull(state.CurrentQueueItem);
+        Assert.NotNull(state.CurrentQueueItemId);
+        Assert.Equal(state.CurrentQueueItem!.Id, state.CurrentQueueItemId);
+        Assert.Equal("Next", state.CurrentQueueItem.Track!.TrackName);
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var queueItems = await db
+            .QueueItems.AsNoTracking()
+            .Include(item => item.Track)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        var orderZero = queueItems.Single(item => item.QueueOrder == 0);
+        Assert.Equal("Next", orderZero.Track?.TrackName);
+        Assert.Equal(state.CurrentQueueItemId, orderZero.Id);
+        Assert.Equal(seeded["Next"].Id, orderZero.Id);
+        Assert.Single(queueItems, item => item.QueueOrder == 0);
+    }
+
+    [Fact]
+    public async Task TrackEndedOnCurrentTrackKeepsStateAndOrderZeroInSync()
+    {
+        await SeedQueueAsync([("History", -1), ("Current", 0), ("Next", 1)]);
+        await StartAsync();
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+        var currentTrack = (await _stateManager.GetStateAsync()).CurrentQueueItem!.Track!;
+        await _stateManager.SetPlaybackStateAsync(PlaybackState.Playing, notify: false);
+
+        await _player.OnTrackEndedAsync(currentTrack);
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.NotNull(state.CurrentQueueItem);
+        Assert.NotNull(state.CurrentQueueItemId);
+        Assert.Equal(state.CurrentQueueItem!.Id, state.CurrentQueueItemId);
+        Assert.Equal("Next", state.CurrentQueueItem.Track!.TrackName);
+
+        await using var db = await _factory.CreateDbContextAsync(
+            TestContext.Current.CancellationToken
+        );
+        var queueItems = await db
+            .QueueItems.AsNoTracking()
+            .Include(item => item.Track)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        var orderZero = queueItems.Single(item => item.QueueOrder == 0);
+        Assert.Equal("Next", orderZero.Track?.TrackName);
+        Assert.Equal(state.CurrentQueueItemId, orderZero.Id);
+        Assert.Single(queueItems, item => item.QueueOrder == 0);
+    }
+
+    [Fact]
+    public async Task WaitingForTrackPlaysNewlyOrderedTrack()
+    {
+        await StartAsync();
+        await _stateManager.SetCurrentQueueItemAsync(null, notify: false);
+        Assert.Equal(PlaybackState.WaitingForTrack, _player.GetState().State);
+        await SeedQueueAsync([("NewTrack", 1)]);
+
+        await _player.PlayNextFromQueueAsync();
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Playing, state.State);
+        Assert.Equal("NewTrack", state.CurrentQueueItem?.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task TrackEndedOnLastTrackWaitsThenPlaysNewTrack()
+    {
+        await SeedQueueAsync([("History", -1), ("Current", 0)]);
+        await StartAsync();
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+        var currentTrack = (await _stateManager.GetStateAsync()).CurrentQueueItem!.Track!;
+        await _stateManager.SetPlaybackStateAsync(PlaybackState.Playing, notify: false);
+
+        await _player.OnTrackEndedAsync(currentTrack);
+
+        var endedState = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.WaitingForTrack, endedState.State);
+        Assert.Null(endedState.CurrentQueueItem);
+        await SeedQueueAsync([("NewTrack", 1)]);
+
+        await _player.PlayNextFromQueueAsync();
+
+        var finalState = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Playing, finalState.State);
+        Assert.Equal("NewTrack", finalState.CurrentQueueItem?.Track?.TrackName);
+    }
+
+    [Fact]
+    public async Task TrackEndedOnLastTrackMovesItToHistoryAndWaits()
+    {
+        var seeded = await SeedQueueAsync([("History", -1), ("Current", 0)]);
+        await StartAsync();
+        await _player.EnsureCurrentQueueItemLoadedAsync();
+        var currentTrack = (await _stateManager.GetStateAsync()).CurrentQueueItem!.Track!;
+        await _stateManager.SetPlaybackStateAsync(PlaybackState.Playing, notify: false);
+
+        await _player.OnTrackEndedAsync(currentTrack);
+
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.WaitingForTrack, state.State);
+        Assert.Null(state.CurrentQueueItem);
+        Assert.Null(state.CurrentQueueItemId);
+        var orders = await ReadOrdersAsync();
+        Assert.Equal(-1, orders[seeded["Current"].Id]);
+        Assert.Equal(2, (await _player.GetHistoryAsync()).Count);
+    }
+
     /// <summary>
     /// Url и VideoId уникальны на каждый трек: очередь ищет существующий трек по
     /// VideoId или Url и обновляет его, а не добавляет новый — с одинаковыми
@@ -669,6 +1081,44 @@ public class MainPlayerTests : IDisposable
 
     private async Task<QueueItem> AddToQueueAsync(BaseTrackInfo track) =>
         await _queue.AddToQueueAsync(track, "viewer", DateTime.UtcNow);
+
+    private async Task<Dictionary<string, QueueItem>> SeedQueueAsync(
+        IEnumerable<(string Name, int Order)> entries
+    )
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var db = await _factory.CreateDbContextAsync(cancellationToken);
+        var result = new Dictionary<string, QueueItem>();
+        foreach (var (name, order) in entries)
+        {
+            var track = Track(name);
+            track.Id = Guid.NewGuid();
+            var item = new QueueItem
+            {
+                Id = Guid.NewGuid(),
+                TrackId = track.Id,
+                Track = track,
+                QueueOrder = order,
+                RequestedByTwitchId = "viewer",
+                RequestedAt = DateTime.UtcNow,
+            };
+            db.Tracks.Add(track);
+            db.QueueItems.Add(item);
+            result[name] = item;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return result;
+    }
+
+    private async Task<Dictionary<Guid, int>> ReadOrdersAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var db = await _factory.CreateDbContextAsync(cancellationToken);
+        return await db
+            .QueueItems.AsNoTracking()
+            .ToDictionaryAsync(item => item.Id, item => item.QueueOrder, cancellationToken);
+    }
 
     private async Task StartAsync()
     {

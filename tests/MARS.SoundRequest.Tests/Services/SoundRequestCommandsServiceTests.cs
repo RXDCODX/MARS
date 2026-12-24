@@ -29,9 +29,11 @@ namespace MARS.SoundRequest.Tests.Services;
 /// Команды SoundRequest: разбор ссылки, постановка в очередь, позиция в очереди
 /// и ожидаемое время.
 ///
-/// Разбор ссылки проверяется через <c>AddTrackAsync</c>, а не вызовом приватных
-/// помощников: правильный ответ — это ответ, который увидит зритель, а не то,
-/// что вернул внутренний метод.
+/// Основной путь проверяется через публичные команды (<c>AddTrackAsync</c> и
+/// <c>AddPlaylistAsync</c>): правильный ответ — это тот, который увидит зритель.
+/// Отдельные граничные случаи приватных помощников (форматирование ожидания,
+/// разбор идентификаторов и нормализация ссылок) проверяются напрямую, чтобы
+/// зафиксировать формат и распознавание ссылок.
 /// </summary>
 public class SoundRequestCommandsServiceTests : IDisposable
 {
@@ -1640,6 +1642,581 @@ public class SoundRequestCommandsServiceTests : IDisposable
             api => api.GetPlaylistVideosAsync(YandexTrackUrl, It.IsAny<CancellationToken>()),
             Times.Once
         );
+    }
+
+    [Fact]
+    public async Task GetCurrentSongWithoutTracksReportsNoInfo()
+    {
+        await InitializeAsync();
+
+        var song = await _commands.GetCurrentSongAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Нет информации о текущей песне", song);
+    }
+
+    [Fact]
+    public async Task GetCurrentSongReturnsLatestPlayedTrack()
+    {
+        await InitializeAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var older = Track("Song A");
+        older.LastTimePlays = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+        var newer = Track("Song B");
+        newer.LastTimePlays = new DateTime(2026, 1, 2, 10, 0, 0, DateTimeKind.Utc);
+
+        await using (var database = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            database.Tracks.AddRange(older, newer);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        var song = await _commands.GetCurrentSongAsync(cancellationToken);
+
+        Assert.Equal("Сейчас: Song B", song);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GetUserQueuePositionRejectsMissingViewer(string? viewerId)
+    {
+        await InitializeAsync();
+
+        var position = await _commands.GetUserQueuePositionAsync(viewerId!);
+
+        Assert.Equal("Не удалось определить пользователя", position);
+    }
+
+    [Fact]
+    public async Task GetUserQueuePositionReportsViewerPlaceInQueue()
+    {
+        await InitializeAsync();
+        await _queue.AddToQueueAsync(Track("first"), "other", DateTime.UtcNow);
+        await _queue.AddToQueueAsync(Track("second"), "viewer", DateTime.UtcNow);
+
+        var position = await _commands.GetUserQueuePositionAsync("viewer");
+
+        Assert.Equal("Ваша позиция в очереди: 2", position);
+    }
+
+    [Fact]
+    public async Task GetUserQueuePositionReportsViewerNotInQueue()
+    {
+        await InitializeAsync();
+        await _queue.AddToQueueAsync(Track("first"), "other", DateTime.UtcNow);
+
+        var position = await _commands.GetUserQueuePositionAsync("viewer");
+
+        Assert.Equal("Вы не в очереди", position);
+    }
+
+    [Fact]
+    public async Task ClearQueueOnEmptyQueueReportsAlreadyEmpty()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.ClearQueueAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Очередь уже пуста", answer);
+    }
+
+    [Fact]
+    public async Task ClearQueueWithActiveItemClearsQueue()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+
+        var answer = await _commands.ClearQueueAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("Очередь очищена", answer);
+        Assert.Empty(await _queue.GetQueueAsync());
+    }
+
+    [Fact]
+    public async Task PausePlaybackWhilePlayingPausesAndReports()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+
+        var answer = await _commands.PausePlaybackAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("Воспроизведение остановлено", answer);
+        Assert.Equal(PlaybackState.Paused, _player.GetState().State);
+    }
+
+    [Fact]
+    public async Task PausePlaybackWhileStoppedReportsRefusal()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.PausePlaybackAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("Нельзя поставить паузу", answer);
+        Assert.Equal(PlaybackState.Stopped, _player.GetState().State);
+    }
+
+    [Fact]
+    public async Task ResumePlaybackWhilePausedResumesPlayback()
+    {
+        await InitializeAsync();
+        await _stateManager.SetPlaybackStateAsync(PlaybackState.Paused, notify: false);
+
+        var answer = await _commands.ResumePlaybackAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("Воспроизведение возобновлено", answer);
+        Assert.Equal(PlaybackState.Playing, _player.GetState().State);
+    }
+
+    [Fact]
+    public async Task ResumePlaybackWhileStoppedWithEmptyQueueReportsNoTracks()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.ResumePlaybackAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("Нет треков в очереди", answer);
+    }
+
+    [Fact]
+    public async Task ResumePlaybackWhileAlreadyPlayingReportsAlreadyPlaying()
+    {
+        await InitializeAsync();
+        await _stateManager.SetPlaybackStateAsync(PlaybackState.Playing, notify: false);
+
+        var answer = await _commands.ResumePlaybackAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("Уже воспроизводится", answer);
+    }
+
+    [Fact]
+    public async Task ReorderQueueItemWithEmptyIdReturnsValidationMessage()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.ReorderQueueItemAsync(
+            Guid.Empty,
+            0,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("❌ ID элемента не может быть пустым", answer);
+    }
+
+    [Fact]
+    public async Task ReorderQueueItemWithUnknownIdReportsNotFound()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.ReorderQueueItemAsync(
+            Guid.NewGuid(),
+            0,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Элемент не найден", answer);
+    }
+
+    [Fact]
+    public async Task ReorderQueueItemMovesItemAndReportsSuccess()
+    {
+        await InitializeAsync();
+        var first = await _queue.AddToQueueAsync(Track("first"), "viewer", DateTime.UtcNow);
+        var second = await _queue.AddToQueueAsync(Track("second"), "viewer", DateTime.UtcNow);
+
+        var answer = await _commands.ReorderQueueItemAsync(
+            first.Id,
+            1,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Позиция обновлена", answer);
+        var queue = await _queue.GetQueueAsync();
+        Assert.Equal(second.Id, queue[0].Id);
+        Assert.Equal(first.Id, queue[1].Id);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task CancelLastTrackWithMissingViewerReportsError(string? viewerId)
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.CancelLastTrackAsync(
+            viewerId!,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Не удалось определить пользователя", answer);
+    }
+
+    [Fact]
+    public async Task CancelLastTrackWithoutRequestsReportsNothingToCancel()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.CancelLastTrackAsync(
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Нечего отменять", answer);
+    }
+
+    [Fact]
+    public async Task PlayQueueItemNowUnknownIdReportsNotFound()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.PlayQueueItemNowAsync(
+            Guid.NewGuid(),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("❌ Трек не найден в очереди", answer);
+    }
+
+    [Fact]
+    public async Task PlayQueueItemNowAtPositionZeroReportsAlreadyPlaying()
+    {
+        await InitializeAsync();
+        var current = await _queue.AddToQueueAsync(Track("Current"), "viewer", DateTime.UtcNow);
+
+        var answer = await _commands.PlayQueueItemNowAsync(
+            current.Id,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("❌ Этот трек уже сейчас играет", answer);
+    }
+
+    [Fact]
+    public async Task PlayQueueItemNowStartsQueuedItemAndAlignsState()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var next = await _queue.AddToQueueAsync(Track("Next"), "viewer", DateTime.UtcNow);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var answer = await _commands.PlayQueueItemNowAsync(next.Id, cancellationToken);
+
+        Assert.Contains("Сейчас играет", answer);
+        var state = await _stateManager.GetStateAsync();
+        Assert.NotNull(state.CurrentQueueItem);
+        Assert.NotNull(state.CurrentQueueItemId);
+        Assert.Equal(state.CurrentQueueItem!.Id, state.CurrentQueueItemId);
+        Assert.Equal("Next", state.CurrentQueueItem.Track!.TrackName);
+
+        await using var database = await _factory.CreateDbContextAsync(cancellationToken);
+        var storedCurrent = await database
+            .QueueItems.AsNoTracking()
+            .Include(item => item.Track)
+            .SingleAsync(item => item.QueueOrder == 0, cancellationToken);
+        Assert.Equal(next.Id, storedCurrent.Id);
+        Assert.Equal("Next", storedCurrent.Track!.TrackName);
+    }
+
+    [Theory]
+    [InlineData(PlaybackState.Playing)]
+    [InlineData(PlaybackState.Paused)]
+    [InlineData(PlaybackState.WaitingForTrack)]
+    public async Task AddTrackAutoPlaysWhenQueueEmptyAndNoCurrentItem(PlaybackState state)
+    {
+        await InitializeAsync();
+        await _stateManager.SetPlaybackStateAsync(state, notify: false);
+
+        var answer = await _commands.AddTrackAsync(
+            Track("автозапуск"),
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+        var currentState = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Playing, currentState.State);
+        Assert.NotNull(currentState.CurrentQueueItem);
+        Assert.Equal("автозапуск", currentState.CurrentQueueItem!.Track!.TrackName);
+    }
+
+    /// <summary>
+    /// Пока плеер остановлен, приём реквестов закрыт и для трека из сущности:
+    /// иначе треки копились бы в очереди и включались разом при запуске.
+    /// </summary>
+    [Fact]
+    public async Task AddTrackEntityWithStoppedPlayerRefusesRequest()
+    {
+        await InitializeAsync();
+
+        var answer = await _commands.AddTrackAsync(
+            Track("стоп"),
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Прием реквестов приостановлен - плеер остановлен", answer);
+        Assert.Empty(await _queue.GetQueueAsync());
+    }
+
+    [Theory]
+    [InlineData(PlaybackState.Playing)]
+    [InlineData(PlaybackState.Paused)]
+    [InlineData(PlaybackState.WaitingForTrack)]
+    public async Task AddTrackFromUrlAutoPlaysWhenNoCurrentItem(PlaybackState state)
+    {
+        await InitializeAsync();
+        await _stateManager.SetPlaybackStateAsync(state, notify: false);
+        const string videoId = "dQw4w9WgXcQ";
+        _youTubeApi
+            .Setup(api =>
+                api.GetVideoAsync($"https://youtu.be/{videoId}", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(Video(videoId, "Автозапуск по ссылке"));
+
+        var answer = await _commands.AddTrackAsync(
+            $"https://youtu.be/{videoId}",
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+        var currentState = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Playing, currentState.State);
+        Assert.NotNull(currentState.CurrentQueueItem);
+        Assert.Equal("Автозапуск по ссылке", currentState.CurrentQueueItem!.Track!.TrackName);
+    }
+
+    [Fact]
+    public async Task AddTrackWithExistingCurrentItemDoesNotAutoPlay()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var before = await _stateManager.GetStateAsync();
+
+        var answer = await _commands.AddTrackAsync(
+            Track("второй"),
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено", answer);
+        var currentState = await _stateManager.GetStateAsync();
+        Assert.Equal(before.CurrentQueueItemId, currentState.CurrentQueueItemId);
+        Assert.Equal("первый", currentState.CurrentQueueItem!.Track!.TrackName);
+        var queue = await _queue.GetQueueAsync();
+        Assert.Equal(2, queue.Count);
+        Assert.Equal("второй", queue[1].Track!.TrackName);
+    }
+
+    [Theory]
+    [InlineData(PlaybackState.Playing)]
+    [InlineData(PlaybackState.Paused)]
+    [InlineData(PlaybackState.WaitingForTrack)]
+    public async Task AddPlaylistAutoPlaysFirstTrackWhenNoCurrentItem(PlaybackState state)
+    {
+        await InitializeAsync();
+        await _stateManager.SetPlaybackStateAsync(state, notify: false);
+        _youTubeApi
+            .Setup(api =>
+                api.GetPlaylistVideosAsync(
+                    "https://youtube.com/playlist?list=PL1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync([
+                Video("dQw4w9WgXcQ", "Первый плейлиста"),
+                Video("9bZkp7q19f0", "Второй плейлиста"),
+            ]);
+
+        var answer = await _commands.AddPlaylistAsync(
+            "https://youtube.com/playlist?list=PL1",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено треков: 2", answer);
+        var currentState = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Playing, currentState.State);
+        Assert.NotNull(currentState.CurrentQueueItem);
+        Assert.Equal("Первый плейлиста", currentState.CurrentQueueItem!.Track!.TrackName);
+        Assert.Equal(2, await _queue.GetQueueCountAsync());
+    }
+
+    [Fact]
+    public async Task AddPlaylistWithExistingCurrentItemDoesNotAutoPlay()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var before = await _stateManager.GetStateAsync();
+        _youTubeApi
+            .Setup(api =>
+                api.GetPlaylistVideosAsync(
+                    "https://youtube.com/playlist?list=PL1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync([
+                Video("dQw4w9WgXcQ", "Первый плейлиста"),
+                Video("9bZkp7q19f0", "Второй плейлиста"),
+            ]);
+
+        var answer = await _commands.AddPlaylistAsync(
+            "https://youtube.com/playlist?list=PL1",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено треков: 2", answer);
+        var currentState = await _stateManager.GetStateAsync();
+        Assert.Equal(before.CurrentQueueItemId, currentState.CurrentQueueItemId);
+        Assert.Equal("первый", currentState.CurrentQueueItem!.Track!.TrackName);
+        var queue = await _queue.GetQueueAsync();
+        Assert.Equal(
+            ["первый", "Первый плейлиста", "Второй плейлиста"],
+            queue.Select(item => item.Track!.TrackName)
+        );
+    }
+
+    [Fact]
+    public async Task CachedSoundCloudUrlIsQueuedWithoutResolve()
+    {
+        await InitializeAsync();
+        await _stateManager.SetPlaybackStateAsync(PlaybackState.Playing, notify: false);
+        const string soundCloudUrl = "https://soundcloud.com/tommy-enjoy/sets/aimer";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var database = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            database.Tracks.Add(
+                new BaseTrackInfo
+                {
+                    Id = Guid.NewGuid(),
+                    TrackName = "Aimer Cached",
+                    Url = new Uri(soundCloudUrl),
+                    Duration = TimeSpan.FromMinutes(2),
+                }
+            );
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        var answer = await _commands.AddTrackAsync(soundCloudUrl, "viewer", cancellationToken);
+
+        Assert.Contains("Добавлено", answer);
+        var queued = Assert.Single(await _queue.GetQueueAsync());
+        Assert.Equal(soundCloudUrl, queued.Track!.Url.AbsoluteUri);
+        _mediaApi.Verify(
+            api => api.ResolveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, " через ~ 1 сек")]
+    [InlineData(59, " через ~ 59 сек")]
+    [InlineData(60, " через ~ минута")]
+    [InlineData(61, " через ~ 1 мин 1 сек")]
+    [InlineData(119, " через ~ 1 мин 59 сек")]
+    [InlineData(120, " через ~ 2 мин")]
+    [InlineData(125, " через ~ 2 мин 5 сек")]
+    [InlineData(3600, " через ~ 1 ч")]
+    [InlineData(3601, " через ~ 1 ч 1 сек")]
+    [InlineData(3660, " через ~ 1 ч 1 мин")]
+    [InlineData(3661, " через ~ 1 ч 1 мин 1 сек")]
+    [InlineData(7200, " через ~ 2 ч")]
+    public void FormatWaitTimeReturnsExpectedString(int totalSeconds, string expected)
+    {
+        var formatted = Invoke<string>("FormatWaitTime", [TimeSpan.FromSeconds(totalSeconds)]);
+
+        Assert.Equal(expected, formatted);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ")]
+    [InlineData("https://youtube.com/watch?v=9bZkp7q19f0", "9bZkp7q19f0")]
+    [InlineData("https://youtu.be/dQw4w9WgXcQ", "dQw4w9WgXcQ")]
+    [InlineData("https://youtube.com/embed/dQw4w9WgXcQ", "dQw4w9WgXcQ")]
+    [InlineData("https://youtube.com/v/dQw4w9WgXcQ", "dQw4w9WgXcQ")]
+    [InlineData(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf",
+        "dQw4w9WgXcQ"
+    )]
+    public void ExtractYouTubeVideoIdReturnsExpectedId(string url, string expectedId)
+    {
+        var extracted = Invoke<string?>("ExtractYouTubeVideoId", [url]);
+
+        Assert.Equal(expectedId, extracted);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("not a url")]
+    [InlineData("https://vimeo.com/12345")]
+    public void ExtractYouTubeVideoIdInvalidInputReturnsNull(string? url)
+    {
+        var extracted = Invoke<string?>("ExtractYouTubeVideoId", [url]);
+
+        Assert.Null(extracted);
+    }
+
+    [Theory]
+    [InlineData(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    )]
+    [InlineData(
+        "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+        "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"
+    )]
+    [InlineData("http://example.com", "http://example.com")]
+    public void NormalizeUrlWithSchemeReturnsSame(string input, string expected)
+    {
+        var normalized = Invoke<string>("NormalizeUrl", [input]);
+
+        Assert.Equal(expected, normalized);
+    }
+
+    [Theory]
+    [InlineData(
+        "www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    )]
+    [InlineData("youtube.com/watch?v=dQw4w9WgXcQ", "https://youtube.com/watch?v=dQw4w9WgXcQ")]
+    [InlineData("youtu.be/dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ")]
+    [InlineData(
+        "open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+        "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"
+    )]
+    public void NormalizeUrlWithoutSchemeAddsHttps(string input, string expected)
+    {
+        var normalized = Invoke<string>("NormalizeUrl", [input]);
+
+        Assert.Equal(expected, normalized);
+    }
+
+    [Theory]
+    [InlineData("my search query", "my search query")]
+    [InlineData("search query with space", "search query with space")]
+    public void NormalizeUrlSearchTextReturnsSame(string input, string expected)
+    {
+        var normalized = Invoke<string>("NormalizeUrl", [input]);
+
+        Assert.Equal(expected, normalized);
+    }
+
+    [Theory]
+    [InlineData("https://www.soundcloud.com/user/track", true)]
+    [InlineData("https://snd.sc/abc", true)]
+    [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ", false)]
+    public void IsSoundCloudUrlReturnsExpected(string url, bool expected)
+    {
+        var isSoundCloud = Invoke<bool>("IsSoundCloudUrl", [url]);
+
+        Assert.Equal(expected, isSoundCloud);
     }
 
     private static YouTubeVideoInfo Video(string id, string title) =>
