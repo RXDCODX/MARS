@@ -244,7 +244,11 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
                 return outcome;
             }
 
-            if (result.ExitCode != 0 && YtDlpFailureClassifier.IsUnavailable(result.StandardError))
+            if (
+                !result.TimedOut
+                && result.ExitCode != 0
+                && YtDlpFailureClassifier.IsUnavailable(result.StandardError)
+            )
             {
                 await _probeTargetStore.RemoveAsync(provider, target.Target, cancellationToken);
                 continue;

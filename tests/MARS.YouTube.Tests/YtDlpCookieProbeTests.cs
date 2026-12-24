@@ -485,6 +485,36 @@ public class YtDlpCookieProbeTests : IDisposable
     }
 
     [Fact]
+    public async Task CanaryTimeoutWithUnavailableMarkerStaysUnavailableAndIsNotRemoved()
+    {
+        var options = CreateOptions();
+        var store = new InMemoryCookieProbeTargetStore();
+        var failedAt = new DateTimeOffset(2026, 2, 1, 10, 0, 0, TimeSpan.Zero);
+        const string target = "https://www.youtube.com/watch?v=i9lYwVm1NDg";
+        store.Add(
+            new CookieProbeTarget(CookieProvider.YouTube, target, 1, failedAt, failedAt, null)
+        );
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            ResultByCall = (call, _) =>
+                call == 1
+                    ? new YtDlpProcessResult(0, YouTubeJson, string.Empty, false)
+                    : new YtDlpProcessResult(-1, string.Empty, "ERROR: Video unavailable", true),
+        };
+        var probe = CreateProbe(executor, options, store, new ManualTimeProvider(failedAt));
+
+        var result = await probe.ProbeAsync(
+            CookieProvider.YouTube,
+            YouTubeJar,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(CookieProbeOutcome.Unavailable, result.Outcome);
+        Assert.Empty(store.MarkedChecked);
+        Assert.Empty(store.Removed);
+    }
+
+    [Fact]
     public async Task YandexCanaryPreviewFormatIsRejected()
     {
         var options = CreateOptions();
