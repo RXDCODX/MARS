@@ -1096,12 +1096,10 @@ configs:
         - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
         - DOMAIN-SUFFIX,localhost,DIRECT
         - DOMAIN-SUFFIX,host.docker.internal,DIRECT
-        # YouTube-домены идут DIRECT с сети хоста: на внешнем узле YouTube отдаёт
-        # LOGIN_REQUIRED/bot-check, прямой маршрут работает. Медиа-CDN
-        # googlevideo.com идёт через EGRESS (UPSTREAM mihomo с fallback DIRECT):
-        # напрямую крупные ролики обрываются по таймауту.
-        - DOMAIN-SUFFIX,youtube.com,DIRECT
-        - DOMAIN-SUFFIX,youtu.be,DIRECT
+        # Веб/API YouTube идут через EGRESS (UPSTREAM mihomo): прямой маршрут
+        # с текущей сети упирается в таймаут, а через внешний узел отвечает.
+        # Медиа-CDN googlevideo.com тоже идёт через EGRESS (напрямую крупные
+        # ролики обрываются по таймауту); остальные Google-домены — DIRECT.
         - DOMAIN-SUFFIX,ytimg.com,DIRECT
         - DOMAIN-SUFFIX,ggpht.com,DIRECT
         - DOMAIN-SUFFIX,googleapis.com,DIRECT

@@ -49,7 +49,7 @@ volumes:
 
 ## Сеть и egress-маршрут
 
-`MARS.YouTube` ходит через `egress-proxy` (`docker-compose.yml`, `configs.egress_proxy_config`): `youtube.com`, `youtu.be`, `ytimg.com`, `ggpht.com`, `googleapis.com`, `gstatic.com` и `google.com` направлены `DIRECT`, потому что на внешнем узле YouTube отдаёт `LOGIN_REQUIRED`/bot-check. `googlevideo.com` идёт через `EGRESS` (fallback на `DIRECT` при недоступности `UPSTREAM`): напрямую медиа-CDN обрывает скачивание крупных роликов по таймауту.
+`MARS.YouTube` ходит через `egress-proxy` (`docker-compose.yml`, `configs.egress_proxy_config`): `youtube.com`, `youtu.be` и `googlevideo.com` направлены в `EGRESS` (UPSTREAM mihomo с fallback на `DIRECT` при недоступности `UPSTREAM`). Прямой маршрут к `www.youtube.com` на текущей сети упирается в таймаут, а через внешний узел YouTube отвечает; он же скачивает медиа-CDN, которое напрямую обрывает крупные ролики по таймауту. `ytimg.com`, `ggpht.com`, `googleapis.com`, `gstatic.com` и `google.com` идут `DIRECT`.
 
 ## Диагностика
 
