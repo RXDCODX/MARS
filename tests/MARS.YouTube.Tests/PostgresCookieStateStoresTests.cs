@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Infrastructure.Postgres;
 using MARS.YouTube.Infrastructure.Postgres.Repositories;
@@ -23,7 +24,7 @@ public class PostgresCookieStateStoresTests : IDisposable
             CookieProvider.YouTube,
             start,
             "heartbeat",
-            "1.1.3",
+            "1.1.4",
             2,
             ct
         );
@@ -339,6 +340,97 @@ public class PostgresCookieStateStoresTests : IDisposable
         Assert.Equal("1.1.7", afterEqualHeartbeat.LoaderVersion);
         Assert.Equal(7, afterEqualHeartbeat.ScriptRevision);
         Assert.Equal(start.AddMinutes(20), afterEqualHeartbeat.LastSyncAtUtc);
+    }
+
+    [Fact]
+    public async Task UserscriptHeartbeatCapabilitiesAndRequestsPersistAcrossPartialUpserts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = CreateUserscriptStateStore();
+        var start = new DateTimeOffset(2026, 2, 1, 12, 0, 0, TimeSpan.Zero);
+
+        await store.RecordUserscriptHeartbeatAsync(
+            CookieProvider.YouTube,
+            start,
+            "heartbeat",
+            "1.1.4",
+            3,
+            ["gm-cookie", "unknown", "gm-set-value", "gm-cookie"],
+            ct
+        );
+
+        var row = Assert.Single(await store.GetAllAsync(ct));
+        Assert.Equal(start, row.LastSeenAtUtc);
+        Assert.Equal("heartbeat", row.LastSeenKind);
+        Assert.Equal("1.1.4", row.LoaderVersion);
+        Assert.Equal(3, row.ScriptRevision);
+        Assert.Equal(
+            [UserscriptCapabilityConstants.GmCookie, UserscriptCapabilityConstants.GmSetValue],
+            row.Capabilities
+        );
+        Assert.Equal(start, row.CapabilitiesUpdatedAtUtc);
+        Assert.False(row.SyncRequestPending);
+        Assert.False(row.PingRequestPending);
+
+        var syncRequestedAt = start.AddMinutes(1);
+        var pingRequestedAt = start.AddMinutes(2);
+        await store.RequestSyncAsync(CookieProvider.YouTube, syncRequestedAt, ct);
+        await store.RequestSyncAsync(CookieProvider.YouTube, start, ct);
+        await store.RequestPingAsync(CookieProvider.YouTube, pingRequestedAt, ct);
+        await store.RequestPingAsync(CookieProvider.YouTube, start, ct);
+        var afterRequests = Assert.Single(await store.GetAllAsync(ct));
+        Assert.Equal(syncRequestedAt, afterRequests.SyncRequestedAtUtc);
+        Assert.Equal(pingRequestedAt, afterRequests.PingRequestedAtUtc);
+        Assert.Equal("1.1.4", afterRequests.LoaderVersion);
+        Assert.Equal(3, afterRequests.ScriptRevision);
+        Assert.Equal(
+            [UserscriptCapabilityConstants.GmCookie, UserscriptCapabilityConstants.GmSetValue],
+            afterRequests.Capabilities
+        );
+        Assert.Equal(start, afterRequests.CapabilitiesUpdatedAtUtc);
+        Assert.True(afterRequests.SyncRequestPending);
+        Assert.True(afterRequests.PingRequestPending);
+
+        await store.RecordSyncAsync(
+            new CookieSyncAttempt(
+                CookieProvider.YouTube,
+                start.AddMinutes(3),
+                "saved",
+                "ok",
+                1,
+                ["youtube.com"],
+                1,
+                1,
+                true
+            ),
+            ct
+        );
+        await store.RecordUserscriptHeartbeatAsync(
+            CookieProvider.YouTube,
+            start.AddMinutes(3),
+            "heartbeat",
+            "1.1.4",
+            4,
+            null,
+            ct
+        );
+        var afterSignals = Assert.Single(await store.GetAllAsync(ct));
+        Assert.Equal(start.AddMinutes(3), afterSignals.LastSyncAtUtc);
+        Assert.Equal(start.AddMinutes(3), afterSignals.LastSeenAtUtc);
+        Assert.Equal(4, afterSignals.ScriptRevision);
+        Assert.False(afterSignals.SyncRequestPending);
+        Assert.False(afterSignals.PingRequestPending);
+        Assert.Equal(
+            [UserscriptCapabilityConstants.GmCookie, UserscriptCapabilityConstants.GmSetValue],
+            afterSignals.Capabilities
+        );
+        Assert.Equal(start, afterSignals.CapabilitiesUpdatedAtUtc);
+
+        await using var context = await _factory.CreateDbContextAsync(ct);
+        Assert.Contains(
+            "20261224103137_AddUserscriptCommandChannel",
+            await context.Database.GetAppliedMigrationsAsync(ct)
+        );
     }
 
     [Fact]

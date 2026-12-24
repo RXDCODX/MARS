@@ -45,4 +45,26 @@ public interface ICookieUserscriptStateStore
     );
 
     Task RecordSyncAsync(CookieSyncAttempt attempt, CancellationToken cancellationToken);
+
+    Task RecordUserscriptHeartbeatAsync(
+        CookieProvider provider,
+        DateTimeOffset seenAtUtc,
+        string kind,
+        string? loaderVersion,
+        int? scriptRevision,
+        IReadOnlyList<string>? capabilities,
+        CancellationToken cancellationToken
+    );
+
+    Task RequestSyncAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    );
+
+    Task RequestPingAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    );
 }

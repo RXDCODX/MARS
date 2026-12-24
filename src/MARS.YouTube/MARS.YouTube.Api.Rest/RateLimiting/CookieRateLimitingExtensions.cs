@@ -66,6 +66,11 @@ public static class CookieRateLimitingExtensions
                 context =>
                     CreatePartition(context, options.ClientLogPermitLimit, options.WindowSeconds)
             );
+            limiter.AddPolicy(
+                CookieRateLimitPolicies.Heartbeat,
+                context =>
+                    CreatePartition(context, options.HeartbeatPermitLimit, options.WindowSeconds)
+            );
         });
 
         return services;

@@ -19,7 +19,8 @@ namespace MARS.YouTube.Api.Rest.Controllers;
 [Authorize(Policy = ServiceAuthExtensionsConstants.PolicyName)]
 public sealed class YouTubeCookiesController(
     IManagedCookiesService cookies,
-    ICookieHealthService health
+    ICookieHealthService health,
+    ICookieLogsService logs
 ) : ControllerBase
 {
     private const long MaxRequestBytes = 512 * 1024;
@@ -94,6 +95,34 @@ public sealed class YouTubeCookiesController(
         var result = await cookies.VerifyAsync(provider, cancellationToken);
 
         return ToResponse(result);
+    }
+
+    [HttpPost("{provider}/userscript/sync-request")]
+    public async Task<ActionResult<OperationResult>> RequestUserscriptSync(
+        string provider,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!CookieProviderIds.TryParse(provider, out _))
+        {
+            return InvalidProvider(provider);
+        }
+
+        return Ok(await logs.RequestUserscriptSyncAsync(provider, cancellationToken));
+    }
+
+    [HttpPost("{provider}/userscript/ping")]
+    public async Task<ActionResult<OperationResult>> RequestUserscriptPing(
+        string provider,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!CookieProviderIds.TryParse(provider, out _))
+        {
+            return InvalidProvider(provider);
+        }
+
+        return Ok(await logs.RequestUserscriptPingAsync(provider, cancellationToken));
     }
 
     private ActionResult<OperationResult<CookieOperationResultDto>> ToResponse(

@@ -216,6 +216,14 @@ public sealed class CookieHealthService(
                 SanitizeText(state.LastClientLogMessage) ?? string.Empty
             )
             : null;
+        var capabilities = state.CapabilitiesUpdatedAtUtc is not null
+            ? UserscriptCapabilityConstants
+                .All.Select(key => new CookieUserscriptCapabilityDto(
+                    key,
+                    state.Capabilities?.Contains(key, StringComparer.Ordinal) == true
+                ))
+                .ToList()
+            : null;
 
         return new CookieUserscriptHealthDto(
             lastSeenAt,
@@ -226,7 +234,10 @@ public sealed class CookieHealthService(
             loaderOutdated,
             state.ScriptRevision,
             databaseAvailable ? activeScriptRevision : null,
-            lastClientLog
+            lastClientLog,
+            capabilities,
+            state.SyncRequestPending,
+            state.PingRequestPending
         );
     }
 
@@ -546,6 +557,31 @@ public sealed class CookieHealthService(
                 "attention",
                 "Требует внимания: userscript устарел (" + string.Join("; ", details) + ").",
                 "Обновите страницу с userscript MARS, чтобы загрузить актуальную версию."
+            );
+        }
+
+        if (
+            userscript.Capabilities is not null
+            && UserscriptCapabilityConstants.Required.Any(required =>
+                !userscript.Capabilities.Any(item =>
+                    item.Available && string.Equals(item.Key, required, StringComparison.Ordinal)
+                )
+            )
+        )
+        {
+            var missing = UserscriptCapabilityConstants
+                .Required.Where(required =>
+                    !userscript.Capabilities.Any(item =>
+                        item.Available
+                        && string.Equals(item.Key, required, StringComparison.Ordinal)
+                    )
+                )
+                .ToList();
+
+            return new HealthVerdict(
+                "capabilities-missing",
+                "Userscript не получил нужные права: " + string.Join(", ", missing) + ".",
+                "Переустановите или обновите userscript MARS и разрешите недостающие права в менеджере скриптов."
             );
         }
 

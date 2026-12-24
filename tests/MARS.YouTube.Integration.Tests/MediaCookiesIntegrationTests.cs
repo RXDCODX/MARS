@@ -403,7 +403,8 @@ public sealed class MediaCookiesIntegrationTests
         await using var host = await ManagedCookiesHostFixture.StartAsync(
             cancellationToken,
             syncPermitLimit: 2,
-            clientLogPermitLimit: 2
+            clientLogPermitLimit: 2,
+            heartbeatPermitLimit: 2
         );
         using var anonymous = new HttpClient { BaseAddress = new Uri(host.BaseUrl) };
 
@@ -460,6 +461,186 @@ public sealed class MediaCookiesIntegrationTests
             cancellationToken
         );
         Assert.Equal(HttpStatusCode.TooManyRequests, limitedLog.StatusCode);
+
+        for (var index = 0; index < 2; index++)
+        {
+            using var heartbeatResponse = await anonymous.PostAsJsonAsync(
+                "api/YouTube/cookies/userscript/heartbeat",
+                new CookieUserscriptHeartbeatRequest(
+                    "youtube",
+                    UserscriptTemplateConstants.LoaderVersion,
+                    index,
+                    UserscriptCapabilityConstants.Required
+                ),
+                ManagedCookiesHostFixture.JsonOptions,
+                cancellationToken
+            );
+            Assert.Equal(HttpStatusCode.OK, heartbeatResponse.StatusCode);
+        }
+
+        using var limitedHeartbeat = await anonymous.PostAsJsonAsync(
+            "api/YouTube/cookies/userscript/heartbeat",
+            new CookieUserscriptHeartbeatRequest("youtube"),
+            ManagedCookiesHostFixture.JsonOptions,
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedHeartbeat.StatusCode);
+    }
+
+    [Fact]
+    public async Task UserscriptHeartbeatAndAdminCommandsDriveCapabilitiesAndPendingFlags()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await ManagedCookiesHostFixture.StartAsync(cancellationToken);
+        using var anonymous = new HttpClient { BaseAddress = new Uri(host.BaseUrl) };
+        using var client = host.CreateClient();
+
+        var firstHeartbeat = await PostHeartbeatAsync(
+            anonymous,
+            new CookieUserscriptHeartbeatRequest(
+                "youtube",
+                UserscriptTemplateConstants.LoaderVersion,
+                0,
+                [
+                    UserscriptCapabilityConstants.GmCookie,
+                    UserscriptCapabilityConstants.GmXmlHttpRequest,
+                    UserscriptCapabilityConstants.GmGetValue,
+                    UserscriptCapabilityConstants.GmSetValue,
+                    UserscriptCapabilityConstants.UnsafeWindow,
+                ]
+            ),
+            cancellationToken
+        );
+        Assert.True(firstHeartbeat.Success);
+        Assert.False(firstHeartbeat.Result!.SyncRequested);
+
+        var initialHealth = await GetEnvelopeAsync<CookieHealthDto>(
+            client,
+            "api/YouTube/cookies/health",
+            cancellationToken
+        );
+        var initialYoutube = initialHealth.Result!.Providers.Single(item =>
+            item.Provider == "youtube"
+        );
+        Assert.NotNull(initialYoutube.Userscript.Capabilities);
+        Assert.Equal(
+            UserscriptCapabilityConstants.All,
+            initialYoutube.Userscript.Capabilities!.Select(item => item.Key)
+        );
+        Assert.True(
+            initialYoutube
+                .Userscript.Capabilities!.Single(item =>
+                    item.Key == UserscriptCapabilityConstants.GmCookie
+                )
+                .Available
+        );
+        Assert.True(
+            initialYoutube
+                .Userscript.Capabilities!.Single(item =>
+                    item.Key == UserscriptCapabilityConstants.UnsafeWindow
+                )
+                .Available
+        );
+        Assert.False(
+            initialYoutube
+                .Userscript.Capabilities!.Single(item =>
+                    item.Key == UserscriptCapabilityConstants.GmNotification
+                )
+                .Available
+        );
+        Assert.False(initialYoutube.Userscript.SyncRequestPending);
+        Assert.False(initialYoutube.Userscript.PingPending);
+
+        using var anonymousSyncRequest = await anonymous.PostAsync(
+            "api/YouTube/cookies/youtube/userscript/sync-request",
+            content: null,
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousSyncRequest.StatusCode);
+
+        using var syncRequestResponse = await client.PostAsync(
+            "api/YouTube/cookies/youtube/userscript/sync-request",
+            content: null,
+            cancellationToken
+        );
+        Assert.True(syncRequestResponse.IsSuccessStatusCode);
+        var syncRequestEnvelope = JsonSerializer.Deserialize<OperationResult>(
+            await syncRequestResponse.Content.ReadAsStringAsync(cancellationToken),
+            ManagedCookiesHostFixture.JsonOptions
+        );
+        Assert.NotNull(syncRequestEnvelope);
+        Assert.True(syncRequestEnvelope!.Success);
+
+        await Task.Delay(20, cancellationToken);
+        var requestedHealth = await GetEnvelopeAsync<CookieHealthDto>(
+            client,
+            "api/YouTube/cookies/health",
+            cancellationToken
+        );
+        var requestedYoutube = requestedHealth.Result!.Providers.Single(item =>
+            item.Provider == "youtube"
+        );
+        Assert.True(requestedYoutube.Userscript.SyncRequestPending);
+        Assert.False(requestedYoutube.Userscript.PingPending);
+
+        var secondHeartbeat = await PostHeartbeatAsync(
+            anonymous,
+            new CookieUserscriptHeartbeatRequest("youtube"),
+            cancellationToken
+        );
+        Assert.True(secondHeartbeat.Success);
+        Assert.True(secondHeartbeat.Result!.SyncRequested);
+
+        using var pingResponse = await client.PostAsync(
+            "api/YouTube/cookies/yandex-music/userscript/ping",
+            content: null,
+            cancellationToken
+        );
+        Assert.True(pingResponse.IsSuccessStatusCode);
+
+        await Task.Delay(20, cancellationToken);
+        var pingHealth = await GetEnvelopeAsync<CookieHealthDto>(
+            client,
+            "api/YouTube/cookies/health",
+            cancellationToken
+        );
+        var pingingYoutube = pingHealth.Result!.Providers.Single(item =>
+            item.Provider == "youtube"
+        );
+        var pingingYandex = pingHealth.Result.Providers.Single(item =>
+            item.Provider == "yandex-music"
+        );
+        Assert.False(pingingYoutube.Userscript.PingPending);
+        Assert.True(pingingYoutube.Userscript.SyncRequestPending);
+        Assert.True(pingingYandex.Userscript.PingPending);
+
+        await PostHeartbeatAsync(
+            anonymous,
+            new CookieUserscriptHeartbeatRequest(
+                "yandex-music",
+                UserscriptTemplateConstants.LoaderVersion,
+                0,
+                UserscriptCapabilityConstants.All
+            ),
+            cancellationToken
+        );
+        var pongHealth = await GetEnvelopeAsync<CookieHealthDto>(
+            client,
+            "api/YouTube/cookies/health",
+            cancellationToken
+        );
+        var pongYandex = pongHealth.Result!.Providers.Single(item =>
+            item.Provider == "yandex-music"
+        );
+        Assert.False(pongYandex.Userscript.PingPending);
+
+        var invalid = await PostHeartbeatAsync(
+            anonymous,
+            new CookieUserscriptHeartbeatRequest("unknown"),
+            cancellationToken
+        );
+        Assert.False(invalid.Success);
+        Assert.False(string.IsNullOrWhiteSpace(invalid.ErrorMessage));
     }
 
     [Fact]
@@ -550,7 +731,7 @@ public sealed class MediaCookiesIntegrationTests
                 "info",
                 "heartbeat",
                 "Userscript активен (startup).",
-                "1.1.3",
+                "1.1.4",
                 0
             ),
             ManagedCookiesHostFixture.JsonOptions,
@@ -576,7 +757,7 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.True(heartbeatYoutube.Userscript.IsOnline);
         Assert.Equal("heartbeat", heartbeatYoutube.Userscript.LastSeenKind);
-        Assert.Equal("1.1.3", heartbeatYoutube.Userscript.LoaderVersion);
+        Assert.Equal("1.1.4", heartbeatYoutube.Userscript.LoaderVersion);
         Assert.False(heartbeatYoutube.Userscript.LoaderOutdated);
         Assert.Equal(0, heartbeatYoutube.Userscript.ScriptRevision);
         Assert.Equal(0, heartbeatYoutube.Userscript.ActiveScriptRevision);
@@ -589,7 +770,7 @@ public sealed class MediaCookiesIntegrationTests
                 "warning",
                 "sync-rejected",
                 "Присланные cookies отклонены.",
-                "1.1.3",
+                "1.1.4",
                 0
             ),
             ManagedCookiesHostFixture.JsonOptions,
@@ -620,7 +801,7 @@ public sealed class MediaCookiesIntegrationTests
             "api/YouTube/cookies/youtube/sync",
             ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\thealth-secret-value"
         );
-        syncRequest.Headers.Add("X-MARS-Loader-Version", "1.1.3");
+        syncRequest.Headers.Add("X-MARS-Loader-Version", "1.1.4");
         syncRequest.Headers.Add("X-MARS-Script-Revision", "0");
         using var syncResponse = await anonymous.SendAsync(syncRequest, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, syncResponse.StatusCode);
@@ -687,6 +868,30 @@ public sealed class MediaCookiesIntegrationTests
             .ProbeTargets.AsNoTracking()
             .OrderBy(item => item.Target)
             .ToListAsync(cancellationToken);
+    }
+
+    private static async Task<
+        OperationResult<CookieUserscriptHeartbeatResultDto>
+    > PostHeartbeatAsync(
+        HttpClient client,
+        CookieUserscriptHeartbeatRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        using var response = await client.PostAsJsonAsync(
+            "api/YouTube/cookies/userscript/heartbeat",
+            request,
+            ManagedCookiesHostFixture.JsonOptions,
+            cancellationToken
+        );
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var envelope = JsonSerializer.Deserialize<
+            OperationResult<CookieUserscriptHeartbeatResultDto>
+        >(body, ManagedCookiesHostFixture.JsonOptions);
+        Assert.NotNull(envelope);
+
+        return envelope!;
     }
 
     private static async Task<OperationResult<T>> GetEnvelopeAsync<T>(

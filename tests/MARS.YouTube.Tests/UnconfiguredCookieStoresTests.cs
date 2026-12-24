@@ -108,7 +108,7 @@ public class UnconfiguredCookieStoresTests
                 CookieProvider.YouTube,
                 DateTimeOffset.UtcNow,
                 "heartbeat",
-                "1.1.3",
+                "1.1.4",
                 0,
                 ct
             )
@@ -120,13 +120,13 @@ public class UnconfiguredCookieStoresTests
                 "info",
                 "test",
                 "msg",
-                "1.1.3",
+                "1.1.4",
                 0,
                 ct
             )
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            store.RecordVersionAsync(CookieProvider.YouTube, "1.1.3", 0, ct)
+            store.RecordVersionAsync(CookieProvider.YouTube, "1.1.4", 0, ct)
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             store.RecordSyncAsync(
@@ -143,6 +143,23 @@ public class UnconfiguredCookieStoresTests
                 ),
                 ct
             )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordUserscriptHeartbeatAsync(
+                CookieProvider.YouTube,
+                DateTimeOffset.UtcNow,
+                "heartbeat",
+                "1.1.4",
+                0,
+                ["gm-cookie"],
+                ct
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RequestSyncAsync(CookieProvider.YouTube, DateTimeOffset.UtcNow, ct)
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RequestPingAsync(CookieProvider.YouTube, DateTimeOffset.UtcNow, ct)
         );
     }
 

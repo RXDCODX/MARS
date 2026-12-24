@@ -39,4 +39,12 @@ public sealed class CookieUserscriptStateEntity
     public int? LastSyncComparedJarRevision { get; set; }
 
     public bool? LastSyncMatchesJar { get; set; }
+
+    public string? Capabilities { get; set; }
+
+    public DateTime? CapabilitiesUpdatedAtUtc { get; set; }
+
+    public DateTime? SyncRequestedAtUtc { get; set; }
+
+    public DateTime? PingRequestedAtUtc { get; set; }
 }

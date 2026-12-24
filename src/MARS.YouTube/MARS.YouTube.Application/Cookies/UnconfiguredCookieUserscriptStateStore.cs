@@ -51,5 +51,27 @@ public sealed class UnconfiguredCookieUserscriptStateStore : ICookieUserscriptSt
     public Task RecordSyncAsync(CookieSyncAttempt attempt, CancellationToken cancellationToken) =>
         Task.FromException(NotConfigured());
 
+    public Task RecordUserscriptHeartbeatAsync(
+        CookieProvider provider,
+        DateTimeOffset seenAtUtc,
+        string kind,
+        string? loaderVersion,
+        int? scriptRevision,
+        IReadOnlyList<string>? capabilities,
+        CancellationToken cancellationToken
+    ) => Task.FromException(NotConfigured());
+
+    public Task RequestSyncAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    ) => Task.FromException(NotConfigured());
+
+    public Task RequestPingAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    ) => Task.FromException(NotConfigured());
+
     private static InvalidOperationException NotConfigured() => new(Message);
 }

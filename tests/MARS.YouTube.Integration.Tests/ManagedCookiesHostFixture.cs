@@ -65,6 +65,7 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
         CancellationToken cancellationToken,
         int syncPermitLimit = 10000,
         int clientLogPermitLimit = 10000,
+        int heartbeatPermitLimit = 10000,
         int verificationIntervalHours = 24,
         long[]? telegramChatIds = null
     )
@@ -122,6 +123,7 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
             "--RabbitMq:Host=",
             $"--CookieRateLimiting:SyncPermitLimit={syncPermitLimit}",
             $"--CookieRateLimiting:ClientLogPermitLimit={clientLogPermitLimit}",
+            $"--CookieRateLimiting:HeartbeatPermitLimit={heartbeatPermitLimit}",
             "--CookieRateLimiting:WindowSeconds=60",
         };
 

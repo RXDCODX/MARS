@@ -12,5 +12,8 @@ public sealed record CookieUserscriptHealthDto(
     bool LoaderOutdated,
     int? ScriptRevision,
     int? ActiveScriptRevision,
-    CookieClientLogHealthDto? LastClientLog
+    CookieClientLogHealthDto? LastClientLog,
+    IReadOnlyList<CookieUserscriptCapabilityDto>? Capabilities = null,
+    bool SyncRequestPending = false,
+    bool PingPending = false
 );

@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Infrastructure.Postgres.Data;
@@ -171,6 +172,101 @@ public sealed class PostgresCookieUserscriptStateStore(
         );
     }
 
+    public async Task RecordUserscriptHeartbeatAsync(
+        CookieProvider provider,
+        DateTimeOffset seenAtUtc,
+        string kind,
+        string? loaderVersion,
+        int? scriptRevision,
+        IReadOnlyList<string>? capabilities,
+        CancellationToken cancellationToken
+    )
+    {
+        await migrationRunner.EnsureReadyAsync(cancellationToken);
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var slug = CookieProviderIds.ToSlug(provider);
+        var seenAt = seenAtUtc.UtcDateTime;
+        var kindValue = Truncate(kind, 64);
+        var version = Truncate(loaderVersion, 64);
+        var capabilitiesValue = capabilities is null ? null : NormalizeCapabilities(capabilities);
+        var capabilitiesUpdatedAt = capabilities is null ? (DateTime?)null : seenAt;
+
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO youtube.cookie_userscript_state
+                (provider, last_seen_at_utc, last_seen_kind, loader_version, script_revision,
+                 capabilities, capabilities_updated_at_utc)
+            VALUES
+                ({slug}, {seenAt}, {kindValue}, {version}, {scriptRevision},
+                 {capabilitiesValue}, {capabilitiesUpdatedAt})
+            ON CONFLICT (provider) DO UPDATE SET
+                last_seen_at_utc = EXCLUDED.last_seen_at_utc,
+                last_seen_kind = EXCLUDED.last_seen_kind,
+                loader_version = COALESCE(EXCLUDED.loader_version, youtube.cookie_userscript_state.loader_version),
+                script_revision = COALESCE(EXCLUDED.script_revision, youtube.cookie_userscript_state.script_revision),
+                capabilities = COALESCE(EXCLUDED.capabilities, youtube.cookie_userscript_state.capabilities),
+                capabilities_updated_at_utc = COALESCE(EXCLUDED.capabilities_updated_at_utc, youtube.cookie_userscript_state.capabilities_updated_at_utc)
+            WHERE youtube.cookie_userscript_state.last_seen_at_utc IS NULL
+                OR youtube.cookie_userscript_state.last_seen_at_utc <= EXCLUDED.last_seen_at_utc
+            """,
+            cancellationToken
+        );
+    }
+
+    public async Task RequestSyncAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        await migrationRunner.EnsureReadyAsync(cancellationToken);
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var slug = CookieProviderIds.ToSlug(provider);
+        var requestedAt = requestedAtUtc.UtcDateTime;
+
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO youtube.cookie_userscript_state
+                (provider, sync_requested_at_utc)
+            VALUES
+                ({slug}, {requestedAt})
+            ON CONFLICT (provider) DO UPDATE SET
+                sync_requested_at_utc = GREATEST(
+                    youtube.cookie_userscript_state.sync_requested_at_utc,
+                    EXCLUDED.sync_requested_at_utc
+                )
+            """,
+            cancellationToken
+        );
+    }
+
+    public async Task RequestPingAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        await migrationRunner.EnsureReadyAsync(cancellationToken);
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var slug = CookieProviderIds.ToSlug(provider);
+        var requestedAt = requestedAtUtc.UtcDateTime;
+
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO youtube.cookie_userscript_state
+                (provider, ping_requested_at_utc)
+            VALUES
+                ({slug}, {requestedAt})
+            ON CONFLICT (provider) DO UPDATE SET
+                ping_requested_at_utc = GREATEST(
+                    youtube.cookie_userscript_state.ping_requested_at_utc,
+                    EXCLUDED.ping_requested_at_utc
+                )
+            """,
+            cancellationToken
+        );
+    }
+
     private async Task RecordVersionCoreAsync(
         CookieProvider provider,
         string? loaderVersion,
@@ -238,6 +334,19 @@ public sealed class PostgresCookieUserscriptStateStore(
                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
                 )
                 .ToList();
+        IReadOnlyList<string>? capabilities = null;
+
+        if (entity.CapabilitiesUpdatedAtUtc is not null)
+        {
+            capabilities = string.IsNullOrWhiteSpace(entity.Capabilities)
+                ? []
+                : entity
+                    .Capabilities.Split(
+                        '\n',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                    .ToList();
+        }
 
         return new CookieUserscriptState(
             provider,
@@ -256,9 +365,21 @@ public sealed class PostgresCookieUserscriptStateStore(
             domains,
             entity.LastSyncRevision,
             entity.LastSyncComparedJarRevision,
-            entity.LastSyncMatchesJar
+            entity.LastSyncMatchesJar,
+            capabilities,
+            ToUtcOffset(entity.CapabilitiesUpdatedAtUtc),
+            ToUtcOffset(entity.SyncRequestedAtUtc),
+            ToUtcOffset(entity.PingRequestedAtUtc)
         );
     }
+
+    private static string NormalizeCapabilities(IReadOnlyList<string> capabilities) =>
+        string.Join(
+            '\n',
+            UserscriptCapabilityConstants.All.Where(key =>
+                capabilities.Contains(key, StringComparer.Ordinal)
+            )
+        );
 
     private static DateTimeOffset? ToUtcOffset(DateTime? value) =>
         value is null

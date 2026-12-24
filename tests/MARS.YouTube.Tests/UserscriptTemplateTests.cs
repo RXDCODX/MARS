@@ -40,6 +40,34 @@ public class UserscriptTemplateTests
     }
 
     [Fact]
+    public void DefaultBodyImplementsCommandHeartbeatContract()
+    {
+        var body = UserscriptTemplateConstants.DefaultBody;
+
+        Assert.Contains("api/YouTube/cookies/userscript/heartbeat", body, StringComparison.Ordinal);
+        Assert.Contains("'Content-Type': 'application/json'", body, StringComparison.Ordinal);
+        Assert.Contains("provider: provider", body, StringComparison.Ordinal);
+        Assert.Contains("loaderVersion: loaderVersion", body, StringComparison.Ordinal);
+        Assert.Contains("scriptRevision: scriptRevision", body, StringComparison.Ordinal);
+        Assert.Contains("capabilities: collectCapabilities()", body, StringComparison.Ordinal);
+        Assert.Contains("gm-cookie", body, StringComparison.Ordinal);
+        Assert.Contains("gm-xmlhttprequest", body, StringComparison.Ordinal);
+        Assert.Contains("gm-get-value", body, StringComparison.Ordinal);
+        Assert.Contains("gm-set-value", body, StringComparison.Ordinal);
+        Assert.Contains("gm-notification", body, StringComparison.Ordinal);
+        Assert.Contains("gm-register-menu-command", body, StringComparison.Ordinal);
+        Assert.Contains("unsafe-window", body, StringComparison.Ordinal);
+        Assert.Contains("typeof unsafeWindow !== 'undefined'", body, StringComparison.Ordinal);
+        Assert.Contains("parsed.result.syncRequested === true", body, StringComparison.Ordinal);
+        Assert.Contains("checkAndSync(true)", body, StringComparison.Ordinal);
+        Assert.Contains("heartbeatIntervalMs = 15000", body, StringComparison.Ordinal);
+        Assert.Contains("heartbeatThrottleMs = 5000", body, StringComparison.Ordinal);
+        Assert.Contains("visibilitychange", body, StringComparison.Ordinal);
+        Assert.Contains("15000);", body, StringComparison.Ordinal);
+        Assert.Contains("triggerHeartbeat();", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LoaderSendsHeartbeatWithVersionAndThrottlesFocus()
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
@@ -70,7 +98,7 @@ public class UserscriptTemplateTests
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
 
-        Assert.Contains("@version      1.1.3", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      1.1.4", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.google.com/*", loader, StringComparison.Ordinal);
         Assert.Contains(

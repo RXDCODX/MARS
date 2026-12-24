@@ -97,6 +97,19 @@ public sealed class YouTubeCookiesPublicController(
         return Ok(await logs.RecordClientLogAsync(request, cancellationToken));
     }
 
+    [HttpPost("userscript/heartbeat")]
+    [RequestSizeLimit(MaxClientLogRequestBytes)]
+    [EnableRateLimiting(CookieRateLimitPolicies.Heartbeat)]
+    public async Task<
+        ActionResult<OperationResult<CookieUserscriptHeartbeatResultDto>>
+    > UserscriptHeartbeat(
+        [FromBody] CookieUserscriptHeartbeatRequest? request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return Ok(await logs.RecordUserscriptHeartbeatAsync(request, cancellationToken));
+    }
+
     private ActionResult<OperationResult<CookieOperationResultDto>> ToResponse(
         CookieOperationResultDto result
     )

@@ -43,6 +43,9 @@ public class CookieHealthServiceTests
             youtube.Userscript.LatestLoaderVersion
         );
         Assert.False(youtube.Userscript.IsOnline);
+        Assert.Null(youtube.Userscript.Capabilities);
+        Assert.False(youtube.Userscript.SyncRequestPending);
+        Assert.False(youtube.Userscript.PingPending);
         Assert.Null(youtube.LastSync);
         Assert.Null(youtube.Probe.ProbedAtUtc);
         Assert.Equal(0, youtube.Tracks.TotalCount);
@@ -728,6 +731,179 @@ public class CookieHealthServiceTests
         var rest = youtube.Tracks.Items.Skip(3).ToList();
         Assert.All(rest, item => Assert.Null(item.LastOutcome));
         Assert.True(rest[0].LastFailedAtUtc > rest[1].LastFailedAtUtc);
+    }
+
+    [Fact]
+    public async Task CapabilitiesAreListedInCanonicalOrderWhenReported()
+    {
+        _userscriptStates.Seed(
+            CookieUserscriptState.Empty(CookieProvider.YouTube) with
+            {
+                LastSeenAtUtc = Now.AddMinutes(-1),
+                LastSeenKind = "heartbeat",
+                LoaderVersion = UserscriptTemplateConstants.LoaderVersion,
+                Capabilities =
+                [
+                    UserscriptCapabilityConstants.GmCookie,
+                    UserscriptCapabilityConstants.GmXmlHttpRequest,
+                    UserscriptCapabilityConstants.GmGetValue,
+                    UserscriptCapabilityConstants.GmSetValue,
+                    UserscriptCapabilityConstants.UnsafeWindow,
+                ],
+                CapabilitiesUpdatedAtUtc = Now.AddMinutes(-1),
+            }
+        );
+        var service = Create(managedState: ManagedState());
+
+        var youtube = Provider(
+            await service.GetHealthAsync(TestContext.Current.CancellationToken),
+            "youtube"
+        );
+
+        Assert.Equal("ok", youtube.Verdict);
+        Assert.NotNull(youtube.Userscript.Capabilities);
+        Assert.Equal(
+            UserscriptCapabilityConstants.All,
+            youtube.Userscript.Capabilities!.Select(item => item.Key)
+        );
+        Assert.True(
+            youtube
+                .Userscript.Capabilities!.Single(item =>
+                    item.Key == UserscriptCapabilityConstants.GmCookie
+                )
+                .Available
+        );
+        Assert.True(
+            youtube
+                .Userscript.Capabilities!.Single(item =>
+                    item.Key == UserscriptCapabilityConstants.UnsafeWindow
+                )
+                .Available
+        );
+        Assert.False(
+            youtube
+                .Userscript.Capabilities!.Single(item =>
+                    item.Key == UserscriptCapabilityConstants.GmNotification
+                )
+                .Available
+        );
+        Assert.False(
+            youtube
+                .Userscript.Capabilities!.Single(item =>
+                    item.Key == UserscriptCapabilityConstants.GmRegisterMenuCommand
+                )
+                .Available
+        );
+    }
+
+    [Fact]
+    public async Task MissingRequiredCapabilitiesReturnAttentionVerdict()
+    {
+        _userscriptStates.Seed(
+            CookieUserscriptState.Empty(CookieProvider.YouTube) with
+            {
+                LastSeenAtUtc = Now.AddMinutes(-1),
+                LastSeenKind = "heartbeat",
+                LoaderVersion = UserscriptTemplateConstants.LoaderVersion,
+                Capabilities =
+                [
+                    UserscriptCapabilityConstants.GmCookie,
+                    UserscriptCapabilityConstants.GmXmlHttpRequest,
+                ],
+                CapabilitiesUpdatedAtUtc = Now.AddMinutes(-1),
+            }
+        );
+        var service = Create(managedState: ManagedState());
+
+        var youtube = Provider(
+            await service.GetHealthAsync(TestContext.Current.CancellationToken),
+            "youtube"
+        );
+
+        Assert.Equal("capabilities-missing", youtube.Verdict);
+        Assert.Contains(
+            "Userscript не получил нужные права",
+            youtube.Summary,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            UserscriptCapabilityConstants.GmGetValue,
+            youtube.Summary,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            UserscriptCapabilityConstants.GmSetValue,
+            youtube.Summary,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "Переустановите или обновите userscript",
+            youtube.ActionHint!,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task PendingRequestFlagsCompareRequestTimeWithLastCompletion()
+    {
+        _userscriptStates.Seed(
+            CookieUserscriptState.Empty(CookieProvider.YouTube) with
+            {
+                LastSeenAtUtc = Now.AddMinutes(-5),
+                LastSeenKind = "heartbeat",
+                LoaderVersion = UserscriptTemplateConstants.LoaderVersion,
+                LastSyncAtUtc = Now.AddMinutes(-10),
+                LastSyncOutcome = "saved",
+                SyncRequestedAtUtc = Now.AddMinutes(-4),
+                PingRequestedAtUtc = Now.AddMinutes(-4),
+            }
+        );
+        var service = Create(managedState: ManagedState());
+
+        var pending = Provider(
+            await service.GetHealthAsync(TestContext.Current.CancellationToken),
+            "youtube"
+        );
+        Assert.True(pending.Userscript.SyncRequestPending);
+        Assert.True(pending.Userscript.PingPending);
+
+        _userscriptStates.Seed(
+            CookieUserscriptState.Empty(CookieProvider.YouTube) with
+            {
+                LastSeenAtUtc = Now.AddMinutes(-3),
+                LastSeenKind = "heartbeat",
+                LoaderVersion = UserscriptTemplateConstants.LoaderVersion,
+                LastSyncAtUtc = Now.AddMinutes(-3),
+                LastSyncOutcome = "saved",
+                SyncRequestedAtUtc = Now.AddMinutes(-4),
+                PingRequestedAtUtc = Now.AddMinutes(-4),
+            }
+        );
+        var completed = Provider(
+            await service.GetHealthAsync(TestContext.Current.CancellationToken),
+            "youtube"
+        );
+        Assert.False(completed.Userscript.SyncRequestPending);
+        Assert.False(completed.Userscript.PingPending);
+
+        _userscriptStates.Seed(
+            CookieUserscriptState.Empty(CookieProvider.YouTube) with
+            {
+                LastSeenAtUtc = Now.AddMinutes(-5),
+                LastSeenKind = "heartbeat",
+                LoaderVersion = UserscriptTemplateConstants.LoaderVersion,
+                LastSyncAtUtc = Now.AddMinutes(-5),
+                LastSyncOutcome = "saved",
+                SyncRequestedAtUtc = Now.AddMinutes(-5),
+                PingRequestedAtUtc = Now.AddMinutes(-5),
+            }
+        );
+        var equal = Provider(
+            await service.GetHealthAsync(TestContext.Current.CancellationToken),
+            "youtube"
+        );
+        Assert.False(equal.Userscript.SyncRequestPending);
+        Assert.False(equal.Userscript.PingPending);
     }
 
     private CookieHealthService Create(

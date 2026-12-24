@@ -66,12 +66,12 @@ public class YouTubeCookiesPublicControllerTests
 
         using var legacyBody = new MemoryStream(Encoding.UTF8.GetBytes("cookie-line"));
         var legacy = Create(cookies, contentType: "text/plain", body: legacyBody);
-        legacy.Request.Headers["X-MARS-Loader-Version"] = "1.1.3";
+        legacy.Request.Headers["X-MARS-Loader-Version"] = "1.1.4";
         legacy.Request.Headers["X-MARS-Script-Revision"] = "not-a-number";
 
         await legacy.Sync("youtube", TestContext.Current.CancellationToken);
 
-        Assert.Equal("1.1.3", cookies.LastLoaderVersion);
+        Assert.Equal("1.1.4", cookies.LastLoaderVersion);
         Assert.Null(cookies.LastScriptRevision);
 
         using var missingBody = new MemoryStream(Encoding.UTF8.GetBytes("cookie-line"));
@@ -150,6 +150,47 @@ public class YouTubeCookiesPublicControllerTests
             (await controller.ClientLog(null, ct)).Result
         );
         Assert.False(Assert.IsType<OperationResult>(failedEnvelope.Value).Success);
+    }
+
+    [Fact]
+    public async Task HeartbeatReturnsServiceEnvelopeAndDelegatesRequest()
+    {
+        var logs = new StubLogsService
+        {
+            HeartbeatResult = OperationResult<CookieUserscriptHeartbeatResultDto>.Ok(
+                new CookieUserscriptHeartbeatResultDto(true)
+            ),
+        };
+        var controller = Create(new StubManagedCookiesService(), logs: logs);
+        var request = new CookieUserscriptHeartbeatRequest(
+            "youtube",
+            "1.1.4",
+            3,
+            ["gm-cookie", "gm-xmlhttprequest"]
+        );
+
+        var result = await controller.UserscriptHeartbeat(
+            request,
+            TestContext.Current.CancellationToken
+        );
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var envelope = Assert.IsType<OperationResult<CookieUserscriptHeartbeatResultDto>>(ok.Value);
+        Assert.True(envelope.Success);
+        Assert.True(envelope.Result!.SyncRequested);
+        Assert.Same(request, logs.LastHeartbeatRequest);
+
+        logs.HeartbeatResult = OperationResult<CookieUserscriptHeartbeatResultDto>.Fail("bad");
+        var failed = Assert.IsType<OkObjectResult>(
+            (
+                await controller.UserscriptHeartbeat(null, TestContext.Current.CancellationToken)
+            ).Result
+        );
+        Assert.False(
+            Assert.IsType<OperationResult<CookieUserscriptHeartbeatResultDto>>(failed.Value).Success
+        );
+        Assert.Null(logs.LastHeartbeatRequest);
+        Assert.NotNull(logs);
     }
 
     private static YouTubeCookiesPublicController Create(
@@ -285,6 +326,13 @@ public class YouTubeCookiesPublicControllerTests
     {
         public OperationResult ClientLogResult { get; set; } = OperationResult.Ok();
 
+        public OperationResult<CookieUserscriptHeartbeatResultDto> HeartbeatResult { get; set; } =
+            OperationResult<CookieUserscriptHeartbeatResultDto>.Ok(
+                new CookieUserscriptHeartbeatResultDto(false)
+            );
+
+        public CookieUserscriptHeartbeatRequest? LastHeartbeatRequest { get; private set; }
+
         public Task<OperationResult<IReadOnlyList<CookieEventDto>>> GetLogsAsync(
             string? provider,
             string? source,
@@ -296,5 +344,27 @@ public class YouTubeCookiesPublicControllerTests
             CookieClientLogRequest? request,
             CancellationToken cancellationToken
         ) => Task.FromResult(ClientLogResult);
+
+        public Task<
+            OperationResult<CookieUserscriptHeartbeatResultDto>
+        > RecordUserscriptHeartbeatAsync(
+            CookieUserscriptHeartbeatRequest? request,
+            CancellationToken cancellationToken
+        )
+        {
+            LastHeartbeatRequest = request;
+
+            return Task.FromResult(HeartbeatResult);
+        }
+
+        public Task<OperationResult> RequestUserscriptSyncAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult> RequestUserscriptPingAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 }

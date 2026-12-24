@@ -37,6 +37,7 @@ public class CookieRateLimitingExtensionsTests
                 {
                     ["CookieRateLimiting:SyncPermitLimit"] = "5",
                     ["CookieRateLimiting:ClientLogPermitLimit"] = "7",
+                    ["CookieRateLimiting:HeartbeatPermitLimit"] = "9",
                     ["CookieRateLimiting:WindowSeconds"] = "30",
                 }
             )
@@ -50,5 +51,10 @@ public class CookieRateLimitingExtensionsTests
 
         Assert.Equal(429, options.RejectionStatusCode);
         Assert.NotNull(options.OnRejected);
+        Assert.Equal(120, new CookieRateLimitOptions().HeartbeatPermitLimit);
+        Assert.Equal(
+            "youtube-cookies-heartbeat",
+            MARS.Shared.Constants.YouTube.CookieRateLimitPolicies.Heartbeat
+        );
     }
 }

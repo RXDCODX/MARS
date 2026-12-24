@@ -16,7 +16,7 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224061604_AddCookieHealthState";
+    public override string LastMigrationId => "20261224103137_AddUserscriptCommandChannel";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -195,6 +195,14 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("provider");
 
+                b.Property<string>("Capabilities")
+                    .HasColumnType("text")
+                    .HasColumnName("capabilities");
+
+                b.Property<DateTime?>("CapabilitiesUpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("capabilities_updated_at_utc");
+
                 b.Property<string>("LastClientLogAction")
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
@@ -260,9 +268,17 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(64)")
                     .HasColumnName("loader_version");
 
+                b.Property<DateTime?>("PingRequestedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ping_requested_at_utc");
+
                 b.Property<int?>("ScriptRevision")
                     .HasColumnType("integer")
                     .HasColumnName("script_revision");
+
+                b.Property<DateTime?>("SyncRequestedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sync_requested_at_utc");
 
                 b.HasKey("Provider");
 
