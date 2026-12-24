@@ -261,7 +261,13 @@ public sealed partial class YouTubeCacheWindowWorker(
 
             try
             {
-                var downloaded = await DownloadMediaAsync(track, kind, tempPath, cancellationToken);
+                var downloaded = await DownloadMediaAsync(
+                    track,
+                    kind,
+                    tempPath,
+                    attempt,
+                    cancellationToken
+                );
 
                 if (!await IsTrackInWindowAsync(cacheKey, cancellationToken))
                 {
@@ -401,6 +407,7 @@ public sealed partial class YouTubeCacheWindowWorker(
         WindowTrack track,
         YouTubeMediaKind kind,
         string tempPath,
+        int attempt,
         CancellationToken cancellationToken
     )
     {
@@ -429,7 +436,7 @@ public sealed partial class YouTubeCacheWindowWorker(
 
         if (kind == YouTubeMediaKind.Video)
         {
-            var stream = await SelectVideoStreamAsync(track.CacheKey, cancellationToken);
+            var stream = await SelectVideoStreamAsync(track.CacheKey, attempt, cancellationToken);
             var downloadedContainer = await youTubeApi.DownloadVideoAsync(
                 track.CacheKey,
                 stream,
@@ -476,35 +483,53 @@ public sealed partial class YouTubeCacheWindowWorker(
 
     private async Task<YouTubeVideoStream> SelectVideoStreamAsync(
         string videoId,
+        int attempt,
         CancellationToken cancellationToken
     )
     {
         var streams = await youTubeApi.GetVideoStreamsAsync(videoId, cancellationToken);
-        var maxHeight = options.Value.VideoMaxHeight;
+        var candidates = BuildVideoCandidates(streams, options.Value.VideoMaxHeight);
 
-        var candidates =
-            maxHeight > 0
-                ? streams.Where(stream => stream.Height > 0 && stream.Height <= maxHeight)
-                : streams.Where(stream => stream.Height > 0);
+        return SelectVideoCandidate(candidates, attempt)
+            ?? throw new InvalidOperationException("YouTube не вернул видеопотоки для ролика.");
+    }
 
-        var best = candidates
+    internal static IReadOnlyList<YouTubeVideoStream> BuildVideoCandidates(
+        IEnumerable<YouTubeVideoStream> streams,
+        int maxHeight
+    )
+    {
+        var all = streams.ToList();
+        var withinLimit = OrderVideoStreams(
+                all.Where(stream =>
+                    stream.Height > 0 && (maxHeight <= 0 || stream.Height <= maxHeight)
+                )
+            )
+            .DistinctBy(stream => stream.Height)
+            .ToList();
+
+        if (withinLimit.Count > 0 || maxHeight <= 0)
+        {
+            return withinLimit;
+        }
+
+        // Прежний fallback: подходящих по высоте нет — берём лучшие без лимита.
+        return OrderVideoStreams(all).DistinctBy(stream => stream.Height).ToList();
+    }
+
+    internal static YouTubeVideoStream? SelectVideoCandidate(
+        IReadOnlyList<YouTubeVideoStream> candidates,
+        int attempt
+    ) => candidates.Count == 0 ? null : candidates[Math.Clamp(attempt, 0, candidates.Count - 1)];
+
+    private static IOrderedEnumerable<YouTubeVideoStream> OrderVideoStreams(
+        IEnumerable<YouTubeVideoStream> streams
+    ) =>
+        streams
             .OrderByDescending(stream => stream.Height)
             .ThenByDescending(stream => stream.HasAudio)
             .ThenByDescending(stream => stream.BitsPerSecond)
-            .FirstOrDefault();
-
-        if (best is null && maxHeight > 0)
-        {
-            best = streams
-                .OrderByDescending(stream => stream.Height)
-                .ThenByDescending(stream => stream.HasAudio)
-                .ThenByDescending(stream => stream.BitsPerSecond)
-                .FirstOrDefault();
-        }
-
-        return best
-            ?? throw new InvalidOperationException("YouTube не вернул видеопотоки для ролика.");
-    }
+            .ThenBy(stream => stream.FormatId, StringComparer.Ordinal);
 
     private async Task<ChunkedBuffer> ReadFileAsync(
         string path,
