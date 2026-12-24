@@ -18,7 +18,6 @@ public class YtDlpUpdateWorkerTests
         {
             BinaryDirectory = Path.Combine(directory.Root, "yt-dlp"),
             WorkDirectory = Path.Combine(directory.Root, "work"),
-            PoTokenProviderUrl = "http://bgutil:4416",
         };
         var manager = new FakeYtDlpBinaryManager();
         var installer = new StubPluginInstaller();

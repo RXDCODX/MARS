@@ -112,8 +112,6 @@ internal sealed class ManagedCookiesHostFixture : IAsyncDisposable
             $"--YouTube:WorkDirectory={workDirectory}",
             $"--YouTube:CookiesDirectory={cookiesDirectory}",
             $"--YouTube:CookiesFile={envCookiesFile}",
-            "--YouTube:PoTokenProviderUrl=",
-            "--YouTube:PoTokenPluginUrl=",
             "--YouTube:YandexMusicPluginUrl=",
             "--YouTube:UpdateIntervalHours=24",
             "--YouTube:CookieProbeTimeoutSeconds=5",

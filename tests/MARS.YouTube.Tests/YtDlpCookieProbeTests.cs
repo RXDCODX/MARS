@@ -68,10 +68,7 @@ public class YtDlpCookieProbeTests : IDisposable
         Assert.DoesNotContain("--no-warnings", executor.LastArguments);
         Assert.Contains("--proxy", executor.LastArguments);
         Assert.Contains("http://proxy.test:7890", executor.LastArguments);
-        Assert.Contains(
-            "youtubepot-bgutilhttp:base_url=http://bgutil.test:4416",
-            executor.LastArguments
-        );
+        Assert.DoesNotContain("--extractor-args", executor.LastArguments);
     }
 
     [Fact]
@@ -219,7 +216,6 @@ public class YtDlpCookieProbeTests : IDisposable
         {
             CookiesDirectory = Path.Combine(_directory.Root, "cookies"),
             ProxyUrl = "http://proxy.test:7890",
-            PoTokenProviderUrl = "http://bgutil.test:4416",
             CookieProbeTimeoutSeconds = 1,
             CookieProbeMaxConcurrency = 1,
         };
