@@ -81,10 +81,10 @@
 
 Заголовок Tampermonkey/Violentmonkey содержит:
 
-- `@match`: `https://*.youtube.com/*` (покрывает YouTube и YouTube Music); для доступа `GM_cookie` к cookie-доменам Яндекс.Музыки — `https://*.yandex.ru/*`, `https://*.yandex.com/*`, `https://*.yandex.net/*`, `https://*.yandex.kz/*`, `https://*.yandex.by/*`, `https://*.yandex.ua/*` (загрузчик выполняется только при `provider`, то есть на `music.yandex.ru` и остальных зеркалах `music.yandex.*`); `google.com` в `@match` не входит;
+- `@match`: `https://*.youtube.com/*` (покрывает YouTube и YouTube Music); для доступа `GM_cookie` к cookie-доменам YouTube — `https://*.google.com/*` и `https://*.googlevideo.com/*`; для доступа `GM_cookie` к cookie-доменам Яндекс.Музыки — `https://*.yandex.ru/*`, `https://*.yandex.com/*`, `https://*.yandex.net/*`, `https://*.yandex.kz/*`, `https://*.yandex.by/*`, `https://*.yandex.ua/*` (загрузчик выполняется только при `provider`, то есть на `youtube.com`, `music.yandex.ru` и остальных зеркалах `music.yandex.*`);
 - `@grant GM_cookie, GM_xmlhttpRequest, GM_getValue, GM_setValue, GM_notification, GM_registerMenuCommand, unsafeWindow`;
 - `@connect <host публичного MARS>`, `@run-at document-idle`, `@updateURL` и `@downloadURL` на `<baseUrl>/api/YouTube/cookies/userscript.user.js`;
-- стабильную константу `@version` загрузчика (`1.1.2`).
+- стабильную константу `@version` загрузчика (`1.1.3`).
 
 В Violentmonkey доступ `GM_cookie` к HttpOnly-cookies по умолчанию отключён и требует двух галочек «Allow GM_cookie to access HTTP-only cookies» (рус. «Разрешить GM_cookie доступ к куки только для HTTP»): глобальной в настройках расширения и персональной у скрипта в «Настройках скрипта» формы правки (после включения сохранить скрипт). Иначе `GM_cookie.list` вернёт только обычные cookies, и авторизованные сессии YouTube/Яндекс.Музыки не попадут в sync. В Tampermonkey доступ к HttpOnly-cookies открывается вместе с `@grant GM_cookie`.
 
@@ -96,7 +96,7 @@
 
 Встроенное тело (константа `UserscriptTemplate.DefaultBody`) читает cookies текущего провайдера через `GM_cookie.list` по allowlist-доменам из `providerRoots[provider]`, собирает валидный Netscape cookies.txt (7 tab-полей, `#HttpOnly_` для `httpOnly`, `TRUE`/`FALSE` для `hostOnly`, путь, `secure`, `floor(expirationDate)` или `0`, фильтр некорректных имён/значений/control-символов, дедупликация, заголовок `# Netscape HTTP Cookie File`) и отправляет его `POST <baseUrl>/api/YouTube/cookies/{provider}/sync` с `Content-Type: text/plain;charset=utf-8`.
 
-Проверка выполняется при загрузке страницы, по событию `focus` и каждые 60 секунд; одновременно допускается только один цикл. Перед отправкой считается простой hash Netscape-текста и сравнивается с последним отправленным hash в `GM_getValue/GM_setValue`; неизменившийся снимок после `rejected`/`verification-unavailable` не отправляется повторно до ручной команды меню `Синхронизировать cookies MARS`, которая форсирует sync и показывает результат через `GM_notification`. Сетевые ошибки/лимит 429/отсутствие cookies не бросают исключение, а пишутся через `reportClientLog(level, action, message)` в `<baseUrl>/api/YouTube/cookies/userscript/client-log`; значения cookies не логируются и не показываются.
+Проверка выполняется при загрузке страницы, по событию `focus` и каждые 60 секунд; одновременно допускается только один цикл. Таймаут `postSync` — 120 000 мс (проверка cookies теперь включает canary-прогоны). Перед отправкой считается простой hash Netscape-текста и сравнивается с последним отправленным hash в `GM_getValue/GM_setValue`; неизменившийся снимок после `rejected`/`verification-unavailable` не отправляется повторно до ручной команды меню `Синхронизировать cookies MARS`, которая форсирует sync и показывает результат через `GM_notification`. Сетевые ошибки/лимит 429/отсутствие cookies не бросают исключение, а пишутся через `reportClientLog(level, action, message)` в `<baseUrl>/api/YouTube/cookies/userscript/client-log`; значения cookies не логируются и не показываются.
 
 ### Runtime и client-log
 
@@ -125,9 +125,11 @@
 
 Перед сохранением выполняется структурный разбор, затем реальный запуск yt-dlp с кандидатом cookies через те же прокси, PO token и плагины, что в production. Медиа не скачивается: используется только метаданные/симуляция (`--dump-single-json --no-playlist --skip-download`). Кандидат пишется только в приватный временный каталог внутри tmpfs (`/run/cookies/private/probe-*`, права владельца) и удаляется в `finally`.
 
-Эталонные URL задаются в `YouTube:CookieProbeYouTubeUrl` и `YouTube:CookieProbeYandexMusicUrl` (`appsettings.json`). Для YouTube требуется успешное извлечение метаданных публичного видео без bot-check/auth-ошибки. Для Яндекс.Музыки трек должен быть доступен полностью: `smart_preview` в stderr или preview-формат в JSON считаются отказом.
+Эталонные URL задаются в `YouTube:CookieProbeYouTubeUrl` и `YouTube:CookieProbeYandexMusicUrl` (`appsettings.json`). Для YouTube перед запуском yt-dlp в кандидате обязательна auth-cookie `__Secure-3PSID` или `LOGIN_INFO`; без неё кандидат сразу отклоняется с просьбой войти в YouTube в браузере с userscript MARS. Для YouTube требуется успешное извлечение метаданных публичного видео без bot-check/auth-ошибки. Для Яндекс.Музыки трек должен быть доступен полностью: `smart_preview` в stderr или preview-формат в JSON считаются отказом.
 
-Проверка ограничена по времени (`YouTube:CookieProbeTimeoutSeconds`) и параллелизму (`YouTube:CookieProbeMaxConcurrency`). Определённый отказ авторизации/cookies (`rejected`) и инфраструктурная недоступность (`verification-unavailable`) различаются в ответе, но gate строгий: без успешной живой проверки cookies не сохраняются.
+После успешного эталона проба прогоняет до 3 canary-целей провайдера ротацией по `last_checked_at` (сначала никогда не проверенные, затем самые давние). Canary-цель — запомненный реальный трек, на котором вызов yt-dlp упал с ошибкой cookies; их ведёт `YtDlpRunner` через `CookieProbeTargetRecorder` (оба провайдера, только при активных cookies: расшифрованная managed-строка с готовым активным файлом или env-fallback). Повторное падение того же URL обновляет `failure_count`/`last_failed_at_utc` без дубля; хранится до 100 целей на провайдера, при переполнении вытесняется запись с самым старым `last_failed_at_utc`. Успешная canary помечается `last_checked_at_utc`; отказ cookies/preview отклоняет кандидат; недоступное видео/трек удаляется из canary и проверка продолжается; таймаут или инфраструктурная ошибка даёт `verification-unavailable`. `verified` выставляется только если прошли эталон и все выбранные canary. Длинные ошибки пробы обрезаются до начала и конца сообщения через `…`.
+
+Проверка ограничена по времени (`YouTube:CookieProbeTimeoutSeconds`) и параллелизму (`YouTube:CookieProbeMaxConcurrency`). Определённый отказ авторизации/cookies (`rejected`) и инфраструктурная недоступность (`verification-unavailable`) различаются в ответе, но gate строгий: без успешной живой проверки cookies не сохраняются. В `CookieProviderStatusDto` поле `probeTargetCount` показывает текущее число canary-целей провайдера (загружается из БД при обновлении снимка runtime; ошибка БД не ломает refresh и даёт нули).
 
 `POST .../verify` перепроверяет активные cookies (managed или env) и обновляет только метаданные проверки managed-строки. Он никогда не удаляет и не отключает cookies; провайдер остаётся активным с предупреждением.
 
@@ -159,9 +161,10 @@
 
 - `cookie_jars`: одна строка на провайдера с `Provider` (PK), `ProtectedPayload` (шифротекст Data Protection), `Revision` (concurrency token), `CookieCount`, `DomainsSummary`, `UpdatedAtUtc`, `VerifiedAtUtc`, `VerificationStatus`, `VerificationMessage`;
 - `userscript_revisions`: `revision` (identity PK), `content` (text), `size_bytes`, `created_at_utc` (timestamptz), `is_pinned` (bool default false);
-- `cookie_events`: `id` (bigserial/identity PK), `occurred_at_utc` (timestamptz), `provider` (nullable), `source`, `action`, `outcome`, `level`, `message` (text), `duration_ms`, `revision`; индексы по `occurred_at_utc DESC` и `provider`.
+- `cookie_events`: `id` (bigserial/identity PK), `occurred_at_utc` (timestamptz), `provider` (nullable), `source`, `action`, `outcome`, `level`, `message` (text), `duration_ms`, `revision`; индексы по `occurred_at_utc DESC` и `provider`;
+- `cookie_probe_targets`: `provider` varchar(32) + `target` varchar(1024) (составной PK), `failure_count`, `first_failed_at_utc`, `last_failed_at_utc`, `last_checked_at_utc` (nullable); индекс по (`provider`, `last_checked_at_utc`).
 
-Открытого чтения cookies нет. Миграция `AddCookiesUserscriptAndEvents` применяется ленивым `YouTubeCookiesMigrationRunner` при первом успешном обращении к БД; старт сервиса не блокируется недоступной БД. Встроенное тело скрипта в БД не заводится — оно возвращается как ревизия 0 до первого сохранения.
+Открытого чтения cookies нет. Миграции `AddCookiesUserscriptAndEvents` и `AddCookieProbeTargets` применяются ленивым `YouTubeCookiesMigrationRunner` при первом успешном обращении к БД; старт сервиса не блокируется недоступной БД. Встроенное тело скрипта в БД не заводится — оно возвращается как ревизия 0 до первого сохранения.
 
 Шифрование — ASP.NET Data Protection с application name `MARS.YouTube` и отдельным purpose для каждого провайдера. Ключи лежат в постоянном volume `youtube-dataprotection` (`DataProtection__KeysPath=/app/dataprotection-keys`). При потере/повреждении/ротации ключей расшифровка возвращает `null`: cookies помечаются `unavailable`, активный файл пересобирается без них, сервис не падает, UI предлагает загрузить cookies заново.
 
@@ -182,7 +185,7 @@
 
 ## Миграция существующего стенда и откат
 
-`infrastructure/db-init/01-databases.sh` идемпотентен и запускается сервисом `db-init` при каждом `up`, поэтому на существующем томе postgres роль и база `mars_youtube` создадутся без ручного вмешательства. В `.env.production` нужно задать `MARS_YOUTUBE_PASSWORD`; dev-шаблон содержит локальное значение для стенда. Миграция EF `AddCookiesUserscriptAndEvents` применяется лениво при первом успешном подключении к БД cookies.
+`infrastructure/db-init/01-databases.sh` идемпотентен и запускается сервисом `db-init` при каждом `up`, поэтому на существующем томе postgres роль и база `mars_youtube` создадутся без ручного вмешательства. В `.env.production` нужно задать `MARS_YOUTUBE_PASSWORD`; dev-шаблон содержит локальное значение для стенда. Миграции EF `AddCookiesUserscriptAndEvents` и `AddCookieProbeTargets` применяются лениво при первом успешном подключении к БД cookies.
 
 Новые таблицы `userscript_revisions` и `cookie_events` не хранят cookies/секретов. Откат: можно удалить managed-cookies через `DELETE`, остановить/убрать новые открытые и защищённые маршруты Gateway и `Telegram__LogChatIds__0` в compose, а при необходимости откатить миграцию (удалив обе таблицы) — активный env-fallback `YouTube__CookiesFile` продолжает работать независимо. При откате только фронтенда защищённые endpoints и Gateway-маршруты управления остаются совместимыми.
 

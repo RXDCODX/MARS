@@ -47,6 +47,8 @@ public class YouTubeServiceCollectionExtensionsTests
         Assert.NotNull(provider.GetRequiredService<IYouTubeStatusSource>());
         Assert.NotNull(provider.GetRequiredService<IYouTubeService>());
         Assert.NotNull(provider.GetRequiredService<IHttpClientFactory>());
+        Assert.NotNull(provider.GetRequiredService<ICookieProbeTargetStore>());
+        Assert.NotNull(provider.GetRequiredService<ICookieProbeTargetRecorder>());
         Assert.Contains(
             services,
             descriptor =>

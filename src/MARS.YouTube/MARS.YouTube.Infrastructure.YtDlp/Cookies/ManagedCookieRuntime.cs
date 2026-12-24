@@ -15,7 +15,8 @@ public sealed class ManagedCookieRuntime(
     IManagedCookieStore store,
     ICookiePayloadProtector protector,
     IOptions<YouTubeOptions> options,
-    ILogger<ManagedCookieRuntime> logger
+    ILogger<ManagedCookieRuntime> logger,
+    ICookieProbeTargetStore? probeTargetStore = null
 ) : IManagedCookieRuntime, ICookieSourceResolver
 {
     private const string StorageUnavailableMessage =
@@ -121,6 +122,7 @@ public sealed class ManagedCookieRuntime(
                 DeleteActiveFileBestEffort();
             }
 
+            var probeTargetCounts = await LoadProbeTargetCountsAsync(cancellationToken);
             var snapshot = new ManagedCookiesSnapshot(
                 true,
                 null,
@@ -129,7 +131,8 @@ public sealed class ManagedCookieRuntime(
                 jars.Count > 0,
                 activeReady,
                 _options.HasCookies,
-                _options.HasCookies ? _options.CookiesFile.Trim() : null
+                _options.HasCookies ? _options.CookiesFile.Trim() : null,
+                probeTargetCounts
             );
 
             lock (_stateLock)
@@ -299,6 +302,37 @@ public sealed class ManagedCookieRuntime(
         }
     }
 
+    private async Task<IReadOnlyDictionary<CookieProvider, int>> LoadProbeTargetCountsAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        if (probeTargetStore is null)
+        {
+            return EmptyProbeTargetCounts();
+        }
+
+        try
+        {
+            var loaded = await probeTargetStore.GetCountsAsync(cancellationToken);
+
+            return Enum.GetValues<CookieProvider>()
+                .ToDictionary(provider => provider, provider => loaded.GetValueOrDefault(provider));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Не удалось загрузить счётчики canary-целей cookies.");
+
+            return EmptyProbeTargetCounts();
+        }
+    }
+
+    private static IReadOnlyDictionary<CookieProvider, int> EmptyProbeTargetCounts() =>
+        Enum.GetValues<CookieProvider>().ToDictionary(provider => provider, _ => 0);
+
     private static ManagedCookiesSnapshot CreateInitialSnapshot(YouTubeOptions options)
     {
         var providers = Enum.GetValues<CookieProvider>()
@@ -313,7 +347,8 @@ public sealed class ManagedCookieRuntime(
             false,
             false,
             options.HasCookies,
-            options.HasCookies ? options.CookiesFile.Trim() : null
+            options.HasCookies ? options.CookiesFile.Trim() : null,
+            EmptyProbeTargetCounts()
         );
     }
 }

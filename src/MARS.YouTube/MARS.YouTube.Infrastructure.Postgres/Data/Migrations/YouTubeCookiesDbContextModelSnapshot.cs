@@ -16,7 +16,7 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221042041_AddCookiesUserscriptAndEvents";
+    public override string LastMigrationId => "20261224054319_AddCookieProbeTargets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -93,6 +93,42 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_cookie_events_provider");
 
                 b.ToTable("cookie_events", "youtube");
+            });
+
+        modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.CookieProbeTargetEntity", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("Target")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("target");
+
+                b.Property<int>("FailureCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("failure_count");
+
+                b.Property<DateTime>("FirstFailedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_failed_at_utc");
+
+                b.Property<DateTime?>("LastCheckedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_checked_at_utc");
+
+                b.Property<DateTime>("LastFailedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_failed_at_utc");
+
+                b.HasKey("Provider", "Target");
+
+                b.HasIndex("Provider", "LastCheckedAtUtc")
+                    .HasDatabaseName("ix_cookie_probe_targets_provider_last_checked_at_utc");
+
+                b.ToTable("cookie_probe_targets", "youtube");
             });
 
         modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.UserscriptRevisionEntity", b =>

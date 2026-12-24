@@ -13,6 +13,8 @@ public class YouTubeCookiesDbContext(DbContextOptions<YouTubeCookiesDbContext> o
 
     public DbSet<CookieEventEntity> CookieEvents => Set<CookieEventEntity>();
 
+    public DbSet<CookieProbeTargetEntity> ProbeTargets => Set<CookieProbeTargetEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -89,6 +91,33 @@ public class YouTubeCookiesDbContext(DbContextOptions<YouTubeCookiesDbContext> o
             .IsDescending()
             .HasDatabaseName("ix_cookie_events_occurred_at_utc");
         cookieEvent.HasIndex(item => item.Provider).HasDatabaseName("ix_cookie_events_provider");
+
+        var probeTarget = modelBuilder.Entity<CookieProbeTargetEntity>();
+        probeTarget.ToTable("cookie_probe_targets");
+        probeTarget.HasKey(item => new { item.Provider, item.Target });
+        probeTarget
+            .Property(item => item.Provider)
+            .HasColumnName("provider")
+            .HasMaxLength(32)
+            .IsRequired();
+        probeTarget
+            .Property(item => item.Target)
+            .HasColumnName("target")
+            .HasMaxLength(1024)
+            .IsRequired();
+        probeTarget.Property(item => item.FailureCount).HasColumnName("failure_count").IsRequired();
+        probeTarget
+            .Property(item => item.FirstFailedAtUtc)
+            .HasColumnName("first_failed_at_utc")
+            .IsRequired();
+        probeTarget
+            .Property(item => item.LastFailedAtUtc)
+            .HasColumnName("last_failed_at_utc")
+            .IsRequired();
+        probeTarget.Property(item => item.LastCheckedAtUtc).HasColumnName("last_checked_at_utc");
+        probeTarget
+            .HasIndex(item => new { item.Provider, item.LastCheckedAtUtc })
+            .HasDatabaseName("ix_cookie_probe_targets_provider_last_checked_at_utc");
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

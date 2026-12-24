@@ -146,7 +146,8 @@ public class YouTubeCookiesControllerTests
                     0,
                     [],
                     0,
-                    false
+                    false,
+                    0
                 ),
                 new CookieProviderStatusDto(
                     "yandex-music",
@@ -160,7 +161,8 @@ public class YouTubeCookiesControllerTests
                     0,
                     [],
                     0,
-                    false
+                    false,
+                    0
                 ),
             ],
             true,

@@ -4,7 +4,7 @@ namespace MARS.Shared.Constants.YouTube;
 
 public static class UserscriptTemplateConstants
 {
-    public const string LoaderVersion = "1.1.2";
+    public const string LoaderVersion = "1.1.3";
 
     public const string DefaultBody = """
 (function () {
@@ -177,7 +177,7 @@ public static class UserscriptTemplateConstants
           url: baseUrl + '/api/YouTube/cookies/' + encodeURIComponent(provider) + '/sync',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           data: jar,
-          timeout: 30000,
+          timeout: 120000,
           onload: function (response) {
             resolve({ status: response.status, body: response.responseText });
           },

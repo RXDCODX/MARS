@@ -29,7 +29,7 @@ public class UserscriptTemplateTests
         Assert.Contains("verification-unavailable", body, StringComparison.Ordinal);
         Assert.Contains("#HttpOnly_", body, StringComparison.Ordinal);
         Assert.Contains("60000", body, StringComparison.Ordinal);
-        Assert.Contains("timeout: 30000", body, StringComparison.Ordinal);
+        Assert.Contains("timeout: 120000", body, StringComparison.Ordinal);
         Assert.Contains("focus", body, StringComparison.Ordinal);
         Assert.Contains("reportClientLog", body, StringComparison.Ordinal);
         Assert.DoesNotContain("console.log", body, StringComparison.Ordinal);
@@ -40,10 +40,11 @@ public class UserscriptTemplateTests
     {
         var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
 
-        Assert.Contains("@version      1.1.2", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      1.1.3", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "@match        https://*.google.com/*",
+        Assert.Contains("@match        https://*.google.com/*", loader, StringComparison.Ordinal);
+        Assert.Contains(
+            "@match        https://*.googlevideo.com/*",
             loader,
             StringComparison.Ordinal
         );

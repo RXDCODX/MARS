@@ -20,33 +20,13 @@ public sealed class YtDlpRunner : IYtDlpRunner
     private const string PreviewUnavailableMessage =
         "Доступен только preview-фрагмент трека; полный трек недоступен без подписки.";
 
-    private static readonly string[] UnavailableMarkers =
-    [
-        "Video unavailable",
-        "This video is unavailable",
-        "Private video",
-        "This video is private",
-        "Video has been removed",
-        "This video has been removed",
-        "account associated with this video has been terminated",
-        "Incomplete YouTube ID",
-        "does not exist",
-        "not found in page",
-        "not available",
-        "HTTP Error 404",
-        "This video is DRM protected",
-        "DRM protected",
-        "uploader has not made this sound available",
-        "Track unavailable",
-        "SoundCloud is not available",
-    ];
-
     private readonly IYtDlpBinaryManager _binaryManager;
     private readonly IYtDlpProcessExecutor _processExecutor;
     private readonly YouTubeOptions _options;
     private readonly ILogger<YtDlpRunner> _logger;
     private readonly ICookieSourceResolver? _cookieSourceResolver;
     private readonly ICookieNotifier? _cookieNotifier;
+    private readonly ICookieProbeTargetRecorder? _cookieProbeTargetRecorder;
     private readonly SemaphoreSlim _concurrency;
 
     public YtDlpRunner(
@@ -55,7 +35,8 @@ public sealed class YtDlpRunner : IYtDlpRunner
         IOptions<YouTubeOptions> options,
         ILogger<YtDlpRunner> logger,
         ICookieSourceResolver? cookieSourceResolver = null,
-        ICookieNotifier? cookieNotifier = null
+        ICookieNotifier? cookieNotifier = null,
+        ICookieProbeTargetRecorder? probeTargetRecorder = null
     )
     {
         _binaryManager = binaryManager;
@@ -64,6 +45,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
         _logger = logger;
         _cookieSourceResolver = cookieSourceResolver;
         _cookieNotifier = cookieNotifier;
+        _cookieProbeTargetRecorder = probeTargetRecorder;
         _concurrency = new SemaphoreSlim(_options.EffectiveMaxConcurrentDownloads);
     }
 
@@ -73,6 +55,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     ) =>
         NotifyOnCookieFailureAsync(
             CookieProvider.YouTube,
+            YouTubeUrls.Watch(videoId),
             () => FetchVideoCoreAsync(videoId, cancellationToken),
             cancellationToken
         );
@@ -140,6 +123,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     public Task<YtDlpVideoInfo> FetchMediaAsync(string url, CancellationToken cancellationToken) =>
         NotifyOnCookieFailureAsync(
             ResolveCookieProvider(url),
+            url,
             () => FetchMediaCoreAsync(url, cancellationToken),
             cancellationToken
         );
@@ -177,12 +161,17 @@ public sealed class YtDlpRunner : IYtDlpRunner
     public Task<YtDlpDownloadResult> DownloadAsync(
         YtDlpDownloadRequest request,
         CancellationToken cancellationToken
-    ) =>
-        NotifyOnCookieFailureAsync(
-            ResolveCookieProvider(request.SourceUrl ?? YouTubeUrls.Watch(request.VideoId)),
+    )
+    {
+        var target = request.SourceUrl ?? YouTubeUrls.Watch(request.VideoId);
+
+        return NotifyOnCookieFailureAsync(
+            ResolveCookieProvider(target),
+            target,
             () => DownloadCoreAsync(request, cancellationToken),
             cancellationToken
         );
+    }
 
     private async Task<YtDlpDownloadResult> DownloadCoreAsync(
         YtDlpDownloadRequest request,
@@ -263,6 +252,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
 
     private async Task<T> NotifyOnCookieFailureAsync<T>(
         CookieProvider? provider,
+        string? target,
         Func<Task<T>> action,
         CancellationToken cancellationToken
     )
@@ -289,6 +279,26 @@ public sealed class YtDlpRunner : IYtDlpRunner
                     _logger.LogWarning(
                         notifyException,
                         "Не удалось обработать уведомление о cookies для {Provider}.",
+                        CookieProviderIds.ToSlug(provider.Value)
+                    );
+                }
+            }
+
+            if (_cookieProbeTargetRecorder is not null)
+            {
+                try
+                {
+                    await _cookieProbeTargetRecorder.RecordFailureAsync(
+                        provider.Value,
+                        target,
+                        cancellationToken
+                    );
+                }
+                catch (Exception recordException)
+                {
+                    _logger.LogWarning(
+                        recordException,
+                        "Не удалось запомнить canary-цель cookies для {Provider}.",
                         CookieProviderIds.ToSlug(provider.Value)
                     );
                 }
@@ -377,11 +387,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
 
     private YtDlpException ToFailure(string standardError)
     {
-        if (
-            UnavailableMarkers.Any(marker =>
-                standardError.Contains(marker, StringComparison.OrdinalIgnoreCase)
-            )
-        )
+        if (YtDlpFailureClassifier.IsUnavailable(standardError))
         {
             return YtDlpException.NotFound("The YouTube video is not available.");
         }
