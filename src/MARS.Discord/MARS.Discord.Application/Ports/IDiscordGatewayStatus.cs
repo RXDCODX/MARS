@@ -22,4 +22,10 @@ public interface IDiscordGatewayStatus
     Task<IReadOnlyList<DiscordChannelOption>> ListGuildTextChannelsAsync(
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Текущее диагностическое состояние gateway. Снимок согласован и не
+    /// бросает исключений даже до первого подключения.
+    /// </summary>
+    DiscordGatewayStatusSnapshot GetGatewayStatus();
 }

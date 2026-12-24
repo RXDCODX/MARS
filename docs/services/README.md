@@ -4,6 +4,7 @@
 
 | Документ | Назначение |
 |---|---|
+| [Discord Gateway: переподключение и диагностика](discord-gateway.md) | Супервизор подключения бота к Discord, watchdog, переподключение, статус в API и панели |
 | [Lavalink — аудио-узел Discord](lavalink.md) | Релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
 | [Slash-команды Discord и ответы в interaction](discord-commands.md) | Публикация меню по гильдиям, вызов команд, корреляция и доставка ответа в interaction с fallback в канал |
 | [Как получить токен для синхронизации хранилища](media-storage-git-token.md) | Git-токен для `MARS.MediaStorage`, права, проверка и отзыв |

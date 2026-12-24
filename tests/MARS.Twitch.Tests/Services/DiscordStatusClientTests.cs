@@ -48,6 +48,59 @@ public sealed class DiscordStatusClientTests
     }
 
     [Fact]
+    public async Task GatewayDiagnosticsAreParsed()
+    {
+        var client = CreateClient(_ =>
+            Json(
+                """
+                {
+                  "success": true,
+                  "data": {
+                    "isConnected": false,
+                    "state": "Reconnecting",
+                    "lastConnectedAtUtc": "2026-12-25T10:00:00Z",
+                    "lastDisconnectedAtUtc": "2026-12-25T10:01:00Z",
+                    "disconnectReason": "heartbeat-timeout",
+                    "lastError": "heartbeat не приходил",
+                    "lastHeartbeatAtUtc": "2026-12-25T10:00:55Z",
+                    "lastHeartbeatLatencyMs": 37,
+                    "reconnectAttempts": 3,
+                    "nextReconnectAtUtc": "2026-12-25T10:01:04Z",
+                    "ttsRelay": null
+                  }
+                }
+                """
+            )
+        );
+
+        var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(status);
+        Assert.False(status.IsConnected);
+        Assert.Equal("Reconnecting", status.State);
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero),
+            status.LastConnectedAtUtc
+        );
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 25, 10, 1, 0, TimeSpan.Zero),
+            status.LastDisconnectedAtUtc
+        );
+        Assert.Equal("heartbeat-timeout", status.DisconnectReason);
+        Assert.Equal("heartbeat не приходил", status.LastError);
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 25, 10, 0, 55, TimeSpan.Zero),
+            status.LastHeartbeatAtUtc
+        );
+        Assert.Equal(37, status.LastHeartbeatLatencyMs);
+        Assert.Equal(3, status.ReconnectAttempts);
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 25, 10, 1, 4, TimeSpan.Zero),
+            status.NextReconnectAtUtc
+        );
+    }
+
+    [Fact]
     public async Task UnsuccessfulEnvelopeYieldsNull()
     {
         var client = CreateClient(_ =>

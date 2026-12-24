@@ -62,6 +62,23 @@ public class DiscordGatewayServiceTests
 
         Assert.False(_service.IsConnected);
         Assert.Null(_service.Client);
+
+        var status = _service.GetGatewayStatus();
+        Assert.Equal(DiscordGatewayConnectionState.Faulted, status.State);
+        Assert.Equal("token-missing", status.LastDisconnectReason);
+        Assert.NotNull(status.LastError);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "discord-bot"
+                        && entry.Action == "token-invalid"
+                        && entry.Outcome == BusinessActivityOutcome.Failed
+                    )
+                ),
+            Times.Once
+        );
+        Assert.Null(await _service.EnsureConnectedAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
