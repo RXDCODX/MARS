@@ -17,6 +17,7 @@ namespace MARS.Platform.Infrastructure.Hosting.HealthChecks;
 public sealed class RabbitMqHealthCheck : IHealthCheck
 {
     private const string ClientProvidedName = "mars-healthcheck-rabbitmq";
+    private static readonly TimeSpan TcpProbeTimeout = TimeSpan.FromSeconds(5);
 
     private readonly RabbitMqOptions _options;
     private readonly Func<RabbitMqOptions, CancellationToken, Task> _tcpProbe;
@@ -78,6 +79,27 @@ public sealed class RabbitMqHealthCheck : IHealthCheck
             var connection = _connection;
             var channel = _channel;
 
+            if (
+                connection is not null
+                && channel is not null
+                && !(connection.IsOpen && channel.IsOpen)
+            )
+            {
+                _connection = null;
+                _channel = null;
+                try
+                {
+                    await connection.DisposeAsync();
+                }
+                catch
+                {
+                    // Сбой освобождения не должен ронять проверку: мёртвое соединение уже сброшено.
+                }
+
+                connection = null;
+                channel = null;
+            }
+
             if (connection is null || channel is null)
             {
                 connection = await _createConnection(
@@ -115,8 +137,10 @@ public sealed class RabbitMqHealthCheck : IHealthCheck
         CancellationToken cancellationToken
     )
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TcpProbeTimeout);
         using var client = new TcpClient();
-        await client.ConnectAsync(options.Host, options.Port, cancellationToken);
+        await client.ConnectAsync(options.Host, options.Port, timeout.Token);
     }
 
     private static async Task<IConnection> CreateConnectionAsync(
