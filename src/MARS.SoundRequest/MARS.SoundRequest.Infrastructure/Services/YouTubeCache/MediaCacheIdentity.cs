@@ -10,11 +10,11 @@ namespace MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 /// Единое сопоставление трека с ключом локального кеша и URL источника.
 /// </summary>
 /// <remarks>
-/// YouTube-треки хранят 11-символьный id, SoundCloud — <c>soundcloud:{id}</c>,
-/// Яндекс.Музыка — <c>yandexmusic:{id}</c>. У них ключ кеша производный:
-/// <c>sc-{id}</c>, <c>ym-{id}</c>, в кеше только аудио. Spotify —
-/// <c>spotify:{id}</c> с подобранной YouTube-ссылкой в <c>Url</c>: ключ кеша —
-/// YouTube id из этой ссылки, как у обычного YouTube-трека (аудио и видео).
+/// YouTube-треки хранят 11-символьный id. У внешних источников ключ кеша
+/// производный, потому что id содержит двоеточие: SoundCloud — <c>sc-{id}</c>,
+/// Яндекс.Музыка — <c>ym-{id}</c>, Spotify — <c>sp-{id}</c>. У SoundCloud и
+/// Яндекс.Музыки кешируется только аудио; Spotify хранит в <c>Url</c> подобранный
+/// YouTube-ролик и кеширует его аудио и видео под тем же <c>sp-{id}</c>.
 /// </remarks>
 public static class MediaCacheIdentity
 {
@@ -57,13 +57,7 @@ public static class MediaCacheIdentity
 
         if (
             IsSoundCloudTrack(track)
-            && TryBuildAudioOnlyTarget(
-                track,
-                SoundCloudIdPrefix,
-                "sc-",
-                out cacheKey,
-                out sourceUrl
-            )
+            && TryBuildDerivedTarget(track, SoundCloudIdPrefix, "sc-", out cacheKey, out sourceUrl)
         )
         {
             isAudioOnly = true;
@@ -72,21 +66,24 @@ public static class MediaCacheIdentity
 
         if (
             IsYandexMusicTrack(track)
-            && TryBuildAudioOnlyTarget(
-                track,
-                YandexMusicIdPrefix,
-                "ym-",
-                out cacheKey,
-                out sourceUrl
-            )
+            && TryBuildDerivedTarget(track, YandexMusicIdPrefix, "ym-", out cacheKey, out sourceUrl)
         )
         {
             isAudioOnly = true;
             return true;
         }
 
-        // Spotify идёт дальше на общий путь по YouTube-ссылке из Url:
-        // ключ кеша — id подобранного ролика, доступны и аудио, и видео.
+        // Spotify сохраняет sp-ключ (старые аудиозаписи остаются валидными),
+        // но качает и видео подобранного YouTube-ролика из Url.
+        if (
+            IsSpotifyTrack(track)
+            && TryBuildDerivedTarget(track, SpotifyIdPrefix, "sp-", out cacheKey, out sourceUrl)
+        )
+        {
+            isAudioOnly = false;
+            return true;
+        }
+
         if (track.Url is not null && YouTubeVideoId.TryExtract(track.Url.ToString(), out youtubeId))
         {
             cacheKey = youtubeId;
@@ -108,7 +105,7 @@ public static class MediaCacheIdentity
         && track.VideoId is not null
         && track.VideoId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 
-    private static bool TryBuildAudioOnlyTarget(
+    private static bool TryBuildDerivedTarget(
         BaseTrackInfo track,
         string idPrefix,
         string keyPrefix,

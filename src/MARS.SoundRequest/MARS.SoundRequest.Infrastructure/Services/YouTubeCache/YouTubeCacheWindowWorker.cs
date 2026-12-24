@@ -436,9 +436,13 @@ public sealed partial class YouTubeCacheWindowWorker(
 
         if (kind == YouTubeMediaKind.Video)
         {
-            var stream = await SelectVideoStreamAsync(track.CacheKey, attempt, cancellationToken);
+            var stream = await SelectVideoStreamAsync(
+                track.YouTubeVideoId,
+                attempt,
+                cancellationToken
+            );
             var downloadedContainer = await youTubeApi.DownloadVideoAsync(
-                track.CacheKey,
+                track.YouTubeVideoId,
                 stream,
                 tempPath,
                 cancellationToken
@@ -450,8 +454,13 @@ public sealed partial class YouTubeCacheWindowWorker(
             return new DownloadedMedia(stream.FormatId, container);
         }
 
-        var audioStream = await SelectAudioStreamAsync(track.CacheKey, cancellationToken);
-        await youTubeApi.DownloadAsync(track.CacheKey, audioStream, tempPath, cancellationToken);
+        var audioStream = await SelectAudioStreamAsync(track.YouTubeVideoId, cancellationToken);
+        await youTubeApi.DownloadAsync(
+            track.YouTubeVideoId,
+            audioStream,
+            tempPath,
+            cancellationToken
+        );
 
         return new DownloadedMedia(
             audioStream.FormatId,
@@ -602,7 +611,10 @@ public sealed partial class YouTubeCacheWindowWorker(
                         sourceUrl,
                         MediaCacheIdentity.IsSoundCloudTrack(track),
                         MediaCacheIdentity.IsYandexMusicTrack(track),
-                        MediaCacheIdentity.IsSpotifyTrack(track)
+                        MediaCacheIdentity.IsSpotifyTrack(track),
+                        YouTubeVideoId.TryExtract(sourceUrl, out var youtubeId)
+                            ? youtubeId
+                            : cacheKey
                     )
                 );
             }
@@ -711,7 +723,8 @@ public sealed partial class YouTubeCacheWindowWorker(
         string Url,
         bool IsSoundCloud,
         bool IsYandexMusic,
-        bool IsSpotify
+        bool IsSpotify,
+        string YouTubeVideoId
     )
     {
         public bool IsAudioOnly => IsSoundCloud || IsYandexMusic;

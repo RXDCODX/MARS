@@ -300,7 +300,6 @@ public sealed class SpotifyPlaybackIntegrationTests
 
             Assert.Contains("youtube.com", url, StringComparison.OrdinalIgnoreCase);
             Assert.False(string.IsNullOrWhiteSpace(mediaUrl));
-            Assert.DoesNotContain("/cache/sp-", mediaUrl);
             Assert.Contains(
                 mediaKind == "video" ? "/video." : "/audio.",
                 mediaUrl,
@@ -308,7 +307,7 @@ public sealed class SpotifyPlaybackIntegrationTests
             );
             if (expectedMediaKind == "video")
             {
-                Assert.Contains("/api/SoundRequest/cache/aaaaaaaaaaa/video.mp4", mediaUrl);
+                Assert.Contains($"/api/SoundRequest/cache/sp-{SpotifyId}/video.mp4", mediaUrl);
             }
 
             using var mediaResponse = await http.GetAsync(
