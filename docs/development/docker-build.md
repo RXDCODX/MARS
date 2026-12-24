@@ -91,14 +91,19 @@ BuildKit проверяет синтаксис всех Dockerfile в CI ком�
 `stack up` / `stack restart --recreate` не запускают `docker compose build` для
 сервиса, если образ уже актуален. `scripts/docker_inputs.py` считает SHA-256
 входов образа: сам Dockerfile, его `COPY`-источники из build-контекста (с
-учётом `.dockerignore`, `--parents` и glob-ов) и build-секцию compose. Хэш
+учётом `.dockerignore`, `--parents` и glob-ов), build-секцию compose и для
+.NET-сервисов — только файлы проектов из транзитивного графа `ProjectReference`
+(включая неявную ссылку на `MARS.Shared.Constants`). Хэш
 передаётся как build-arg `MARS_BUILD_INPUTS_HASH` и сохраняется в метке образа
 `mars.build.inputs`; при следующем запуске скрипт сверяет метку и пропускает
 сборку неизменённых сервисов.
 
 - Правка кода сервиса пересобирает только его образ.
-- Правка `MARS.Shared`, `MARS.Platform`, `*.Models*` или общих props
-  пересобирает все .NET-образы.
+- Из общих проектов (`MARS.Shared`, `MARS.Platform`, `*.Models*`) в хэш
+  сервиса входят только проекты из его транзитивного графа `ProjectReference`.
+  Правка общего проекта пересобирает только зависящие от него сервисы.
+- `MARS.Shared.Constants` неявно подключён к каждому .NET-проекту через
+  `Directory.Build.props`, поэтому его правка пересобирает все .NET-образы.
 - Правка `MARS.ClientUi` пересобирает только `client-ui`.
 - Явный `-Service`/`--service` тоже пропускает неизменённые сервисы.
 - `-ForceBuild`/`--force-build` (и устаревший `-Build`/`--build`) пересобирает
