@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useServiceApiKeyModal } from "@/components/ServiceApiKey";
 import { Alert, Button, Card, StateBlock } from "@/components/ui";
@@ -18,6 +18,7 @@ import MediaCookieDeleteModal from "./components/MediaCookieDeleteModal";
 import MediaCookieHealthPanel from "./components/MediaCookieHealthPanel";
 import MediaCookieLogsCard from "./components/MediaCookieLogsCard";
 import MediaCookieProviderCard from "./components/MediaCookieProviderCard";
+import MediaCookieUserscriptPanel from "./components/MediaCookieUserscriptPanel";
 import MediaCookieUserscriptSection from "./components/MediaCookieUserscriptSection";
 import {
   describeOperation,
@@ -29,6 +30,21 @@ import { useMediaCookiesHealth } from "./useMediaCookiesHealth";
 
 type PendingActions = Partial<Record<MediaCookieProvider, ProviderAction>>;
 type FeedbackMap = Partial<Record<MediaCookieProvider, OperationFeedback>>;
+
+type MediaCookiesTabId =
+  | "userscript"
+  | "cookies"
+  | "diagnostics"
+  | "script"
+  | "logs";
+
+const TABS: readonly { id: MediaCookiesTabId; label: string }[] = [
+  { id: "userscript", label: "Userscript" },
+  { id: "cookies", label: "Cookies" },
+  { id: "diagnostics", label: "Диагностика" },
+  { id: "script", label: "Скрипт" },
+  { id: "logs", label: "Логи" },
+];
 
 const MediaCookiesPage: React.FC = () => {
   const api = useMemo(() => new YouTubeCookiesApi(), []);
@@ -42,6 +58,10 @@ const MediaCookiesPage: React.FC = () => {
   const [feedback, setFeedback] = useState<FeedbackMap>({});
   const [deleteTarget, setDeleteTarget] = useState<MediaCookieProvider>();
   const [healthReloadKey, setHealthReloadKey] = useState(0);
+  const [activeTab, setActiveTab] = useState<MediaCookiesTabId>("userscript");
+  const tabReferences = useRef<
+    Partial<Record<MediaCookiesTabId, HTMLButtonElement | null>>
+  >({});
   const {
     health,
     loading: healthLoading,
@@ -59,6 +79,46 @@ const MediaCookiesPage: React.FC = () => {
     setReloadKey(value => value + 1);
     refreshHealth();
   }, [refreshHealth]);
+
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    let nextIndex: number | undefined;
+
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowDown": {
+        nextIndex = (index + 1) % TABS.length;
+        break;
+      }
+      case "ArrowLeft":
+      case "ArrowUp": {
+        nextIndex = (index - 1 + TABS.length) % TABS.length;
+        break;
+      }
+      case "Home": {
+        nextIndex = 0;
+        break;
+      }
+      case "End": {
+        nextIndex = TABS.length - 1;
+        break;
+      }
+      default: {
+        nextIndex = undefined;
+      }
+    }
+
+    if (nextIndex === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextTab = TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    tabReferences.current[nextTab.id]?.focus();
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -295,52 +355,149 @@ const MediaCookiesPage: React.FC = () => {
             />
           )}
 
-          <MediaCookieHealthPanel
-            health={health}
-            loading={healthLoading}
-            error={healthError}
-            onRetry={refreshHealth}
-            databaseAvailable={status.databaseAvailable}
-          />
+          <div
+            role="tablist"
+            aria-label="Разделы управления cookies медиа"
+            className="flex flex-wrap gap-1 border-b border-[var(--site-border-primary)]"
+          >
+            {TABS.map((tab, index) => {
+              const isSelected = tab.id === activeTab;
 
-          {status.providers.length === 0 ? (
-            <Card>
-              <StateBlock.Empty description="Сервис не вернул данные о провайдерах cookies." />
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-              {PROVIDER_DEFINITIONS.map(definition => (
-                <MediaCookieProviderCard
-                  key={definition.provider}
-                  provider={definition.provider}
-                  title={definition.title}
-                  status={status.providers.find(
-                    item => item.provider === definition.provider
-                  )}
-                  health={health?.providers.find(
-                    item => item.provider === definition.provider
-                  )}
-                  healthLoading={healthLoading}
-                  databaseAvailable={status.databaseAvailable}
-                  pending={pending[definition.provider]}
-                  feedback={feedback[definition.provider]}
-                  onUpload={file => handleUpload(definition.provider, file)}
-                  onRequestDelete={() => setDeleteTarget(definition.provider)}
-                  onVerify={() => handleVerify(definition.provider)}
-                />
-              ))}
-            </div>
-          )}
+              return (
+                <button
+                  key={tab.id}
+                  ref={element => {
+                    tabReferences.current[tab.id] = element;
+                  }}
+                  id={`media-cookies-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  data-testid={`media-cookies-tab-${tab.id}`}
+                  aria-selected={isSelected}
+                  aria-controls={`media-cookies-panel-${tab.id}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={event => handleTabKeyDown(event, index)}
+                  className={`min-h-8 cursor-pointer border-b-2 bg-transparent px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))] motion-reduce:transition-none ${
+                    isSelected
+                      ? "border-[var(--site-border-accent)] text-[var(--site-text-primary)]"
+                      : "border-transparent text-[var(--site-text-secondary)] hover:text-[var(--site-text-primary)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            id="media-cookies-panel-userscript"
+            role="tabpanel"
+            aria-labelledby="media-cookies-tab-userscript"
+            data-testid="media-cookies-panel-userscript"
+            hidden={activeTab !== "userscript"}
+            tabIndex={0}
+            className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
+          >
+            <MediaCookieUserscriptPanel
+              key={`userscript-panel-${serviceApiKey ?? ""}`}
+              api={api}
+              health={health}
+              loading={healthLoading}
+              error={healthError}
+              onRetry={refreshHealth}
+              onRefresh={refresh}
+            />
+          </div>
+
+          <div
+            id="media-cookies-panel-cookies"
+            role="tabpanel"
+            aria-labelledby="media-cookies-tab-cookies"
+            data-testid="media-cookies-panel-cookies"
+            hidden={activeTab !== "cookies"}
+            tabIndex={0}
+            className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
+          >
+            {status.providers.length === 0 ? (
+              <Card>
+                <StateBlock.Empty description="Сервис не вернул данные о провайдерах cookies." />
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+                {PROVIDER_DEFINITIONS.map(definition => (
+                  <MediaCookieProviderCard
+                    key={definition.provider}
+                    provider={definition.provider}
+                    title={definition.title}
+                    status={status.providers.find(
+                      item => item.provider === definition.provider
+                    )}
+                    health={health?.providers.find(
+                      item => item.provider === definition.provider
+                    )}
+                    healthLoading={healthLoading}
+                    databaseAvailable={status.databaseAvailable}
+                    pending={pending[definition.provider]}
+                    feedback={feedback[definition.provider]}
+                    onUpload={file => handleUpload(definition.provider, file)}
+                    onRequestDelete={() => setDeleteTarget(definition.provider)}
+                    onVerify={() => handleVerify(definition.provider)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div
+            id="media-cookies-panel-diagnostics"
+            role="tabpanel"
+            aria-labelledby="media-cookies-tab-diagnostics"
+            data-testid="media-cookies-panel-diagnostics"
+            hidden={activeTab !== "diagnostics"}
+            tabIndex={0}
+            className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
+          >
+            <MediaCookieHealthPanel
+              health={health}
+              loading={healthLoading}
+              error={healthError}
+              onRetry={refreshHealth}
+              databaseAvailable={status.databaseAvailable}
+            />
+          </div>
+
+          <div
+            id="media-cookies-panel-script"
+            role="tabpanel"
+            aria-labelledby="media-cookies-tab-script"
+            data-testid="media-cookies-panel-script"
+            hidden={activeTab !== "script"}
+            tabIndex={0}
+            className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
+          >
+            <MediaCookieUserscriptSection
+              key={`userscript-${serviceApiKey ?? ""}`}
+              api={api}
+            />
+          </div>
+
+          <div
+            id="media-cookies-panel-logs"
+            role="tabpanel"
+            aria-labelledby="media-cookies-tab-logs"
+            data-testid="media-cookies-panel-logs"
+            hidden={activeTab !== "logs"}
+            tabIndex={0}
+            className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
+          >
+            <MediaCookieLogsCard
+              key={`logs-${serviceApiKey ?? ""}`}
+              api={api}
+            />
+          </div>
         </div>
       )}
-
-      <div className="mt-4 flex flex-col gap-4">
-        <MediaCookieUserscriptSection
-          key={`userscript-${serviceApiKey ?? ""}`}
-          api={api}
-        />
-        <MediaCookieLogsCard key={`logs-${serviceApiKey ?? ""}`} api={api} />
-      </div>
 
       <MediaCookieDeleteModal
         open={deleteTarget !== undefined}
