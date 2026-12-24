@@ -129,6 +129,73 @@ public class SoundRequestPlaybackTests : IDisposable
     }
 
     [Fact]
+    public async Task Front_state_change_to_stopped_keeps_current_track_and_progress()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await _stateManager.InitializeAsync();
+        var queueItem = await AddQueueItemAsync(cancellationToken);
+        await _stateManager.StartPlayingAsync(queueItem, notify: false);
+        await _stateManager.UpdateCurrentTrackProgressAsync(
+            TimeSpan.FromSeconds(42),
+            notify: false
+        );
+        var before = await _stateManager.GetStateAsync();
+
+        await CreatePlayback()
+            .FrontStateChangeAsync(
+                new PlayerStateHubDto
+                {
+                    State = PlayerStateStateEnum.Stopped,
+                    VideoState = PlayerStateVideoStateEnum.NoVideo,
+                    IsMuted = true,
+                    Volume = 35,
+                    CurrentTrackProgress = "00:00:05",
+                    SeekRevision = 999,
+                },
+                cancellationToken
+            );
+
+        var after = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Stopped, after.State);
+        Assert.Equal(queueItem.Id, after.CurrentQueueItemId);
+        Assert.NotNull(after.CurrentQueueItem);
+        Assert.Equal(queueItem.Id, after.CurrentQueueItem!.Id);
+        Assert.Equal(TimeSpan.FromSeconds(42), after.CurrentTrackProgress);
+        Assert.Equal(before.SeekRevision, after.SeekRevision);
+        Assert.Equal(VideoDisplay.NoVideo, after.VideoState);
+        Assert.True(after.IsMuted);
+        Assert.Equal(35, after.Volume);
+    }
+
+    [Fact]
+    public async Task Repeated_stopped_front_state_change_does_not_toggle_playback_or_queue()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await _stateManager.InitializeAsync();
+        var queueItem = await AddQueueItemAsync(cancellationToken);
+        await _stateManager.StartPlayingAsync(queueItem, notify: false);
+        var playback = CreatePlayback();
+        var stoppedState = new PlayerStateHubDto
+        {
+            State = PlayerStateStateEnum.Stopped,
+            VideoState = PlayerStateVideoStateEnum.Video,
+            IsMuted = false,
+            Volume = 100,
+        };
+
+        await playback.FrontStateChangeAsync(stoppedState, cancellationToken);
+        var first = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Stopped, first.State);
+
+        await playback.FrontStateChangeAsync(stoppedState, cancellationToken);
+        var second = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Stopped, second.State);
+        Assert.Equal(queueItem.Id, second.CurrentQueueItemId);
+        Assert.NotNull(second.CurrentQueueItem);
+        Assert.Equal(queueItem.Id, second.CurrentQueueItem!.Id);
+    }
+
+    [Fact]
     public async Task Set_volume_returns_applied_volume_and_bumps_revision_only_on_change()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
