@@ -45,7 +45,7 @@ volumes:
 
 В `YtDlpRunner` два независимых семафора: метаданные, поиск и плейлисты (`--dump-single-json`) ограничены `YouTube:MetadataMaxConcurrency` (по умолчанию 2), скачивания — `YouTube:MaxConcurrentDownloads` (по умолчанию 2). Долгие загрузки видео в кэш не блокируют поиск и метаданные.
 
-Скачивание по `GET /api/YouTube/videos/{videoId}/file` (кэш `MARS.SoundRequest`) запускает yt-dlp с `--socket-timeout 15 --retries 1`: при недоступном формате ошибка возвращается быстро, чтобы вызывающая сторона переключилась на следующий формат или аудио. `GET /api/YouTube/media/file` (ручные и `MARS.MediaStorage` скачивания) остаётся с настройками повторов yt-dlp по умолчанию.
+Скачивание по `GET /api/YouTube/videos/{videoId}/file` (кэш `MARS.SoundRequest` и YouTube-скачивания `MARS.MediaStorage`) запускает yt-dlp с `--socket-timeout 15 --retries 1`: при недоступном формате ошибка возвращается быстро, чтобы вызывающая сторона переключилась на следующий формат или аудио. `GET /api/YouTube/media/file` (ручные и `MARS.MediaStorage` скачивания по URL) остаётся с настройками повторов yt-dlp по умолчанию.
 
 ## Сеть и egress-маршрут
 
