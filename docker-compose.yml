@@ -204,15 +204,11 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      # check_running отвечает про живость ноды, а не про принимающий соединения
-      # порт 5672, и расхождение это короткое, но ровно его успевает застать сервис,
-      # которому нужен брокер: подключение падает, и всё держится на рестарте.
-      # check_port_connectivity проверяет, что порт действительно открыт.
-      test:
-        [
-          "CMD-SHELL",
-          "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity",
-        ]
+      # Не rabbitmq-diagnostics: каждый его вызов поднимает Erlang VM со всеми
+      # планировщиками, и два вызова раз в 10 с давали постоянные ~2 ядра CPU на
+      # простаивающем брокере. TCP-коннект к 5672 проверяет то же нужное нам —
+      # что порт AMQP принимает соединения, — не запуская VM.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5672'"]
       interval: 10s
       timeout: 10s
       retries: 12
