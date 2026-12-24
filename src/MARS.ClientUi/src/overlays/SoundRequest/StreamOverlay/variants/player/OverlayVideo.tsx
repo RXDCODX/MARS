@@ -1,6 +1,10 @@
+import { Music2 } from "lucide-react";
 import type { ReactElement } from "react";
 
-import { isExternalAudioTrack } from "../../components/playerSource";
+import {
+  isAudioOnlyVideoTrack,
+  isExternalAudioTrack,
+} from "../../components/playerSource";
 import { useStreamMediaPlayer } from "../../components/useStreamMediaPlayer";
 import { useUnifiedPlayerViewModel } from "../../components/useUnifiedPlayerViewModel";
 import styles from "./OverlayPrimitives.module.scss";
@@ -44,7 +48,13 @@ export function OverlayVideo({
     return null;
   }
 
-  const showsAudioCover = !isHidden && isExternalAudioTrack(currentTrack);
+  const isYouTubeAudioOnly = !isHidden && isAudioOnlyVideoTrack(currentTrack);
+  const showsAudioCover =
+    !isHidden &&
+    (isExternalAudioTrack(currentTrack) || isYouTubeAudioOnly) &&
+    Boolean(currentTrack.artworkUrl);
+  const showsAudioPlaceholder = isYouTubeAudioOnly && !currentTrack.artworkUrl;
+  const showsCover = showsAudioCover || showsAudioPlaceholder;
 
   return (
     <div
@@ -61,16 +71,36 @@ export function OverlayVideo({
     >
       <div
         ref={playerContainerRef}
-        className={showsAudioCover ? styles.hiddenPlayer : styles.playerLayer}
+        className={showsCover ? styles.hiddenPlayer : styles.playerLayer}
       />
 
-      {showsAudioCover && currentTrack.artworkUrl && (
+      {showsCover && (
         <div className={styles.audioCover} data-testid="overlay-audio-cover">
-          <img
-            src={currentTrack.artworkUrl}
-            alt=""
-            className={styles.audioCoverImage}
-          />
+          {currentTrack.artworkUrl ? (
+            <img
+              src={currentTrack.artworkUrl}
+              alt=""
+              className={styles.audioCoverImage}
+            />
+          ) : (
+            <span
+              className={styles.audioCoverPlaceholder}
+              data-testid="overlay-audio-cover-placeholder"
+              aria-hidden="true"
+            >
+              <Music2 size={64} />
+            </span>
+          )}
+        </div>
+      )}
+
+      {isYouTubeAudioOnly && (
+        <div
+          className={styles.videoUnavailable}
+          role="status"
+          data-testid="overlay-video-unavailable"
+        >
+          Видео недоступно — играет аудио
         </div>
       )}
 

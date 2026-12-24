@@ -1,17 +1,22 @@
-import type { CacheStatus } from "@/shared/api";
+import type { CacheStatus, MediaKind } from "@/shared/api";
 
 export interface PlayableTrack {
   url?: string;
   mediaUrl?: string;
   cacheStatus?: CacheStatus;
   videoId?: string;
+  mediaKind?: MediaKind;
 }
 
 export interface PlayableTrackIdentity {
   videoId?: string;
 }
 
-const EXTERNAL_AUDIO_VIDEO_ID_PREFIXES = ["soundcloud:", "yandexmusic:", "spotify:"];
+const EXTERNAL_AUDIO_VIDEO_ID_PREFIXES = [
+  "soundcloud:",
+  "yandexmusic:",
+  "spotify:",
+];
 
 /** Внешние аудио-треки (SoundCloud, Яндекс.Музыка, Spotify) получают VideoId вида `{источник}:{id}`. */
 export function isExternalAudioTrack(
@@ -22,6 +27,23 @@ export function isExternalAudioTrack(
   return (
     videoId !== undefined &&
     EXTERNAL_AUDIO_VIDEO_ID_PREFIXES.some(prefix => videoId.startsWith(prefix))
+  );
+}
+
+/**
+ * YouTube-трек, у которого в медиакеше только аудио-дорожка.
+ *
+ * В режиме видео такой трек нельзя показать картинкой: вместо пустого кадра
+ * показываем обложку и подпись, а media-элемент продолжает играть звук.
+ * Внешние аудио-треки сюда не входят — у них своя ветка без подписи.
+ */
+export function isAudioOnlyVideoTrack(
+  track: PlayableTrack | undefined
+): boolean {
+  return (
+    track?.mediaKind === "audio" &&
+    !isExternalAudioTrack(track) &&
+    Boolean(track.videoId)
   );
 }
 

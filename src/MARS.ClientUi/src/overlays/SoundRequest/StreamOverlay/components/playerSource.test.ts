@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPlayerKey,
   getPlayerWaitingLabel,
+  isAudioOnlyVideoTrack,
   isExternalAudioTrack,
   isWaitingForCache,
   resolvePlayerSource,
@@ -133,6 +134,36 @@ describe("источник плеера SoundRequest", () => {
 
     expect(resolvePlayerSource(soundCloud)).toBe(soundCloud.url);
     expect(isWaitingForCache(soundCloud)).toBe(false);
+  });
+
+  it("распознаёт YouTube-трек с аудио-кешем как аудио-только", () => {
+    const audioOnly = {
+      url,
+      videoId: "i9lYwVm1NDg",
+      mediaKind: "audio" as const,
+    };
+
+    expect(isAudioOnlyVideoTrack(audioOnly)).toBe(true);
+    expect(isAudioOnlyVideoTrack({ ...audioOnly, mediaKind: "video" })).toBe(
+      false
+    );
+    expect(isAudioOnlyVideoTrack({ url, videoId: "i9lYwVm1NDg" })).toBe(false);
+  });
+
+  it("не считает внешний аудио-трек YouTube-треком с аудио-кешем", () => {
+    for (const videoId of [
+      "soundcloud:293",
+      "yandexmusic:456",
+      "spotify:4uLU6hMCjMI75M1A2tKUQC",
+    ]) {
+      expect(
+        isAudioOnlyVideoTrack({
+          url: "https://example.test/track",
+          videoId,
+          mediaKind: "audio",
+        })
+      ).toBe(false);
+    }
   });
 
   it("показывает отдельный текст для сбоя кеша", () => {
