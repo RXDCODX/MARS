@@ -54,6 +54,17 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.Contains("@connect      mars.example.com", loader, StringComparison.Ordinal);
         Assert.Contains(
+            "@name         MARS Cookies Sync Loader (prod · mars.example.com)",
+            loader,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "@namespace    https://github.com/RXDCODX/MARS/mars.example.com",
+            loader,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("@version      1.1.5", loader, StringComparison.Ordinal);
+        Assert.Contains(
             "@updateURL    https://mars.example.com/api/YouTube/cookies/userscript.user.js",
             loader,
             StringComparison.Ordinal
@@ -731,7 +742,7 @@ public sealed class MediaCookiesIntegrationTests
                 "info",
                 "heartbeat",
                 "Userscript активен (startup).",
-                "1.1.4",
+                UserscriptTemplateConstants.LoaderVersion,
                 0
             ),
             ManagedCookiesHostFixture.JsonOptions,
@@ -757,7 +768,10 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.True(heartbeatYoutube.Userscript.IsOnline);
         Assert.Equal("heartbeat", heartbeatYoutube.Userscript.LastSeenKind);
-        Assert.Equal("1.1.4", heartbeatYoutube.Userscript.LoaderVersion);
+        Assert.Equal(
+            UserscriptTemplateConstants.LoaderVersion,
+            heartbeatYoutube.Userscript.LoaderVersion
+        );
         Assert.False(heartbeatYoutube.Userscript.LoaderOutdated);
         Assert.Equal(0, heartbeatYoutube.Userscript.ScriptRevision);
         Assert.Equal(0, heartbeatYoutube.Userscript.ActiveScriptRevision);
@@ -770,7 +784,7 @@ public sealed class MediaCookiesIntegrationTests
                 "warning",
                 "sync-rejected",
                 "Присланные cookies отклонены.",
-                "1.1.4",
+                UserscriptTemplateConstants.LoaderVersion,
                 0
             ),
             ManagedCookiesHostFixture.JsonOptions,
@@ -801,7 +815,7 @@ public sealed class MediaCookiesIntegrationTests
             "api/YouTube/cookies/youtube/sync",
             ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\thealth-secret-value"
         );
-        syncRequest.Headers.Add("X-MARS-Loader-Version", "1.1.4");
+        syncRequest.Headers.Add("X-MARS-Loader-Version", UserscriptTemplateConstants.LoaderVersion);
         syncRequest.Headers.Add("X-MARS-Script-Revision", "0");
         using var syncResponse = await anonymous.SendAsync(syncRequest, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, syncResponse.StatusCode);

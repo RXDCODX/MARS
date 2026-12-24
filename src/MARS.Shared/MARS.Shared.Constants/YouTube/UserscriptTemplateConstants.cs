@@ -4,7 +4,7 @@ namespace MARS.Shared.Constants.YouTube;
 
 public static class UserscriptTemplateConstants
 {
-    public const string LoaderVersion = "1.1.4";
+    public const string LoaderVersion = "1.1.5";
 
     public const string DefaultBody = """
 (function () {

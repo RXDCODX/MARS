@@ -10,8 +10,8 @@ public static class UserscriptTemplate
 {
     private const string LoaderTemplate = """
 // ==UserScript==
-// @name         MARS Cookies Sync Loader
-// @namespace    https://github.com/RXDCODX/MARS
+// @name         __NAME__
+// @namespace    __NAMESPACE__
 // @version      __VERSION__
 // @description  Загружает редактируемый скрипт синхронизации cookies MARS
 // @match        https://*.youtube.com/*
@@ -391,7 +391,7 @@ public static class UserscriptTemplate
 })();
 """;
 
-    public static string BuildLoader(string baseUrl)
+    public static string BuildLoader(string baseUrl, string environmentName)
     {
         if (
             !Uri.TryCreate(baseUrl.Trim().TrimEnd('/'), UriKind.Absolute, out var uri)
@@ -404,12 +404,52 @@ public static class UserscriptTemplate
 
         var normalizedBaseUrl = uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
         var host = uri.Host;
+        // Идентичность userscript в Tampermonkey/Violentmonkey — @name + @namespace:
+        // окружение и публичный адрес держат dev- и prod-копии разными скриптами.
+        var name =
+            $"MARS Cookies Sync Loader ({BuildEnvironmentLabel(environmentName)} · {uri.Authority})";
+        var scriptNamespace = $"https://github.com/RXDCODX/MARS/{uri.Authority}";
         var baseUrlJson = JsonSerializer.Serialize(normalizedBaseUrl);
 
         return LoaderTemplate
+            .Replace("__NAME__", name, StringComparison.Ordinal)
+            .Replace("__NAMESPACE__", scriptNamespace, StringComparison.Ordinal)
             .Replace("__VERSION__", LoaderVersion, StringComparison.Ordinal)
             .Replace("__HOST__", host, StringComparison.Ordinal)
             .Replace("__BASE_URL_JSON__", baseUrlJson, StringComparison.Ordinal)
             .Replace("__BASE_URL__", normalizedBaseUrl, StringComparison.Ordinal);
+    }
+
+    private static string BuildEnvironmentLabel(string? environmentName)
+    {
+        var normalized = (environmentName ?? string.Empty).Trim();
+
+        if (string.Equals(normalized, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            return "dev";
+        }
+
+        if (string.Equals(normalized, "Production", StringComparison.OrdinalIgnoreCase))
+        {
+            return "prod";
+        }
+
+        var label = new string(
+            normalized
+                .ToLowerInvariant()
+                .Select(character =>
+                    char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.'
+                        ? character
+                        : '-'
+                )
+                .ToArray()
+        ).Trim('-');
+
+        if (label.Length == 0)
+        {
+            return "unknown";
+        }
+
+        return label.Length <= 32 ? label : label[..32];
     }
 }

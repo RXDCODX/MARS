@@ -9,6 +9,7 @@ using MARS.YouTube.Application.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting;
 
 namespace MARS.YouTube.Api.Rest.Controllers;
 
@@ -20,7 +21,8 @@ namespace MARS.YouTube.Api.Rest.Controllers;
 public sealed class YouTubeCookiesPublicController(
     IManagedCookiesService cookies,
     ICookieUserscriptService userscripts,
-    ICookieLogsService logs
+    ICookieLogsService logs,
+    IHostEnvironment environment
 ) : ControllerBase
 {
     private const long MaxSyncRequestBytes = 512 * 1024;
@@ -72,7 +74,10 @@ public sealed class YouTubeCookiesPublicController(
     [HttpGet("userscript.user.js")]
     public ContentResult GetUserscriptLoader()
     {
-        var loader = UserscriptTemplate.BuildLoader(ResolvePublicBaseUrl());
+        var loader = UserscriptTemplate.BuildLoader(
+            ResolvePublicBaseUrl(),
+            environment.EnvironmentName
+        );
         Response.Headers.CacheControl = "no-store";
 
         return Content(loader, "application/javascript; charset=utf-8");
