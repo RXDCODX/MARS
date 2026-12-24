@@ -2,7 +2,6 @@ using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Infrastructure.Postgres.Data;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace MARS.YouTube.Infrastructure.Postgres.Repositories;
 
@@ -16,7 +15,6 @@ public sealed class PostgresCookieProbeTargetStore(
 ) : ICookieProbeTargetStore
 {
     private const int MaxTargetsPerProvider = 100;
-    private const int RecordAttempts = 5;
 
     public async Task RecordFailureAsync(
         CookieProvider provider,
@@ -29,22 +27,7 @@ public sealed class PostgresCookieProbeTargetStore(
         var slug = CookieProviderIds.ToSlug(provider);
         var failedAt = failedAtUtc.UtcDateTime;
 
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                await RecordFailureOnceAsync(slug, target, failedAt, cancellationToken);
-                return;
-            }
-            catch (DbUpdateException exception)
-                when (attempt < RecordAttempts
-                    && exception.InnerException
-                        is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
-                )
-            {
-                // Параллельная вставка той же цели: повторяем upsert.
-            }
-        }
+        await RecordFailureOnceAsync(slug, target, failedAt, cancellationToken);
     }
 
     public async Task<IReadOnlyList<CookieProbeTarget>> GetForProbeAsync(
@@ -110,7 +93,11 @@ public sealed class PostgresCookieProbeTargetStore(
         var outcomeCode = FormatOutcome(outcome);
         var safeMessage = SanitizeMessage(message);
         await context
-            .ProbeTargets.Where(item => item.Provider == slug && item.Target == target)
+            .ProbeTargets.Where(item =>
+                item.Provider == slug
+                && item.Target == target
+                && (item.LastCheckedAtUtc == null || item.LastCheckedAtUtc <= checkedAt)
+            )
             .ExecuteUpdateAsync(
                 setters =>
                     setters
@@ -189,30 +176,23 @@ public sealed class PostgresCookieProbeTargetStore(
         await using var transaction = await context.Database.BeginTransactionAsync(
             cancellationToken
         );
-        var entity = await context.ProbeTargets.FirstOrDefaultAsync(
-            item => item.Provider == provider && item.Target == target,
+        await context.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtext({provider}))",
             cancellationToken
         );
-
-        if (entity is null)
-        {
-            entity = new CookieProbeTargetEntity
-            {
-                Provider = provider,
-                Target = target,
-                FailureCount = 1,
-                FirstFailedAtUtc = failedAtUtc,
-                LastFailedAtUtc = failedAtUtc,
-            };
-            context.ProbeTargets.Add(entity);
-        }
-        else
-        {
-            entity.FailureCount += 1;
-            entity.LastFailedAtUtc = failedAtUtc;
-        }
-
-        await context.SaveChangesAsync(cancellationToken);
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO youtube.cookie_probe_targets
+                (provider, target, failure_count, first_failed_at_utc, last_failed_at_utc)
+            VALUES
+                ({provider}, {target}, 1, {failedAtUtc}, {failedAtUtc})
+            ON CONFLICT (provider, target) DO UPDATE SET
+                failure_count = youtube.cookie_probe_targets.failure_count + 1,
+                first_failed_at_utc = LEAST(youtube.cookie_probe_targets.first_failed_at_utc, EXCLUDED.first_failed_at_utc),
+                last_failed_at_utc = GREATEST(youtube.cookie_probe_targets.last_failed_at_utc, EXCLUDED.last_failed_at_utc)
+            """,
+            cancellationToken
+        );
 
         var excess = await context.ProbeTargets.CountAsync(
             item => item.Provider == provider,

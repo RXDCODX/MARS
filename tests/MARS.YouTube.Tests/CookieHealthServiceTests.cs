@@ -116,18 +116,38 @@ public class CookieHealthServiceTests
     {
         var service = Create(managedState: null, hasManagedRows: false, envFallback: true);
 
-        var youtube = Provider(
-            await service.GetHealthAsync(TestContext.Current.CancellationToken),
-            "youtube"
-        );
+        var health = await service.GetHealthAsync(TestContext.Current.CancellationToken);
+        foreach (var provider in new[] { "youtube", "yandex-music" })
+        {
+            var item = Provider(health, provider);
+            Assert.Equal("environment_fallback", item.Verdict);
+            Assert.Contains("Резервный файл", item.Summary, StringComparison.Ordinal);
+            Assert.Null(item.ActionHint);
+            Assert.Equal("environment", item.Backend.Source);
+            Assert.True(item.Backend.Active);
+            Assert.False(item.Backend.Configured);
+            Assert.True(item.Backend.EnvironmentFallbackConfigured);
+        }
+    }
 
-        Assert.Equal("environment_fallback", youtube.Verdict);
-        Assert.Contains("Резервный файл", youtube.Summary, StringComparison.Ordinal);
-        Assert.Null(youtube.ActionHint);
-        Assert.Equal("environment", youtube.Backend.Source);
+    [Fact]
+    public async Task ManagedRowsForOneProviderSuppressEnvironmentFallbackForOtherProvider()
+    {
+        var service = Create(managedState: ManagedState(), hasManagedRows: true, envFallback: true);
+
+        var health = await service.GetHealthAsync(TestContext.Current.CancellationToken);
+        var youtube = Provider(health, "youtube");
+        var yandex = Provider(health, "yandex-music");
+
+        Assert.Equal("ok", youtube.Verdict);
+        Assert.Equal("managed", youtube.Backend.Source);
         Assert.True(youtube.Backend.Active);
-        Assert.False(youtube.Backend.Configured);
-        Assert.True(youtube.Backend.EnvironmentFallbackConfigured);
+
+        Assert.Equal("not_configured", yandex.Verdict);
+        Assert.Contains("Не настроено", yandex.Summary, StringComparison.Ordinal);
+        Assert.Equal("none", yandex.Backend.Source);
+        Assert.False(yandex.Backend.Active);
+        Assert.False(yandex.Backend.Configured);
     }
 
     [Fact]

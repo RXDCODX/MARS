@@ -36,5 +36,13 @@ public interface ICookieUserscriptStateStore
         CancellationToken cancellationToken
     );
 
+    Task RecordVersionAsync(
+        CookieProvider provider,
+        string? loaderVersion,
+        int? scriptRevision,
+        DateTimeOffset observedAtUtc,
+        CancellationToken cancellationToken
+    );
+
     Task RecordSyncAsync(CookieSyncAttempt attempt, CancellationToken cancellationToken);
 }

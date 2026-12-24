@@ -40,6 +40,14 @@ public sealed class UnconfiguredCookieUserscriptStateStore : ICookieUserscriptSt
         CancellationToken cancellationToken
     ) => Task.FromException(NotConfigured());
 
+    public Task RecordVersionAsync(
+        CookieProvider provider,
+        string? loaderVersion,
+        int? scriptRevision,
+        DateTimeOffset observedAtUtc,
+        CancellationToken cancellationToken
+    ) => Task.FromException(NotConfigured());
+
     public Task RecordSyncAsync(CookieSyncAttempt attempt, CancellationToken cancellationToken) =>
         Task.FromException(NotConfigured());
 

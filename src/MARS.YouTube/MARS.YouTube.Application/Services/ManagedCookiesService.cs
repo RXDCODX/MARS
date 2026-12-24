@@ -834,6 +834,7 @@ public sealed class ManagedCookiesService(
                 provider,
                 loaderVersion,
                 scriptRevision,
+                timeProvider.GetUtcNow(),
                 cancellationToken
             );
         }
@@ -845,7 +846,7 @@ public sealed class ManagedCookiesService(
         {
             logger?.LogWarning(
                 exception,
-                "?? ??????? ????????? ?????? userscript cookies ??? {Provider}.",
+                "Не удалось сохранить версию userscript cookies для {Provider}.",
                 CookieProviderIds.ToSlug(provider)
             );
         }
@@ -892,7 +893,7 @@ public sealed class ManagedCookiesService(
         {
             logger?.LogWarning(
                 exception,
-                "?? ??????? ????????? ????????? ????????????? cookies ??? {Provider}.",
+                "Не удалось сохранить состояние синхронизации cookies для {Provider}.",
                 CookieProviderIds.ToSlug(provider)
             );
         }
@@ -934,7 +935,7 @@ public sealed class ManagedCookiesService(
         {
             logger?.LogWarning(
                 exception,
-                "?? ??????? ???????? ?????????? cookies ? ??????????? jar ??? {Provider}.",
+                "Не удалось сравнить присланные cookies с сохранённым jar для {Provider}.",
                 CookieProviderIds.ToSlug(provider)
             );
 
@@ -992,7 +993,7 @@ public sealed class ManagedCookiesService(
         {
             logger?.LogWarning(
                 exception,
-                "?? ??????? ????????? ????????? ???????? cookies ??? {Provider}.",
+                "Не удалось сохранить результат проверки cookies для {Provider}.",
                 CookieProviderIds.ToSlug(provider)
             );
         }

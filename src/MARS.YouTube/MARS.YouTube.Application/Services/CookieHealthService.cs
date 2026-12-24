@@ -358,6 +358,11 @@ public sealed class CookieHealthService(
             && !jarChangedAfterSync
             && (lastKnownGoodAt is null || lastSync.OccurredAtUtc >= lastKnownGoodAt.Value);
         var managedConfigured = backend.Configured;
+        var environmentFallbackActive = string.Equals(
+            backend.Source,
+            "environment",
+            StringComparison.Ordinal
+        );
         var syncOutcome = lastSync?.Outcome?.ToLowerInvariant();
 
         if (freshSync && syncOutcome == "rejected")
@@ -418,20 +423,22 @@ public sealed class CookieHealthService(
             );
         }
 
-        if (!managedConfigured && !backend.EnvironmentFallbackConfigured && !databaseAvailable)
+        if (!managedConfigured && !environmentFallbackActive && !databaseAvailable)
         {
             return new HealthVerdict(
                 "unavailable",
-                "Cookies недоступны: хранилище состояния cookies недоступно, резервный файл не настроен.",
+                "Cookies недоступны: хранилище состояния cookies недоступно, резервный файл не используется.",
                 "Повторите попытку позже или загрузите cookies после восстановления хранилища."
             );
         }
 
-        if (!managedConfigured && !backend.EnvironmentFallbackConfigured)
+        if (!managedConfigured && !environmentFallbackActive)
         {
             return new HealthVerdict(
                 "not_configured",
-                "Не настроено: cookies не загружены и резервный файл не задан.",
+                backend.EnvironmentFallbackConfigured
+                    ? "Не настроено: cookies провайдера не загружены; резервный файл не используется при сохранённых managed-cookies другого провайдера."
+                    : "Не настроено: cookies не загружены и резервный файл не задан.",
                 "Загрузите cookies вручную или через userscript MARS."
             );
         }
@@ -454,7 +461,7 @@ public sealed class CookieHealthService(
             }
         }
 
-        if (!managedConfigured && backend.EnvironmentFallbackConfigured)
+        if (!managedConfigured && environmentFallbackActive)
         {
             return new HealthVerdict(
                 "environment_fallback",

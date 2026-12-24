@@ -173,6 +173,21 @@ internal sealed class InMemoryCookieUserscriptStateStore : ICookieUserscriptStat
         string? loaderVersion,
         int? scriptRevision,
         CancellationToken cancellationToken
+    ) =>
+        RecordVersionAsync(
+            provider,
+            loaderVersion,
+            scriptRevision,
+            DateTimeOffset.UtcNow,
+            cancellationToken
+        );
+
+    public Task RecordVersionAsync(
+        CookieProvider provider,
+        string? loaderVersion,
+        int? scriptRevision,
+        DateTimeOffset observedAtUtc,
+        CancellationToken cancellationToken
     )
     {
         if (FailWrites)
@@ -186,8 +201,16 @@ internal sealed class InMemoryCookieUserscriptStateStore : ICookieUserscriptStat
         {
             var index = _rows.FindIndex(item => item.Provider == provider);
             var existing = index < 0 ? CookieUserscriptState.Empty(provider) : _rows[index];
+
+            if (existing.LastSeenAtUtc is not null && existing.LastSeenAtUtc > observedAtUtc)
+            {
+                return Task.CompletedTask;
+            }
+
             var updated = existing with
             {
+                LastSeenAtUtc = observedAtUtc,
+                LastSeenKind = existing.LastSeenKind ?? "sync",
                 LoaderVersion = loaderVersion ?? existing.LoaderVersion,
                 ScriptRevision = scriptRevision ?? existing.ScriptRevision,
             };
@@ -218,6 +241,15 @@ internal sealed class InMemoryCookieUserscriptStateStore : ICookieUserscriptStat
         {
             var index = _rows.FindIndex(item => item.Provider == attempt.Provider);
             var existing = index < 0 ? CookieUserscriptState.Empty(attempt.Provider) : _rows[index];
+
+            if (
+                existing.LastSyncAtUtc is not null
+                && existing.LastSyncAtUtc > attempt.OccurredAtUtc
+            )
+            {
+                return Task.CompletedTask;
+            }
+
             var updated = existing with
             {
                 LastSyncAtUtc = attempt.OccurredAtUtc,
