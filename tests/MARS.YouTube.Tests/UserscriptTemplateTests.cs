@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 
@@ -51,7 +52,7 @@ public class UserscriptTemplateTests
         Assert.Contains("scriptRevision: scriptRevision", body, StringComparison.Ordinal);
         Assert.Contains("capabilities: collectCapabilities()", body, StringComparison.Ordinal);
         Assert.Contains("gm-cookie", body, StringComparison.Ordinal);
-        Assert.Contains("gm-xmlhttprequest", body, StringComparison.Ordinal);
+        Assert.Contains("gm-xmlhttp-request", body, StringComparison.Ordinal);
         Assert.Contains("gm-get-value", body, StringComparison.Ordinal);
         Assert.Contains("gm-set-value", body, StringComparison.Ordinal);
         Assert.Contains("gm-notification", body, StringComparison.Ordinal);
@@ -63,8 +64,43 @@ public class UserscriptTemplateTests
         Assert.Contains("heartbeatIntervalMs = 15000", body, StringComparison.Ordinal);
         Assert.Contains("heartbeatThrottleMs = 5000", body, StringComparison.Ordinal);
         Assert.Contains("visibilitychange", body, StringComparison.Ordinal);
-        Assert.Contains("15000);", body, StringComparison.Ordinal);
+        Assert.Contains("}, heartbeatIntervalMs);", body, StringComparison.Ordinal);
+        Assert.Contains("onabort: function () {", body, StringComparison.Ordinal);
+        Assert.True(
+            Regex.Matches(body, @"(?<!var )\bheartbeatInFlight = false;").Count >= 5,
+            "heartbeatInFlight должен сбрасываться в onload/onerror/ontimeout/onabort и catch."
+        );
         Assert.Contains("triggerHeartbeat();", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CapabilityKeysMatchConstantsAndDefaultBody()
+    {
+        var expected = new[]
+        {
+            "gm-cookie",
+            "gm-xmlhttp-request",
+            "gm-get-value",
+            "gm-set-value",
+            "gm-notification",
+            "gm-register-menu-command",
+            "unsafe-window",
+        };
+
+        Assert.Equal(expected, UserscriptCapabilityConstants.All);
+        Assert.Equal(expected.Take(4), UserscriptCapabilityConstants.Required);
+
+        var body = UserscriptTemplateConstants.DefaultBody;
+        var detectedKeys = Regex
+            .Matches(body, @"capabilities\.push\('([^']+)'\)")
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+
+        Assert.Equal(UserscriptCapabilityConstants.All, detectedKeys);
+        Assert.All(
+            UserscriptCapabilityConstants.All,
+            key => Assert.Contains($"capabilities.push('{key}');", body, StringComparison.Ordinal)
+        );
     }
 
     [Fact]

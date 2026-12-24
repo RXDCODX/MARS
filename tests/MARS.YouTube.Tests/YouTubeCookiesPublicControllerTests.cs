@@ -166,7 +166,7 @@ public class YouTubeCookiesPublicControllerTests
             "youtube",
             "1.1.4",
             3,
-            ["gm-cookie", "gm-xmlhttprequest"]
+            ["gm-cookie", "gm-xmlhttp-request"]
         );
 
         var result = await controller.UserscriptHeartbeat(

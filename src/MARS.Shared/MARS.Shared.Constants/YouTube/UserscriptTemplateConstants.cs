@@ -282,7 +282,7 @@ public static class UserscriptTemplateConstants
     } catch (e) {}
     try {
       if (typeof GM_xmlhttpRequest === 'function') {
-        capabilities.push('gm-xmlhttprequest');
+        capabilities.push('gm-xmlhttp-request');
       }
     } catch (e) {}
     try {
@@ -350,6 +350,9 @@ public static class UserscriptTemplateConstants
         },
         ontimeout: function () {
           heartbeatInFlight = false;
+        },
+        onabort: function () {
+          heartbeatInFlight = false;
         }
       });
     } catch (e) {
@@ -392,7 +395,7 @@ public static class UserscriptTemplateConstants
   try {
     setInterval(function () {
       triggerHeartbeat();
-    }, 15000);
+    }, heartbeatIntervalMs);
   } catch (e) {}
   checkAndSync(false);
   triggerHeartbeat();

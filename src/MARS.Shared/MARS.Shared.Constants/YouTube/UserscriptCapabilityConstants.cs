@@ -6,7 +6,7 @@ namespace MARS.Shared.Constants.YouTube;
 public static class UserscriptCapabilityConstants
 {
     public const string GmCookie = "gm-cookie";
-    public const string GmXmlHttpRequest = "gm-xmlhttprequest";
+    public const string GmXmlHttpRequest = "gm-xmlhttp-request";
     public const string GmGetValue = "gm-get-value";
     public const string GmSetValue = "gm-set-value";
     public const string GmNotification = "gm-notification";

@@ -351,7 +351,7 @@ public class CookieLogsServiceTests
                 "youtube",
                 "1.1.4",
                 1,
-                ["gm-cookie", "gm-xmlhttprequest", "gm-get-value", "gm-set-value"]
+                ["gm-cookie", "gm-xmlhttp-request", "gm-get-value", "gm-set-value"]
             ),
             ct
         );
@@ -383,7 +383,7 @@ public class CookieLogsServiceTests
         Assert.False(result.Result!.SyncRequested);
         var state = Assert.Single(stateStore.Rows);
         Assert.Equal(
-            ["gm-cookie", "gm-xmlhttprequest", "gm-get-value", "gm-set-value"],
+            ["gm-cookie", "gm-xmlhttp-request", "gm-get-value", "gm-set-value"],
             state.Capabilities
         );
         Assert.Equal(firstSeenAt, state.CapabilitiesUpdatedAtUtc);
