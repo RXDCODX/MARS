@@ -9,7 +9,8 @@ public sealed class DashboardOverviewWarmupService(
     ILogger<DashboardOverviewWarmupService> logger
 ) : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+    // Интервал согласован с DashboardOverviewService.MaxSnapshotAge (30 s): чаще обновлять снимок всё равно некому, а каждый опрос — это /health всех сервисов.
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
