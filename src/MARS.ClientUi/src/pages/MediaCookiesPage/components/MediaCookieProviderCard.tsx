@@ -145,6 +145,14 @@ const MediaCookieProviderCard = ({
           </div>
           <div>
             <dt className="text-xs text-[var(--site-text-secondary)]">
+              Пробных треков
+            </dt>
+            <dd className="mt-0.5 mb-0 font-medium">
+              {status.probeTargetCount}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-[var(--site-text-secondary)]">
               Проверка
             </dt>
             <dd className="mt-0.5 mb-0 font-medium">
