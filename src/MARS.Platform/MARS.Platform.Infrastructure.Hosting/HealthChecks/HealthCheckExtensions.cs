@@ -42,11 +42,14 @@ public static class HealthCheckExtensions
         if (!string.IsNullOrEmpty(rabbitHost))
         {
             var rabbitOptions = RabbitMqConnectionFactory.CreateOptions(configuration);
+            // Фабрика регистрации зовётся на каждый прогон проверки, поэтому
+            // экземпляр один на процесс — иначе кэш AMQP-соединения терялся бы.
+            var rabbitHealthCheck = new RabbitMqHealthCheck(rabbitOptions);
 
             builder.Add(
                 new HealthCheckRegistration(
                     "rabbitmq",
-                    _ => new RabbitMqHealthCheck(rabbitOptions),
+                    _ => rabbitHealthCheck,
                     failureStatus: HealthStatus.Unhealthy,
                     tags: ["ready", "rabbitmq"]
                 )
