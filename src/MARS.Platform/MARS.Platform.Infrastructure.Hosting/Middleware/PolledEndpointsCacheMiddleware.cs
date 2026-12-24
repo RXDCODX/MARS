@@ -44,7 +44,7 @@ public sealed class PolledEndpointsCacheMiddleware
         }
 
         var cacheKey = $"polled:{path}";
-        var ttl = options.Ttl <= TimeSpan.Zero ? TimeSpan.FromSeconds(2.5) : options.Ttl;
+        var ttl = options.Ttl <= TimeSpan.Zero ? TimeSpan.FromSeconds(30) : options.Ttl;
 
         if (TryGetCached(cache, cacheKey, ttl, out var cached) && cached is not null)
         {

@@ -9,7 +9,8 @@ namespace MARS.Platform.Infrastructure.Hosting.Middleware;
 
 public sealed class PolledEndpointsCacheOptions
 {
-    public TimeSpan Ttl { get; set; } = TimeSpan.FromSeconds(2.5);
+    // TTL согласован с интервалом опроса (прогрев Admin 30 s, scrape Prometheus 30 s): при 2.5 s кэш не перехватывал ни один из опросов.
+    public TimeSpan Ttl { get; set; } = TimeSpan.FromSeconds(30);
 
     public string[] Paths { get; set; } = ["/metrics", "/health", "/health/ready", "/health/live"];
 }
