@@ -94,6 +94,52 @@ public sealed class PostgresCookieProbeTargetStore(
             );
     }
 
+    public async Task RecordCheckResultAsync(
+        CookieProvider provider,
+        string target,
+        DateTimeOffset checkedAtUtc,
+        CookieProbeOutcome outcome,
+        string? message,
+        CancellationToken cancellationToken
+    )
+    {
+        await migrationRunner.EnsureReadyAsync(cancellationToken);
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var slug = CookieProviderIds.ToSlug(provider);
+        var checkedAt = checkedAtUtc.UtcDateTime;
+        var outcomeCode = FormatOutcome(outcome);
+        var safeMessage = SanitizeMessage(message);
+        await context
+            .ProbeTargets.Where(item => item.Provider == slug && item.Target == target)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(item => item.LastCheckedAtUtc, checkedAt)
+                        .SetProperty(item => item.LastCheckedOutcome, outcomeCode)
+                        .SetProperty(item => item.LastCheckedMessage, safeMessage),
+                cancellationToken
+            );
+    }
+
+    public async Task<IReadOnlyList<CookieProbeTarget>> GetAllAsync(
+        CookieProvider provider,
+        CancellationToken cancellationToken
+    )
+    {
+        await migrationRunner.EnsureReadyAsync(cancellationToken);
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var slug = CookieProviderIds.ToSlug(provider);
+        var rows = await context
+            .ProbeTargets.AsNoTracking()
+            .Where(item => item.Provider == slug)
+            .OrderByDescending(item => item.LastFailedAtUtc)
+            .ThenBy(item => item.Target)
+            .Take(MaxTargetsPerProvider)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(item => Map(provider, item)).ToList();
+    }
+
     public async Task RemoveAsync(
         CookieProvider provider,
         string target,
@@ -197,8 +243,46 @@ public sealed class PostgresCookieProbeTargetStore(
             entity.FailureCount,
             ToUtcOffset(entity.FirstFailedAtUtc),
             ToUtcOffset(entity.LastFailedAtUtc),
-            entity.LastCheckedAtUtc is null ? null : ToUtcOffset(entity.LastCheckedAtUtc.Value)
+            entity.LastCheckedAtUtc is null ? null : ToUtcOffset(entity.LastCheckedAtUtc.Value),
+            ParseOutcome(entity.LastCheckedOutcome),
+            entity.LastCheckedMessage
         );
+
+    private static string FormatOutcome(CookieProbeOutcome outcome) =>
+        outcome switch
+        {
+            CookieProbeOutcome.Verified => "verified",
+            CookieProbeOutcome.Rejected => "rejected",
+            _ => "unavailable",
+        };
+
+    private static CookieProbeOutcome? ParseOutcome(string? value) =>
+        value switch
+        {
+            "verified" => CookieProbeOutcome.Verified,
+            "rejected" => CookieProbeOutcome.Rejected,
+            "unavailable" => CookieProbeOutcome.Unavailable,
+            _ => null,
+        };
+
+    private static string? SanitizeMessage(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return null;
+        }
+
+        var sanitized = new string(
+            message.Select(character => char.IsControl(character) ? ' ' : character).ToArray()
+        ).Trim();
+
+        if (sanitized.Length == 0)
+        {
+            return null;
+        }
+
+        return sanitized.Length <= 1000 ? sanitized : sanitized[..1000];
+    }
 
     private static DateTimeOffset ToUtcOffset(DateTime value) =>
         new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

@@ -22,7 +22,9 @@ public sealed class ManagedCookiesService(
     TimeProvider timeProvider,
     ICookieEventRecorder? events = null,
     ICookieNotifier? notifier = null,
-    ILogger<ManagedCookiesService>? logger = null
+    ILogger<ManagedCookiesService>? logger = null,
+    ICookieUserscriptStateStore? userscriptStateStore = null,
+    ICookieProbeStateStore? probeStateStore = null
 ) : IManagedCookiesService
 {
     private const string StorageUnavailableMessage =
@@ -42,25 +44,61 @@ public sealed class ManagedCookiesService(
         string provider,
         Stream content,
         CancellationToken cancellationToken
-    ) => UploadCoreAsync(provider, content, "manual", "upload", cancellationToken);
+    ) =>
+        UploadCoreAsync(
+            provider,
+            content,
+            "manual",
+            "upload",
+            loaderVersion: null,
+            scriptRevision: null,
+            cancellationToken
+        );
 
     public Task<CookieOperationResultDto> SyncAsync(
         string provider,
         Stream content,
+        string? loaderVersion,
+        int? scriptRevision,
         CancellationToken cancellationToken
-    ) => UploadCoreAsync(provider, content, "userscript", "sync", cancellationToken);
+    ) =>
+        UploadCoreAsync(
+            provider,
+            content,
+            "userscript",
+            "sync",
+            loaderVersion,
+            scriptRevision,
+            cancellationToken
+        );
 
     private async Task<CookieOperationResultDto> UploadCoreAsync(
         string provider,
         Stream content,
         string source,
         string action,
+        string? loaderVersion,
+        int? scriptRevision,
         CancellationToken cancellationToken
     )
     {
         var cookieProvider = ParseProvider(provider);
         var slug = CookieProviderIds.ToSlug(cookieProvider);
         var started = Stopwatch.GetTimestamp();
+        int? parsedCookieCount = null;
+        IReadOnlyList<string> parsedDomains = [];
+        int? comparedJarRevision = null;
+        bool? matchesStoredJar = null;
+
+        if (source == "userscript" && action == "sync")
+        {
+            await RecordUserscriptVersionAsync(
+                cookieProvider,
+                loaderVersion,
+                scriptRevision,
+                cancellationToken
+            );
+        }
 
         async Task<CookieOperationResultDto> FinishAsync(
             CookieOperationResultDto result,
@@ -77,6 +115,19 @@ public sealed class ManagedCookiesService(
                 revision,
                 cancellationToken
             );
+            if (source == "userscript" && action == "sync")
+            {
+                await RecordSyncStateAsync(
+                    cookieProvider,
+                    result,
+                    parsedCookieCount,
+                    parsedDomains,
+                    comparedJarRevision,
+                    matchesStoredJar,
+                    revision,
+                    cancellationToken
+                );
+            }
             if (result.Outcome is "saved" or "verified")
             {
                 await NotifyOutcomeAsync(
@@ -110,6 +161,17 @@ public sealed class ManagedCookiesService(
 
         var canonicalJar = NetscapeCookieJar.Format(parsed.Cookies);
         var domains = NetscapeCookieJar.GetDomainSummary(parsed.Cookies);
+        parsedCookieCount = parsed.Cookies.Count;
+        parsedDomains = domains;
+
+        if (source == "userscript" && action == "sync")
+        {
+            (comparedJarRevision, matchesStoredJar) = await CompareWithStoredJarAsync(
+                cookieProvider,
+                canonicalJar,
+                cancellationToken
+            );
+        }
 
         string encryptedPayload;
 
@@ -134,6 +196,13 @@ public sealed class ManagedCookiesService(
         }
 
         var verification = await probe.ProbeAsync(cookieProvider, canonicalJar, cancellationToken);
+        await RecordProbeStateAsync(
+            cookieProvider,
+            source,
+            "candidate",
+            verification,
+            cancellationToken
+        );
 
         if (verification.Outcome == CookieProbeOutcome.Rejected)
         {
@@ -186,6 +255,12 @@ public sealed class ManagedCookiesService(
             return await FinishAsync(
                 Operation(false, "storage-unavailable", StorageUnavailableMessage)
             );
+        }
+
+        if (source == "userscript" && action == "sync")
+        {
+            comparedJarRevision = savedJar.Revision;
+            matchesStoredJar = true;
         }
 
         try
@@ -358,6 +433,7 @@ public sealed class ManagedCookiesService(
         var result = await VerifyCoreAsync(
             cookieProvider,
             allowEnvironment: true,
+            source: "manual",
             cancellationToken
         );
 
@@ -376,6 +452,7 @@ public sealed class ManagedCookiesService(
         var result = await VerifyCoreAsync(
             cookieProvider,
             allowEnvironment: false,
+            source: "scheduled",
             cancellationToken
         );
 
@@ -387,6 +464,7 @@ public sealed class ManagedCookiesService(
     private async Task<CookieOperationResultDto> VerifyCoreAsync(
         CookieProvider cookieProvider,
         bool allowEnvironment,
+        string source,
         CancellationToken cancellationToken
     )
     {
@@ -398,12 +476,17 @@ public sealed class ManagedCookiesService(
 
         if (state.HasManagedJar)
         {
-            return await VerifyManagedAsync(cookieProvider, state, cancellationToken);
+            return await VerifyManagedAsync(cookieProvider, state, source, cancellationToken);
         }
 
         if (allowEnvironment && runtime.Resolve().Kind == CookieSourceKind.Environment)
         {
-            return await VerifyEnvironmentAsync(cookieProvider, snapshot, cancellationToken);
+            return await VerifyEnvironmentAsync(
+                cookieProvider,
+                snapshot,
+                source,
+                cancellationToken
+            );
         }
 
         return Operation(
@@ -523,6 +606,7 @@ public sealed class ManagedCookiesService(
     private async Task<CookieOperationResultDto> VerifyManagedAsync(
         CookieProvider cookieProvider,
         ManagedCookieProviderState state,
+        string source,
         CancellationToken cancellationToken
     )
     {
@@ -580,6 +664,13 @@ public sealed class ManagedCookiesService(
         }
 
         var verification = await probe.ProbeAsync(cookieProvider, plaintext, cancellationToken);
+        await RecordProbeStateAsync(
+            cookieProvider,
+            source,
+            "active",
+            verification,
+            cancellationToken
+        );
         var (outcome, succeeded, statusValue, message) = MapProbeOutcome(verification);
         var verifiedAt =
             verification.Outcome == CookieProbeOutcome.Verified
@@ -659,6 +750,7 @@ public sealed class ManagedCookiesService(
     private async Task<CookieOperationResultDto> VerifyEnvironmentAsync(
         CookieProvider cookieProvider,
         ManagedCookiesSnapshot snapshot,
+        string source,
         CancellationToken cancellationToken
     )
     {
@@ -709,9 +801,220 @@ public sealed class ManagedCookiesService(
         }
 
         var verification = await probe.ProbeAsync(cookieProvider, text, cancellationToken);
+        await RecordProbeStateAsync(
+            cookieProvider,
+            source,
+            "active",
+            verification,
+            cancellationToken
+        );
         var (outcome, succeeded, _, message) = MapProbeOutcome(verification);
 
         return Operation(succeeded, outcome, message);
+    }
+
+    private async Task RecordUserscriptVersionAsync(
+        CookieProvider provider,
+        string? loaderVersion,
+        int? scriptRevision,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            userscriptStateStore is null
+            || (string.IsNullOrWhiteSpace(loaderVersion) && scriptRevision is null)
+        )
+        {
+            return;
+        }
+
+        try
+        {
+            await userscriptStateStore.RecordVersionAsync(
+                provider,
+                loaderVersion,
+                scriptRevision,
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(
+                exception,
+                "?? ??????? ????????? ?????? userscript cookies ??? {Provider}.",
+                CookieProviderIds.ToSlug(provider)
+            );
+        }
+    }
+
+    private async Task RecordSyncStateAsync(
+        CookieProvider provider,
+        CookieOperationResultDto result,
+        int? cookieCount,
+        IReadOnlyList<string> domains,
+        int? comparedJarRevision,
+        bool? matchesStoredJar,
+        int? revision,
+        CancellationToken cancellationToken
+    )
+    {
+        if (userscriptStateStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await userscriptStateStore.RecordSyncAsync(
+                new CookieSyncAttempt(
+                    provider,
+                    timeProvider.GetUtcNow(),
+                    result.Outcome,
+                    SanitizeStateMessage(result.Message) ?? string.Empty,
+                    cookieCount,
+                    domains,
+                    revision,
+                    comparedJarRevision,
+                    matchesStoredJar
+                ),
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(
+                exception,
+                "?? ??????? ????????? ????????? ????????????? cookies ??? {Provider}.",
+                CookieProviderIds.ToSlug(provider)
+            );
+        }
+    }
+
+    private async Task<(int? Revision, bool? Matches)> CompareWithStoredJarAsync(
+        CookieProvider provider,
+        string canonicalJar,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var rows = await store.LoadAllAsync(cancellationToken);
+            var row = rows.FirstOrDefault(item => item.Provider == provider);
+
+            if (row is null)
+            {
+                return (null, null);
+            }
+
+            var storedPlaintext = protector.Unprotect(provider, row.EncryptedPayload);
+
+            if (storedPlaintext is null)
+            {
+                return (row.Revision, null);
+            }
+
+            return (
+                row.Revision,
+                string.Equals(storedPlaintext, canonicalJar, StringComparison.Ordinal)
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(
+                exception,
+                "?? ??????? ???????? ?????????? cookies ? ??????????? jar ??? {Provider}.",
+                CookieProviderIds.ToSlug(provider)
+            );
+
+            return (null, null);
+        }
+    }
+
+    private async Task RecordProbeStateAsync(
+        CookieProvider provider,
+        string source,
+        string scope,
+        CookieProbeResult probeResult,
+        CancellationToken cancellationToken
+    )
+    {
+        if (probeStateStore is null)
+        {
+            return;
+        }
+
+        var outcome = probeResult.Outcome switch
+        {
+            CookieProbeOutcome.Verified => "verified",
+            CookieProbeOutcome.Rejected => "rejected",
+            _ => "unavailable",
+        };
+        var failedTarget = probeResult.FailedTarget?.Trim();
+
+        if (failedTarget is { Length: > 1024 })
+        {
+            failedTarget = failedTarget[..1024];
+        }
+
+        try
+        {
+            await probeStateStore.RecordAsync(
+                new CookieProbeState(
+                    provider,
+                    timeProvider.GetUtcNow(),
+                    source,
+                    scope,
+                    outcome,
+                    probeResult.Stage,
+                    string.IsNullOrWhiteSpace(failedTarget) ? null : failedTarget,
+                    SanitizeStateMessage(probeResult.Message)
+                ),
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(
+                exception,
+                "?? ??????? ????????? ????????? ???????? cookies ??? {Provider}.",
+                CookieProviderIds.ToSlug(provider)
+            );
+        }
+    }
+
+    private static string? SanitizeStateMessage(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var sanitized = new string(
+            value.Select(character => char.IsControl(character) ? ' ' : character).ToArray()
+        ).Trim();
+
+        if (sanitized.Length == 0)
+        {
+            return null;
+        }
+
+        return sanitized.Length <= 1000 ? sanitized : sanitized[..1000];
     }
 
     private CookieManagementStatusDto BuildStatus()

@@ -32,6 +32,14 @@ internal sealed class InMemoryCookieProbeTargetStore : ICookieProbeTargetStore
         DateTimeOffset CheckedAtUtc
     )> MarkedChecked { get; } = [];
 
+    public List<(
+        CookieProvider Provider,
+        string Target,
+        DateTimeOffset CheckedAtUtc,
+        CookieProbeOutcome Outcome,
+        string? Message
+    )> CheckResults { get; } = [];
+
     public List<(CookieProvider Provider, string Target)> Removed { get; } = [];
 
     public IReadOnlyList<CookieProbeTarget> Rows
@@ -156,6 +164,61 @@ internal sealed class InMemoryCookieProbeTargetStore : ICookieProbeTargetStore
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task RecordCheckResultAsync(
+        CookieProvider provider,
+        string target,
+        DateTimeOffset checkedAtUtc,
+        CookieProbeOutcome outcome,
+        string? message,
+        CancellationToken cancellationToken
+    )
+    {
+        MarkedChecked.Add((provider, target, checkedAtUtc));
+        CheckResults.Add((provider, target, checkedAtUtc, outcome, message));
+
+        if (FailAll || FailWrites)
+        {
+            return Task.FromException(new InvalidOperationException("probe target storage down"));
+        }
+
+        lock (_lock)
+        {
+            var index = _rows.FindIndex(item => item.Provider == provider && item.Target == target);
+
+            if (index >= 0)
+            {
+                _rows[index] = _rows[index] with
+                {
+                    LastCheckedAtUtc = checkedAtUtc,
+                    LastCheckedOutcome = outcome,
+                    LastCheckedMessage = message,
+                };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<CookieProbeTarget>> GetAllAsync(
+        CookieProvider provider,
+        CancellationToken cancellationToken
+    )
+    {
+        if (FailAll || FailReads)
+        {
+            return Task.FromException<IReadOnlyList<CookieProbeTarget>>(
+                new InvalidOperationException("probe target storage down")
+            );
+        }
+
+        lock (_lock)
+        {
+            return Task.FromResult<IReadOnlyList<CookieProbeTarget>>(
+                _rows.Where(item => item.Provider == provider).ToList()
+            );
+        }
     }
 
     public Task RemoveAsync(

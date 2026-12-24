@@ -51,6 +51,39 @@ public class YouTubeCookiesPublicControllerTests
     }
 
     [Fact]
+    public async Task SyncReadsAndClampsUserscriptHeaders()
+    {
+        var cookies = new StubManagedCookiesService();
+        using var body = new MemoryStream(Encoding.UTF8.GetBytes("cookie-line"));
+        var controller = Create(cookies, contentType: "text/plain", body: body);
+        controller.Request.Headers["X-MARS-Loader-Version"] = "  " + new string('v', 70) + " ";
+        controller.Request.Headers["X-MARS-Script-Revision"] = " 12 ";
+
+        await controller.Sync("youtube", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new string('v', 64), cookies.LastLoaderVersion);
+        Assert.Equal(12, cookies.LastScriptRevision);
+
+        using var legacyBody = new MemoryStream(Encoding.UTF8.GetBytes("cookie-line"));
+        var legacy = Create(cookies, contentType: "text/plain", body: legacyBody);
+        legacy.Request.Headers["X-MARS-Loader-Version"] = "1.1.3";
+        legacy.Request.Headers["X-MARS-Script-Revision"] = "not-a-number";
+
+        await legacy.Sync("youtube", TestContext.Current.CancellationToken);
+
+        Assert.Equal("1.1.3", cookies.LastLoaderVersion);
+        Assert.Null(cookies.LastScriptRevision);
+
+        using var missingBody = new MemoryStream(Encoding.UTF8.GetBytes("cookie-line"));
+        var missing = Create(cookies, contentType: "text/plain", body: missingBody);
+
+        await missing.Sync("youtube", TestContext.Current.CancellationToken);
+
+        Assert.Null(cookies.LastLoaderVersion);
+        Assert.Null(cookies.LastScriptRevision);
+    }
+
+    [Fact]
     public void LoaderUsesForwardedOriginAndNoStore()
     {
         var controller = Create(new StubManagedCookiesService());
@@ -152,6 +185,10 @@ public class YouTubeCookiesPublicControllerTests
 
         public string? LastSyncProvider { get; private set; }
 
+        public string? LastLoaderVersion { get; private set; }
+
+        public int? LastScriptRevision { get; private set; }
+
         public Task<CookieManagementStatusDto> GetStatusAsync(
             CancellationToken cancellationToken
         ) => Task.FromResult(new CookieManagementStatusDto([], true, null));
@@ -165,10 +202,14 @@ public class YouTubeCookiesPublicControllerTests
         public Task<CookieOperationResultDto> SyncAsync(
             string provider,
             Stream content,
+            string? loaderVersion,
+            int? scriptRevision,
             CancellationToken cancellationToken
         )
         {
             LastSyncProvider = provider;
+            LastLoaderVersion = loaderVersion;
+            LastScriptRevision = scriptRevision;
 
             return Task.FromResult(SyncResult);
         }

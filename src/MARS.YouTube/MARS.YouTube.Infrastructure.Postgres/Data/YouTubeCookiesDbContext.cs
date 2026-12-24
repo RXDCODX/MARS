@@ -15,6 +15,11 @@ public class YouTubeCookiesDbContext(DbContextOptions<YouTubeCookiesDbContext> o
 
     public DbSet<CookieProbeTargetEntity> ProbeTargets => Set<CookieProbeTargetEntity>();
 
+    public DbSet<CookieUserscriptStateEntity> UserscriptStates =>
+        Set<CookieUserscriptStateEntity>();
+
+    public DbSet<CookieProbeStateEntity> ProbeStates => Set<CookieProbeStateEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -116,8 +121,104 @@ public class YouTubeCookiesDbContext(DbContextOptions<YouTubeCookiesDbContext> o
             .IsRequired();
         probeTarget.Property(item => item.LastCheckedAtUtc).HasColumnName("last_checked_at_utc");
         probeTarget
+            .Property(item => item.LastCheckedOutcome)
+            .HasColumnName("last_checked_outcome")
+            .HasMaxLength(32);
+        probeTarget
+            .Property(item => item.LastCheckedMessage)
+            .HasColumnName("last_checked_message")
+            .HasColumnType("text");
+        probeTarget
             .HasIndex(item => new { item.Provider, item.LastCheckedAtUtc })
             .HasDatabaseName("ix_cookie_probe_targets_provider_last_checked_at_utc");
+
+        var userscriptState = modelBuilder.Entity<CookieUserscriptStateEntity>();
+        userscriptState.ToTable("cookie_userscript_state");
+        userscriptState.HasKey(item => item.Provider);
+        userscriptState
+            .Property(item => item.Provider)
+            .HasColumnName("provider")
+            .HasMaxLength(32)
+            .IsRequired();
+        userscriptState.Property(item => item.LastSeenAtUtc).HasColumnName("last_seen_at_utc");
+        userscriptState
+            .Property(item => item.LastSeenKind)
+            .HasColumnName("last_seen_kind")
+            .HasMaxLength(64);
+        userscriptState
+            .Property(item => item.LoaderVersion)
+            .HasColumnName("loader_version")
+            .HasMaxLength(64);
+        userscriptState.Property(item => item.ScriptRevision).HasColumnName("script_revision");
+        userscriptState
+            .Property(item => item.LastClientLogAtUtc)
+            .HasColumnName("last_client_log_at_utc");
+        userscriptState
+            .Property(item => item.LastClientLogLevel)
+            .HasColumnName("last_client_log_level")
+            .HasMaxLength(16);
+        userscriptState
+            .Property(item => item.LastClientLogAction)
+            .HasColumnName("last_client_log_action")
+            .HasMaxLength(64);
+        userscriptState
+            .Property(item => item.LastClientLogMessage)
+            .HasColumnName("last_client_log_message")
+            .HasColumnType("text");
+        userscriptState.Property(item => item.LastSyncAtUtc).HasColumnName("last_sync_at_utc");
+        userscriptState
+            .Property(item => item.LastSyncOutcome)
+            .HasColumnName("last_sync_outcome")
+            .HasMaxLength(64);
+        userscriptState
+            .Property(item => item.LastSyncMessage)
+            .HasColumnName("last_sync_message")
+            .HasColumnType("text");
+        userscriptState
+            .Property(item => item.LastSyncCookieCount)
+            .HasColumnName("last_sync_cookie_count");
+        userscriptState
+            .Property(item => item.LastSyncDomains)
+            .HasColumnName("last_sync_domains")
+            .HasColumnType("text");
+        userscriptState.Property(item => item.LastSyncRevision).HasColumnName("last_sync_revision");
+        userscriptState
+            .Property(item => item.LastSyncComparedJarRevision)
+            .HasColumnName("last_sync_compared_jar_revision");
+        userscriptState
+            .Property(item => item.LastSyncMatchesJar)
+            .HasColumnName("last_sync_matches_jar");
+
+        var probeState = modelBuilder.Entity<CookieProbeStateEntity>();
+        probeState.ToTable("cookie_probe_state");
+        probeState.HasKey(item => item.Provider);
+        probeState
+            .Property(item => item.Provider)
+            .HasColumnName("provider")
+            .HasMaxLength(32)
+            .IsRequired();
+        probeState.Property(item => item.ProbedAtUtc).HasColumnName("probed_at_utc").IsRequired();
+        probeState
+            .Property(item => item.Source)
+            .HasColumnName("source")
+            .HasMaxLength(32)
+            .IsRequired();
+        probeState
+            .Property(item => item.Scope)
+            .HasColumnName("scope")
+            .HasMaxLength(16)
+            .IsRequired();
+        probeState
+            .Property(item => item.Outcome)
+            .HasColumnName("outcome")
+            .HasMaxLength(32)
+            .IsRequired();
+        probeState.Property(item => item.Stage).HasColumnName("stage").HasMaxLength(32);
+        probeState
+            .Property(item => item.FailedTarget)
+            .HasColumnName("failed_target")
+            .HasMaxLength(1024);
+        probeState.Property(item => item.Message).HasColumnName("message").HasColumnType("text");
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

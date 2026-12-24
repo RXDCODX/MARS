@@ -10,5 +10,7 @@ public sealed record CookieProbeTarget(
     int FailureCount,
     DateTimeOffset FirstFailedAtUtc,
     DateTimeOffset LastFailedAtUtc,
-    DateTimeOffset? LastCheckedAtUtc
+    DateTimeOffset? LastCheckedAtUtc,
+    CookieProbeOutcome? LastCheckedOutcome = null,
+    string? LastCheckedMessage = null
 );

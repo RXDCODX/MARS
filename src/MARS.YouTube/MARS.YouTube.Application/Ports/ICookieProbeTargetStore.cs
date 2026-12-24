@@ -28,6 +28,20 @@ public interface ICookieProbeTargetStore
         CancellationToken cancellationToken
     );
 
+    Task RecordCheckResultAsync(
+        CookieProvider provider,
+        string target,
+        DateTimeOffset checkedAtUtc,
+        CookieProbeOutcome outcome,
+        string? message,
+        CancellationToken cancellationToken
+    );
+
+    Task<IReadOnlyList<CookieProbeTarget>> GetAllAsync(
+        CookieProvider provider,
+        CancellationToken cancellationToken
+    );
+
     Task RemoveAsync(CookieProvider provider, string target, CancellationToken cancellationToken);
 
     Task<IReadOnlyDictionary<CookieProvider, int>> GetCountsAsync(

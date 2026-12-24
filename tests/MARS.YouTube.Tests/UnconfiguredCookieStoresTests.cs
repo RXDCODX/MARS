@@ -74,6 +74,19 @@ public class UnconfiguredCookieStoresTests
             )
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordCheckResultAsync(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                DateTimeOffset.UtcNow,
+                CookieProbeOutcome.Rejected,
+                "message",
+                ct
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.GetAllAsync(CookieProvider.YouTube, ct)
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
             store.RemoveAsync(
                 CookieProvider.YouTube,
                 "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
@@ -81,5 +94,79 @@ public class UnconfiguredCookieStoresTests
             )
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetCountsAsync(ct));
+    }
+
+    [Fact]
+    public async Task UserscriptStateStoreReportsNotConfigured()
+    {
+        var store = new UnconfiguredCookieUserscriptStateStore();
+        var ct = TestContext.Current.CancellationToken;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAllAsync(ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordHeartbeatAsync(
+                CookieProvider.YouTube,
+                DateTimeOffset.UtcNow,
+                "heartbeat",
+                "1.1.3",
+                0,
+                ct
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordClientLogAsync(
+                CookieProvider.YouTube,
+                DateTimeOffset.UtcNow,
+                "info",
+                "test",
+                "msg",
+                "1.1.3",
+                0,
+                ct
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordVersionAsync(CookieProvider.YouTube, "1.1.3", 0, ct)
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordSyncAsync(
+                new CookieSyncAttempt(
+                    CookieProvider.YouTube,
+                    DateTimeOffset.UtcNow,
+                    "saved",
+                    "msg",
+                    1,
+                    ["youtube.com"],
+                    1,
+                    1,
+                    true
+                ),
+                ct
+            )
+        );
+    }
+
+    [Fact]
+    public async Task ProbeStateStoreReportsNotConfigured()
+    {
+        var store = new UnconfiguredCookieProbeStateStore();
+        var ct = TestContext.Current.CancellationToken;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAllAsync(ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordAsync(
+                new CookieProbeState(
+                    CookieProvider.YouTube,
+                    DateTimeOffset.UtcNow,
+                    "manual",
+                    "active",
+                    "verified",
+                    null,
+                    null,
+                    null
+                ),
+                ct
+            )
+        );
     }
 }

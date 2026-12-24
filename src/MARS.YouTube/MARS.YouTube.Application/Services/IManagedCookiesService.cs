@@ -18,6 +18,8 @@ public interface IManagedCookiesService
     Task<CookieOperationResultDto> SyncAsync(
         string provider,
         Stream content,
+        string? loaderVersion,
+        int? scriptRevision,
         CancellationToken cancellationToken
     );
 

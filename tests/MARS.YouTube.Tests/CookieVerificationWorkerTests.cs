@@ -157,6 +157,8 @@ public class CookieVerificationWorkerTests
         public Task<CookieOperationResultDto> SyncAsync(
             string provider,
             Stream content,
+            string? loaderVersion,
+            int? scriptRevision,
             CancellationToken cancellationToken
         ) => throw new NotSupportedException();
 

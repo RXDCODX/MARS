@@ -63,15 +63,19 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
         {
             return new CookieProbeResult(
                 CookieProbeOutcome.Unavailable,
-                "Не задан URL для живой проверки cookies; проверка не выполнена."
+                "Не задан URL для живой проверки cookies; проверка не выполнена.",
+                CookieProbeStage.Reference
             );
         }
+
+        var trimmedReferenceUrl = referenceUrl.Trim();
 
         if (provider == CookieProvider.YouTube && !HasYouTubeAuthCookie(netscapeCookies))
         {
             return new CookieProbeResult(
                 CookieProbeOutcome.Rejected,
-                "Проверка cookies отклонена: в файле нет cookies авторизации YouTube (__Secure-3PSID или LOGIN_INFO). Войдите в YouTube в браузере с установленным userscript MARS и дождитесь синхронизации cookies."
+                "Проверка cookies отклонена: в файле нет cookies авторизации YouTube (__Secure-3PSID или LOGIN_INFO). Войдите в YouTube в браузере с установленным userscript MARS и дождитесь синхронизации cookies.",
+                CookieProbeStage.Precheck
             );
         }
 
@@ -80,6 +84,8 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
             "probe-" + Guid.NewGuid().ToString("N")
         );
         var cookieFile = Path.Combine(probeDirectory, "candidate-cookies.txt");
+        var currentStage = CookieProbeStage.Reference;
+        var currentTarget = trimmedReferenceUrl;
 
         try
         {
@@ -110,11 +116,17 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
                 var executable = await _binaryManager.GetExecutablePathAsync(cancellationToken);
                 var referenceResult = await RunProbeAsync(
                     executable,
-                    referenceUrl.Trim(),
+                    trimmedReferenceUrl,
                     cookieFile,
                     cancellationToken
                 );
-                var reference = Classify(provider, referenceResult, cookieFile);
+                var reference = Classify(
+                    provider,
+                    referenceResult,
+                    cookieFile,
+                    CookieProbeStage.Reference,
+                    trimmedReferenceUrl
+                );
 
                 if (reference.Outcome != CookieProbeOutcome.Verified)
                 {
@@ -126,7 +138,12 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
                     executable,
                     cookieFile,
                     reference,
-                    cancellationToken
+                    cancellationToken,
+                    (stage, target) =>
+                    {
+                        currentStage = stage;
+                        currentTarget = target;
+                    }
                 );
             }
             finally
@@ -152,7 +169,12 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
                     ),
             };
 
-            return new CookieProbeResult(CookieProbeOutcome.Unavailable, message);
+            return new CookieProbeResult(
+                CookieProbeOutcome.Unavailable,
+                message,
+                currentStage,
+                currentTarget
+            );
         }
         catch (Exception exception)
         {
@@ -164,7 +186,9 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
 
             return new CookieProbeResult(
                 CookieProbeOutcome.Unavailable,
-                "Проверка cookies не выполнена из-за внутренней ошибки."
+                "Проверка cookies не выполнена из-за внутренней ошибки.",
+                currentStage,
+                currentTarget
             );
         }
         finally
@@ -178,7 +202,8 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
         string executable,
         string cookieFile,
         CookieProbeResult reference,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Action<CookieProbeStage, string>? onStage = null
     )
     {
         if (_probeTargetStore is null)
@@ -218,15 +243,24 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
         {
             cancellationToken.ThrowIfCancellationRequested();
             var targetUrl = target.Target.Trim();
+            onStage?.Invoke(CookieProbeStage.Canary, targetUrl);
             var result = await RunProbeAsync(executable, targetUrl, cookieFile, cancellationToken);
-            var outcome = Classify(provider, result, cookieFile);
+            var outcome = Classify(
+                provider,
+                result,
+                cookieFile,
+                CookieProbeStage.Canary,
+                targetUrl
+            );
 
             if (outcome.Outcome == CookieProbeOutcome.Verified)
             {
-                await _probeTargetStore.MarkCheckedAsync(
+                await _probeTargetStore.RecordCheckResultAsync(
                     provider,
                     target.Target,
                     _timeProvider.GetUtcNow(),
+                    CookieProbeOutcome.Verified,
+                    null,
                     cancellationToken
                 );
                 continue;
@@ -234,10 +268,12 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
 
             if (outcome.Outcome == CookieProbeOutcome.Rejected)
             {
-                await _probeTargetStore.MarkCheckedAsync(
+                await _probeTargetStore.RecordCheckResultAsync(
                     provider,
                     target.Target,
                     _timeProvider.GetUtcNow(),
+                    CookieProbeOutcome.Rejected,
+                    outcome.Message,
                     cancellationToken
                 );
 
@@ -253,6 +289,15 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
                 await _probeTargetStore.RemoveAsync(provider, target.Target, cancellationToken);
                 continue;
             }
+
+            await _probeTargetStore.RecordCheckResultAsync(
+                provider,
+                target.Target,
+                _timeProvider.GetUtcNow(),
+                CookieProbeOutcome.Unavailable,
+                outcome.Message,
+                cancellationToken
+            );
 
             return outcome;
         }
@@ -274,6 +319,28 @@ public sealed class YtDlpCookieProbe : ICookieLiveProbe
         );
 
     private CookieProbeResult Classify(
+        CookieProvider provider,
+        YtDlpProcessResult result,
+        string candidatePath,
+        CookieProbeStage stage,
+        string failedTarget
+    )
+    {
+        var outcome = ClassifyOutcome(provider, result, candidatePath);
+
+        if (outcome.Outcome == CookieProbeOutcome.Verified)
+        {
+            return outcome;
+        }
+
+        return outcome with
+        {
+            Stage = stage,
+            FailedTarget = failedTarget,
+        };
+    }
+
+    private CookieProbeResult ClassifyOutcome(
         CookieProvider provider,
         YtDlpProcessResult result,
         string candidatePath
