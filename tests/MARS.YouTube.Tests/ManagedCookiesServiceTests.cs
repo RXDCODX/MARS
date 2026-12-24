@@ -480,6 +480,56 @@ public class ManagedCookiesServiceTests : IDisposable
         );
     }
 
+    [Fact]
+    public async Task StatusIncludesProbeTargetCountFromSnapshot()
+    {
+        var probeTargetStore = new InMemoryCookieProbeTargetStore();
+        var failedAt = new DateTimeOffset(2026, 2, 1, 10, 0, 0, TimeSpan.Zero);
+        probeTargetStore.Add(
+            new CookieProbeTarget(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=one",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        probeTargetStore.Add(
+            new CookieProbeTarget(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=two",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        probeTargetStore.Add(
+            new CookieProbeTarget(
+                CookieProvider.YandexMusic,
+                "https://music.yandex.ru/album/1/track/2",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        var (service, _, runtime) = CreateService(probeTargetStore: probeTargetStore);
+        await runtime.RefreshAsync(TestContext.Current.CancellationToken);
+
+        var status = await service.GetStatusAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            2,
+            status.Providers.Single(item => item.Provider == "youtube").ProbeTargetCount
+        );
+        Assert.Equal(
+            1,
+            status.Providers.Single(item => item.Provider == "yandex-music").ProbeTargetCount
+        );
+    }
+
     private (
         ManagedCookiesService Service,
         YouTubeOptions Options,
@@ -488,7 +538,8 @@ public class ManagedCookiesServiceTests : IDisposable
         string cookiesFile = "",
         ICookiePayloadProtector? protectorOverride = null,
         InMemoryCookieEventStore? eventStore = null,
-        RecordingCookieNotifier? notifier = null
+        RecordingCookieNotifier? notifier = null,
+        InMemoryCookieProbeTargetStore? probeTargetStore = null
     )
     {
         var protector = protectorOverride ?? CreateProtector();
@@ -503,7 +554,8 @@ public class ManagedCookiesServiceTests : IDisposable
             _store,
             protector,
             Microsoft.Extensions.Options.Options.Create(options),
-            NullLogger<ManagedCookieRuntime>.Instance
+            NullLogger<ManagedCookieRuntime>.Instance,
+            probeTargetStore
         );
         var service = new ManagedCookiesService(
             _store,

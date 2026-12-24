@@ -47,4 +47,39 @@ public class UnconfiguredCookieStoresTests
             store.QueryAsync(null, null, 10, ct)
         );
     }
+
+    [Fact]
+    public async Task ProbeTargetStoreReportsNotConfigured()
+    {
+        var store = new UnconfiguredCookieProbeTargetStore();
+        var ct = TestContext.Current.CancellationToken;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RecordFailureAsync(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                DateTimeOffset.UtcNow,
+                ct
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.GetForProbeAsync(CookieProvider.YouTube, 3, ct)
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.MarkCheckedAsync(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                DateTimeOffset.UtcNow,
+                ct
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.RemoveAsync(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                ct
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetCountsAsync(ct));
+    }
 }

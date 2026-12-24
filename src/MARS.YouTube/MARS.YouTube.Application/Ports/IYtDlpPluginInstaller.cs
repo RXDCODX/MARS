@@ -1,7 +1,7 @@
 namespace MARS.YouTube.Application.Ports;
 
 /// <summary>
-/// Устанавливает zip-плагин PO token в каталог плагинов yt-dlp.
+/// Устанавливает плагины yt-dlp (сейчас yt-dlp-yandex-music) в каталог плагинов.
 /// </summary>
 public interface IYtDlpPluginInstaller
 {

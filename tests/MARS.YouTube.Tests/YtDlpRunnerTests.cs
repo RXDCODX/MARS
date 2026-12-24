@@ -1,6 +1,7 @@
 using MARS.YouTube.Application;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Models;
+using MARS.YouTube.Application.Services;
 using MARS.YouTube.Infrastructure.YtDlp;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
 using MARS.YouTube.Infrastructure.YtDlp.Processes;
@@ -695,6 +696,138 @@ public class YtDlpRunnerTests
         Assert.Single(notifier.TrackFailures);
     }
 
+    [Fact]
+    public async Task CookieFailureRecordsProbeTargetsForTrackEntryPoints()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions { WorkDirectory = Path.Combine(directory.Root, "work") };
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: Sign in to confirm you're not a bot",
+                false
+            ),
+        };
+        var recorder = new RecordingCookieProbeTargetRecorder();
+        var runner = CreateRunner(executor, options, recorder: recorder);
+
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchVideoAsync("abc12345678", cancellationToken)
+        );
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchMediaAsync("https://www.youtube.com/watch?v=dQw4w9WgXcQ", cancellationToken)
+        );
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.DownloadAsync(
+                new YtDlpDownloadRequest("abc12345678", YouTubeDownloadKind.Audio, 0, null),
+                cancellationToken
+            )
+        );
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.DownloadAsync(
+                new YtDlpDownloadRequest(
+                    "track",
+                    YouTubeDownloadKind.Audio,
+                    0,
+                    null,
+                    SourceUrl: "https://music.yandex.ru/album/1/track/2"
+                ),
+                cancellationToken
+            )
+        );
+
+        Assert.Equal(
+            [
+                (CookieProvider.YouTube, YouTubeUrls.Watch("abc12345678")),
+                (CookieProvider.YouTube, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+                (CookieProvider.YouTube, YouTubeUrls.Watch("abc12345678")),
+                (CookieProvider.YandexMusic, "https://music.yandex.ru/album/1/track/2"),
+            ],
+            recorder.Records.ToArray()
+        );
+    }
+
+    [Fact]
+    public async Task NonCookieAndSearchFailuresDoNotRecordProbeTargets()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var recorder = new RecordingCookieProbeTargetRecorder();
+        var unavailable = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: [youtube] abc: Video unavailable",
+                false
+            ),
+        };
+        var runner = CreateRunner(unavailable, new YouTubeOptions(), recorder: recorder);
+
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchMediaAsync("https://www.youtube.com/watch?v=dQw4w9WgXcQ", cancellationToken)
+        );
+
+        var botCheck = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: Sign in to confirm you're not a bot",
+                false
+            ),
+        };
+        runner = CreateRunner(botCheck, new YouTubeOptions(), recorder: recorder);
+
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.SearchAsync("cats", 5, cancellationToken)
+        );
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.SearchPlaylistsAsync("cats", 5, cancellationToken)
+        );
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.GetPlaylistVideosAsync(
+                "https://www.youtube.com/playlist?list=PL1",
+                5,
+                cancellationToken
+            )
+        );
+        await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchMediaPlaylistAsync(
+                "https://www.youtube.com/playlist?list=PL1",
+                5,
+                cancellationToken
+            )
+        );
+
+        Assert.Empty(recorder.Records);
+    }
+
+    [Fact]
+    public async Task ProbeTargetRecorderFailureDoesNotMaskYtDlpFailure()
+    {
+        var executor = new FakeYtDlpProcessExecutor
+        {
+            Result = new YtDlpProcessResult(
+                1,
+                string.Empty,
+                "ERROR: Sign in to confirm you're not a bot",
+                false
+            ),
+        };
+        var recorder = new RecordingCookieProbeTargetRecorder { Throw = true };
+        var runner = CreateRunner(executor, new YouTubeOptions(), recorder: recorder);
+
+        var exception = await Assert.ThrowsAsync<YtDlpException>(() =>
+            runner.FetchVideoAsync("dQw4w9WgXcQ", TestContext.Current.CancellationToken)
+        );
+
+        Assert.Equal(YtDlpFailureKind.ProcessFailed, exception.Kind);
+        Assert.Single(recorder.Records);
+    }
+
     private sealed class StubCookieSourceResolver
         : MARS.YouTube.Application.Ports.ICookieSourceResolver
     {
@@ -706,13 +839,15 @@ public class YtDlpRunnerTests
     private static YtDlpRunner CreateRunner(
         FakeYtDlpProcessExecutor executor,
         YouTubeOptions options,
-        RecordingCookieNotifier? notifier = null
+        RecordingCookieNotifier? notifier = null,
+        RecordingCookieProbeTargetRecorder? recorder = null
     ) =>
         new(
             new FakeYtDlpBinaryManager(),
             executor,
             Options.Create(options),
             NullLogger<YtDlpRunner>.Instance,
-            cookieNotifier: notifier
+            cookieNotifier: notifier,
+            probeTargetRecorder: recorder
         );
 }

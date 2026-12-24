@@ -767,7 +767,8 @@ public sealed class ManagedCookiesService(
                     state.CookieCount,
                     state.Domains,
                     state.Revision,
-                    snapshot.EnvironmentFallbackConfigured
+                    snapshot.EnvironmentFallbackConfigured,
+                    snapshot.ProbeTargetCounts.GetValueOrDefault(provider)
                 )
             );
         }

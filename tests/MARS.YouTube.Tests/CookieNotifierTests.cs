@@ -249,7 +249,9 @@ public class CookieNotifierTests
             HasUsableManagedRows: active.Count > 0,
             ActiveFileReady: active.Count > 0,
             EnvironmentFallbackConfigured: environmentFallback,
-            EnvironmentCookiesFile: environmentFallback ? "/run/secrets/env-cookies.txt" : null
+            EnvironmentCookiesFile: environmentFallback ? "/run/secrets/env-cookies.txt" : null,
+            ProbeTargetCounts: Enum.GetValues<CookieProvider>()
+                .ToDictionary(provider => provider, _ => 0)
         );
     }
 

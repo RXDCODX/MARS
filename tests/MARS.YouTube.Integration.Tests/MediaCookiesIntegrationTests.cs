@@ -6,6 +6,8 @@ using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.YouTube.Application.Cookies;
+using MARS.YouTube.Infrastructure.Postgres.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace MARS.YouTube.Integration.Tests;
 
@@ -44,7 +46,12 @@ public sealed class MediaCookiesIntegrationTests
         Assert.Contains("@match        https://*.yandex.kz/*", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.yandex.by/*", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.yandex.ua/*", loader, StringComparison.Ordinal);
-        Assert.DoesNotContain("google.com/*", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.google.com/*", loader, StringComparison.Ordinal);
+        Assert.Contains(
+            "@match        https://*.googlevideo.com/*",
+            loader,
+            StringComparison.Ordinal
+        );
         Assert.Contains("@connect      mars.example.com", loader, StringComparison.Ordinal);
         Assert.Contains(
             "@updateURL    https://mars.example.com/api/YouTube/cookies/userscript.user.js",
@@ -142,7 +149,7 @@ public sealed class MediaCookiesIntegrationTests
         var rejected = await PostSyncAsync(
             anonymous,
             "api/YouTube/cookies/youtube/sync",
-            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tsuper-secret-cookie-value",
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tsuper-secret-cookie-value",
             cancellationToken
         );
         Assert.False(rejected.Success);
@@ -155,7 +162,7 @@ public sealed class MediaCookiesIntegrationTests
         var unavailable = await PostSyncAsync(
             anonymous,
             "api/YouTube/cookies/youtube/sync",
-            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tsecret-unavailable-value",
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tsecret-unavailable-value",
             cancellationToken
         );
         Assert.False(unavailable.Success);
@@ -167,7 +174,7 @@ public sealed class MediaCookiesIntegrationTests
         var saved = await PostSyncAsync(
             anonymous,
             "api/YouTube/cookies/youtube/sync",
-            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tsync-secret-value",
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tsync-secret-value",
             cancellationToken
         );
         Assert.True(saved.Success, saved.ErrorMessage);
@@ -453,6 +460,75 @@ public sealed class MediaCookiesIntegrationTests
             cancellationToken
         );
         Assert.Equal(HttpStatusCode.TooManyRequests, limitedLog.StatusCode);
+    }
+
+    [Fact]
+    public async Task FailedTrackIsRememberedAsCanaryAndProbeRotatesIt()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await ManagedCookiesHostFixture.StartAsync(cancellationToken);
+        using var client = host.CreateClient();
+        host.Executor.SetProbeOutcome(CookieProbeOutcome.Verified);
+        var saved = await host.UploadAsync(
+            client,
+            "youtube",
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tsync-secret-value",
+            cancellationToken
+        );
+        Assert.True(saved.Succeeded, saved.Message);
+        Assert.Equal(
+            0,
+            saved.Status.Providers.Single(item => item.Provider == "youtube").ProbeTargetCount
+        );
+
+        const string trackUrl = "https://www.youtube.com/watch?v=i9lYwVm1NDg";
+        host.Executor.SetProbeOutcome(CookieProbeOutcome.Rejected);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var failed = await client.GetAsync(
+                $"api/YouTube/media?url={Uri.EscapeDataString(trackUrl)}",
+                cancellationToken
+            );
+            Assert.False(failed.IsSuccessStatusCode);
+        }
+
+        var recorded = Assert.Single(await LoadProbeTargetsAsync(host, cancellationToken));
+        Assert.Equal("youtube", recorded.Provider);
+        Assert.Equal(trackUrl, recorded.Target);
+        Assert.Equal(2, recorded.FailureCount);
+        Assert.Null(recorded.LastCheckedAtUtc);
+        Assert.True(recorded.LastFailedAtUtc >= recorded.FirstFailedAtUtc);
+
+        host.Executor.SetProbeOutcome(CookieProbeOutcome.Verified);
+        var verified = await host.VerifyAsync(client, "youtube", cancellationToken);
+        Assert.True(verified.Succeeded, verified.Message);
+        Assert.Equal("verified", verified.Outcome);
+        Assert.Equal(
+            1,
+            verified.Status.Providers.Single(item => item.Provider == "youtube").ProbeTargetCount
+        );
+        var afterProbe = Assert.Single(await LoadProbeTargetsAsync(host, cancellationToken));
+        Assert.Equal(2, afterProbe.FailureCount);
+        Assert.NotNull(afterProbe.LastCheckedAtUtc);
+        using var statusResponse = await client.GetAsync("api/YouTube/cookies", cancellationToken);
+        var statusBody = await statusResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("\"probeTargetCount\":1", statusBody, StringComparison.Ordinal);
+    }
+
+    private static async Task<IReadOnlyList<CookieProbeTargetEntity>> LoadProbeTargetsAsync(
+        ManagedCookiesHostFixture host,
+        CancellationToken cancellationToken
+    )
+    {
+        var options = new DbContextOptionsBuilder<YouTubeCookiesDbContext>()
+            .UseNpgsql(host.ConnectionString)
+            .Options;
+        await using var context = new YouTubeCookiesDbContext(options);
+
+        return await context
+            .ProbeTargets.AsNoTracking()
+            .OrderBy(item => item.Target)
+            .ToListAsync(cancellationToken);
     }
 
     private static async Task<OperationResult<T>> GetEnvelopeAsync<T>(

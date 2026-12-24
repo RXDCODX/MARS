@@ -15,6 +15,8 @@ public static class UserscriptTemplate
 // @version      __VERSION__
 // @description  Загружает редактируемый скрипт синхронизации cookies MARS
 // @match        https://*.youtube.com/*
+// @match        https://*.google.com/*
+// @match        https://*.googlevideo.com/*
 // @match        https://*.yandex.ru/*
 // @match        https://*.yandex.com/*
 // @match        https://*.yandex.net/*
