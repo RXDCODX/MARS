@@ -53,6 +53,36 @@ describe("YouTubeCookiesApi", () => {
     );
   });
 
+  it("запрашивает состояние связки GET /api/YouTube/cookies/health с сигналом отмены", async () => {
+    const { api, request } = stubClient();
+    const health = {
+      providers: [],
+      databaseAvailable: true,
+      databaseMessage: undefined,
+    };
+    const controller = new AbortController();
+
+    request.mockResolvedValue({
+      data: { success: true, result: health, errorMessage: undefined },
+    });
+
+    const envelope = await api.getHealth({ signal: controller.signal });
+
+    expect(envelope).toEqual({
+      success: true,
+      result: health,
+      errorMessage: undefined,
+    });
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "/api/YouTube/cookies/health",
+        method: "GET",
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      })
+    );
+  });
+
   it("загружает файл как multipart-поле file для нужного провайдера", async () => {
     const { api, request } = stubClient();
     const file = new File(["# Netscape HTTP Cookie File"], "cookies.txt", {

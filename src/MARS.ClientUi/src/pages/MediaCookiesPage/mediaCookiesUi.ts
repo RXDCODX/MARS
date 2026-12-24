@@ -42,10 +42,30 @@ export const VERIFICATION_LABELS: Record<
   MediaCookieVerificationStatus | string,
   string
 > = {
-  never: "Не проверялись",
-  verified: "Проверены",
-  rejected: "Отклонены",
-  unavailable: "Проверка недоступна",
+  never: "Не выполнялась",
+  verified: "Пройдена",
+  rejected: "Отклонена",
+  unavailable: "Не выполнена",
+};
+
+export const HEALTH_VERDICT_LABELS: Record<string, string> = {
+  ok: "Работает",
+  attention: "Требует внимания",
+  rejected: "Cookies отклонены",
+  verification_unavailable: "Проверка недоступна",
+  unavailable: "Cookies недоступны",
+  not_configured: "Не настроено",
+  environment_fallback: "Резервный файл",
+};
+
+export const HEALTH_VERDICT_COLORS: Record<string, string | undefined> = {
+  ok: "green",
+  attention: "gold",
+  rejected: "red",
+  verification_unavailable: "gold",
+  unavailable: "red",
+  not_configured: undefined,
+  environment_fallback: "blue",
 };
 
 export const sourceLabel = (source: string): string =>
@@ -53,6 +73,31 @@ export const sourceLabel = (source: string): string =>
 
 export const verificationLabel = (value: string): string =>
   VERIFICATION_LABELS[value] ?? value;
+
+export const healthVerdictLabel = (value?: string | null): string => {
+  if (!value || value.trim().length === 0) {
+    return "Состояние неизвестно";
+  }
+
+  return HEALTH_VERDICT_LABELS[value] ?? value;
+};
+
+export const healthVerdictColor = (
+  value?: string | null
+): string | undefined =>
+  value && value.trim().length > 0 ? HEALTH_VERDICT_COLORS[value] : undefined;
+
+/** При недоступной БД зелёный `ok` вводил бы в заблуждение. */
+export const effectiveHealthVerdict = (
+  value: string | undefined,
+  isDatabaseAvailable: boolean
+): string | undefined => {
+  if (!value) {
+    return undefined;
+  }
+
+  return !isDatabaseAvailable && value === "ok" ? "unavailable" : value;
+};
 
 const FILE_SIZE_FORMATTER = new Intl.NumberFormat("ru-RU", {
   maximumFractionDigits: 1,

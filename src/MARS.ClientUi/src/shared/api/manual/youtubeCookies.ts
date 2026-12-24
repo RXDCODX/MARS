@@ -69,6 +69,107 @@ export interface MediaCookieOperationResultDto {
   status: MediaCookiesStatusDto;
 }
 
+export type MediaCookieHealthVerdict =
+  | "ok"
+  | "attention"
+  | "rejected"
+  | "verification_unavailable"
+  | "unavailable"
+  | "not_configured"
+  | "environment_fallback";
+
+export interface MediaCookieHealthClientLogDto {
+  occurredAtUtc: string;
+  level: string;
+  action: string;
+  message: string;
+}
+
+export interface MediaCookieHealthUserscriptDto {
+  lastSeenAtUtc?: string | null;
+  lastSeenKind?: string | null;
+  isOnline: boolean;
+  loaderVersion?: string | null;
+  latestLoaderVersion: string;
+  loaderOutdated: boolean;
+  scriptRevision?: number | null;
+  activeScriptRevision?: number | null;
+  lastClientLog?: MediaCookieHealthClientLogDto | null;
+}
+
+export interface MediaCookieHealthBackendDto {
+  configured: boolean;
+  active: boolean;
+  source: string;
+  environmentFallbackConfigured: boolean;
+  cookieCount: number;
+  domains: string[];
+  revision: number;
+  updatedAtUtc?: string | null;
+  verifiedAtUtc?: string | null;
+  verificationStatus: string;
+  verificationMessage?: string | null;
+}
+
+export interface MediaCookieHealthLastSyncDto {
+  occurredAtUtc: string;
+  outcome: string;
+  message: string;
+  cookieCount?: number | null;
+  domains: string[];
+  revision?: number | null;
+  matchesStoredJar?: boolean | null;
+}
+
+export interface MediaCookieHealthFailedTargetDto {
+  label: string;
+  safeUrl?: string | null;
+}
+
+export interface MediaCookieHealthProbeDto {
+  probedAtUtc?: string | null;
+  source?: string | null;
+  scope?: string | null;
+  outcome?: string | null;
+  stage?: string | null;
+  failedTarget?: MediaCookieHealthFailedTargetDto | null;
+  message?: string | null;
+}
+
+export interface MediaCookieHealthTrackDto {
+  label: string;
+  safeUrl?: string | null;
+  failureCount: number;
+  firstFailedAtUtc: string;
+  lastFailedAtUtc: string;
+  lastCheckedAtUtc?: string | null;
+  lastOutcome?: string | null;
+  lastError?: string | null;
+}
+
+export interface MediaCookieHealthTracksDto {
+  totalCount: number;
+  items: MediaCookieHealthTrackDto[];
+}
+
+export interface MediaCookieProviderHealthDto {
+  provider: string;
+  verdict: MediaCookieHealthVerdict | string;
+  summary: string;
+  actionHint?: string | null;
+  userscript: MediaCookieHealthUserscriptDto;
+  backend: MediaCookieHealthBackendDto;
+  lastSync?: MediaCookieHealthLastSyncDto | null;
+  probe: MediaCookieHealthProbeDto;
+  tracks: MediaCookieHealthTracksDto;
+}
+
+export interface MediaCookiesHealthDto {
+  providers: MediaCookieProviderHealthDto[];
+  databaseAvailable: boolean;
+  databaseMessage?: string | null;
+}
+
 export interface MediaCookieEnvelope<T> extends OperationResult<T> {
   statusCode?: number;
 }
@@ -212,6 +313,14 @@ export class YouTubeCookiesApi extends HttpClient<unknown> {
   getStatus = (parameters: MediaCookieRequestParameters = {}) =>
     this.requestEnvelope<MediaCookiesStatusDto>({
       url: "/api/YouTube/cookies",
+      method: "GET",
+      signal: parameters.signal,
+      headers: { Accept: "application/json" },
+    });
+
+  getHealth = (parameters: MediaCookieRequestParameters = {}) =>
+    this.requestEnvelope<MediaCookiesHealthDto>({
+      url: "/api/YouTube/cookies/health",
       method: "GET",
       signal: parameters.signal,
       headers: { Accept: "application/json" },
