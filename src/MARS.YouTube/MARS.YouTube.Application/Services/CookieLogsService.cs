@@ -15,11 +15,13 @@ public sealed class CookieLogsService(
     ICookieEventStore store,
     ICookieEventRecorder events,
     TimeProvider timeProvider,
-    ILogger<CookieLogsService> logger
+    ILogger<CookieLogsService> logger,
+    ICookieUserscriptStateStore? userscriptStateStore = null
 ) : ICookieLogsService
 {
     private const string StorageUnavailableMessage =
         "Хранилище журнала cookies недоступно. Повторите попытку позже.";
+    private const int MaxLoaderVersionLength = 64;
 
     private static readonly Regex ActionPattern = new(
         "^[a-z][a-z0-9-]{0,63}$",
@@ -113,13 +115,33 @@ public sealed class CookieLogsService(
             return OperationResult.Fail(validation.Error);
         }
 
-        var (provider, level, action, message) = validation.Value;
+        var (provider, level, action, message, loaderVersion, scriptRevision) = validation.Value;
+        var occurredAtUtc = timeProvider.GetUtcNow();
+
+        if (provider is not null)
+        {
+            await UpdateUserscriptStateAsync(
+                provider,
+                level,
+                action,
+                message,
+                loaderVersion,
+                scriptRevision,
+                occurredAtUtc,
+                cancellationToken
+            );
+        }
+
+        if (action == "heartbeat")
+        {
+            return OperationResult.Ok();
+        }
 
         try
         {
             await events.RecordAsync(
                 new CookieEventEntry(
-                    timeProvider.GetUtcNow(),
+                    occurredAtUtc,
                     provider,
                     "client",
                     action,
@@ -149,9 +171,77 @@ public sealed class CookieLogsService(
         return OperationResult.Ok();
     }
 
+    private async Task UpdateUserscriptStateAsync(
+        string providerSlug,
+        string level,
+        string action,
+        string message,
+        string? loaderVersion,
+        int? scriptRevision,
+        DateTimeOffset occurredAtUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            userscriptStateStore is null
+            || !CookieProviderIds.TryParse(providerSlug, out var provider)
+        )
+        {
+            return;
+        }
+
+        try
+        {
+            if (action == "heartbeat")
+            {
+                await userscriptStateStore.RecordHeartbeatAsync(
+                    provider,
+                    occurredAtUtc,
+                    action,
+                    loaderVersion,
+                    scriptRevision,
+                    cancellationToken
+                );
+            }
+            else
+            {
+                await userscriptStateStore.RecordClientLogAsync(
+                    provider,
+                    occurredAtUtc,
+                    level,
+                    action,
+                    message,
+                    loaderVersion,
+                    scriptRevision,
+                    cancellationToken
+                );
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось обновить состояние userscript cookies {Provider}/{Action}.",
+                providerSlug,
+                action
+            );
+        }
+    }
+
     private static (
         string? Error,
-        (string? Provider, string Level, string Action, string Message) Value
+        (
+            string? Provider,
+            string Level,
+            string Action,
+            string Message,
+            string? LoaderVersion,
+            int? ScriptRevision
+        ) Value
     ) ValidateClientLog(CookieClientLogRequest? request)
     {
         if (request is null)
@@ -192,7 +282,31 @@ public sealed class CookieLogsService(
             return ("Сообщение не может быть пустым.", default);
         }
 
-        return (null, (providerSlug, level, action, message));
+        var loaderVersion = SanitizeLoaderVersion(request.LoaderVersion);
+        var scriptRevision = request.ScriptRevision is >= 0 ? request.ScriptRevision : null;
+
+        return (null, (providerSlug, level, action, message, loaderVersion, scriptRevision));
+    }
+
+    private static string? SanitizeLoaderVersion(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var sanitized = new string(
+            raw.Select(character => char.IsControl(character) ? ' ' : character).ToArray()
+        ).Trim();
+
+        if (sanitized.Length == 0)
+        {
+            return null;
+        }
+
+        return sanitized.Length <= MaxLoaderVersionLength
+            ? sanitized
+            : sanitized[..MaxLoaderVersionLength];
     }
 
     private static string? SanitizeMessage(string? raw)

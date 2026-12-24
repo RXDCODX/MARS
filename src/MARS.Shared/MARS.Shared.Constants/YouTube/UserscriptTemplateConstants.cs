@@ -172,10 +172,17 @@ public static class UserscriptTemplateConstants
   function postSync(jar) {
     return new Promise(function (resolve) {
       try {
+        var headers = {
+          'Content-Type': 'text/plain;charset=utf-8',
+          'X-MARS-Loader-Version': String(loaderVersion || '')
+        };
+        if (scriptRevision !== null && scriptRevision !== undefined) {
+          headers['X-MARS-Script-Revision'] = String(scriptRevision);
+        }
         GM_xmlhttpRequest({
           method: 'POST',
           url: baseUrl + '/api/YouTube/cookies/' + encodeURIComponent(provider) + '/sync',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          headers: headers,
           data: jar,
           timeout: 120000,
           onload: function (response) {

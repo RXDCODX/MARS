@@ -221,11 +221,99 @@ public class CookieLogsServiceTests
         Assert.Equal(7, dto.Revision);
     }
 
-    private CookieLogsService CreateService() =>
+    [Fact]
+    public async Task HeartbeatUpdatesUserscriptStateOnlyAndSkipsEventLog()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore();
+        var service = CreateService(stateStore);
+        var ct = TestContext.Current.CancellationToken;
+
+        var result = await service.RecordClientLogAsync(
+            new CookieClientLogRequest(
+                "youtube",
+                "info",
+                "heartbeat",
+                "Userscript активен.",
+                "1.1.3",
+                4
+            ),
+            ct
+        );
+
+        Assert.True(result.Success);
+        Assert.Empty(_store.Events);
+        var state = Assert.Single(stateStore.Rows);
+        Assert.Equal(CookieProvider.YouTube, state.Provider);
+        Assert.Equal(_time.GetUtcNow(), state.LastSeenAtUtc);
+        Assert.Equal("heartbeat", state.LastSeenKind);
+        Assert.Equal("1.1.3", state.LoaderVersion);
+        Assert.Equal(4, state.ScriptRevision);
+        Assert.Null(state.LastClientLogAtUtc);
+        Assert.Null(state.LastClientLogLevel);
+    }
+
+    [Fact]
+    public async Task RegularClientLogUpdatesStateAndWritesEvent()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore();
+        var service = CreateService(stateStore);
+        var ct = TestContext.Current.CancellationToken;
+
+        var result = await service.RecordClientLogAsync(
+            new CookieClientLogRequest(
+                "youtube",
+                "error",
+                "runtime-exec-failed",
+                "boom",
+                " 1.1.3 ",
+                2
+            ),
+            ct
+        );
+
+        Assert.True(result.Success);
+        var state = Assert.Single(stateStore.Rows);
+        Assert.Equal(_time.GetUtcNow(), state.LastSeenAtUtc);
+        Assert.Equal("runtime-exec-failed", state.LastSeenKind);
+        Assert.Equal("1.1.3", state.LoaderVersion);
+        Assert.Equal(2, state.ScriptRevision);
+        Assert.Equal(_time.GetUtcNow(), state.LastClientLogAtUtc);
+        Assert.Equal("error", state.LastClientLogLevel);
+        Assert.Equal("runtime-exec-failed", state.LastClientLogAction);
+        Assert.Equal("boom", state.LastClientLogMessage);
+        var eventEntry = Assert.Single(_store.Events);
+        Assert.Equal("failed", eventEntry.Outcome);
+    }
+
+    [Fact]
+    public async Task StateStoreFailureStillReturnsSuccessAndLogsWarning()
+    {
+        var stateStore = new InMemoryCookieUserscriptStateStore { FailWrites = true };
+        var service = CreateService(stateStore);
+
+        var heartbeat = await service.RecordClientLogAsync(
+            new CookieClientLogRequest("youtube", "info", "heartbeat", "alive"),
+            TestContext.Current.CancellationToken
+        );
+        var log = await service.RecordClientLogAsync(
+            new CookieClientLogRequest("youtube", "warning", "sync-failed", "oops"),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(heartbeat.Success);
+        Assert.True(log.Success);
+        var eventEntry = Assert.Single(_store.Events);
+        Assert.Equal("sync-failed", eventEntry.Action);
+    }
+
+    private CookieLogsService CreateService(
+        InMemoryCookieUserscriptStateStore? userscriptStateStore = null
+    ) =>
         new(
             _store,
             new CookieEventRecorder(_store, NullLogger<CookieEventRecorder>.Instance),
             _time,
-            NullLogger<CookieLogsService>.Instance
+            NullLogger<CookieLogsService>.Instance,
+            userscriptStateStore
         );
 }

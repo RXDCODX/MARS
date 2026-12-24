@@ -95,6 +95,8 @@ public class YtDlpCookieProbeTests : IDisposable
         );
 
         Assert.Equal(CookieProbeOutcome.Rejected, result.Outcome);
+        Assert.Equal(CookieProbeStage.Precheck, result.Stage);
+        Assert.Null(result.FailedTarget);
         Assert.Equal(0, executor.Calls);
         Assert.Contains("__Secure-3PSID", result.Message, StringComparison.Ordinal);
         Assert.Contains("Войдите", result.Message, StringComparison.OrdinalIgnoreCase);
@@ -146,6 +148,8 @@ public class YtDlpCookieProbeTests : IDisposable
         );
 
         Assert.Equal(CookieProbeOutcome.Rejected, result.Outcome);
+        Assert.Equal(CookieProbeStage.Reference, result.Stage);
+        Assert.Equal(options.CookieProbeYouTubeUrl, result.FailedTarget);
         Assert.DoesNotContain("probe-secret", result.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-cookie-value", result.Message, StringComparison.Ordinal);
         Assert.Contains("отклонена", result.Message, StringComparison.OrdinalIgnoreCase);
@@ -323,6 +327,11 @@ public class YtDlpCookieProbeTests : IDisposable
         Assert.Equal(CookieProvider.YouTube, marked.Provider);
         Assert.Equal(target, marked.Target);
         Assert.Equal(time.GetUtcNow(), marked.CheckedAtUtc);
+        var checkResult = Assert.Single(store.CheckResults);
+        Assert.Equal(CookieProbeOutcome.Verified, checkResult.Outcome);
+        Assert.Null(checkResult.Message);
+        Assert.Null(result.Stage);
+        Assert.Null(result.FailedTarget);
         Assert.Empty(store.Removed);
     }
 
@@ -357,9 +366,14 @@ public class YtDlpCookieProbeTests : IDisposable
         );
 
         Assert.Equal(CookieProbeOutcome.Rejected, result.Outcome);
+        Assert.Equal(CookieProbeStage.Canary, result.Stage);
+        Assert.Equal(target, result.FailedTarget);
         Assert.Equal(2, executor.Calls);
         var marked = Assert.Single(store.MarkedChecked);
         Assert.Equal(target, marked.Target);
+        var checkResult = Assert.Single(store.CheckResults);
+        Assert.Equal(CookieProbeOutcome.Rejected, checkResult.Outcome);
+        Assert.Equal(result.Message, checkResult.Message);
         Assert.Empty(store.Removed);
     }
 
@@ -450,7 +464,13 @@ public class YtDlpCookieProbeTests : IDisposable
         );
 
         Assert.Equal(CookieProbeOutcome.Unavailable, result.Outcome);
-        Assert.Empty(store.MarkedChecked);
+        Assert.Equal(CookieProbeStage.Canary, result.Stage);
+        Assert.Equal(target, result.FailedTarget);
+        var marked = Assert.Single(store.MarkedChecked);
+        Assert.Equal(target, marked.Target);
+        var checkResult = Assert.Single(store.CheckResults);
+        Assert.Equal(CookieProbeOutcome.Unavailable, checkResult.Outcome);
+        Assert.False(string.IsNullOrWhiteSpace(checkResult.Message));
         Assert.Empty(store.Removed);
     }
 
@@ -480,7 +500,9 @@ public class YtDlpCookieProbeTests : IDisposable
         );
 
         Assert.Equal(CookieProbeOutcome.Unavailable, result.Outcome);
-        Assert.Empty(store.MarkedChecked);
+        Assert.Equal(CookieProbeStage.Canary, result.Stage);
+        Assert.Equal(target, result.FailedTarget);
+        Assert.Single(store.CheckResults, item => item.Outcome == CookieProbeOutcome.Unavailable);
         Assert.Empty(store.Removed);
     }
 

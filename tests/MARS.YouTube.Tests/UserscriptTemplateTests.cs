@@ -32,7 +32,37 @@ public class UserscriptTemplateTests
         Assert.Contains("timeout: 120000", body, StringComparison.Ordinal);
         Assert.Contains("focus", body, StringComparison.Ordinal);
         Assert.Contains("reportClientLog", body, StringComparison.Ordinal);
+        Assert.Contains("X-MARS-Loader-Version", body, StringComparison.Ordinal);
+        Assert.Contains("X-MARS-Script-Revision", body, StringComparison.Ordinal);
+        Assert.Contains("loaderVersion", body, StringComparison.Ordinal);
+        Assert.Contains("scriptRevision", body, StringComparison.Ordinal);
         Assert.DoesNotContain("console.log", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoaderSendsHeartbeatWithVersionAndThrottlesFocus()
+    {
+        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
+
+        Assert.Contains("var scriptRevision = null;", loader, StringComparison.Ordinal);
+        Assert.Contains("loaderVersion: loaderVersion", loader, StringComparison.Ordinal);
+        Assert.Contains("scriptRevision: scriptRevision", loader, StringComparison.Ordinal);
+        Assert.Contains("action: 'heartbeat'", loader, StringComparison.Ordinal);
+        Assert.Contains("heartbeatIntervalMs = 300000", loader, StringComparison.Ordinal);
+        Assert.Contains("function sendHeartbeat(reason)", loader, StringComparison.Ordinal);
+        Assert.Contains("sendHeartbeat('startup');", loader, StringComparison.Ordinal);
+        Assert.Contains("sendHeartbeat('interval');", loader, StringComparison.Ordinal);
+        Assert.Contains("sendHeartbeat('focus');", loader, StringComparison.Ordinal);
+        Assert.Contains(
+            "Date.now() - lastHeartbeatAt >= heartbeatIntervalMs",
+            loader,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "scriptRevision = Number(runtime.revision);",
+            loader,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

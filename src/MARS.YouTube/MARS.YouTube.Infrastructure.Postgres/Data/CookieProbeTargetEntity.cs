@@ -17,4 +17,8 @@ public sealed class CookieProbeTargetEntity
     public DateTime LastFailedAtUtc { get; set; }
 
     public DateTime? LastCheckedAtUtc { get; set; }
+
+    public string? LastCheckedOutcome { get; set; }
+
+    public string? LastCheckedMessage { get; set; }
 }

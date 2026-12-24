@@ -24,6 +24,11 @@ public static class YouTubeCookiesPostgresExtensions
         {
             services.AddSingleton<IManagedCookieStore, UnconfiguredManagedCookieStore>();
             services.TryAddSingleton<ICookieProbeTargetStore, UnconfiguredCookieProbeTargetStore>();
+            services.TryAddSingleton<
+                ICookieUserscriptStateStore,
+                UnconfiguredCookieUserscriptStateStore
+            >();
+            services.TryAddSingleton<ICookieProbeStateStore, UnconfiguredCookieProbeStateStore>();
             return services;
         }
 
@@ -38,6 +43,8 @@ public static class YouTubeCookiesPostgresExtensions
         services.AddSingleton<ICookieUserscriptStore, PostgresCookieUserscriptStore>();
         services.AddSingleton<ICookieEventStore, PostgresCookieEventStore>();
         services.AddSingleton<ICookieProbeTargetStore, PostgresCookieProbeTargetStore>();
+        services.AddSingleton<ICookieUserscriptStateStore, PostgresCookieUserscriptStateStore>();
+        services.AddSingleton<ICookieProbeStateStore, PostgresCookieProbeStateStore>();
 
         return services;
     }

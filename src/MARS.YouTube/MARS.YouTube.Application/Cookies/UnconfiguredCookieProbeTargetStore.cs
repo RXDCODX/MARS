@@ -32,6 +32,23 @@ public sealed class UnconfiguredCookieProbeTargetStore : ICookieProbeTargetStore
         CancellationToken cancellationToken
     ) => Task.FromException(new InvalidOperationException(Message));
 
+    public Task RecordCheckResultAsync(
+        CookieProvider provider,
+        string target,
+        DateTimeOffset checkedAtUtc,
+        CookieProbeOutcome outcome,
+        string? message,
+        CancellationToken cancellationToken
+    ) => Task.FromException(new InvalidOperationException(Message));
+
+    public Task<IReadOnlyList<CookieProbeTarget>> GetAllAsync(
+        CookieProvider provider,
+        CancellationToken cancellationToken
+    ) =>
+        Task.FromException<IReadOnlyList<CookieProbeTarget>>(
+            new InvalidOperationException(Message)
+        );
+
     public Task RemoveAsync(
         CookieProvider provider,
         string target,
