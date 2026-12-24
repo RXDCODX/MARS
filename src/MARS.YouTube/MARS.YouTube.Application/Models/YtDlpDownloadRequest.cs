@@ -13,5 +13,6 @@ public sealed record YtDlpDownloadRequest(
     int MaxHeight,
     string? FormatId,
     bool WithAudio = false,
-    string? SourceUrl = null
+    string? SourceUrl = null,
+    bool FastRetry = false
 );

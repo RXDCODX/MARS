@@ -3,6 +3,7 @@ using MARS.Shared.Kernel.Observability;
 using MARS.YouTube.Application.Models;
 using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Application.Services;
+using MARS.YouTube.Tests.Fakes;
 
 namespace MARS.YouTube.Tests;
 
@@ -37,6 +38,138 @@ public class YouTubeServiceTests
         Assert.Equal("dQw4w9WgXcQ", item.VideoId);
         Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", item.Url);
         Assert.Equal(10, runner.LastLimit);
+    }
+
+    [Fact]
+    public async Task SearchCacheUsesNormalizedQueryAndLimit()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            SearchResult = [new YtDlpSearchItem("dQw4w9WgXcQ", "Song", "Artist", 10, null)],
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger(),
+            new YouTubeSearchCache(new ManualTimeProvider(DateTimeOffset.UtcNow))
+        );
+
+        await service.SearchAsync("  Rick   Astley ", 10, cancellationToken);
+        await service.SearchAsync("rick astley", 10, cancellationToken);
+        await service.SearchAsync("rick astley", 5, cancellationToken);
+        await service.SearchAsync("other query", 10, cancellationToken);
+
+        Assert.Equal(3, runner.SearchCallCount);
+    }
+
+    [Fact]
+    public async Task SearchCacheExpiresAfterFiveMinutes()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var time = new ManualTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var runner = new StubRunner();
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger(),
+            new YouTubeSearchCache(time)
+        );
+
+        await service.SearchAsync("rick", 10, cancellationToken);
+        time.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+        await service.SearchAsync("rick", 10, cancellationToken);
+        Assert.Equal(1, runner.SearchCallCount);
+
+        time.Advance(TimeSpan.FromSeconds(2));
+        await service.SearchAsync("rick", 10, cancellationToken);
+        Assert.Equal(2, runner.SearchCallCount);
+    }
+
+    [Fact]
+    public async Task SearchFailuresAreNotCached()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            SearchException = new InvalidOperationException("yt-dlp failed"),
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger(),
+            new YouTubeSearchCache(new ManualTimeProvider(DateTimeOffset.UtcNow))
+        );
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SearchAsync("rick", 10, cancellationToken)
+        );
+        runner.SearchException = null;
+        await service.SearchAsync("rick", 10, cancellationToken);
+
+        Assert.Equal(2, runner.SearchCallCount);
+    }
+
+    [Fact]
+    public async Task SearchCacheEvictsOldestEntryAtCapacity()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner();
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger(),
+            new YouTubeSearchCache(new ManualTimeProvider(DateTimeOffset.UtcNow))
+        );
+
+        for (var index = 0; index < 256; index++)
+        {
+            await service.SearchAsync($"query-{index}", 10, cancellationToken);
+        }
+
+        await service.SearchAsync("query-0", 10, cancellationToken);
+        Assert.Equal(256, runner.SearchCallCount);
+
+        await service.SearchAsync("query-256", 10, cancellationToken);
+        await service.SearchAsync("query-0", 10, cancellationToken);
+        await service.SearchAsync("query-255", 10, cancellationToken);
+
+        Assert.Equal(258, runner.SearchCallCount);
+    }
+
+    [Fact]
+    public async Task OnlyVideoDownloadRequestsFastRetry()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var runner = new StubRunner
+        {
+            DownloadResult = new YtDlpDownloadResult("/tmp/audio.m4a", "/tmp", "Title", "140"),
+        };
+        var service = new YouTubeService(
+            runner,
+            new StubStatusSource(),
+            new RecordingActivityLogger()
+        );
+
+        await service.DownloadAsync(
+            "dQw4w9WgXcQ",
+            YouTubeDownloadKind.Audio,
+            1080,
+            null,
+            withAudio: false,
+            cancellationToken
+        );
+        Assert.True(runner.LastDownloadRequest?.FastRetry);
+
+        await service.DownloadMediaAsync(
+            "https://soundcloud.com/forss/flickermood",
+            YouTubeDownloadKind.Audio,
+            1080,
+            null,
+            withAudio: false,
+            cancellationToken
+        );
+        Assert.False(runner.LastDownloadRequest?.FastRetry);
     }
 
     [Fact]
@@ -624,6 +757,10 @@ public class YouTubeServiceTests
     {
         public IReadOnlyList<YtDlpSearchItem> SearchResult { get; set; } = [];
 
+        public Exception? SearchException { get; set; }
+
+        public int SearchCallCount { get; private set; }
+
         public YtDlpVideoInfo VideoResult { get; set; } =
             new("dQw4w9WgXcQ", "Video", "Author", 0, null, false, []);
 
@@ -661,9 +798,13 @@ public class YouTubeServiceTests
             CancellationToken cancellationToken
         )
         {
+            SearchCallCount++;
             LastLimit = limit;
+            var exception = SearchException;
 
-            return Task.FromResult(SearchResult);
+            return exception is null
+                ? Task.FromResult(SearchResult)
+                : Task.FromException<IReadOnlyList<YtDlpSearchItem>>(exception);
         }
 
         public Task<IReadOnlyList<YtDlpPlaylistItem>> SearchPlaylistsAsync(

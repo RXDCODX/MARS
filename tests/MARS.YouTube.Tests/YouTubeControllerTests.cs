@@ -103,6 +103,10 @@ public class YouTubeControllerTests
             Uri.EscapeDataString("Never Gonna Give You Up"),
             controller.Response.Headers["X-YouTube-Title"]
         );
+        Assert.Equal(
+            (VideoId, YouTubeDownloadKind.Video, 1080, (string?)null, false),
+            service.LastDownloadRequest
+        );
 
         file.FileStream.Dispose();
     }
@@ -416,6 +420,14 @@ public class YouTubeControllerTests
         public (string Url, int Limit)? LastMediaPlaylistRequest { get; private set; }
 
         public (
+            string VideoId,
+            YouTubeDownloadKind Kind,
+            int MaxHeight,
+            string? FormatId,
+            bool WithAudio
+        )? LastDownloadRequest { get; private set; }
+
+        public (
             string Url,
             YouTubeDownloadKind Kind,
             int MaxHeight,
@@ -446,7 +458,12 @@ public class YouTubeControllerTests
             string? formatId,
             bool withAudio,
             CancellationToken cancellationToken
-        ) => Task.FromResult(Media);
+        )
+        {
+            LastDownloadRequest = (videoId, kind, maxHeight, formatId, withAudio);
+
+            return Task.FromResult(Media);
+        }
 
         public Task<IReadOnlyList<YouTubePlaylistItemDto>> SearchPlaylistsAsync(
             string query,

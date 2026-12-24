@@ -28,6 +28,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
     private readonly ICookieNotifier? _cookieNotifier;
     private readonly ICookieProbeTargetRecorder? _cookieProbeTargetRecorder;
     private readonly SemaphoreSlim _concurrency;
+    private readonly SemaphoreSlim _metadataConcurrency;
 
     public YtDlpRunner(
         IYtDlpBinaryManager binaryManager,
@@ -47,6 +48,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
         _cookieNotifier = cookieNotifier;
         _cookieProbeTargetRecorder = probeTargetRecorder;
         _concurrency = new SemaphoreSlim(_options.EffectiveMaxConcurrentDownloads);
+        _metadataConcurrency = new SemaphoreSlim(_options.EffectiveMetadataMaxConcurrency);
     }
 
     public Task<YtDlpVideoInfo> FetchVideoAsync(
@@ -203,6 +205,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
                 var execution = await ExecuteAsync(
                     arguments,
                     _options.DownloadTimeout,
+                    _concurrency,
                     cancellationToken
                 );
 
@@ -337,7 +340,12 @@ public sealed class YtDlpRunner : IYtDlpRunner
         CancellationToken cancellationToken
     )
     {
-        var result = await ExecuteAsync(arguments, _options.MetadataTimeout, cancellationToken);
+        var result = await ExecuteAsync(
+            arguments,
+            _options.MetadataTimeout,
+            _metadataConcurrency,
+            cancellationToken
+        );
 
         return result.StandardOutput;
     }
@@ -345,12 +353,13 @@ public sealed class YtDlpRunner : IYtDlpRunner
     private async Task<YtDlpProcessResult> ExecuteAsync(
         IReadOnlyList<string> arguments,
         TimeSpan timeout,
+        SemaphoreSlim concurrency,
         CancellationToken cancellationToken
     )
     {
         var executable = await _binaryManager.GetExecutablePathAsync(cancellationToken);
 
-        await _concurrency.WaitAsync(cancellationToken);
+        await concurrency.WaitAsync(cancellationToken);
 
         YtDlpProcessResult result;
 
@@ -365,7 +374,7 @@ public sealed class YtDlpRunner : IYtDlpRunner
         }
         finally
         {
-            _concurrency.Release();
+            concurrency.Release();
         }
 
         if (result.TimedOut)

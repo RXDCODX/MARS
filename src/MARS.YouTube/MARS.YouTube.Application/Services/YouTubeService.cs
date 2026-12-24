@@ -12,12 +12,16 @@ namespace MARS.YouTube.Application.Services;
 public sealed class YouTubeService(
     IYtDlpRunner runner,
     IYouTubeStatusSource statusSource,
-    IBusinessActivityLogger businessActivity
+    IBusinessActivityLogger businessActivity,
+    YouTubeSearchCache? searchCache = null
 ) : IYouTubeService
 {
     private const int DefaultSearchLimit = 10;
     private const int MaxSearchLimit = 50;
     private const int MaxPlaylistVideosLimit = 500;
+
+    private readonly YouTubeSearchCache _searchCache =
+        searchCache ?? new YouTubeSearchCache(TimeProvider.System);
 
     public async Task<IReadOnlyList<YouTubeSearchItemDto>> SearchAsync(
         string query,
@@ -27,9 +31,15 @@ public sealed class YouTubeService(
     {
         var normalizedQuery = RequireQuery(query);
         var normalizedLimit = Clamp(limit, 1, MaxSearchLimit, DefaultSearchLimit);
-        var items = await runner.SearchAsync(normalizedQuery, normalizedLimit, cancellationToken);
+        var cached = _searchCache.Get(normalizedQuery, normalizedLimit);
 
-        return items
+        if (cached is not null)
+        {
+            return cached;
+        }
+
+        var items = await runner.SearchAsync(normalizedQuery, normalizedLimit, cancellationToken);
+        var mapped = items
             .Select(item => new YouTubeSearchItemDto(
                 item.VideoId,
                 item.Title,
@@ -39,6 +49,9 @@ public sealed class YouTubeService(
                 YouTubeUrls.Watch(item.VideoId)
             ))
             .ToList();
+        _searchCache.Set(normalizedQuery, normalizedLimit, mapped);
+
+        return mapped;
     }
 
     public async Task<YouTubeVideoDto> GetVideoAsync(
@@ -81,7 +94,14 @@ public sealed class YouTubeService(
         CancellationToken cancellationToken
     )
     {
-        var request = new YtDlpDownloadRequest(videoId, kind, maxHeight, formatId, withAudio);
+        var request = new YtDlpDownloadRequest(
+            videoId,
+            kind,
+            maxHeight,
+            formatId,
+            withAudio,
+            FastRetry: true
+        );
         try
         {
             var result = await runner.DownloadAsync(request, cancellationToken);
