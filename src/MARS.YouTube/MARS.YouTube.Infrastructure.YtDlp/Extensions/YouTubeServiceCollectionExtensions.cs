@@ -39,6 +39,7 @@ public static class YouTubeServiceCollectionExtensions
             .Configure(options => options.LogChatIds = telegramLogChatIds);
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<YouTubeSearchCache>();
         services.AddDataProtection();
 
         services.AddHttpClient(

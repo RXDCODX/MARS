@@ -25,6 +25,7 @@ public class YouTubeServiceCollectionExtensionsTests
                 {
                     ["YouTube:ProxyUrl"] = "http://egress-proxy:7890",
                     ["YouTube:MaxConcurrentDownloads"] = "3",
+                    ["YouTube:MetadataMaxConcurrency"] = "4",
                 }
             )
             .Build();
@@ -39,6 +40,8 @@ public class YouTubeServiceCollectionExtensionsTests
 
         Assert.Equal("http://egress-proxy:7890", options.ProxyUrl);
         Assert.Equal(3, options.MaxConcurrentDownloads);
+        Assert.Equal(4, options.MetadataMaxConcurrency);
+        Assert.NotNull(provider.GetRequiredService<YouTubeSearchCache>());
         Assert.NotNull(provider.GetRequiredService<IYtDlpRunner>());
         Assert.NotNull(provider.GetRequiredService<IYtDlpBinaryManager>());
         Assert.NotNull(provider.GetRequiredService<IYtDlpBinaryDownloader>());

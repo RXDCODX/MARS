@@ -762,6 +762,132 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         Assert.True(store.Contains(downloading, YouTubeMediaKind.Video));
     }
 
+    [Fact]
+    public async Task VideoDownloadRetriesNextLowerFormatWithinMaxHeightAndKeepsAudioOnFailure()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await AddTracksAsync(count: 1, cancellationToken);
+
+        var options = Options.Create(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "video-fallback"),
+                ChunkSizeBytes = 4,
+                RetryCount = 1,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 1,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+                VideoMaxHeight = 720,
+            }
+        );
+        var store = new YouTubeMediaCacheStore();
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var api = new FakeYouTubeApi
+        {
+            FailVideo = true,
+            VideoStreams =
+            [
+                new YouTubeVideoStream("137", "mp4", 1920, 1080, 5_000_000),
+                new YouTubeVideoStream("136", "mp4", 1280, 720, 2_500_000),
+                new YouTubeVideoStream("135", "mp4", 854, 480, 1_000_000),
+            ],
+        };
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            api,
+            new Mock<IYtDlpMediaApi>().Object,
+            options,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        Assert.Equal(2, api.VideoStreamRequestCount);
+        Assert.Equal(new[] { "136", "135" }, api.DownloadedVideoFormatIds);
+        var rows = await _repository.GetAllAsync(cancellationToken);
+        Assert.Contains(rows, row => row.Kind == YouTubeMediaKind.Audio);
+        Assert.DoesNotContain(rows, row => row.Kind == YouTubeMediaKind.Video);
+        var status = await cache.GetStatusAsync("vid00000000", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("failed", status.Status);
+        Assert.Equal("audio", status.MediaKind);
+        Assert.Equal("ready", status.AudioStatus);
+        Assert.Equal("failed", status.VideoStatus);
+    }
+
+    [Fact]
+    public async Task VideoDownloadSecondAttemptCachesLowerFormat()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await AddTracksAsync(count: 1, cancellationToken);
+
+        var options = Options.Create(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "video-fallback-success"),
+                ChunkSizeBytes = 4,
+                RetryCount = 1,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 1,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+                VideoMaxHeight = 1080,
+            }
+        );
+        var store = new YouTubeMediaCacheStore();
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            options,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var api = new FakeYouTubeApi
+        {
+            FailVideoAttempts = 1,
+            VideoStreams =
+            [
+                new YouTubeVideoStream("137", "mp4", 1920, 1080, 5_000_000),
+                new YouTubeVideoStream("136", "mp4", 1280, 720, 2_500_000),
+            ],
+        };
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            api,
+            new Mock<IYtDlpMediaApi>().Object,
+            options,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+
+        Assert.Equal(2, api.VideoStreamRequestCount);
+        Assert.Equal(new[] { "137", "136" }, api.DownloadedVideoFormatIds);
+        var video = Assert.Single(
+            await _repository.GetByVideoAsync("vid00000000", cancellationToken),
+            row => row.Kind == YouTubeMediaKind.Video
+        );
+        Assert.Equal("136", video.FormatId);
+        Assert.Equal("mp4", video.Container);
+        var status = await cache.GetStatusAsync("vid00000000", cancellationToken);
+        Assert.NotNull(status);
+        Assert.Equal("ready", status.Status);
+        Assert.Equal("video", status.MediaKind);
+    }
+
     private async Task<BusinessActivity> RunFailingDownloadAsync(
         string failureMessage,
         int index,
@@ -870,9 +996,13 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
 
         public bool FailVideo { get; set; }
 
+        public int FailVideoAttempts { get; set; }
+
         public string FailureMessage { get; set; } = failureMessage;
 
         public int AudioPayloadSize { get; set; }
+
+        public IReadOnlyList<YouTubeVideoStream>? VideoStreams { get; set; }
 
         public Func<Task>? OnAudioDownload { get; set; }
 
@@ -882,9 +1012,13 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
 
         public int VideoAttemptCount { get; private set; }
 
+        public int VideoStreamRequestCount { get; private set; }
+
         public int AudioDownloadCount { get; private set; }
 
         public int VideoDownloadCount { get; private set; }
+
+        public List<string> DownloadedVideoFormatIds { get; } = [];
 
         public Task<IReadOnlyList<YouTubePlaylistInfo>> SearchPlaylistsAsync(
             string query,
@@ -918,10 +1052,13 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         public Task<IReadOnlyList<YouTubeVideoStream>> GetVideoStreamsAsync(
             string videoId,
             CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<IReadOnlyList<YouTubeVideoStream>>([
-                new YouTubeVideoStream("609", "mp4", 640, 360, 500000, true),
-            ]);
+        )
+        {
+            VideoStreamRequestCount++;
+            return Task.FromResult<IReadOnlyList<YouTubeVideoStream>>(
+                VideoStreams ?? [new YouTubeVideoStream("609", "mp4", 640, 360, 500000, true)]
+            );
+        }
 
         public async Task DownloadAsync(
             string videoId,
@@ -956,7 +1093,8 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         )
         {
             VideoAttemptCount++;
-            if (FailVideo)
+            DownloadedVideoFormatIds.Add(stream.FormatId);
+            if (FailVideo || VideoAttemptCount <= FailVideoAttempts)
             {
                 throw new InvalidOperationException(FailureMessage);
             }

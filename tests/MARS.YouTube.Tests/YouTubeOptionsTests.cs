@@ -16,6 +16,8 @@ public class YouTubeOptionsTests
         Assert.Equal(6, options.CookieVerificationIntervalHours);
         Assert.Equal(TimeSpan.FromHours(6), options.CookieVerificationInterval);
         Assert.Equal(2, options.MaxConcurrentDownloads);
+        Assert.Equal(2, options.MetadataMaxConcurrency);
+        Assert.Equal(2, options.EffectiveMetadataMaxConcurrency);
         Assert.Equal(60, options.MetadataTimeoutSeconds);
         Assert.Equal(15, options.DownloadTimeoutMinutes);
         Assert.Equal(Path.Combine("/app/yt-dlp", "versions"), options.VersionsDirectory);
@@ -48,6 +50,7 @@ public class YouTubeOptionsTests
             UpdateIntervalHours = 0,
             CookieVerificationIntervalHours = 0,
             MaxConcurrentDownloads = 0,
+            MetadataMaxConcurrency = 0,
         };
 
         Assert.Equal(TimeSpan.FromSeconds(1), options.MetadataTimeout);
@@ -55,6 +58,7 @@ public class YouTubeOptionsTests
         Assert.Equal(TimeSpan.FromHours(1), options.UpdateInterval);
         Assert.Equal(TimeSpan.FromHours(1), options.CookieVerificationInterval);
         Assert.Equal(1, options.EffectiveMaxConcurrentDownloads);
+        Assert.Equal(1, options.EffectiveMetadataMaxConcurrency);
     }
 
     [Fact]

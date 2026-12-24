@@ -61,6 +61,12 @@ public sealed class YouTubeOptions
     /// <summary>Сколько процессов yt-dlp разрешено одновременно.</summary>
     public int MaxConcurrentDownloads { get; set; } = 2;
 
+    /// <summary>
+    /// Сколько процессов метаданных, поиска и плейлистов разрешено одновременно.
+    /// Отдельный лимит, чтобы скачивания не блокировали поиск.
+    /// </summary>
+    public int MetadataMaxConcurrency { get; set; } = 2;
+
     /// <summary>Таймаут метаданных, поиска и плейлистов.</summary>
     public int MetadataTimeoutSeconds { get; set; } = 60;
 
@@ -99,6 +105,8 @@ public sealed class YouTubeOptions
     public TimeSpan UpdateInterval => TimeSpan.FromHours(Math.Max(1, UpdateIntervalHours));
 
     public int EffectiveMaxConcurrentDownloads => Math.Max(1, MaxConcurrentDownloads);
+
+    public int EffectiveMetadataMaxConcurrency => Math.Max(1, MetadataMaxConcurrency);
 
     public bool HasProxy => !string.IsNullOrWhiteSpace(ProxyUrl);
 

@@ -13,6 +13,25 @@ const ADD_FAILED_MESSAGE = "Произошла ошибка при добавл�
 export interface AddTrackSearchOutcome {
   results: YouTubeSearchResult[];
   error?: string;
+  aborted?: boolean;
+}
+
+export interface AddTrackSearchOptions {
+  signal?: AbortSignal;
+}
+
+function isAbortError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const candidate = error as { name?: unknown; code?: unknown };
+
+  return (
+    candidate.name === "AbortError" ||
+    candidate.name === "CanceledError" ||
+    candidate.code === "ERR_CANCELED"
+  );
 }
 
 /**
@@ -28,18 +47,35 @@ export function useAddTrackModal() {
   const soundRequestApi = useMemo(() => new SoundRequest(defaultApiConfig), []);
 
   const search = useCallback(
-    async (query: string): Promise<AddTrackSearchOutcome> => {
+    async (
+      query: string,
+      options: AddTrackSearchOptions = {}
+    ): Promise<AddTrackSearchOutcome> => {
       const trimmed = query.trim();
 
       if (!trimmed) {
         return { results: [] };
       }
 
+      const signal = options.signal;
+
+      if (signal?.aborted) {
+        return { results: [], aborted: true };
+      }
+
       try {
-        const response = await soundRequestApi.soundRequestSearchList({
-          query: trimmed,
-          limit: SEARCH_LIMIT,
-        });
+        const response = await soundRequestApi.soundRequestSearchList(
+          {
+            query: trimmed,
+            limit: SEARCH_LIMIT,
+          },
+          { signal }
+        );
+
+        if (signal?.aborted) {
+          return { results: [], aborted: true };
+        }
+
         const payload = response.data;
 
         if (payload?.success === false) {
@@ -56,6 +92,10 @@ export function useAddTrackModal() {
           results: Array.isArray(results) ? results : [],
         };
       } catch (error) {
+        if (signal?.aborted || isAbortError(error)) {
+          return { results: [], aborted: true };
+        }
+
         console.error("Ошибка при поиске треков:", error);
         return { results: [], error: SEARCH_FAILED_MESSAGE };
       }

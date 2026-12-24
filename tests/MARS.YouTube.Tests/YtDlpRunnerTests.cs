@@ -828,6 +828,191 @@ public class YtDlpRunnerTests
         Assert.Single(recorder.Records);
     }
 
+    [Fact]
+    public async Task SearchIsNotBlockedByHangingDownload()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions
+        {
+            WorkDirectory = Path.Combine(directory.Root, "work"),
+            MaxConcurrentDownloads = 1,
+            MetadataMaxConcurrency = 1,
+        };
+        var executor = new ConcurrencyTestExecutor { BlockDownloadsOnly = true };
+        var runner = CreateRunner(executor, options);
+
+        var download = runner.DownloadAsync(
+            new YtDlpDownloadRequest("dQw4w9WgXcQ", YouTubeDownloadKind.Audio, 1080, null),
+            cancellationToken
+        );
+        await executor.DownloadStartedOnce.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+
+        var items = await runner
+            .SearchAsync("cats", 5, cancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+
+        Assert.Empty(items);
+        Assert.Equal(1, executor.MetadataStartedCount);
+        Assert.False(download.IsCompleted);
+
+        executor.ReleaseAll();
+        await Assert.ThrowsAsync<YtDlpException>(() => download);
+    }
+
+    [Fact]
+    public async Task MetadataConcurrencyLimitIsIndependent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var options = new YouTubeOptions { MaxConcurrentDownloads = 5, MetadataMaxConcurrency = 2 };
+        var executor = new ConcurrencyTestExecutor();
+        var runner = CreateRunner(executor, options);
+
+        var searches = Enumerable
+            .Range(0, 3)
+            .Select(index => runner.SearchAsync($"query-{index}", 5, cancellationToken))
+            .ToArray();
+        await executor.TwoStarted.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+
+        Assert.Equal(2, executor.StartedCount);
+        Assert.Equal(2, executor.MaxActive);
+
+        executor.ReleaseAll();
+        await Task.WhenAll(searches);
+
+        Assert.Equal(2, executor.MaxActive);
+        Assert.Equal(3, executor.MetadataStartedCount);
+    }
+
+    [Fact]
+    public async Task DownloadConcurrencyLimitIsIndependent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var directory = new TemporaryDirectory();
+        var options = new YouTubeOptions
+        {
+            WorkDirectory = Path.Combine(directory.Root, "work"),
+            MaxConcurrentDownloads = 2,
+            MetadataMaxConcurrency = 5,
+        };
+        var executor = new ConcurrencyTestExecutor();
+        var runner = CreateRunner(executor, options);
+
+        var downloads = Enumerable
+            .Range(0, 3)
+            .Select(_ =>
+                runner.DownloadAsync(
+                    new YtDlpDownloadRequest("dQw4w9WgXcQ", YouTubeDownloadKind.Audio, 1080, null),
+                    cancellationToken
+                )
+            )
+            .ToArray();
+        await executor.TwoStarted.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+
+        Assert.Equal(2, executor.StartedCount);
+        Assert.Equal(2, executor.MaxActive);
+
+        executor.ReleaseAll();
+        foreach (var download in downloads)
+        {
+            await Assert.ThrowsAsync<YtDlpException>(() => download);
+        }
+
+        Assert.Equal(2, executor.MaxActive);
+        Assert.Equal(3, executor.DownloadStartedCount);
+    }
+
+    private sealed class ConcurrencyTestExecutor : IYtDlpProcessExecutor
+    {
+        private readonly TaskCompletionSource _startedTwo = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _downloadStarted = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _releaseAll = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private int _started;
+        private int _downloadStartedCount;
+        private int _metadataStartedCount;
+        private int _active;
+        private int _maxActive;
+
+        public bool BlockDownloadsOnly { get; init; }
+
+        public int StartedCount => Volatile.Read(ref _started);
+
+        public int DownloadStartedCount => Volatile.Read(ref _downloadStartedCount);
+
+        public int MetadataStartedCount => Volatile.Read(ref _metadataStartedCount);
+
+        public int MaxActive => Volatile.Read(ref _maxActive);
+
+        public Task DownloadStartedOnce => _downloadStarted.Task;
+
+        public Task TwoStarted => _startedTwo.Task;
+
+        public void ReleaseAll() => _releaseAll.TrySetResult();
+
+        public async Task<YtDlpProcessResult> ExecuteAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            TimeSpan timeout,
+            CancellationToken cancellationToken
+        )
+        {
+            var isDownload = arguments.Contains("-o");
+            var active = Interlocked.Increment(ref _active);
+            UpdateMaxActive(active);
+            var started = Interlocked.Increment(ref _started);
+
+            if (isDownload)
+            {
+                Interlocked.Increment(ref _downloadStartedCount);
+                _downloadStarted.TrySetResult();
+            }
+            else
+            {
+                Interlocked.Increment(ref _metadataStartedCount);
+            }
+
+            if (started >= 2)
+            {
+                _startedTwo.TrySetResult();
+            }
+
+            try
+            {
+                if (!BlockDownloadsOnly || isDownload)
+                {
+                    await _releaseAll.Task.WaitAsync(cancellationToken);
+                }
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _active);
+            }
+
+            return isDownload
+                ? new YtDlpProcessResult(1, string.Empty, "ERROR: failed", false)
+                : new YtDlpProcessResult(0, """{"entries":[]}""", string.Empty, false);
+        }
+
+        private void UpdateMaxActive(int active)
+        {
+            int current;
+            do
+            {
+                current = Volatile.Read(ref _maxActive);
+                if (active <= current)
+                {
+                    return;
+                }
+            } while (Interlocked.CompareExchange(ref _maxActive, active, current) != current);
+        }
+    }
+
     private sealed class StubCookieSourceResolver
         : MARS.YouTube.Application.Ports.ICookieSourceResolver
     {
@@ -837,7 +1022,7 @@ public class YtDlpRunnerTests
     }
 
     private static YtDlpRunner CreateRunner(
-        FakeYtDlpProcessExecutor executor,
+        IYtDlpProcessExecutor executor,
         YouTubeOptions options,
         RecordingCookieNotifier? notifier = null,
         RecordingCookieProbeTargetRecorder? recorder = null
