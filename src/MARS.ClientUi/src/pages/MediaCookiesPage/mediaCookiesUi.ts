@@ -56,6 +56,7 @@ export const HEALTH_VERDICT_LABELS: Record<string, string> = {
   unavailable: "Cookies недоступны",
   not_configured: "Не настроено",
   environment_fallback: "Резервный файл",
+  "capabilities-missing": "Не хватает прав",
 };
 
 export const HEALTH_VERDICT_COLORS: Record<string, string | undefined> = {
@@ -66,6 +67,7 @@ export const HEALTH_VERDICT_COLORS: Record<string, string | undefined> = {
   unavailable: "red",
   not_configured: undefined,
   environment_fallback: "blue",
+  "capabilities-missing": "gold",
 };
 
 export const sourceLabel = (source: string): string =>

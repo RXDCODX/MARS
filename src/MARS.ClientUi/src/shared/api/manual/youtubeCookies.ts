@@ -76,7 +76,8 @@ export type MediaCookieHealthVerdict =
   | "verification_unavailable"
   | "unavailable"
   | "not_configured"
-  | "environment_fallback";
+  | "environment_fallback"
+  | "capabilities-missing";
 
 export interface MediaCookieHealthClientLogDto {
   occurredAtUtc: string;
