@@ -7,6 +7,12 @@
 # ghcr.io/<owner>/mars-<service>:<tag>. Это единственный путь развёртывания
 # релиза; stack образы не тянет и всегда собирает исходники.
 #
+# Скрипт поднимает стенд из опубликованных образов. Действие Pull обновляет
+# образы из реестра (`--policy always`), а Up качает только отсутствующие
+# (`--policy missing`): у `docker compose pull` по умолчанию политика `always`,
+# и он каждый раз ходит в GHCR за всеми тегами, даже когда локальные digest
+# совпадают.
+#
 # Стенд поднимается волнами: сначала инфраструктура, затем приложение порциями по
 # 4 сервиса. Одновременный старт всех сервисов перегружает встроенный DNS Docker
 # (127.0.0.11) и мигратор падает с EAI_AGAIN / «Resource temporarily unavailable».
@@ -30,7 +36,7 @@
 #   --tag ТЕГ          тег образов; без него — MARS_IMAGE_TAG
 #   --registry ХОСТ    корень registry (по умолчанию ghcr.io)
 #   --owner ИМЯ        владелец пакетов (по умолчанию из origin)
-#   --wait-timeout N   сколько секунд ждать готовности up --wait
+#   --wait-timeout N   сколько секунд ждать готовности up --wait (по умолчанию 1800)
 #   --help             эта справка
 
 set -euo pipefail
@@ -43,7 +49,7 @@ action="up"
 tag=""
 registry="ghcr.io"
 owner=""
-wait_timeout=900
+wait_timeout=1800
 action_set="no"
 
 while [ $# -gt 0 ]; do
@@ -64,8 +70,8 @@ cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
 # конвейера, и диалог ждал бы там нажатия клавиши вечно.
 if [ "$action_set" = "no" ] && mars_is_interactive; then
     action="$(mars_read_choice "Действие развёртывания" "up" no \
-        "pull|Скачать образы из GHCR" \
-        "up|Скачать образы и поднять стенд")"
+        "pull|Обновить образы из GHCR" \
+        "up|Скачать недостающие образы и поднять стенд")"
 fi
 
 action_lower="$(printf '%s' "$action" | tr '[:upper:]' '[:lower:]')"
@@ -130,10 +136,10 @@ info "Registry: ${registry}/${owner}, tag: ${tag}"
 # shellcheck disable=SC2046
 case "$action_lower" in
     pull)
-        docker compose $(compose_args release) pull
+        docker compose $(compose_args release) pull --policy always
         ;;
     up)
-        docker compose $(compose_args release) pull
+        docker compose $(compose_args release) pull --policy missing
         # Волновой старт: сначала инфраструктура, затем приложение порциями.
         # --remove-orphans выполняется только в первой волне. Сборки здесь нет —
         # release-entrypoint сбрасывает build у всех приложений.

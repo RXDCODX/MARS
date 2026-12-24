@@ -124,7 +124,7 @@ try {
                 "Restart|Перезапустить контейнеры"
                 "Logs|Смотреть логи (follow)"
                 "Ps|Список контейнеров стенда"
-                "Pull|Скачать образы"
+                "Pull|Скачать недостающие образы"
                 "Config|Напечатать итоговый compose-конфиг"
             ) `
             -Default $Action
@@ -205,7 +205,12 @@ try {
     if ($DryRun) {
         $dryArguments = @($Action.ToLowerInvariant())
 
-        if ($Action -eq "Up") {
+        if ($Action -eq "Pull") {
+            # У `docker compose pull` политика по умолчанию `always`: без явного
+            # missing он каждый раз проверяет реестр, даже если образ уже есть.
+            $dryArguments = @("pull", "--policy", "missing")
+        }
+        elseif ($Action -eq "Up") {
             $dryArguments = @("up", "-d")
             $dryArguments += "--remove-orphans"
 
@@ -302,7 +307,7 @@ try {
         }
         "Logs" { @("logs", "--no-color", "--follow", "--tail", $Tail) }
         "Ps" { @("ps") }
-        "Pull" { @("pull") }
+        "Pull" { @("pull", "--policy", "missing") }
         "Config" { @("config") }
     }
 

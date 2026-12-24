@@ -128,7 +128,7 @@ if [ "$action_set" = "no" ] && mars_is_interactive; then
         "restart|Перезапустить контейнеры" \
         "logs|Смотреть логи (follow)" \
         "ps|Список контейнеров стенда" \
-        "pull|Скачать образы" \
+        "pull|Скачать недостающие образы" \
         "config|Напечатать итоговый compose-конфиг")"
 fi
 
@@ -174,7 +174,11 @@ fi
 
 if [ "$dry_run" = "yes" ]; then
     dry_arguments="$action"
-    if [ "$action" = "up" ]; then
+    if [ "$action" = "pull" ]; then
+        # У `docker compose pull` политика по умолчанию `always`: без явного
+        # missing он каждый раз проверяет реестр, даже если образ уже есть.
+        dry_arguments="pull --policy missing"
+    elif [ "$action" = "up" ]; then
         dry_arguments="up -d --remove-orphans"
         dry_arguments="$dry_arguments --wait --wait-timeout $wait_timeout"
     fi
@@ -257,7 +261,7 @@ case "$action" in
         ;;
     logs) arguments=(logs --no-color --follow --tail "$tail") ;;
     ps) arguments=(ps) ;;
-    pull) arguments=(pull) ;;
+    pull) arguments=(pull --policy missing) ;;
     config) arguments=(config) ;;
     *) fail "Неизвестное действие: $action." ;;
 esac

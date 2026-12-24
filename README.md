@@ -731,11 +731,13 @@ cp .env.production.example .env.production
 # .\scripts\windows\deploy.ps1 -Tag v1.2.3
 ```
 
-Скрипт скачивает 16 образов `ghcr.io/rxdcodx/mars-<service>:v1.2.3` и поднимает стенд
-через `docker-compose.release.yml` (база подключена через `include`,
-`pull` + `up -d --wait --remove-orphans`). Сборки из исходников здесь нет —
-`deploy` единственный путь запуска релиза, а `stack` — единственный, кто собирает.
-Образы публичные, `docker login` не требуется.
+Скрипт скачивает недостающие образы `ghcr.io/rxdcodx/mars-<service>:v1.2.3`
+(`pull --policy missing`) и поднимает стенд через `docker-compose.release.yml`
+(база подключена через `include`, `up -d --wait` волнами). Явный
+`-Action Pull` / `--action pull` обновляет образы из реестра (`--policy always`).
+Сборки из исходников здесь нет — `deploy` единственный путь запуска релиза, а
+`stack` — единственный, кто собирает. Образы публичные, `docker login` не
+требуется.
 
 ## Архитектурные решения
 

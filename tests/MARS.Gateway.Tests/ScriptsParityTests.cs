@@ -1964,6 +1964,223 @@ public partial class ScriptsParityTests
     }
 
     /// <summary>
+    /// <c>deploy</c> при <c>Up</c> качает только отсутствующие образы
+    /// (<c>--policy missing</c>), явный <c>Pull</c> обновляет из реестра
+    /// (<c>--policy always</c>); <c>stack Pull</c> тоже пропускает локальные.
+    /// </summary>
+    /// <remarks>
+    /// У <c>docker compose pull</c> политика по умолчанию <c>always</c>: без
+    /// явной политики каждый <c>up</c> заново проверял все теги в GHCR, хотя
+    /// локальные digest уже совпадали. Проверяется поведение (dry-run и
+    /// поддельный docker), а не текст исходников.
+    /// </remarks>
+    [Fact]
+    public void PullПолитикаРазличаетUpИЯвныйPull()
+    {
+        var stackWindows = RunPowerShell(". ./scripts/windows/stack.ps1 -Action Pull -DryRun");
+        if (stackWindows is not null)
+        {
+            Assert.Equal(0, stackWindows.ExitCode);
+            Assert.Contains("pull --policy missing", stackWindows.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("--policy always", stackWindows.Output, StringComparison.Ordinal);
+        }
+
+        var stackUnix = RunBash("./scripts/unix/stack.sh --action pull --dry-run");
+        if (stackUnix is not null)
+        {
+            Assert.Equal(0, stackUnix.ExitCode);
+            Assert.Contains("pull --policy missing", stackUnix.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("--policy always", stackUnix.Output, StringComparison.Ordinal);
+        }
+
+        var directory = Path.Combine(
+            RepositoryRoot,
+            "TestResults",
+            "fake-pull-" + Guid.NewGuid().ToString("N")
+        );
+        var fakeBin = Path.Combine(directory, "bin");
+        var logPath = Path.Combine(directory, "docker-args.log");
+        Directory.CreateDirectory(fakeBin);
+
+        try
+        {
+            WriteFakeDockerLogger(fakeBin, logPath);
+            var checkedPlatforms = 0;
+
+            var windowsUp = RunDeployPowerShellWithFakeDocker("Up", fakeBin);
+            if (windowsUp is not null)
+            {
+                checkedPlatforms++;
+                Assert.Equal(0, windowsUp.ExitCode);
+                var upLines = File.ReadAllLines(logPath);
+                Assert.Contains(
+                    upLines,
+                    line =>
+                        line.Contains(" pull ", StringComparison.Ordinal)
+                        && line.Contains("--policy missing", StringComparison.Ordinal)
+                );
+                Assert.Contains(
+                    upLines,
+                    line =>
+                        line.Contains(" up -d ", StringComparison.Ordinal)
+                        && line.Contains("--wait-timeout 1800", StringComparison.Ordinal)
+                );
+                Assert.DoesNotContain(
+                    upLines,
+                    line => line.Contains("--policy always", StringComparison.Ordinal)
+                );
+
+                File.Delete(logPath);
+                var windowsPull = RunDeployPowerShellWithFakeDocker("Pull", fakeBin);
+                Assert.NotNull(windowsPull);
+                Assert.Equal(0, windowsPull!.ExitCode);
+                var pullLines = File.ReadAllLines(logPath);
+                Assert.Contains(
+                    pullLines,
+                    line =>
+                        line.Contains(" pull ", StringComparison.Ordinal)
+                        && line.Contains("--policy always", StringComparison.Ordinal)
+                );
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                var unixUp = RunDeployBashWithFakeDocker("up", fakeBin);
+                if (unixUp is not null)
+                {
+                    checkedPlatforms++;
+                    Assert.Equal(0, unixUp.ExitCode);
+                    var upLines = File.ReadAllLines(logPath);
+                    Assert.Contains(
+                        upLines,
+                        line =>
+                            line.Contains(" pull ", StringComparison.Ordinal)
+                            && line.Contains("--policy missing", StringComparison.Ordinal)
+                    );
+                    Assert.Contains(
+                        upLines,
+                        line =>
+                            line.Contains(" up -d ", StringComparison.Ordinal)
+                            && line.Contains("--wait-timeout 1800", StringComparison.Ordinal)
+                    );
+
+                    File.Delete(logPath);
+                    var unixPull = RunDeployBashWithFakeDocker("pull", fakeBin);
+                    Assert.NotNull(unixPull);
+                    Assert.Equal(0, unixPull!.ExitCode);
+                    var pullLines = File.ReadAllLines(logPath);
+                    Assert.Contains(
+                        pullLines,
+                        line =>
+                            line.Contains(" pull ", StringComparison.Ordinal)
+                            && line.Contains("--policy always", StringComparison.Ordinal)
+                    );
+                }
+            }
+
+            Assert.True(
+                checkedPlatforms > 0,
+                "Не найден ни PowerShell, ни bash: политика pull deploy не проверена."
+            );
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Healthcheck postgres переживает полный fsync каталога данных после
+    /// прерванной остановки PG18, а healthcheck tempo — долгий первый опрос
+    /// blocklist (30k блоков — минуты); штатная остановка postgres получает
+    /// время на чистое завершение.
+    /// </summary>
+    [Fact]
+    public void PostgresИTempoHealthcheckТерпятДолгийСтарт()
+    {
+        var compose = File.ReadAllText(
+            ClientUiImageWorkflowTests.FindRepositoryFile("docker-compose.yml")
+        );
+        var start = compose.IndexOf("  postgres:", StringComparison.Ordinal);
+        var end = compose.IndexOf("  db-init:", StringComparison.Ordinal);
+
+        Assert.True(start >= 0 && end > start, "В docker-compose.yml не найден блок postgres.");
+
+        var block = compose[start..end];
+
+        Assert.Contains("stop_grace_period: 60s", block, StringComparison.Ordinal);
+        Assert.Contains("start_period: 300s", block, StringComparison.Ordinal);
+        Assert.Contains("interval: 10s", block, StringComparison.Ordinal);
+        Assert.Contains("retries: 90", block, StringComparison.Ordinal);
+
+        var tempoStart = compose.IndexOf("  tempo:", StringComparison.Ordinal);
+        var tempoEnd = compose.IndexOf("  prometheus:", tempoStart);
+
+        Assert.True(
+            tempoStart >= 0 && tempoEnd > tempoStart,
+            "В docker-compose.yml не найден блок tempo."
+        );
+        Assert.Contains(
+            "start_period: 480s",
+            compose[tempoStart..tempoEnd],
+            StringComparison.Ordinal
+        );
+    }
+
+    /// <summary>
+    /// Пишет поддельный <c>docker</c>, который только записывает аргументы в лог.
+    /// </summary>
+    private static void WriteFakeDockerLogger(string fakeBin, string logPath)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var batch = Path.Combine(fakeBin, "docker.cmd");
+            File.WriteAllText(batch, $"@echo off\r\necho %*>>\"{logPath}\"\r\nexit /b 0\r\n");
+            return;
+        }
+
+        var script = Path.Combine(fakeBin, "docker");
+        File.WriteAllText(
+            script,
+            $"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {QuotePosix(logPath)}\nexit 0\n"
+        );
+        File.SetUnixFileMode(
+            script,
+            UnixFileMode.UserRead
+                | UnixFileMode.UserWrite
+                | UnixFileMode.UserExecute
+                | UnixFileMode.GroupRead
+                | UnixFileMode.GroupExecute
+                | UnixFileMode.OtherRead
+                | UnixFileMode.OtherExecute
+        );
+    }
+
+    /// <summary>Запускает <c>deploy.ps1</c> с поддельным docker в PATH.</summary>
+    private static ProcessResult? RunDeployPowerShellWithFakeDocker(
+        string action,
+        string fakeBin
+    ) =>
+        RunPowerShell(
+            "$env:PATH = "
+                + QuotePowerShell(fakeBin + (OperatingSystem.IsWindows() ? ";" : ":"))
+                + " + $env:PATH; "
+                + "$env:MARS_COMPOSE_SERVICES = 'postgres gateway'; "
+                + "$env:MARS_IMAGE_TAG = 'v1.10.0'; "
+                + $". ./scripts/windows/deploy.ps1 -Action {action} -Tag v1.10.0"
+        );
+
+    /// <summary>Запускает <c>deploy.sh</c> с поддельным docker в PATH.</summary>
+    private static ProcessResult? RunDeployBashWithFakeDocker(string action, string fakeBin) =>
+        RunBash(
+            "set -euo pipefail\n"
+                + $"export PATH={QuotePosix(fakeBin)}:\"$PATH\"\n"
+                + "export MARS_COMPOSE_SERVICES='postgres gateway'\n"
+                + "export MARS_IMAGE_TAG='v1.10.0'\n"
+                + $"./scripts/unix/deploy.sh --action {action} --tag v1.10.0\n"
+        );
+
+    /// <summary>
     /// Роли, базы и пароли сервисов приводит к окружению сервис <c>db-init</c>,
     /// а не отдельная сверка в скриптах деплоя.
     /// </summary>
