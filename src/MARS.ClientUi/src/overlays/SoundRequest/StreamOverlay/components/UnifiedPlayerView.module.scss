@@ -10,6 +10,22 @@
   background: transparent;
 }
 
+// Медиа-слой отдельно от InfoBar: в видео-режиме всегда занимает кадр над
+// плашкой, даже если в кадре только обложка без in-flow видеоэлемента.
+.mediaStage {
+  width: 100%;
+  height: 100%;
+}
+
+.videoContainer .mediaStage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+
 // Контейнер для режима NoVideo
 .noVideoContainer {
   width: 100%;

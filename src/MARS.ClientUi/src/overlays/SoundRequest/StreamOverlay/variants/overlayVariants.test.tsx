@@ -140,6 +140,10 @@ describe("StreamOverlayHost", () => {
         audioTrack.artworkUrl
       );
       expect(screen.queryByTestId("player-video-unavailable")).toBeNull();
+
+      const mediaStage = cover.parentElement;
+      expect(mediaStage?.className).toContain("mediaStage");
+      expect(mediaStage?.contains(screen.getByText(/Nightcall/))).toBe(false);
     }
   );
 

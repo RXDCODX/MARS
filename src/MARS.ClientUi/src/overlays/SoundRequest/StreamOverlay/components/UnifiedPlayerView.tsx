@@ -94,61 +94,63 @@ function UnifiedPlayerViewComponent() {
 
   return (
     <div className={containerClassName}>
-      {(showsAudioCover || showsAudioPlaceholder) && (
-        <div className={styles.audioCover} data-testid="player-audio-cover">
-          {currentTrack.artworkUrl ? (
-            <img
-              src={currentTrack.artworkUrl}
-              alt=""
-              className={styles.audioCoverImage}
-            />
-          ) : (
-            <span
-              className={styles.audioCoverPlaceholder}
-              data-testid="player-audio-cover-placeholder"
-              aria-hidden="true"
-            >
-              <Music2 size={64} />
+      <div className={styles.mediaStage}>
+        {(showsAudioCover || showsAudioPlaceholder) && (
+          <div className={styles.audioCover} data-testid="player-audio-cover">
+            {currentTrack.artworkUrl ? (
+              <img
+                src={currentTrack.artworkUrl}
+                alt=""
+                className={styles.audioCoverImage}
+              />
+            ) : (
+              <span
+                className={styles.audioCoverPlaceholder}
+                data-testid="player-audio-cover-placeholder"
+                aria-hidden="true"
+              >
+                <Music2 size={64} />
+              </span>
+            )}
+          </div>
+        )}
+
+        {showsVideoUnavailable && (
+          <div
+            className={styles.videoUnavailable}
+            role="status"
+            data-testid="player-video-unavailable"
+          >
+            Видео недоступно — играет аудио
+          </div>
+        )}
+
+        <div
+          className={
+            showCommandsInVideoArea ? styles.hiddenPlayer : playerClassName
+          }
+          ref={playerContainerRef}
+        />
+
+        {showCachePending && (
+          <div
+            className={styles.cachePending}
+            role="status"
+            aria-live="polite"
+            data-testid="player-cache-pending"
+          >
+            <span className={styles.cachePendingLabel}>
+              {playbackInfo.waitingLabel}
             </span>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {showsVideoUnavailable && (
-        <div
-          className={styles.videoUnavailable}
-          role="status"
-          data-testid="player-video-unavailable"
-        >
-          Видео недоступно — играет аудио
-        </div>
-      )}
-
-      <div
-        className={
-          showCommandsInVideoArea ? styles.hiddenPlayer : playerClassName
-        }
-        ref={playerContainerRef}
-      />
-
-      {showCachePending && (
-        <div
-          className={styles.cachePending}
-          role="status"
-          aria-live="polite"
-          data-testid="player-cache-pending"
-        >
-          <span className={styles.cachePendingLabel}>
-            {playbackInfo.waitingLabel}
-          </span>
-        </div>
-      )}
-
-      {showCommandsInVideoArea && (
-        <div className={styles.videoPlayer}>
-          <CommandCarousel />
-        </div>
-      )}
+        {showCommandsInVideoArea && (
+          <div className={styles.videoPlayer}>
+            <CommandCarousel />
+          </div>
+        )}
+      </div>
 
       {showInfoBar && (
         <div className={isNoVideoMode ? styles.infoBarBottom : undefined}>
