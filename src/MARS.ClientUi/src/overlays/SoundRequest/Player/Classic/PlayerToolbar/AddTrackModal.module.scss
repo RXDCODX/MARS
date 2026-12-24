@@ -160,6 +160,19 @@
   }
 }
 
+.searchingInline {
+  margin-bottom: 10px;
+}
+
+.searchingStatus {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: rgb(226 236 248 / 72%);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
 .empty {
   display: flex;
   flex-direction: column;

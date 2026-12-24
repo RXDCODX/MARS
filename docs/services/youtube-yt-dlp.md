@@ -39,6 +39,18 @@ volumes:
 
 Пустое значение отключает аргумент `--cookies`. Managed-cookies всегда приоритетнее env-файла и не смешиваются с ним. Без валидной сессии Яндекс.Музыки плагин отдаёт `smart_preview`, и такие cookies отклоняются живой проверкой.
 
+## Поиск, метаданные и параллелизм
+
+`YouTubeService.SearchAsync` (`GET /api/YouTube/search`) кэширует успешные результаты в `YouTubeSearchCache` (`src/MARS.YouTube/MARS.YouTube.Application/Services/YouTubeSearchCache.cs`): ключ — нормализованный запрос (trim, схлопнутые внутренние пробелы, нижний регистр) и `limit`, TTL 5 минут, не больше 256 записей с вытеснением истёкших и самых старых. Исключения и неуспешные ответы не кэшируются.
+
+В `YtDlpRunner` два независимых семафора: метаданные, поиск и плейлисты (`--dump-single-json`) ограничены `YouTube:MetadataMaxConcurrency` (по умолчанию 2), скачивания — `YouTube:MaxConcurrentDownloads` (по умолчанию 2). Долгие загрузки видео в кэш не блокируют поиск и метаданные.
+
+Скачивание по `GET /api/YouTube/videos/{videoId}/file` (кэш `MARS.SoundRequest` и YouTube-скачивания `MARS.MediaStorage`) запускает yt-dlp с `--socket-timeout 15 --retries 1`: при недоступном формате ошибка возвращается быстро, чтобы вызывающая сторона переключилась на следующий формат или аудио. `GET /api/YouTube/media/file` (ручные и `MARS.MediaStorage` скачивания по URL) остаётся с настройками повторов yt-dlp по умолчанию.
+
+## Сеть и egress-маршрут
+
+`MARS.YouTube` ходит через `egress-proxy` (`docker-compose.yml`, `configs.egress_proxy_config`): `youtube.com`, `youtu.be`, `ytimg.com`, `ggpht.com`, `googleapis.com`, `gstatic.com` и `google.com` направлены `DIRECT`, потому что на внешнем узле YouTube отдаёт `LOGIN_REQUIRED`/bot-check. `googlevideo.com` идёт через `EGRESS` (fallback на `DIRECT` при недоступности `UPSTREAM`): напрямую медиа-CDN обрывает скачивание крупных роликов по таймауту.
+
 ## Диагностика
 
 `GET /api/YouTube/status` (через Gateway — `/api/YouTube/status`) возвращает кроме версии и канала обновления:

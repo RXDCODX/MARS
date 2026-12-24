@@ -60,11 +60,63 @@ describe("useAddTrackModal", () => {
     const { result } = renderAddTrackHook();
     const outcome = await result.current.search("  nightcall  ");
 
-    expect(apiMocks.search).toHaveBeenCalledWith({
-      query: "nightcall",
-      limit: 10,
-    });
+    expect(apiMocks.search).toHaveBeenCalledWith(
+      {
+        query: "nightcall",
+        limit: 10,
+      },
+      { signal: undefined }
+    );
     expect(outcome).toEqual({ results: [searchResult] });
+  });
+
+  it("пробрасывает signal в запрос поиска", async () => {
+    apiMocks.search.mockResolvedValue({
+      data: { success: true, data: [searchResult] },
+    });
+    const controller = new AbortController();
+
+    const { result } = renderAddTrackHook();
+    await result.current.search("nightcall", { signal: controller.signal });
+
+    expect(apiMocks.search).toHaveBeenCalledWith(
+      { query: "nightcall", limit: 10 },
+      { signal: controller.signal }
+    );
+  });
+
+  it("возвращает aborted без ошибки, если запрос отменён", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const controller = new AbortController();
+    apiMocks.search.mockRejectedValue({
+      name: "CanceledError",
+      code: "ERR_CANCELED",
+    });
+
+    const { result } = renderAddTrackHook();
+    const pending = result.current.search("nightcall", {
+      signal: controller.signal,
+    });
+    controller.abort();
+    const outcome = await pending;
+
+    expect(outcome).toEqual({ results: [], aborted: true });
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("не вызывает API для уже отменённого signal", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    const { result } = renderAddTrackHook();
+    const outcome = await result.current.search("nightcall", {
+      signal: controller.signal,
+    });
+
+    expect(outcome).toEqual({ results: [], aborted: true });
+    expect(apiMocks.search).not.toHaveBeenCalled();
   });
 
   it("читает полезную нагрузку из result, если data пуст", async () => {

@@ -155,8 +155,34 @@ public class YtDlpArgumentsTests
         Assert.Contains("mp4", arguments);
         Assert.Contains(YtDlpArgumentsConstants.AudioSelector, arguments);
         Assert.DoesNotContain("--recode-video", arguments);
+        Assert.DoesNotContain("--socket-timeout", arguments);
+        Assert.DoesNotContain("--retries", arguments);
         Assert.Contains("after_move:%(title)s", arguments);
         Assert.Contains("after_move:%(format_id)s", arguments);
+    }
+
+    [Fact]
+    public void FastRetryDownloadLimitsSocketTimeoutAndRetries()
+    {
+        var request = new YtDlpDownloadRequest(
+            "dQw4w9WgXcQ",
+            YouTubeDownloadKind.Audio,
+            1080,
+            null,
+            FastRetry: true
+        );
+
+        var arguments = YtDlpArguments.BuildDownload(
+            request,
+            Options(),
+            "/tmp/video/%(id)s.%(ext)s",
+            "/tmp/video/title.txt",
+            "/tmp/video/format.txt"
+        );
+
+        var argumentList = arguments.ToList();
+        Assert.Equal("15", argumentList[argumentList.IndexOf("--socket-timeout") + 1]);
+        Assert.Equal("1", argumentList[argumentList.IndexOf("--retries") + 1]);
     }
 
     [Fact]

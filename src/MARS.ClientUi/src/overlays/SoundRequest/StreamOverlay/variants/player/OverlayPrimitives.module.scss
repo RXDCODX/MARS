@@ -82,6 +82,41 @@
   object-fit: cover;
 }
 
+.audioCoverPlaceholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgb(255 255 255 / 10%),
+    transparent 62%
+  );
+  color: rgb(255 255 255 / 45%);
+
+  svg {
+    width: 18cqw;
+    height: 18cqw;
+  }
+}
+
+.videoUnavailable {
+  position: absolute;
+  bottom: 4cqw;
+  left: 50%;
+  z-index: 3;
+  max-width: calc(100% - 8cqw);
+  padding: 2cqw 3.5cqw;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(5 7 10 / 78%);
+  color: #fff;
+  font-size: clamp(11px, 3cqw, 13px);
+  letter-spacing: 0.01em;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
 .cachePending {
   position: absolute;
   inset: 0;

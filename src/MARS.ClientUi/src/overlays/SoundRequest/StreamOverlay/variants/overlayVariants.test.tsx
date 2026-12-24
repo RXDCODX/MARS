@@ -51,7 +51,16 @@ interface ExternalAudioTrackSeed {
   videoId: string;
   mediaUrl: string;
   artworkUrl?: string;
+  mediaKind?: "video" | "audio";
 }
+
+const YOUTUBE_AUDIO_ONLY_TRACK: ExternalAudioTrackSeed = {
+  url: "https://www.youtube.com/watch?v=i9lYwVm1NDg",
+  videoId: "i9lYwVm1NDg",
+  mediaUrl: "/api/SoundRequest/cache/i9lYwVm1NDg/audio.m4a",
+  artworkUrl: "https://i.ytimg.com/vi/i9lYwVm1NDg/hqdefault.jpg",
+  mediaKind: "audio",
+};
 
 const SOUNDCLOUD_TRACK: ExternalAudioTrackSeed = {
   url: "https://soundcloud.com/forss/flickermood",
@@ -72,6 +81,7 @@ const seedExternalAudioTrack = ({
   videoId,
   mediaUrl,
   artworkUrl,
+  mediaKind = "audio",
 }: ExternalAudioTrackSeed) => {
   const state = useStreamOverlayStore.getState();
   const playerState = state.playerState!;
@@ -88,7 +98,7 @@ const seedExternalAudioTrack = ({
           url,
           videoId,
           mediaUrl,
-          mediaKind: "audio",
+          mediaKind,
           cacheStatus: "ready",
           artworkUrl,
         },
@@ -129,8 +139,53 @@ describe("StreamOverlayHost", () => {
         "src",
         audioTrack.artworkUrl
       );
+      expect(screen.queryByTestId("player-video-unavailable")).toBeNull();
     }
   );
+
+  it("YouTube-трек с аудио-кешем показывает обложку, подпись и скрывает видео", async () => {
+    selectVariant("classic");
+    seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+    seedExternalAudioTrack(YOUTUBE_AUDIO_ONLY_TRACK);
+
+    render(<StreamOverlayHost />);
+
+    const cover = await screen.findByTestId("player-audio-cover", undefined, {
+      timeout: 5000,
+    });
+    expect(cover.querySelector("img")).toHaveAttribute(
+      "src",
+      YOUTUBE_AUDIO_ONLY_TRACK.artworkUrl
+    );
+    const unavailable = screen.getByTestId("player-video-unavailable");
+    expect(unavailable).toHaveTextContent("Видео недоступно — играет аудио");
+    expect(unavailable).toHaveAttribute("role", "status");
+
+    const media = document.querySelector("video");
+    expect(media).not.toBeNull();
+    expect(media).toHaveAttribute("src", YOUTUBE_AUDIO_ONLY_TRACK.mediaUrl);
+    expect(media?.parentElement?.className).toContain("_hiddenPlayer_");
+  });
+
+  it("YouTube-трек с аудио-кешем без обложки показывает заглушку и подпись", async () => {
+    selectVariant("classic");
+    seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+    seedExternalAudioTrack({
+      ...YOUTUBE_AUDIO_ONLY_TRACK,
+      artworkUrl: undefined,
+    });
+
+    render(<StreamOverlayHost />);
+
+    expect(
+      await screen.findByTestId("player-audio-cover-placeholder", undefined, {
+        timeout: 5000,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("player-video-unavailable")).toHaveTextContent(
+      "Видео недоступно — играет аудио"
+    );
+  });
 
   it("внешний аудио-трек без обложки не показывает подложку в классическом варианте", async () => {
     selectVariant("classic");
@@ -178,6 +233,7 @@ describe("StreamOverlayHost", () => {
         ).toBeNull();
       }
       expect(screen.queryByTestId("overlay-audio-cover")).toBeNull();
+      expect(screen.queryByTestId("overlay-video-unavailable")).toBeNull();
       expect(screen.getByText(/Nightcall/)).toBeInTheDocument();
       expect(
         screen.getByRole("progressbar", { name: "Прогресс трека" })
@@ -211,8 +267,79 @@ describe("StreamOverlayHost", () => {
           .querySelector("video");
         expect(media).not.toBeNull();
         expect(media).toHaveAttribute("src", audioTrack.mediaUrl);
+        expect(screen.queryByTestId("overlay-video-unavailable")).toBeNull();
       }
     );
+
+    it("внешний аудио-трек без обложки в режиме видео держит плеер скрытым", async () => {
+      selectVariant(variantId);
+      seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+      seedExternalAudioTrack({ ...YANDEX_MUSIC_TRACK, artworkUrl: undefined });
+
+      render(<StreamOverlayHost />);
+
+      expect(
+        await screen.findByTestId(variantTestId, undefined, { timeout: 5000 })
+      ).toHaveAttribute("data-video-state", "video");
+      expect(screen.queryByTestId("overlay-audio-cover")).toBeNull();
+      expect(screen.queryByTestId("overlay-video-unavailable")).toBeNull();
+      expect(
+        screen.getByTestId("overlay-video").firstElementChild?.className
+      ).toContain("_hiddenPlayer_");
+    });
+
+    it("YouTube-трек с аудио-кешем показывает обложку и подпись вместо видео", async () => {
+      selectVariant(variantId);
+      seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+      seedExternalAudioTrack(YOUTUBE_AUDIO_ONLY_TRACK);
+
+      render(<StreamOverlayHost />);
+
+      const cover = await screen.findByTestId(
+        "overlay-audio-cover",
+        undefined,
+        {
+          timeout: 5000,
+        }
+      );
+      expect(cover.querySelector("img")).toHaveAttribute(
+        "src",
+        YOUTUBE_AUDIO_ONLY_TRACK.artworkUrl
+      );
+      expect(screen.getByTestId("overlay-video-unavailable")).toHaveTextContent(
+        "Видео недоступно — играет аудио"
+      );
+      const media = screen.getByTestId("overlay-video").querySelector("video");
+      expect(media).not.toBeNull();
+      expect(media).toHaveAttribute("src", YOUTUBE_AUDIO_ONLY_TRACK.mediaUrl);
+      expect(
+        screen.getByTestId("overlay-video").firstElementChild?.className
+      ).toContain("_hiddenPlayer_");
+    });
+
+    it("YouTube-трек с аудио-кешем без обложки показывает заглушку", async () => {
+      selectVariant(variantId);
+      seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+      seedExternalAudioTrack({
+        ...YOUTUBE_AUDIO_ONLY_TRACK,
+        artworkUrl: undefined,
+      });
+
+      render(<StreamOverlayHost />);
+
+      expect(
+        await screen.findByTestId(
+          "overlay-audio-cover-placeholder",
+          undefined,
+          {
+            timeout: 5000,
+          }
+        )
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("overlay-video-unavailable")).toHaveTextContent(
+        "Видео недоступно — играет аудио"
+      );
+    });
 
     it("без видео держит плеер скрытым для звука и не рисует полноэкранный размытый фон", async () => {
       selectVariant(variantId);

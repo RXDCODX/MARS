@@ -118,6 +118,14 @@ public static class YtDlpArguments
 
         AddConnectionArguments(arguments, options, cookies);
 
+        if (request.FastRetry)
+        {
+            arguments.Add("--socket-timeout");
+            arguments.Add("15");
+            arguments.Add("--retries");
+            arguments.Add("1");
+        }
+
         arguments.Add("--no-playlist");
         arguments.Add("--merge-output-format");
         arguments.Add("mp4");

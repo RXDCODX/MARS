@@ -8,7 +8,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `media-cookies/`             | Страница `/media-cookies` «Cookies медиа»: вкладки и панель userscript (связь, версия, права, синхронизация), desktop и mobile, статусы провайдеров, загрузка и удаление cookies, редактор userscript и история ревизий, логи cookies |
 | `remove-telegram-discord-bridge/` | Удаление Telegram ↔ Discord Bridge: состояния до и после                                                                                                       |
 | `service-api-key/`           | Диалог API-ключа сервиса: desktop и mobile, светлая и тёмная тема, reduced motion                                                                                  |
-| `sr-player/`                 | Варианты оформления плеера SR и их состояния                                                                                                                       |
+| `sr-player/`                 | Варианты оформления плеера SR и их состояния, модалка «Заказать трек» и аудио-заглушка YouTube-трека                                                                                                                       |
 | `sr-state-driven-player/`    | Пульт и primary-оверлей SR: свой media-движок, пауза/продолжение без перезагрузки буфера, перемотка и прогресс без рывков                                          |
 | `storybook-emoji-particles/` | Storybook-история EmojiParticlesEffect с эмодзи 7TV, BTTV, FFZ и Twitch                                                                                            |
 | `soundcloud-support/`        | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                                  |
