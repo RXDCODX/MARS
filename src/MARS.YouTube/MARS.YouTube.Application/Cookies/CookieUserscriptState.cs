@@ -21,9 +21,21 @@ public sealed record CookieUserscriptState(
     IReadOnlyList<string> LastSyncDomains,
     int? LastSyncRevision,
     int? LastSyncComparedJarRevision,
-    bool? LastSyncMatchesJar
+    bool? LastSyncMatchesJar,
+    IReadOnlyList<string>? Capabilities = null,
+    DateTimeOffset? CapabilitiesUpdatedAtUtc = null,
+    DateTimeOffset? SyncRequestedAtUtc = null,
+    DateTimeOffset? PingRequestedAtUtc = null
 )
 {
+    public bool SyncRequestPending =>
+        SyncRequestedAtUtc is not null
+        && (LastSyncAtUtc is null || LastSyncAtUtc < SyncRequestedAtUtc);
+
+    public bool PingRequestPending =>
+        PingRequestedAtUtc is not null
+        && (LastSeenAtUtc is null || LastSeenAtUtc < PingRequestedAtUtc);
+
     public static CookieUserscriptState Empty(CookieProvider provider) =>
         new(
             provider,

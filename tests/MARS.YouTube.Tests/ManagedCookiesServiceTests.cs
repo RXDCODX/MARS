@@ -548,14 +548,14 @@ public class ManagedCookiesServiceTests : IDisposable
         var saved = await service.SyncAsync(
             CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
-            "1.1.3",
+            "1.1.4",
             7,
             ct
         );
 
         Assert.True(saved.Succeeded, saved.Message);
         var state = Assert.Single(userscriptStates.Rows);
-        Assert.Equal("1.1.3", state.LoaderVersion);
+        Assert.Equal("1.1.4", state.LoaderVersion);
         Assert.Equal(7, state.ScriptRevision);
         Assert.Equal(_time.GetUtcNow(), state.LastSyncAtUtc);
         Assert.Equal("saved", state.LastSyncOutcome);
@@ -722,7 +722,7 @@ public class ManagedCookiesServiceTests : IDisposable
         var synced = await service.SyncAsync(
             CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
-            "1.1.3",
+            "1.1.4",
             0,
             ct
         );

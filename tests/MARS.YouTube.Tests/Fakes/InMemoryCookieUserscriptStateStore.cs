@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Ports;
 
@@ -226,6 +227,133 @@ internal sealed class InMemoryCookieUserscriptStateStore : ICookieUserscriptStat
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task RecordUserscriptHeartbeatAsync(
+        CookieProvider provider,
+        DateTimeOffset seenAtUtc,
+        string kind,
+        string? loaderVersion,
+        int? scriptRevision,
+        IReadOnlyList<string>? capabilities,
+        CancellationToken cancellationToken
+    )
+    {
+        if (FailWrites)
+        {
+            return Task.FromException(
+                new InvalidOperationException("userscript state storage down")
+            );
+        }
+
+        lock (_lock)
+        {
+            var index = _rows.FindIndex(item => item.Provider == provider);
+            var existing = index < 0 ? CookieUserscriptState.Empty(provider) : _rows[index];
+
+            if (existing.LastSeenAtUtc is not null && existing.LastSeenAtUtc > seenAtUtc)
+            {
+                return Task.CompletedTask;
+            }
+
+            var normalizedCapabilities = capabilities is null
+                ? existing.Capabilities
+                : UserscriptCapabilityConstants
+                    .All.Where(key => capabilities.Contains(key, StringComparer.Ordinal))
+                    .ToList();
+            var updated = existing with
+            {
+                LastSeenAtUtc = seenAtUtc,
+                LastSeenKind = kind,
+                LoaderVersion = loaderVersion ?? existing.LoaderVersion,
+                ScriptRevision = scriptRevision ?? existing.ScriptRevision,
+                Capabilities = normalizedCapabilities,
+                CapabilitiesUpdatedAtUtc = capabilities is null
+                    ? existing.CapabilitiesUpdatedAtUtc
+                    : seenAtUtc,
+            };
+
+            if (index < 0)
+            {
+                _rows.Add(updated);
+            }
+            else
+            {
+                _rows[index] = updated;
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task RequestSyncAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        if (FailWrites)
+        {
+            return Task.FromException(
+                new InvalidOperationException("userscript state storage down")
+            );
+        }
+
+        lock (_lock)
+        {
+            var index = _rows.FindIndex(item => item.Provider == provider);
+            var existing = index < 0 ? CookieUserscriptState.Empty(provider) : _rows[index];
+            var requestedAt =
+                existing.SyncRequestedAtUtc is not null
+                && existing.SyncRequestedAtUtc > requestedAtUtc
+                    ? existing.SyncRequestedAtUtc
+                    : requestedAtUtc;
+
+            UpdateRow(index, existing with { SyncRequestedAtUtc = requestedAt });
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task RequestPingAsync(
+        CookieProvider provider,
+        DateTimeOffset requestedAtUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        if (FailWrites)
+        {
+            return Task.FromException(
+                new InvalidOperationException("userscript state storage down")
+            );
+        }
+
+        lock (_lock)
+        {
+            var index = _rows.FindIndex(item => item.Provider == provider);
+            var existing = index < 0 ? CookieUserscriptState.Empty(provider) : _rows[index];
+            var requestedAt =
+                existing.PingRequestedAtUtc is not null
+                && existing.PingRequestedAtUtc > requestedAtUtc
+                    ? existing.PingRequestedAtUtc
+                    : requestedAtUtc;
+
+            UpdateRow(index, existing with { PingRequestedAtUtc = requestedAt });
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void UpdateRow(int index, CookieUserscriptState updated)
+    {
+        if (index < 0)
+        {
+            _rows.Add(updated);
+        }
+        else
+        {
+            _rows[index] = updated;
+        }
     }
 
     public Task RecordSyncAsync(CookieSyncAttempt attempt, CancellationToken cancellationToken)

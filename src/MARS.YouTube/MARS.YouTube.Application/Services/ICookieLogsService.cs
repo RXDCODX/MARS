@@ -19,4 +19,19 @@ public interface ICookieLogsService
         CookieClientLogRequest? request,
         CancellationToken cancellationToken
     );
+
+    Task<OperationResult<CookieUserscriptHeartbeatResultDto>> RecordUserscriptHeartbeatAsync(
+        CookieUserscriptHeartbeatRequest? request,
+        CancellationToken cancellationToken
+    );
+
+    Task<OperationResult> RequestUserscriptSyncAsync(
+        string provider,
+        CancellationToken cancellationToken
+    );
+
+    Task<OperationResult> RequestUserscriptPingAsync(
+        string provider,
+        CancellationToken cancellationToken
+    );
 }

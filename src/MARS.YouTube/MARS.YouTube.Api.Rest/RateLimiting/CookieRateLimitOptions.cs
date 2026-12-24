@@ -11,5 +11,7 @@ public sealed class CookieRateLimitOptions
 
     public int ClientLogPermitLimit { get; set; } = 60;
 
+    public int HeartbeatPermitLimit { get; set; } = 120;
+
     public int WindowSeconds { get; set; } = 60;
 }

@@ -216,5 +216,22 @@ public class YouTubeCookiesAdminControllerTests
             CookieClientLogRequest? request,
             CancellationToken cancellationToken
         ) => Task.FromResult(OperationResult.Ok());
+
+        public Task<
+            OperationResult<CookieUserscriptHeartbeatResultDto>
+        > RecordUserscriptHeartbeatAsync(
+            CookieUserscriptHeartbeatRequest? request,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult> RequestUserscriptSyncAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public Task<OperationResult> RequestUserscriptPingAsync(
+            string provider,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 }

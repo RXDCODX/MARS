@@ -4,7 +4,7 @@ namespace MARS.Shared.Constants.YouTube;
 
 public static class UserscriptTemplateConstants
 {
-    public const string LoaderVersion = "1.1.3";
+    public const string LoaderVersion = "1.1.4";
 
     public const string DefaultBody = """
 (function () {
@@ -273,6 +273,97 @@ public static class UserscriptTemplateConstants
     });
   }
 
+  function collectCapabilities() {
+    var capabilities = [];
+    try {
+      if (typeof GM_cookie !== 'undefined' && GM_cookie && typeof GM_cookie.list === 'function') {
+        capabilities.push('gm-cookie');
+      }
+    } catch (e) {}
+    try {
+      if (typeof GM_xmlhttpRequest === 'function') {
+        capabilities.push('gm-xmlhttprequest');
+      }
+    } catch (e) {}
+    try {
+      if (typeof GM_getValue === 'function') {
+        capabilities.push('gm-get-value');
+      }
+    } catch (e) {}
+    try {
+      if (typeof GM_setValue === 'function') {
+        capabilities.push('gm-set-value');
+      }
+    } catch (e) {}
+    try {
+      if (typeof GM_notification === 'function') {
+        capabilities.push('gm-notification');
+      }
+    } catch (e) {}
+    try {
+      if (typeof GM_registerMenuCommand === 'function') {
+        capabilities.push('gm-register-menu-command');
+      }
+    } catch (e) {}
+    try {
+      if (typeof unsafeWindow !== 'undefined') {
+        capabilities.push('unsafe-window');
+      }
+    } catch (e) {}
+    return capabilities;
+  }
+
+  var heartbeatInFlight = false;
+  var lastHeartbeatAt = 0;
+  var heartbeatThrottleMs = 5000;
+  var heartbeatIntervalMs = 15000;
+
+  function postHeartbeat() {
+    if (heartbeatInFlight) return;
+    try {
+      if (typeof GM_xmlhttpRequest !== 'function') return;
+      heartbeatInFlight = true;
+      var payload = {
+        provider: provider,
+        loaderVersion: loaderVersion,
+        scriptRevision: scriptRevision,
+        capabilities: collectCapabilities()
+      };
+      GM_xmlhttpRequest({
+        method: 'POST',
+        url: baseUrl + '/api/YouTube/cookies/userscript/heartbeat',
+        headers: { 'Content-Type': 'application/json' },
+        data: JSON.stringify(payload),
+        timeout: 15000,
+        onload: function (response) {
+          heartbeatInFlight = false;
+          try {
+            if (response.status < 200 || response.status >= 300) return;
+            var parsed = JSON.parse(response.responseText || '{}');
+            if (parsed && parsed.success && parsed.result && parsed.result.syncRequested === true) {
+              checkAndSync(true);
+            }
+          } catch (e) {}
+        },
+        onerror: function () {
+          heartbeatInFlight = false;
+        },
+        ontimeout: function () {
+          heartbeatInFlight = false;
+        }
+      });
+    } catch (e) {
+      heartbeatInFlight = false;
+    }
+  }
+
+  function triggerHeartbeat() {
+    var now = Date.now();
+    if (now - lastHeartbeatAt < heartbeatThrottleMs) return;
+    lastHeartbeatAt = now;
+    postHeartbeat();
+  }
+
   try {
     if (typeof GM_registerMenuCommand === 'function') {
       GM_registerMenuCommand('Синхронизировать cookies MARS', function () {
@@ -283,6 +374,14 @@ public static class UserscriptTemplateConstants
   try {
     window.addEventListener('focus', function () {
       checkAndSync(false);
+      triggerHeartbeat();
+    });
+  } catch (e) {}
+  try {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        triggerHeartbeat();
+      }
     });
   } catch (e) {}
   try {
@@ -290,7 +389,13 @@ public static class UserscriptTemplateConstants
       checkAndSync(false);
     }, 60000);
   } catch (e) {}
+  try {
+    setInterval(function () {
+      triggerHeartbeat();
+    }, 15000);
+  } catch (e) {}
   checkAndSync(false);
+  triggerHeartbeat();
 })();
 """;
 }
