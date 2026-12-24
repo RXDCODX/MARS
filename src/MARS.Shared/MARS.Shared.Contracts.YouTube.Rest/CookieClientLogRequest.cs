@@ -7,5 +7,7 @@ public sealed record CookieClientLogRequest(
     string? Provider,
     string? Level,
     string? Action,
-    string? Message
+    string? Message,
+    string? LoaderVersion = null,
+    int? ScriptRevision = null
 );

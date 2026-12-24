@@ -5,12 +5,16 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import {
   MAX_COOKIE_FILE_BYTES,
   type MediaCookieProvider,
+  type MediaCookieProviderHealthDto,
   type MediaCookieProviderStatusDto,
 } from "@/shared/api/manual/youtubeCookies";
 
 import {
+  effectiveHealthVerdict,
   formatDateTime,
   formatFileSize,
+  healthVerdictColor,
+  healthVerdictLabel,
   type OperationFeedback,
   type ProviderAction,
   SOURCE_COLORS,
@@ -22,6 +26,8 @@ interface MediaCookieProviderCardProperties {
   provider: MediaCookieProvider;
   title: string;
   status?: MediaCookieProviderStatusDto;
+  health?: MediaCookieProviderHealthDto;
+  healthLoading?: boolean;
   databaseAvailable: boolean;
   pending?: ProviderAction;
   feedback?: OperationFeedback;
@@ -34,6 +40,8 @@ const MediaCookieProviderCard = ({
   provider,
   title,
   status,
+  health,
+  healthLoading = false,
   databaseAvailable,
   pending,
   feedback,
@@ -66,7 +74,14 @@ const MediaCookieProviderCard = ({
     selectedFile !== undefined && selectedFile.size > MAX_COOKIE_FILE_BYTES;
   const configured = status.configured;
   const source = sourceLabel(status.source);
-  const activeLabel = status.active ? "Активны" : "Не активны";
+  const verdict = health
+    ? effectiveHealthVerdict(health.verdict, databaseAvailable)
+    : undefined;
+  const verdictLabel = health
+    ? healthVerdictLabel(verdict)
+    : healthLoading
+      ? "Состояние загружается"
+      : "Состояние неизвестно";
   const uploadLabel = configured ? "Заменить cookies" : "Загрузить cookies";
   const canUpload =
     databaseAvailable && !isBusy && selectedFile !== undefined && !isTooLarge;
@@ -124,9 +139,10 @@ const MediaCookieProviderCard = ({
             </h2>
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge color={SOURCE_COLORS[status.source]}>{source}</Badge>
-              <Badge color={status.active ? "green" : undefined}>
-                {activeLabel}
-              </Badge>
+              <Badge
+                color={health ? healthVerdictColor(verdict) : undefined}
+                text={verdictLabel}
+              />
             </div>
           </div>
           <p className="m-0 text-xs text-[var(--site-text-secondary)]">
@@ -145,10 +161,26 @@ const MediaCookieProviderCard = ({
           </div>
           <div>
             <dt className="text-xs text-[var(--site-text-secondary)]">
-              Проверка
+              Пробных треков
             </dt>
             <dd className="mt-0.5 mb-0 font-medium">
-              {verificationLabel(status.verificationStatus)}
+              {status.probeTargetCount}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-[var(--site-text-secondary)]">
+              Последняя проверка сохранённых cookies
+            </dt>
+            <dd className="mt-0.5 mb-0 font-medium">
+              <span>{verificationLabel(status.verificationStatus)}</span>
+              <span className="text-[var(--site-text-secondary)]"> · </span>
+              {status.verifiedAt ? (
+                <time dateTime={status.verifiedAt}>
+                  {formatDateTime(status.verifiedAt)}
+                </time>
+              ) : (
+                <span>—</span>
+              )}
             </dd>
           </div>
           <div className="sm:col-span-2">
@@ -167,20 +199,6 @@ const MediaCookieProviderCard = ({
               {status.updatedAt ? (
                 <time dateTime={status.updatedAt}>
                   {formatDateTime(status.updatedAt)}
-                </time>
-              ) : (
-                "—"
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[var(--site-text-secondary)]">
-              Проверено
-            </dt>
-            <dd className="mt-0.5 mb-0">
-              {status.verifiedAt ? (
-                <time dateTime={status.verifiedAt}>
-                  {formatDateTime(status.verifiedAt)}
                 </time>
               ) : (
                 "—"

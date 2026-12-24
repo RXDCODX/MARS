@@ -169,6 +169,8 @@ public class ManagedCookiesServiceTests : IDisposable
         var result = await service.SyncAsync(
             CookieProviderIdsConstants.YouTube,
             new TruncatedBodyStream(),
+            loaderVersion: null,
+            scriptRevision: null,
             TestContext.Current.CancellationToken
         );
 
@@ -348,6 +350,8 @@ public class ManagedCookiesServiceTests : IDisposable
         var synced = await service.SyncAsync(
             CookieProviderIdsConstants.YouTube,
             Stream(YoutubeCookie),
+            loaderVersion: null,
+            scriptRevision: null,
             ct
         );
         var uploaded = await service.UploadAsync(
@@ -480,6 +484,257 @@ public class ManagedCookiesServiceTests : IDisposable
         );
     }
 
+    [Fact]
+    public async Task StatusIncludesProbeTargetCountFromSnapshot()
+    {
+        var probeTargetStore = new InMemoryCookieProbeTargetStore();
+        var failedAt = new DateTimeOffset(2026, 2, 1, 10, 0, 0, TimeSpan.Zero);
+        probeTargetStore.Add(
+            new CookieProbeTarget(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=one",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        probeTargetStore.Add(
+            new CookieProbeTarget(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=two",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        probeTargetStore.Add(
+            new CookieProbeTarget(
+                CookieProvider.YandexMusic,
+                "https://music.yandex.ru/album/1/track/2",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        var (service, _, runtime) = CreateService(probeTargetStore: probeTargetStore);
+        await runtime.RefreshAsync(TestContext.Current.CancellationToken);
+
+        var status = await service.GetStatusAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            2,
+            status.Providers.Single(item => item.Provider == "youtube").ProbeTargetCount
+        );
+        Assert.Equal(
+            1,
+            status.Providers.Single(item => item.Provider == "yandex-music").ProbeTargetCount
+        );
+    }
+
+    [Fact]
+    public async Task SyncSavesStateWithCountsDomainsMatchesAndVersionHeaders()
+    {
+        var userscriptStates = new InMemoryCookieUserscriptStateStore();
+        var probeStates = new InMemoryCookieProbeStateStore();
+        var (service, _, _) = CreateService(
+            userscriptStateStore: userscriptStates,
+            probeStateStore: probeStates
+        );
+        var ct = TestContext.Current.CancellationToken;
+
+        var saved = await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(YoutubeCookie),
+            "1.1.3",
+            7,
+            ct
+        );
+
+        Assert.True(saved.Succeeded, saved.Message);
+        var state = Assert.Single(userscriptStates.Rows);
+        Assert.Equal("1.1.3", state.LoaderVersion);
+        Assert.Equal(7, state.ScriptRevision);
+        Assert.Equal(_time.GetUtcNow(), state.LastSyncAtUtc);
+        Assert.Equal("saved", state.LastSyncOutcome);
+        Assert.Equal(1, state.LastSyncCookieCount);
+        Assert.Equal(["youtube.com"], state.LastSyncDomains);
+        Assert.Equal(1, state.LastSyncRevision);
+        Assert.Equal(1, state.LastSyncComparedJarRevision);
+        Assert.True(state.LastSyncMatchesJar);
+
+        var probeState = Assert.Single(probeStates.Rows);
+        Assert.Equal("userscript", probeState.Source);
+        Assert.Equal("candidate", probeState.Scope);
+        Assert.Equal("verified", probeState.Outcome);
+        Assert.Null(probeState.Stage);
+        Assert.Null(probeState.FailedTarget);
+    }
+
+    [Fact]
+    public async Task RejectedSyncCandidateRecordsComparisonWithoutReplacingStoredJar()
+    {
+        var userscriptStates = new InMemoryCookieUserscriptStateStore();
+        var probeStates = new InMemoryCookieProbeStateStore();
+        var (service, _, _) = CreateService(
+            userscriptStateStore: userscriptStates,
+            probeStateStore: probeStates
+        );
+        var ct = TestContext.Current.CancellationToken;
+        await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(YoutubeCookie),
+            null,
+            null,
+            ct
+        );
+        _time.Advance(TimeSpan.FromMinutes(1));
+        _probe.Result = new CookieProbeResult(
+            CookieProbeOutcome.Rejected,
+            "Проверка cookies отклонена.",
+            CookieProbeStage.Canary,
+            "https://www.youtube.com/watch?v=failedTarget"
+        );
+
+        var rejected = await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tnew-value"),
+            null,
+            null,
+            ct
+        );
+
+        Assert.False(rejected.Succeeded);
+        Assert.Equal("rejected", rejected.Outcome);
+        var row = Assert.Single(_store.Rows);
+        Assert.Equal(1, row.Revision);
+        var state = Assert.Single(userscriptStates.Rows);
+        Assert.Equal("rejected", state.LastSyncOutcome);
+        Assert.Equal(1, state.LastSyncCookieCount);
+        Assert.Equal(["youtube.com"], state.LastSyncDomains);
+        Assert.Null(state.LastSyncRevision);
+        Assert.Equal(1, state.LastSyncComparedJarRevision);
+        Assert.False(state.LastSyncMatchesJar);
+        var probe = Assert.Single(probeStates.Rows);
+        Assert.Equal("candidate", probe.Scope);
+        Assert.Equal("rejected", probe.Outcome);
+        Assert.Equal(CookieProbeStage.Canary, probe.Stage);
+        Assert.Equal("https://www.youtube.com/watch?v=failedTarget", probe.FailedTarget);
+    }
+
+    [Fact]
+    public async Task RejectedSyncWithSameCookiesReportsMatch()
+    {
+        var userscriptStates = new InMemoryCookieUserscriptStateStore();
+        var (service, _, _) = CreateService(userscriptStateStore: userscriptStates);
+        var ct = TestContext.Current.CancellationToken;
+        await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(YoutubeCookie),
+            null,
+            null,
+            ct
+        );
+        _probe.Result = new CookieProbeResult(
+            CookieProbeOutcome.Rejected,
+            "Проверка cookies отклонена."
+        );
+
+        await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(YoutubeCookie),
+            null,
+            null,
+            ct
+        );
+
+        Assert.True(Assert.Single(userscriptStates.Rows).LastSyncMatchesJar);
+    }
+
+    [Fact]
+    public async Task InvalidSyncRecordsInvalidStateAndDoesNotTouchProbeState()
+    {
+        var userscriptStates = new InMemoryCookieUserscriptStateStore();
+        var probeStates = new InMemoryCookieProbeStateStore();
+        var (service, _, _) = CreateService(
+            userscriptStateStore: userscriptStates,
+            probeStateStore: probeStates
+        );
+
+        var result = await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream("broken line"),
+            null,
+            null,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("invalid", result.Outcome);
+        Assert.Empty(probeStates.Rows);
+        var state = Assert.Single(userscriptStates.Rows);
+        Assert.Equal("invalid", state.LastSyncOutcome);
+        Assert.Null(state.LastSyncCookieCount);
+        Assert.Empty(state.LastSyncDomains);
+        Assert.Null(state.LastSyncComparedJarRevision);
+        Assert.Null(state.LastSyncMatchesJar);
+    }
+
+    [Fact]
+    public async Task ProbeStateUsesCandidateScopeForUploadAndActiveScopeForVerify()
+    {
+        var probeStates = new InMemoryCookieProbeStateStore();
+        var (service, _, _) = CreateService(probeStateStore: probeStates);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.UploadAsync(CookieProviderIdsConstants.YouTube, Stream(YoutubeCookie), ct);
+        Assert.Equal("candidate", Assert.Single(probeStates.Rows).Scope);
+        Assert.Equal("manual", Assert.Single(probeStates.Rows).Source);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await service.VerifyAsync(CookieProviderIdsConstants.YouTube, ct);
+        Assert.Equal("active", Assert.Single(probeStates.Rows).Scope);
+        Assert.Equal("manual", Assert.Single(probeStates.Rows).Source);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await service.VerifyScheduledAsync(CookieProviderIdsConstants.YouTube, ct);
+        Assert.Equal("active", Assert.Single(probeStates.Rows).Scope);
+        Assert.Equal("scheduled", Assert.Single(probeStates.Rows).Source);
+    }
+
+    [Fact]
+    public async Task ProbeStateStoreFailureDoesNotBreakUploadVerifyDelete()
+    {
+        var probeStates = new InMemoryCookieProbeStateStore { FailWrites = true };
+        var userscriptStates = new InMemoryCookieUserscriptStateStore { FailWrites = true };
+        var (service, _, _) = CreateService(
+            userscriptStateStore: userscriptStates,
+            probeStateStore: probeStates
+        );
+        var ct = TestContext.Current.CancellationToken;
+
+        var uploaded = await service.UploadAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(YoutubeCookie),
+            ct
+        );
+        var synced = await service.SyncAsync(
+            CookieProviderIdsConstants.YouTube,
+            Stream(YoutubeCookie),
+            "1.1.3",
+            0,
+            ct
+        );
+        var verified = await service.VerifyAsync(CookieProviderIdsConstants.YouTube, ct);
+        var deleted = await service.DeleteAsync(CookieProviderIdsConstants.YouTube, ct);
+
+        Assert.True(uploaded.Succeeded, uploaded.Message);
+        Assert.True(synced.Succeeded, synced.Message);
+        Assert.True(verified.Succeeded, verified.Message);
+        Assert.True(deleted.Succeeded, deleted.Message);
+    }
+
     private (
         ManagedCookiesService Service,
         YouTubeOptions Options,
@@ -488,7 +743,10 @@ public class ManagedCookiesServiceTests : IDisposable
         string cookiesFile = "",
         ICookiePayloadProtector? protectorOverride = null,
         InMemoryCookieEventStore? eventStore = null,
-        RecordingCookieNotifier? notifier = null
+        RecordingCookieNotifier? notifier = null,
+        InMemoryCookieProbeTargetStore? probeTargetStore = null,
+        InMemoryCookieUserscriptStateStore? userscriptStateStore = null,
+        InMemoryCookieProbeStateStore? probeStateStore = null
     )
     {
         var protector = protectorOverride ?? CreateProtector();
@@ -503,7 +761,8 @@ public class ManagedCookiesServiceTests : IDisposable
             _store,
             protector,
             Microsoft.Extensions.Options.Options.Create(options),
-            NullLogger<ManagedCookieRuntime>.Instance
+            NullLogger<ManagedCookieRuntime>.Instance,
+            probeTargetStore
         );
         var service = new ManagedCookiesService(
             _store,
@@ -516,7 +775,9 @@ public class ManagedCookiesServiceTests : IDisposable
                 ? null
                 : new CookieEventRecorder(eventStore, NullLogger<CookieEventRecorder>.Instance),
             notifier,
-            NullLogger<ManagedCookiesService>.Instance
+            NullLogger<ManagedCookiesService>.Instance,
+            userscriptStateStore,
+            probeStateStore
         );
 
         return (service, options, runtime);

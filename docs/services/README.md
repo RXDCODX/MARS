@@ -11,4 +11,4 @@
 | [Подключение бота к Telegram](telegram-bot-connection.md) | Цикл входа и проб живости, таймауты, повтор отправки, метрика `mars_telegram_bot_connected`, алерт и диагностика инцидентов |
 | [Правила логов и алерты в Telegram](telegram-log-alerts.md) | Настройка правил Grafana Alerting по логам Loki: чёрный/белый списки, встроенные правила, Alertmanager, проверка и ограничения |
 | [Управляемые cookies YouTube и Яндекс.Музыки](youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и userscript |
-| [YouTube: yt-dlp, PO token и cookies](youtube-yt-dlp.md) | Провайдер и плагин PO token, cookies, SoundCloud и Яндекс.Музыка по URL, диагностика статуса и повтор при 403 |
+| [YouTube: yt-dlp, JS-рантайм и cookies](youtube-yt-dlp.md) | JS-рантайм Deno и EJS, плагин Яндекс.Музыки, cookies, SoundCloud и Яндекс.Музыка по URL, диагностика статуса и повтор при 403 |

@@ -25,6 +25,19 @@ public class YouTubeCookiesControllerTests
     }
 
     [Fact]
+    public async Task GetHealthWrapsResultInOperationResult()
+    {
+        var controller = Create(new StubManagedCookiesService());
+
+        var result = await controller.GetHealth(TestContext.Current.CancellationToken);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var envelope = Assert.IsType<MARS.Shared.Kernel.OperationResult<CookieHealthDto>>(ok.Value);
+        Assert.True(envelope.Success);
+        Assert.True(envelope.Result!.DatabaseAvailable);
+    }
+
+    [Fact]
     public async Task InvalidProviderReturnsProblemDetails400()
     {
         var controller = Create(new StubManagedCookiesService());
@@ -117,7 +130,7 @@ public class YouTubeCookiesControllerTests
     }
 
     private static YouTubeCookiesController Create(IManagedCookiesService service) =>
-        new(service)
+        new(service, new StubCookieHealthService())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
@@ -128,6 +141,14 @@ public class YouTubeCookiesControllerTests
         var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
         Assert.Equal(400, objectResult.StatusCode);
         Assert.Equal(400, problem.Status);
+    }
+
+    private sealed class StubCookieHealthService : ICookieHealthService
+    {
+        public static readonly CookieHealthDto Health = new([], true, null);
+
+        public Task<CookieHealthDto> GetHealthAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Health);
     }
 
     private sealed class StubManagedCookiesService : IManagedCookiesService
@@ -146,7 +167,8 @@ public class YouTubeCookiesControllerTests
                     0,
                     [],
                     0,
-                    false
+                    false,
+                    0
                 ),
                 new CookieProviderStatusDto(
                     "yandex-music",
@@ -160,7 +182,8 @@ public class YouTubeCookiesControllerTests
                     0,
                     [],
                     0,
-                    false
+                    false,
+                    0
                 ),
             ],
             true,
@@ -201,6 +224,8 @@ public class YouTubeCookiesControllerTests
         public Task<CookieOperationResultDto> SyncAsync(
             string provider,
             Stream content,
+            string? loaderVersion,
+            int? scriptRevision,
             CancellationToken cancellationToken
         ) => UploadAsync(provider, content, cancellationToken);
 

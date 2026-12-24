@@ -52,7 +52,7 @@ public sealed class CookieNotifier(
     {
         var providerSlug = CookieProviderIds.ToSlug(provider);
 
-        if (!HasActiveCookies(provider))
+        if (!runtime.GetSnapshot().HasActiveCookies(provider))
         {
             logger.LogDebug(
                 "Уведомление Telegram по cookies {Provider} не требуется: cookies не настроены или неактивны.",
@@ -164,21 +164,6 @@ public sealed class CookieNotifier(
                 cancellationToken
             );
         }
-    }
-
-    private bool HasActiveCookies(CookieProvider provider)
-    {
-        var snapshot = runtime.GetSnapshot();
-
-        if (snapshot.HasManagedRows)
-        {
-            return snapshot.ActiveFileReady
-                && snapshot.Providers.Any(item =>
-                    item.Provider == provider && item.HasManagedJar && item.IsDecryptable
-                );
-        }
-
-        return snapshot.EnvironmentFallbackConfigured;
     }
 
     private ProviderState GetState(CookieProvider provider)

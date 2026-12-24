@@ -15,6 +15,7 @@ import { useServiceApiKey } from "@/shared/hooks";
 import { messageOf } from "@/shared/types/OperationResult";
 
 import MediaCookieDeleteModal from "./components/MediaCookieDeleteModal";
+import MediaCookieHealthPanel from "./components/MediaCookieHealthPanel";
 import MediaCookieLogsCard from "./components/MediaCookieLogsCard";
 import MediaCookieProviderCard from "./components/MediaCookieProviderCard";
 import MediaCookieUserscriptSection from "./components/MediaCookieUserscriptSection";
@@ -24,6 +25,7 @@ import {
   PROVIDER_DEFINITIONS,
   type ProviderAction,
 } from "./mediaCookiesUi";
+import { useMediaCookiesHealth } from "./useMediaCookiesHealth";
 
 type PendingActions = Partial<Record<MediaCookieProvider, ProviderAction>>;
 type FeedbackMap = Partial<Record<MediaCookieProvider, OperationFeedback>>;
@@ -39,10 +41,24 @@ const MediaCookiesPage: React.FC = () => {
   const [pending, setPending] = useState<PendingActions>({});
   const [feedback, setFeedback] = useState<FeedbackMap>({});
   const [deleteTarget, setDeleteTarget] = useState<MediaCookieProvider>();
+  const [healthReloadKey, setHealthReloadKey] = useState(0);
+  const {
+    health,
+    loading: healthLoading,
+    error: healthError,
+  } = useMediaCookiesHealth({
+    api,
+    reloadKey: `${healthReloadKey}:${serviceApiKey ?? ""}`,
+  });
+
+  const refreshHealth = useCallback(() => {
+    setHealthReloadKey(value => value + 1);
+  }, []);
 
   const refresh = useCallback(() => {
     setReloadKey(value => value + 1);
-  }, []);
+    refreshHealth();
+  }, [refreshHealth]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -144,9 +160,10 @@ const MediaCookiesPage: React.FC = () => {
         return false;
       } finally {
         setPending(current => ({ ...current, [provider]: undefined }));
+        refreshHealth();
       }
     },
-    [setProviderFeedback]
+    [refreshHealth, setProviderFeedback]
   );
 
   const handleUpload = useCallback(
@@ -193,7 +210,7 @@ const MediaCookiesPage: React.FC = () => {
           type="default"
           size="sm"
           onClick={refresh}
-          loading={loading}
+          loading={loading || healthLoading}
           aria-label="Обновить состояние cookies"
           icon={
             loading ? undefined : <RefreshCw size={14} aria-hidden="true" />
@@ -278,6 +295,14 @@ const MediaCookiesPage: React.FC = () => {
             />
           )}
 
+          <MediaCookieHealthPanel
+            health={health}
+            loading={healthLoading}
+            error={healthError}
+            onRetry={refreshHealth}
+            databaseAvailable={status.databaseAvailable}
+          />
+
           {status.providers.length === 0 ? (
             <Card>
               <StateBlock.Empty description="Сервис не вернул данные о провайдерах cookies." />
@@ -292,6 +317,10 @@ const MediaCookiesPage: React.FC = () => {
                   status={status.providers.find(
                     item => item.provider === definition.provider
                   )}
+                  health={health?.providers.find(
+                    item => item.provider === definition.provider
+                  )}
+                  healthLoading={healthLoading}
                   databaseAvailable={status.databaseAvailable}
                   pending={pending[definition.provider]}
                   feedback={feedback[definition.provider]}

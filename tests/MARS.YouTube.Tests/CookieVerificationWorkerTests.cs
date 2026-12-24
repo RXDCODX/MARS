@@ -123,7 +123,8 @@ public class CookieVerificationWorkerTests
                 states.Any(item => item.HasManagedJar),
                 true,
                 false,
-                null
+                null,
+                Enum.GetValues<CookieProvider>().ToDictionary(provider => provider, _ => 0)
             );
 
         public CookieSourceResolution Resolve() => new(CookieSourceKind.None, null);
@@ -156,6 +157,8 @@ public class CookieVerificationWorkerTests
         public Task<CookieOperationResultDto> SyncAsync(
             string provider,
             Stream content,
+            string? loaderVersion,
+            int? scriptRevision,
             CancellationToken cancellationToken
         ) => throw new NotSupportedException();
 

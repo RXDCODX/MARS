@@ -24,23 +24,7 @@ public sealed class YtDlpStatusSource(
             binary.LastUpdateCheckUtc,
             binary.LastUpdatedUtc,
             settings.HasProxy,
-            settings.HasPoTokenProvider,
-            HasPoTokenPlugin(settings),
             settings.HasCookies
         );
-    }
-
-    private static bool HasPoTokenPlugin(YouTubeOptions settings)
-    {
-        try
-        {
-            return Directory.Exists(settings.PluginsDirectory)
-                && Directory.EnumerateFileSystemEntries(settings.PluginsDirectory).Any();
-        }
-        catch (IOException)
-        {
-            // Каталог плагинов недоступен — считаем, что плагина нет.
-            return false;
-        }
     }
 }

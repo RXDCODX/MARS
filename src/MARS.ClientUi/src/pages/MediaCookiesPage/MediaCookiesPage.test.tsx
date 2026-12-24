@@ -10,8 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useServiceApiKeyModal } from "@/components/ServiceApiKey";
 import {
   type MediaCookieOperationResultDto,
+  type MediaCookieProviderHealthDto,
   type MediaCookieProviderStatusDto,
   MediaCookiesHttpError,
+  type MediaCookiesHealthDto,
   type MediaCookiesStatusDto,
 } from "@/shared/api/manual/youtubeCookies";
 import { setServiceApiKey } from "@/shared/api/serviceApiKey";
@@ -19,6 +21,7 @@ import { renderWithProviders } from "@/tests/renderWithProviders";
 
 const mocks = vi.hoisted(() => ({
   getStatus: vi.fn(),
+  getHealth: vi.fn(),
   upload: vi.fn(),
   remove: vi.fn(),
   verify: vi.fn(),
@@ -41,6 +44,7 @@ vi.mock("@/shared/api/manual/youtubeCookies", async importOriginal => {
     ...actual,
     YouTubeCookiesApi: class {
       getStatus = mocks.getStatus;
+      getHealth = mocks.getHealth;
       upload = mocks.upload;
       remove = mocks.remove;
       verify = mocks.verify;
@@ -90,6 +94,7 @@ const youtubeStatus = (
   verificationStatus: "verified",
   verificationMessage: "Cookies проверены через yt-dlp.",
   cookieCount: 12,
+  probeTargetCount: 2,
   domains: ["youtube.com", "google.com"],
   revision: 3,
   environmentFallbackConfigured: true,
@@ -108,6 +113,7 @@ const yandexStatus = (
   verificationStatus: "never",
   verificationMessage: undefined,
   cookieCount: 0,
+  probeTargetCount: 0,
   domains: [],
   revision: 0,
   environmentFallbackConfigured: true,
@@ -118,6 +124,81 @@ const statusDto = (
   overrides: Partial<MediaCookiesStatusDto> = {}
 ): MediaCookiesStatusDto => ({
   providers: [youtubeStatus(), yandexStatus()],
+  databaseAvailable: true,
+  databaseMessage: undefined,
+  ...overrides,
+});
+
+const youtubeHealth = (
+  overrides: Partial<MediaCookieProviderHealthDto> = {}
+): MediaCookieProviderHealthDto => ({
+  provider: "youtube",
+  verdict: "ok",
+  summary: "Cookies YouTube работают.",
+  actionHint: "Действий не требуется.",
+  userscript: {
+    lastSeenAtUtc: "2026-12-20T12:00:00Z",
+    lastSeenKind: "sync",
+    isOnline: true,
+    loaderVersion: "1.1.3",
+    latestLoaderVersion: "1.1.3",
+    loaderOutdated: false,
+    scriptRevision: 2,
+    activeScriptRevision: 2,
+    lastClientLog: null,
+  },
+  backend: {
+    configured: true,
+    active: true,
+    source: "managed",
+    environmentFallbackConfigured: true,
+    cookieCount: 12,
+    domains: ["youtube.com", "google.com"],
+    revision: 3,
+    updatedAtUtc: "2026-12-20T10:00:00Z",
+    verifiedAtUtc: "2026-12-20T10:05:00Z",
+    verificationStatus: "verified",
+    verificationMessage: "Cookies проверены через yt-dlp.",
+  },
+  lastSync: null,
+  probe: {},
+  tracks: { totalCount: 0, items: [] },
+  ...overrides,
+});
+
+const yandexHealth = (
+  overrides: Partial<MediaCookieProviderHealthDto> = {}
+): MediaCookieProviderHealthDto =>
+  youtubeHealth({
+    provider: "yandex-music",
+    verdict: "environment_fallback",
+    summary: "Используется резервный файл окружения.",
+    actionHint: "Загрузите управляемые cookies.",
+    userscript: {
+      ...youtubeHealth().userscript,
+      isOnline: false,
+      lastSeenAtUtc: null,
+      lastSeenKind: null,
+    },
+    backend: {
+      ...youtubeHealth().backend,
+      configured: false,
+      source: "environment",
+      cookieCount: 0,
+      domains: [],
+      revision: 0,
+      updatedAtUtc: null,
+      verifiedAtUtc: null,
+      verificationStatus: "never",
+      verificationMessage: null,
+    },
+    ...overrides,
+  });
+
+const healthDto = (
+  overrides: Partial<MediaCookiesHealthDto> = {}
+): MediaCookiesHealthDto => ({
+  providers: [youtubeHealth(), yandexHealth()],
   databaseAvailable: true,
   databaseMessage: undefined,
   ...overrides,
@@ -178,6 +259,7 @@ describe("MediaCookiesPage", () => {
     localStorage.clear();
     useServiceApiKeyModal.setState({ isOpen: false });
     mocks.getStatus.mockResolvedValue(envelope(statusDto()));
+    mocks.getHealth.mockResolvedValue(envelope(healthDto()));
     mocks.upload.mockResolvedValue(envelope(operationResult()));
     mocks.remove.mockResolvedValue(
       envelope(
@@ -282,10 +364,16 @@ describe("MediaCookiesPage", () => {
 
     const youtube = cardOf("youtube");
     expect(within(youtube).getByText("Управляемые cookies MARS")).toBeTruthy();
-    expect(within(youtube).getByText("Активны")).toBeTruthy();
+    expect(await within(youtube).findByText("Работает")).toBeTruthy();
+    expect(within(youtube).queryByText("Активны")).toBeNull();
     expect(within(youtube).getByText("12")).toBeTruthy();
+    expect(within(youtube).getByText("Пробных треков")).toBeTruthy();
+    expect(within(youtube).getByText("2")).toBeTruthy();
     expect(within(youtube).getByText("youtube.com, google.com")).toBeTruthy();
-    expect(within(youtube).getByText("Проверены")).toBeTruthy();
+    expect(within(youtube).getByText("Пройдена")).toBeTruthy();
+    expect(
+      within(youtube).getByText("Последняя проверка сохранённых cookies")
+    ).toBeTruthy();
     expect(
       within(youtube).getByText(
         /Сообщение проверки: Cookies проверены через yt-dlp\./
@@ -309,8 +397,15 @@ describe("MediaCookiesPage", () => {
     expect(
       within(yandex).getAllByText("Резервный файл окружения").length
     ).toBeTruthy();
-    expect(within(yandex).getByText("Активны")).toBeTruthy();
-    expect(within(yandex).getByText("Не проверялись")).toBeTruthy();
+    expect(within(yandex).getByText("Резервный файл")).toBeTruthy();
+    expect(within(yandex).queryByText("Активны")).toBeNull();
+    expect(within(yandex).getByText("Не выполнялась")).toBeTruthy();
+    expect(
+      within(yandex)
+        .getByText("Пробных треков")
+        .closest("div")
+        ?.querySelector("dd")
+    ).toHaveTextContent("0");
     expect(within(yandex).getAllByText("—").length).toBeGreaterThanOrEqual(3);
     expect(
       within(yandex).getByRole("button", {
@@ -480,6 +575,7 @@ describe("MediaCookiesPage", () => {
       providers: [
         youtubeStatus({
           cookieCount: 7,
+          probeTargetCount: 3,
           domains: ["youtube.com"],
           updatedAt: "2026-12-20T11:00:00Z",
         }),
@@ -519,6 +615,7 @@ describe("MediaCookiesPage", () => {
     });
     expect(await within(youtube).findByText("Cookies сохранены")).toBeTruthy();
     expect(await within(youtube).findByText("7")).toBeTruthy();
+    expect(await within(youtube).findByText("3")).toBeTruthy();
     expect(within(youtube).queryByText(/Выбран файл:/)).toBeNull();
   });
 
@@ -801,8 +898,8 @@ describe("MediaCookiesPage", () => {
         /Активные cookies не отключены и не удалены автоматически\./
       )
     ).toBeTruthy();
-    expect(within(youtube).getByText("Активны")).toBeTruthy();
-    expect(within(youtube).getByText("Отклонены")).toBeTruthy();
+    expect(within(youtube).queryByText("Активны")).toBeNull();
+    expect(within(youtube).getByText("Отклонена")).toBeTruthy();
   });
 
   it("показывает успешную перепроверку и недоступность проверки", async () => {
@@ -913,5 +1010,108 @@ describe("MediaCookiesPage", () => {
       await within(youtube).findByText("Операция не выполнена")
     ).toBeTruthy();
     expect(within(youtube).getByText("Сервис недоступен")).toBeTruthy();
+  });
+
+  it("показывает панель состояния связки, этапы и бейдж вердикта в карточке", async () => {
+    renderPage();
+    await waitForCards();
+    await screen.findByText("Cookies YouTube работают.");
+
+    const panel = screen.getByRole("region", { name: "Состояние связки" });
+    expect(within(panel).getByText("Работает")).toBeTruthy();
+    expect(within(panel).getByText("Действий не требуется.")).toBeTruthy();
+    expect(
+      within(panel).getByTestId("media-cookie-health-stages")
+    ).toBeTruthy();
+
+    const youtube = cardOf("youtube");
+    expect(within(youtube).getByText("Работает")).toBeTruthy();
+    expect(within(youtube).queryByText("Активны")).toBeNull();
+    expect(
+      within(youtube).getByText("Последняя проверка сохранённых cookies")
+    ).toBeTruthy();
+    expect(within(youtube).getByText("Пройдена")).toBeTruthy();
+
+    expect(
+      within(cardOf("yandex-music")).getByText("Резервный файл")
+    ).toBeTruthy();
+  });
+
+  it("показывает загрузку вердикта в карточке до ответа health", async () => {
+    const pendingHealth = deferred<ReturnType<typeof envelope>>();
+
+    mocks.getHealth.mockReturnValueOnce(pendingHealth.promise);
+
+    renderPage();
+    await waitForCards();
+
+    const youtube = cardOf("youtube");
+    expect(within(youtube).getByText("Состояние загружается")).toBeTruthy();
+    expect(screen.getByText("Загрузка состояния связки...")).toBeTruthy();
+
+    await act(async () => {
+      pendingHealth.resolve(envelope(healthDto()));
+    });
+
+    expect(await within(youtube).findByText("Работает")).toBeTruthy();
+  });
+
+  it("ошибка health не ломает карточки и панель предлагает повторить", async () => {
+    mocks.getHealth.mockRejectedValueOnce(new Error("Health недоступен"));
+
+    renderPage();
+    await waitForCards();
+
+    expect(
+      await screen.findByText("Не удалось загрузить состояние связки")
+    ).toBeTruthy();
+    expect(screen.getByText("Health недоступен")).toBeTruthy();
+
+    const youtube = cardOf("youtube");
+    expect(within(youtube).getByText("Состояние неизвестно")).toBeTruthy();
+    expect(
+      within(youtube).getByRole("button", {
+        name: "Проверить cookies YouTube",
+      })
+    ).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+
+    await waitFor(() => {
+      expect(mocks.getHealth).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText("Cookies YouTube работают.")).toBeTruthy();
+    expect(await within(youtube).findByText("Работает")).toBeTruthy();
+  });
+
+  it("обновляет состояние связки после операции и по кнопке «Обновить»", async () => {
+    renderPage();
+    await waitForCards();
+    await screen.findByText("Cookies YouTube работают.");
+
+    expect(mocks.getHealth).toHaveBeenCalledTimes(1);
+
+    const youtube = cardOf("youtube");
+    selectFile("youtube", cookieFile());
+    fireEvent.click(
+      within(youtube).getByRole("button", {
+        name: "Заменить cookies YouTube",
+      })
+    );
+
+    expect(await within(youtube).findByText("Cookies сохранены")).toBeTruthy();
+
+    await waitFor(() => {
+      expect(mocks.getHealth).toHaveBeenCalledTimes(2);
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Обновить состояние cookies" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.getHealth).toHaveBeenCalledTimes(3);
+      expect(mocks.getStatus).toHaveBeenCalledTimes(2);
+    });
   });
 });

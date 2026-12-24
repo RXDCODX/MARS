@@ -15,5 +15,6 @@ public sealed record CookieProviderStatusDto(
     int CookieCount,
     IReadOnlyList<string> Domains,
     int Revision,
-    bool EnvironmentFallbackConfigured
+    bool EnvironmentFallbackConfigured,
+    int ProbeTargetCount
 );

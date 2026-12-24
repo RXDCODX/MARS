@@ -38,7 +38,7 @@ public sealed class ManagedCookiesIntegrationTests
         var rejected = await host.UploadAsync(
             client,
             "youtube",
-            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tnot-saved-value",
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tnot-saved-value",
             cancellationToken
         );
         Assert.False(rejected.Succeeded);
@@ -49,7 +49,7 @@ public sealed class ManagedCookiesIntegrationTests
         host.Executor.SetProbeOutcome(CookieProbeOutcome.Verified);
         using var uploadResponse = await PutUploadAsync(
             client,
-            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tsuper-secret-cookie-value",
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tsuper-secret-cookie-value",
             cancellationToken
         );
         var uploadBody = await uploadResponse.Content.ReadAsStringAsync(cancellationToken);
@@ -103,7 +103,7 @@ public sealed class ManagedCookiesIntegrationTests
         var unavailable = await host.UploadAsync(
             client,
             "youtube",
-            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tnot-saved-value",
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tnot-saved-value",
             cancellationToken
         );
         Assert.False(unavailable.Succeeded);
@@ -127,6 +127,15 @@ public sealed class ManagedCookiesIntegrationTests
         Assert.False(fallback.Configured);
 
         host.Executor.SetProbeOutcome(CookieProbeOutcome.Verified);
+        // Живая проверка YouTube теперь требует auth-cookie; в фикстуре env-файл создан с SID.
+        var hostRoot = Path.GetDirectoryName(
+            Path.GetDirectoryName(Path.GetDirectoryName(host.ActiveManagedCookiesFile)!)!
+        )!;
+        await File.WriteAllTextAsync(
+            Path.Combine(hostRoot, "env-cookies.txt"),
+            ".youtube.com\tTRUE\t/\tTRUE\t1893456000\t__Secure-3PSID\tenv-cookie-value",
+            cancellationToken
+        );
         var envVerify = await host.VerifyAsync(client, "youtube", cancellationToken);
         Assert.True(envVerify.Succeeded, envVerify.Message);
         Assert.Equal("verified", envVerify.Outcome);

@@ -4,7 +4,7 @@ namespace MARS.Shared.Constants.YouTube;
 
 public static class UserscriptTemplateConstants
 {
-    public const string LoaderVersion = "1.1.2";
+    public const string LoaderVersion = "1.1.3";
 
     public const string DefaultBody = """
 (function () {
@@ -172,12 +172,19 @@ public static class UserscriptTemplateConstants
   function postSync(jar) {
     return new Promise(function (resolve) {
       try {
+        var headers = {
+          'Content-Type': 'text/plain;charset=utf-8',
+          'X-MARS-Loader-Version': String(loaderVersion || '')
+        };
+        if (scriptRevision !== null && scriptRevision !== undefined) {
+          headers['X-MARS-Script-Revision'] = String(scriptRevision);
+        }
         GM_xmlhttpRequest({
           method: 'POST',
           url: baseUrl + '/api/YouTube/cookies/' + encodeURIComponent(provider) + '/sync',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          headers: headers,
           data: jar,
-          timeout: 30000,
+          timeout: 120000,
           onload: function (response) {
             resolve({ status: response.status, body: response.responseText });
           },

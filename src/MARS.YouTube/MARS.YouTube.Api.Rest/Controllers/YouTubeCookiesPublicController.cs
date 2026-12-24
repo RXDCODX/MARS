@@ -25,6 +25,7 @@ public sealed class YouTubeCookiesPublicController(
 {
     private const long MaxSyncRequestBytes = 512 * 1024;
     private const long MaxClientLogRequestBytes = 8 * 1024;
+    private const int MaxLoaderVersionLength = 64;
 
     private static readonly Regex HostPattern = new(
         @"^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?$",
@@ -53,7 +54,17 @@ public sealed class YouTubeCookiesPublicController(
             );
         }
 
-        var result = await cookies.SyncAsync(provider, Request.Body, cancellationToken);
+        var loaderVersion = ParseLoaderVersion(Request.Headers["X-MARS-Loader-Version"].ToString());
+        var scriptRevision = ParseScriptRevision(
+            Request.Headers["X-MARS-Script-Revision"].ToString()
+        );
+        var result = await cookies.SyncAsync(
+            provider,
+            Request.Body,
+            loaderVersion,
+            scriptRevision,
+            cancellationToken
+        );
 
         return ToResponse(result);
     }
@@ -163,6 +174,44 @@ public sealed class YouTubeCookiesPublicController(
         var trimmed = value.Trim();
 
         return HostPattern.IsMatch(trimmed) ? trimmed : null;
+    }
+
+    private static string? ParseLoaderVersion(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var sanitized = new string(
+            raw.Select(character => char.IsControl(character) ? ' ' : character).ToArray()
+        ).Trim();
+
+        if (sanitized.Length == 0)
+        {
+            return null;
+        }
+
+        return sanitized.Length <= MaxLoaderVersionLength
+            ? sanitized
+            : sanitized[..MaxLoaderVersionLength];
+    }
+
+    private static int? ParseScriptRevision(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        return int.TryParse(
+            raw.Trim(),
+            System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var revision
+        )
+            ? revision
+            : null;
     }
 
     private static bool IsPlainTextContentType(string? contentType)

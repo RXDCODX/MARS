@@ -1,5 +1,6 @@
 using MARS.Shared.Constants.YouTube;
 using MARS.YouTube.Application.Cookies;
+using MARS.YouTube.Application.Ports;
 using MARS.YouTube.Infrastructure.YtDlp.Configuration;
 using MARS.YouTube.Infrastructure.YtDlp.Cookies;
 using MARS.YouTube.Tests.Fakes;
@@ -231,12 +232,77 @@ public class ManagedCookieRuntimeTests : IDisposable
     private static DataProtectionCookieProtector CreateProtector() =>
         new(SharedProtectionProvider.Value, NullLogger<DataProtectionCookieProtector>.Instance);
 
-    private ManagedCookieRuntime CreateRuntime(YouTubeOptions options) =>
+    [Fact]
+    public async Task RefreshLoadsProbeTargetCountsPerProvider()
+    {
+        var store = new InMemoryCookieProbeTargetStore();
+        var failedAt = new DateTimeOffset(2026, 2, 1, 10, 0, 0, UtcOffset);
+        store.Add(
+            new CookieProbeTarget(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=one",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        store.Add(
+            new CookieProbeTarget(
+                CookieProvider.YouTube,
+                "https://www.youtube.com/watch?v=two",
+                2,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        store.Add(
+            new CookieProbeTarget(
+                CookieProvider.YandexMusic,
+                "https://music.yandex.ru/album/1/track/2",
+                1,
+                failedAt,
+                failedAt,
+                null
+            )
+        );
+        var runtime = CreateRuntime(CreateOptions(string.Empty), store);
+
+        await runtime.RefreshAsync(TestContext.Current.CancellationToken);
+
+        var snapshot = runtime.GetSnapshot();
+        Assert.Equal(2, snapshot.ProbeTargetCounts[CookieProvider.YouTube]);
+        Assert.Equal(1, snapshot.ProbeTargetCounts[CookieProvider.YandexMusic]);
+    }
+
+    [Fact]
+    public async Task ProbeTargetCountFailureDoesNotBreakRefresh()
+    {
+        var options = CreateOptions(cookiesFile: string.Empty);
+        var targetStore = new InMemoryCookieProbeTargetStore { FailCounts = true };
+        var runtime = CreateRuntime(options, targetStore);
+        await StoreYoutubeAsync("SID", "yt-value");
+
+        await runtime.RefreshAsync(TestContext.Current.CancellationToken);
+
+        var snapshot = runtime.GetSnapshot();
+        Assert.True(snapshot.DatabaseAvailable);
+        Assert.Equal(CookieSourceKind.Managed, runtime.Resolve().Kind);
+        Assert.Equal(0, snapshot.ProbeTargetCounts[CookieProvider.YouTube]);
+        Assert.Equal(0, snapshot.ProbeTargetCounts[CookieProvider.YandexMusic]);
+    }
+
+    private ManagedCookieRuntime CreateRuntime(
+        YouTubeOptions options,
+        ICookieProbeTargetStore? probeTargetStore = null
+    ) =>
         new(
             _store,
             CreateProtector(),
             Microsoft.Extensions.Options.Options.Create(options),
-            NullLogger<ManagedCookieRuntime>.Instance
+            NullLogger<ManagedCookieRuntime>.Instance,
+            probeTargetStore
         );
 
     private static readonly Lazy<IDataProtectionProvider> SharedProtectionProvider = new(() =>

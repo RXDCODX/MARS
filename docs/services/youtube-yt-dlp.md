@@ -1,18 +1,16 @@
-# YouTube: yt-dlp, PO token и cookies
+# YouTube: yt-dlp, JS-рантайм и cookies
 
-Как `MARS.YouTube` скачивает медиа с YouTube в Docker Compose: источник истины — `docker-compose.yml`, `src/MARS.YouTube` и `.env.*.example`.
+Как `MARS.YouTube` скачивает медиа с YouTube в Docker Compose: источник истины — `docker-compose.yml`, `src/MARS.YouTube/Dockerfile`, `src/MARS.YouTube` и `.env.*.example`.
 
-## PO token provider
+## JS-рантайм (Deno) и EJS
 
-В `docker-compose.yml` рядом с сервисом `youtube` поднят `bgutil-provider` (`brainicism/bgutil-ytdlp-pot-provider`). Сервис `youtube` по умолчанию получает `YouTube__PoTokenProviderUrl=http://bgutil-provider:4416`; переопределить адрес можно переменной `YTDLP_PO_TOKEN_PROVIDER`. Прокси для провайдера задаётся через `HTTP_PROXY`/`HTTPS_PROXY` на сервисе.
+С cookies YouTube требует решить JS-челленджи через встроенный в yt-dlp `yt_dlp_ejs`: официальный PyInstaller-бинарь yt-dlp 2026.12.12 несёт `yt_dlp_ejs` 0.9.0. Без JS-рантайма в контейнере yt-dlp пишет `JS runtimes: none`, получает только `images` (`Signature solving failed`, `n challenge solving failed`, `Requested format is not available`), и проверка cookies падает.
 
-Плагин `bgutil-ytdlp-pot-provider` устанавливается автоматически при старте `MARS.YouTube` в том `youtube_tool`:
+Образ `MARS.YouTube` ставит Deno 2.9.10 в `/usr/local/bin/deno`: отдельная стадия `denoland/deno:bin-2.9.10 AS deno` и `COPY --from=deno /deno /usr/local/bin/deno` в стадии `base`. yt-dlp находит рантайм в `PATH` (`JS runtimes: deno-2.9.10`) и решает челленджи как с managed cookies, так и анонимно.
 
-- архив скачивается из `YouTube__PoTokenPluginUrl` (по умолчанию релиз `2.0.2`, совпадающий с образом провайдера) в `/app/yt-dlp/yt-dlp-plugins`;
-- все вызовы `yt-dlp` получают `--plugin-dirs /app/yt-dlp/yt-dlp-plugins`, поэтому плагин находится независимо от расположения символической ссылки `current`;
-- повторная установка не перекачивает уже существующий архив; ошибка установки пишется в лог, сервис продолжает работать без плагина.
+## Плагины yt-dlp
 
-Тем же установщиком ставится плагин `yt-dlp-yandex-music` для Яндекс.Музыки (см. ниже).
+При старте `MARS.YouTube` в томе `youtube_tool` устанавливается только плагин `yt-dlp-yandex-music` (см. раздел «Яндекс.Музыка по ссылкам»): wheel скачивается в `/app/yt-dlp/yt-dlp-plugins`, повторная установка не перекачивает существующий файл, а ошибка скачивания логируется без остановки сервиса. Все вызовы `yt-dlp` получают `--plugin-dirs /app/yt-dlp/yt-dlp-plugins`, поэтому плагин находится независимо от расположения символической ссылки `current`.
 
 ## SoundCloud по ссылкам
 
@@ -46,8 +44,6 @@ volumes:
 `GET /api/YouTube/status` (через Gateway — `/api/YouTube/status`) возвращает кроме версии и канала обновления:
 
 - `proxyConfigured` — задан ли прокси;
-- `poTokenProviderConfigured` — задан ли адрес провайдера PO token;
-- `poTokenPluginPresent` — найден ли установленный плагин в `yt-dlp-plugins`;
 - `cookiesConfigured` — задан ли файл cookies.
 
-Если скачивание завершилось ошибкой 403, `YtDlpRunner` один раз повторяет попытку с новой экстракцией после удаления временного каталога. Повторный 403 возвращается клиенту как ошибка процесса; проверьте статус выше, доступность `bgutil-provider` и актуальность cookies.
+Если скачивание завершилось ошибкой 403, `YtDlpRunner` один раз повторяет попытку с новой экстракцией после удаления временного каталога. Повторный 403 возвращается клиенту как ошибка процесса; проверьте статус выше, наличие JS-рантайма Deno в образе и актуальность cookies.

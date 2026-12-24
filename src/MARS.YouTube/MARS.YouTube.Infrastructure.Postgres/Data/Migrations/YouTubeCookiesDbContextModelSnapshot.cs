@@ -16,7 +16,7 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221042041_AddCookiesUserscriptAndEvents";
+    public override string LastMigrationId => "20261224061604_AddCookieHealthState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -93,6 +93,180 @@ partial class YouTubeCookiesDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_cookie_events_provider");
 
                 b.ToTable("cookie_events", "youtube");
+            });
+
+        modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.CookieProbeStateEntity", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("FailedTarget")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("failed_target");
+
+                b.Property<string>("Message")
+                    .HasColumnType("text")
+                    .HasColumnName("message");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("outcome");
+
+                b.Property<DateTime>("ProbedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("probed_at_utc");
+
+                b.Property<string>("Scope")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("scope");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("source");
+
+                b.Property<string>("Stage")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("stage");
+
+                b.HasKey("Provider");
+
+                b.ToTable("cookie_probe_state", "youtube");
+            });
+
+        modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.CookieProbeTargetEntity", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("Target")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("target");
+
+                b.Property<int>("FailureCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("failure_count");
+
+                b.Property<DateTime>("FirstFailedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_failed_at_utc");
+
+                b.Property<DateTime?>("LastCheckedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_checked_at_utc");
+
+                b.Property<string>("LastCheckedMessage")
+                    .HasColumnType("text")
+                    .HasColumnName("last_checked_message");
+
+                b.Property<string>("LastCheckedOutcome")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("last_checked_outcome");
+
+                b.Property<DateTime>("LastFailedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_failed_at_utc");
+
+                b.HasKey("Provider", "Target");
+
+                b.HasIndex("Provider", "LastCheckedAtUtc")
+                    .HasDatabaseName("ix_cookie_probe_targets_provider_last_checked_at_utc");
+
+                b.ToTable("cookie_probe_targets", "youtube");
+            });
+
+        modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.CookieUserscriptStateEntity", b =>
+            {
+                b.Property<string>("Provider")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("LastClientLogAction")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("last_client_log_action");
+
+                b.Property<DateTime?>("LastClientLogAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_client_log_at_utc");
+
+                b.Property<string>("LastClientLogLevel")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("last_client_log_level");
+
+                b.Property<string>("LastClientLogMessage")
+                    .HasColumnType("text")
+                    .HasColumnName("last_client_log_message");
+
+                b.Property<DateTime?>("LastSeenAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_seen_at_utc");
+
+                b.Property<string>("LastSeenKind")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("last_seen_kind");
+
+                b.Property<DateTime?>("LastSyncAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_sync_at_utc");
+
+                b.Property<int?>("LastSyncComparedJarRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("last_sync_compared_jar_revision");
+
+                b.Property<int?>("LastSyncCookieCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("last_sync_cookie_count");
+
+                b.Property<string>("LastSyncDomains")
+                    .HasColumnType("text")
+                    .HasColumnName("last_sync_domains");
+
+                b.Property<bool?>("LastSyncMatchesJar")
+                    .HasColumnType("boolean")
+                    .HasColumnName("last_sync_matches_jar");
+
+                b.Property<string>("LastSyncMessage")
+                    .HasColumnType("text")
+                    .HasColumnName("last_sync_message");
+
+                b.Property<string>("LastSyncOutcome")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("last_sync_outcome");
+
+                b.Property<int?>("LastSyncRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("last_sync_revision");
+
+                b.Property<string>("LoaderVersion")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("loader_version");
+
+                b.Property<int?>("ScriptRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("script_revision");
+
+                b.HasKey("Provider");
+
+                b.ToTable("cookie_userscript_state", "youtube");
             });
 
         modelBuilder.Entity("MARS.YouTube.Infrastructure.Postgres.Data.UserscriptRevisionEntity", b =>

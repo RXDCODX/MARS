@@ -15,6 +15,8 @@ public static class UserscriptTemplate
 // @version      __VERSION__
 // @description  Загружает редактируемый скрипт синхронизации cookies MARS
 // @match        https://*.youtube.com/*
+// @match        https://*.google.com/*
+// @match        https://*.googlevideo.com/*
 // @match        https://*.yandex.ru/*
 // @match        https://*.yandex.com/*
 // @match        https://*.yandex.net/*
@@ -43,6 +45,7 @@ public static class UserscriptTemplate
   };
   var hostname = String(location.hostname || '').toLowerCase();
   var provider = null;
+  var scriptRevision = null;
   var yandexMusicHosts = ['music.yandex.ru', 'music.yandex.com', 'music.yandex.kz', 'music.yandex.by', 'music.yandex.ua'];
 
   function matchesRoot(host, root) {
@@ -75,7 +78,9 @@ public static class UserscriptTemplate
         provider: provider,
         level: sanitizeLogText(level, 16).toLowerCase(),
         action: sanitizeLogText(action, 64).toLowerCase(),
-        message: sanitizeLogText(message, 1000)
+        message: sanitizeLogText(message, 1000),
+        loaderVersion: loaderVersion,
+        scriptRevision: scriptRevision
       };
       GM_xmlhttpRequest({
         method: 'POST',
@@ -87,6 +92,48 @@ public static class UserscriptTemplate
       });
     } catch (e) {}
   }
+
+  var heartbeatIntervalMs = 300000;
+  var lastHeartbeatAt = 0;
+
+  function sendHeartbeat(reason) {
+    try {
+      if (typeof GM_xmlhttpRequest !== 'function') {
+        return;
+      }
+      lastHeartbeatAt = Date.now();
+      var payload = {
+        provider: provider,
+        level: 'info',
+        action: 'heartbeat',
+        message: 'Userscript активен (' + reason + ').',
+        loaderVersion: loaderVersion,
+        scriptRevision: scriptRevision
+      };
+      GM_xmlhttpRequest({
+        method: 'POST',
+        url: baseUrl + '/api/YouTube/cookies/userscript/client-log',
+        headers: { 'Content-Type': 'application/json' },
+        data: JSON.stringify(payload),
+        onerror: function () {},
+        ontimeout: function () {}
+      });
+    } catch (e) {}
+  }
+
+  sendHeartbeat('startup');
+  try {
+    setInterval(function () {
+      sendHeartbeat('interval');
+    }, heartbeatIntervalMs);
+  } catch (e) {}
+  try {
+    window.addEventListener('focus', function () {
+      if (Date.now() - lastHeartbeatAt >= heartbeatIntervalMs) {
+        sendHeartbeat('focus');
+      }
+    });
+  } catch (e) {}
 
   function notify(text) {
     try {
@@ -239,7 +286,7 @@ public static class UserscriptTemplate
   }
 
   function executeBody(runtime) {
-    var scriptRevision = Number(runtime.revision);
+    scriptRevision = Number(runtime.revision);
     var source = String(runtime.content);
     var stage = 'newFunction';
     try {

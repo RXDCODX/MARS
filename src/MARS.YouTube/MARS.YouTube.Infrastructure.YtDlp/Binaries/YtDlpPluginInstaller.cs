@@ -12,23 +12,11 @@ public sealed class YtDlpPluginInstaller(
     ILogger<YtDlpPluginInstaller> logger
 ) : IYtDlpPluginInstaller
 {
-    private const string PoTokenFileName = "bgutil-ytdlp-pot-provider.zip";
     private const string YandexMusicFileName = "yt-dlp-yandex-music.whl";
 
     public async Task EnsureInstalledAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
-
-        if (settings.HasPoTokenPluginUrl)
-        {
-            await EnsurePluginInstalledAsync(
-                settings,
-                settings.PoTokenPluginUrl,
-                PoTokenFileName,
-                "PO token plugin",
-                cancellationToken
-            );
-        }
 
         if (settings.HasYandexMusicPluginUrl)
         {

@@ -70,6 +70,12 @@ public static class YouTubeServiceCollectionExtensions
         services.TryAddSingleton<IManagedCookieStore, UnconfiguredManagedCookieStore>();
         services.TryAddSingleton<ICookieUserscriptStore, UnconfiguredCookieUserscriptStore>();
         services.TryAddSingleton<ICookieEventStore, UnconfiguredCookieEventStore>();
+        services.TryAddSingleton<ICookieProbeTargetStore, UnconfiguredCookieProbeTargetStore>();
+        services.TryAddSingleton<
+            ICookieUserscriptStateStore,
+            UnconfiguredCookieUserscriptStateStore
+        >();
+        services.TryAddSingleton<ICookieProbeStateStore, UnconfiguredCookieProbeStateStore>();
         services.AddSingleton<ICookiePayloadProtector, DataProtectionCookieProtector>();
         services.AddSingleton<ManagedCookieRuntime>();
         services.AddSingleton<IManagedCookieRuntime>(sp =>
@@ -82,8 +88,10 @@ public static class YouTubeServiceCollectionExtensions
         services.AddSingleton<ICookieEventRecorder, CookieEventRecorder>();
         services.AddSingleton<ICookieUserscriptService, CookieUserscriptService>();
         services.AddSingleton<ICookieLogsService, CookieLogsService>();
+        services.AddSingleton<ICookieHealthService, CookieHealthService>();
         services.AddSingleton<ICookieNotificationSender, GrpcTelegramCookieNotificationSender>();
         services.AddSingleton<ICookieNotifier, CookieNotifier>();
+        services.AddSingleton<ICookieProbeTargetRecorder, CookieProbeTargetRecorder>();
         services.AddSingleton<IManagedCookiesService, ManagedCookiesService>();
         services.AddSingleton<IYtDlpRunner, YtDlpRunner>();
         services.AddSingleton<IYouTubeStatusSource, YtDlpStatusSource>();

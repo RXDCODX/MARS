@@ -44,8 +44,6 @@ public sealed class YtDlpUpdateWorker(
             }
         }
 
-        WarnIfPoTokenPluginIsMissing(settings);
-
         using var timer = new PeriodicTimer(settings.UpdateInterval);
 
         try
@@ -118,34 +116,6 @@ public sealed class YtDlpUpdateWorker(
         catch (Exception exception)
         {
             logger.LogWarning(exception, "yt-dlp update failed; the current version stays active.");
-        }
-    }
-
-    private void WarnIfPoTokenPluginIsMissing(YouTubeOptions settings)
-    {
-        if (!settings.HasPoTokenProvider)
-        {
-            return;
-        }
-
-        try
-        {
-            var hasPlugin =
-                Directory.Exists(settings.PluginsDirectory)
-                && Directory.EnumerateFileSystemEntries(settings.PluginsDirectory).Any();
-
-            if (!hasPlugin)
-            {
-                logger.LogWarning(
-                    "YouTube:PoTokenProviderUrl is set, but no yt-dlp plugin is installed in {PluginsDirectory}."
-                        + " PO tokens will not be provided until the bgutil plugin is present.",
-                    settings.PluginsDirectory
-                );
-            }
-        }
-        catch (IOException exception)
-        {
-            logger.LogWarning(exception, "Failed to inspect the yt-dlp plugins directory.");
         }
     }
 }
