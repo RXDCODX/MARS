@@ -90,6 +90,7 @@ const youtubeStatus = (
   verificationStatus: "verified",
   verificationMessage: "Cookies проверены через yt-dlp.",
   cookieCount: 12,
+  probeTargetCount: 2,
   domains: ["youtube.com", "google.com"],
   revision: 3,
   environmentFallbackConfigured: true,
@@ -108,6 +109,7 @@ const yandexStatus = (
   verificationStatus: "never",
   verificationMessage: undefined,
   cookieCount: 0,
+  probeTargetCount: 0,
   domains: [],
   revision: 0,
   environmentFallbackConfigured: true,
@@ -284,6 +286,8 @@ describe("MediaCookiesPage", () => {
     expect(within(youtube).getByText("Управляемые cookies MARS")).toBeTruthy();
     expect(within(youtube).getByText("Активны")).toBeTruthy();
     expect(within(youtube).getByText("12")).toBeTruthy();
+    expect(within(youtube).getByText("Пробных треков")).toBeTruthy();
+    expect(within(youtube).getByText("2")).toBeTruthy();
     expect(within(youtube).getByText("youtube.com, google.com")).toBeTruthy();
     expect(within(youtube).getByText("Проверены")).toBeTruthy();
     expect(
@@ -311,6 +315,12 @@ describe("MediaCookiesPage", () => {
     ).toBeTruthy();
     expect(within(yandex).getByText("Активны")).toBeTruthy();
     expect(within(yandex).getByText("Не проверялись")).toBeTruthy();
+    expect(
+      within(yandex)
+        .getByText("Пробных треков")
+        .closest("div")
+        ?.querySelector("dd")
+    ).toHaveTextContent("0");
     expect(within(yandex).getAllByText("—").length).toBeGreaterThanOrEqual(3);
     expect(
       within(yandex).getByRole("button", {
@@ -480,6 +490,7 @@ describe("MediaCookiesPage", () => {
       providers: [
         youtubeStatus({
           cookieCount: 7,
+          probeTargetCount: 3,
           domains: ["youtube.com"],
           updatedAt: "2026-12-20T11:00:00Z",
         }),
@@ -519,6 +530,7 @@ describe("MediaCookiesPage", () => {
     });
     expect(await within(youtube).findByText("Cookies сохранены")).toBeTruthy();
     expect(await within(youtube).findByText("7")).toBeTruthy();
+    expect(await within(youtube).findByText("3")).toBeTruthy();
     expect(within(youtube).queryByText(/Выбран файл:/)).toBeNull();
   });
 

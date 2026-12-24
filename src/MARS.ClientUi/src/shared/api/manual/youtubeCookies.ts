@@ -50,6 +50,7 @@ export interface MediaCookieProviderStatusDto {
   verificationStatus: MediaCookieVerificationStatus | string;
   verificationMessage?: string | null;
   cookieCount: number;
+  probeTargetCount: number;
   domains: string[];
   revision: number;
   environmentFallbackConfigured: boolean;
