@@ -29,9 +29,11 @@ namespace MARS.SoundRequest.Tests.Services;
 /// Команды SoundRequest: разбор ссылки, постановка в очередь, позиция в очереди
 /// и ожидаемое время.
 ///
-/// Разбор ссылки проверяется через <c>AddTrackAsync</c>, а не вызовом приватных
-/// помощников: правильный ответ — это ответ, который увидит зритель, а не то,
-/// что вернул внутренний метод.
+/// Основной путь проверяется через публичные команды (<c>AddTrackAsync</c> и
+/// <c>AddPlaylistAsync</c>): правильный ответ — это тот, который увидит зритель.
+/// Отдельные граничные случаи приватных помощников (форматирование ожидания,
+/// разбор идентификаторов и нормализация ссылок) проверяются напрямую, чтобы
+/// зафиксировать формат и распознавание ссылок.
 /// </summary>
 public class SoundRequestCommandsServiceTests : IDisposable
 {
@@ -1938,11 +1940,33 @@ public class SoundRequestCommandsServiceTests : IDisposable
         Assert.Equal("автозапуск", currentState.CurrentQueueItem!.Track!.TrackName);
     }
 
+    /// <summary>
+    /// Пока плеер остановлен, приём реквестов закрыт и для трека из сущности:
+    /// иначе треки копились бы в очереди и включались разом при запуске.
+    /// </summary>
     [Fact]
-    public async Task AddTrackFromUrlAutoPlaysWhenNoCurrentItem()
+    public async Task AddTrackEntityWithStoppedPlayerRefusesRequest()
     {
         await InitializeAsync();
-        await _stateManager.SetPlaybackStateAsync(PlaybackState.Playing, notify: false);
+
+        var answer = await _commands.AddTrackAsync(
+            Track("стоп"),
+            "viewer",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Прием реквестов приостановлен - плеер остановлен", answer);
+        Assert.Empty(await _queue.GetQueueAsync());
+    }
+
+    [Theory]
+    [InlineData(PlaybackState.Playing)]
+    [InlineData(PlaybackState.Paused)]
+    [InlineData(PlaybackState.WaitingForTrack)]
+    public async Task AddTrackFromUrlAutoPlaysWhenNoCurrentItem(PlaybackState state)
+    {
+        await InitializeAsync();
+        await _stateManager.SetPlaybackStateAsync(state, notify: false);
         const string videoId = "dQw4w9WgXcQ";
         _youTubeApi
             .Setup(api =>
@@ -1988,6 +2012,7 @@ public class SoundRequestCommandsServiceTests : IDisposable
     [Theory]
     [InlineData(PlaybackState.Playing)]
     [InlineData(PlaybackState.Paused)]
+    [InlineData(PlaybackState.WaitingForTrack)]
     public async Task AddPlaylistAutoPlaysFirstTrackWhenNoCurrentItem(PlaybackState state)
     {
         await InitializeAsync();
@@ -2017,6 +2042,42 @@ public class SoundRequestCommandsServiceTests : IDisposable
         Assert.NotNull(currentState.CurrentQueueItem);
         Assert.Equal("Первый плейлиста", currentState.CurrentQueueItem!.Track!.TrackName);
         Assert.Equal(2, await _queue.GetQueueCountAsync());
+    }
+
+    [Fact]
+    public async Task AddPlaylistWithExistingCurrentItemDoesNotAutoPlay()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        var before = await _stateManager.GetStateAsync();
+        _youTubeApi
+            .Setup(api =>
+                api.GetPlaylistVideosAsync(
+                    "https://youtube.com/playlist?list=PL1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync([
+                Video("dQw4w9WgXcQ", "Первый плейлиста"),
+                Video("9bZkp7q19f0", "Второй плейлиста"),
+            ]);
+
+        var answer = await _commands.AddPlaylistAsync(
+            "https://youtube.com/playlist?list=PL1",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Добавлено треков: 2", answer);
+        var currentState = await _stateManager.GetStateAsync();
+        Assert.Equal(before.CurrentQueueItemId, currentState.CurrentQueueItemId);
+        Assert.Equal("первый", currentState.CurrentQueueItem!.Track!.TrackName);
+        var queue = await _queue.GetQueueAsync();
+        Assert.Equal(
+            ["первый", "Первый плейлиста", "Второй плейлиста"],
+            queue.Select(item => item.Track!.TrackName)
+        );
     }
 
     [Fact]
