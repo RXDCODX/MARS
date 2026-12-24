@@ -49,12 +49,11 @@ export function OverlayVideo({
   }
 
   const isYouTubeAudioOnly = !isHidden && isAudioOnlyVideoTrack(currentTrack);
-  const showsAudioCover =
+  const hidesPlayer =
     !isHidden &&
-    (isExternalAudioTrack(currentTrack) || isYouTubeAudioOnly) &&
-    Boolean(currentTrack.artworkUrl);
-  const showsAudioPlaceholder = isYouTubeAudioOnly && !currentTrack.artworkUrl;
-  const showsCover = showsAudioCover || showsAudioPlaceholder;
+    (isExternalAudioTrack(currentTrack) || isAudioOnlyVideoTrack(currentTrack));
+  const showsCover =
+    hidesPlayer && (isYouTubeAudioOnly || Boolean(currentTrack.artworkUrl));
 
   return (
     <div
@@ -71,7 +70,7 @@ export function OverlayVideo({
     >
       <div
         ref={playerContainerRef}
-        className={showsCover ? styles.hiddenPlayer : styles.playerLayer}
+        className={hidesPlayer ? styles.hiddenPlayer : styles.playerLayer}
       />
 
       {showsCover && (

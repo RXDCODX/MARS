@@ -250,12 +250,12 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     renderModal();
 
     const input = screen.getByTestId("input-add-track-query");
-    await user.type(input, "nightcall");
-    await user.click(screen.getByTestId("button-add-track-submit"));
+    fireEvent.change(input, { target: { value: "nightcall" } });
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
     await screen.findByTestId("add-track-search-result");
 
     fireEvent.change(input, { target: { value: "nightcall remix" } });
-    await user.click(screen.getByTestId("button-add-track-submit"));
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
 
     expect(
       await screen.findByTestId("add-track-search-loading")
@@ -272,7 +272,6 @@ describe("AddTrackModal: поиск и выбор трека", () => {
   });
 
   it("отменяет прошлый запрос при вводе и не показывает его ошибку поверх нового", async () => {
-    const user = userEvent.setup();
     const first = Promise.withResolvers<{ results: []; error: string }>();
     const second = Promise.withResolvers<{
       results: (typeof searchResult)[];
@@ -303,15 +302,15 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     renderModal();
 
     const input = screen.getByTestId("input-add-track-query");
-    await user.type(input, "nightcall");
-    await user.click(screen.getByTestId("button-add-track-submit"));
-    await waitFor(() => expect(firstSignal.current).toBeDefined());
+    fireEvent.change(input, { target: { value: "nightcall" } });
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
+    expect(firstSignal.current).toBeDefined();
 
     fireEvent.change(input, { target: { value: "other track" } });
     expect(firstSignal.current?.aborted).toBe(true);
 
-    await user.click(screen.getByTestId("button-add-track-submit"));
-    await waitFor(() => expect(secondSignal.current).toBeDefined());
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
+    expect(secondSignal.current).toBeDefined();
     expect(secondSignal.current?.aborted).toBe(false);
 
     act(() => {
@@ -330,7 +329,6 @@ describe("AddTrackModal: поиск и выбор трека", () => {
   });
 
   it("отменяет активный поиск при закрытии", async () => {
-    const user = userEvent.setup();
     const signals: AbortSignal[] = [];
     hookMocks.search.mockImplementation(
       (_query: string, options: { signal?: AbortSignal }) => {
@@ -344,16 +342,15 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     renderModal();
     const input = screen.getByTestId("input-add-track-query");
 
-    await user.type(input, "nightcall");
-    await user.click(screen.getByTestId("button-add-track-submit"));
+    fireEvent.change(input, { target: { value: "nightcall" } });
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
     expect(signals[0]?.aborted).toBe(false);
 
-    await user.click(screen.getByTestId("button-add-track-cancel"));
+    fireEvent.click(screen.getByTestId("button-add-track-cancel"));
     expect(signals[0]?.aborted).toBe(true);
   });
 
   it("отменяет активный поиск при размонтировании", async () => {
-    const user = userEvent.setup();
     const signals: AbortSignal[] = [];
     hookMocks.search.mockImplementation(
       (_query: string, options: { signal?: AbortSignal }) => {
@@ -367,8 +364,8 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     const { unmount } = renderModal();
     const input = screen.getByTestId("input-add-track-query");
 
-    await user.type(input, "nightcall");
-    await user.click(screen.getByTestId("button-add-track-submit"));
+    fireEvent.change(input, { target: { value: "nightcall" } });
+    fireEvent.click(screen.getByTestId("button-add-track-submit"));
     expect(signals[0]?.aborted).toBe(false);
 
     unmount();

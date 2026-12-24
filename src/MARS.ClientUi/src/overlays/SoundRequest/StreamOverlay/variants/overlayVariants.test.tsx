@@ -271,6 +271,23 @@ describe("StreamOverlayHost", () => {
       }
     );
 
+    it("внешний аудио-трек без обложки в режиме видео держит плеер скрытым", async () => {
+      selectVariant(variantId);
+      seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+      seedExternalAudioTrack({ ...YANDEX_MUSIC_TRACK, artworkUrl: undefined });
+
+      render(<StreamOverlayHost />);
+
+      expect(
+        await screen.findByTestId(variantTestId, undefined, { timeout: 5000 })
+      ).toHaveAttribute("data-video-state", "video");
+      expect(screen.queryByTestId("overlay-audio-cover")).toBeNull();
+      expect(screen.queryByTestId("overlay-video-unavailable")).toBeNull();
+      expect(
+        screen.getByTestId("overlay-video").firstElementChild?.className
+      ).toContain("_hiddenPlayer_");
+    });
+
     it("YouTube-трек с аудио-кешем показывает обложку и подпись вместо видео", async () => {
       selectVariant(variantId);
       seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });

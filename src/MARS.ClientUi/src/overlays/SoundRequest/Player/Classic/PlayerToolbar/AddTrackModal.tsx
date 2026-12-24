@@ -42,10 +42,14 @@ function AddTrackModalComponent() {
   const [error, setError] = useState<ModalError>();
 
   const isDirectInput = isDirectTrackInput(query);
+  const trimmedQuery = query.trim();
   const hasResults = results !== undefined && results.length > 0;
   const isEmptyResult =
-    !isSearching && !error && results !== undefined && results.length === 0;
-  const trimmedQuery = query.trim();
+    !isSearching &&
+    !error &&
+    results !== undefined &&
+    results.length === 0 &&
+    searchedQuery === trimmedQuery;
 
   const abortPendingSearch = useCallback(() => {
     searchAbortReference.current?.abort();
