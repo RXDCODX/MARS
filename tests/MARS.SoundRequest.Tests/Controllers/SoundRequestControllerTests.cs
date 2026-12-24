@@ -501,6 +501,109 @@ public class SoundRequestControllerTests : IDisposable
         Assert.Equal("dQw4w9WgXcQ", result.Result.VideoId);
     }
 
+    [Fact]
+    public async Task DeleteFromQueueWhenCurrentItemIsReferencedByPlayerStateDeletesItem()
+    {
+        await StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var currentItem = await AddToQueueAsync("Current");
+        await _player.PlayAsync(currentItem, cancellationToken);
+
+        var result = Unwrap(await _controller.DeleteFromQueue(currentItem.Id, cancellationToken));
+
+        Assert.True(result.Success);
+        var state = await _stateManager.GetStateAsync();
+        Assert.Equal(PlaybackState.Stopped, state.State);
+        Assert.Null(state.CurrentQueueItemId);
+        Assert.Empty(await _queue.GetQueueAsync());
+
+        await using var database = await _factory.CreateDbContextAsync(cancellationToken);
+        Assert.False(
+            await database.QueueItems.AnyAsync(item => item.Id == currentItem.Id, cancellationToken)
+        );
+    }
+
+    [Fact]
+    public void GetPlayerStateWhenDependenciesFailReturnsFailedEnvelope()
+    {
+        var result = Unwrap(CreateFailingController().GetPlayerState());
+
+        Assert.False(result.Success);
+        Assert.Equal("Ошибка при получении состояния плеера", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task GetQueueWhenDependenciesFailReturnsFailedEnvelope()
+    {
+        var result = Unwrap(
+            await CreateFailingController().GetQueue(TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Equal("Ошибка при получении очереди", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task GetHistoryWhenDependenciesFailReturnsFailedEnvelope()
+    {
+        var result = Unwrap(
+            await CreateFailingController().GetHistory(20, TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Equal("Ошибка при получении истории", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task GetCurrentSongWhenDependenciesFailReturnsFailedEnvelope()
+    {
+        var result = Unwrap(
+            await CreateFailingController().GetCurrentSong(TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Equal("Ошибка при получении текущей песни", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task DeleteFromQueueWhenDependenciesFailReturnsFailedEnvelope()
+    {
+        var result = Unwrap(
+            await CreateFailingController()
+                .DeleteFromQueue(Guid.NewGuid(), TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Equal("Ошибка при удалении элемента из очереди", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AddTrackWhenDependenciesFailReturnsFailedEnvelope()
+    {
+        var result = Unwrap(
+            await CreateFailingController()
+                .AddTrack("track name", TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Equal("Ошибка при добавлении трека в очередь", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task PlayQueueItemNowWhenDependenciesFailReturnsFailedEnvelope()
+    {
+        var result = Unwrap(
+            await CreateFailingController()
+                .PlayQueueItemNow(Guid.NewGuid(), TestContext.Current.CancellationToken)
+        );
+
+        Assert.False(result.Success);
+        Assert.Equal("Ошибка при воспроизведении трека", result.ErrorMessage);
+    }
+
+    private static SoundRequestController CreateFailingController() =>
+        new(null!, null!, null!, null!, NullLogger<SoundRequestController>.Instance);
+
     private static BaseTrackInfo Track(string name) =>
         new()
         {
