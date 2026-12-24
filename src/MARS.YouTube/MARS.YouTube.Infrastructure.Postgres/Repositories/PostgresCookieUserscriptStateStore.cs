@@ -102,31 +102,36 @@ public sealed class PostgresCookieUserscriptStateStore(
         );
     }
 
-    public async Task RecordVersionAsync(
+    public Task RecordVersionAsync(
         CookieProvider provider,
         string? loaderVersion,
         int? scriptRevision,
         CancellationToken cancellationToken
-    )
-    {
-        await migrationRunner.EnsureReadyAsync(cancellationToken);
-        await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        var slug = CookieProviderIds.ToSlug(provider);
-        var version = Truncate(loaderVersion, 64);
-
-        await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO youtube.cookie_userscript_state
-                (provider, loader_version, script_revision)
-            VALUES
-                ({slug}, {version}, {scriptRevision})
-            ON CONFLICT (provider) DO UPDATE SET
-                loader_version = COALESCE(EXCLUDED.loader_version, youtube.cookie_userscript_state.loader_version),
-                script_revision = COALESCE(EXCLUDED.script_revision, youtube.cookie_userscript_state.script_revision)
-            """,
+    ) =>
+        RecordVersionCoreAsync(
+            provider,
+            loaderVersion,
+            scriptRevision,
+            DateTimeOffset.UtcNow,
+            advanceLastSeen: false,
             cancellationToken
         );
-    }
+
+    public Task RecordVersionAsync(
+        CookieProvider provider,
+        string? loaderVersion,
+        int? scriptRevision,
+        DateTimeOffset observedAtUtc,
+        CancellationToken cancellationToken
+    ) =>
+        RecordVersionCoreAsync(
+            provider,
+            loaderVersion,
+            scriptRevision,
+            observedAtUtc,
+            advanceLastSeen: true,
+            cancellationToken
+        );
 
     public async Task RecordSyncAsync(
         CookieSyncAttempt attempt,
@@ -159,6 +164,60 @@ public sealed class PostgresCookieUserscriptStateStore(
                 last_sync_revision = EXCLUDED.last_sync_revision,
                 last_sync_compared_jar_revision = EXCLUDED.last_sync_compared_jar_revision,
                 last_sync_matches_jar = EXCLUDED.last_sync_matches_jar
+            WHERE youtube.cookie_userscript_state.last_sync_at_utc IS NULL
+                OR youtube.cookie_userscript_state.last_sync_at_utc <= EXCLUDED.last_sync_at_utc
+            """,
+            cancellationToken
+        );
+    }
+
+    private async Task RecordVersionCoreAsync(
+        CookieProvider provider,
+        string? loaderVersion,
+        int? scriptRevision,
+        DateTimeOffset observedAtUtc,
+        bool advanceLastSeen,
+        CancellationToken cancellationToken
+    )
+    {
+        await migrationRunner.EnsureReadyAsync(cancellationToken);
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var slug = CookieProviderIds.ToSlug(provider);
+        var version = Truncate(loaderVersion, 64);
+        var observedAt = observedAtUtc.UtcDateTime;
+
+        if (advanceLastSeen)
+        {
+            await context.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO youtube.cookie_userscript_state
+                    (provider, last_seen_at_utc, last_seen_kind, loader_version, script_revision)
+                VALUES
+                    ({slug}, {observedAt}, 'sync', {version}, {scriptRevision})
+                ON CONFLICT (provider) DO UPDATE SET
+                    last_seen_at_utc = EXCLUDED.last_seen_at_utc,
+                    last_seen_kind = COALESCE(youtube.cookie_userscript_state.last_seen_kind, EXCLUDED.last_seen_kind),
+                    loader_version = COALESCE(EXCLUDED.loader_version, youtube.cookie_userscript_state.loader_version),
+                    script_revision = COALESCE(EXCLUDED.script_revision, youtube.cookie_userscript_state.script_revision)
+                WHERE youtube.cookie_userscript_state.last_seen_at_utc IS NULL
+                    OR youtube.cookie_userscript_state.last_seen_at_utc <= EXCLUDED.last_seen_at_utc
+                """,
+                cancellationToken
+            );
+            return;
+        }
+
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO youtube.cookie_userscript_state
+                (provider, loader_version, script_revision)
+            VALUES
+                ({slug}, {version}, {scriptRevision})
+            ON CONFLICT (provider) DO UPDATE SET
+                loader_version = COALESCE(EXCLUDED.loader_version, youtube.cookie_userscript_state.loader_version),
+                script_revision = COALESCE(EXCLUDED.script_revision, youtube.cookie_userscript_state.script_revision)
+            WHERE youtube.cookie_userscript_state.last_seen_at_utc IS NULL
+                OR youtube.cookie_userscript_state.last_seen_at_utc <= {observedAt}
             """,
             cancellationToken
         );
