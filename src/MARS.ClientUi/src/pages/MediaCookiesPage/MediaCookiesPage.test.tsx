@@ -1247,4 +1247,20 @@ describe("MediaCookiesPage", () => {
       screen.getByTestId("media-cookies-panel-cookies")
     ).not.toHaveAttribute("hidden");
   });
+
+  it("оставляет установку userscript на вкладке Userscript без данных health", async () => {
+    mocks.getHealth.mockRejectedValueOnce(new Error("Health недоступен"));
+
+    renderPage();
+    await waitForCards();
+    await screen.findByText("Не удалось загрузить состояние userscript");
+
+    expect(
+      screen.getByTestId("media-cookies-panel-userscript")
+    ).not.toHaveAttribute("hidden");
+    expect(
+      screen.getByTestId("media-cookie-userscript-installation")
+    ).toBeTruthy();
+    expect(screen.getByTestId("media-cookie-userscript-loader")).toBeTruthy();
+  });
 });

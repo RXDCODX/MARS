@@ -587,38 +587,22 @@ const MediaCookieUserscriptPanel = ({
       )}
 
       {health ? (
-        <>
-          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-            {PROVIDER_DEFINITIONS.map(definition => (
-              <UserscriptProviderCard
-                key={definition.provider}
-                provider={definition.provider}
-                title={definition.title}
-                providerHealth={health.providers.find(
-                  item => item.provider === definition.provider
-                )}
-                requesting={requesting[definition.provider]}
-                feedback={feedback[definition.provider]}
-                onRequestSync={() =>
-                  void runRequest(definition.provider, "sync")
-                }
-                onRequestPing={() =>
-                  void runRequest(definition.provider, "ping")
-                }
-              />
-            ))}
-          </div>
-
-          <div
-            className="flex flex-col gap-2"
-            data-testid="media-cookie-userscript-installation"
-          >
-            <p className="m-0 text-sm font-medium">
-              Установка и обновление userscript
-            </p>
-            <MediaCookieUserscriptLoaderCard api={api} />
-          </div>
-        </>
+        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+          {PROVIDER_DEFINITIONS.map(definition => (
+            <UserscriptProviderCard
+              key={definition.provider}
+              provider={definition.provider}
+              title={definition.title}
+              providerHealth={health.providers.find(
+                item => item.provider === definition.provider
+              )}
+              requesting={requesting[definition.provider]}
+              feedback={feedback[definition.provider]}
+              onRequestSync={() => void runRequest(definition.provider, "sync")}
+              onRequestPing={() => void runRequest(definition.provider, "ping")}
+            />
+          ))}
+        </div>
       ) : loading ? (
         <Card>
           <StateBlock.Loading description="Загрузка состояния userscript..." />
@@ -647,6 +631,16 @@ const MediaCookieUserscriptPanel = ({
           <StateBlock.Empty description="Состояние userscript недоступно." />
         </Card>
       )}
+
+      <div
+        className="flex flex-col gap-2"
+        data-testid="media-cookie-userscript-installation"
+      >
+        <p className="m-0 text-sm font-medium">
+          Установка и обновление userscript
+        </p>
+        <MediaCookieUserscriptLoaderCard api={api} />
+      </div>
     </section>
   );
 };
