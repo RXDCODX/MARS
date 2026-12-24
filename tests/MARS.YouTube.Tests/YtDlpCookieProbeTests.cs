@@ -532,7 +532,12 @@ public class YtDlpCookieProbeTests : IDisposable
         );
 
         Assert.Equal(CookieProbeOutcome.Unavailable, result.Outcome);
-        Assert.Empty(store.MarkedChecked);
+        Assert.Equal(CookieProbeStage.Canary, result.Stage);
+        Assert.Equal(target, result.FailedTarget);
+        var checkResult = Assert.Single(store.CheckResults);
+        Assert.Equal(CookieProbeOutcome.Unavailable, checkResult.Outcome);
+        Assert.Equal(target, checkResult.Target);
+        Assert.False(string.IsNullOrWhiteSpace(checkResult.Message));
         Assert.Empty(store.Removed);
     }
 
