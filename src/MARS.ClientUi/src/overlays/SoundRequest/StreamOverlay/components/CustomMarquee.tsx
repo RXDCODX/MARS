@@ -6,7 +6,6 @@ import styles from "./CustomMarquee.module.scss";
 interface CustomMarqueeProperties {
   children: ReactNode;
   speed?: number; // пиксели в секунду (по умолчанию 60)
-  gap?: number; // зазор между циклами в пиксельх (по умолчанию 240)
   trailingGapCount?: number;
   pauseOnHover?: boolean;
 }
@@ -18,7 +17,6 @@ interface CustomMarqueeProperties {
 export function CustomMarquee({
   children,
   speed = 60,
-  gap = 240,
   trailingGapCount = 0,
   pauseOnHover = false,
 }: CustomMarqueeProperties) {
@@ -71,9 +69,9 @@ export function CustomMarquee({
     );
   }
 
-  // Вычислить длительность анимации
-  const totalDistance = contentWidth + gap;
-  const duration = totalDistance / speed;
+  // Копии одинаковой ширины; сдвиг на -100% каждой копии даёт точный стык
+  // цикла при любой ширине контента (без зазора, который не участвует в анимации).
+  const duration = contentWidth / speed;
 
   return (
     <div
@@ -83,7 +81,6 @@ export function CustomMarquee({
       style={
         {
           "--marquee-duration": `${duration}s`,
-          "--marquee-distance": `-${totalDistance}px`,
           "--marquee-paused": isHovered && pauseOnHover ? "paused" : "running",
         } as CSSProperties
       }

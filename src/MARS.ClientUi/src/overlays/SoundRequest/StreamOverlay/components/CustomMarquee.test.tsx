@@ -26,7 +26,7 @@ describe("CustomMarquee", () => {
 
     try {
       const { container } = render(
-        <CustomMarquee speed={100} gap={40} trailingGapCount={2} pauseOnHover>
+        <CustomMarquee speed={100} trailingGapCount={2} pauseOnHover>
           Трек
         </CustomMarquee>
       );
@@ -35,7 +35,7 @@ describe("CustomMarquee", () => {
       expect(screen.getAllByText("Трек")).toHaveLength(2);
 
       const box = container.firstElementChild as HTMLElement;
-      expect(box.style.getPropertyValue("--marquee-duration")).toBe("5.4s");
+      expect(box.style.getPropertyValue("--marquee-duration")).toBe("5s");
       expect(box.style.getPropertyValue("--marquee-paused")).toBe("running");
 
       fireEvent.mouseEnter(box);
