@@ -1,9 +1,11 @@
+import { Music2 } from "lucide-react";
+
 import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
 import { useInjectStyles } from "@/shared/hooks/useInjectStyles";
 
 import { CommandCarousel } from "./CommandCarousel";
 import { InfoBar } from "./InfoBar";
-import { isExternalAudioTrack } from "./playerSource";
+import { isAudioOnlyVideoTrack, isExternalAudioTrack } from "./playerSource";
 import styles from "./UnifiedPlayerView.module.scss";
 import { useStreamMediaPlayer } from "./useStreamMediaPlayer";
 import { useUnifiedPlayerViewModel } from "./useUnifiedPlayerViewModel";
@@ -62,10 +64,14 @@ function UnifiedPlayerViewComponent() {
     playerState.state !== PlayerStateStateEnum.Playing;
 
   const showCachePending = playbackInfo.isWaitingForCache && !isAudioOnlyMode;
+  const isYouTubeAudioOnly = isAudioOnlyVideoTrack(currentTrack);
   const showsAudioCover =
     isVideoMode &&
-    isExternalAudioTrack(currentTrack) &&
+    (isExternalAudioTrack(currentTrack) || isYouTubeAudioOnly) &&
     Boolean(currentTrack.artworkUrl);
+  const showsAudioPlaceholder =
+    isVideoMode && isYouTubeAudioOnly && !currentTrack.artworkUrl;
+  const showsVideoUnavailable = isVideoMode && isYouTubeAudioOnly;
 
   // In video mode, show command carousel in the player area when paused/stopped
   const showCommandsInVideoArea = isVideoMode && isNotPlaying && currentTrack;
@@ -76,7 +82,9 @@ function UnifiedPlayerViewComponent() {
   );
 
   const playerClassName =
-    isVideoMode && !showsAudioCover ? styles.videoPlayer : styles.hiddenPlayer;
+    isVideoMode && !showsAudioCover && !showsAudioPlaceholder
+      ? styles.videoPlayer
+      : styles.hiddenPlayer;
   const containerClassName = isVideoMode
     ? styles.videoContainer
     : isNoVideoMode
@@ -86,13 +94,33 @@ function UnifiedPlayerViewComponent() {
 
   return (
     <div className={containerClassName}>
-      {showsAudioCover && currentTrack?.artworkUrl && (
+      {(showsAudioCover || showsAudioPlaceholder) && (
         <div className={styles.audioCover} data-testid="player-audio-cover">
-          <img
-            src={currentTrack.artworkUrl}
-            alt=""
-            className={styles.audioCoverImage}
-          />
+          {currentTrack.artworkUrl ? (
+            <img
+              src={currentTrack.artworkUrl}
+              alt=""
+              className={styles.audioCoverImage}
+            />
+          ) : (
+            <span
+              className={styles.audioCoverPlaceholder}
+              data-testid="player-audio-cover-placeholder"
+              aria-hidden="true"
+            >
+              <Music2 size={64} />
+            </span>
+          )}
+        </div>
+      )}
+
+      {showsVideoUnavailable && (
+        <div
+          className={styles.videoUnavailable}
+          role="status"
+          data-testid="player-video-unavailable"
+        >
+          Видео недоступно — играет аудио
         </div>
       )}
 

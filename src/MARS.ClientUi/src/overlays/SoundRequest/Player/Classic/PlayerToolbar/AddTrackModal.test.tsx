@@ -56,7 +56,9 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     await user.type(input, "never gonna{Enter}");
 
     await waitFor(() =>
-      expect(hookMocks.search).toHaveBeenCalledWith("never gonna")
+      expect(hookMocks.search).toHaveBeenCalledWith("never gonna", {
+        signal: expect.any(AbortSignal),
+      })
     );
 
     const result = await screen.findByTestId("add-track-search-result");
@@ -166,13 +168,227 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     await user.type(screen.getByTestId("input-add-track-query"), "nightcall");
 
     await waitFor(
-      () => expect(hookMocks.search).toHaveBeenCalledWith("nightcall"),
+      () =>
+        expect(hookMocks.search).toHaveBeenCalledWith("nightcall", {
+          signal: expect.any(AbortSignal),
+        }),
       { timeout: 1500 }
     );
     expect(
       await screen.findByTestId("add-track-search-result")
     ).toHaveTextContent("Never Gonna Give You Up");
     expect(hookMocks.addTrack).not.toHaveBeenCalled();
+  });
+
+  it("запускает автопоиск через 700 мс после ввода", () => {
+    vi.useFakeTimers();
+    try {
+      hookMocks.search.mockResolvedValue({ results: [searchResult] });
+      renderModal();
+
+      fireEvent.change(screen.getByTestId("input-add-track-query"), {
+        target: { value: "nightcall" },
+      });
+
+      act(() => {
+        vi.advanceTimersByTime(699);
+      });
+      expect(hookMocks.search).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(hookMocks.search).toHaveBeenCalledWith("nightcall", {
+        signal: expect.any(AbortSignal),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("не запускает автопоиск для одного символа", () => {
+    vi.useFakeTimers();
+    try {
+      renderModal();
+
+      fireEvent.change(screen.getByTestId("input-add-track-query"), {
+        target: { value: "n" },
+      });
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+
+      expect(hookMocks.search).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("явный поиск работает для одного символа", async () => {
+    const user = userEvent.setup();
+    hookMocks.search.mockResolvedValue({ results: [searchResult] });
+
+    renderModal();
+
+    await user.type(screen.getByTestId("input-add-track-query"), "n");
+    await user.click(screen.getByTestId("button-add-track-submit"));
+
+    await waitFor(() =>
+      expect(hookMocks.search).toHaveBeenCalledWith("n", {
+        signal: expect.any(AbortSignal),
+      })
+    );
+  });
+
+  it("оставляет старые результаты кликабельными и показывает лоадер во время нового поиска", async () => {
+    const user = userEvent.setup();
+    hookMocks.search
+      .mockResolvedValueOnce({ results: [searchResult] })
+      .mockReturnValueOnce(new Promise(() => {}));
+    hookMocks.addTrack.mockResolvedValue(true);
+
+    renderModal();
+
+    const input = screen.getByTestId("input-add-track-query");
+    await user.type(input, "nightcall");
+    await user.click(screen.getByTestId("button-add-track-submit"));
+    await screen.findByTestId("add-track-search-result");
+
+    fireEvent.change(input, { target: { value: "nightcall remix" } });
+    await user.click(screen.getByTestId("button-add-track-submit"));
+
+    expect(
+      await screen.findByTestId("add-track-search-loading")
+    ).toHaveTextContent("Поиск…");
+    const oldResult = screen.getByTestId("add-track-search-result");
+    expect(oldResult).toBeInTheDocument();
+    expect(oldResult).toBeEnabled();
+
+    await user.click(oldResult);
+
+    await waitFor(() =>
+      expect(hookMocks.addTrack).toHaveBeenCalledWith("dQw4w9WgXcQ")
+    );
+  });
+
+  it("отменяет прошлый запрос при вводе и не показывает его ошибку поверх нового", async () => {
+    const user = userEvent.setup();
+    const first = Promise.withResolvers<{ results: []; error: string }>();
+    const second = Promise.withResolvers<{
+      results: (typeof searchResult)[];
+    }>();
+    const firstSignal = { current: undefined as AbortSignal | undefined };
+    const secondSignal = { current: undefined as AbortSignal | undefined };
+
+    hookMocks.search
+      .mockImplementationOnce(
+        (
+          _query: string,
+          options: { signal?: AbortSignal }
+        ): Promise<{ results: []; error: string }> => {
+          firstSignal.current = options.signal;
+          return first.promise;
+        }
+      )
+      .mockImplementationOnce(
+        (
+          _query: string,
+          options: { signal?: AbortSignal }
+        ): Promise<{ results: (typeof searchResult)[] }> => {
+          secondSignal.current = options.signal;
+          return second.promise;
+        }
+      );
+
+    renderModal();
+
+    const input = screen.getByTestId("input-add-track-query");
+    await user.type(input, "nightcall");
+    await user.click(screen.getByTestId("button-add-track-submit"));
+    await waitFor(() => expect(firstSignal.current).toBeDefined());
+
+    fireEvent.change(input, { target: { value: "other track" } });
+    expect(firstSignal.current?.aborted).toBe(true);
+
+    await user.click(screen.getByTestId("button-add-track-submit"));
+    await waitFor(() => expect(secondSignal.current).toBeDefined());
+    expect(secondSignal.current?.aborted).toBe(false);
+
+    act(() => {
+      first.resolve({ results: [], error: "старая ошибка" });
+    });
+    expect(screen.queryByTestId("add-track-search-error")).toBeNull();
+    expect(screen.getByTestId("add-track-search-loading")).toBeInTheDocument();
+
+    act(() => {
+      second.resolve({ results: [searchResult] });
+    });
+    expect(
+      await screen.findByTestId("add-track-search-result")
+    ).toHaveTextContent("Never Gonna Give You Up");
+    expect(screen.queryByTestId("add-track-search-error")).toBeNull();
+  });
+
+  it("отменяет активный поиск при закрытии", async () => {
+    const user = userEvent.setup();
+    const signals: AbortSignal[] = [];
+    hookMocks.search.mockImplementation(
+      (_query: string, options: { signal?: AbortSignal }) => {
+        if (options.signal) {
+          signals.push(options.signal);
+        }
+        return new Promise(() => {});
+      }
+    );
+
+    renderModal();
+    const input = screen.getByTestId("input-add-track-query");
+
+    await user.type(input, "nightcall");
+    await user.click(screen.getByTestId("button-add-track-submit"));
+    expect(signals[0]?.aborted).toBe(false);
+
+    await user.click(screen.getByTestId("button-add-track-cancel"));
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it("отменяет активный поиск при размонтировании", async () => {
+    const user = userEvent.setup();
+    const signals: AbortSignal[] = [];
+    hookMocks.search.mockImplementation(
+      (_query: string, options: { signal?: AbortSignal }) => {
+        if (options.signal) {
+          signals.push(options.signal);
+        }
+        return new Promise(() => {});
+      }
+    );
+
+    const { unmount } = renderModal();
+    const input = screen.getByTestId("input-add-track-query");
+
+    await user.type(input, "nightcall");
+    await user.click(screen.getByTestId("button-add-track-submit"));
+    expect(signals[0]?.aborted).toBe(false);
+
+    unmount();
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it("очищает результаты при пустом поле", async () => {
+    const user = userEvent.setup();
+    hookMocks.search.mockResolvedValue({ results: [searchResult] });
+
+    renderModal();
+
+    const input = screen.getByTestId("input-add-track-query");
+    await user.type(input, "nightcall");
+    await user.click(screen.getByTestId("button-add-track-submit"));
+    await screen.findByTestId("add-track-search-result");
+
+    fireEvent.change(input, { target: { value: "" } });
+
+    expect(screen.queryByTestId("add-track-search-result")).toBeNull();
   });
 
   it("не запускает автопоиск для прямой ссылки", async () => {
@@ -183,7 +399,7 @@ describe("AddTrackModal: поиск и выбор трека", () => {
     renderModal();
 
     await user.type(screen.getByTestId("input-add-track-query"), url);
-    await new Promise(resolve => setTimeout(resolve, 600));
+    await new Promise(resolve => setTimeout(resolve, 800));
 
     expect(hookMocks.search).not.toHaveBeenCalled();
   });
@@ -244,7 +460,7 @@ describe("AddTrackModal: закрытие и submit формы", () => {
       fireEvent.click(screen.getByTestId("button-add-track-cancel"));
 
       act(() => {
-        vi.advanceTimersByTime(600);
+        vi.advanceTimersByTime(800);
       });
 
       expect(useAddTrackModalStore.getState().isOpen).toBe(false);

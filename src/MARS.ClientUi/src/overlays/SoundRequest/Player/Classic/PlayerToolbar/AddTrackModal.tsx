@@ -1,5 +1,5 @@
 import type { InputRef } from "antd";
-import { Button, Form, Input, Modal, Skeleton } from "antd";
+import { Button, Form, Input, Modal, Skeleton, Spin } from "antd";
 import { Music2, Plus, Search, X } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -20,7 +20,7 @@ interface ModalError {
 
 const ADD_FAILED_MESSAGE =
   "Не удалось добавить трек. Попробуйте ещё раз или выберите другой результат.";
-const SEARCH_DEBOUNCE_MS = 400;
+const SEARCH_DEBOUNCE_MS = 700;
 
 function AddTrackModalComponent() {
   const { isOpen, close } = useAddTrackModalStore(
@@ -32,6 +32,7 @@ function AddTrackModalComponent() {
   const { search, addTrack } = useAddTrackModal();
   const inputReference = useRef<InputRef>(null);
   const requestSequenceReference = useRef(0);
+  const searchAbortReference = useRef<AbortController | undefined>(undefined);
   const lastSearchedQueryReference = useRef("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<YouTubeSearchResult[]>();
@@ -40,14 +41,19 @@ function AddTrackModalComponent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<ModalError>();
 
-  const isBusy = isSearching || isSubmitting;
   const isDirectInput = isDirectTrackInput(query);
   const hasResults = results !== undefined && results.length > 0;
   const isEmptyResult =
     !isSearching && !error && results !== undefined && results.length === 0;
   const trimmedQuery = query.trim();
 
+  const abortPendingSearch = useCallback(() => {
+    searchAbortReference.current?.abort();
+    searchAbortReference.current = undefined;
+  }, []);
+
   const resetState = useCallback(() => {
+    abortPendingSearch();
     requestSequenceReference.current += 1;
     lastSearchedQueryReference.current = "";
     setQuery("");
@@ -55,7 +61,7 @@ function AddTrackModalComponent() {
     setSearchedQuery("");
     setIsSearching(false);
     setError(undefined);
-  }, []);
+  }, [abortPendingSearch]);
 
   const finishSuccessfully = useCallback(() => {
     resetState();
@@ -70,6 +76,9 @@ function AddTrackModalComponent() {
         return;
       }
 
+      abortPendingSearch();
+      requestSequenceReference.current += 1;
+      setIsSearching(false);
       setIsSubmitting(true);
       setError(undefined);
 
@@ -85,7 +94,7 @@ function AddTrackModalComponent() {
         setIsSubmitting(false);
       }
     },
-    [addTrack, finishSuccessfully]
+    [abortPendingSearch, addTrack, finishSuccessfully]
   );
 
   const runSearch = useCallback(
@@ -100,17 +109,33 @@ function AddTrackModalComponent() {
         return;
       }
 
+      abortPendingSearch();
+      const controller = new AbortController();
+      searchAbortReference.current = controller;
+
       lastSearchedQueryReference.current = trimmed;
       const requestId = ++requestSequenceReference.current;
 
       setIsSearching(true);
       setError(undefined);
-      setResults(undefined);
       setSearchedQuery(trimmed);
 
-      const outcome = (await search(trimmed)) ?? { results: [] };
+      const outcome = (await search(trimmed, {
+        signal: controller.signal,
+      })) ?? { results: [] };
 
-      if (requestId !== requestSequenceReference.current) {
+      if (
+        requestId !== requestSequenceReference.current ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
+
+      if (searchAbortReference.current === controller) {
+        searchAbortReference.current = undefined;
+      }
+
+      if (outcome.aborted) {
         return;
       }
 
@@ -122,13 +147,13 @@ function AddTrackModalComponent() {
 
       setIsSearching(false);
     },
-    [search]
+    [abortPendingSearch, search]
   );
 
   const handleSearch = useCallback(async () => {
     const value = query.trim();
 
-    if (!value || isBusy) {
+    if (!value || isSubmitting) {
       return;
     }
 
@@ -138,17 +163,17 @@ function AddTrackModalComponent() {
     }
 
     await runSearch(value, true);
-  }, [handleAdd, isBusy, query, runSearch]);
+  }, [handleAdd, isSubmitting, query, runSearch]);
 
   const handleSelectResult = useCallback(
     async (result: YouTubeSearchResult) => {
-      if (isBusy) {
+      if (isSubmitting) {
         return;
       }
 
       await handleAdd(result.videoId);
     },
-    [handleAdd, isBusy]
+    [handleAdd, isSubmitting]
   );
 
   const handleClose = useCallback(() => {
@@ -163,16 +188,18 @@ function AddTrackModalComponent() {
   const handleQueryChange = useCallback(
     (value: string) => {
       setQuery(value);
+      abortPendingSearch();
       requestSequenceReference.current += 1;
       lastSearchedQueryReference.current = "";
       setIsSearching(false);
+      setError(undefined);
 
-      if (results !== undefined || error) {
+      if (!value.trim()) {
         setResults(undefined);
-        setError(undefined);
+        setSearchedQuery("");
       }
     },
-    [error, results]
+    [abortPendingSearch]
   );
 
   useEffect(() => {
@@ -187,6 +214,8 @@ function AddTrackModalComponent() {
     return () => window.clearTimeout(timeout);
   }, [isOpen]);
 
+  useEffect(() => () => searchAbortReference.current?.abort(), []);
+
   useEffect(() => {
     if (!isOpen || isSubmitting) {
       return;
@@ -195,7 +224,7 @@ function AddTrackModalComponent() {
     const value = query.trim();
 
     if (
-      !value ||
+      value.length < 2 ||
       isDirectTrackInput(value) ||
       lastSearchedQueryReference.current === value
     ) {
@@ -266,7 +295,7 @@ function AddTrackModalComponent() {
           onClick={() => {
             void handleSearch();
           }}
-          disabled={!trimmedQuery || isBusy}
+          disabled={!trimmedQuery || isSubmitting}
           data-testid="button-add-track-submit"
         >
           {submitLabel}
@@ -323,7 +352,7 @@ function AddTrackModalComponent() {
       <p id="add-track-query-hint" className={styles.hint}>
         {isDirectInput
           ? "Ссылка или видео-ID добавятся сразу, без поиска."
-          : "Поиск запускается автоматически через мгновение после ввода. Enter ищет сразу."}
+          : "Поиск запускается автоматически после ввода двух символов. Enter ищет сразу."}
       </p>
 
       {error && (
@@ -339,13 +368,18 @@ function AddTrackModalComponent() {
 
       {isSearching && (
         <div
-          className={styles.loading}
+          className={hasResults ? styles.searchingInline : styles.loading}
           role="status"
           aria-live="polite"
           data-testid="add-track-search-loading"
         >
-          <span className={styles.visuallyHidden}>Идёт поиск треков</span>
-          <Skeleton active title={false} paragraph={{ rows: 3 }} />
+          <span className={styles.searchingStatus}>
+            <Spin size="small" />
+            <span>Поиск…</span>
+          </span>
+          {!hasResults && (
+            <Skeleton active title={false} paragraph={{ rows: 3 }} />
+          )}
         </div>
       )}
 
@@ -375,7 +409,7 @@ function AddTrackModalComponent() {
           <ul
             className={styles.results}
             aria-label="Результаты поиска"
-            aria-busy={isSubmitting}
+            aria-busy={isSearching || isSubmitting}
             data-testid="add-track-search-results"
           >
             {results.map(result => (
@@ -386,7 +420,7 @@ function AddTrackModalComponent() {
                   onClick={() => {
                     void handleSelectResult(result);
                   }}
-                  disabled={isBusy}
+                  disabled={isSubmitting}
                   aria-label={`Добавить ${result.title} — ${result.author}, ${formatResultDuration(result.durationSeconds)}`}
                   data-testid="add-track-search-result"
                 >
