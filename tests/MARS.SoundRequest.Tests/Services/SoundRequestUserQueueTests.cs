@@ -147,6 +147,54 @@ public class SoundRequestUserQueueTests
         Assert.Empty(await _queue.GetUserQueueItemsAsync(twitchId!));
     }
 
+    [Fact]
+    public async Task MovingHistoryItemToFrontNormalizesRemainingHistory()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var current = await _queue.AddToQueueAsync(Track("текущий"), "viewer", DateTime.UtcNow);
+        var moved = await _queue.AddToQueueAsync(
+            Track("новый"),
+            "viewer",
+            DateTime.UtcNow.AddSeconds(1)
+        );
+        var middle = await _queue.AddToQueueAsync(
+            Track("старый"),
+            "viewer",
+            DateTime.UtcNow.AddSeconds(2)
+        );
+        var oldest = await _queue.AddToQueueAsync(
+            Track("древний"),
+            "viewer",
+            DateTime.UtcNow.AddSeconds(3)
+        );
+
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            var items = await db.QueueItems.ToListAsync(cancellationToken);
+            items.Single(item => item.Id == current.Id).QueueOrder = 0;
+            items.Single(item => item.Id == moved.Id).QueueOrder = -3;
+            items.Single(item => item.Id == middle.Id).QueueOrder = -5;
+            items.Single(item => item.Id == oldest.Id).QueueOrder = -9;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var result = await _queue.MoveToFrontAndPlayAsync(moved.Id);
+
+        Assert.Equal("новый", result!.Track!.TrackName);
+        Assert.Equal(0, result.QueueOrder);
+
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            var orders = await db
+                .QueueItems.AsNoTracking()
+                .ToDictionaryAsync(item => item.Id, item => item.QueueOrder, cancellationToken);
+
+            Assert.Equal(1, orders[current.Id]);
+            Assert.Equal(-1, orders[middle.Id]);
+            Assert.Equal(-2, orders[oldest.Id]);
+        }
+    }
+
     private static BaseTrackInfo Track(string name) =>
         new()
         {

@@ -306,33 +306,41 @@ public class MainPlayer(
         await using var db = await dbFactory.CreateDbContextAsync(_cancellationToken);
 
         var previousQueueItem = await db
-            .QueueItems.AsNoTracking()
-            .Include(qi => qi.Track)
-            .Where(qi => qi.QueueOrder == -1)
+            .QueueItems.Include(qi => qi.Track)
+            .Where(qi => qi.QueueOrder < 0)
+            .OrderByDescending(qi => qi.QueueOrder)
+            .ThenByDescending(qi => qi.RequestedAt)
             .FirstOrDefaultAsync(_cancellationToken);
 
         if (previousQueueItem != null)
         {
+            var queueItems = await db.QueueItems.ToListAsync(_cancellationToken);
+            var historyItems = queueItems
+                .Where(qi => qi.QueueOrder < 0)
+                .OrderByDescending(qi => qi.QueueOrder)
+                .ThenByDescending(qi => qi.RequestedAt)
+                .ToList();
+
+            foreach (var queueItem in queueItems.Where(qi => qi.QueueOrder >= 0))
+            {
+                queueItem.QueueOrder += 1;
+            }
+
             previousQueueItem.QueueOrder = 0;
 
-            try
+            var historyIndex = 0;
+            foreach (var historyItem in historyItems)
             {
-                await db.QueueItems.ExecuteUpdateAsync(
-                    e => e.SetProperty(t => t.QueueOrder, t => t.QueueOrder + 1),
-                    cancellationToken: _cancellationToken
-                );
-            }
-            catch (InvalidOperationException)
-            {
-                var queueItems = await db.QueueItems.ToListAsync(
-                    cancellationToken: _cancellationToken
-                );
-                foreach (var queueItem in queueItems)
+                if (historyItem.Id == previousQueueItem.Id)
                 {
-                    queueItem.QueueOrder += 1;
+                    continue;
                 }
-                await db.SaveChangesAsync(_cancellationToken);
+
+                historyIndex += 1;
+                historyItem.QueueOrder = -historyIndex;
             }
+
+            await db.SaveChangesAsync(_cancellationToken);
 
             await PlayAsync(previousQueueItem, _cancellationToken);
             RequestCacheReconcile();

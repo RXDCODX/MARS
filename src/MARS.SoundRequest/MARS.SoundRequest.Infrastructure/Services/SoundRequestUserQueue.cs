@@ -511,6 +511,7 @@ public class SoundRequestUserQueue(
             itemToMove.QueueOrder = 0;
 
             await dbContext.SaveChangesAsync(_cancellationToken);
+            await NormalizeHistoryOrdersAsync(dbContext);
 
             result = await dbContext
                 .QueueItems.AsNoTracking()
@@ -522,6 +523,33 @@ public class SoundRequestUserQueue(
         }
 
         return result;
+    }
+
+    private async Task NormalizeHistoryOrdersAsync(MediaDbContext dbContext)
+    {
+        var historyItems = await dbContext
+            .QueueItems.Where(qi => qi.QueueOrder < 0)
+            .OrderByDescending(qi => qi.QueueOrder)
+            .ThenByDescending(qi => qi.RequestedAt)
+            .ToListAsync(cancellationToken: _cancellationToken);
+
+        var changed = false;
+        for (var index = 0; index < historyItems.Count; index++)
+        {
+            var expectedOrder = -(index + 1);
+            if (historyItems[index].QueueOrder == expectedOrder)
+            {
+                continue;
+            }
+
+            historyItems[index].QueueOrder = expectedOrder;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await dbContext.SaveChangesAsync(_cancellationToken);
+        }
     }
 
     public async Task<QueueItem?> MoveQueueItemToPositionAsync(

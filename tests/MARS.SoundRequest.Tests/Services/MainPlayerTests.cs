@@ -415,6 +415,55 @@ public class MainPlayerTests : IDisposable
     }
 
     [Fact]
+    public async Task PreviousFromHistoryUsesNewestHistoryAndNormalizesOrder()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await StartAsync();
+        var current = await AddToQueueAsync("текущий");
+        var newestHistory = await AddToQueueAsync("свежий");
+        var olderHistory = await AddToQueueAsync("старый");
+
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            var items = await db.QueueItems.ToListAsync(cancellationToken);
+            items.Single(item => item.Id == current.Id).QueueOrder = 0;
+            items.Single(item => item.Id == newestHistory.Id).QueueOrder = -7;
+            items.Single(item => item.Id == olderHistory.Id).QueueOrder = -8;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await _player.PlayPreviousFromHistoryAsync();
+
+        Assert.Equal("свежий", _player.GetState().CurrentQueueItem?.Track?.TrackName);
+
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            var orders = await db
+                .QueueItems.AsNoTracking()
+                .ToDictionaryAsync(item => item.Id, item => item.QueueOrder, cancellationToken);
+
+            Assert.Equal(0, orders[newestHistory.Id]);
+            Assert.Equal(1, orders[current.Id]);
+            Assert.Equal(-1, orders[olderHistory.Id]);
+        }
+
+        await _player.PlayPreviousFromHistoryAsync();
+
+        Assert.Equal("старый", _player.GetState().CurrentQueueItem?.Track?.TrackName);
+
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            var orders = await db
+                .QueueItems.AsNoTracking()
+                .ToDictionaryAsync(item => item.Id, item => item.QueueOrder, cancellationToken);
+
+            Assert.Equal(0, orders[olderHistory.Id]);
+            Assert.Equal(1, orders[newestHistory.Id]);
+            Assert.Equal(2, orders[current.Id]);
+        }
+    }
+
+    [Fact]
     public async Task PreviousFromEmptyHistoryKeepsState()
     {
         await StartAsync();
