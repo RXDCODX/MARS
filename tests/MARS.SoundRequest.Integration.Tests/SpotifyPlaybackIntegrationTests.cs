@@ -45,14 +45,44 @@ public sealed class SpotifyPlaybackIntegrationTests
         ]
         """;
 
+    private const string YouTubeFormatsJson = """
+        {
+          "audio": [
+            {
+              "formatId": "140",
+              "container": "m4a",
+              "bitsPerSecond": 128000,
+              "width": 0,
+              "height": 0,
+              "isAudioOnly": true,
+              "hasAudio": true,
+              "hasVideo": false
+            }
+          ],
+          "video": [
+            {
+              "formatId": "137",
+              "container": "mp4",
+              "bitsPerSecond": 5000000,
+              "width": 1920,
+              "height": 1080,
+              "isAudioOnly": false,
+              "hasAudio": false,
+              "hasVideo": true
+            }
+          ]
+        }
+        """;
+
     private const int StubAudioSizeBytes = 120_000;
+    private const int StubVideoSizeBytes = 180_000;
 
     [Fact]
-    public async Task QueuesSpotifyTrackAndCachesAudioFromYouTube()
+    public async Task QueuesSpotifyTrackAndCachesVideoFromYouTube()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var spotify = LoopbackHttpStub.Start(RespondSpotify);
-        await using var youtube = LoopbackHttpStub.Start(RespondYouTube);
+        await using var youtube = LoopbackHttpStub.Start(CreateYouTubeResponder());
 
         await RunQueuedSpotifyTrackAsync(
             youtube.BaseAddress,
@@ -60,12 +90,13 @@ public sealed class SpotifyPlaybackIntegrationTests
             "integration-client",
             "integration-secret",
             ArtworkUrl,
+            expectedMediaKind: "video",
             cancellationToken
         );
     }
 
     [Fact]
-    public async Task LiveSpotifyTrackCachesAudioFromYouTube()
+    public async Task LiveSpotifyTrackCachesMediaFromYouTube()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var clientId = Environment.GetEnvironmentVariable("SPOTIFY_CLIENT_ID")?.Trim();
@@ -133,6 +164,7 @@ public sealed class SpotifyPlaybackIntegrationTests
                 clientId!,
                 clientSecret!,
                 expectedArtworkUrl: null,
+                expectedMediaKind: null,
                 cancellationToken
             );
         }
@@ -148,6 +180,7 @@ public sealed class SpotifyPlaybackIntegrationTests
         string clientId,
         string clientSecret,
         string? expectedArtworkUrl,
+        string? expectedMediaKind,
         CancellationToken cancellationToken
     )
     {
@@ -228,6 +261,7 @@ public sealed class SpotifyPlaybackIntegrationTests
                 track = await WaitForCachedSpotifyTrackAsync(
                     http,
                     soundRequest.Host,
+                    expectedMediaKind,
                     cancellationToken
                 );
             }
@@ -248,7 +282,11 @@ public sealed class SpotifyPlaybackIntegrationTests
             var trackName = ReadStringProperty(track, "trackName");
 
             Assert.Equal("ready", cacheStatus);
-            Assert.Equal("audio", mediaKind);
+            Assert.Contains(mediaKind, new[] { "audio", "video" });
+            if (expectedMediaKind is not null)
+            {
+                Assert.Equal(expectedMediaKind, mediaKind);
+            }
             Assert.Equal($"spotify:{SpotifyId}", videoId);
             Assert.Equal("Never Gonna Give You Up", trackName);
             if (expectedArtworkUrl is null)
@@ -262,7 +300,16 @@ public sealed class SpotifyPlaybackIntegrationTests
 
             Assert.Contains("youtube.com", url, StringComparison.OrdinalIgnoreCase);
             Assert.False(string.IsNullOrWhiteSpace(mediaUrl));
-            Assert.Contains("/api/SoundRequest/cache/sp-", mediaUrl);
+            Assert.DoesNotContain("/cache/sp-", mediaUrl);
+            Assert.Contains(
+                mediaKind == "video" ? "/video." : "/audio.",
+                mediaUrl,
+                StringComparison.Ordinal
+            );
+            if (expectedMediaKind == "video")
+            {
+                Assert.Contains("/api/SoundRequest/cache/aaaaaaaaaaa/video.mp4", mediaUrl);
+            }
 
             using var mediaResponse = await http.GetAsync(
                 mediaUrl!.TrimStart('/'),
@@ -275,7 +322,10 @@ public sealed class SpotifyPlaybackIntegrationTests
                 mediaResponse.IsSuccessStatusCode,
                 $"Cache HTTP {(int)mediaResponse.StatusCode}"
             );
-            Assert.True(bytes.Length > 100_000, $"Cached audio is too small: {bytes.Length}.");
+            Assert.True(
+                bytes.Length > 100_000,
+                $"Cached {mediaKind} is too small: {bytes.Length}."
+            );
         }
         finally
         {
@@ -300,24 +350,36 @@ public sealed class SpotifyPlaybackIntegrationTests
         return LoopbackHttpStub.Response.NotFound();
     }
 
-    private static LoopbackHttpStub.Response RespondYouTube(string method, string path)
+    private static Func<string, string, LoopbackHttpStub.Response> CreateYouTubeResponder()
     {
-        if (method == "GET" && path == "/api/YouTube/search")
-        {
-            return LoopbackHttpStub.Response.Json(YouTubeSearchJson);
-        }
+        var fileRequests = 0;
 
-        if (method == "GET" && path == "/api/YouTube/media/file")
+        return (method, path) =>
         {
-            return new LoopbackHttpStub.Response(
-                200,
-                "OK",
-                "audio/mp4",
-                new byte[StubAudioSizeBytes]
-            );
-        }
+            if (method == "GET" && path == "/api/YouTube/search")
+            {
+                return LoopbackHttpStub.Response.Json(YouTubeSearchJson);
+            }
 
-        return LoopbackHttpStub.Response.NotFound();
+            if (method == "GET" && path == "/api/YouTube/videos/aaaaaaaaaaa/formats")
+            {
+                return LoopbackHttpStub.Response.Json(YouTubeFormatsJson);
+            }
+
+            if (method == "GET" && path == "/api/YouTube/videos/aaaaaaaaaaa/file")
+            {
+                var isAudio = Interlocked.Increment(ref fileRequests) % 2 == 1;
+
+                return new LoopbackHttpStub.Response(
+                    200,
+                    "OK",
+                    isAudio ? "audio/mp4" : "video/mp4",
+                    new byte[isAudio ? StubAudioSizeBytes : StubVideoSizeBytes]
+                );
+            }
+
+            return LoopbackHttpStub.Response.NotFound();
+        };
     }
 
     private static async Task ClearLegacySeedAsync(
@@ -347,6 +409,7 @@ public sealed class SpotifyPlaybackIntegrationTests
     private static async Task<JsonElement> WaitForCachedSpotifyTrackAsync(
         HttpClient http,
         HostProcess host,
+        string? expectedMediaKind,
         CancellationToken cancellationToken
     )
     {
@@ -390,6 +453,11 @@ public sealed class SpotifyPlaybackIntegrationTests
                             cacheStatus == "ready"
                             && !string.IsNullOrWhiteSpace(
                                 ReadStringProperty(trackElement, "mediaUrl")
+                            )
+                            && (
+                                expectedMediaKind is null
+                                || ReadStringProperty(trackElement, "mediaKind")
+                                    == expectedMediaKind
                             )
                         )
                         {

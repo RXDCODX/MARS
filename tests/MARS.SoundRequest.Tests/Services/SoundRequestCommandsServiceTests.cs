@@ -1325,9 +1325,9 @@ public class SoundRequestCommandsServiceTests : IDisposable
         _youTubeCache.Verify(
             cache =>
                 cache.EnsureAsync(
-                    $"sp-{SpotifyTestTrackId}",
+                    "bbbbbbbbbbb",
                     It.IsAny<string>(),
-                    false,
+                    true,
                     It.IsAny<CancellationToken>()
                 ),
             Times.Once

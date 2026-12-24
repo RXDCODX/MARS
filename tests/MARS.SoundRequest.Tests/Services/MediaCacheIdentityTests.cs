@@ -83,7 +83,7 @@ public sealed class MediaCacheIdentityTests
     }
 
     [Fact]
-    public void SpotifyTrackUsesSpKeyAndYouTubeSourceUrl()
+    public void SpotifyTrackUsesMatchedYouTubeIdAndCachesVideo()
     {
         const string youtubeUrl = "https://www.youtube.com/watch?v=MV_3Dpw-BRY";
         var track = new BaseTrackInfo
@@ -101,14 +101,14 @@ public sealed class MediaCacheIdentityTests
         );
 
         Assert.True(found);
-        Assert.Equal("sp-4uLU6hMCjMI75M1A2tKUQC", cacheKey);
+        Assert.Equal("MV_3Dpw-BRY", cacheKey);
         Assert.Equal(youtubeUrl, sourceUrl);
-        Assert.True(isAudioOnly);
+        Assert.False(isAudioOnly);
         Assert.True(MediaCacheIdentity.IsSpotifyTrack(track));
         Assert.False(MediaCacheIdentity.IsSoundCloudTrack(track));
-        Assert.True(MediaCacheIdentity.IsAudioOnlyTrack(track));
-        Assert.True(MediaCacheIdentity.MatchesCacheKey(track, "sp-4uLU6hMCjMI75M1A2tKUQC"));
-        Assert.False(MediaCacheIdentity.MatchesCacheKey(track, "MV_3Dpw-BRY"));
+        Assert.False(MediaCacheIdentity.IsAudioOnlyTrack(track));
+        Assert.True(MediaCacheIdentity.MatchesCacheKey(track, "MV_3Dpw-BRY"));
+        Assert.False(MediaCacheIdentity.MatchesCacheKey(track, "sp-4uLU6hMCjMI75M1A2tKUQC"));
     }
 
     [Fact]

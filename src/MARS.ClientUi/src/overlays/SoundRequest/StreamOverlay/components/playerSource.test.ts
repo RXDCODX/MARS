@@ -101,6 +101,9 @@ describe("источник плеера SoundRequest", () => {
     };
 
     expect(isExternalAudioTrack(pending)).toBe(true);
+    expect(isExternalAudioTrack({ ...pending, mediaKind: "video" })).toBe(
+      false
+    );
     expect(resolvePlayerSource(pending)).toBeUndefined();
     expect(isWaitingForCache(pending)).toBe(true);
 
@@ -111,6 +114,16 @@ describe("источник плеера SoundRequest", () => {
     };
     expect(resolvePlayerSource(ready)).toBe(ready.mediaUrl);
     expect(isWaitingForCache(ready)).toBe(false);
+
+    const videoTrack = {
+      ...pending,
+      mediaUrl: "/api/SoundRequest/cache/MV_3Dpw-BRY/video.mp4",
+      mediaKind: "video" as const,
+      cacheStatus: "ready" as const,
+    };
+    expect(isExternalAudioTrack(videoTrack)).toBe(false);
+    expect(isAudioOnlyVideoTrack(videoTrack)).toBe(false);
+    expect(resolvePlayerSource(videoTrack)).toBe(videoTrack.mediaUrl);
   });
 
   it("не отдаёт url, пока кеш не готов", () => {

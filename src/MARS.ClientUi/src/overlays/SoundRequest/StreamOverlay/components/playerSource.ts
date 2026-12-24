@@ -18,10 +18,18 @@ const EXTERNAL_AUDIO_VIDEO_ID_PREFIXES = [
   "spotify:",
 ];
 
-/** Внешние аудио-треки (SoundCloud, Яндекс.Музыка, Spotify) получают VideoId вида `{источник}:{id}`. */
+/**
+ * Внешние аудио-треки (SoundCloud, Яндекс.Музыка, Spotify) получают VideoId вида
+ * `{источник}:{id}`. Если у трека готово видео (Spotify с YouTube-роликом), он
+ * ведёт себя как обычный видео-трек.
+ */
 export function isExternalAudioTrack(
-  track: PlayableTrackIdentity | undefined
+  track: PlayableTrack | PlayableTrackIdentity | undefined
 ): boolean {
+  if ((track as PlayableTrack | undefined)?.mediaKind === "video") {
+    return false;
+  }
+
   const videoId = track?.videoId;
 
   return (

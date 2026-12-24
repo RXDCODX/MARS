@@ -416,9 +416,9 @@ public sealed partial class YouTubeCacheWindowWorker(
             if (kind != YouTubeMediaKind.Audio)
             {
                 throw new InvalidOperationException(
-                    track.IsYandexMusic ? "Для Яндекс.Музыки кешируется только аудио."
-                    : track.IsSpotify ? "Для Spotify кешируется только аудио."
-                    : "Для SoundCloud кешируется только аудио."
+                    track.IsYandexMusic
+                        ? "Для Яндекс.Музыки кешируется только аудио."
+                        : "Для SoundCloud кешируется только аудио."
                 );
             }
 
@@ -714,7 +714,7 @@ public sealed partial class YouTubeCacheWindowWorker(
         bool IsSpotify
     )
     {
-        public bool IsAudioOnly => IsSoundCloud || IsYandexMusic || IsSpotify;
+        public bool IsAudioOnly => IsSoundCloud || IsYandexMusic;
 
         public string Platform =>
             IsYandexMusic ? "YandexMusic"

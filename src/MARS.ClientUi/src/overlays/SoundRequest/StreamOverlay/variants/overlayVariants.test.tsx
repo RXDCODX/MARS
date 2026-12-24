@@ -76,6 +76,14 @@ const YANDEX_MUSIC_TRACK: ExternalAudioTrackSeed = {
   artworkUrl: "https://music-avatars.music.yandex.net/placeholder/400x400",
 };
 
+const SPOTIFY_VIDEO_TRACK: ExternalAudioTrackSeed = {
+  url: "https://www.youtube.com/watch?v=MV_3Dpw-BRY",
+  videoId: "spotify:4uLU6hMCjMI75M1A2tKUQC",
+  mediaUrl: "/api/SoundRequest/cache/MV_3Dpw-BRY/video.mp4",
+  artworkUrl: "https://i.scdn.co/image/spotify-test",
+  mediaKind: "video",
+};
+
 const seedExternalAudioTrack = ({
   url,
   videoId,
@@ -146,6 +154,23 @@ describe("StreamOverlayHost", () => {
       expect(mediaStage?.contains(screen.getByText(/Nightcall/))).toBe(false);
     }
   );
+
+  it("Spotify с готовым видео показывает видео-слой без обложки", async () => {
+    selectVariant("classic");
+    seedOverlayStore({ videoState: PlayerStateVideoStateEnum.Video });
+    seedExternalAudioTrack(SPOTIFY_VIDEO_TRACK);
+
+    render(<StreamOverlayHost />);
+
+    expect(
+      await screen.findByText(/Nightcall/, undefined, { timeout: 5000 })
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("player-audio-cover")).toBeNull();
+    const media = document.querySelector("video");
+    expect(media).not.toBeNull();
+    expect(media).toHaveAttribute("src", SPOTIFY_VIDEO_TRACK.mediaUrl);
+    expect(media?.parentElement?.className).toContain("_videoPlayer_");
+  });
 
   it("YouTube-трек с аудио-кешем показывает обложку, подпись и скрывает видео", async () => {
     selectVariant("classic");
