@@ -9,7 +9,5 @@ public sealed record YouTubeStatusDto(
     DateTimeOffset? LastUpdateCheckUtc,
     DateTimeOffset? LastUpdatedUtc,
     bool ProxyConfigured,
-    bool PoTokenProviderConfigured = false,
-    bool PoTokenPluginPresent = false,
     bool CookiesConfigured = false
 );

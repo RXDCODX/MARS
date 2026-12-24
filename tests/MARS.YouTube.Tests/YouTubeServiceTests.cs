@@ -125,8 +125,6 @@ public class YouTubeServiceTests
                     null,
                     null,
                     true,
-                    true,
-                    true,
                     true
                 ),
             },
@@ -135,8 +133,6 @@ public class YouTubeServiceTests
 
         var status = service.GetStatus();
 
-        Assert.True(status.PoTokenProviderConfigured);
-        Assert.True(status.PoTokenPluginPresent);
         Assert.True(status.CookiesConfigured);
     }
 

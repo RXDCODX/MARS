@@ -14,7 +14,6 @@ public class YtDlpArgumentsTests
             WorkDirectory = "/tmp/mars-ytdlp",
             ProxyUrl = "http://egress-proxy:7890",
             CookiesFile = "/run/secrets/youtube-cookies.txt",
-            PoTokenProviderUrl = "http://bgutil:4416",
             MaxConcurrentDownloads = 2,
         };
 
@@ -34,7 +33,6 @@ public class YtDlpArgumentsTests
         Assert.Contains("http://egress-proxy:7890", arguments);
         Assert.Contains("--cookies", arguments);
         Assert.Contains("/run/secrets/youtube-cookies.txt", arguments);
-        Assert.Contains("youtubepot-bgutilhttp:base_url=http://bgutil:4416", arguments);
         Assert.Contains("--plugin-dirs", arguments);
         Assert.Contains(Path.Combine("/app/yt-dlp", "yt-dlp-plugins"), arguments);
     }
@@ -238,12 +236,7 @@ public class YtDlpArgumentsTests
     [Fact]
     public void EmptyOptionalSettingsAddNoArguments()
     {
-        var options = new YouTubeOptions
-        {
-            ProxyUrl = string.Empty,
-            CookiesFile = string.Empty,
-            PoTokenProviderUrl = string.Empty,
-        };
+        var options = new YouTubeOptions { ProxyUrl = string.Empty, CookiesFile = string.Empty };
 
         var arguments = YtDlpArguments.BuildMetadata(
             "https://www.youtube.com/watch?v=dQw4w9WgXcQ",

@@ -1,4 +1,8 @@
 # syntax=docker/dockerfile:1
+# yt-dlp с cookies YouTube решает EJS JS-челленджи через встроенный yt_dlp_ejs:
+# без JS-рантайма он получает только images и проверка cookies падает. Официальный
+# бинарь Deno кладётся в PATH из отдельной стадии и не меняет кэш .NET-стадий.
+FROM denoland/deno:bin-2.9.10 AS deno
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 WORKDIR /app
 EXPOSE 8080
@@ -10,6 +14,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg ca-certificates
+COPY --from=deno /deno /usr/local/bin/deno
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS sdk
 WORKDIR /src
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \

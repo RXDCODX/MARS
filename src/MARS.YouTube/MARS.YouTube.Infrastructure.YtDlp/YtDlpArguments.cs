@@ -220,12 +220,6 @@ public static class YtDlpArguments
             arguments.Add(cookiesFile);
         }
 
-        if (options.HasPoTokenProvider)
-        {
-            arguments.Add("--extractor-args");
-            arguments.Add("youtubepot-bgutilhttp:base_url=" + options.PoTokenProviderUrl.Trim());
-        }
-
         arguments.Add("--plugin-dirs");
         arguments.Add(options.PluginsDirectory);
     }

@@ -26,25 +26,18 @@ public class YtDlpStatusSourceTests
     }
 
     [Fact]
-    public void ExposesPoTokenAndCookiesDiagnostics()
+    public void ExposesCookiesDiagnostics()
     {
         using var directory = new TemporaryDirectory();
         var options = new YouTubeOptions
         {
             BinaryDirectory = directory.Root,
-            PoTokenProviderUrl = "http://bgutil-provider:4416",
             CookiesFile = "/run/secrets/youtube-cookies.txt",
         };
         var source = new YtDlpStatusSource(new FakeYtDlpBinaryManager(), Options.Create(options));
 
-        var before = source.GetStatus();
-        Assert.True(before.PoTokenProviderConfigured);
-        Assert.True(before.CookiesConfigured);
-        Assert.False(before.PoTokenPluginPresent);
+        var status = source.GetStatus();
 
-        Directory.CreateDirectory(options.PluginsDirectory);
-        File.WriteAllText(Path.Combine(options.PluginsDirectory, "plugin.zip"), "zip");
-
-        Assert.True(source.GetStatus().PoTokenPluginPresent);
+        Assert.True(status.CookiesConfigured);
     }
 }
