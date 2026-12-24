@@ -106,7 +106,7 @@ public class UserscriptTemplateTests
     [Fact]
     public void LoaderSendsHeartbeatWithVersionAndThrottlesFocus()
     {
-        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
+        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/", "Production");
 
         Assert.Contains("var scriptRevision = null;", loader, StringComparison.Ordinal);
         Assert.Contains("loaderVersion: loaderVersion", loader, StringComparison.Ordinal);
@@ -132,9 +132,19 @@ public class UserscriptTemplateTests
     [Fact]
     public void LoaderHasRequiredMetadataAndRuntimeContract()
     {
-        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/");
+        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/", "Production");
 
-        Assert.Contains("@version      1.1.4", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      1.1.5", loader, StringComparison.Ordinal);
+        Assert.Contains(
+            "@name         MARS Cookies Sync Loader (prod · mars.example.com)",
+            loader,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "@namespace    https://github.com/RXDCODX/MARS/mars.example.com",
+            loader,
+            StringComparison.Ordinal
+        );
         Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
         Assert.Contains("@match        https://*.google.com/*", loader, StringComparison.Ordinal);
         Assert.Contains(
@@ -202,12 +212,111 @@ public class UserscriptTemplateTests
         Assert.Contains("new Function(", loader, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void LoaderIdentitySeparatesEnvironmentsAndHosts()
+    {
+        var dev = UserscriptTemplate.BuildLoader("http://localhost:6001/", "Development");
+        var prod = UserscriptTemplate.BuildLoader("https://mars.example.com/", "Production");
+        var prodLocal = UserscriptTemplate.BuildLoader("http://localhost:7001/", "Production");
+
+        Assert.Contains(
+            "// @name         MARS Cookies Sync Loader (dev · localhost:6001)",
+            dev,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "// @namespace    https://github.com/RXDCODX/MARS/localhost:6001",
+            dev,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "// @updateURL    http://localhost:6001/api/YouTube/cookies/userscript.user.js",
+            dev,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("// @connect      localhost", dev, StringComparison.Ordinal);
+
+        Assert.Contains(
+            "// @name         MARS Cookies Sync Loader (prod · mars.example.com)",
+            prod,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "// @namespace    https://github.com/RXDCODX/MARS/mars.example.com",
+            prod,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "// @updateURL    https://mars.example.com/api/YouTube/cookies/userscript.user.js",
+            prod,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "// @name         MARS Cookies Sync Loader (prod · localhost:7001)",
+            prodLocal,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("localhost:6001", prod, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Development", "dev")]
+    [InlineData(" production ", "prod")]
+    [InlineData("Staging", "staging")]
+    [InlineData("", "unknown")]
+    [InlineData("   ", "unknown")]
+    public void LoaderEnvironmentLabelIsNormalized(string environmentName, string expected)
+    {
+        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/", environmentName);
+
+        Assert.Contains(
+            $"// @name         MARS Cookies Sync Loader ({expected} · mars.example.com)",
+            loader,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void LoaderEnvironmentLabelIsTruncatedAndSanitized()
+    {
+        var label = "qa-lab-stage2026-" + new string('x', 15);
+        var loader = UserscriptTemplate.BuildLoader(
+            "https://mars.example.com/",
+            "QA Lab/Stage2026 " + new string('x', 40)
+        );
+
+        Assert.Contains(
+            $"// @name         MARS Cookies Sync Loader ({label} · mars.example.com)",
+            loader,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void LoaderEnvironmentLabelCannotInjectMetadataLines()
+    {
+        var loader = UserscriptTemplate.BuildLoader(
+            "https://mars.example.com/",
+            "QA\n// @match https://evil/*"
+        );
+
+        Assert.Matches(
+            new Regex(
+                @"// @name         MARS Cookies Sync Loader \(qa[a-z0-9._-]* · mars\.example\.com\)\r?\n"
+            ),
+            loader
+        );
+        Assert.DoesNotContain("// @match https://evil", loader, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("not-a-url")]
     [InlineData("ftp://mars.example.com")]
     [InlineData("file:///etc/passwd")]
     public void BuildLoaderRejectsInvalidBaseUrl(string baseUrl)
     {
-        Assert.Throws<ArgumentException>(() => UserscriptTemplate.BuildLoader(baseUrl));
+        Assert.Throws<ArgumentException>(() =>
+            UserscriptTemplate.BuildLoader(baseUrl, "Production")
+        );
     }
 }

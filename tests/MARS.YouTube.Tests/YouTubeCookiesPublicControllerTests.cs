@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
+using MARS.TestKit;
 using MARS.YouTube.Api.Rest.Controllers;
 using MARS.YouTube.Application.Cookies;
 using MARS.YouTube.Application.Services;
@@ -86,7 +87,7 @@ public class YouTubeCookiesPublicControllerTests
     [Fact]
     public void LoaderUsesForwardedOriginAndNoStore()
     {
-        var controller = Create(new StubManagedCookiesService());
+        var controller = Create(new StubManagedCookiesService(), environmentName: "Development");
         var context = new DefaultHttpContext();
         context.Request.Scheme = "http";
         context.Request.Host = new HostString("localhost:5000");
@@ -100,6 +101,52 @@ public class YouTubeCookiesPublicControllerTests
         Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
         Assert.Contains("https://mars.example.com", result.Content, StringComparison.Ordinal);
         Assert.Contains("@connect      mars.example.com", result.Content, StringComparison.Ordinal);
+        Assert.Contains(
+            "@name         MARS Cookies Sync Loader (dev · mars.example.com)",
+            result.Content,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "@namespace    https://github.com/RXDCODX/MARS/mars.example.com",
+            result.Content,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void LoaderIdentityFollowsEnvironmentAndRequestHost()
+    {
+        var devController = Create(new StubManagedCookiesService(), environmentName: "Development");
+        var devContext = new DefaultHttpContext();
+        devContext.Request.Scheme = "http";
+        devContext.Request.Host = new HostString("localhost:6001");
+        devController.ControllerContext = new ControllerContext { HttpContext = devContext };
+
+        var prodController = Create(new StubManagedCookiesService(), environmentName: "Production");
+        var prodContext = new DefaultHttpContext();
+        prodContext.Request.Scheme = "https";
+        prodContext.Request.Host = new HostString("mars.example.com");
+        prodController.ControllerContext = new ControllerContext { HttpContext = prodContext };
+
+        var devLoader = devController.GetUserscriptLoader().Content;
+        var prodLoader = prodController.GetUserscriptLoader().Content;
+
+        Assert.Contains(
+            "@name         MARS Cookies Sync Loader (dev · localhost:6001)",
+            devLoader,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "@namespace    https://github.com/RXDCODX/MARS/localhost:6001",
+            devLoader,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "@name         MARS Cookies Sync Loader (prod · mars.example.com)",
+            prodLoader,
+            StringComparison.Ordinal
+        );
+        Assert.NotEqual(devLoader, prodLoader);
     }
 
     [Fact]
@@ -198,7 +245,8 @@ public class YouTubeCookiesPublicControllerTests
         string? contentType = "text/plain",
         Stream? body = null,
         ICookieUserscriptService? userscripts = null,
-        ICookieLogsService? logs = null
+        ICookieLogsService? logs = null,
+        string environmentName = "Development"
     )
     {
         var context = new DefaultHttpContext();
@@ -212,7 +260,8 @@ public class YouTubeCookiesPublicControllerTests
         return new YouTubeCookiesPublicController(
             cookies,
             userscripts ?? new StubUserscriptService(),
-            logs ?? new StubLogsService()
+            logs ?? new StubLogsService(),
+            new TestHostEnvironment { EnvironmentName = environmentName }
         )
         {
             ControllerContext = new ControllerContext { HttpContext = context },
