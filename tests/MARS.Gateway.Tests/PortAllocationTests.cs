@@ -97,6 +97,7 @@ public sealed partial class PortAllocationTests
         ("SETTINGS_GRPC", 41, 8081),
         ("STEAM_GRPC", 42, 8081),
         ("TEKKEN", 43, 8080),
+        ("ADMIN_GRPC", 44, 8081),
     ];
 
     /// <summary>Шаблоны сред: в каждом набор портов обязан быть одним и тем же.</summary>

@@ -16,7 +16,7 @@ partial class MediaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220122611_AddYouTubeCacheLastAccess";
+    public override string LastMigrationId => "20261223120734_DropSoundRequestRootState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -157,28 +157,6 @@ partial class MediaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TrackId");
 
                 b.ToTable("QueueItems", "media");
-            });
-
-        modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.SoundRequestRootState", b =>
-            {
-                b.Property<string>("Name")
-                    .HasColumnType("text");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("TypeDescription")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Name");
-
-                b.ToTable("SoundRequestRootState", "media");
             });
 
         modelBuilder.Entity("MARS.SoundRequest.Domain.Entities.YouTubeCacheChunk", b =>

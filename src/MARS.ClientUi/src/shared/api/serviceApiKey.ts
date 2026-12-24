@@ -35,9 +35,9 @@ const SERVICE_API_KEY_REJECTED_EVENT = "mars:service-api-key-rejected";
  * одной строкой, сравнивает её целиком и отвечает 401.
  */
 const GATEWAY_MANAGED_PATH_PREFIXES = [
-  "/api/RootState",
   "/api/Dashboard",
   "/api/EnvironmentVariable",
+  "/api/ConstantOverride",
   "/api/StreamArchive",
   "/api/ShikimoriRateLimiter",
   "/api/Steam",

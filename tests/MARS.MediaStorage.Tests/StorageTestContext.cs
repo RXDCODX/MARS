@@ -1,4 +1,6 @@
+using MARS.MediaStorage.Application.Storage;
 using MARS.Shared.Kernel.Observability;
+using MARS.TestKit;
 using MARS.TestKit.Postgres;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -47,17 +49,34 @@ public sealed class StorageTestContext : IDisposable
             Root,
             Git,
             Time,
-            TimeSpan.FromDays(30),
-            MaxUploadBytes,
+            Options,
             Activity.Object,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaStorageService>.Instance
         );
 
     /// <summary>
-    /// Лимит загрузки для тестов. По умолчанию большой, чтобы обычные файлы
-    /// проходили; для проверки отказа по размеру создаётся сервис с меньшим.
+    /// Живые опции хранилища: тест меняет значение между операциями и проверяет,
+    /// что сервис читает его заново, а не запомнил при создании.
     /// </summary>
-    public long MaxUploadBytes { get; set; } = 95L * 1024 * 1024;
+    public MutableOptionsMonitor<MediaStorageOptions> Options { get; } =
+        new(new MediaStorageOptions { TrashRetentionDays = 30, MaxUploadSizeMb = 95 });
+
+    /// <summary>
+    /// Лимит загрузки для тестов. По умолчанию большой, чтобы обычные файлы
+    /// проходили; для проверки отказа по размеру задаётся меньшее значение.
+    /// </summary>
+    public int MaxUploadSizeMb
+    {
+        get => Options.CurrentValue.MaxUploadSizeMb;
+        set =>
+            Options.Set(
+                new MediaStorageOptions
+                {
+                    TrashRetentionDays = Options.CurrentValue.TrashRetentionDays,
+                    MaxUploadSizeMb = value,
+                }
+            );
+    }
 
     public string WriteFile(string relativePath, string content = "x")
     {

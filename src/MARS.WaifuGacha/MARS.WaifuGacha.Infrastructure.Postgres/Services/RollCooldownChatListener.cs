@@ -75,9 +75,9 @@ public sealed class RollCooldownChatListener(
         StringComparer.OrdinalIgnoreCase
     )
     {
-        [WaifuGachaRootStateKeysConstants.WaifuRollType] = "WaifuRoll",
-        [WaifuGachaRootStateKeysConstants.MikuRollType] = "MikuRoll",
-        [WaifuGachaRootStateKeysConstants.FumoRollType] = "FumoRoll",
-        [WaifuGachaRootStateKeysConstants.FrogRollType] = "FrogRoll",
+        [WaifuGachaConstants.WaifuRollType] = "WaifuRoll",
+        [WaifuGachaConstants.MikuRollType] = "MikuRoll",
+        [WaifuGachaConstants.FumoRollType] = "FumoRoll",
+        [WaifuGachaConstants.FrogRollType] = "FrogRoll",
     };
 }

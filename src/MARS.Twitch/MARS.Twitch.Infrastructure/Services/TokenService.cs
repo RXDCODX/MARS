@@ -54,16 +54,23 @@ public class TokenService(
 
     private readonly TimeProvider _timeProvider = timeProvider;
 
-    private readonly TimeSpan _authRequestInterval = ReadInterval(configuration);
+    private readonly IConfiguration _configuration = configuration;
 
-    private static TimeSpan ReadInterval(IConfiguration configuration)
+    /// <summary>
+    /// Интервал читается при каждой проверке: изменённое переопределение
+    /// действует без перезапуска сервиса.
+    /// </summary>
+    private TimeSpan AuthRequestInterval
     {
-        var configured = new TwitchConfiguration();
-        configuration.GetSection(TwitchConfigurationConstants.SectionName).Bind(configured);
+        get
+        {
+            var configured = new TwitchConfiguration();
+            _configuration.GetSection(TwitchConfigurationConstants.SectionName).Bind(configured);
 
-        return configured.AuthRequestInterval is { } interval && interval > TimeSpan.Zero
-            ? interval
-            : DefaultAuthRequestInterval;
+            return configured.AuthRequestInterval is { } interval && interval > TimeSpan.Zero
+                ? interval
+                : DefaultAuthRequestInterval;
+        }
     }
 
     private Slot GetSlot(TwitchAccountKind kind) =>
@@ -576,7 +583,7 @@ public class TokenService(
         }
 
         return slot.AuthorizationRequestedAt is not { } requestedAt
-            || now - requestedAt >= _authRequestInterval;
+            || now - requestedAt >= AuthRequestInterval;
     }
 
     internal async Task RefreshAllAccountsAsync(CancellationToken cancellationToken)

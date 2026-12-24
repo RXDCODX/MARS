@@ -4,11 +4,12 @@ import { type Mock, vi } from "vitest";
 /**
  * Подмена транспорта сгенерированных клиентов.
  *
- * `RootState` — обычный класс поверх `HttpClient`, и его методы создаются в
- * конструкторе. Поэтому подменять сам класс бессмысленно: модуль уже загружен
- * общим setup-файлом. Зато все клиенты ходят в `axios.create(...).request`, и
- * одна подмена экземпляра axios перехватывает и чтение, и запись, не трогая
- * настоящую сеть.
+ * Имя осталось от прежнего RootState-транспорта, но перехватывает он
+ * `/api/ConstantOverride`: `ConstantOverride` — обычный класс поверх
+ * `HttpClient`, и его методы создаются в конструкторе. Поэтому подменять сам
+ * класс бессмысленно: модуль уже загружен общим setup-файлом. Зато все клиенты
+ * ходят в `axios.create(...).request`, и одна подмена экземпляра axios
+ * перехватывает и чтение, и запись, не трогая настоящую сеть.
  */
 interface FakeRequestConfig {
   method?: string;
@@ -22,7 +23,7 @@ interface FakeResponse {
 
 export interface RootStateTransport {
   request: Mock<(config: FakeRequestConfig) => Promise<FakeResponse>>;
-  /** Ответ на GET /api/RootState/:name: значение есть или записи нет. */
+  /** Ответ на GET /api/ConstantOverride/:key: значение есть или записи нет. */
   setDetail(value: string | null): void;
   reset(): void;
   restore(): void;
@@ -34,7 +35,7 @@ const MISSING_RESPONSE: FakeResponse = { data: { success: false } };
 const detailResponse = (value: string): FakeResponse => ({
   data: {
     success: true,
-    data: { name: "theme", value, description: "", typeDescription: "" },
+    data: { key: "theme", value, description: "" },
   },
 });
 
@@ -82,22 +83,24 @@ export const installRootStateTransport = (): RootStateTransport => {
   };
 };
 
-/** Тело POST-запроса сохранения темы, если он был. */
+/** Тело последнего POST-запроса сохранения темы (upsert), если он был. */
 export const findRootStateWrite = (
   transport: RootStateTransport,
-  name: string
-): { name?: string; value?: string } | undefined => {
+  key: string
+): { key?: string; value?: string } | undefined => {
+  let found: { key?: string; value?: string } | undefined;
+
   for (const [config] of transport.request.mock.calls) {
     if (config.method !== "POST") {
       continue;
     }
 
-    const body = config.data as { name?: string; value?: string } | undefined;
+    const body = config.data as { key?: string; value?: string } | undefined;
 
-    if (body?.name === name) {
-      return body;
+    if (body?.key === key) {
+      found = body;
     }
   }
 
-  return undefined;
+  return found;
 };

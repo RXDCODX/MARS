@@ -14,12 +14,12 @@ namespace MARS.WaifuGacha.Host.Controllers;
 [Route("api/[controller]")]
 public class WaifuRollController(
     IDbContextFactory<WaifuDbContext> dbFactory,
-    IOptions<ShikimoriSiteOptions> shikimoriSiteOptions,
+    IOptionsMonitor<ShikimoriSiteOptions> shikimoriSiteOptions,
     IMergeWaifuService mergeWaifuService,
     ILogger<WaifuRollController> logger
 ) : ControllerBase
 {
-    private readonly string _shikimoriSite = shikimoriSiteOptions.Value.ShikimoriSite ?? "";
+    private string ShikimoriSite => shikimoriSiteOptions.CurrentValue.ShikimoriSite ?? "";
 
     private static string FixImageUrl(string? imageUrl, string shikimoriSite)
     {
@@ -108,7 +108,7 @@ public class WaifuRollController(
             // В базе картинка лежит относительным путём, а клиент открывает её
             // напрямую: отдаём абсолютный адрес, не приклеивая сайт дважды.
             waifus = waifus
-                .Select(w => w with { ImageUrl = FixImageUrl(w.ImageUrl, _shikimoriSite) })
+                .Select(w => w with { ImageUrl = FixImageUrl(w.ImageUrl, ShikimoriSite) })
                 .ToList();
 
             return Ok(OperationResult<List<WaifuDto>>.Ok(waifus));
@@ -152,7 +152,7 @@ public class WaifuRollController(
 
             if (waifu != null)
             {
-                waifu = waifu with { ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite) };
+                waifu = waifu with { ImageUrl = FixImageUrl(waifu.ImageUrl, ShikimoriSite) };
             }
 
             return waifu != null
@@ -198,7 +198,7 @@ public class WaifuRollController(
                 Age = request.Age,
                 Anime = request.Anime,
                 Manga = request.Manga,
-                ImageUrl = NormalizeImageUrl(request.ImageUrl, _shikimoriSite),
+                ImageUrl = NormalizeImageUrl(request.ImageUrl, ShikimoriSite),
                 AudioId = request.AudioId,
                 WhenAdded = DateTime.Now,
                 LastOrder = DateTime.MinValue,
@@ -218,7 +218,7 @@ public class WaifuRollController(
                 LastOrder = waifu.LastOrder,
                 OrderCount = waifu.OrderCount,
                 IsPrivated = waifu.IsPrivated,
-                ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite),
+                ImageUrl = FixImageUrl(waifu.ImageUrl, ShikimoriSite),
                 AudioId = waifu.AudioId,
             };
 
@@ -265,7 +265,7 @@ public class WaifuRollController(
             if (request.Manga != null)
                 waifu.Manga = request.Manga;
             if (request.ImageUrl != null)
-                waifu.ImageUrl = NormalizeImageUrl(request.ImageUrl, _shikimoriSite);
+                waifu.ImageUrl = NormalizeImageUrl(request.ImageUrl, ShikimoriSite);
             if (request.IsPrivated.HasValue)
                 waifu.IsPrivated = request.IsPrivated.Value;
             if (request.AudioId.HasValue || request.AudioId == null)
@@ -284,7 +284,7 @@ public class WaifuRollController(
                 LastOrder = waifu.LastOrder,
                 OrderCount = waifu.OrderCount,
                 IsPrivated = waifu.IsPrivated,
-                ImageUrl = FixImageUrl(waifu.ImageUrl, _shikimoriSite),
+                ImageUrl = FixImageUrl(waifu.ImageUrl, ShikimoriSite),
                 AudioId = waifu.AudioId,
             };
 

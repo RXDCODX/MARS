@@ -142,16 +142,11 @@ public class Program
         builder.Services.Configure<MediaGitOptions>(
             builder.Configuration.GetSection(MediaGitOptionsConstants.SectionName)
         );
-        // IOptions<T> сам по себе не регистрирует и сам T, а MediaGitInitializer
-        // принимает MediaGitOptions напрямую.
-        builder.Services.AddSingleton(provider =>
-            provider.GetRequiredService<IOptions<MediaGitOptions>>().Value
-        );
         builder.Services.AddKeyedSingleton<IMediaGitService>(
             "media-git-inner",
             (provider, _) =>
                 new MediaGitService(
-                    provider.GetRequiredService<IOptions<MediaGitOptions>>().Value,
+                    provider.GetRequiredService<IOptionsMonitor<MediaGitOptions>>(),
                     provider.GetRequiredService<IWebHostEnvironment>().WebRootPath,
                     provider.GetRequiredService<ILogger<MediaGitService>>()
                 )
@@ -186,17 +181,15 @@ public class Program
         builder.Services.Configure<MediaStorageOptions>(
             builder.Configuration.GetSection(MediaStorageOptionsConstants.SectionName)
         );
-        builder.Services.AddSingleton(provider =>
-            provider.GetRequiredService<IOptions<MediaStorageOptions>>().Value
-        );
         builder.Services.TryAddSingleton(TimeProvider.System);
+        // Значения читаются из монитора при создании scoped-сервиса: изменённое
+        // переопределение действует на следующий запрос без перезапуска.
         builder.Services.AddScoped<IMediaStorageService>(provider => new MediaStorageService(
             provider.GetRequiredService<IDbContextFactory<MediaStorageDbContext>>(),
             provider.GetRequiredService<IWebHostEnvironment>().WebRootPath,
             provider.GetRequiredService<IMediaGitService>(),
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<MediaStorageOptions>().TrashRetention,
-            provider.GetRequiredService<MediaStorageOptions>().MaxUploadBytes,
+            provider.GetRequiredService<IOptionsMonitor<MediaStorageOptions>>(),
             provider.GetRequiredService<IBusinessActivityLogger>(),
             provider.GetRequiredService<ILogger<MediaStorageService>>()
         ));

@@ -2,6 +2,7 @@ using System.Text;
 using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Configuration;
 using MARS.Telegram.Infrastructure.MTProto.WTelegram;
+using MARS.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using WTelegram;
@@ -104,6 +105,38 @@ public class WTelegramClientFactoryTests
         Assert.Equal("egress-proxy", plan.HttpHost);
         Assert.Equal(7890, plan.HttpPort);
         Assert.Null(plan.MTProxyUrl);
+    }
+
+    /// <summary>
+    /// Настройки прокси читаются при каждом подключении: после смены значения
+    /// в мониторе опций новый план действует в том же экземпляре фабрики.
+    /// </summary>
+    [Fact]
+    public void ProxyChangeIsObservedWithoutRestart()
+    {
+        var monitor = new MutableOptionsMonitor<TelegramConfiguration>(new TelegramConfiguration());
+        var factory = new WTelegramClientFactory(
+            monitor,
+            new ChatTestDbContextFactory(),
+            NullLogger<WTelegramClientFactory>.Instance
+        );
+
+        Assert.Equal(TelegramProxyKind.None, factory.ResolveProxy().Kind);
+
+        monitor.Set(
+            new TelegramConfiguration
+            {
+                ProxyServer = "egress-proxy",
+                ProxyPort = 7890,
+                ProxyMode = TelegramProxyMode.Http,
+            }
+        );
+
+        var plan = factory.ResolveProxy();
+
+        Assert.Equal(TelegramProxyKind.Http, plan.Kind);
+        Assert.Equal("egress-proxy", plan.HttpHost);
+        Assert.Equal(7890, plan.HttpPort);
     }
 
     /// <summary>
@@ -346,7 +379,7 @@ public class WTelegramClientFactoryTests
     private static WTelegramClientFactory Factory(TelegramConfiguration telegramOptions)
     {
         return new WTelegramClientFactory(
-            Options.Create(telegramOptions),
+            new MutableOptionsMonitor<TelegramConfiguration>(telegramOptions),
             new ChatTestDbContextFactory(),
             NullLogger<WTelegramClientFactory>.Instance
         );

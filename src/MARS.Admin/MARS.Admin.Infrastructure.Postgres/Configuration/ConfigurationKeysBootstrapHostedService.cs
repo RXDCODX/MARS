@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MARS.Admin.Domain.Entities;
 using MARS.Admin.Infrastructure.Postgres.Data;
-using MARS.Shared.Constants.Admin;
 using MARS.Shared.Kernel.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -29,7 +28,6 @@ public sealed class ConfigurationKeysBootstrapHostedService(
                 cancellationToken
             );
 
-            await EnsureRootStateKeysAsync(dbContext, cancellationToken);
             await EnsureEnvironmentVariableKeysAsync(dbContext, cancellationToken);
         }
         catch (Exception ex)
@@ -42,30 +40,6 @@ public sealed class ConfigurationKeysBootstrapHostedService(
     {
         var result = Task.CompletedTask;
         return result;
-    }
-
-    private static async Task EnsureRootStateKeysAsync(
-        AdminDbContext dbContext,
-        CancellationToken cancellationToken
-    )
-    {
-        var knownKeys = GetRootStateKeys();
-        var existingKeys = await dbContext
-            .RootState.AsNoTracking()
-            .Select(s => s.Name)
-            .ToListAsync(cancellationToken);
-        var existingKeysHash = existingKeys.ToHashSet(StringComparer.Ordinal);
-
-        var missingStates = knownKeys
-            .Where(key => !existingKeysHash.Contains(key))
-            .Select(CreateDefaultRootState)
-            .ToList();
-
-        if (missingStates.Count > 0)
-        {
-            await dbContext.RootState.AddRangeAsync(missingStates, cancellationToken);
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
     }
 
     private async Task EnsureEnvironmentVariableKeysAsync(
@@ -131,101 +105,5 @@ public sealed class ConfigurationKeysBootstrapHostedService(
             await dbContext.EnvironmentVariables.AddRangeAsync(missingVariables, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
         }
-    }
-
-    private static IReadOnlyList<string> GetRootStateKeys()
-    {
-        var result = typeof(RootStateKeys)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(field =>
-                field is { IsLiteral: true, IsInitOnly: false } && field.FieldType == typeof(string)
-            )
-            .Select(field => field.GetRawConstantValue()?.ToString())
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Cast<string>()
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        return result;
-    }
-
-    private static RootState CreateDefaultRootState(string key)
-    {
-        var result = key switch
-        {
-            RootStateKeys.RandomMemeOnlineIsStop => new RootState
-            {
-                Name = key,
-                Value = false.ToString(),
-                Description = "Флаг остановки сервиса RandomMemeOnline",
-                TypeDescription = "bool",
-            },
-            RootStateKeys.PuntoSwitcherFilterEnabled => new RootState
-            {
-                Name = key,
-                Value = true.ToString(),
-                Description = "Флаг включения фильтра PuntoSwitcher",
-                TypeDescription = "bool",
-            },
-            RootStateKeys.TtsFilterEnabled => new RootState
-            {
-                Name = key,
-                Value = true.ToString(),
-                Description = "Флаг включения фильтра дубликатов TTS сообщений",
-                TypeDescription = "bool",
-            },
-            RootStateKeys.WaifuRollCooldownMinutes => new RootState
-            {
-                Name = key,
-                Value = 20L.ToString(),
-                Description = "Кулдаун ролла вайфу в минутах",
-                TypeDescription = "long",
-            },
-            RootStateKeys.TwitchFumoFridayNightVideoPath => new RootState
-            {
-                Name = key,
-                Value = "wwwroot/Alerts/fumoFridayNight.webm",
-                Description = "Путь до видео для Fumo Friday Night",
-                TypeDescription = "string",
-            },
-            RootStateKeys.RandomRewardCooldownSeconds => new RootState
-            {
-                Name = key,
-                Value = 60L.ToString(),
-                Description = "Кулдаун награды RandomReward для одного пользователя в секундах",
-                TypeDescription = "long",
-            },
-            RootStateKeys.TekkenStreamsDiscordChannelId => new RootState
-            {
-                Name = key,
-                Value = "0",
-                Description =
-                    "ID Discord-канала для пересылки сообщений из чатов теккен-стримов; 0 — выключено",
-                TypeDescription = "ulong",
-            },
-            RootStateKeys.SoundRequestLayout => new RootState
-            {
-                Name = key,
-                Value = "classic",
-                Description = "Тема пульта SoundRequest",
-                TypeDescription = "string: SoundRequestLayoutId",
-            },
-            RootStateKeys.SoundRequestOverlayVariant => new RootState
-            {
-                Name = key,
-                Value = "classic",
-                Description = "Тема оверлея SoundRequest для OBS",
-                TypeDescription = "string: StreamOverlayVariantId",
-            },
-            _ => new RootState
-            {
-                Name = key,
-                Value = string.Empty,
-                Description = "Автосозданный ключ RootState",
-                TypeDescription = "string",
-            },
-        };
-
-        return result;
     }
 }

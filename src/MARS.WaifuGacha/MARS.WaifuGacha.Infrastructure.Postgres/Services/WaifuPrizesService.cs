@@ -10,14 +10,14 @@ namespace MARS.WaifuGacha.Infrastructure.Postgres.Services;
 
 public class WaifuPrizesService(
     IDbContextFactory<WaifuDbContext> factory,
-    IOptions<ShikimoriSiteOptions> shikimoriSiteOptions,
+    IOptionsMonitor<ShikimoriSiteOptions> shikimoriSiteOptions,
     ILogger<WaifuPrizesService> logger
 )
 {
     private string ShikimoriSite =>
-        shikimoriSiteOptions.Value.ShikimoriSite.EndsWith('/')
-            ? shikimoriSiteOptions.Value.ShikimoriSite[..^1]
-            : shikimoriSiteOptions.Value.ShikimoriSite;
+        shikimoriSiteOptions.CurrentValue.ShikimoriSite.EndsWith('/')
+            ? shikimoriSiteOptions.CurrentValue.ShikimoriSite[..^1]
+            : shikimoriSiteOptions.CurrentValue.ShikimoriSite;
 
     public async Task<OperationResult<ICollection<PrizeType>>> GetWaifuPrizesAsync(
         CancellationToken cancellationToken = default

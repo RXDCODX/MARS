@@ -1,4 +1,5 @@
 using MARS.Discord.Application.Models;
+using MARS.Shared.Constants.Discord;
 
 namespace MARS.Discord.Infrastructure.Services.Gateway;
 
@@ -24,8 +25,6 @@ namespace MARS.Discord.Infrastructure.Services.Gateway;
 /// </remarks>
 internal sealed class VoiceJoinCoordinator
 {
-    internal static readonly TimeSpan DefaultSessionCacheLifetime = TimeSpan.FromSeconds(30);
-
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _sessionCacheLifetime;
     private readonly Lock _lock = new();
@@ -46,7 +45,8 @@ internal sealed class VoiceJoinCoordinator
     )
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _sessionCacheLifetime = sessionCacheLifetime ?? DefaultSessionCacheLifetime;
+        _sessionCacheLifetime =
+            sessionCacheLifetime ?? VoiceJoinCoordinatorConstants.DefaultSessionCacheLifetime;
     }
 
     /// <summary>Сколько ожиданий входа сейчас зарегистрировано.</summary>

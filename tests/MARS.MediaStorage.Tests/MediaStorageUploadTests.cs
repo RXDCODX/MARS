@@ -80,6 +80,48 @@ public class MediaStorageUploadTests
     }
 
     /// <summary>
+    /// Лимит загрузки читается при каждой операции: уменьшение значения в
+    /// мониторе действует на том же экземпляре сервиса, без пересоздания.
+    /// </summary>
+    [Fact]
+    public async Task UploadLimitChangeIsObservedWithoutRestart()
+    {
+        using var ctx = new StorageTestContext();
+        var service = ctx.CreateService();
+        var twoMb = new byte[2 * 1024 * 1024];
+
+        var accepted = await service.UploadAsync(
+            [
+                new MediaUploadFile(
+                    "accepted.mp4",
+                    new MemoryStream(twoMb),
+                    "video/mp4",
+                    twoMb.Length
+                ),
+            ],
+            "Alerts",
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(1, accepted.Succeeded);
+
+        ctx.MaxUploadSizeMb = 1;
+
+        var rejected = await service.UploadAsync(
+            [
+                new MediaUploadFile(
+                    "rejected.mp4",
+                    new MemoryStream(twoMb),
+                    "video/mp4",
+                    twoMb.Length
+                ),
+            ],
+            "Alerts",
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(0, rejected.Succeeded);
+    }
+
+    /// <summary>
     /// Сервис удаляет временный файл, если поток оказался пустым после записи.
     /// Это отдельная ветка от проверки контроллера: здесь проверяется именно
     /// очистка уже созданного файла на диске.

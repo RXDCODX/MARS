@@ -1,5 +1,6 @@
 using LibGit2Sharp;
 using MARS.MediaStorage.Application.Git;
+using Microsoft.Extensions.Options;
 
 namespace MARS.MediaStorage.Infrastructure.Git;
 
@@ -13,11 +14,13 @@ namespace MARS.MediaStorage.Infrastructure.Git;
 /// index и не позволяет случайно включить их в пользовательский коммит.
 /// </remarks>
 public sealed class MediaGitService(
-    MediaGitOptions options,
+    IOptionsMonitor<MediaGitOptions> options,
     string? workDirectory = null,
     ILogger<MediaGitService>? logger = null
 ) : IMediaGitService
 {
+    private MediaGitOptions Current => options.CurrentValue;
+
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private volatile bool _pendingPush;
@@ -47,7 +50,7 @@ public sealed class MediaGitService(
         CancellationToken cancellationToken = default
     )
     {
-        if (!options.Enabled)
+        if (!Current.Enabled)
         {
             return GitSyncResult.NotAttempted(IsWorkDirRepository());
         }
@@ -62,7 +65,7 @@ public sealed class MediaGitService(
         IReadOnlyCollection<string>? paths = null
     )
     {
-        if (!options.Enabled)
+        if (!Current.Enabled)
         {
             return GitSyncResult.NotAttempted(IsWorkDirRepository());
         }
@@ -99,7 +102,7 @@ public sealed class MediaGitService(
 
     public async Task<GitSyncResult> PushAsync(CancellationToken cancellationToken = default)
     {
-        if (!options.Enabled)
+        if (!Current.Enabled)
         {
             return GitSyncResult.NotAttempted(IsWorkDirRepository());
         }
@@ -118,9 +121,9 @@ public sealed class MediaGitService(
                 {
                     using var repository = new Repository(WorkDir);
                     using var remote =
-                        repository.Network.Remotes[options.RemoteName]
+                        repository.Network.Remotes[Current.RemoteName]
                         ?? throw new InvalidOperationException(
-                            $"Git remote '{options.RemoteName}' отсутствует в локальном репозитории."
+                            $"Git remote '{Current.RemoteName}' отсутствует в локальном репозитории."
                         );
 
                     return PushHead(
@@ -152,7 +155,7 @@ public sealed class MediaGitService(
 
     public async Task<GitStatusResult> GetStatusAsync(CancellationToken cancellationToken = default)
     {
-        if (!options.Enabled)
+        if (!Current.Enabled)
         {
             return new GitStatusResult(false, [], null, null);
         }
@@ -229,7 +232,7 @@ public sealed class MediaGitService(
 
     private GitSyncResult ValidateRepositoryCore()
     {
-        var problems = options.Validate();
+        var problems = Current.Validate();
         if (problems.Count > 0)
         {
             return GitSyncResult.Failed(string.Join("; ", problems));
@@ -268,22 +271,22 @@ public sealed class MediaGitService(
                 );
             }
 
-            using var remote = repository.Network.Remotes[options.RemoteName];
+            using var remote = repository.Network.Remotes[Current.RemoteName];
             if (remote is null)
             {
                 return GitSyncResult.Failed(
-                    $"В локальном репозитории отсутствует remote '{options.RemoteName}'. "
-                        + $"Ожидается репозиторий '{options.RepositoryUrl}'."
+                    $"В локальном репозитории отсутствует remote '{Current.RemoteName}'. "
+                        + $"Ожидается репозиторий '{Current.RepositoryUrl}'."
                 );
             }
 
-            var expectedRemote = NormalizeRepositoryUrl(options.RepositoryUrl);
+            var expectedRemote = NormalizeRepositoryUrl(Current.RepositoryUrl);
             var actualRemote = NormalizeRepositoryUrl(remote.Url);
 
             if (!string.Equals(actualRemote, expectedRemote, StringComparison.OrdinalIgnoreCase))
             {
                 return GitSyncResult.Failed(
-                    $"Неверный Git remote '{options.RemoteName}': настроен '{actualRemote}', "
+                    $"Неверный Git remote '{Current.RemoteName}': настроен '{actualRemote}', "
                         + $"ожидается '{expectedRemote}'. Проверьте MEDIA_STORAGE_HOST_PATH."
                 );
             }
@@ -294,12 +297,12 @@ public sealed class MediaGitService(
             )
             {
                 return GitSyncResult.Failed(
-                    $"Неверный push URL Git remote '{options.RemoteName}': настроен '{actualPushRemote}', "
+                    $"Неверный push URL Git remote '{Current.RemoteName}': настроен '{actualPushRemote}', "
                         + $"ожидается '{expectedRemote}'. Проверьте MEDIA_STORAGE_HOST_PATH."
                 );
             }
 
-            if (options.Enabled)
+            if (Current.Enabled)
             {
                 if (repository.Info.IsHeadDetached)
                 {
@@ -309,11 +312,11 @@ public sealed class MediaGitService(
                 }
 
                 var actualBranch = repository.Head.FriendlyName;
-                if (!string.Equals(actualBranch, options.Branch, StringComparison.Ordinal))
+                if (!string.Equals(actualBranch, Current.Branch, StringComparison.Ordinal))
                 {
                     return GitSyncResult.Failed(
                         $"В локальном репозитории выбрана ветка '{actualBranch}', "
-                            + $"ожидается '{options.Branch}' (MEDIA_GIT_BRANCH)."
+                            + $"ожидается '{Current.Branch}' (MEDIA_GIT_BRANCH)."
                     );
                 }
             }
@@ -360,9 +363,9 @@ public sealed class MediaGitService(
 
         using var repository = new Repository(WorkDir);
         using var remote =
-            repository.Network.Remotes[options.RemoteName]
+            repository.Network.Remotes[Current.RemoteName]
             ?? throw new InvalidOperationException(
-                $"Git remote '{options.RemoteName}' исчез во время синхронизации."
+                $"Git remote '{Current.RemoteName}' исчез во время синхронизации."
             );
 
         var committed = false;
@@ -430,7 +433,7 @@ public sealed class MediaGitService(
                 if (hasChanges || allowEmptyCommit)
                 {
                     var now = DateTimeOffset.UtcNow;
-                    var author = new Signature(options.AuthorName, options.AuthorEmail, now);
+                    var author = new Signature(Current.AuthorName, Current.AuthorEmail, now);
                     var newCommit = stagingRepository.Commit(
                         message,
                         author,
@@ -528,7 +531,7 @@ public sealed class MediaGitService(
         {
             repository.Network.Push(
                 remote,
-                $"{headId.Sha}:refs/heads/{options.Branch}",
+                $"{headId.Sha}:refs/heads/{Current.Branch}",
                 CreatePushOptions(remote, cancellationToken)
             );
         }
@@ -565,7 +568,7 @@ public sealed class MediaGitService(
             OnPushTransferProgress = (_, _, _) => !cancellationToken.IsCancellationRequested,
         };
 
-        if (string.IsNullOrWhiteSpace(options.Token) || !IsHttpRepositoryUrl(remote.PushUrl))
+        if (string.IsNullOrWhiteSpace(Current.Token) || !IsHttpRepositoryUrl(remote.PushUrl))
         {
             return pushOptions;
         }
@@ -573,12 +576,12 @@ public sealed class MediaGitService(
         pushOptions.CredentialsProvider = (_, usernameFromUrl, _) =>
             new UsernamePasswordCredentials
             {
-                Username = string.IsNullOrWhiteSpace(options.Username)
+                Username = string.IsNullOrWhiteSpace(Current.Username)
                     ? string.IsNullOrWhiteSpace(usernameFromUrl)
                         ? "x-access-token"
                         : usernameFromUrl
-                    : options.Username,
-                Password = options.Token,
+                    : Current.Username,
+                Password = Current.Token,
             };
 
         return pushOptions;
@@ -701,9 +704,9 @@ public sealed class MediaGitService(
     private string SanitizeError(Exception exception)
     {
         var message = exception.Message;
-        if (!string.IsNullOrEmpty(options.Token))
+        if (!string.IsNullOrEmpty(Current.Token))
         {
-            message = message.Replace(options.Token, "***", StringComparison.Ordinal);
+            message = message.Replace(Current.Token, "***", StringComparison.Ordinal);
         }
 
         return message;

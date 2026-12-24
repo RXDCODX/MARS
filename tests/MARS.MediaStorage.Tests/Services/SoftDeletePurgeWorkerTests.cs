@@ -1,4 +1,5 @@
 using System.Reflection;
+using MARS.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -104,12 +105,14 @@ public class SoftDeletePurgeWorkerTests
 
         return new SoftDeletePurgeWorker(
             scopeFactory,
-            new MediaStorageOptions
-            {
-                EnablePurgeWorker = enable,
-                PurgeIntervalMinutes = intervalMinutes,
-                TrashRetentionDays = 30,
-            },
+            new MutableOptionsMonitor<MediaStorageOptions>(
+                new MediaStorageOptions
+                {
+                    EnablePurgeWorker = enable,
+                    PurgeIntervalMinutes = intervalMinutes,
+                    TrashRetentionDays = 30,
+                }
+            ),
             NullLogger<SoftDeletePurgeWorker>.Instance
         );
     }

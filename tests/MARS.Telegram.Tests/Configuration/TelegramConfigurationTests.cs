@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Telegram;
 using MARS.Telegram.Application.Configuration;
 using Microsoft.Extensions.Configuration;
 
@@ -28,7 +29,7 @@ public class TelegramConfigurationTests
             .Build();
 
         var options = new TelegramConfiguration();
-        configuration.GetSection(TelegramConfiguration.TelegramSection).Bind(options);
+        configuration.GetSection(TelegramConfigurationConstants.TelegramSection).Bind(options);
 
         Assert.Equal([402763435L, 42L], options.AdminIds);
     }

@@ -1,9 +1,11 @@
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Grpc.Settings;
 using MARS.Platform.Infrastructure.Grpc.Steam;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Shared.Contracts.Admin;
 using MARS.Shared.Contracts.Alerts.Control;
 using MARS.Shared.Contracts.Commands.Control;
 using MARS.Shared.Contracts.Discord.Control;
@@ -85,6 +87,19 @@ public class MarsGrpcClientTests
     }
 
     [Theory]
+    [InlineData("MARS.Admin")]
+    [InlineData("Admin")]
+    public void AdminAliasesCannotCallAdminFacade(string serviceName)
+    {
+        var identity = new ServiceIdentity(serviceName);
+        var client = new MarsGrpcClient(null!, identity);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => _ = client.AdminConstants);
+
+        Assert.Contains("self-call", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
     [InlineData("MARS.Steam")]
     [InlineData("Steam")]
     public void SteamAliasesCannotCallSteamAuthFacade(string serviceName)
@@ -123,7 +138,24 @@ public class MarsGrpcClientTests
         Assert.IsAssignableFrom<ILinkRulesApi>(client.Settings);
     }
 
+    [Fact]
+    public void DifferentService_CanAccessAdminConstantsFacade()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IServiceIdentity>(new ServiceIdentity("MARS.Alerts"));
+        services.Configure<GrpcOptions>(options =>
+            options.Endpoints["Admin"] = "http://admin:8081"
+        );
+        services.AddMarsGrpcClient();
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IMarsGrpcClient>();
+
+        Assert.IsAssignableFrom<IAdminConstantOverrideApi>(client.AdminConstants);
+    }
+
     [Theory]
+    [InlineData(typeof(ConstantOverrideService.ConstantOverrideServiceClient))]
     [InlineData(typeof(AlertsControlService.AlertsControlServiceClient))]
     [InlineData(typeof(CommandsControlService.CommandsControlServiceClient))]
     [InlineData(typeof(WaifuGachaService.WaifuGachaServiceClient))]
@@ -141,6 +173,9 @@ public class MarsGrpcClientTests
     {
         var services = new ServiceCollection();
         services.AddSingleton<IServiceIdentity>(new ServiceIdentity("MARS.Shared.Tests"));
+        services.Configure<GrpcOptions>(options =>
+            options.Endpoints["Admin"] = "http://admin:8081"
+        );
         services.AddMarsGrpcClient();
 
         using var provider = services.BuildServiceProvider();

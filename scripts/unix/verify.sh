@@ -206,6 +206,23 @@ if [ "$duplicate_check_exit" -ne 0 ]; then
     exit "$duplicate_check_exit"
 fi
 
+constants_check_exit=0
+run_step "Константы в MARS.Shared.Constants" \
+    dotnet run \
+        --project .github/tools/ConstantsConformance/ConstantsConformance.csproj \
+        --configuration Release -- --all --max-files "$max_class_violation_files" || constants_check_exit=$?
+
+if [ "$constants_check_exit" -ne 0 ]; then
+    note "Перенести константы: .github/tools/ConstantsConformance"
+    step "Итог гейта"
+    printf '%s' "$summary" | while IFS='|' read -r name seconds verdict; do
+        [ -n "$name" ] || continue
+        printf '    %-34s %7s с  %s\n' "$name" "$seconds" "$verdict"
+    done
+    printf '    x Гейт не пройден:%s\n' "$failures" >&2
+    exit "$constants_check_exit"
+fi
+
 dev_volumes_exit=0
 run_step "Dev compose prebuilt-инвариант" \
     "$MARS_SCRIPT_DIR/check-dev-volumes.sh" || dev_volumes_exit=$?

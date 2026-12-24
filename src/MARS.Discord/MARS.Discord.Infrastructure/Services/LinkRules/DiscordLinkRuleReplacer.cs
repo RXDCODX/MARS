@@ -31,9 +31,6 @@ public sealed class DiscordLinkRuleReplacer(
     ILogger<DiscordLinkRuleReplacer> logger
 ) : IHostedService
 {
-    /// <summary>Догон читает только сообщения за последние 72 часа.</summary>
-    internal static readonly TimeSpan BackfillWindow = TimeSpan.FromHours(72);
-
     private static readonly TimeSpan BackfillChannelDelay = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan ConnectionPollInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromMinutes(5);

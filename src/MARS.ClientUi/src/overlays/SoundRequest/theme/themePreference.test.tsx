@@ -129,7 +129,9 @@ describe("тема пульта", () => {
 
     await waitFor(() =>
       expect(transport.request).toHaveBeenCalledWith(
-        expect.objectContaining({ url: "/api/RootState/SoundRequestLayout" })
+        expect.objectContaining({
+          url: "/api/ConstantOverride/SOUND_REQUEST_LAYOUT",
+        })
       )
     );
 
@@ -160,10 +162,9 @@ describe("тема пульта", () => {
         data: {
           success: true,
           data: {
-            name: "theme",
+            key: "SOUND_REQUEST_LAYOUT",
             value: "hud",
             description: "",
-            typeDescription: "",
           },
         },
       });
@@ -201,8 +202,11 @@ describe("тема пульта", () => {
     );
 
     await waitFor(() =>
-      expect(findRootStateWrite(transport, "SoundRequestLayout")).toEqual(
-        expect.objectContaining({ name: "SoundRequestLayout", value: "deck" })
+      expect(findRootStateWrite(transport, "SOUND_REQUEST_LAYOUT")).toEqual(
+        expect.objectContaining({
+          key: "SOUND_REQUEST_LAYOUT",
+          value: "deck",
+        })
       )
     );
   });
@@ -212,7 +216,7 @@ describe("тема пульта", () => {
 
     act(() => {
       hubMock.emit("RootStateChanged", {
-        name: "SoundRequestLayout",
+        name: "SOUND_REQUEST_LAYOUT",
         value: "hud",
         changeKind: "updated",
       });
@@ -233,11 +237,11 @@ describe("тема пульта", () => {
 
     act(() => {
       hubMock.emit("RootStateChanged", {
-        name: "SoundRequestOverlayVariant",
+        name: "SOUND_REQUEST_OVERLAY_VARIANT",
         value: "split-panel",
       });
       hubMock.emit("RootStateChanged", {
-        name: "SoundRequestLayout",
+        name: "SOUND_REQUEST_LAYOUT",
         value: "rainbow",
       });
     });
@@ -307,10 +311,10 @@ describe("тема оверлея", () => {
 
     await waitFor(() =>
       expect(
-        findRootStateWrite(transport, "SoundRequestOverlayVariant")
+        findRootStateWrite(transport, "SOUND_REQUEST_OVERLAY_VARIANT")
       ).toEqual(
         expect.objectContaining({
-          name: "SoundRequestOverlayVariant",
+          key: "SOUND_REQUEST_OVERLAY_VARIANT",
           value: "minimal-chip",
         })
       )
@@ -322,7 +326,7 @@ describe("тема оверлея", () => {
 
     act(() => {
       hubMock.emit("RootStateChanged", {
-        name: "SoundRequestOverlayVariant",
+        name: "SOUND_REQUEST_OVERLAY_VARIANT",
         value: "ticker",
       });
     });
@@ -334,7 +338,7 @@ describe("тема оверлея", () => {
   });
 });
 
-describe("чтение темы из RootState", () => {
+describe("чтение темы из ConstantOverride", () => {
   beforeEach(() => {
     transport = installRootStateTransport();
     resetEnvironment();

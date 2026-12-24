@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Constants.WaifuGacha;
 using MARS.Shared.Contracts.Messaging;
 using MARS.WaifuGacha.Domain.Entities;
@@ -55,7 +56,7 @@ public class RollCooldownNotificationServiceTests
     {
         await _state.AddPendingAsync(
             "123456789",
-            WaifuGachaRootStateKeysConstants.WaifuRollType,
+            WaifuGachaConstants.WaifuRollType,
             TimeSpan.FromMinutes(-1),
             TestContext.Current.CancellationToken
         );
@@ -93,7 +94,7 @@ public class RollCooldownNotificationServiceTests
     {
         await _state.AddPendingAsync(
             "123456789",
-            WaifuGachaRootStateKeysConstants.WaifuRollType,
+            WaifuGachaConstants.WaifuRollType,
             TimeSpan.FromMinutes(-1),
             TestContext.Current.CancellationToken
         );
@@ -120,17 +121,16 @@ public class RollCooldownNotificationServiceTests
     public async Task PendingCooldownDoesNotNotifyYet()
     {
         var cooldownConfiguration = new RollCooldownConfigurationService(
-            _factory,
-            NullLogger<RollCooldownConfigurationService>.Instance
+            Mock.Of<IConstantsProvider>()
         );
         var cooldown = await cooldownConfiguration.GetCooldownAsync(
-            WaifuGachaRootStateKeysConstants.WaifuRollType,
+            WaifuGachaConstants.WaifuRollType,
             TestContext.Current.CancellationToken
         );
 
         await _state.AddPendingAsync(
             "123456789",
-            WaifuGachaRootStateKeysConstants.WaifuRollType,
+            WaifuGachaConstants.WaifuRollType,
             cooldown,
             TestContext.Current.CancellationToken
         );

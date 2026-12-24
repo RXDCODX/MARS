@@ -68,11 +68,12 @@ MEDIA_GIT_TOKEN=github_pat_ЗДЕСЬ_ТОКЕН
 пустым: сервис подставит служебное имя пользователя. Заполнять его нужно
 только если в вашей организации токен требует явного логина.
 
-Файл среды создаётся копированием своего шаблона:
+Файл среды собирается из шаблона и корневого `.constants` (значения
+`.constants` авторитетны и дописываются блоком в конец файла):
 
 ```powershell
-Copy-Item .env.production.example .env.production    # боевой стенд
-Copy-Item .env.development.example .env.development # стенд разработки
+python scripts/env_sync.py sync --root . --env prod   # боевой стенд
+python scripts/env_sync.py sync --root . --env dev    # стенд разработки
 ```
 
 Реальные файлы окружений уже находятся в `.gitignore` (правило широкое —

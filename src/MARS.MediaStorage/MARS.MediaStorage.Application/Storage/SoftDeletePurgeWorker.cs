@@ -15,24 +15,26 @@ namespace MARS.MediaStorage.Application.Storage;
 /// </remarks>
 public sealed class SoftDeletePurgeWorker(
     IServiceScopeFactory scopeFactory,
-    MediaStorageOptions options,
+    IOptionsMonitor<MediaStorageOptions> options,
     ILogger<SoftDeletePurgeWorker> logger
 ) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.EnablePurgeWorker)
+        var current = options.CurrentValue;
+
+        if (!current.EnablePurgeWorker)
         {
             logger.LogInformation("Фоновая очистка корзины выключена");
             return;
         }
 
-        var interval = TimeSpan.FromMinutes(Math.Max(1, options.PurgeIntervalMinutes));
+        var interval = TimeSpan.FromMinutes(Math.Max(1, current.PurgeIntervalMinutes));
 
         logger.LogInformation(
             "Очистка корзины: каждые {Interval}, срок восстановления {Retention} дней",
             interval,
-            options.TrashRetentionDays
+            current.TrashRetentionDays
         );
 
         using var timer = new PeriodicTimer(interval);

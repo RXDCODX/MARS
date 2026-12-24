@@ -26,7 +26,7 @@ public sealed partial class YouTubeCacheWindowWorker(
     YouTubeCacheRelay relay,
     IYouTubeApi youTubeApi,
     IYtDlpMediaApi mediaApi,
-    IOptions<YouTubeCacheOptions> options,
+    IOptionsMonitor<YouTubeCacheOptions> options,
     IBusinessActivityLogger businessActivity,
     ILogger<YouTubeCacheWindowWorker> logger
 ) : BackgroundService
@@ -74,7 +74,7 @@ public sealed partial class YouTubeCacheWindowWorker(
         cache.PruneStates(persistentIds);
 
         var evictedByLimit = await repository.TrimToLimitAsync(
-            options.Value.ResolveDbMaxBytes(),
+            options.CurrentValue.ResolveDbMaxBytes(),
             persistentIds,
             cancellationToken
         );
@@ -155,7 +155,7 @@ public sealed partial class YouTubeCacheWindowWorker(
                     var buffer = await repository.ReadBufferAsync(
                         item.CacheKey,
                         row.Kind,
-                        Math.Max(1, options.Value.ChunkSizeBytes),
+                        Math.Max(1, options.CurrentValue.ChunkSizeBytes),
                         cancellationToken
                     );
 
@@ -190,7 +190,7 @@ public sealed partial class YouTubeCacheWindowWorker(
                             row.Kind,
                             true,
                             YouTubeCachePaths.MediaUrl(
-                                options.Value.PublicPathPrefix,
+                                options.CurrentValue.PublicPathPrefix,
                                 item.CacheKey,
                                 row.Kind,
                                 row.Container
@@ -222,7 +222,7 @@ public sealed partial class YouTubeCacheWindowWorker(
                             kind,
                             true,
                             YouTubeCachePaths.MediaUrl(
-                                options.Value.PublicPathPrefix,
+                                options.CurrentValue.PublicPathPrefix,
                                 item.CacheKey,
                                 kind,
                                 container
@@ -247,7 +247,7 @@ public sealed partial class YouTubeCacheWindowWorker(
         var failureReason = FallbackFailureReason;
         var cacheKey = track.CacheKey;
 
-        for (var attempt = 0; attempt <= options.Value.RetryCount; attempt++)
+        for (var attempt = 0; attempt <= options.CurrentValue.RetryCount; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             cache.MarkDownloading(cacheKey, kind);
@@ -289,8 +289,8 @@ public sealed partial class YouTubeCacheWindowWorker(
                     downloaded.Container,
                     downloaded.FormatId,
                     tempPath,
-                    Math.Max(1, options.Value.ChunkSizeBytes),
-                    options.Value.ResolveDbMaxBytes(),
+                    Math.Max(1, options.CurrentValue.ChunkSizeBytes),
+                    options.CurrentValue.ResolveDbMaxBytes(),
                     currentProtectedVideoIds,
                     cancellationToken
                 );
@@ -321,7 +321,7 @@ public sealed partial class YouTubeCacheWindowWorker(
                         kind,
                         true,
                         YouTubeCachePaths.MediaUrl(
-                            options.Value.PublicPathPrefix,
+                            options.CurrentValue.PublicPathPrefix,
                             cacheKey,
                             kind,
                             downloaded.Container
@@ -361,10 +361,10 @@ public sealed partial class YouTubeCacheWindowWorker(
                     YouTubeCachePaths.KindName(kind),
                     cacheKey,
                     attempt + 1,
-                    options.Value.RetryCount + 1
+                    options.CurrentValue.RetryCount + 1
                 );
 
-                if (attempt < options.Value.RetryCount)
+                if (attempt < options.CurrentValue.RetryCount)
                 {
                     await Task.Delay(BackoffDelay(attempt), cancellationToken);
                 }
@@ -480,7 +480,7 @@ public sealed partial class YouTubeCacheWindowWorker(
     )
     {
         var streams = await youTubeApi.GetVideoStreamsAsync(videoId, cancellationToken);
-        var maxHeight = options.Value.VideoMaxHeight;
+        var maxHeight = options.CurrentValue.VideoMaxHeight;
 
         var candidates =
             maxHeight > 0
@@ -511,7 +511,7 @@ public sealed partial class YouTubeCacheWindowWorker(
         CancellationToken cancellationToken
     )
     {
-        var chunkSize = Math.Max(1, options.Value.ChunkSizeBytes);
+        var chunkSize = Math.Max(1, options.CurrentValue.ChunkSizeBytes);
         var buffer = new ChunkedBuffer(chunkSize);
         var readBuffer = new byte[chunkSize];
 
@@ -564,7 +564,7 @@ public sealed partial class YouTubeCacheWindowWorker(
                 continue;
             }
 
-            if (index < Math.Max(0, options.Value.MemoryWindowTracks))
+            if (index < Math.Max(0, options.CurrentValue.MemoryWindowTracks))
             {
                 memoryIds.Add(cacheKey);
             }
@@ -597,7 +597,7 @@ public sealed partial class YouTubeCacheWindowWorker(
             .Include(item => item.Track)
             .Where(item => item.QueueOrder >= 0)
             .OrderBy(item => item.QueueOrder)
-            .Take(Math.Max(1, options.Value.PersistentWindowTracks))
+            .Take(Math.Max(1, options.CurrentValue.PersistentWindowTracks))
             .ToListAsync(cancellationToken);
     }
 
@@ -631,9 +631,9 @@ public sealed partial class YouTubeCacheWindowWorker(
     }
 
     private string ResolveWorkDirectory() =>
-        string.IsNullOrWhiteSpace(options.Value.WorkDirectory)
+        string.IsNullOrWhiteSpace(options.CurrentValue.WorkDirectory)
             ? Path.GetTempPath()
-            : options.Value.WorkDirectory;
+            : options.CurrentValue.WorkDirectory;
 
     private static TimeSpan BackoffDelay(int attempt) =>
         attempt == 0 ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(5);

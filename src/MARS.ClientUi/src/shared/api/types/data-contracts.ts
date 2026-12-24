@@ -1200,11 +1200,31 @@ export interface EnvironmentVariable {
   updatedAt: string;
 }
 
-export interface RootState {
-  name: string;
+export interface ConstantOverride {
+  key: string;
+  value?: string;
+  description?: string;
+  /** @format date-time */
+  updatedAt: string;
+}
+
+export interface ConstantCatalogEntry {
+  key: string;
+  value?: string;
+  description?: string;
+  csharpReference?: string;
+  overrideValue?: string;
+  orphan: boolean;
+}
+
+export interface UpsertConstantOverrideRequest {
+  key: string;
+  value?: string;
+  description?: string;
+}
+
+export interface UpdateConstantValueRequest {
   value: string;
-  description: string;
-  typeDescription: string;
 }
 
 export interface SetEnvironmentVariableRequest {

@@ -1,6 +1,7 @@
 using System.Text;
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.TestKit;
 using MARS.WaifuGacha.Host.Controllers;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
@@ -106,7 +107,9 @@ public class WaifuRollAudioUploadTests
     {
         var controller = new WaifuRollController(
             _factory,
-            Options.Create(new ShikimoriSiteOptions { ShikimoriSite = "https://shikimori.one" }),
+            new MutableOptionsMonitor<ShikimoriSiteOptions>(
+                new ShikimoriSiteOptions { ShikimoriSite = "https://shikimori.one" }
+            ),
             ControllerMergeWaifuServiceFactory.Create(_factory),
             NullLogger<WaifuRollController>.Instance
         );

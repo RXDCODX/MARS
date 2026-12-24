@@ -1,3 +1,5 @@
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
@@ -24,6 +26,9 @@ public class Program
         builder.AddMarsDefaults("MARS.WaifuGacha", "WaifuDb");
         builder.AddMarsGrpcHosting();
         builder.Services.AddMarsGrpcClient();
+        builder.Services.AddSingleton<IAdminConstantOverrideApi>(sp =>
+            sp.GetRequiredService<IMarsGrpcClient>().AdminConstants
+        );
         // Второй аргумент — сборка Infrastructure.Postgres: листенеры
         // RollCooldownChatListener и RollCooldownRewardListener живут теперь
         // в ней, а Wolverine ищет MarsEventListener<T> только по переданным
@@ -50,11 +55,11 @@ public class Program
         // Единственный владелец общего per-key лока сервиса (роллы + auto-hello)
         builder.Services.AddSingleton<KeyedAsyncLock>();
 
-        // Кудауны роллов читаются из waifu.WaifuGachaRootState, а не зашиты в коде
+        // Кулдауны роллов читаются из общих констант (.constants + переопределения
+        // Admin), а не зашиты в коде.
         builder.Services.AddSingleton<RollCooldownConfigurationService>();
         builder.Services.AddSingleton<RollCooldownService>();
         builder.Services.AddSingleton<RollCooldownNotificationState>();
-        builder.Services.AddHostedService<RootStateBootstrapHostedService>();
 
         // Межсервисные вызовы идут через gRPC (IMarsGrpcClient); REST-клиенты
         // Shikimori/Twitch больше не используются в WaifuGacha.
@@ -93,6 +98,8 @@ public class Program
         // Уведомления о завершении кулдауна ролла теперь обрабатываются
         // Wolverine-лисенерами RollCooldownRewardListener и
         // RollCooldownChatListener, регистрируемыми автоматически.
+        // Перенос значений WaifuGachaRootState в переопределения Admin после старта.
+        builder.Services.AddHostedService<ConstantOverrideBackfillService>();
         builder.Services.AddSingleton<WeddingAnniversaryService>();
         builder.Services.AddSingleton<AutoHelloService>();
 

@@ -31,9 +31,9 @@ export interface SelectedLayoutState {
 /**
  * Текущая раскладка пульта.
  *
- * Приоритет: `?layout=` в адресе → `SoundRequestLayout` из `RootState` →
- * localStorage → «классический». Выбор пишется во все три места, поэтому пульт
- * и источник OBS открываются с одной темой.
+ * Приоритет: `?layout=` в адресе → `SOUND_REQUEST_LAYOUT` из
+ * `ConstantOverride` → localStorage → «классический». Выбор пишется во все три
+ * места, поэтому пульт и источник OBS открываются с одной темой.
  */
 export const useSelectedLayout = (): SelectedLayoutState => {
   const { value, setValue } = useThemePreference(LAYOUT_PREFERENCE);

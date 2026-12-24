@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
 using MARS.Platform.Infrastructure.Http.MediaArtifact;
@@ -42,6 +44,9 @@ public class Program
         builder.AddMarsDefaults("MARS.Telegram", "ChatDb");
         builder.AddMarsGrpcHosting();
         builder.Services.AddMarsGrpcClient();
+        builder.Services.AddSingleton<IAdminConstantOverrideApi>(sp =>
+            sp.GetRequiredService<IMarsGrpcClient>().AdminConstants
+        );
         builder.AddMarsWolverine(
             "MARS.Telegram",
             typeof(Program).Assembly,
@@ -50,7 +55,7 @@ public class Program
 
         // Configuration
         builder.Services.Configure<TelegramConfiguration>(
-            builder.Configuration.GetSection(TelegramConfiguration.TelegramSection)
+            builder.Configuration.GetSection(TelegramConfigurationConstants.TelegramSection)
         );
         builder.Services.Configure<TelegramConnectionOptions>(
             builder.Configuration.GetSection(TelegramConnectionOptionsConstants.SectionName)
@@ -170,6 +175,8 @@ public class Program
         // PyroAlerts: медиа из секретного донатного чата и лички его участников.
         builder.Services.AddSingleton<PyroAlertsRateLimiter>();
         builder.Services.AddSingleton<PyroAlertsChatState>();
+        // Перенос пауз лент из TelegramRootState в переопределения Admin.
+        builder.Services.AddHostedService<ConstantOverrideBackfillService>();
         builder.Services.AddSingleton<PyroAlertsAccessService>();
         builder.Services.AddSingleton<PyroAlertsMediaFactory>();
         builder.Services.AddSingleton<IPyroAlertPublisher, PyroAlertPublisher>();

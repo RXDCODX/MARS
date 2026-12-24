@@ -368,6 +368,29 @@ public class TokenServiceStartTests
     }
 
     /// <summary>
+    /// Интервал читается на каждую проверку: новое значение из конфигурации
+    /// действует в том же экземпляре сервиса, без перезапуска.
+    /// </summary>
+    [Fact]
+    public async Task Изменение_интервала_действует_без_перезапуска()
+    {
+        var notifier = new CountingAuthNotifier();
+        var clock = new FakeTimeProvider();
+        var configuration = new ConfigurationManager
+        {
+            ["Twitch:AuthRequestInterval"] = "00:05:00",
+        };
+        var service = Create(configuration, notifier: notifier, timeProvider: clock);
+
+        await RequestAuthorizationAsync(service, TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(6));
+        configuration["Twitch:AuthRequestInterval"] = "00:30:00";
+        await RequestAuthorizationAsync(service, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, notifier.CallsFor(TwitchAccountKind.Owner));
+    }
+
+    /// <summary>
     /// Мусорное значение не должно превращать интервал в ноль: при нуле просьба
     /// уходила бы на каждой попытке цикла старта, то есть каждые 30 секунд.
     /// </summary>

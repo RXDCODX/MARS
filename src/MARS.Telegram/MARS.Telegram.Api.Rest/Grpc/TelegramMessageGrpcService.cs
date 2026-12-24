@@ -263,13 +263,16 @@ public sealed class TelegramMessageGrpcService(
         return new GooglePhotosAuthorizationUrlReply { Url = url };
     }
 
-    public override Task<Empty> SetRandomMemEnabled(
+    public override async Task<Empty> SetRandomMemEnabled(
         RandomMemEnabledRequest request,
         ServerCallContext context
     )
     {
-        _ = randomMemService.SetEnabledAsync(request?.Enabled ?? false, context.CancellationToken);
-        return Task.FromResult(new Empty());
+        await randomMemService.SetEnabledAsync(
+            request?.Enabled ?? false,
+            context.CancellationToken
+        );
+        return new Empty();
     }
 
     public override async Task<WhitelistReply> GetWhitelist(

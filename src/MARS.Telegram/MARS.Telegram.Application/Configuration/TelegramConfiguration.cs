@@ -2,8 +2,6 @@ namespace MARS.Telegram.Application.Configuration;
 
 public class TelegramConfiguration
 {
-    public static readonly string TelegramSection = "Telegram";
-
     /// <summary>
     /// Идентификаторы администраторов, которым сервис шлёт сообщения.
     /// </summary>

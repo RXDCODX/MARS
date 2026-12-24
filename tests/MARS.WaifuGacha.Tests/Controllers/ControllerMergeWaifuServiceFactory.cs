@@ -1,5 +1,6 @@
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Http;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.Shared.Kernel.Observability;
 using MARS.WaifuGacha.Infrastructure.Postgres.Services;
@@ -23,10 +24,7 @@ internal static class ControllerMergeWaifuServiceFactory
             Mock.Of<IBusinessActivityLogger>(),
             helper,
             new KeyedAsyncLock(),
-            new RollCooldownConfigurationService(
-                factory,
-                NullLogger<RollCooldownConfigurationService>.Instance
-            )
+            new RollCooldownConfigurationService(Mock.Of<IConstantsProvider>())
         );
 
         return new MergeWaifuService(factory, roll, helper, Mock.Of<IBusinessActivityLogger>());

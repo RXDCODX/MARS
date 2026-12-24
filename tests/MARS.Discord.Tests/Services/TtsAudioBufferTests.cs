@@ -1,4 +1,5 @@
 using MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
+using MARS.Shared.Constants.Discord;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -81,7 +82,7 @@ public class TtsAudioBufferTests
         var buffer = Create();
         buffer.Put("phrase-1", new byte[] { 1, 2, 3 });
 
-        _now += TtsAudioBuffer.EntryLifetime + TimeSpan.FromMilliseconds(1);
+        _now += TtsAudioBufferConstants.EntryLifetime + TimeSpan.FromMilliseconds(1);
 
         Assert.Null(buffer.Get("phrase-1"));
     }
@@ -91,7 +92,7 @@ public class TtsAudioBufferTests
     {
         var buffer = Create();
         buffer.Put("old", new byte[] { 1, 2 });
-        _now += TtsAudioBuffer.EntryLifetime + TimeSpan.FromMilliseconds(1);
+        _now += TtsAudioBufferConstants.EntryLifetime + TimeSpan.FromMilliseconds(1);
 
         buffer.Put("fresh", new byte[] { 3, 4 });
 

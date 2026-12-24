@@ -5,6 +5,7 @@ using MARS.SoundRequest.Application.YouTubeCache;
 using MARS.SoundRequest.Domain.Entities;
 using MARS.SoundRequest.Infrastructure.Services.YouTubeCache;
 using MARS.SoundRequest.Tests.Grpc;
+using MARS.TestKit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -33,7 +34,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
     public YouTubeCacheWindowWorkerTests()
     {
         _repository = new YouTubeCacheRepository(_factory);
-        var options = Options.Create(
+        var options = new MutableOptionsMonitor<YouTubeCacheOptions>(
             new YouTubeCacheOptions
             {
                 WorkDirectory = _workDirectory,
@@ -191,7 +192,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         var cancellationToken = TestContext.Current.CancellationToken;
         await AddTracksAsync(count: 1, cancellationToken);
 
-        var options = Options.Create(
+        var options = new MutableOptionsMonitor<YouTubeCacheOptions>(
             new YouTubeCacheOptions
             {
                 WorkDirectory = Path.Combine(_workDirectory, "failing"),
@@ -290,7 +291,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
                     return new YouTubeDownloadedAudio("m4a", "hls_aac_160k");
                 }
             );
-        var options = Options.Create(
+        var options = new MutableOptionsMonitor<YouTubeCacheOptions>(
             new YouTubeCacheOptions
             {
                 WorkDirectory = Path.Combine(_workDirectory, "soundcloud"),
@@ -381,7 +382,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
                 }
             );
         var activity = new Mock<IBusinessActivityLogger>();
-        var options = Options.Create(
+        var options = new MutableOptionsMonitor<YouTubeCacheOptions>(
             new YouTubeCacheOptions
             {
                 WorkDirectory = Path.Combine(_workDirectory, "yandex"),
@@ -450,7 +451,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await AddTracksAsync(count: 1, cancellationToken);
-        var options = Options.Create(
+        var options = new MutableOptionsMonitor<YouTubeCacheOptions>(
             new YouTubeCacheOptions
             {
                 WorkDirectory = Path.Combine(_workDirectory, "retry"),
@@ -628,6 +629,94 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         Assert.Contains("xxxx", longFailure.Summary, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Лимит БД читается на каждом проходе сверки: уменьшение значения в
+    /// мониторе вытесняет лишние записи без перезапуска воркера.
+    /// </summary>
+    [Fact]
+    public async Task DbSizeLimitChangeIsObservedWithoutRestart()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await using (var db = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await db.QueueItems.ExecuteDeleteAsync(cancellationToken);
+            await db.Tracks.ExecuteDeleteAsync(cancellationToken);
+            await db.YouTubeCacheChunks.ExecuteDeleteAsync(cancellationToken);
+            await db.YouTubeCacheMedia.ExecuteDeleteAsync(cancellationToken);
+
+            var access = DateTimeOffset.Parse("2020-01-01T00:00:00Z");
+            foreach (var videoId in new[] { "vid00000000", "vid00000001" })
+            {
+                db.YouTubeCacheMedia.Add(
+                    new YouTubeCacheMedia
+                    {
+                        VideoId = videoId,
+                        Kind = YouTubeMediaKind.Audio,
+                        Container = "m4a",
+                        FormatId = "140",
+                        TotalBytes = 700_000,
+                        UpdatedAtUtc = access,
+                        LastAccessUtc = access,
+                    }
+                );
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var monitor = new MutableOptionsMonitor<YouTubeCacheOptions>(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "limit-change"),
+                ChunkSizeBytes = 64 * 1024,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 2,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+                DbSizeMb = "4096",
+                RamSizeMb = "1024",
+            }
+        );
+        var store = new YouTubeMediaCacheStore(ramMaxBytes: 8);
+        var cache = new YouTubeMediaCacheService(
+            _repository,
+            store,
+            monitor,
+            new Application.Services.YouTubeCacheRelay()
+        );
+        var worker = new YouTubeCacheWindowWorker(
+            _factory,
+            _repository,
+            store,
+            cache,
+            new Application.Services.YouTubeCacheRelay(),
+            new FakeYouTubeApi(),
+            new Mock<IYtDlpMediaApi>().Object,
+            monitor,
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<YouTubeCacheWindowWorker>.Instance
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+        Assert.Equal(2, (await _repository.GetAllAsync(cancellationToken)).Count);
+
+        monitor.Set(
+            new YouTubeCacheOptions
+            {
+                WorkDirectory = Path.Combine(_workDirectory, "limit-change"),
+                ChunkSizeBytes = 64 * 1024,
+                PersistentWindowTracks = 4,
+                MemoryWindowTracks = 2,
+                PublicPathPrefix = "/api/SoundRequest/cache",
+                DbSizeMb = "1",
+                RamSizeMb = "1024",
+            }
+        );
+
+        await worker.ReconcileAsync(cancellationToken);
+        Assert.Single(await _repository.GetAllAsync(cancellationToken));
+    }
+
     [Fact]
     public async Task LongDownloadRefreshesProtectedWindowBeforeSaveAndStoreWrite()
     {
@@ -699,7 +788,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         var store = new YouTubeMediaCacheStore(ramMaxBytes: 8);
         store.Write(newProtected, YouTubeMediaKind.Audio, CreateBuffer("nnnn"), "140", "m4a");
         store.Write(victim, YouTubeMediaKind.Audio, CreateBuffer("vvvv"), "140", "m4a");
-        var options = Options.Create(
+        var options = new MutableOptionsMonitor<YouTubeCacheOptions>(
             new YouTubeCacheOptions
             {
                 WorkDirectory = Path.Combine(_workDirectory, "stale-window"),
@@ -782,7 +871,7 @@ public sealed class YouTubeCacheWindowWorkerTests : IDisposable
         activity
             .Setup(logger => logger.Log(It.IsAny<BusinessActivity>()))
             .Callback<BusinessActivity>(activities.Add);
-        var options = Options.Create(
+        var options = new MutableOptionsMonitor<YouTubeCacheOptions>(
             new YouTubeCacheOptions
             {
                 WorkDirectory = Path.Combine(_workDirectory, $"sanitize-{index}"),

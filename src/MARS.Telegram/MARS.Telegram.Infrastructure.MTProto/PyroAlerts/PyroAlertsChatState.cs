@@ -1,78 +1,95 @@
+using MARS.Platform.Infrastructure.Grpc.Admin;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
+using MARS.Shared.Constants.Telegram;
 using MARS.Shared.Kernel.Observability;
-using MARS.Telegram.Domain.Entities;
-using MARS.Telegram.Infrastructure.Postgres.Data;
-using Microsoft.EntityFrameworkCore;
-using static MARS.Shared.Constants.Telegram.PyroAlertsChatStateConstants;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 
 /// <summary>
-/// Пауза ленты PyroAlerts. Состояние лежит в <c>TelegramRootState</c> рядом с
-/// флагом RandomMem, поэтому переживает рестарт и не требует схемы БД.
+/// Пауза ленты PyroAlerts. Действующее значение читается из общих констант;
+/// ручное переключение пишется в переопределения Admin и применяется локально,
+/// а поле сессии используется только если запись в Admin не удалась.
 /// </summary>
 public sealed class PyroAlertsChatState(
-    IDbContextFactory<ChatDbContext> dbContextFactory,
-    IBusinessActivityLogger businessActivity
+    IConstantsProvider constants,
+    IBusinessActivityLogger businessActivity,
+    IAdminConstantOverrideApi? adminOverrides = null,
+    IConstantsOverrideApplier? overrideApplier = null,
+    ILogger<PyroAlertsChatState>? logger = null
 )
 {
-    public async Task<bool> IsStoppedAsync(CancellationToken cancellationToken = default)
-    {
-        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var value = await db
-            .TelegramRootState.AsNoTracking()
-            .Where(state => state.Name == StopStateName)
-            .Select(state => state.Value)
-            .FirstOrDefaultAsync(cancellationToken);
+    private const string UpdatedChangeKind = "updated";
 
-        return bool.TryParse(value, out var stopped) && stopped;
-    }
+    private bool? _sessionStopped;
+
+    public Task<bool> IsStoppedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(_sessionStopped ?? ReadStoppedFromConstants());
 
     public async Task<bool> SetStoppedAsync(
         bool stopped,
         CancellationToken cancellationToken = default
     )
     {
-        await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var state = await db.TelegramRootState.FirstOrDefaultAsync(
-            row => row.Name == StopStateName,
-            cancellationToken
-        );
+        var stoppedValue = stopped ? "true" : "false";
 
-        if (state is null)
+        try
         {
-            db.TelegramRootState.Add(
-                new TelegramRootState
-                {
-                    Name = StopStateName,
-                    Value = stopped.ToString(),
-                    Description = "PyroAlerts: приём медиа из донатного чата остановлен",
-                    TypeDescription = "bool",
-                }
+            if (adminOverrides is null)
+            {
+                throw new InvalidOperationException(
+                    "IAdminConstantOverrideApi не зарегистрирован."
+                );
+            }
+
+            await adminOverrides.SetOverrideAsync(
+                TelegramSettingsKeys.PyroAlertsChatIsStopped,
+                stoppedValue,
+                null,
+                cancellationToken
+            );
+            overrideApplier?.Apply(
+                TelegramSettingsKeys.PyroAlertsChatIsStopped,
+                stoppedValue,
+                UpdatedChangeKind
+            );
+            _sessionStopped = null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _sessionStopped = stopped;
+            logger?.LogWarning(
+                "Не удалось сохранить переопределение константы {Key} ({ExceptionType}); переключение действует до перезапуска.",
+                TelegramSettingsKeys.PyroAlertsChatIsStopped,
+                exception.GetType().Name
             );
         }
-        else
-        {
-            state.Value = stopped.ToString();
-        }
 
-        await db.SaveChangesAsync(cancellationToken);
-
+        var active = await IsStoppedAsync(cancellationToken);
         businessActivity.Log(
             new BusinessActivity
             {
                 Category = "pyro-alerts",
-                Action = stopped ? "feed-paused" : "feed-resumed",
+                Action = active ? "feed-paused" : "feed-resumed",
                 Outcome = BusinessActivityOutcome.Succeeded,
                 ActorType = "admin",
                 ActorDisplayName = "MARS.Telegram",
                 Platform = "telegram",
                 SubjectType = "pyro-alerts-chat",
-                Summary = stopped
+                Summary = active
                     ? "приём медиа из донатного чата остановлен"
                     : "приём медиа из донатного чата возобновлён",
             }
         );
 
-        return stopped;
+        return active;
     }
+
+    private bool ReadStoppedFromConstants() =>
+        bool.TryParse(constants.Get(TelegramSettingsKeys.PyroAlertsChatIsStopped), out var stopped)
+        && stopped;
 }

@@ -17,9 +17,6 @@ namespace MARS.Discord.Infrastructure.Services.TtsVoiceRelay;
 /// </remarks>
 public class TtsAudioBuffer : ITtsAudioBuffer
 {
-    /// <summary>Сколько живёт запись, если её так и не забрали.</summary>
-    public static readonly TimeSpan EntryLifetime = TimeSpan.FromMinutes(5);
-
     private const int MaxIdLength = 128;
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(1);
 

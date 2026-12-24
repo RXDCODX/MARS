@@ -46,7 +46,7 @@ RUN apt-get update \
 # MARS.slnx нужен из-за global.json: без него SDK не видит настройку
 # `"test": { "runner": "Microsoft.Testing.Platform" }` и прогон пошёл бы
 # мимо xunit v3.
-COPY MARS.slnx Directory.Packages.props Directory.Build.props ./
+COPY MARS.slnx Directory.Packages.props Directory.Build.props Directory.Build.targets .constants ./
 COPY tests/MARS.ClientUi.Tests/MARS.ClientUi.Tests.csproj tests/MARS.ClientUi.Tests/
 # Ссылки сквозного теста наград на контракты и платформенный messaging (см. csproj):
 # их исходники нужны восстановлению и сборке в образе.

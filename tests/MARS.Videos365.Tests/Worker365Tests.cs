@@ -3,6 +3,7 @@ using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
 using MARS.Shared.Contracts.TelegramAdmin;
+using MARS.TestKit;
 using MARS.Videos365.Application.Configuration;
 using MARS.Videos365.Application.Ports;
 using MARS.Videos365.Application.Services;
@@ -143,6 +144,19 @@ public class Worker365Tests
         await WaitUntilAsync(() => handler.Requests > 0);
     }
 
+    [Fact]
+    public async Task ChangedOptionsMonitorValueIsObservedWithoutRebuildingWorker()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK);
+        var monitor = new MutableOptionsMonitor<Config365>(new Config365());
+        var worker = Create(monitor, handler: handler);
+        monitor.Set(CompleteConfig());
+
+        await worker.Main();
+
+        Assert.Equal(2, handler.Requests);
+    }
+
     private static Config365 CompleteConfig() =>
         new()
         {
@@ -157,9 +171,16 @@ public class Worker365Tests
         IPAddress[]? dns = null,
         RecordingHandler? handler = null,
         bool isProduction = true
+    ) => Create(new MutableOptionsMonitor<Config365>(config), dns, handler, isProduction);
+
+    private Worker365 Create(
+        Microsoft.Extensions.Options.IOptionsMonitor<Config365> options,
+        IPAddress[]? dns = null,
+        RecordingHandler? handler = null,
+        bool isProduction = true
     ) =>
         new(
-            Options.Create(config),
+            options,
             Factory(handler ?? new RecordingHandler(HttpStatusCode.OK)),
             new FakeLifetime(),
             new FakeEnvironment(isProduction),

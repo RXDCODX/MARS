@@ -28,6 +28,15 @@ const serviceEntries = SWAGGER_ENTRIES.filter(
 );
 
 describe("CONTROL_ROOM_PAGES", () => {
+  it("содержит страницу «Константы» вместо удалённой RootState", () => {
+    expect(CONTROL_ROOM_PAGES).toContainEqual(
+      expect.objectContaining({ label: "Константы", path: "/constants" })
+    );
+    expect(CONTROL_ROOM_PAGES.some(item => item.path === "/root-state")).toBe(
+      false
+    );
+  });
+
   it("содержит страницу Tekken", () => {
     expect(CONTROL_ROOM_PAGES).toContainEqual(
       expect.objectContaining({ label: "Tekken", path: "/tekken" })

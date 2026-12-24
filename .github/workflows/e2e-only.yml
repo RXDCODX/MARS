@@ -120,7 +120,7 @@ jobs:
         run: bash .github/scripts/prepare-client-ui-e2e-image.sh
 
       - name: Подготовить файл окружения
-        run: cp .env.production.example .env.production
+        run: python3 scripts/env_sync.py sync --root . --env prod
 
       - name: Подготовить локальный media repository
         run: |

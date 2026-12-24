@@ -12,6 +12,7 @@ using MARS.Shikimori.Infrastructure.Data;
 using MARS.Shikimori.Infrastructure.Persistence;
 using MARS.Shikimori.Infrastructure.RateLimiting;
 using MARS.Shikimori.Models;
+using MARS.TestKit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -37,7 +38,7 @@ public class ShikimoriControllerTests
     {
         var service = new ShikimoriService(
             NullLogger<ShikimoriService>.Instance,
-            Options.Create(new ShikimoriSettings()),
+            new MutableOptionsMonitor<ShikimoriSettings>(new ShikimoriSettings()),
             new StubRateLimiter(),
             new StubClient()
         );

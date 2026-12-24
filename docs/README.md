@@ -93,7 +93,7 @@
 |---|---|
 | [Межсервисные события: Wolverine + RabbitMQ](architecture/messaging-wolverine.md) | Контракты, reflection discovery, публикация через `IMessageBus`, listener-классы, exchange/queue, DLQ, конфигурация и тесты |
 | [Бизнес-логирование в MARS](architecture/business-activity-logging.md) | Единый `IBusinessActivityLogger`, формат бизнес-активностей, Loki labels, Dashboard API, доступ и проверка |
-| [Константы проекта](architecture/constants.md) | `MARS.Shared.Constants`, правило хранения общих `const`, структура, исключения и Docker-сборка |
+| [Константы проекта](architecture/constants.md) | `MARS.Shared.Constants`, `.constants`, реестр, runtime-переопределения Admin, техническое состояние vs конфигурация и проверка |
 
 ### `development/` — сборка, CI и тесты
 

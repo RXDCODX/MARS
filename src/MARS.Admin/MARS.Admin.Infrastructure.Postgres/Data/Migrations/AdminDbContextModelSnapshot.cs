@@ -16,7 +16,7 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218135325_RemoveSpotifyRootStateKeys";
+    public override string LastMigrationId => "20261223120547_DropAdminRootState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -80,6 +80,27 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TwitchUsers", "admin");
             });
 
+        modelBuilder.Entity("MARS.Admin.Domain.Entities.ConstantOverride", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Value")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)");
+
+                b.HasKey("Key");
+
+                b.ToTable("ConstantOverrides", "admin");
+            });
+
         modelBuilder.Entity("MARS.Admin.Domain.Entities.EnvironmentVariable", b =>
             {
                 b.Property<string>("Key")
@@ -130,29 +151,6 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("EventLogs", "admin");
-            });
-
-        modelBuilder.Entity("MARS.Admin.Domain.Entities.RootState", b =>
-            {
-                b.Property<string>("Name")
-                    .HasMaxLength(500)
-                    .HasColumnType("character varying(500)");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("TypeDescription")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Name");
-
-                b.ToTable("RootState", "admin");
             });
 
         modelBuilder.Entity("MARS.Admin.Domain.Entities.ServiceState", b =>

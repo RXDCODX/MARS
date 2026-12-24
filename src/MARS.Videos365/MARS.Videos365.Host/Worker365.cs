@@ -18,7 +18,7 @@ namespace MARS.Videos365.Host;
 //// SiteId через Videos365DbContext — уникальный индекс на SiteId уже создан.
 /// </remarks>
 public class Worker365(
-    IOptions<Config365> options,
+    IOptionsMonitor<Config365> options,
     IHttpClientFactory httpClientFactory,
     IHostApplicationLifetime lifetime,
     IHostEnvironment environment,
@@ -28,6 +28,8 @@ public class Worker365(
 ) : IHostedService
 {
     private readonly CancellationToken _cancellationToken = lifetime.ApplicationStopping;
+
+    private Config365 Current => options.CurrentValue;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -51,13 +53,13 @@ public class Worker365(
 
     public async Task Main()
     {
-        if (!options.Value.IsComplete())
+        if (!Current.IsComplete())
         {
             logger.LogWarning("Worker365 skipped: Config365 is not fully configured");
             return;
         }
 
-        var site = new Uri(options.Value.Site);
+        var site = new Uri(Current.Site);
 
         // Проверка доступности отделена от обхода: её провал означает, что
         // источник лежит, а не что избранка пуста. Администраторам уходит
@@ -103,8 +105,8 @@ public class Worker365(
     private CookieContainer CreateLogPassCookies(Uri site)
     {
         var container = new CookieContainer();
-        container.Add(site, new Cookie("login", options.Value.Login));
-        container.Add(site, new Cookie("password", options.Value.Password));
+        container.Add(site, new Cookie("login", Current.Login));
+        container.Add(site, new Cookie("password", Current.Password));
         return container;
     }
 

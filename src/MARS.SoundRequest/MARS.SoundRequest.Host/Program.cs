@@ -104,7 +104,7 @@ public class Program
 
         builder.Services.AddSingleton<YouTubeCacheRepository>();
         builder.Services.AddSingleton(sp => new YouTubeMediaCacheStore(
-            sp.GetRequiredService<IOptions<YouTubeCacheOptions>>().Value
+            sp.GetRequiredService<IOptionsMonitor<YouTubeCacheOptions>>()
         ));
         builder.Services.AddSingleton<YouTubeMediaCacheService>();
         builder.Services.AddSingleton<IYouTubeMediaCache>(provider =>

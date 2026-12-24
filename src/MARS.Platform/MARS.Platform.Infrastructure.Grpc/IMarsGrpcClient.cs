@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using MARS.Platform.Infrastructure.Grpc.Admin;
 using MARS.Platform.Infrastructure.Grpc.Alerts;
 using MARS.Platform.Infrastructure.Grpc.Commands;
 using MARS.Platform.Infrastructure.Grpc.CommandsCatalog;
@@ -42,4 +43,6 @@ public interface IMarsGrpcClient
     ILinkRulesApi Settings { get; }
 
     ISteamAuthApi SteamAuth { get; }
+
+    IAdminConstantOverrideApi AdminConstants { get; }
 }

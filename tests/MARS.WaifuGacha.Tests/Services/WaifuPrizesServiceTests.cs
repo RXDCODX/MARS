@@ -1,5 +1,6 @@
 using MARS.Shared.Contracts.Models;
 using MARS.Shared.Kernel;
+using MARS.TestKit;
 using MARS.WaifuGacha.Domain.Entities;
 using MARS.WaifuGacha.Infrastructure.Postgres.Configuration;
 using MARS.WaifuGacha.Infrastructure.Postgres.Data;
@@ -99,7 +100,9 @@ public class WaifuPrizesServiceTests
     {
         var service = new WaifuPrizesService(
             new FailingFactory(),
-            Options.Create(new ShikimoriSiteOptions { ShikimoriSite = "https://shikimori.tk" }),
+            new MutableOptionsMonitor<ShikimoriSiteOptions>(
+                new ShikimoriSiteOptions { ShikimoriSite = "https://shikimori.tk" }
+            ),
             NullLogger<WaifuPrizesService>.Instance
         );
 
@@ -109,12 +112,39 @@ public class WaifuPrizesServiceTests
         Assert.NotNull(result.ErrorMessage);
     }
 
+    /// <summary>
+    /// Адрес сайта не запоминается конструктором: после смены значения в
+    /// мониторе опций следующие призы уже ведут на новый сайт.
+    /// </summary>
+    [Fact]
+    public async Task SiteChangeIsObservedWithoutRestart()
+    {
+        await SeedAsync("shiki-1", "Аяка", "/images/aya.png");
+        var monitor = new MutableOptionsMonitor<ShikimoriSiteOptions>(
+            new ShikimoriSiteOptions { ShikimoriSite = "https://one.example" }
+        );
+        var service = new WaifuPrizesService(
+            _factory,
+            monitor,
+            NullLogger<WaifuPrizesService>.Instance
+        );
+
+        var before = await service.GetWaifuPrizesAsync(Token);
+        monitor.Set(new ShikimoriSiteOptions { ShikimoriSite = "https://two.example" });
+        var after = await service.GetWaifuPrizesAsync(Token);
+
+        Assert.Equal("https://one.example/images/aya.png", before.Result!.Single().Image);
+        Assert.Equal("https://two.example/images/aya.png", after.Result!.Single().Image);
+    }
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private WaifuPrizesService Create(string site) =>
         new(
             _factory,
-            Options.Create(new ShikimoriSiteOptions { ShikimoriSite = site }),
+            new MutableOptionsMonitor<ShikimoriSiteOptions>(
+                new ShikimoriSiteOptions { ShikimoriSite = site }
+            ),
             NullLogger<WaifuPrizesService>.Instance
         );
 

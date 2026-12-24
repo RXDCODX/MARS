@@ -10,12 +10,6 @@ namespace MARS.Twitch.Infrastructure.Services.TekkenStreams;
 /// </summary>
 public static class TekkenStreamsSyncPolicy
 {
-    /// <summary>Интервал обновления списка стримов. В монолите — пять минут.</summary>
-    public static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
-
-    /// <summary>Пауза между подключениями: IRC не любит частых входов.</summary>
-    public static readonly TimeSpan JoinDelay = TimeSpan.FromMilliseconds(500);
-
     /// <summary>
     /// Каналы, в которые нужно войти: текущие теккен-стримы, в которых нас
     /// ещё нет и которые не являются нашим каналом.

@@ -1,6 +1,7 @@
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Shikimori;
 using MARS.Platform.Infrastructure.Http;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Shared.Contracts.Clients;
 using MARS.Shared.Kernel.Concurrency;
 using MARS.Shared.Kernel.Observability;
@@ -65,10 +66,7 @@ public class WaifuRollServiceTests
             Mock.Of<IBusinessActivityLogger>(),
             helper,
             new KeyedAsyncLock(),
-            new RollCooldownConfigurationService(
-                _factory,
-                NullLogger<RollCooldownConfigurationService>.Instance
-            )
+            new RollCooldownConfigurationService(Mock.Of<IConstantsProvider>())
         );
     }
 

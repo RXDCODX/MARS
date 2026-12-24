@@ -8,6 +8,7 @@ using MARS.Platform.Infrastructure.Observability.Telemetry;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration;
+using MARS.Platform.Infrastructure.Web.AspNetCore.Configuration.Constants;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Extensions;
 using MARS.Shared.Constants.Platform;
 using MARS.Shared.Contracts.Messaging;
@@ -193,6 +194,13 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddDevObservability(serviceName);
 
         builder.Configuration.AddEnvironmentVariables();
+
+        // Runtime-слой констант добавляется последним: его провайдер должен
+        // перекрывать переменные окружения, иначе runtime-переопределение из
+        // Admin проигрывало бы значению из .env. Файл .constants читается
+        // вверх от каталога содержимого, значения окружения запоминаются до
+        // первой записи.
+        builder.Services.AddMarsConstants(builder.Configuration, builder.Environment);
 
         return builder;
     }

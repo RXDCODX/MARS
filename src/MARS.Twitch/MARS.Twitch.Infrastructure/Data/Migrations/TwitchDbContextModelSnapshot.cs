@@ -16,7 +16,7 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222045910_AddTwitchAccountTokens";
+    public override string LastMigrationId => "20261223123802_DropTwitchRootState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -178,6 +178,20 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Emotes", "twitch");
             });
 
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchConstantOverrideBackfill", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Key");
+
+                b.ToTable("ConstantOverrideBackfill", "twitch");
+            });
+
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.EmoteProviderState", b =>
             {
                 b.Property<string>("Provider")
@@ -331,28 +345,6 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("TwitchId");
 
                 b.ToTable("TwitchLeaderboardUsers", "twitch");
-            });
-
-        modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchRootState", b =>
-            {
-                b.Property<string>("Name")
-                    .HasColumnType("text");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("TypeDescription")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Name");
-
-                b.ToTable("TwitchRootState", "twitch");
             });
 
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.TwitchUserEntity", b =>

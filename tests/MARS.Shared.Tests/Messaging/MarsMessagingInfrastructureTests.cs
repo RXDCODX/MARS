@@ -54,6 +54,10 @@ public sealed class MarsMessagingInfrastructureTests
             options.DescribeHandlerMatch(typeof(ProbeListener))
         );
         Assert.Contains("MISS", options.DescribeHandlerMatch(typeof(ProbeHandler)));
+        Assert.Contains(
+            "HIT",
+            options.DescribeHandlerMatch(typeof(ConstantOverrideChangedListener))
+        );
     }
 
     [Fact]
@@ -334,6 +338,7 @@ public sealed class MarsMessagingInfrastructureTests
                 "mars.chat-message-deleted",
                 "mars.chat-send",
                 "mars.command-execute-requested",
+                "mars.constant-override-changed",
                 "mars.event-sub-raw",
                 "mars.hello-video-alert-requested",
                 "mars.media-download-delivery-completed",
@@ -342,7 +347,6 @@ public sealed class MarsMessagingInfrastructureTests
                 "mars.pyro-alert-requested",
                 "mars.reward-input-chat-message",
                 "mars.reward-redeemed",
-                "mars.root-state-changed",
             },
             exchangeNames.OrderBy(name => name, StringComparer.Ordinal)
         );
@@ -350,6 +354,10 @@ public sealed class MarsMessagingInfrastructureTests
         Assert.Contains(contracts, contract => contract.Type == typeof(RewardRedeemedEvent));
         Assert.Contains(contracts, contract => contract.Type == typeof(ChatEventMessageEvent));
         Assert.Contains(contracts, contract => contract.Type == typeof(ChatSendEvent));
+        Assert.Contains(
+            contracts,
+            contract => contract.Type == typeof(ConstantOverrideChangedEvent)
+        );
         Assert.Contains(contracts, contract => contract.Type == typeof(EventSubRawEvent));
         Assert.Contains(
             contracts,

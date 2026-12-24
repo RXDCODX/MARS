@@ -203,13 +203,41 @@ public partial class EnvironmentFilesTests
         foreach (var template in Templates)
         {
             var keys = KeysOf(template).ToHashSet(StringComparer.Ordinal);
+            keys.UnionWith(KeysOf(".constants"));
             var missing = referenced.Where(key => !keys.Contains(key)).ToList();
 
             Assert.True(
                 missing.Count == 0,
-                $"В {template} нет переменных, которые подставляет docker-compose.yml: "
+                $"В {template} и .constants нет переменных, которые подставляет docker-compose.yml: "
                     + string.Join(", ", missing)
                     + ". Compose возьмёт значение по умолчанию, и стенд поднимется не с тем."
+            );
+        }
+    }
+
+    /// <summary>
+    /// Общие константы не дублируются в шаблонах окружений.
+    /// </summary>
+    /// <remarks>
+    /// Два источника одного значения расходятся молча: правка в `.env` не видна
+    /// в `.constants` и наоборот. Ключ, переехавший в `.constants`, обязан быть
+    /// удалён из обоих шаблонов.
+    /// </remarks>
+    [Fact]
+    public void ОбщиеКонстантыНеДублируютсяВШаблонах()
+    {
+        var constants = KeysOf(".constants").ToHashSet(StringComparer.Ordinal);
+
+        foreach (var template in Templates)
+        {
+            var duplicated = KeysOf(template)
+                .Where(key => constants.Contains(key))
+                .OrderBy(key => key, StringComparer.Ordinal)
+                .ToList();
+
+            Assert.True(
+                duplicated.Count == 0,
+                $"{template} повторяет ключи .constants: " + string.Join(", ", duplicated)
             );
         }
     }

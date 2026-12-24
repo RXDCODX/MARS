@@ -7,7 +7,7 @@ export { default as AutoMessageBillboardPage } from "./AutoMessageBillboardPage"
 export { default as AutoMessagesPage } from "./AutoMessagesPage";
 export { default as ActivityPage } from "./ActivityPage";
 export { default as EnvironmentVariablesPage } from "./EnvironmentVariablesPage";
-export { default as RootStatePage } from "./RootStatePage";
+export { default as ConstantsPage } from "./ConstantsPage";
 export { default as LinkRulesPage } from "./LinkRulesPage";
 export { default as MediaCookiesPage } from "./MediaCookiesPage";
 export { default as SteamPage } from "./SteamPage";

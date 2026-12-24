@@ -4,6 +4,9 @@ namespace MARS.Shared.Constants.Discord;
 
 public static class TtsAudioBufferConstants
 {
+    /// <summary>Сколько живёт запись, если её так и не забрали.</summary>
+    public static readonly TimeSpan EntryLifetime = TimeSpan.FromMinutes(5);
+
     /// <summary>Сколько фраз хранится одновременно, прежде чем вытесняются старые.</summary>
     public const int MaxEntryCount = 64;
 

@@ -1,0 +1,342 @@
+.page {
+  max-width: 1400px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+
+  h1 {
+    margin: 0;
+    color: var(--site-text-primary);
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+}
+
+.titleBlock {
+  min-width: 0;
+}
+
+.subtitle {
+  max-width: 70ch;
+  margin: 0.375rem 0 0;
+  color: var(--site-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+
+  code {
+    font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+    font-size: 0.8125rem;
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0;
+  color: var(--site-text-tertiary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.searchInput {
+  width: 24rem;
+  max-width: 100%;
+}
+
+.filterScroll {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.card {
+  border: 1px solid var(--site-border-primary);
+  background: var(--site-bg-card);
+  box-shadow: none;
+
+  :global(.ant-card-body) {
+    padding: 0.75rem;
+  }
+}
+
+.errorAlert {
+  margin-bottom: 1rem;
+}
+
+.table {
+  :global(.ant-table-body) {
+    scrollbar-color: var(--site-scrollbar-thumb) transparent;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+
+    &::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: var(--site-scrollbar-track);
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--site-scrollbar-thumb);
+      border-radius: 999px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--site-focus-ring);
+      outline-offset: -2px;
+    }
+  }
+
+  :global(.ant-table-thead > tr > th) {
+    color: var(--site-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.keyCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.orphanKey {
+  overflow: hidden;
+  color: var(--site-text-danger);
+  text-decoration: line-through;
+  text-overflow: ellipsis;
+}
+
+.orphanIcon {
+  flex: none;
+  color: var(--site-text-warning);
+}
+
+.orphanRow {
+  :global(td) {
+    background: var(--site-bg-secondary);
+  }
+}
+
+.monoCell {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--site-text-primary);
+  font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.textCell {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--site-text-secondary);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.overriddenValue {
+  color: var(--site-text-warning);
+  font-weight: 600;
+}
+
+.timestamp {
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.constantCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  border: 1px solid var(--site-border-primary);
+  border-radius: 10px;
+  background: var(--site-bg-card);
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cardKey {
+  overflow-wrap: anywhere;
+  font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.cardDescription {
+  margin: 0;
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.cardFacts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.75rem;
+
+  dt {
+    color: var(--site-text-tertiary);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+    font-size: 0.75rem;
+  }
+}
+
+.cardReference {
+  color: var(--site-text-secondary);
+}
+
+.modalFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.modalActions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.375rem 1rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+
+  dt {
+    color: var(--site-text-secondary);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace;
+    font-size: 0.8125rem;
+  }
+}
+
+.editorAlert {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.fieldLabel {
+  color: var(--site-text-secondary);
+  font-weight: 600;
+}
+
+.help {
+  margin: 0;
+  color: var(--site-text-tertiary);
+  font-size: 0.75rem;
+}
+
+.fieldError {
+  margin: 0;
+  color: var(--site-text-danger);
+  font-size: 0.8125rem;
+}
+
+@media (width <= 768px) {
+  .page {
+    padding: 1rem;
+  }
+
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchInput {
+    width: 100%;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+
+    dt {
+      margin-top: 0.25rem;
+    }
+  }
+}

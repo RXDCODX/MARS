@@ -4,6 +4,7 @@ using MARS.Shikimori.Application.Configuration;
 using MARS.Shikimori.Application.Models;
 using MARS.Shikimori.Application.Ports;
 using MARS.Shikimori.Application.Services;
+using MARS.TestKit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -21,15 +22,35 @@ public class ShikimoriServiceTests
 {
     private readonly StubClient _client = new();
     private readonly StubRateLimiter _limiter = new();
+    private readonly MutableOptionsMonitor<ShikimoriSettings> _settings = new(
+        new ShikimoriSettings { ShikimoriSite = "https://shikimori.one" }
+    );
     private readonly ShikimoriService _service;
 
     public ShikimoriServiceTests() =>
         _service = new ShikimoriService(
             NullLogger<ShikimoriService>.Instance,
-            Options.Create(new ShikimoriSettings { ShikimoriSite = "https://shikimori.one" }),
+            _settings,
             _limiter,
             _client
         );
+
+    /// <summary>
+    /// Адрес сайта читается в момент построения ссылки: изменённое
+    /// переопределение видно без пересоздания сервиса.
+    /// </summary>
+    [Fact]
+    public async Task SiteChangeIsObservedWithoutRestart()
+    {
+        _client.Anime = new AnimeRef(1, "Наруто", "Наруто", 2002);
+
+        var before = await _service.GetRandomAnimeAsync(TestContext.Current.CancellationToken);
+        _settings.Set(new ShikimoriSettings { ShikimoriSite = "https://shikimori.io" });
+        var after = await _service.GetRandomAnimeAsync(TestContext.Current.CancellationToken);
+
+        Assert.StartsWith("https://shikimori.one/", before!.Url, StringComparison.Ordinal);
+        Assert.StartsWith("https://shikimori.io/", after!.Url, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task AnimeUrlIsAbsolute()

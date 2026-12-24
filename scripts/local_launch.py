@@ -12,9 +12,12 @@ Docker. Без него локальный запуск не работает: �
 резолвятся, и сервис падает на подключении к брокеру.
 
 Значения берутся из scripts/local-launch.conf: общий блок плюс блок сервиса.
-Подстановки ${ИМЯ} разрешаются по ШАБЛОНУ окружения (.env.development.example), а
-не по файлу с секретами: иначе настоящий токен уехал бы в коммит. Ключи из строк
-`#secrets` в профиль не попадают вовсе — их значения кладут в user-secrets.
+Подстановки ${ИМЯ} разрешаются по объединённому окружению: сначала
+`.constants`, затем шаблон `.env.development.example` (значения шаблона важнее
+при совпадении ключей; дублировать ключ в шаблоне всё равно запрещено проверкой
+env-sync), а не по файлу с секретами: иначе настоящий токен уехал бы в коммит.
+Ключи из строк `#secrets` в профиль не попадают вовсе — их значения кладут в
+user-secrets.
 
 Формат JSON пишется текстом, а не сериализатором: иначе переписался бы формат
 всех профилей файла (чужой профиль заводит IDE), и diff правки выглядел бы как
@@ -30,6 +33,7 @@ import sys
 PROFILE_NAME = "MARS.Local"
 DATA_FILE = os.path.join("scripts", "local-launch.conf")
 ENVIRONMENT_TEMPLATE = ".env.development.example"
+CONSTANTS_FILE = ".constants"
 
 # Configuration sections use logical service names, not always project names.
 DATA_SECTION_ALIASES = {
@@ -81,6 +85,26 @@ def read_variable_file(root, name):
 
     if not values:
         fail("В %s не нашлось ни одной переменной." % name)
+
+    return values
+
+
+def read_environment(root, template):
+    """Значения шаблона поверх .constants.
+
+    Общие константы одинаковы для обоих стендов и лежат отдельным файлом, а
+    шаблон среды содержит только различающиеся значения и секреты. Сначала
+    читаются константы, затем шаблон: при случайном дубликате ключа побеждает
+    значение среды (в объединённом файле окружения `.constants` авторитетны, а
+    дубликат ключа между шаблоном и `.constants` запрещён проверкой env-sync).
+    """
+    values = {}
+    constants_path = os.path.join(root, CONSTANTS_FILE)
+
+    if os.path.isfile(constants_path):
+        values.update(read_variable_file(root, CONSTANTS_FILE))
+
+    values.update(read_variable_file(root, template))
 
     return values
 
@@ -149,7 +173,7 @@ def read_launch_data(root):
 
 
 def expand(value, service, environment, template):
-    """Подставляет ${ИМЯ} из шаблона окружения и падает на неизвестном имени.
+    """Подставляет ${ИМЯ} из объединённого окружения и падает на неизвестном имени.
 
     Молча оставленный ${ИМЯ} уехал бы в launchSettings.json строкой, и сервис
     прочитал бы из адреса буквально `${MARS_PORT_TTS}` — то есть упал бы не на
@@ -321,7 +345,7 @@ def main():
     print()
     print("==> Профиль %s: сервисы, запускаемые на хосте" % PROFILE_NAME)
 
-    environment = read_variable_file(root, template)
+    environment = read_environment(root, template)
     common, services, secrets = read_launch_data(root)
 
     sources = os.path.join(root, "src")

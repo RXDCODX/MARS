@@ -9,7 +9,6 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
     public DbSet<BaseTrackInfo> Tracks => Set<BaseTrackInfo>();
     public DbSet<QueueItem> QueueItems => Set<QueueItem>();
     public DbSet<PlayerState> PlayerStates => Set<PlayerState>();
-    public DbSet<SoundRequestRootState> SoundRequestRootState => Set<SoundRequestRootState>();
     public DbSet<YouTubeCacheMedia> YouTubeCacheMedia => Set<YouTubeCacheMedia>();
     public DbSet<YouTubeCacheChunk> YouTubeCacheChunks => Set<YouTubeCacheChunk>();
 
@@ -49,11 +48,6 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
                 .WithMany()
                 .HasForeignKey(e => e.CurrentQueueItemId)
                 .OnDelete(DeleteBehavior.SetNull);
-        });
-
-        modelBuilder.Entity<SoundRequestRootState>(entity =>
-        {
-            entity.HasKey(e => e.Name);
         });
 
         modelBuilder.Entity<YouTubeCacheMedia>(entity =>

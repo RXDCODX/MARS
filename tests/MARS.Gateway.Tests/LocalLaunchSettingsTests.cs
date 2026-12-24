@@ -557,7 +557,7 @@ public sealed partial class LocalLaunchSettingsTests
 
                     Assert.True(
                         template.ContainsKey(name),
-                        $"{service}: {key} ссылается на {name}, которого нет в .env.development.example."
+                        $"{service}: {key} ссылается на {name}, которого нет в .env.development.example и .constants."
                     );
                 }
             }
@@ -869,7 +869,10 @@ public sealed partial class LocalLaunchSettingsTests
             .Select(entry => $"{entry.Key}={entry.Value}")
             .ToList();
 
-    /// <summary>Шаблон окружения как словарь значений.</summary>
+    /// <summary>
+    /// Объединённое окружение профиля: `.env.development.example` поверх
+    /// `.constants`, как и в <c>scripts/local_launch.py</c>.
+    /// </summary>
     private static Dictionary<string, string> ReadTemplate()
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -889,6 +892,34 @@ public sealed partial class LocalLaunchSettingsTests
                 if (separator > 0)
                 {
                     result[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+                }
+            }
+        }
+
+        // Общие константы стенда живут отдельно; шаблон среды важнее, если
+        // ключ случайно остался в обоих файлах.
+        foreach (
+            var raw in File.ReadAllLines(
+                ClientUiImageWorkflowTests.FindRepositoryFile(".constants")
+            )
+        )
+        {
+            var line = raw.Trim();
+
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            var separator = line.IndexOf('=');
+
+            if (separator > 0)
+            {
+                var key = line[..separator].Trim();
+
+                if (!result.ContainsKey(key))
+                {
+                    result[key] = line[(separator + 1)..].Trim();
                 }
             }
         }

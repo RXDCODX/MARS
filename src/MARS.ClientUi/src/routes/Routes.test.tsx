@@ -101,6 +101,7 @@ describe("Routes PrivateRoutes", () => {
     "/tekken",
     "/tekken-overlay",
     "/media-cookies",
+    "/constants",
   ])("рендерит путь %s без падения", async path => {
     window.history.pushState({}, "", path);
     const { container } = render(

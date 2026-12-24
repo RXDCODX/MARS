@@ -36,7 +36,7 @@ const meta: Meta<typeof StreamOverlayHost> = {
     docs: {
       description: {
         component:
-          "Варианты оформления оверлея для OBS. Тема выбирается на `/sr` и хранится в RootState и localStorage; в самом кадре кнопок нет.",
+          "Варианты оформления оверлея для OBS. Тема выбирается на `/sr` и хранится в ConstantOverride и localStorage; в самом кадре кнопок нет.",
       },
     },
   },

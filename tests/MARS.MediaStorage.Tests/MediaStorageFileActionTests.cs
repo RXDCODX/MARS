@@ -127,10 +127,10 @@ public sealed class MediaStorageFileActionTests
     [Fact]
     public async Task ReplaceFile_RestoresOriginalWhenReplacementExceedsUploadLimit()
     {
-        using var context = new StorageTestContext { MaxUploadBytes = 1 };
+        using var context = new StorageTestContext { MaxUploadSizeMb = 1 };
         context.WriteFile("original.txt", "original-content");
         var controller = CreateController(context);
-        var replacement = CreateFormFile("replacement.txt", "too-large");
+        var replacement = CreateFormFile("replacement.txt", new string('x', 1024 * 1024 + 1));
 
         var action = await controller.ReplaceFile(
             "original.txt",

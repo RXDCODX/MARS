@@ -101,4 +101,31 @@ public class ConstantsArchitectureTests
             "Dockerfile не копирует MARS.Shared.Constants: " + string.Join(", ", violations)
         );
     }
+
+    /// <summary>
+    /// Валидатор <c>.constants</c> живёт в Directory.Build.targets и выполняется
+    /// при сборке, поэтому образ без файла падал бы уже в Docker. Проверка
+    /// заранее называет забытый Dockerfile.
+    /// </summary>
+    [Fact]
+    public void DotNetDockerfileКопируютФайлКонстант()
+    {
+        var root = RepoRoot();
+        var violations = Directory
+            .EnumerateFiles(root, "Dockerfile", SearchOption.AllDirectories)
+            .Where(path => !path.Contains("node_modules"))
+            .Where(path =>
+            {
+                var content = File.ReadAllText(path);
+                return (content.Contains("dotnet restore") || content.Contains("dotnet build"))
+                    && !content.Contains(".constants");
+            })
+            .Select(path => Path.GetRelativePath(root, path))
+            .ToList();
+
+        Assert.True(
+            violations.Count == 0,
+            ".NET Dockerfile не копирует .constants: " + string.Join(", ", violations)
+        );
+    }
 }

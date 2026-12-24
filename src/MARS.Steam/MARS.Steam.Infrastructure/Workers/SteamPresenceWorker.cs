@@ -1,4 +1,5 @@
 using System.Globalization;
+using MARS.Shared.Constants.Steam;
 using MARS.Shared.Kernel.Observability;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Application.Services;
@@ -29,12 +30,6 @@ public sealed class SteamPresenceWorker(
     ILogger<SteamPresenceWorker> logger
 ) : BackgroundService
 {
-    /// <summary>Как часто сервис перечитывает presence целей.</summary>
-    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
-
-    /// <summary>Пауза перед повторной попыткой, чтобы не долбить Steam и базу.</summary>
-    public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
-
     /// <summary>
     /// Steam выбил сессию входом с того же аккаунта в другом месте. Повторять
     /// вход нельзя: два стенда будут выбивать друг друга по кругу.
@@ -54,7 +49,7 @@ public sealed class SteamPresenceWorker(
             {
                 if (!await RunOnceAsync(stoppingToken))
                 {
-                    await Task.Delay(RetryDelay, stoppingToken);
+                    await Task.Delay(SteamPresenceWorkerConstants.RetryDelay, stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -65,7 +60,7 @@ public sealed class SteamPresenceWorker(
             {
                 logger.LogError(ex, "Ошибка фонового цикла MARS.Steam");
                 connectionState.ReportFailure(ex.Message);
-                await Task.Delay(RetryDelay, stoppingToken);
+                await Task.Delay(SteamPresenceWorkerConstants.RetryDelay, stoppingToken);
             }
         }
 
@@ -174,7 +169,7 @@ public sealed class SteamPresenceWorker(
 
     private async Task PollAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(PollInterval);
+        using var timer = new PeriodicTimer(SteamPresenceWorkerConstants.PollInterval);
 
         do
         {

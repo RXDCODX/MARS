@@ -5,23 +5,23 @@ using MARS.SoundRequest.Application.Services;
 namespace MARS.SoundRequest.Host.Services.Messaging;
 
 /// <summary>
-/// Транслирует изменение темы SoundRequest из Admin в SignalR-хаб.
+/// Транслирует изменение константы SoundRequest из Admin в SignalR-хаб.
 /// </summary>
 public sealed class RootStateChangedListener(SoundRequestNotifier notifier)
-    : MarsEventListener<RootStateChangedEvent>
+    : MarsEventListener<ConstantOverrideChangedEvent>
 {
     protected override async Task HandleCore(
-        RootStateChangedEvent message,
+        ConstantOverrideChangedEvent message,
         CancellationToken cancellationToken
     )
     {
-        if (message is null || string.IsNullOrWhiteSpace(message.Name))
+        if (message is null || string.IsNullOrWhiteSpace(message.Key))
         {
             return;
         }
 
         await notifier.NotifyRootStateChangedAsync(
-            message.Name,
+            message.Key,
             message.Value ?? string.Empty,
             message.ChangeKind ?? string.Empty
         );

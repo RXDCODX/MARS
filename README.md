@@ -78,13 +78,16 @@ REST и gRPC.
 ## Быстрый старт
 
 ```bash
+# Файл окружения собирается из шаблона и корневого .constants (значения
+# .constants авторитетны и попадают в конец файла отдельным блоком); после
+# создания заполните секреты.
 # боевой стенд: docker-compose.yml, ASPNETCORE_ENVIRONMENT=Production
-cp .env.production.example .env.production   # заполнить секреты
+python scripts/env_sync.py sync --root . --env prod
 docker compose --env-file .env.production -f docker-compose.yml up -d --build
 
 # стенд разработки: docker-compose.dev.yml (подключает базу через include),
 # ASPNETCORE_ENVIRONMENT=Development
-cp .env.development.example .env.development
+python scripts/env_sync.py sync --root . --env dev
 docker compose --env-file .env.development -f docker-compose.dev.yml up -d --build
 
 # В dev-режиме client-ui публикуется тем же статическим nginx-образом, что и в
@@ -379,7 +382,11 @@ Telegram через `MARS.Telegram`. Старый per-service Serilog sink уд�
 docker secrets.
 
 Шаблоны окружений (`.env.*.example`) в git попадают, реальные файлы — нет.
-Набор ключей в обоих шаблонах обязан совпадать;
+Реальный файл `.env.<среда>` собирается командой `env-sync sync` (или
+`python scripts/env_sync.py sync --root . --env dev|prod`) из шаблона и
+корневого `.constants`: значения `.constants` авторитетны и дописываются в
+конец файла блоком `# --- Общие константы (.constants) ---`, а шаблон не должен
+повторять ключи `.constants`. Набор ключей в обоих шаблонах обязан совпадать;
 это проверяет `EnvironmentFilesTests` в `MARS.Gateway.Tests` вместе с
 соответствием переменным из `docker-compose.yml`.
 
@@ -388,7 +395,7 @@ docker secrets.
 Admin-API закрыт ключом `SERVICE_API_KEY`. Без ключа — 401.
 
 ```bash
-curl -H "X-Api-Key: $SERVICE_API_KEY" http://localhost:7001/api/RootState
+curl -H "X-Api-Key: $SERVICE_API_KEY" http://localhost:7001/api/ConstantOverride
 ```
 
 ## Сборка и тесты
@@ -724,12 +731,16 @@ origin?», для образов — «Запушить образы в registry
 версией больше нет, и молча подняться на старом релизе нельзя.
 
 ```bash
-cp .env.production.example .env.production
+python scripts/env_sync.py sync --root . --env prod
 # отредактируйте секреты и пути
 ./scripts/unix/deploy.sh --tag v1.2.3
 # Windows:
 # .\scripts\windows\deploy.ps1 -Tag v1.2.3
 ```
+
+Файл `.env.production` создаётся из шаблона `.env.production.example` вместе с
+блоком корневого `.constants` (значения `.constants` авторитетны). Подробности —
+в разделе [Переменные окружения](#переменные-окружения).
 
 Скрипт скачивает 16 образов `ghcr.io/rxdcodx/mars-<service>:v1.2.3` и поднимает стенд
 через `docker-compose.release.yml` (база подключена через `include`,
@@ -739,7 +750,7 @@ cp .env.production.example .env.production
 
 ## Архитектурные решения
 
-- **Общие константы.** Все `public`/`internal` `const` из `src` вынесены в `MARS.Shared.Constants`; приватные/локальные константы остаются в типах. Сборка автоматически доступна всем проектам через `Directory.Build.props`, а правило контролируется архитектурным тестом.
+- **Общие константы.** Все `public`/`internal` `const` из `src` вынесены в `MARS.Shared.Constants`; приватные/локальные константы остаются в типах. Сборка автоматически доступна всем проектам через `Directory.Build.props`, а правило контролируется архитектурным тестом. Настраиваемые значения лежат в корневом `.constants` с обязательными двумя строками комментария перед ключом и могут меняться на работающем стенде через runtime-переопределения Admin (`docs/architecture/constants.md`).
 
 - **Один владелец Twitch-подключения.** Только `MARS.TwitchCore` держит IRC/EventSub.
   Остальные сервисы общаются с ним через RabbitMQ, а не открывают второе соединение

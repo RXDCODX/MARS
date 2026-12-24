@@ -31,12 +31,12 @@ public sealed class WTelegramClientFactory : IWTelegramClientFactory
 {
     private static readonly object WTelegramLogLock = new();
     private static bool _wtelegramLogConfigured;
-    private readonly IOptions<TelegramConfiguration> _options;
+    private readonly IOptionsMonitor<TelegramConfiguration> _options;
     private readonly IDbContextFactory<ChatDbContext> _factory;
     private readonly ILogger<WTelegramClientFactory> _logger;
 
     public WTelegramClientFactory(
-        IOptions<TelegramConfiguration> options,
+        IOptionsMonitor<TelegramConfiguration> options,
         IDbContextFactory<ChatDbContext> factory,
         ILogger<WTelegramClientFactory> logger,
         ILoggerFactory? loggerFactory = null
@@ -91,7 +91,7 @@ public sealed class WTelegramClientFactory : IWTelegramClientFactory
     /// <inheritdoc />
     public TelegramProxyPlan ResolveProxy()
     {
-        var telegram = _options.Value;
+        var telegram = _options.CurrentValue;
 
         switch (telegram.ProxyMode)
         {
@@ -314,7 +314,7 @@ public sealed class WTelegramClientFactory : IWTelegramClientFactory
     public Dictionary<string, string?> BuildConfig()
     {
         var config = new Dictionary<string, string?>();
-        var telegram = _options.Value;
+        var telegram = _options.CurrentValue;
         var missing = new List<string>();
 
         if (string.IsNullOrWhiteSpace(telegram.ApiId))
