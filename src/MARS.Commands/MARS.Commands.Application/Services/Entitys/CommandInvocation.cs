@@ -16,5 +16,6 @@ public sealed record CommandInvocation(
     string? ReplyTo = null,
     string? SourceMessageId = null,
     string? InlineMessageId = null,
-    string? CallerUserName = null
+    string? CallerUserName = null,
+    string? InteractionCorrelationId = null
 );

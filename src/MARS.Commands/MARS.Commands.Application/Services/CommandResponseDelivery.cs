@@ -146,6 +146,14 @@ public sealed class CommandResponseDelivery(
             return;
         }
 
+        if (
+            !string.IsNullOrWhiteSpace(payload.InteractionCorrelationId)
+            && await TrySendDiscordInteractionAsync(payload, cancellationToken)
+        )
+        {
+            return;
+        }
+
         var canReply = CanReply(payload);
         var replyToMessageId = canReply ? long.Parse(payload.SourceMessageId ?? string.Empty) : 0L;
 
@@ -191,6 +199,51 @@ public sealed class CommandResponseDelivery(
 
         var text = ApplyMention(payload.Text, BuildMention(payload), DiscordMaxLength);
         await grpcClient.Discord.SendMessageAsync(channelId.ToString(), text, cancellationToken);
+    }
+
+    private async Task<bool> TrySendDiscordInteractionAsync(
+        CommandResponsePayload payload,
+        CancellationToken cancellationToken
+    )
+    {
+        var request = new ProtoDiscord.DiscordInteractionResponseRequest
+        {
+            CorrelationId = payload.InteractionCorrelationId!,
+            Text = payload.Text ?? string.Empty,
+        };
+
+        if (payload.Attachments is { Count: > 0 })
+        {
+            foreach (var attachment in payload.Attachments)
+            {
+                request.Attachments.Add(
+                    new ProtoDiscord.DiscordInteractionAttachment
+                    {
+                        Url = attachment.Url,
+                        FileName = attachment.FileName ?? string.Empty,
+                        MimeType = attachment.MimeType ?? string.Empty,
+                        Caption = attachment.Caption ?? string.Empty,
+                        MediaKind = (int)attachment.Kind,
+                    }
+                );
+            }
+        }
+
+        try
+        {
+            var result = await grpcClient.Discord.DeliverInteractionResponseAsync(
+                request,
+                cancellationToken
+            );
+
+            return result.Status == ProtoDiscord.DiscordInteractionDeliveryStatus.Delivered;
+        }
+        catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Interaction мог истечь или MARS.Discord недоступен — ответ уйдёт в канал.
+            logger?.LogDebug(ex, "Interaction delivery failed; falling back to channel message");
+            return false;
+        }
     }
 
     private async Task SendDiscordAttachmentAsync(

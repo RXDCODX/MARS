@@ -53,6 +53,7 @@ public sealed class CommandExecutionLedger(ICommandExecutionRepository execution
             CallerUserName = invocation.CallerUserName,
             ReplyTo = invocation.ReplyTo,
             SourceMessageId = invocation.SourceMessageId,
+            InteractionCorrelationId = invocation.InteractionCorrelationId,
             IsAdmin = invocation.IsAdmin,
             InputHash = inputHash,
             Status = CommandExecutionStatus.Accepted,

@@ -47,4 +47,15 @@ internal sealed class DiscordApi(GrpcClientFactory clientFactory) : IDiscordApi
             .CreateClient<ProtoDiscord.DiscordMessageService.DiscordMessageServiceClient>("Discord")
             .SendFileAsync(request, cancellationToken: cancellationToken);
     }
+
+    public async Task<ProtoDiscord.DiscordInteractionResponseResult> DeliverInteractionResponseAsync(
+        ProtoDiscord.DiscordInteractionResponseRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await clientFactory
+            .CreateClient<ProtoDiscord.DiscordMessageService.DiscordMessageServiceClient>("Discord")
+            .DeliverInteractionResponseAsync(request, cancellationToken: cancellationToken)
+            .ResponseAsync;
+    }
 }

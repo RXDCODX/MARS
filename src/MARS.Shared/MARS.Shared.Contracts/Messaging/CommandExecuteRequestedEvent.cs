@@ -62,6 +62,13 @@ public sealed class CommandExecuteRequestedEvent : IMarsEventMessage
     /// </summary>
     public string InlineMessageId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Случайный идентификатор отложенного ответа на slash-команду Discord.
+    /// Связывает запрос команды с interaction в памяти MARS.Discord; сам токен
+    /// interaction через шину и БД не передаётся.
+    /// </summary>
+    public string InteractionCorrelationId { get; set; } = string.Empty;
+
     public CommandResponseMode ResponseMode { get; set; } = CommandResponseMode.Send;
 
     public string RequestId { get; set; } = Guid.NewGuid().ToString("N");

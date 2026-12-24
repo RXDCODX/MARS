@@ -108,6 +108,7 @@ public sealed class CommandOutboxDispatcher(
                         CallerId = invocation.CallerId,
                         CallerUserName = invocation.CallerUserName,
                         CallerDisplayName = invocation.CallerDisplayName,
+                        InteractionCorrelationId = invocation.InteractionCorrelationId,
                     }
                 );
 

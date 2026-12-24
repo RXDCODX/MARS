@@ -174,7 +174,8 @@ public sealed class CommandRequestListener(
                     message.ReplyTo,
                     message.SourceMessageId,
                     message.InlineMessageId,
-                    message.UserName
+                    message.UserName,
+                    message.InteractionCorrelationId
                 );
 
                 await ledger.AcceptAsync(invocation, cancellationToken);
@@ -387,6 +388,7 @@ public sealed class CommandRequestListener(
                 CallerId = message.UserId,
                 CallerUserName = message.UserName,
                 CallerDisplayName = message.DisplayName,
+                InteractionCorrelationId = message.InteractionCorrelationId,
             };
 
             await new CommandResponseDelivery(grpcClient).SendAsync(payload, cancellationToken);

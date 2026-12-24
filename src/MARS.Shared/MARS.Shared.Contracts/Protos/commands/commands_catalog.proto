@@ -6,6 +6,7 @@ option csharp_namespace = "MARS.Shared.Contracts.Commands.Catalog";
 
 service CommandsCatalogService {
   rpc GetTelegramCommands (GetTelegramCommandsRequest) returns (TelegramCommandsResponse);
+  rpc GetDiscordCommands (GetDiscordCommandsRequest) returns (DiscordCommandsResponse);
   rpc SearchInlineCommands (SearchInlineCommandsRequest) returns (InlineCommandsResponse);
 }
 
@@ -26,6 +27,25 @@ message TelegramCommand {
 
 message TelegramCommandsResponse {
   repeated TelegramCommand commands = 1;
+  string catalog_version = 2;
+}
+
+// Направление: из MARS.Discord => в MARS.Commands.
+message GetDiscordCommandsRequest {
+  string user_id = 1;
+  bool is_admin = 2;
+  repeated string roles = 3;
+}
+
+message DiscordCommand {
+  string name = 1;
+  string description = 2;
+  repeated string aliases = 3;
+  bool is_admin = 4;
+}
+
+message DiscordCommandsResponse {
+  repeated DiscordCommand commands = 1;
   string catalog_version = 2;
 }
 

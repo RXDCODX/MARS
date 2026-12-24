@@ -1,15 +1,18 @@
 using System.Diagnostics.CodeAnalysis;
 using DSharpPlus;
+using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using MARS.Commands.Models;
 using MARS.Discord.Application.Configuration;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Discord.Infrastructure.Services.Interaction;
 using MARS.Discord.Infrastructure.Services.PlayRequest;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Wolverine;
+using static MARS.Shared.Constants.Discord.DiscordCommandMenuConstants;
 using ServerDiscordConfiguration = MARS.Discord.Application.Configuration.DiscordConfiguration;
 
 namespace MARS.Discord.Infrastructure.Services.CommandForwarder;
@@ -23,6 +26,7 @@ public sealed class DiscordCommandForwarderService(
     IDiscordGatewayService gatewayService,
     IOptions<ServerDiscordConfiguration> options,
     DiscordPlayRequestService playRequestService,
+    DiscordSlashCommandHandler slashCommandHandler,
     IServiceScopeFactory scopeFactory,
     IBusinessActivityLogger businessActivity,
     ILogger<DiscordCommandForwarderService> logger
@@ -35,6 +39,7 @@ public sealed class DiscordCommandForwarderService(
         if (!_registered)
         {
             gatewayService.RegisterMessageCreatedHandler(HandleMessageCreatedAsync);
+            gatewayService.RegisterInteractionCreatedHandler(HandleInteractionCreatedAsync);
             _registered = true;
         }
 
@@ -42,6 +47,88 @@ public sealed class DiscordCommandForwarderService(
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private async Task HandleInteractionCreatedAsync(
+        DiscordClient client,
+        InteractionCreatedEventArgs args
+    )
+    {
+        var interaction = args.Interaction;
+        if (interaction is null || interaction.Type != DiscordInteractionType.ApplicationCommand)
+        {
+            return;
+        }
+
+        var commandName = interaction.Data?.Name?.Trim() ?? string.Empty;
+        if (
+            commandName.Length == 0
+            || commandName.Equals(PlayCommandName, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
+
+        var user = interaction.User;
+        var isDirectMessage = interaction.GuildId is null;
+        var isAdministrator = false;
+
+        if (!isDirectMessage && interaction.Guild is not null && user is DiscordMember member)
+        {
+            try
+            {
+                isAdministrator = member.Permissions.HasPermission(DiscordPermission.Administrator);
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    exception,
+                    "Не удалось определить права администратора Discord для пользователя {UserId}",
+                    member.Id
+                );
+            }
+        }
+
+        var displayName = user is DiscordMember guildMember
+            ? guildMember.DisplayName
+            : user?.GlobalName ?? user?.Username ?? string.Empty;
+        var invocation = new DiscordSlashCommandInvocation(
+            commandName,
+            ResolveSlashInput(interaction),
+            isDirectMessage,
+            isAdministrator,
+            user?.Id ?? 0,
+            user?.Username ?? string.Empty,
+            displayName,
+            interaction.ChannelId
+        );
+
+        try
+        {
+            await slashCommandHandler.HandleAsync(
+                invocation,
+                new DSharpPlusInteractionSession(interaction),
+                CancellationToken.None
+            );
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Ошибка обработки slash-команды '{Command}'", commandName);
+        }
+    }
+
+    private static string ResolveSlashInput(DiscordInteraction interaction)
+    {
+        var option = interaction.Data?.Options?.FirstOrDefault(candidate =>
+            candidate.Name.Equals(InputOptionName, StringComparison.OrdinalIgnoreCase)
+        );
+
+        if (option is null)
+        {
+            return string.Empty;
+        }
+
+        return option.Value as string ?? option.RawValue ?? string.Empty;
+    }
 
     private async Task HandleMessageCreatedAsync(DiscordClient client, MessageCreatedEventArgs args)
     {
