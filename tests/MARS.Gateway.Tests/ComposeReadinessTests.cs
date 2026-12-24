@@ -55,10 +55,9 @@ public class ComposeReadinessTests
     /// Готовность rabbitmq обязана включать проверку порта AMQP.
     /// </summary>
     /// <remarks>
-    /// <c>rabbitmq-diagnostics -q ping</c> отвечает про живость ноды, а не про
-    /// принимающий соединения порт 5672. Расхождение это короткое, но ровно его
-    /// успевает застать сервис, которому нужен брокер: тот падает на подключении
-    /// и полагается на рестарт.
+    /// Готовность — это принимающий соединения порт AMQP 5672, а не только
+    /// живость ноды. Проверка идёт TCP-коннектом, а не <c>rabbitmq-diagnostics</c>:
+    /// тот поднимает Erlang VM со всеми планировщиками на каждый вызов.
     /// </remarks>
     [Fact]
     public void RabbitmqПроверяетПортAmqp()
@@ -67,7 +66,7 @@ public class ComposeReadinessTests
         var test = ComposeFile.HealthcheckTest(block);
 
         Assert.True(
-            test.Contains("check_port_connectivity"),
+            test.Contains("/dev/tcp/127.0.0.1/5672"),
             "Healthcheck rabbitmq ограничен проверкой живости ноды и не проверяет,"
                 + " что порт AMQP принимает соединения:"
                 + Environment.NewLine
