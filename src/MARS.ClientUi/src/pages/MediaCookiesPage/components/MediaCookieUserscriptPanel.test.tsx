@@ -144,6 +144,10 @@ describe("MediaCookieUserscriptPanel", () => {
 
     expect(screen.getByTestId("media-cookie-userscript-panel")).toBeTruthy();
     expect(screen.getByText("Загрузка состояния userscript...")).toBeTruthy();
+    expect(
+      screen.getByTestId("media-cookie-userscript-installation")
+    ).toBeTruthy();
+    expect(screen.getByTestId("media-cookie-userscript-loader")).toBeTruthy();
     expect(loadingView.apiMocks.requestUserscriptSync).not.toHaveBeenCalled();
 
     loadingView.view.unmount();
@@ -157,6 +161,10 @@ describe("MediaCookieUserscriptPanel", () => {
     expect(
       screen.getByText("Не удалось загрузить состояние userscript")
     ).toBeTruthy();
+    expect(
+      screen.getByTestId("media-cookie-userscript-installation")
+    ).toBeTruthy();
+    expect(screen.getByTestId("media-cookie-userscript-loader")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
     expect(errorView.onRetry).toHaveBeenCalledTimes(1);
   });
