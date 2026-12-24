@@ -13,7 +13,6 @@ import type { OperationFeedback } from "../mediaCookiesUi";
 import { validateUserscriptDraft } from "../userscriptUi";
 import MediaCookieUserscriptEditor from "./MediaCookieUserscriptEditor";
 import MediaCookieUserscriptHistory from "./MediaCookieUserscriptHistory";
-import MediaCookieUserscriptLoaderCard from "./MediaCookieUserscriptLoaderCard";
 
 interface MediaCookieUserscriptSectionProperties {
   api: YouTubeCookiesApi;
@@ -271,7 +270,6 @@ const MediaCookieUserscriptSection = ({
       className="flex flex-col gap-4"
       data-testid="media-cookie-userscript-section"
     >
-      <MediaCookieUserscriptLoaderCard api={api} />
       <MediaCookieUserscriptEditor
         activeDocument={activeDocument}
         loading={loading}

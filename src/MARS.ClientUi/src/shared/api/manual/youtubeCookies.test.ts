@@ -131,6 +131,37 @@ describe("YouTubeCookiesApi", () => {
     });
   });
 
+  it("запрашивает синхронизацию и проверку userscript через POST", async () => {
+    const { api, request } = stubClient();
+    const controller = new AbortController();
+
+    request.mockResolvedValue({
+      data: { success: true, errorMessage: undefined },
+    });
+
+    const syncEnvelope = await api.requestUserscriptSync("youtube", {
+      signal: controller.signal,
+    });
+    const pingEnvelope = await api.pingUserscript("yandex-music");
+
+    expect(syncEnvelope).toEqual({
+      success: true,
+      errorMessage: undefined,
+    });
+    expect(pingEnvelope.success).toBe(true);
+    expect(request.mock.calls[0][0]).toMatchObject({
+      url: "/api/YouTube/cookies/youtube/userscript/sync-request",
+      method: "POST",
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    expect(request.mock.calls[1][0]).toMatchObject({
+      url: "/api/YouTube/cookies/yandex-music/userscript/ping",
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+  });
+
   it("сохраняет result бизнес-отказа при HTTP 200 и success: false", async () => {
     const { api, request } = stubClient();
     const rejected = {
