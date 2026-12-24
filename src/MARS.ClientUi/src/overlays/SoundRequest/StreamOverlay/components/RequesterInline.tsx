@@ -22,7 +22,7 @@ export function RequesterInline({
     width: avatarSize,
     height: avatarSize,
     borderRadius: "50%",
-    objectFit: "cover",
+    objectFit: "fill",
     verticalAlign: "middle",
     marginRight: "0.35em",
   };

@@ -169,6 +169,7 @@ describe("StreamOverlayHost", () => {
     const media = document.querySelector("video");
     expect(media).not.toBeNull();
     expect(media).toHaveAttribute("src", SPOTIFY_VIDEO_TRACK.mediaUrl);
+    expect(media).toHaveStyle({ objectFit: "fill" });
     expect(media?.parentElement?.className).toContain("_videoPlayer_");
   });
 
