@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create, type StoreApi } from "zustand";
 
 import {
   steamApi,
@@ -51,6 +51,7 @@ interface SteamStoreState {
     request: SteamTargetRequest
   ) => Promise<SteamTargetDto>;
   deleteTarget: (id: number) => Promise<void>;
+  inviteTarget: (id: number) => Promise<string>;
 }
 
 const toStateMap = (
@@ -71,6 +72,17 @@ const mapStreamerTargets = (
     ...streamer,
     targets: mapper(streamer.targets),
   }));
+
+const refreshTargetStates = async (
+  set: StoreApi<SteamStoreState>["setState"]
+): Promise<void> => {
+  try {
+    const states = await steamApi.getState();
+    set({ targetStates: toStateMap(states) });
+  } catch {
+    // Состояния обновляются best-effort: сбой перечитывания не отменяет мутацию.
+  }
+};
 
 export const useSteamStore = create<SteamStoreState>(set => ({
   account: null,
@@ -215,6 +227,7 @@ export const useSteamStore = create<SteamStoreState>(set => ({
           : streamer
       ),
     }));
+    await refreshTargetStates(set);
 
     return created;
   },
@@ -226,6 +239,7 @@ export const useSteamStore = create<SteamStoreState>(set => ({
         targets.map(target => (target.id === id ? updated : target))
       ),
     }));
+    await refreshTargetStates(set);
 
     return updated;
   },
@@ -244,7 +258,10 @@ export const useSteamStore = create<SteamStoreState>(set => ({
         targetStates,
       };
     });
+    await refreshTargetStates(set);
   },
+
+  inviteTarget: id => steamApi.inviteTarget(id),
 }));
 
 export const selectStreamers = (state: SteamStoreState) => state.streamers;

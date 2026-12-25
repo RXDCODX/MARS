@@ -1,7 +1,7 @@
 import { Button, Card, Popconfirm, Space, Table, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 
 import { StateBlock } from "@/components/ui";
 import type {
@@ -24,6 +24,7 @@ import {
   collectTargets,
   describeTargetRoute,
   describeTargetStatus,
+  isTargetNotFriends,
   type TargetRow,
 } from "./steamUi";
 
@@ -48,6 +49,7 @@ const SteamPage: React.FC = () => {
   const createTarget = useSteamStore(state => state.createTarget);
   const updateTarget = useSteamStore(state => state.updateTarget);
   const deleteTarget = useSteamStore(state => state.deleteTarget);
+  const inviteTarget = useSteamStore(state => state.inviteTarget);
   const resolve = useSteamStore(state => state.resolve);
 
   const {
@@ -62,6 +64,7 @@ const SteamPage: React.FC = () => {
 
   const [streamerModal, setStreamerModal] = useState<StreamerModalState>(null);
   const [targetModal, setTargetModal] = useState<TargetModalState | null>(null);
+  const [invitingTargetId, setInvitingTargetId] = useState<number | null>(null);
 
   const targetRows = useMemo(() => collectTargets(streamers), [streamers]);
   const totalTargets = targetRows.length;
@@ -125,6 +128,28 @@ const SteamPage: React.FC = () => {
       });
     }
   };
+
+  const handleInviteTarget = useCallback(
+    async (targetId: number) => {
+      if (invitingTargetId !== null) {
+        return;
+      }
+
+      setInvitingTargetId(targetId);
+      try {
+        const message = await inviteTarget(targetId);
+        showToast({ success: true, message });
+      } catch (error) {
+        showToast({
+          success: false,
+          message: messageOf(error, "Не удалось отправить запрос в друзья"),
+        });
+      } finally {
+        setInvitingTargetId(null);
+      }
+    },
+    [inviteTarget, invitingTargetId, showToast]
+  );
 
   const streamerColumns = useMemo<ColumnsType<SteamStreamerDto>>(
     () => [
@@ -300,9 +325,20 @@ const SteamPage: React.FC = () => {
       {
         title: "Действия",
         key: "actions",
-        width: 200,
+        width: 340,
         render: (_, row) => (
           <Space>
+            {isTargetNotFriends(targetStates[row.target.id]?.status) && (
+              <Button
+                size="small"
+                icon={<UserPlus size={13} aria-hidden="true" />}
+                disabled={invitingTargetId !== null}
+                loading={invitingTargetId === row.target.id}
+                onClick={() => void handleInviteTarget(row.target.id)}
+              >
+                Пригласить
+              </Button>
+            )}
             <Button
               size="small"
               icon={<Pencil size={13} aria-hidden="true" />}
@@ -331,7 +367,7 @@ const SteamPage: React.FC = () => {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [targetStates]
+    [targetStates, invitingTargetId, handleInviteTarget]
   );
 
   const openTargetCreate = () => {
@@ -458,7 +494,7 @@ const SteamPage: React.FC = () => {
                   columns={targetColumns}
                   dataSource={targetRows}
                   pagination={false}
-                  scroll={{ x: 1310 }}
+                  scroll={{ x: 1450 }}
                 />
               </div>
             )}
