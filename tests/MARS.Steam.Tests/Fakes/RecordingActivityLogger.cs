@@ -6,24 +6,26 @@ namespace MARS.Steam.Tests.Fakes;
 internal sealed class RecordingActivityLogger : IBusinessActivityLogger
 {
     private readonly object _lock = new();
+    private readonly List<BusinessActivity> _entries = [];
 
-    public List<BusinessActivity> Entries { get; } = [];
+    public IReadOnlyList<BusinessActivity> Entries
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _entries];
+            }
+        }
+    }
 
     public void Log(BusinessActivity activity)
     {
         lock (_lock)
         {
-            Entries.Add(activity);
+            _entries.Add(activity);
         }
     }
 
     public void Log(BusinessActivity activity, Exception exception) => Log(activity);
-
-    public BusinessActivity[] Snapshot()
-    {
-        lock (_lock)
-        {
-            return [.. Entries];
-        }
-    }
 }
