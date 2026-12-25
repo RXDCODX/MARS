@@ -1,12 +1,11 @@
-import { useEffect, useState } from "react";
-
-import { tekkenApi, type TekkenOverlayDto } from "@/shared/api/tekken";
-import { messageOf } from "@/shared/types/OperationResult";
+import type { TekkenOverlayDto } from "@/shared/api/tekken";
+import {
+  isTekkenOverlayVisible,
+  useTekkenOverlayData,
+} from "@/shared/hooks/useTekkenOverlayData";
 import { formatSignedPoints } from "@/shared/utils/tekken-ui";
 
 import styles from "./TekkenOverlay.module.scss";
-
-const OVERLAY_POLL_INTERVAL_MS = 10_000;
 
 type BalanceSign = "positive" | "negative" | "neutral";
 
@@ -44,11 +43,9 @@ interface TekkenOverlayCardProps {
  * известные данные.
  */
 export const TekkenOverlayCard = ({ data }: TekkenOverlayCardProps) => {
-  const { isTracking, target, stats, errorMessage } = data;
-  const isVisible =
-    (isTracking && target !== null && stats !== null) || Boolean(errorMessage);
+  const { stats, errorMessage } = data;
 
-  if (!isVisible) {
+  if (!isTekkenOverlayVisible(data)) {
     return null;
   }
 
@@ -114,68 +111,9 @@ export const TekkenOverlayCard = ({ data }: TekkenOverlayCardProps) => {
 };
 
 const TekkenOverlay = () => {
-  const [data, setData] = useState<TekkenOverlayDto | null>(null);
-  const [requestError, setRequestError] = useState<string | null>(null);
+  const data = useTekkenOverlayData();
 
-  useEffect(() => {
-    let active = true;
-    let inFlight = false;
-
-    const poll = async () => {
-      if (inFlight) {
-        return;
-      }
-
-      inFlight = true;
-
-      try {
-        const next = await tekkenApi.getOverlay();
-
-        if (!active) {
-          return;
-        }
-
-        setData(next);
-        setRequestError(null);
-      } catch (error) {
-        if (!active) {
-          return;
-        }
-
-        setRequestError(
-          messageOf(error, "Не удалось получить статистику Tekken")
-        );
-      } finally {
-        inFlight = false;
-      }
-    };
-
-    void poll();
-    const timer = window.setInterval(() => {
-      void poll();
-    }, OVERLAY_POLL_INTERVAL_MS);
-
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  if (!data && !requestError) {
-    return null;
-  }
-
-  const effectiveData: TekkenOverlayDto = data
-    ? { ...data, errorMessage: data.errorMessage ?? requestError }
-    : {
-        isTracking: false,
-        target: null,
-        stats: null,
-        errorMessage: requestError,
-        lastSuccessAtUtc: null,
-      };
-
-  return <TekkenOverlayCard data={effectiveData} />;
+  return data ? <TekkenOverlayCard data={data} /> : null;
 };
 
 export default TekkenOverlay;

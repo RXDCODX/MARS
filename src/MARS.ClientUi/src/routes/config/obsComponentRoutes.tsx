@@ -16,6 +16,9 @@ const AFKScreen = lazy(afkScreenLoader);
 const tekkenOverlayLoader = () => import("@/overlays/Tekken");
 const TekkenOverlay = lazy(tekkenOverlayLoader);
 
+const tekkenRankOverlayLoader = () => import("@/overlays/TekkenRankOverlay");
+const TekkenRankOverlay = lazy(tekkenRankOverlayLoader);
+
 const vipAlertLoader = () => import("@/overlays/VipAlert/VipAlert");
 const VipAlert = lazy(vipAlertLoader);
 
@@ -459,6 +462,18 @@ export const obsComponentRoutes: RouteConfig[] = [
       <OBSComponentWrapperNoHub>
         <Suspense fallback={<OBSLazyLoader />}>
           <TekkenOverlay />
+        </Suspense>
+      </OBSComponentWrapperNoHub>
+    ),
+  },
+  {
+    path: "/tekken-rank-overlay",
+    name: "Tekken прогресс ранга",
+    type: "obs",
+    element: (
+      <OBSComponentWrapperNoHub>
+        <Suspense fallback={<OBSLazyLoader />}>
+          <TekkenRankOverlay />
         </Suspense>
       </OBSComponentWrapperNoHub>
     ),

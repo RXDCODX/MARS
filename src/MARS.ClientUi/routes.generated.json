@@ -201,6 +201,11 @@
       "name": "Tekken оверлей"
     },
     {
+      "path": "/tekken-rank-overlay",
+      "type": "obs",
+      "name": "Tekken прогресс ранга"
+    },
+    {
       "path": "/root-state",
       "type": "control panel",
       "name": "RootState"
