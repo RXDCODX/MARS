@@ -85,22 +85,13 @@ public class OverlayHubTests
     }
 
     [Fact]
-    public async Task MuteAll_RelaysExcludedProcessesToCoordinator()
+    public async Task MuteAll_WithoutExclusions_UsesAudioControllerDefaults()
     {
         var hub = CreateHub();
 
-        await hub.MuteAll(new[] { "obs64", "obs-browser" });
+        await hub.MuteAll();
 
-        _audio.Verify(
-            client =>
-                client.MuteAsync(
-                    It.Is<IReadOnlyList<string>>(names =>
-                        names.SequenceEqual(new[] { "obs64", "obs-browser" })
-                    ),
-                    It.IsAny<CancellationToken>()
-                ),
-            Times.Once
-        );
+        _audio.Verify(client => client.MuteAsync(null, It.IsAny<CancellationToken>()), Times.Once);
         _soundRequest.Verify(
             client => client.MuteAllAsync(It.IsAny<CancellationToken>()),
             Times.Once

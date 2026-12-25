@@ -71,6 +71,33 @@ public class MixerControllerTests
     }
 
     [Fact]
+    public async Task Mute_WithEmptyExcludedProcessNames_UsesDefaultExclusions()
+    {
+        _audioMixerServiceMock
+            .Setup(service =>
+                service.MuteAsync(
+                    It.Is<IReadOnlyList<string>>(names =>
+                        names.SequenceEqual(_configuration.DefaultExcludedProcessNames)
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new List<string> { "discord" });
+
+        var controller = CreateController();
+        var result = await controller.Mute(
+            new MuteMixerRequest { ExcludedProcessNames = [] },
+            TestContext.Current.CancellationToken
+        );
+
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var envelope = Assert.IsType<OperationResult<MuteMixerResponse>>(okResult.Value);
+
+        Assert.True(envelope.Success);
+        Assert.Equal(1, envelope.Result!.MutedSessionCount);
+    }
+
+    [Fact]
     public async Task Mute_ServiceThrows_ReturnsFail()
     {
         _audioMixerServiceMock

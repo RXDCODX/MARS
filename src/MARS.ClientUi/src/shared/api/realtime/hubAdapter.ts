@@ -48,9 +48,10 @@ export type HubStatus =
  * и тихо ломали бы поведение на стенде.
  *
  * `MuteAll` и `UnmuteSessions` (раньше тоже числились в этом списке) теперь
- * обслуживаются хабом: `AlertsHub.MuteAll(string[]? excludedProcessNames = null)`
- * и `AlertsHub.UnmuteSessions()` (см. AlertsHub.cs). `MuteAll` принимает
- * пустой набор — сервер подставляет значения по умолчанию из конфигурации.
+ * обслуживаются хабом: `AlertsHub.MuteAll()` и `AlertsHub.UnmuteSessions()`
+ * (см. AlertsHub.cs). У `MuteAll` нет параметров: SignalR не поддерживает
+ * необязательные аргументы, а список исключений микшера хаб берёт из
+ * конфигурации AudioController.
  *
  * `TwitchMsg` и `LogError` в том же списке, но по другой причине, и раньше
  * формулировка сбивала с толку, называя их вместе с шестью: оба метода
