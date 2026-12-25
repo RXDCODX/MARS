@@ -4,6 +4,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MARS.Discord.Integration.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../MARS.Discord.Api/MARS.Discord.Api.csproj" />
     <ProjectReference Include="../MARS.Discord.Application/MARS.Discord.Application.csproj" />
     <ProjectReference Include="../MARS.Discord.Infrastructure/MARS.Discord.Infrastructure.csproj" />

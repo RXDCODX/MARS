@@ -52,7 +52,15 @@ public static class DiscordCommandMenu
                 continue;
             }
 
-            var description = NormalizeDescription(command.Description, name);
+            var description = NormalizeDescription(command.Description);
+
+            if (!IsValidDescription(description))
+            {
+                rejected.Add(
+                    $"/{name}: описание должно быть длиной 1–{MaxDescriptionLength} символов"
+                );
+                continue;
+            }
 
             if (!names.Add(name))
             {
@@ -109,31 +117,12 @@ public static class DiscordCommandMenu
     }
 
     /// <summary>
-    /// Пустое описание Discord не принимает; имя команды уже говорит о ней
-    /// больше, чем пустая строка, поэтому оно и становится описанием.
+    /// Описание не заменяется именем и не обрезается: иначе пользователь видел
+    /// бы в Discord не то, что задумано каталогом, а молчаливо испорченный текст.
     /// </summary>
-    private static string NormalizeDescription(string? description, string name)
-    {
-        var text = (description ?? string.Empty).Trim();
+    private static string NormalizeDescription(string? description) =>
+        (description ?? string.Empty).Trim();
 
-        if (text.Length == 0)
-        {
-            text = name;
-        }
-
-        return text.Length <= MaxDescriptionLength ? text : Truncate(text);
-    }
-
-    /// <summary>
-    /// Обрезает описание по пределу Discord, не разрывая суррогатную пару:
-    /// половинка эмодзи делает команду невалидной.
-    /// </summary>
-    private static string Truncate(string description)
-    {
-        var length = char.IsHighSurrogate(description[MaxDescriptionLength - 1])
-            ? MaxDescriptionLength - 1
-            : MaxDescriptionLength;
-
-        return description[..length];
-    }
+    private static bool IsValidDescription(string description) =>
+        description.Length is > 0 and <= MaxDescriptionLength;
 }

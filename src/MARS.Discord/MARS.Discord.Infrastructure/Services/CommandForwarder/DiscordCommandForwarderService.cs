@@ -4,6 +4,8 @@ using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using MARS.Commands.Models;
 using MARS.Discord.Application.Configuration;
+using MARS.Discord.Application.Ports;
+using MARS.Discord.Infrastructure.Observability;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.Interaction;
 using MARS.Discord.Infrastructure.Services.PlayRequest;
@@ -53,7 +55,34 @@ public sealed class DiscordCommandForwarderService(
         InteractionCreatedEventArgs args
     )
     {
-        var interaction = args.Interaction;
+        if (args?.Interaction is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await HandleInteractionAsync(
+                args.Interaction,
+                static interaction => new DSharpPlusInteractionSession(interaction),
+                CancellationToken.None
+            );
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                "Ошибка обработки slash-команды: {Error}",
+                DiscordLogSanitizer.Describe(exception)
+            );
+        }
+    }
+
+    internal async Task HandleInteractionAsync(
+        DiscordInteraction? interaction,
+        Func<DiscordInteraction, IDiscordInteractionSession> sessionFactory,
+        CancellationToken cancellationToken
+    )
+    {
         if (interaction is null || interaction.Type != DiscordInteractionType.ApplicationCommand)
         {
             return;
@@ -81,9 +110,9 @@ public sealed class DiscordCommandForwarderService(
             catch (Exception exception)
             {
                 logger.LogWarning(
-                    exception,
-                    "Не удалось определить права администратора Discord для пользователя {UserId}",
-                    member.Id
+                    "Не удалось определить права администратора Discord для пользователя {UserId}: {Error}",
+                    member.Id,
+                    DiscordLogSanitizer.Describe(exception)
                 );
             }
         }
@@ -102,18 +131,11 @@ public sealed class DiscordCommandForwarderService(
             interaction.ChannelId
         );
 
-        try
-        {
-            await slashCommandHandler.HandleAsync(
-                invocation,
-                new DSharpPlusInteractionSession(interaction),
-                CancellationToken.None
-            );
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Ошибка обработки slash-команды '{Command}'", commandName);
-        }
+        await slashCommandHandler.HandleAsync(
+            invocation,
+            sessionFactory(interaction),
+            cancellationToken
+        );
     }
 
     private static string ResolveSlashInput(DiscordInteraction interaction)
@@ -214,7 +236,11 @@ public sealed class DiscordCommandForwarderService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Не удалось опубликовать запрос команды '{Command}'", commandName);
+            logger.LogError(
+                "Не удалось опубликовать запрос команды '{Command}': {Error}",
+                commandName,
+                DiscordLogSanitizer.Describe(ex)
+            );
             businessActivity.Log(
                 new BusinessActivity
                 {
@@ -229,8 +255,11 @@ public sealed class DiscordCommandForwarderService(
                     SubjectType = "command",
                     SubjectId = commandName,
                     Summary = $"не удалось переслать команду /{commandName}",
-                },
-                ex
+                    Metadata = new Dictionary<string, string?>
+                    {
+                        ["error"] = DiscordLogSanitizer.Describe(ex),
+                    },
+                }
             );
         }
     }

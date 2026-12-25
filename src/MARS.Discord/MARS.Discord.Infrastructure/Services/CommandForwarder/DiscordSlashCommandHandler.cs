@@ -1,6 +1,7 @@
 using System.Globalization;
 using MARS.Commands.Models;
 using MARS.Discord.Application.Ports;
+using MARS.Discord.Infrastructure.Observability;
 using MARS.Discord.Infrastructure.Services.Interaction;
 using MARS.Shared.Contracts.Messaging;
 using MARS.Shared.Kernel.Observability;
@@ -82,9 +83,9 @@ public sealed class DiscordSlashCommandHandler(
         {
             interactionRegistry.Remove(correlationId);
             logger.LogError(
-                exception,
-                "Не удалось обработать slash-команду '{Command}'",
-                commandName
+                "Не удалось обработать slash-команду '{Command}': {Error}",
+                commandName,
+                DiscordLogSanitizer.Describe(exception)
             );
             LogFailed(invocation, commandName, exception);
             await TryCompleteWithErrorAsync(session, correlationId);
@@ -142,8 +143,11 @@ public sealed class DiscordSlashCommandHandler(
                 SubjectType = "command",
                 SubjectId = commandName,
                 Summary = $"не удалось переслать команду /{commandName}",
-            },
-            exception
+                Metadata = new Dictionary<string, string?>
+                {
+                    ["error"] = DiscordLogSanitizer.Describe(exception),
+                },
+            }
         );
     }
 
@@ -164,8 +168,8 @@ public sealed class DiscordSlashCommandHandler(
         catch (Exception exception)
         {
             logger.LogDebug(
-                exception,
-                "Не удалось завершить interaction ошибкой: исходный ответ уже недоступен"
+                "Не удалось завершить interaction ошибкой: исходный ответ уже недоступен ({Error})",
+                DiscordLogSanitizer.Describe(exception)
             );
         }
     }

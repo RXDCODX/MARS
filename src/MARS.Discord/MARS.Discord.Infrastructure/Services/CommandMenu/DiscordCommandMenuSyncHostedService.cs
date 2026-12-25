@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using MARS.Discord.Infrastructure.Observability;
 
 namespace MARS.Discord.Infrastructure.Services.CommandMenu;
 
@@ -40,9 +41,9 @@ public sealed class DiscordCommandMenuSyncHostedService(
             catch (Exception exception)
             {
                 logger.LogWarning(
-                    exception,
-                    "Меню slash-команд Discord не синхронизировано; повтор через {Seconds} с.",
-                    RetryDelay.TotalSeconds
+                    "Меню slash-команд Discord не синхронизировано; повтор через {Seconds} с. ({Error})",
+                    RetryDelay.TotalSeconds,
+                    DiscordLogSanitizer.Describe(exception)
                 );
 
                 delay = RetryDelay;

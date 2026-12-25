@@ -1,5 +1,6 @@
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
+using MARS.Discord.Infrastructure.Observability;
 using MARS.Platform.Infrastructure.Http.MediaArtifact;
 using static MARS.Shared.Constants.Discord.DiscordInteractionConstants;
 
@@ -43,9 +44,9 @@ public sealed class DiscordInteractionDelivery(
         catch (Exception exception)
         {
             logger.LogWarning(
-                exception,
-                "Не удалось отредактировать исходный ответ interaction {CorrelationId}",
-                correlationId
+                "Не удалось отредактировать исходный ответ interaction {CorrelationId}: {Error}",
+                correlationId,
+                DiscordLogSanitizer.Describe(exception)
             );
 
             return DiscordInteractionDeliveryStatus.Failed;
@@ -76,9 +77,9 @@ public sealed class DiscordInteractionDelivery(
             catch (Exception exception)
             {
                 logger.LogWarning(
-                    exception,
-                    "Не удалось доставить вложение interaction {CorrelationId}",
-                    correlationId
+                    "Не удалось доставить вложение interaction {CorrelationId}: {Error}",
+                    correlationId,
+                    DiscordLogSanitizer.Describe(exception)
                 );
 
                 return DiscordInteractionDeliveryStatus.Failed;

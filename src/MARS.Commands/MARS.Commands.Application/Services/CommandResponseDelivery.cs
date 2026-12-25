@@ -120,7 +120,10 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 
@@ -193,7 +196,10 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 
@@ -241,7 +247,10 @@ public sealed class CommandResponseDelivery(
         catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
         {
             // Interaction мог истечь или MARS.Discord недоступен — ответ уйдёт в канал.
-            logger?.LogDebug(ex, "Interaction delivery failed; falling back to channel message");
+            logger?.LogDebug(
+                "Interaction delivery failed; falling back to channel message ({Status})",
+                ex.StatusCode
+            );
             return false;
         }
     }
@@ -268,7 +277,10 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 
@@ -341,8 +353,8 @@ public sealed class CommandResponseDelivery(
                 {
                     // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
                     logger?.LogDebug(
-                        ex,
-                        "Reply delivery failed; falling back to non-reply message"
+                        "Reply delivery failed; falling back to non-reply message ({Status})",
+                        ex.StatusCode
                     );
                 }
             }
@@ -392,7 +404,10 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 
