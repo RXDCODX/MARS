@@ -266,6 +266,22 @@ describe("TekkenRankOverlay", () => {
     ).toBe("Персонаж");
   });
 
+  it("показывает официальный портрет для персонажа без HUD-иконки", () => {
+    render(
+      <TekkenRankOverlayCard
+        data={rankData({
+          charaId: "chr_0038",
+          charaName: "Eddy Gordo",
+        })}
+      />
+    );
+
+    const icon = screen.getByTestId("tekken-rank-character-icon");
+    expect(icon.getAttribute("src")).toContain("dog");
+    expect(icon).toHaveAttribute("alt", "Eddy Gordo");
+    expect(icon.getAttribute("class") ?? "").toMatch(/characterIconPortrait/);
+  });
+
   it("показывает прочерк и не рисует маркер при некорректных очках", () => {
     render(
       <TekkenRankOverlayCard

@@ -4,7 +4,11 @@ import {
   useTekkenOverlayData,
 } from "@/shared/hooks/useTekkenOverlayData";
 
-import { characterIconUrl, rankIconUrl } from "./tekkenRankAssets";
+import {
+  characterIconUrl,
+  isPortraitCharacterIcon,
+  rankIconUrl,
+} from "./tekkenRankAssets";
 import { buildTekkenRankProgress } from "./tekkenRankProgress";
 
 import styles from "./TekkenRankOverlay.module.scss";
@@ -46,6 +50,7 @@ export const TekkenRankOverlayCard = ({ data }: TekkenRankOverlayCardProps) => {
   const isCompact = view.mode === "below-tgs";
   const currentName = view.rankName ?? "—";
   const characterAlt = view.characterName ?? "Персонаж";
+  const isPortraitCharacter = isPortraitCharacterIcon(view.characterId);
 
   return (
     <aside
@@ -125,7 +130,9 @@ export const TekkenRankOverlayCard = ({ data }: TekkenRankOverlayCardProps) => {
               data-testid="tekken-rank-character"
             >
               <img
-                className={styles.characterIcon}
+                className={`${styles.characterIcon} ${
+                  isPortraitCharacter ? styles.characterIconPortrait : ""
+                }`}
                 src={characterIconUrl(view.characterId)}
                 alt={characterAlt}
                 draggable={false}

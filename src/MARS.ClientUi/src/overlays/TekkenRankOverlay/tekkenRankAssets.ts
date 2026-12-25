@@ -53,13 +53,32 @@ export const CHARACTER_ICON_FILES: Readonly<Record<string, string>> = {
   chr_0035: "T_UI_HUD_Character_Icon_L_lon.png",
   chr_0036: "T_UI_HUD_Character_Icon_L_bbn.png",
   chr_0037: "T_UI_HUD_Character_Icon_L_got.png",
+  chr_0038: "T_UI_CS_Character_Thumb_Selected_dog.png",
+  chr_0039: "T_UI_CS_Character_Thumb_Normal_cbr.png",
   chr_0040: "T_UI_HUD_Character_Icon_L_bee.png",
+  chr_0041: "T_UI_HUD_Character_Icon_L_okm.png",
   chr_0042: "T_UI_CMN_Character_Icon_M_kgr.png",
   chr_0043: "T_UI_CMN_Character_Icon_M_tgr.png",
   chr_0044: "T_UI_CMN_Character_Icon_M_knk.png",
   chr_0045: "T_UI_CMN_Character_Icon_M_wkz.png",
   chr_0046: "T_UI_CMN_Character_Icon_M_ker.png",
+  chr_0047: "T_UI_CS_Character_Thumb_Selected_usi.png",
+  chr_0048: "T_UI_CS_Character_Thumb_Selected_inu.png",
 };
+
+/** Портреты 4:5 с главной TekkenWarehouse вместо широких HUD-иконок 2:1. */
+const PORTRAIT_CHARACTER_IDS = new Set([
+  "chr_0038",
+  "chr_0039",
+  "chr_0047",
+  "chr_0048",
+]);
+
+export function isPortraitCharacterIcon(
+  charaId: string | null | undefined
+): boolean {
+  return Boolean(charaId && PORTRAIT_CHARACTER_IDS.has(charaId.trim()));
+}
 
 function assetUrl(files: Record<string, string>, folder: string, file: string) {
   return files[`./assets/${folder}/${file}`];

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { TekkenOverlayDto } from "@/shared/api/tekken";
 
-import { characterIconUrl, rankIconUrl } from "./tekkenRankAssets";
+import {
+  CHARACTER_ICON_FILES,
+  characterIconUrl,
+  isPortraitCharacterIcon,
+  rankIconUrl,
+} from "./tekkenRankAssets";
 import {
   buildTekkenRankProgress,
   formatRankPoints,
@@ -315,9 +320,31 @@ describe("rank and character assets", () => {
     expect(rankIconUrl(999)).toContain("data:image/svg+xml");
   });
 
-  it("подбирает иконку персонажа по chr_XXXX и запасную для неизвестных", () => {
+  it("подбирает локальную иконку для каждого известного персонажа каталога", () => {
+    const generic = characterIconUrl(null);
+
+    for (const charaId of Object.keys(CHARACTER_ICON_FILES)) {
+      const url = characterIconUrl(charaId);
+      expect(url).not.toBe("");
+      expect(url).not.toBe(generic);
+    }
+
     expect(characterIconUrl("chr_0029")).toContain("jly");
-    expect(characterIconUrl("chr_0048")).toContain("data:image/svg+xml");
-    expect(characterIconUrl(null)).toContain("data:image/svg+xml");
+    expect(characterIconUrl("chr_0038")).toContain("dog");
+    expect(characterIconUrl("chr_0039")).toContain("cbr");
+    expect(characterIconUrl("chr_0041")).toContain("okm");
+    expect(characterIconUrl("chr_0047")).toContain("usi");
+    expect(characterIconUrl("chr_0048")).toContain("inu");
+    expect(characterIconUrl("chr_9999")).toBe(generic);
+  });
+
+  it("помечает вертикальные портреты персонажей для отдельного масштаба", () => {
+    expect(isPortraitCharacterIcon("chr_0038")).toBe(true);
+    expect(isPortraitCharacterIcon("chr_0039")).toBe(true);
+    expect(isPortraitCharacterIcon("chr_0047")).toBe(true);
+    expect(isPortraitCharacterIcon("chr_0048")).toBe(true);
+    expect(isPortraitCharacterIcon("chr_0029")).toBe(false);
+    expect(isPortraitCharacterIcon("chr_0041")).toBe(false);
+    expect(isPortraitCharacterIcon(null)).toBe(false);
   });
 });

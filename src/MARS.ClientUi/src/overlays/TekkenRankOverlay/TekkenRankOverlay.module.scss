@@ -260,8 +260,21 @@
     drop-shadow(0 0 1.3cqw rgb(96 165 250 / 22%));
 }
 
+.characterIconPortrait {
+  width: auto;
+  max-width: none;
+  height: 13cqw;
+  max-height: 170px;
+  aspect-ratio: auto;
+}
+
 .ranksCompact .characterIcon {
   width: 24cqw;
+}
+
+.ranksCompact .characterIconPortrait {
+  width: auto;
+  height: 14cqw;
 }
 
 .maxSlot {
