@@ -14,6 +14,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `soundcloud-support/`        | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                                  |
 | `yandex-music-support/`      | Обложка Яндекс.Музыки вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                               |
 | `tekken/`                    | Оверлей и админка Tekken 8                                                                                                                                         |
+| `tekken-rank-overlay/`       | Оверлей прогресса ранга Tekken 8: GoD V, TGS, GoD ∞, ранг ниже TGS, ошибки, скрытие и адаптив 1920×1080/1280×720/360×800                                           |
 | `twitch-rewards/`            | Управление наградами Twitch: desktop, планшет, мобильный                                                                                                           |
 | `vip-alert/`                 | VIP-алерт при выдаче VIP: субтитры, длинный ник, масштабирование 720p/1080p и Storybook                                                                            |
 | `welcome-git-tag/`           | Приветственная страница с тегом Git                                                                                                                                |
