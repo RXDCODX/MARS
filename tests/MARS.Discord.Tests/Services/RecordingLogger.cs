@@ -22,7 +22,7 @@ internal sealed class RecordingLogger<T> : ILogger<T>
         TState state,
         Exception? exception,
         Func<TState, Exception?, string> formatter
-    ) => Entries.Enqueue(new LogEntry(logLevel, formatter(state, exception)));
+    ) => Entries.Enqueue(new LogEntry(logLevel, formatter(state, exception), exception));
 
-    internal sealed record LogEntry(LogLevel Level, string Message);
+    internal sealed record LogEntry(LogLevel Level, string Message, Exception? Exception = null);
 }

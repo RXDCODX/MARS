@@ -186,6 +186,27 @@ public class DiscordGatewayStatusTrackerTests
     }
 
     [Fact]
+    public void InitialConnectFailureStartsBackoffAtOneSecondThenDoubles()
+    {
+        var tracker = CreateTracker();
+
+        tracker.BeginInitialConnect();
+        Assert.Equal(1, tracker.Snapshot.ReconnectAttempts);
+
+        var expectedSeconds = new[] { 1, 2, 4, 8, 16, 32, 60, 60 };
+        for (var index = 0; index < expectedSeconds.Length; index++)
+        {
+            tracker.RecordAttemptFailed("network down", tokenInvalid: false);
+            Assert.Equal(
+                TimeSpan.FromSeconds(expectedSeconds[index]),
+                tracker.Snapshot.NextReconnectAtUtc!.Value - _time.UtcNow
+            );
+
+            tracker.BeginReconnectAttempt();
+        }
+    }
+
+    [Fact]
     public void FailedAttemptWithInvalidTokenStaysFaulted()
     {
         var tracker = CreateTracker();

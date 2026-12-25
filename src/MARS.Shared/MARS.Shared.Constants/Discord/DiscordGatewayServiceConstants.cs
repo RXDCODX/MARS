@@ -16,7 +16,9 @@ public static class DiscordGatewayServiceConstants
     /// </summary>
     public const int DefaultMissedHeartbeatsBeforeReconnect = 2;
 
-    public const int DefaultWatchdogPollMilliseconds = 5_000;
+    // Периодический опрос реальных сигналов DSharpPlus: AllShardsConnected,
+    // латентность и счётчик событий gateway. 2 с — быстрый разрыв без нагрузки.
+    public const int DefaultWatchdogPollMilliseconds = 2_000;
     public const int DefaultConnectTimeoutSeconds = 30;
     public const int DefaultConnectConfirmationTimeoutSeconds = 15;
     public const int DefaultReconnectTimeoutSeconds = 15;

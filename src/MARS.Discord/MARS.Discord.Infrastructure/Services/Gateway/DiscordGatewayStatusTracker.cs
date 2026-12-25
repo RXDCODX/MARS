@@ -40,6 +40,7 @@ internal sealed class DiscordGatewayStatusTracker(
             {
                 State = DiscordGatewayConnectionState.Connecting,
                 IsConnected = false,
+                ReconnectAttempts = _snapshot.ReconnectAttempts + 1,
                 NextReconnectAtUtc = null,
             };
         }
@@ -172,6 +173,7 @@ internal sealed class DiscordGatewayStatusTracker(
             {
                 State = DiscordGatewayConnectionState.Disconnected,
                 IsConnected = false,
+                ReconnectAttempts = 0,
                 NextReconnectAtUtc = null,
             };
         }
