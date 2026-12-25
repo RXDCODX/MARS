@@ -1,119 +1,114 @@
 import { useEffect, useState } from "react";
 
-import TekkenAvatar from "@/components/TekkenAvatar";
 import { tekkenApi, type TekkenOverlayDto } from "@/shared/api/tekken";
 import { messageOf } from "@/shared/types/OperationResult";
-import {
-  formatLostPoints,
-  formatSignedPoints,
-  formatUpdatedTime,
-} from "@/shared/utils/tekken-ui";
+import { formatSignedPoints } from "@/shared/utils/tekken-ui";
 
 import styles from "./TekkenOverlay.module.scss";
 
 const OVERLAY_POLL_INTERVAL_MS = 10_000;
+
+type BalanceSign = "positive" | "negative" | "neutral";
+
+const BALANCE_LABELS: Record<BalanceSign, string> = {
+  positive: "Положительный баланс",
+  negative: "Отрицательный баланс",
+  neutral: "Нулевой баланс",
+};
+
+function getBalanceSign(pointsBalance: number): BalanceSign {
+  if (pointsBalance > 0) {
+    return "positive";
+  }
+
+  return pointsBalance < 0 ? "negative" : "neutral";
+}
+
+function formatWinrate(wins: number, losses: number): string {
+  const total = wins + losses;
+
+  if (total <= 0) {
+    return "—";
+  }
+
+  return `${Math.round((wins / total) * 100)}%`;
+}
 
 interface TekkenOverlayCardProps {
   data: TekkenOverlayDto;
 }
 
 /**
- * Карточка статистики для OBS. Прозрачна, когда слежение не ведётся и ошибок
- * нет; при ошибке остаётся видимой и показывает последние известные данные.
+ * Полноэкранная панель статистики для OBS. Прозрачна, когда слежение не
+ * ведётся и ошибок нет; при ошибке остаётся видимой и показывает последние
+ * известные данные.
  */
 export const TekkenOverlayCard = ({ data }: TekkenOverlayCardProps) => {
-  const { isTracking, target, stats, errorMessage, lastSuccessAtUtc } = data;
-  const isVisible = (isTracking && target !== null) || Boolean(errorMessage);
+  const { isTracking, target, stats, errorMessage } = data;
+  const isVisible =
+    (isTracking && target !== null && stats !== null) || Boolean(errorMessage);
 
   if (!isVisible) {
     return null;
   }
 
-  const rankName = stats?.currentRankName ?? target?.mainCharaRankName ?? null;
-  const rankPoint =
-    stats?.currentRankPoint ?? target?.mainCharaRankPoint ?? null;
-  const subline = [
-    target?.mainCharaName,
-    rankName,
-    rankPoint === null || rankPoint === undefined ? null : `${rankPoint} очк.`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const updatedAt = formatUpdatedTime(lastSuccessAtUtc);
+  const balanceSign = stats ? getBalanceSign(stats.pointsBalance) : null;
+  const state = stats ? (errorMessage ? "stats-error" : "stats") : "error-only";
 
   return (
     <aside
       className={styles.card}
       data-testid="tekken-overlay"
+      data-state={state}
+      data-balance={balanceSign ?? undefined}
       aria-label="Статистика Tekken 8"
     >
-      {target && (
-        <div className={styles.identity}>
-          <TekkenAvatar
-            className={styles.avatar}
-            avatarUrl={target.avatarUrl}
-            name={target.playerName}
-            platformLabel={target.platformLabel}
-          />
-          <div className={styles.identityText}>
-            <span className={styles.name}>{target.playerName}</span>
-            <span className={styles.subline}>
-              {subline || target.platformLabel}
-            </span>
-          </div>
-          <span className={styles.platform}>{target.platformLabel}</span>
-        </div>
-      )}
-
-      {stats && (
-        <>
-          <div
-            className={styles.record}
-            aria-label={`Победы ${stats.wins}, поражения ${stats.losses}`}
-          >
-            <div className={styles.recordSide}>
-              <span className={styles.recordLabel}>Победы</span>
-              <strong className={styles.recordValue}>{stats.wins}</strong>
-            </div>
-            <span className={styles.recordDash} aria-hidden="true">
-              –
-            </span>
-            <div className={styles.recordSide}>
-              <span className={styles.recordLabel}>Поражения</span>
-              <strong className={styles.recordValue}>{stats.losses}</strong>
-            </div>
-          </div>
-
-          <dl className={styles.points}>
-            <div>
-              <dt>Получено</dt>
-              <dd className={styles.positive}>
-                {formatSignedPoints(stats.pointsGained)}
+      <div className={styles.frame}>
+        {stats && (
+          <dl className={styles.stage}>
+            <div className={`${styles.metric} ${styles.wins}`}>
+              <dt className={styles.label}>Победы</dt>
+              <dd className={styles.value} data-testid="tekken-wins">
+                {stats.wins}
               </dd>
             </div>
-            <div>
-              <dt>Потеряно</dt>
-              <dd className={styles.negative}>
-                {formatLostPoints(stats.pointsLost)}
+            <div className={`${styles.metric} ${styles.winrate}`}>
+              <dt className={styles.label}>Винрейт</dt>
+              <dd className={styles.value} data-testid="tekken-winrate">
+                {formatWinrate(stats.wins, stats.losses)}
               </dd>
             </div>
-            <div>
-              <dt>Баланс</dt>
-              <dd>{formatSignedPoints(stats.pointsBalance)}</dd>
+            <div className={`${styles.metric} ${styles.losses}`}>
+              <dt className={styles.label}>Поражения</dt>
+              <dd className={styles.value} data-testid="tekken-losses">
+                {stats.losses}
+              </dd>
+            </div>
+            <div className={`${styles.metric} ${styles.balance}`}>
+              <dt className={styles.label}>Баланс</dt>
+              <dd className={styles.value} data-testid="tekken-balance">
+                {formatSignedPoints(stats.pointsBalance)}
+              </dd>
             </div>
           </dl>
-        </>
-      )}
+        )}
 
-      {errorMessage && (
-        <p className={styles.error} role="alert">
-          {errorMessage}
-        </p>
-      )}
+        {errorMessage && (
+          <p className={styles.error} role="alert">
+            {errorMessage}
+          </p>
+        )}
 
-      {updatedAt && (
-        <span className={styles.updated}>Обновлено: {updatedAt}</span>
-      )}
+        {stats && balanceSign && (
+          <div
+            className={styles.bar}
+            data-testid="tekken-balance-bar"
+            data-balance={balanceSign}
+            role="img"
+            aria-label={BALANCE_LABELS[balanceSign]}
+          />
+        )}
+      </div>
     </aside>
   );
 };
