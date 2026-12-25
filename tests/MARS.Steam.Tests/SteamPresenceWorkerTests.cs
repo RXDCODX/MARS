@@ -1,4 +1,6 @@
+using MARS.Shared.Constants.Steam;
 using MARS.Steam.Application.Ports;
+using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
 using MARS.Steam.Infrastructure.Steam;
 using MARS.Steam.Infrastructure.Workers;
@@ -253,6 +255,102 @@ public sealed class SteamPresenceWorkerTests
     }
 
     [Fact]
+    public async Task FirstTickPublishesTargetState()
+    {
+        _targets.Items.Add(Target());
+
+        await Worker().PollTickAsync(TestContext.Current.CancellationToken);
+
+        var state = Assert.Single(_notifier.States);
+        Assert.Equal(1, state.TargetId);
+        Assert.Equal(SteamTargetStatus.NotFriend, state.Status);
+    }
+
+    [Fact]
+    public async Task TargetAcceptedFriendPublishesNewState()
+    {
+        _targets.Items.Add(Target());
+        var worker = Worker();
+
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+        _session.AddFriend("76561197960287930");
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, _notifier.States.Count);
+        Assert.Equal(SteamTargetStatus.NotFriend, _notifier.States[0].Status);
+        Assert.Equal(SteamTargetStatus.NotInLobby, _notifier.States[1].Status);
+    }
+
+    [Fact]
+    public async Task UnchangedStatusIsNotRepublishedOnNextTick()
+    {
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        var worker = Worker();
+
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        var state = Assert.Single(_notifier.States);
+        Assert.Equal(SteamTargetStatus.NotInLobby, state.Status);
+    }
+
+    [Fact]
+    public async Task RemovedTargetIsNotPublishedAndRepublishesAfterReturn()
+    {
+        _targets.Items.Add(Target());
+        var worker = Worker();
+
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+        _targets.Items.Clear();
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(_notifier.States);
+
+        _targets.Items.Add(Target());
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, _notifier.States.Count);
+    }
+
+    [Fact]
+    public async Task ReconnectRepublishesTargetStates()
+    {
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            AccountName = "mars",
+            RefreshToken = "token",
+        };
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        var worker = Worker();
+
+        using var first = new CancellationTokenSource();
+        _notifier.OnTargetState = first.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            worker.RunOnceAsync(first.Token)
+        );
+
+        Assert.Single(_notifier.States);
+
+        _session.IsConnected = true;
+        using var second = new CancellationTokenSource();
+        _notifier.OnTargetState = second.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            worker.RunOnceAsync(second.Token)
+        );
+
+        Assert.Equal(2, _notifier.States.Count);
+        Assert.All(
+            _notifier.States,
+            state => Assert.Equal(SteamTargetStatus.NotInLobby, state.Status)
+        );
+    }
+
+    [Fact]
     public async Task ExecuteLoopRunsUntilStopped()
     {
         var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -280,10 +378,20 @@ public sealed class SteamPresenceWorkerTests
             _accounts,
             _targets,
             _processor,
+            new SteamTargetStateFactory(_session),
             _notifier,
             _connectionState,
             _time,
             _activity,
             _logger
         );
+
+    private static SteamTarget Target() =>
+        new()
+        {
+            Id = 1,
+            StreamerId = 1,
+            SteamId64 = "76561197960287930",
+            AppIds = [730],
+        };
 }
