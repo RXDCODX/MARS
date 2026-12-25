@@ -8,29 +8,6 @@ import styles from "./TekkenOverlay.module.scss";
 
 const OVERLAY_POLL_INTERVAL_MS = 10_000;
 
-export const TEKKEN_OVERLAY_VARIANTS = [
-  "arena",
-  "duel",
-  "bulletin",
-  "rails",
-  "neon",
-] as const;
-
-export type TekkenOverlayVariant = (typeof TEKKEN_OVERLAY_VARIANTS)[number];
-
-export const DEFAULT_TEKKEN_OVERLAY_VARIANT: TekkenOverlayVariant = "arena";
-
-export function parseTekkenOverlayVariant(
-  value: string | null | undefined
-): TekkenOverlayVariant {
-  const normalized = value?.trim().toLowerCase();
-
-  return (
-    TEKKEN_OVERLAY_VARIANTS.find(variant => variant === normalized) ??
-    DEFAULT_TEKKEN_OVERLAY_VARIANT
-  );
-}
-
 type BalanceSign = "positive" | "negative" | "neutral";
 
 const BALANCE_LABELS: Record<BalanceSign, string> = {
@@ -47,9 +24,18 @@ function getBalanceSign(pointsBalance: number): BalanceSign {
   return pointsBalance < 0 ? "negative" : "neutral";
 }
 
+function formatWinrate(wins: number, losses: number): string {
+  const total = wins + losses;
+
+  if (total <= 0) {
+    return "—";
+  }
+
+  return `${Math.round((wins / total) * 100)}%`;
+}
+
 interface TekkenOverlayCardProps {
   data: TekkenOverlayDto;
-  variant?: TekkenOverlayVariant;
 }
 
 /**
@@ -57,10 +43,7 @@ interface TekkenOverlayCardProps {
  * ведётся и ошибок нет; при ошибке остаётся видимой и показывает последние
  * известные данные.
  */
-export const TekkenOverlayCard = ({
-  data,
-  variant = DEFAULT_TEKKEN_OVERLAY_VARIANT,
-}: TekkenOverlayCardProps) => {
+export const TekkenOverlayCard = ({ data }: TekkenOverlayCardProps) => {
   const { isTracking, target, stats, errorMessage } = data;
   const isVisible = (isTracking && target !== null) || Boolean(errorMessage);
 
@@ -75,7 +58,6 @@ export const TekkenOverlayCard = ({
     <aside
       className={styles.card}
       data-testid="tekken-overlay"
-      data-variant={variant}
       data-state={state}
       data-balance={balanceSign ?? undefined}
       aria-label="Статистика Tekken 8"
@@ -87,6 +69,12 @@ export const TekkenOverlayCard = ({
               <dt className={styles.label}>Победы</dt>
               <dd className={styles.value} data-testid="tekken-wins">
                 {stats.wins}
+              </dd>
+            </div>
+            <div className={`${styles.metric} ${styles.winrate}`}>
+              <dt className={styles.label}>Винрейт</dt>
+              <dd className={styles.value} data-testid="tekken-winrate">
+                {formatWinrate(stats.wins, stats.losses)}
               </dd>
             </div>
             <div className={`${styles.metric} ${styles.losses}`}>
@@ -125,11 +113,6 @@ export const TekkenOverlayCard = ({
 };
 
 const TekkenOverlay = () => {
-  const [variant] = useState<TekkenOverlayVariant>(() =>
-    parseTekkenOverlayVariant(
-      new URLSearchParams(window.location.search).get("variant")
-    )
-  );
   const [data, setData] = useState<TekkenOverlayDto | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
 
@@ -191,7 +174,7 @@ const TekkenOverlay = () => {
         lastSuccessAtUtc: null,
       };
 
-  return <TekkenOverlayCard data={effectiveData} variant={variant} />;
+  return <TekkenOverlayCard data={effectiveData} />;
 };
 
 export default TekkenOverlay;

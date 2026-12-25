@@ -3,11 +3,7 @@ import { expect } from "storybook/test";
 
 import type { TekkenOverlayDto } from "@/shared/api/tekken";
 
-import {
-  TEKKEN_OVERLAY_VARIANTS,
-  TekkenOverlayCard,
-  type TekkenOverlayVariant,
-} from "./TekkenOverlay";
+import { TekkenOverlayCard } from "./TekkenOverlay";
 
 const tracking: TekkenOverlayDto = {
   isTracking: true,
@@ -83,24 +79,8 @@ const meta: Meta<typeof TekkenOverlayCard> = {
     docs: {
       description: {
         component:
-          "Полноэкранная панель статистики Tekken 8 для OBS: победы, поражения, баланс и нижняя полоса баланса. Вариант оформления задаётся параметром `?variant=` (`arena`, `duel`, `bulletin`, `rails`, `neon`), по умолчанию `arena`. В приложении сама опрашивает /api/Tekken/overlay и скрыта, когда слежение не ведётся.",
+          "Полноэкранная неоновая панель статистики Tekken 8 для OBS: победы, винрейт и поражения в верхнем ряду, баланс по центру внизу и полоса баланса по нижнему краю. В приложении сама опрашивает /api/Tekken/overlay и скрыта, когда слежение не ведётся.",
       },
-    },
-  },
-  argTypes: {
-    variant: {
-      control: {
-        type: "select",
-        labels: {
-          arena: "Арена",
-          duel: "Дуэль",
-          bulletin: "Бюллетень",
-          rails: "Рейки",
-          neon: "Неон",
-        },
-      },
-      options: [...TEKKEN_OVERLAY_VARIANTS],
-      description: "Вариант оформления, соответствует параметру `?variant=`",
     },
   },
   decorators: [
@@ -126,10 +106,10 @@ type Story = StoryObj<typeof meta>;
 function expectStats(
   canvasElement: HTMLElement,
   expected: {
-    variant: TekkenOverlayVariant;
     state: "stats" | "stats-error";
     balance: "positive" | "negative" | "neutral";
     wins: string;
+    winrate: string;
     losses: string;
     balanceText: string;
     barLabel: string;
@@ -138,12 +118,15 @@ function expectStats(
   const root = canvasElement.querySelector('[data-testid="tekken-overlay"]');
 
   expect(root).not.toBeNull();
-  expect(root?.getAttribute("data-variant")).toBe(expected.variant);
   expect(root?.getAttribute("data-state")).toBe(expected.state);
   expect(root?.getAttribute("data-balance")).toBe(expected.balance);
+  expect(root?.getAttribute("data-variant")).toBeNull();
   expect(
     canvasElement.querySelector('[data-testid="tekken-wins"]')?.textContent
   ).toBe(expected.wins);
+  expect(
+    canvasElement.querySelector('[data-testid="tekken-winrate"]')?.textContent
+  ).toBe(expected.winrate);
   expect(
     canvasElement.querySelector('[data-testid="tekken-losses"]')?.textContent
   ).toBe(expected.losses);
@@ -157,6 +140,7 @@ function expectStats(
   expect(bar?.getAttribute("aria-label")).toBe(expected.barLabel);
 
   expect(canvasElement.textContent).toContain("Победы");
+  expect(canvasElement.textContent).toContain("Винрейт");
   expect(canvasElement.textContent).toContain("Поражения");
   expect(canvasElement.textContent).toContain("Баланс");
   expect(canvasElement.querySelector("img")).toBeNull();
@@ -170,15 +154,15 @@ function expectStats(
 }
 
 export const Default: Story = {
-  args: { data: tracking, variant: "arena" },
+  args: { data: tracking },
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     expectStats(canvasElement, {
-      variant: "arena",
       state: "stats",
       balance: "positive",
       wins: "12",
+      winrate: "75%",
       losses: "4",
       balanceText: "+110",
       barLabel: "Положительный баланс",
@@ -186,16 +170,16 @@ export const Default: Story = {
   },
 };
 
-export const DuelNegative: Story = {
-  args: { data: negative, variant: "duel" },
+export const NegativeBalance: Story = {
+  args: { data: negative },
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     expectStats(canvasElement, {
-      variant: "duel",
       state: "stats",
       balance: "negative",
       wins: "5",
+      winrate: "36%",
       losses: "9",
       balanceText: "-120",
       barLabel: "Отрицательный баланс",
@@ -203,53 +187,19 @@ export const DuelNegative: Story = {
   },
 };
 
-export const BulletinZero: Story = {
-  args: { data: zero, variant: "bulletin" },
+export const ZeroBalance: Story = {
+  args: { data: zero },
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     expectStats(canvasElement, {
-      variant: "bulletin",
       state: "stats",
       balance: "neutral",
       wins: "6",
+      winrate: "50%",
       losses: "6",
       balanceText: "0",
       barLabel: "Нулевой баланс",
-    });
-  },
-};
-
-export const Rails: Story = {
-  args: { data: tracking, variant: "rails" },
-  play: async ({ canvasElement }) => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    expectStats(canvasElement, {
-      variant: "rails",
-      state: "stats",
-      balance: "positive",
-      wins: "12",
-      losses: "4",
-      balanceText: "+110",
-      barLabel: "Положительный баланс",
-    });
-  },
-};
-
-export const Neon: Story = {
-  args: { data: tracking, variant: "neon" },
-  play: async ({ canvasElement }) => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    expectStats(canvasElement, {
-      variant: "neon",
-      state: "stats",
-      balance: "positive",
-      wins: "12",
-      losses: "4",
-      balanceText: "+110",
-      barLabel: "Положительный баланс",
     });
   },
 };
@@ -260,16 +210,15 @@ export const ErrorWithLastStats: Story = {
       ...tracking,
       errorMessage: "MARS.Steam не подключён: войдите в Steam в разделе Steam.",
     },
-    variant: "arena",
   },
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     expectStats(canvasElement, {
-      variant: "arena",
       state: "stats-error",
       balance: "positive",
       wins: "12",
+      winrate: "75%",
       losses: "4",
       balanceText: "+110",
       barLabel: "Положительный баланс",
@@ -281,14 +230,13 @@ export const ErrorWithLastStats: Story = {
 };
 
 export const ErrorOnly: Story = {
-  args: { data: errorOnly, variant: "duel" },
+  args: { data: errorOnly },
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     const root = canvasElement.querySelector('[data-testid="tekken-overlay"]');
 
     expect(root).not.toBeNull();
-    expect(root?.getAttribute("data-variant")).toBe("duel");
     expect(root?.getAttribute("data-state")).toBe("error-only");
     expect(root?.getAttribute("data-balance")).toBeNull();
     expect(
@@ -296,6 +244,9 @@ export const ErrorOnly: Story = {
     ).toContain("MARS.Steam не подключён");
     expect(
       canvasElement.querySelector('[data-testid="tekken-wins"]')
+    ).toBeNull();
+    expect(
+      canvasElement.querySelector('[data-testid="tekken-winrate"]')
     ).toBeNull();
     expect(
       canvasElement.querySelector('[data-testid="tekken-losses"]')
@@ -310,7 +261,7 @@ export const ErrorOnly: Story = {
 };
 
 export const Hidden: Story = {
-  args: { data: hidden, variant: "arena" },
+  args: { data: hidden },
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 100));
 

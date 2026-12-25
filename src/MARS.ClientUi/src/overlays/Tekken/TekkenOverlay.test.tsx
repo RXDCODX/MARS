@@ -13,12 +13,7 @@ vi.mock("@/shared/api/tekken", () => ({
   },
 }));
 
-import TekkenOverlay, {
-  DEFAULT_TEKKEN_OVERLAY_VARIANT,
-  parseTekkenOverlayVariant,
-  TEKKEN_OVERLAY_VARIANTS,
-  TekkenOverlayCard,
-} from "./TekkenOverlay";
+import TekkenOverlay, { TekkenOverlayCard } from "./TekkenOverlay";
 
 const trackingData: TekkenOverlayDto = {
   isTracking: true,
@@ -67,15 +62,24 @@ function withBalance(pointsBalance: number): TekkenOverlayDto {
   };
 }
 
+function withRecord(wins: number, losses: number): TekkenOverlayDto {
+  return {
+    ...trackingData,
+    stats: {
+      ...trackingData.stats!,
+      wins,
+      losses,
+    },
+  };
+}
+
 describe("TekkenOverlay", () => {
   beforeEach(() => {
     mocks.getOverlay.mockReset();
-    window.history.replaceState({}, "", "/");
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    window.history.replaceState({}, "", "/");
   });
 
   it("ничего не рендерит, когда слежение не ведётся", async () => {
@@ -90,21 +94,35 @@ describe("TekkenOverlay", () => {
     expect(screen.queryByTestId("tekken-overlay")).toBeNull();
   });
 
-  it("показывает победы, поражения и баланс без удалённых данных", () => {
+  it("показывает победы, винрейт, поражения и баланс без удалённых данных", () => {
     render(<TekkenOverlayCard data={trackingData} />);
 
     const root = screen.getByTestId("tekken-overlay");
-    expect(root).toHaveAttribute("data-variant", "arena");
     expect(root).toHaveAttribute("data-state", "stats");
     expect(root).toHaveAttribute("data-balance", "positive");
     expect(root).toHaveAttribute("aria-label", "Статистика Tekken 8");
+    expect(root).not.toHaveAttribute("data-variant");
 
     expect(screen.getByText("Победы")).toBeInTheDocument();
     expect(screen.getByTestId("tekken-wins")).toHaveTextContent("12");
+    expect(screen.getByText("Винрейт")).toBeInTheDocument();
+    expect(screen.getByTestId("tekken-winrate")).toHaveTextContent("75%");
     expect(screen.getByText("Поражения")).toBeInTheDocument();
     expect(screen.getByTestId("tekken-losses")).toHaveTextContent("4");
     expect(screen.getByText("Баланс")).toBeInTheDocument();
     expect(screen.getByTestId("tekken-balance")).toHaveTextContent("+110");
+
+    const stage = screen.getByTestId("tekken-wins").closest("dl");
+    expect(
+      Array.from(stage?.querySelectorAll("dd") ?? []).map(
+        cell => cell.dataset.testid
+      )
+    ).toEqual([
+      "tekken-wins",
+      "tekken-winrate",
+      "tekken-losses",
+      "tekken-balance",
+    ]);
 
     expect(screen.queryByText("KazuyaMain")).toBeNull();
     expect(screen.queryByText("Steam")).toBeNull();
@@ -134,6 +152,24 @@ describe("TekkenOverlay", () => {
     }
   );
 
+  it.each([
+    [12, 4, "75%"],
+    [5, 9, "36%"],
+    [6, 6, "50%"],
+    [0, 0, "—"],
+  ] as const)(
+    "считает винрейт для %i побед и %i поражений",
+    (wins, losses, expected) => {
+      render(<TekkenOverlayCard data={withRecord(wins, losses)} />);
+
+      expect(screen.getByTestId("tekken-wins")).toHaveTextContent(String(wins));
+      expect(screen.getByTestId("tekken-losses")).toHaveTextContent(
+        String(losses)
+      );
+      expect(screen.getByTestId("tekken-winrate")).toHaveTextContent(expected);
+    }
+  );
+
   it("при ошибке с последними данными сохраняет числа и полосу", () => {
     render(
       <TekkenOverlayCard
@@ -147,6 +183,7 @@ describe("TekkenOverlay", () => {
     const root = screen.getByTestId("tekken-overlay");
     expect(root).toHaveAttribute("data-state", "stats-error");
     expect(screen.getByTestId("tekken-wins")).toHaveTextContent("12");
+    expect(screen.getByTestId("tekken-winrate")).toHaveTextContent("75%");
     expect(screen.getByTestId("tekken-losses")).toHaveTextContent("4");
     expect(screen.getByTestId("tekken-balance")).toHaveTextContent("+110");
     expect(screen.getByTestId("tekken-balance-bar")).toBeInTheDocument();
@@ -169,58 +206,10 @@ describe("TekkenOverlay", () => {
       "Нет доступа к Tekken 8"
     );
     expect(screen.queryByTestId("tekken-wins")).toBeNull();
+    expect(screen.queryByTestId("tekken-winrate")).toBeNull();
     expect(screen.queryByTestId("tekken-losses")).toBeNull();
     expect(screen.queryByTestId("tekken-balance")).toBeNull();
     expect(screen.queryByTestId("tekken-balance-bar")).toBeNull();
-  });
-
-  it("разбирает варианты и откатывается на arena", () => {
-    expect(TEKKEN_OVERLAY_VARIANTS).toEqual([
-      "arena",
-      "duel",
-      "bulletin",
-      "rails",
-      "neon",
-    ]);
-    expect(DEFAULT_TEKKEN_OVERLAY_VARIANT).toBe("arena");
-
-    for (const variant of TEKKEN_OVERLAY_VARIANTS) {
-      expect(parseTekkenOverlayVariant(variant)).toBe(variant);
-    }
-
-    expect(parseTekkenOverlayVariant(null)).toBe("arena");
-    expect(parseTekkenOverlayVariant(undefined)).toBe("arena");
-    expect(parseTekkenOverlayVariant("")).toBe("arena");
-    expect(parseTekkenOverlayVariant("unknown")).toBe("arena");
-    expect(parseTekkenOverlayVariant("DUEL")).toBe("duel");
-  });
-
-  it("берёт вариант из ?variant= и поддерживает variant напрямую", async () => {
-    mocks.getOverlay.mockResolvedValue(trackingData);
-    window.history.replaceState({}, "", "/tekken-overlay?variant=duel");
-
-    const { unmount } = render(<TekkenOverlay />);
-
-    expect(await screen.findByTestId("tekken-overlay")).toHaveAttribute(
-      "data-variant",
-      "duel"
-    );
-    unmount();
-
-    window.history.replaceState({}, "", "/tekken-overlay?variant=unknown");
-    const { unmount: unmountUnknown } = render(<TekkenOverlay />);
-
-    expect(await screen.findByTestId("tekken-overlay")).toHaveAttribute(
-      "data-variant",
-      "arena"
-    );
-    unmountUnknown();
-
-    render(<TekkenOverlayCard data={trackingData} variant="neon" />);
-    expect(screen.getByTestId("tekken-overlay")).toHaveAttribute(
-      "data-variant",
-      "neon"
-    );
   });
 
   it("опрашивает API каждые 10 секунд и сохраняет данные при ошибке запроса", async () => {
@@ -246,6 +235,7 @@ describe("TekkenOverlay", () => {
       "сервер недоступен"
     );
     expect(screen.getByTestId("tekken-wins")).toHaveTextContent("12");
+    expect(screen.getByTestId("tekken-winrate")).toHaveTextContent("75%");
     expect(screen.getByTestId("tekken-balance")).toHaveTextContent("+110");
   });
 });
