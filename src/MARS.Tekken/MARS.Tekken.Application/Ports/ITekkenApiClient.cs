@@ -22,4 +22,13 @@ public interface ITekkenApiClient
         string polarisId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Своя сводка владельца сессии (opcode 100) с рангами и очками всех
+    /// персонажей. Для чужого игрока API возвращает сводку владельца сессии.
+    /// </summary>
+    Task<TekkenOwnSummary> GetOwnSummaryAsync(
+        string pUserId,
+        CancellationToken cancellationToken = default
+    );
 }

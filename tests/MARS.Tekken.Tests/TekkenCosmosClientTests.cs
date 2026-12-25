@@ -195,6 +195,49 @@ public sealed class TekkenCosmosClientTests
     }
 
     [Fact]
+    public async Task GetOwnSummary_UsesOpcode100AndParsesCharacterBattleList()
+    {
+        var summaryJson =
+            "{\"polarisId\":\"2MB5qq2YQ7N8\",\"playerName\":\"RXDCODX\",\"charaBattleList\":["
+            + "{\"charaId\":\"chr_0046\",\"rank\":30,\"rankPoint\":288690},"
+            + "{\"charaId\":\"chr_0029\",\"rank\":34,\"rankPoint\":356305},"
+            + "{\"charaId\":\"\"}"
+            + "]}";
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend"),
+            EncodeRun(0, "s2", summaryJson)
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        var summary = await client.GetOwnSummaryAsync(
+            "76561198065669924",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("2MB5qq2YQ7N8", summary.PolarisId);
+        Assert.Equal(2, summary.Characters.Count);
+        Assert.Equal(new TekkenCharacterRank("chr_0046", 30, 288_690), summary.Characters[0]);
+        Assert.Equal(new TekkenCharacterRank("chr_0029", 34, 356_305), summary.Characters[1]);
+
+        var envelope = Assert.IsType<List<object?>>(MsgPackCodec.Decode(handler.Bodies[1], out _));
+        var call = Assert.IsType<List<object?>>(envelope[1]);
+        var payload = (string)Assert.IsType<List<object?>>(envelope[1])[1]!;
+
+        Assert.Equal(100L, call[0]);
+        Assert.Contains("\"areaId\":\"6\"", payload, StringComparison.Ordinal);
+        Assert.Contains("\"language\":\"ru\"", payload, StringComparison.Ordinal);
+        Assert.Contains("\"place\":\"5\"", payload, StringComparison.Ordinal);
+        Assert.Contains("\"version\":30310", payload, StringComparison.Ordinal);
+        Assert.Contains("\"pUserId\":\"76561198065669924\"", payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TekkenJson_EscapesRawControlCharactersInPlayerName()
     {
         using var document = TekkenJson.Parse("{\"playerName\":\"Bad\u0001Name\",\"platform\":3}");

@@ -23,6 +23,8 @@ public sealed class TekkenService(
     private static readonly TimeSpan StatsWindow = TimeSpan.FromHours(24);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
 
+    private sealed record SelectedCharacter(string CharaId, int Rank, int RankPoint);
+
     public async Task<TekkenStatusDto> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         var settings = await repository.GetSettingsAsync(cancellationToken);
@@ -371,6 +373,13 @@ public sealed class TekkenService(
                 cancellationToken
             );
             var cutoff = now - StatsWindow;
+            var effectiveProfile = await ResolveEffectiveProfileAsync(
+                target,
+                profile,
+                history,
+                cutoff,
+                cancellationToken
+            );
 
             var newBattles = history
                 .Where(record => record.BattleAtUtc >= cutoff)
@@ -398,29 +407,30 @@ public sealed class TekkenService(
                 if (
                     !string.Equals(
                         target.BaselineCharaId,
-                        profile.MainCharaId,
+                        effectiveProfile.MainCharaId,
                         StringComparison.Ordinal
                     )
                 )
                 {
                     // Персонаж сменился: разница между персонажами — не очки ранга.
                     characterChanged = true;
-                    target.BaselineCharaId = profile.MainCharaId;
-                    target.BaselineRankPoint = profile.MainCharaRankPoint;
+                    target.BaselineCharaId = effectiveProfile.MainCharaId;
+                    target.BaselineRankPoint = effectiveProfile.MainCharaRankPoint;
                 }
                 else if (
                     target.BaselineRankPoint is not null
-                    && profile.MainCharaRankPoint is not null
-                    && target.BaselineRankPoint != profile.MainCharaRankPoint
+                    && effectiveProfile.MainCharaRankPoint is not null
+                    && target.BaselineRankPoint != effectiveProfile.MainCharaRankPoint
                 )
                 {
-                    var delta = profile.MainCharaRankPoint.Value - target.BaselineRankPoint.Value;
+                    var delta =
+                        effectiveProfile.MainCharaRankPoint.Value - target.BaselineRankPoint.Value;
 
                     pointChange = new RankPointChange
                     {
                         PolarisId = target.PolarisId,
                         Delta = delta,
-                        CharaId = profile.MainCharaId,
+                        CharaId = effectiveProfile.MainCharaId,
                         ObservedAtUtc = now,
                         BattleId = newBattles.Count == 1 ? newBattles[0].BattleId : null,
                         Kind = newBattles.Count switch
@@ -431,16 +441,16 @@ public sealed class TekkenService(
                         },
                     };
 
-                    target.BaselineRankPoint = profile.MainCharaRankPoint;
+                    target.BaselineRankPoint = effectiveProfile.MainCharaRankPoint;
                 }
             }
             else
             {
-                target.BaselineCharaId = profile.MainCharaId;
-                target.BaselineRankPoint = profile.MainCharaRankPoint;
+                target.BaselineCharaId = effectiveProfile.MainCharaId;
+                target.BaselineRankPoint = effectiveProfile.MainCharaRankPoint;
             }
 
-            ApplyProfile(target, profile);
+            ApplyProfile(target, effectiveProfile);
             target.LastSuccessAtUtc = now;
             target.LastError = null;
 
@@ -500,11 +510,11 @@ public sealed class TekkenService(
                         ActorType = "system",
                         SubjectType = "target",
                         SubjectId = target.PolarisId,
-                        Summary = "основной персонаж Tekken изменён",
+                        Summary = "персонаж Tekken изменён",
                         Metadata = new Dictionary<string, string?>
                         {
                             ["previous"] = previousCharacterId,
-                            ["current"] = profile.MainCharaId,
+                            ["current"] = effectiveProfile.MainCharaId,
                         },
                     }
                 );
@@ -571,6 +581,100 @@ public sealed class TekkenService(
             },
             exception
         );
+    }
+
+    private async Task<TekkenProfile> ResolveEffectiveProfileAsync(
+        TrackedTarget target,
+        TekkenProfile profile,
+        IReadOnlyList<TekkenBattleRecord> history,
+        DateTimeOffset cutoff,
+        CancellationToken cancellationToken
+    )
+    {
+        var lastBattle = history
+            .Where(record =>
+                record.BattleAtUtc >= cutoff && !string.IsNullOrWhiteSpace(record.CharaId)
+            )
+            .OrderByDescending(record => record.BattleAtUtc)
+            .ThenByDescending(record => record.BattleId, StringComparer.Ordinal)
+            .FirstOrDefault();
+        var lastCharaId = lastBattle?.CharaId;
+
+        if (
+            string.IsNullOrWhiteSpace(lastCharaId)
+            || string.Equals(lastCharaId, profile.MainCharaId, StringComparison.Ordinal)
+        )
+        {
+            return profile;
+        }
+
+        var selected = await TryGetCharacterFromOwnSummaryAsync(
+            target,
+            profile,
+            lastCharaId,
+            cancellationToken
+        );
+
+        return selected is null
+            ? profile
+            : profile with
+            {
+                MainCharaId = selected.CharaId,
+                MainCharaRank = selected.Rank,
+                MainCharaRankPoint = selected.RankPoint,
+            };
+    }
+
+    private async Task<SelectedCharacter?> TryGetCharacterFromOwnSummaryAsync(
+        TrackedTarget target,
+        TekkenProfile profile,
+        string charaId,
+        CancellationToken cancellationToken
+    )
+    {
+        var pUserId = profile.PUserId ?? target.SteamId64;
+
+        if (string.IsNullOrWhiteSpace(pUserId))
+        {
+            return null;
+        }
+
+        TekkenOwnSummary summary;
+
+        try
+        {
+            summary = await api.GetOwnSummaryAsync(pUserId, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось получить сводку персонажей Tekken для {PolarisId}",
+                target.PolarisId
+            );
+            return null;
+        }
+
+        if (!string.Equals(summary.PolarisId, target.PolarisId, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var character = summary.Characters.FirstOrDefault(item =>
+            string.Equals(item.CharaId, charaId, StringComparison.Ordinal)
+        );
+
+        return character is { Rank: not null, RankPoint: not null }
+            ? new SelectedCharacter(
+                character.CharaId,
+                character.Rank.Value,
+                character.RankPoint.Value
+            )
+            : null;
     }
 
     private static void ApplyProfile(TrackedTarget target, TekkenProfile profile)
