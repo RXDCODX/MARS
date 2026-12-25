@@ -195,7 +195,7 @@ public sealed class DiscordSlashCommandHandlerTests
         var services = new ServiceCollection();
         services.AddSingleton(bus.Object);
         var provider = services.BuildServiceProvider();
-        var registry = new DiscordInteractionRegistry(new ManualTimeProvider());
+        var registry = new DiscordInteractionRegistry(new ManualTimerTimeProvider());
         var handler = new DiscordSlashCommandHandler(
             registry,
             provider.GetRequiredService<IServiceScopeFactory>(),

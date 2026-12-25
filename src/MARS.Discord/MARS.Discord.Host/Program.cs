@@ -24,7 +24,10 @@ namespace MARS.Discord.Host;
 [ExcludeFromCodeCoverage]
 public class Program
 {
-    private static async Task Main(string[] args)
+    internal static WebApplication CreateApplication(
+        string[] args,
+        Action<IServiceCollection>? configureServices = null
+    )
     {
         var builder = WebApplication.CreateBuilder(args);
 
@@ -66,6 +69,8 @@ public class Program
 
         builder.Services.AddControllers();
 
+        configureServices?.Invoke(builder.Services);
+
         var app = builder.Build();
 
         app.UseMarsDefaults();
@@ -74,6 +79,13 @@ public class Program
         app.MapGrpcService<MARS.Discord.Api.Grpc.DiscordMessageGrpcService>()
             .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
         app.MapGet("/", () => "MARS.Discord is running");
+
+        return app;
+    }
+
+    private static async Task Main(string[] args)
+    {
+        var app = CreateApplication(args);
 
         // Миграции применяются ДО старта хоста: иначе фоновые сервисы успевают
         // обратиться к ещё не созданным таблицам (42P01).

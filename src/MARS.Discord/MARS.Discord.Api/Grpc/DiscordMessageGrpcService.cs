@@ -5,6 +5,7 @@ using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
+using MARS.Discord.Infrastructure.Observability;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Platform.Infrastructure.Http.MediaArtifact;
 using MARS.Shared.Contracts.Discord.Control;
@@ -153,7 +154,11 @@ public sealed class DiscordMessageGrpcService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Artifact download failed for {FileUrl}", request.FileUrl);
+            logger.LogWarning(
+                "Artifact download failed for channel {ChannelId}: {Error}",
+                request.ChannelId,
+                DiscordLogSanitizer.Describe(ex)
+            );
             throw new RpcException(
                 new Status(StatusCode.InvalidArgument, "Артефакт больше 19 МБ или недоступен")
             );

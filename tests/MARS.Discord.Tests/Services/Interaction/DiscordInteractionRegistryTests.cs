@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Reflection;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Interaction;
 using MARS.Shared.Constants.Discord;
@@ -10,8 +12,8 @@ public sealed class DiscordInteractionRegistryTests
     [Fact]
     public void RegisterReturnsRandomCorrelationAndFindsSession()
     {
-        var time = new ManualTimeProvider();
-        var registry = new DiscordInteractionRegistry(time);
+        var time = new ManualTimerTimeProvider();
+        using var registry = new DiscordInteractionRegistry(time);
         var session = Mock.Of<IDiscordInteractionSession>();
         var otherSession = Mock.Of<IDiscordInteractionSession>();
 
@@ -28,8 +30,8 @@ public sealed class DiscordInteractionRegistryTests
     [Fact]
     public void SessionIsReusedUntilExpiryAndThenRemoved()
     {
-        var time = new ManualTimeProvider();
-        var registry = new DiscordInteractionRegistry(time);
+        var time = new ManualTimerTimeProvider();
+        using var registry = new DiscordInteractionRegistry(time);
         var session = Mock.Of<IDiscordInteractionSession>();
         var correlationId = registry.Register(session);
 
@@ -44,8 +46,8 @@ public sealed class DiscordInteractionRegistryTests
     [Fact]
     public void SessionSurvivesRepeatedCallsBeforeExpiry()
     {
-        var time = new ManualTimeProvider();
-        var registry = new DiscordInteractionRegistry(time);
+        var time = new ManualTimerTimeProvider();
+        using var registry = new DiscordInteractionRegistry(time);
         var session = Mock.Of<IDiscordInteractionSession>();
         var correlationId = registry.Register(session);
 
@@ -60,8 +62,8 @@ public sealed class DiscordInteractionRegistryTests
     [Fact]
     public void RegisterCleansExpiredEntriesAndRemoveForgetsSession()
     {
-        var time = new ManualTimeProvider();
-        var registry = new DiscordInteractionRegistry(time);
+        var time = new ManualTimerTimeProvider();
+        using var registry = new DiscordInteractionRegistry(time);
         var oldCorrelation = registry.Register(Mock.Of<IDiscordInteractionSession>());
         time.UtcNow = time.UtcNow.Add(DiscordInteractionConstants.CorrelationLifetime);
         var freshCorrelation = registry.Register(Mock.Of<IDiscordInteractionSession>());
@@ -71,5 +73,49 @@ public sealed class DiscordInteractionRegistryTests
         Assert.True(registry.Remove(freshCorrelation));
         Assert.False(registry.TryGet(freshCorrelation, out _));
         Assert.False(registry.Remove(freshCorrelation));
+    }
+
+    /// <summary>
+    /// Токен хранится только до TTL interaction: запись удаляет таймер, даже
+    /// если после Register/TryGet к реестру больше не обращались.
+    /// </summary>
+    [Fact]
+    public void TimerRemovesExpiredSessionWithoutNewRequests()
+    {
+        var time = new ManualTimerTimeProvider();
+        using var registry = new DiscordInteractionRegistry(time);
+        registry.Register(Mock.Of<IDiscordInteractionSession>());
+
+        Assert.Equal(1, EntryCount(registry));
+
+        time.UtcNow = time.UtcNow.Add(
+            DiscordInteractionConstants.CorrelationLifetime - TimeSpan.FromSeconds(1)
+        );
+        Assert.Equal(1, EntryCount(registry));
+
+        time.UtcNow = time.UtcNow.Add(TimeSpan.FromSeconds(1));
+        Assert.Equal(0, EntryCount(registry));
+    }
+
+    [Fact]
+    public void DisposeClearsEntriesAndStopsTimer()
+    {
+        var time = new ManualTimerTimeProvider();
+        var registry = new DiscordInteractionRegistry(time);
+        registry.Register(Mock.Of<IDiscordInteractionSession>());
+
+        registry.Dispose();
+        time.UtcNow = time.UtcNow.Add(DiscordInteractionConstants.CorrelationLifetime);
+
+        Assert.Equal(0, EntryCount(registry));
+    }
+
+    private static int EntryCount(DiscordInteractionRegistry registry)
+    {
+        var field = typeof(DiscordInteractionRegistry).GetField(
+            "_entries",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        );
+        return ((ICollection)field!.GetValue(registry)!).Count;
     }
 }

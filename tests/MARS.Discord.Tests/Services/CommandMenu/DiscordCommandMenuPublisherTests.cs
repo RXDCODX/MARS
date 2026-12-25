@@ -98,6 +98,32 @@ public sealed class DiscordCommandMenuPublisherTests
     }
 
     [Fact]
+    public async Task DuplicateAndBadEntriesAreRejectedWithoutCancellingPublication()
+    {
+        var catalog = CreateCatalogApi(
+            Command("help", "Справка по командам"),
+            Command("Help", "Дубль справки"),
+            Command("empty", "  "),
+            Command("whitelist", "Пользователи PyroAlerts", isAdmin: true)
+        );
+        var sync = new FakeGuildCommandSync([10]);
+        var logger = new RecordingLogger<DiscordCommandMenuPublisher>();
+        var publisher = CreatePublisher(catalog, sync, logger: logger);
+
+        await publisher.PublishAsync(CancellationToken);
+
+        var call = Assert.Single(sync.Calls);
+        Assert.Equal(["play", "help", "whitelist"], call.Commands.Select(command => command.Name));
+        Assert.Contains(
+            logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("повтор имени", StringComparison.Ordinal)
+                && entry.Message.Contains("описание", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
     public async Task OneGuildFailureStillSyncsOthersAndThrows()
     {
         var catalog = CreateCatalogApi(Command("help", "Справка по командам"));

@@ -64,33 +64,45 @@ public sealed class DiscordCommandMenuTests
     }
 
     [Fact]
-    public void MenuFillsEmptyDescriptionWithNameAndTruncatesLong()
+    public void MenuRejectsEmptyAndLongDescriptionsInsteadOfReplacingOrTruncating()
     {
         var menu = DiscordCommandMenu.Build([
-            Command("help", "  "),
-            Command("long", new string('я', 150)),
+            Command("empty", "  "),
+            Command("long", new string('я', DiscordCommandMenuConstants.MaxDescriptionLength + 1)),
         ]);
 
-        Assert.Equal("help", menu.Commands[1].Description);
-        Assert.Equal(
-            DiscordCommandMenuConstants.MaxDescriptionLength,
-            menu.Commands[2].Description.Length
+        Assert.Equal(["play"], menu.Commands.Select(command => command.Name));
+        Assert.Equal(2, menu.Rejected.Count);
+        Assert.All(
+            menu.Rejected,
+            reason => Assert.Contains("описание", reason, StringComparison.Ordinal)
         );
     }
 
     [Fact]
-    public void MenuTruncationDoesNotSplitSurrogatePair()
+    public void MenuAcceptsDescriptionAtLimit()
     {
-        var description =
-            new string('a', DiscordCommandMenuConstants.MaxDescriptionLength - 1) + "😀";
-        var menu = DiscordCommandMenu.Build([Command("emoji", description)]);
+        var description = new string('я', DiscordCommandMenuConstants.MaxDescriptionLength);
+        var menu = DiscordCommandMenu.Build([Command("limit", description)]);
 
-        var command = menu.Commands[1];
-        Assert.Equal(
-            DiscordCommandMenuConstants.MaxDescriptionLength - 1,
-            command.Description.Length
-        );
-        Assert.False(char.IsHighSurrogate(command.Description[^1]));
+        var command = Assert.Single(menu.Commands, command => command.Name == "limit");
+        Assert.Equal(description, command.Description);
+        Assert.Empty(menu.Rejected);
+    }
+
+    [Fact]
+    public void MenuAllowsOneBadRecordWithoutBlockingGoodOnes()
+    {
+        var menu = DiscordCommandMenu.Build([
+            Command("good", "Хорошее описание"),
+            Command("bad name", "Плохое имя"),
+            Command("duplicate", "Первая команда"),
+            Command("Duplicate", "Вторая команда"),
+        ]);
+
+        Assert.Contains(menu.Commands, command => command.Name == "good");
+        Assert.Contains(menu.Commands, command => command.Name == "duplicate");
+        Assert.Equal(2, menu.Rejected.Count);
     }
 
     [Fact]

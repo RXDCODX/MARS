@@ -1,4 +1,5 @@
 using MARS.Discord.Application.Configuration;
+using MARS.Discord.Infrastructure.Observability;
 using MARS.Platform.Infrastructure.Grpc;
 using Microsoft.Extensions.Options;
 
@@ -65,9 +66,9 @@ public sealed class DiscordCommandMenuPublisher(
             catch (Exception exception)
             {
                 logger.LogWarning(
-                    exception,
-                    "Не удалось синхронизировать slash-команды Discord для guild {GuildId}",
-                    guildId
+                    "Не удалось синхронизировать slash-команды Discord для guild {GuildId}: {Error}",
+                    guildId,
+                    DiscordLogSanitizer.Describe(exception)
                 );
                 failures.Add(exception);
             }

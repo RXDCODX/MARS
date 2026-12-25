@@ -141,7 +141,7 @@ public sealed class DiscordInteractionDeliveryTests
     public async Task MissingOrExpiredCorrelationReturnsNotFound()
     {
         var session = new Mock<IDiscordInteractionSession>();
-        var time = new ManualTimeProvider();
+        var time = new ManualTimerTimeProvider();
         var (delivery, registry) = Create(session, time: time);
         var correlationId = registry.Register(session.Object);
         time.UtcNow = time.UtcNow.AddMinutes(16);
@@ -293,10 +293,10 @@ public sealed class DiscordInteractionDeliveryTests
     ) Create(
         Mock<IDiscordInteractionSession> session,
         Mock<IMediaArtifactDownloader>? downloader = null,
-        ManualTimeProvider? time = null
+        ManualTimerTimeProvider? time = null
     )
     {
-        var registry = new DiscordInteractionRegistry(time ?? new ManualTimeProvider());
+        var registry = new DiscordInteractionRegistry(time ?? new ManualTimerTimeProvider());
         var delivery = new MARS.Discord.Api.Services.DiscordInteractionDelivery(
             registry,
             downloader?.Object ?? Mock.Of<IMediaArtifactDownloader>(),
