@@ -78,6 +78,48 @@ public class TelegramAlertControllerTests
     }
 
     [Fact]
+    public async Task FiringLogAlertIsAcknowledgedWithoutDelivery()
+    {
+        var result = Ok(
+            await Controller()
+                .PublishAlert(LogRequest("firing"), TestContext.Current.CancellationToken)
+        );
+
+        Assert.Equal(0, result.Result!.Recipients);
+        _sender.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ResolvedLogAlertIsDelivered()
+    {
+        _sender
+            .Setup(sender =>
+                sender.SendHtmlToChatsAsync(
+                    It.IsAny<IReadOnlyList<long>>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(1);
+
+        var result = Ok(
+            await Controller()
+                .PublishAlert(LogRequest("resolved"), TestContext.Current.CancellationToken)
+        );
+
+        Assert.Equal(1, result.Result!.Recipients);
+        _sender.Verify(
+            sender =>
+                sender.SendHtmlToChatsAsync(
+                    It.IsAny<IReadOnlyList<long>>(),
+                    It.Is<string>(text => text.Contains("Восстановлено")),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
     public async Task DeliveryFailureRemainsRetryable()
     {
         _sender
@@ -125,12 +167,38 @@ public class TelegramAlertControllerTests
                     Status = "firing",
                     Labels = new Dictionary<string, string>
                     {
-                        ["alertname"] = "MarsLogError",
+                        ["alertname"] = "MarsContainerHighCpu",
                         ["service"] = "twitch-core",
                     },
                     Annotations = new Dictionary<string, string>
                     {
-                        ["summary"] = "Ошибки в журнале",
+                        ["summary"] = "Высокая нагрузка CPU",
+                    },
+                },
+            ],
+        };
+
+    private static TelegramAlertWebhookRequest LogRequest(string status) =>
+        new()
+        {
+            Status = status,
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = status,
+                    Labels = new Dictionary<string, string>
+                    {
+                        ["alert_type"] = "log",
+                        ["alertname"] = "MarsLogError",
+                        ["container"] = "commands",
+                        ["level"] = "Error",
+                    },
+                    Annotations = new Dictionary<string, string>
+                    {
+                        ["summary"] = "Ошибки в журнале commands",
+                        ["description"] =
+                            "Grafana Explore: http://localhost:9155/grafana/explore?left=%7B%7D",
                     },
                 },
             ],

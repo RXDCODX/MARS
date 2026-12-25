@@ -29,8 +29,8 @@ public class GrafanaProvisioningScriptTests
             payload = mod.alert_rule_payload(
                 "mars",
                 "MarsLogError",
-                'sum by (container, level, category) (count_over_time({container!="telegram", level=~"Error|Fatal"}[1m]))',
-                "Ошибки в журнале {{ $labels.container }} ({{ $labels.category }}): {{ $values.B }} за 1m",
+                'sum by (container, level, category) (count_over_time({container!="telegram", level=~"Error|Fatal"}[12h]))',
+                "Ошибки в журнале {{ $labels.container }} ({{ $labels.category }}): {{ $values.B }} за 12h",
             )
             print(json.dumps(payload))
             """
@@ -83,7 +83,7 @@ public class GrafanaProvisioningScriptTests
         Assert.Contains(PublicUrl + "explore?left=", description, StringComparison.Ordinal);
         Assert.Contains("%22datasource%22%3A%22loki%22", description, StringComparison.Ordinal);
         Assert.Contains(
-            "%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D",
+            "%22range%22%3A%7B%22from%22%3A%22now-12h%22%2C%22to%22%3A%22now%22%7D",
             description,
             StringComparison.Ordinal
         );
@@ -92,6 +92,59 @@ public class GrafanaProvisioningScriptTests
         Assert.Contains("{{ urlquery $labels.category }}", description, StringComparison.Ordinal);
         Assert.Contains("{{ $values.B }}", description, StringComparison.Ordinal);
         Assert.DoesNotContain("{{ $value }}", description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AlertRulePayload_ПериодИзОкружения_МеняетОкноИExplore()
+    {
+        var result = RunScript(
+            """
+            import importlib.util, json, os, sys
+            os.environ["MARS_LOG_ALERT_PERIOD"] = "30m"
+            spec = importlib.util.spec_from_file_location("grafana_acl", sys.argv[1])
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            payload = mod.alert_rule_payload(
+                "mars",
+                "MarsLogError",
+                "expr [30m]",
+                "Ошибки за 30m",
+            )
+            print(json.dumps({
+                "period": mod.LOG_ALERT_PERIOD,
+                "seconds": mod.LOG_ALERT_PERIOD_SECONDS,
+                "payload": payload,
+            }))
+            """
+        );
+
+        Assert.True(result.ExitCode == 0, result.StandardError);
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var root = document.RootElement;
+
+        Assert.Equal("30m", root.GetProperty("period").GetString());
+        Assert.Equal(1800, root.GetProperty("seconds").GetInt32());
+
+        var payload = root.GetProperty("payload");
+        Assert.Equal(
+            1800,
+            payload
+                .GetProperty("data")[0]
+                .GetProperty("relativeTimeRange")
+                .GetProperty("from")
+                .GetInt32()
+        );
+
+        var description = payload
+            .GetProperty("annotations")
+            .GetProperty("description")
+            .GetString()!;
+        Assert.Contains(
+            "%22range%22%3A%7B%22from%22%3A%22now-30m%22%2C%22to%22%3A%22now%22%7D",
+            description,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

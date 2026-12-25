@@ -42,4 +42,11 @@ public class TelegramConfigurationTests
     {
         Assert.Empty(new TelegramConfiguration().AdminIds);
     }
+
+    [Fact]
+    public void Период_Сводки_Ошибок_По_Умолчанию_12h()
+    {
+        Assert.Equal("12h", new TelegramConfiguration().LogAlertPeriod);
+        Assert.Equal("http://alertmanager:9093", new TelegramConfiguration().AlertmanagerUrl);
+    }
 }

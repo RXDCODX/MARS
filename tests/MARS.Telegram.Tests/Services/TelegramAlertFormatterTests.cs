@@ -22,7 +22,7 @@ public class TelegramAlertFormatterTests
             Status = "firing",
             CommonLabels = new Dictionary<string, string>
             {
-                ["alertname"] = "MarsLogError",
+                ["alertname"] = "MarsContainerHighCpu",
                 ["service"] = "twitch-core",
                 ["instance"] = "twitch-core",
             },
@@ -33,7 +33,7 @@ public class TelegramAlertFormatterTests
                     Status = "firing",
                     Labels = new Dictionary<string, string>
                     {
-                        ["alertname"] = "MarsLogError",
+                        ["alertname"] = "MarsContainerHighCpu",
                         ["service"] = "twitch-core",
                         ["instance"] = "twitch-core",
                     },
@@ -49,10 +49,95 @@ public class TelegramAlertFormatterTests
         var text = TelegramAlertFormatter.Format(request);
 
         Assert.Contains("🚨", text);
-        Assert.Contains("MarsLogError", text);
+        Assert.Contains("MarsContainerHighCpu", text);
         Assert.Contains("twitch-core", text);
         Assert.Contains("Ошибки в журнале", text);
         Assert.Contains("За последние 5 минут", text);
+    }
+
+    [Fact]
+    public void Лог_Алерт_Содержит_Только_Сводку_И_Ссылку()
+    {
+        const string url =
+            "http://localhost:9155/grafana/explore?left=%7B%22datasource%22%3A%22loki%22%7D";
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "firing",
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "firing",
+                    Labels = new Dictionary<string, string>
+                    {
+                        ["alert_type"] = "log",
+                        ["alertname"] = "MarsLogError",
+                        ["container"] = "commands",
+                        ["level"] = "Error",
+                    },
+                    Annotations = new Dictionary<string, string>
+                    {
+                        ["__values__"] = "{\"B\":3}",
+                        ["summary"] = "Ошибки в журнале commands: 3 за 12h",
+                        ["description"] = $"За 12h записей: 3. Grafana Explore: {url}",
+                    },
+                    StartsAt = new DateTimeOffset(2026, 12, 25, 7, 16, 0, TimeSpan.Zero),
+                },
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request, LogAlertPeriod.Parse("12h"));
+
+        Assert.Contains("🚨 Алерт", text);
+        Assert.Contains("Уровень: Error", text);
+        Assert.Contains("Службы: commands 3 (всего 3)", text);
+        Assert.Contains(">Все ошибки за 12h</a>", text);
+        Assert.DoesNotContain("Ошибки в журнале commands", text);
+        Assert.DoesNotContain("За 12h записей", text);
+        Assert.DoesNotContain("С 2026-12-25", text);
+        Assert.DoesNotContain("---", text);
+    }
+
+    [Fact]
+    public void Лог_Алерт_Ссылка_Использует_Период()
+    {
+        const string url =
+            "http://localhost:9155/grafana/explore?left=%7B%22datasource%22%3A%22loki%22%7D";
+        var request = new TelegramAlertWebhookRequest
+        {
+            Status = "resolved",
+            Alerts =
+            [
+                new TelegramAlertWebhookItem
+                {
+                    Status = "resolved",
+                    Labels = new Dictionary<string, string>
+                    {
+                        ["alert_type"] = "log",
+                        ["alertname"] = "MarsLogError",
+                        ["container"] = "commands",
+                        ["level"] = "Error",
+                    },
+                    Annotations = new Dictionary<string, string>
+                    {
+                        ["description"] = $"Grafana Explore: {url}",
+                    },
+                },
+            ],
+        };
+
+        var text = TelegramAlertFormatter.Format(request, LogAlertPeriod.Parse("30m"));
+
+        Assert.Contains("✅ Восстановлено", text);
+        Assert.Contains(">Все ошибки за 30m</a>", text);
+
+        var href = Regex
+            .Match(text, @"<a href=""(?<url>[^""]+)"">Все ошибки за 30m</a>")
+            .Groups["url"]
+            .Value;
+        var decoded = Uri.UnescapeDataString(href);
+
+        Assert.Contains("\"range\":{\"from\":\"now-30m\",\"to\":\"now\"}", decoded);
     }
 
     [Fact]
@@ -224,7 +309,7 @@ public class TelegramAlertFormatterTests
     }
 
     /// <summary>
-    /// Общая ссылка ведёт в Explore на все ошибки за час: адрес берётся из
+    /// Общая ссылка ведёт в Explore на все ошибки за период: адрес берётся из
     /// ссылки аннотации, а запрос не сужается до одной категории.
     /// </summary>
     [Fact]
@@ -250,17 +335,17 @@ public class TelegramAlertFormatterTests
 
         var text = TelegramAlertFormatter.Format(request);
 
-        Assert.Contains(">Все ошибки за час</a>", text);
+        Assert.Contains(">Все ошибки за 12h</a>", text);
 
         var href = Regex
-            .Match(text, @"<a href=""(?<url>[^""]+)"">Все ошибки за час</a>")
+            .Match(text, @"<a href=""(?<url>[^""]+)"">Все ошибки за 12h</a>")
             .Groups["url"]
             .Value;
         var decoded = Uri.UnescapeDataString(href);
 
         Assert.StartsWith("http://127.0.0.1:9155/grafana/explore?left=", href);
         Assert.Contains("\"expr\":\"{level=~\\u0022Error|Fatal\\u0022}\"", decoded);
-        Assert.Contains("\"range\":{\"from\":\"now-1h\",\"to\":\"now\"}", decoded);
+        Assert.Contains("\"range\":{\"from\":\"now-12h\",\"to\":\"now\"}", decoded);
     }
 
     private static TelegramAlertWebhookItem Alert(string service, string level, int count) =>

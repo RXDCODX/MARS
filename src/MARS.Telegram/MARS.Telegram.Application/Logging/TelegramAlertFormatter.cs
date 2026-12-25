@@ -23,16 +23,28 @@ public static class TelegramAlertFormatter
 
     private const string GrafanaLabel = "Grafana Explore";
 
-    private const string AllErrorsLabel = "Все ошибки за час";
-
     /// <summary>Запрос всех ошибок для общей ссылки: те же уровни, что у правил журнала.</summary>
     private const string AllErrorsQuery = "{level=~\"Error|Fatal\"}";
 
+    private const string LogAlertType = "log";
+
     private const string LoopbackAddress = "127.0.0.1";
 
+    private static readonly HashSet<string> LogAlertNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "MarsLogError",
+        "MarsTelegramFatalLog",
+    };
+
+    /// <summary>Ссылка Grafana Explore в аннотации алерта.</summary>
+    private static readonly Regex GrafanaExploreLink = new(
+        $@"{GrafanaLabel}: (https?://\S+)",
+        RegexOptions.Compiled
+    );
+
     /// <summary>Ссылки в тексте: из аннотаций и общая ссылка на ошибки.</summary>
-    private static readonly Regex ExploreLink = new(
-        $@"({GrafanaLabel}|{AllErrorsLabel}): (https?://\S+)",
+    private static readonly Regex TextLink = new(
+        $@"({GrafanaLabel}|Все ошибки за [0-9a-z]+): (https?://\S+)",
         RegexOptions.Compiled
     );
 
@@ -47,8 +59,12 @@ public static class TelegramAlertFormatter
         RegexOptions.Compiled | RegexOptions.IgnoreCase
     );
 
-    public static string Format(TelegramAlertWebhookRequest? request)
+    public static string Format(
+        TelegramAlertWebhookRequest? request,
+        LogAlertPeriod? logAlertPeriod = null
+    )
     {
+        var period = logAlertPeriod ?? LogAlertPeriod.Default;
         var result = new StringBuilder();
 
         var status = (request?.Status ?? string.Empty).Trim().ToLowerInvariant();
@@ -62,53 +78,62 @@ public static class TelegramAlertFormatter
         var alerts = request?.Alerts ?? [];
 
         AppendStatistics(result, alerts);
-        AppendAllErrorsLink(result, alerts);
+        AppendAllErrorsLink(result, alerts, period);
 
-        var shown = Math.Min(alerts.Count, MaxAlerts);
-
-        for (var i = 0; i < shown; i++)
+        // Для лог-правил в чат идёт только сводка за период: подробности по
+        // каждой категории остаются в Grafana Explore, а не раздувают сообщение.
+        if (!IsLogAlertRequest(request))
         {
-            var alert = alerts[i];
-            var summary = Value(alert.Annotations, "summary");
-            var description = Value(alert.Annotations, "description");
+            var shown = Math.Min(alerts.Count, MaxAlerts);
 
-            if (i > 0)
+            for (var i = 0; i < shown; i++)
             {
-                result.Append("\n---\n");
+                var alert = alerts[i];
+                var summary = Value(alert.Annotations, "summary");
+                var description = Value(alert.Annotations, "description");
+
+                if (i > 0)
+                {
+                    result.Append("\n---\n");
+                }
+
+                if (!string.IsNullOrWhiteSpace(summary))
+                {
+                    result.Append(summary);
+                    result.Append('\n');
+                }
+
+                if (!string.IsNullOrWhiteSpace(description))
+                {
+                    result.Append(description);
+                    result.Append('\n');
+                }
+
+                var moment = alert.StartsAt ?? alert.EndsAt;
+
+                if (moment is { } whenValue)
+                {
+                    result.Append(
+                        string.Format(
+                            CultureInfo.InvariantCulture,
+                            "С {0:yyyy-MM-dd HH:mm:ss} UTC",
+                            whenValue.ToUniversalTime()
+                        )
+                    );
+                    result.Append('\n');
+                }
             }
 
-            if (!string.IsNullOrWhiteSpace(summary))
-            {
-                result.Append(summary);
-                result.Append('\n');
-            }
-
-            if (!string.IsNullOrWhiteSpace(description))
-            {
-                result.Append(description);
-                result.Append('\n');
-            }
-
-            var moment = alert.StartsAt ?? alert.EndsAt;
-
-            if (moment is { } whenValue)
+            if (alerts.Count > shown)
             {
                 result.Append(
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "С {0:yyyy-MM-dd HH:mm:ss} UTC",
-                        whenValue.ToUniversalTime()
+                        "(+{0} ещё)\n",
+                        alerts.Count - shown
                     )
                 );
-                result.Append('\n');
             }
-        }
-
-        if (alerts.Count > shown)
-        {
-            result.Append(
-                string.Format(CultureInfo.InvariantCulture, "(+{0} ещё)\n", alerts.Count - shown)
-            );
         }
 
         var text = result.ToString();
@@ -120,6 +145,18 @@ public static class TelegramAlertFormatter
 
         return ToHtml(text);
     }
+
+    /// <summary>Алерт из правил журнала (а не произвольный Prometheus-алерт).</summary>
+    public static bool IsLogAlert(TelegramAlertWebhookItem alert) =>
+        string.Equals(
+            Value(alert.Labels, "alert_type"),
+            LogAlertType,
+            StringComparison.OrdinalIgnoreCase
+        ) || LogAlertNames.Contains(Value(alert.Labels, "alertname"));
+
+    /// <summary>Запрос целиком состоит из алертов журнала.</summary>
+    public static bool IsLogAlertRequest(TelegramAlertWebhookRequest? request) =>
+        request is not null && request.Alerts.Count > 0 && request.Alerts.All(IsLogAlert);
 
     /// <summary>
     /// Краткая статистика группы: уровень, службы и число записей.
@@ -221,19 +258,20 @@ public static class TelegramAlertFormatter
     }
 
     /// <summary>
-    /// Общая ссылка на все ошибки за час. Адрес Grafana берётся из ссылки в
+    /// Общая ссылка на все ошибки за период. Адрес Grafana берётся из ссылки в
     /// аннотации: отдельная настройка не нужна, а без ссылки нет и адреса.
     /// </summary>
     private static void AppendAllErrorsLink(
         StringBuilder result,
-        IReadOnlyList<TelegramAlertWebhookItem> alerts
+        IReadOnlyList<TelegramAlertWebhookItem> alerts,
+        LogAlertPeriod period
     )
     {
         var url = alerts
             .Select(alert => Value(alert.Annotations, "description"))
-            .Select(description => ExploreLink.Match(description))
+            .Select(description => GrafanaExploreLink.Match(description))
             .FirstOrDefault(match => match.Success)
-            ?.Groups[2]
+            ?.Groups[1]
             .Value;
 
         var marker = url?.IndexOf("explore?", StringComparison.Ordinal) ?? -1;
@@ -257,11 +295,12 @@ public static class TelegramAlertFormatter
                     editorMode = "code",
                 },
             },
-            range = new { from = "now-1h", to = "now" },
+            range = new { from = period.ExploreFrom, to = "now" },
         };
 
         result
-            .Append(AllErrorsLabel)
+            .Append("Все ошибки за ")
+            .Append(period.Value)
             .Append(": ")
             .Append(url[..(marker + "explore".Length)])
             .Append("?left=")
@@ -278,7 +317,7 @@ public static class TelegramAlertFormatter
     /// отправке; произвольные «&lt;» из аннотаций тегами не станут.
     /// </remarks>
     private static string ToHtml(string text) =>
-        ExploreLink.Replace(Escape(text), static match => Link(match));
+        TextLink.Replace(Escape(text), static match => Link(match));
 
     private static string Link(Match match) =>
         $"<a href=\"{Clickable(match.Groups[2].Value)}\">{match.Groups[1].Value}</a>";

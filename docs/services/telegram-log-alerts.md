@@ -20,6 +20,7 @@ ILogger → Serilog → OTLP → Alloy → Loki
 - Alloy раскладывает атрибуты записи в метки Loki и пишет raw-текст в Loki. Настройка — `infrastructure/alloy/config.alloy`; после её изменения нужен перезапуск Alloy.
 - Grafana оценивает правила алертинга по Loki и отправляет алерты во внешний Alertmanager (`infrastructure/grafana/datasources/alertmanager.yml`).
 - Alertmanager группирует алерты и отправляет их в `MARS.Telegram` (`POST /api/internal/telegram/alerts`), а `MARS.Telegram` — в чат из `TELEGRAM_LOG_CHAT_ID` (если он пуст — в `TELEGRAM_ADMIN_ID`).
+- Для лог-алертов `MARS.Telegram` не пересылает каждый firing-webhook: раз в `MARS_LOG_ALERT_PERIOD` (по умолчанию `12h`) фоновая служба читает активные лог-алерты из `Alertmanager /api/v2/alerts` и отправляет одну сводку за период. Resolved-уведомления и обычные Prometheus-алерты приходят сразу.
 
 ### Метки и текст записи в Loki
 
@@ -64,6 +65,8 @@ ILogger → Serilog → OTLP → Alloy → Loki
 | Встроенные правила и их UID | `infrastructure/grafana/apply-folder-permissions.py`, `seed_alert_rules` |
 | Внешний Alertmanager как приёмник Grafana | `infrastructure/grafana/datasources/alertmanager.yml` |
 | Маршрут, группировка и повторы Alertmanager | `infrastructure/alertmanager/alertmanager.yml` |
+| Период сбора ошибок и отправки сводки | `MARS_LOG_ALERT_PERIOD` в `.env` (`12h`, `30m`, `1d`) |
+| Периодическая сводка в Telegram | `TelegramLogAlertDigestService` в `MARS.Telegram` |
 | Метки Loki и transform исключений | `infrastructure/alloy/config.alloy` |
 | Чат для алертов | `TELEGRAM_LOG_CHAT_ID` в окружении `MARS.Telegram` |
 | Проверки конфигурации и bootstrap | `tests/MARS.Gateway.Tests/ObservabilityStackTests.cs`, `GrafanaProvisioningScriptTests.cs` |
@@ -76,11 +79,11 @@ ILogger → Serilog → OTLP → Alloy → Loki
 
 ```logql
 sum by (container, level, category) (
-  count_over_time({container!="telegram", level=~"Error|Fatal"}[1m])
+  count_over_time({container!="telegram", level=~"Error|Fatal"}[12h])
 )
 ```
 
-- окно — 1 минута, порог — больше 0;
+- окно — `MARS_LOG_ALERT_PERIOD` (по умолчанию `12h`), порог — больше 0;
 - `Warning` и ниже по умолчанию не отправляются;
 - каждый набор `container/level/category` становится отдельным инстансом алерта;
 - аннотации содержат сервис, категорию, количество записей и ссылку на Grafana Explore с готовым LogQL-запросом; в начале сообщения печатается статистика группы (уровень, службы и число записей) и общая ссылка на все ошибки за час.
@@ -91,7 +94,7 @@ sum by (container, level, category) (
 
 ```logql
 sum by (container, level, category) (
-  count_over_time({container="telegram", level="Fatal"}[1m])
+  count_over_time({container="telegram", level="Fatal"}[12h])
 )
 ```
 
@@ -101,8 +104,10 @@ sum by (container, level, category) (
 
 - Маршрут и получатель — `infrastructure/alertmanager/alertmanager.yml`, receiver `telegram`, webhook `http://telegram:8080/api/internal/telegram/alerts`.
 - `group_by`: только `alertname`; все ошибки всплеска приходят одним сообщением, а службы, уровни и счётчики перечисляются в его статистике. Больше 10 алертов в сообщение не влезает: лишние сворачиваются в «(+N ещё)», детали доступны по ссылке Explore.
-- `group_wait: 10s`, `group_interval: 5m`, `repeat_interval: 4h`; об изменениях этих значений думайте как об изменении конфигурации Alertmanager — нужен его перезапуск/перезагрузка, сервисы MARS перезапускать не нужно.
-- `send_resolved: true` — при снятии алерта приходит сообщение «Восстановлено».
+- `group_wait: 10s`, `group_interval: 5m`, `repeat_interval: 4h`; эти поля управляют доставкой resolved- и обычных Prometheus-алертов. Для лог-алертов firing-webhook только подтверждается и в чат не пересылается.
+- Сводка лог-алертов уходит раз в `MARS_LOG_ALERT_PERIOD` (по умолчанию `12h`) по границам периода от Unix epoch UTC (для `12h` — 00:00 и 12:00 UTC): `MARS.Telegram` запрашивает активные лог-алерты (`alert_type=log`) из `Alertmanager /api/v2/alerts`, группирует службы/уровни и отправляет одно сообщение. Если активных ошибок нет — сообщение не отправляется; после перерыва в 12 часов старая запись перестаёт быть активной.
+- В сообщении лог-алерта остаются только шапка (`Алерт`, `Уровень`, `Службы`, всего записей) и ссылка «Все ошибки за `<период>`»; блоки `summary`/`description`/`Grafana Explore`/`С … UTC` по каждой категории не печатаются. Детали открываются по ссылке Explore.
+- `send_resolved: true` — при снятии лог-алерта приходит краткое «Восстановлено» с той же статистикой и ссылкой; обычные алерты сохраняют полные аннотации.
 - Секрет `X-Api-Key` для webhook Alertmanager читается из файла `/run/secrets/alertmanager_service_api_key`, а не из репозитория.
 
 ## 4. Как создать или изменить правило в Grafana
@@ -242,7 +247,7 @@ curl http://localhost:6035/api/v2/alerts
 
 ## 8. Ограничения и правила безопасности
 
-- Grafana/Loki-алерт отправляет **сводку** (сервис, уровень, категория, количество записей за окно 1m и ссылку на Explore), а не произвольную строку лога или полный стектрейс. Для деталей используется ссылка Explore.
+- Grafana/Loki-алерт отправляет **сводку** (уровень, службы, количество записей за окно `MARS_LOG_ALERT_PERIOD` и ссылку на Explore), а не произвольную строку лога или полный стектрейс. Для деталей используется ссылка Explore.
 - Аннотации алерта попадают в Telegram: не добавляйте в `summary`/`description` токены, пароли, персональные данные и произвольные DTO. Ограничивайтесь метками и счётчиками.
 - `category` — метка с умеренной кардинальностью (классы/категории логгеров). Не добавляйте в метки произвольный текст сообщений; для текста используйте фильтры `|=`/`|~`/`!=`/`!~`.
 - Для логов инфраструктуры и записей без `ILogger` метка `category` может отсутствовать — в правилах для них опирайтесь на `container` и `level`, а в аннотациях предусмотрите отсутствующее значение.

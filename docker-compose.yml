@@ -411,6 +411,8 @@ services:
       # в пустой массив молча). Отдельный чат удобнее: журнал идёт постоянно,
       # а уведомления администраторам — редко и по делу.
       Telegram__LogChatIds__0: "${TELEGRAM_LOG_CHAT_ID:-}"
+      Telegram__LogAlertPeriod: "${MARS_LOG_ALERT_PERIOD:-12h}"
+      Telegram__AlertmanagerUrl: "http://alertmanager:9093"
       Telegram__ApiId: "${TELEGRAM_API_ID:-}"
       Telegram__ApiHash: "${TELEGRAM_API_HASH:-}"
       Telegram__PhoneNumber: "${TELEGRAM_PHONE_NUMBER:-}"
@@ -912,6 +914,7 @@ services:
       GRAFANA_FOLDER: MARS
       GRAFANA_ROLE: Viewer
       GRAFANA_PUBLIC_URL: ${GRAFANA_ROOT_URL:-http://localhost:6001/grafana/}
+      MARS_LOG_ALERT_PERIOD: "${MARS_LOG_ALERT_PERIOD:-12h}"
     volumes:
       - ./infrastructure/grafana/apply-folder-permissions.py:/apply.py:ro
     command: ["sh", "-c", "python /apply.py || exit 1; exec sleep infinity"]

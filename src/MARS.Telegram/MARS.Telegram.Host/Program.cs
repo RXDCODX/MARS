@@ -11,6 +11,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Telegram.Api.Rest.Extensions;
 using MARS.Telegram.Application.Booru;
 using MARS.Telegram.Application.Configuration;
+using MARS.Telegram.Application.Logging;
 using MARS.Telegram.Application.Services;
 using MARS.Telegram.Host.Services;
 using MARS.Telegram.Host.Services.BotApi;
@@ -65,6 +66,16 @@ public class Program
         // HTTP client
         builder.Services.AddHttpClient();
         builder.Services.AddMediaArtifactDownloader();
+        builder.Services.AddHttpClient<AlertmanagerAlertsClient>(
+            (sp, client) =>
+            {
+                var alertmanagerUrl = sp.GetRequiredService<
+                    IOptions<TelegramConfiguration>
+                >().Value.AlertmanagerUrl;
+                client.BaseAddress = new Uri(alertmanagerUrl.TrimEnd('/') + "/");
+                client.Timeout = TimeSpan.FromSeconds(30);
+            }
+        );
 
         // Бот заходит по MTProto: прямой доступ к api.telegram.org с машины
         // владельца закрыт, поэтому клиент идёт через локальный прокси, а токен
@@ -103,6 +114,7 @@ public class Program
         // подписываются на него, а не входят сами.
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddHostedService(sp => sp.GetRequiredService<WTelegramClientService>());
+        builder.Services.AddHostedService<TelegramLogAlertDigestService>();
 
         // Бот: сессия с входом и приёмом обновлений, отправитель сообщений.
         // Регистрируются всегда: без токена вход не состоится, но об этом должна

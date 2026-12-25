@@ -18,6 +18,7 @@ ACL, переключает Alertmanager на внешний и обновляе
   GRAFANA_FOLDER     — имя папки с дашбордами, по умолчанию MARS
   GRAFANA_ROLE       — роль, которой выдаётся доступ, по умолчанию Viewer
   GRAFANA_PUBLIC_URL — внешний адрес Grafana для ссылок Explore
+  MARS_LOG_ALERT_PERIOD — окно правил журнала и диапазон Explore (по умолчанию 12h)
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from __future__ import annotations
 import http.cookiejar
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -36,14 +38,44 @@ USER = os.environ.get("GRAFANA_ADMIN_USER", "admin")
 PASSWORD = os.environ.get("GRAFANA_ADMIN_PASSWORD", "")
 FOLDER = os.environ.get("GRAFANA_FOLDER", "MARS")
 ROLE = os.environ.get("GRAFANA_ROLE", "Viewer")
-PUBLIC_URL = os.environ.get("GRAFANA_PUBLIC_URL", "http://localhost:6001/grafana/").rstrip("/") + "/"
+PUBLIC_URL = (
+    os.environ.get("GRAFANA_PUBLIC_URL", "http://localhost:6001/grafana/").rstrip("/")
+    + "/"
+)
 # Маркер успешного применения ACL: его проверяет healthcheck контейнера.
 MARKER = os.environ.get("GRAFANA_ACL_MARKER", "/tmp/acl-applied")
+
+
+def parse_log_alert_period(raw: str) -> tuple[str, int]:
+    """Период в формате Prometheus: 12h, 30m, 1d; возвращает строку и секунды."""
+    value = (raw or "").strip().lower()
+
+    if not re.fullmatch(r"(?:[0-9]+[smhd])+", value):
+        raise SystemExit(
+            f"Некорректный MARS_LOG_ALERT_PERIOD={raw!r}: ожидается формат вроде 12h, 30m или 1d."
+        )
+
+    seconds = 0
+    for amount, unit in re.findall(r"([0-9]+)([smhd])", value):
+        multiplier = {"s": 1, "m": 60, "h": 3600, "d": 86400}[unit]
+        seconds += int(amount) * multiplier
+
+    if seconds <= 0:
+        raise SystemExit(
+            f"Некорректный MARS_LOG_ALERT_PERIOD={raw!r}: период должен быть больше нуля."
+        )
+
+    return value, seconds
+
+
+LOG_ALERT_PERIOD, LOG_ALERT_PERIOD_SECONDS = parse_log_alert_period(
+    os.environ.get("MARS_LOG_ALERT_PERIOD", "12h")
+)
 
 VIEW_PERMISSION = 1
 
 ALERT_GROUP = "MARS logs"
-EXPLORE_RANGE = {"from": "now-1h", "to": "now"}
+EXPLORE_RANGE = {"from": f"now-{LOG_ALERT_PERIOD}", "to": "now"}
 CONTAINER_PLACEHOLDER = "__MARS_CONTAINER__"
 LEVEL_PLACEHOLDER = "__MARS_LEVEL__"
 CATEGORY_PLACEHOLDER = "__MARS_CATEGORY__"
@@ -248,7 +280,7 @@ def alert_rule_payload(folder_uid: str, title: str, expr: str, summary: str) -> 
         "annotations": {
             "summary": summary,
             "description": (
-                "За последнюю минуту записей уровня Error/Fatal: "
+                f"За {LOG_ALERT_PERIOD} записей уровня Error/Fatal: "
                 "{{ $labels.container }} ({{ $labels.category }}): "
                 f"{{{{ $values.B }}}}. "
                 f"Grafana Explore: {explore_url_template()}"
@@ -259,7 +291,7 @@ def alert_rule_payload(folder_uid: str, title: str, expr: str, summary: str) -> 
             {
                 "refId": "A",
                 "queryType": "range",
-                "relativeTimeRange": {"from": 120, "to": 0},
+                "relativeTimeRange": {"from": LOG_ALERT_PERIOD_SECONDS, "to": 0},
                 "datasourceUid": "loki",
                 "model": {
                     "expr": expr,
@@ -308,13 +340,17 @@ def seed_alert_rules(opener, folder_uid: str) -> None:
     definitions = [
         (
             "MarsLogError",
-            'sum by (container, level, category) (count_over_time({container!="telegram", level=~"Error|Fatal"}[1m]))',
-            "Ошибки в журнале {{ $labels.container }} ({{ $labels.category }}): {{ $values.B }} за 1m",
+            'sum by (container, level, category) (count_over_time({container!="telegram", level=~"Error|Fatal"}'
+            f"[{LOG_ALERT_PERIOD}]))",
+            "Ошибки в журнале {{ $labels.container }} ({{ $labels.category }}): "
+            f"{{{{ $values.B }}}} за {LOG_ALERT_PERIOD}",
         ),
         (
             "MarsTelegramFatalLog",
-            'sum by (container, level, category) (count_over_time({container="telegram", level="Fatal"}[1m]))',
-            "Fatal в журнале {{ $labels.container }} ({{ $labels.category }}): {{ $values.B }} за 1m",
+            'sum by (container, level, category) (count_over_time({container="telegram", level="Fatal"}'
+            f"[{LOG_ALERT_PERIOD}]))",
+            "Fatal в журнале {{ $labels.container }} ({{ $labels.category }}): "
+            f"{{{{ $values.B }}}} за {LOG_ALERT_PERIOD}",
         ),
     ]
 

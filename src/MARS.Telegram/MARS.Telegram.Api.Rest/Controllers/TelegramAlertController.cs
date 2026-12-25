@@ -45,6 +45,22 @@ public class TelegramAlertController(
             return BadRequest(OperationResult<TelegramAlertResult>.Fail("Пустой алерт"));
         }
 
+        // Лог-алерты в firing приходили бы на каждую ошибку; сводку по ним
+        // раз в период отправляет TelegramLogAlertDigestService. Alertmanager
+        // получает 200, чтобы не повторять доставку. Resolved и остальные
+        // алерты (Prometheus) доставляются сразу, как раньше.
+        if (
+            TelegramAlertFormatter.IsLogAlertRequest(request)
+            && !string.Equals(request.Status, "resolved", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            logger.LogDebug(
+                "Firing лог-алерта {AlertName} принят: сводка уйдёт по расписанию",
+                request.Alerts[0].Labels.GetValueOrDefault("alertname", "alert")
+            );
+            return Ok(OperationResult<TelegramAlertResult>.Ok(new TelegramAlertResult()));
+        }
+
         if (string.IsNullOrWhiteSpace(telegram.Value.BotToken))
         {
             return StatusCode(
@@ -66,7 +82,8 @@ public class TelegramAlertController(
             );
         }
 
-        var text = TelegramAlertFormatter.Format(request);
+        var period = LogAlertPeriod.Parse(telegram.Value.LogAlertPeriod);
+        var text = TelegramAlertFormatter.Format(request, period);
         var delivered = await sender.SendHtmlToChatsAsync(chats, text, cancellationToken);
 
         if (delivered == 0)

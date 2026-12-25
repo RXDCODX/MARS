@@ -37,6 +37,16 @@ public class TelegramConfiguration
     public long[] LogChatIds { get; set; } = [];
 
     /// <summary>
+    /// Период сбора ошибок журналов и отправки сводки в Telegram. Формат
+    /// Prometheus/Alertmanager: <c>12h</c>, <c>30m</c>, <c>1d</c>.
+    /// </summary>
+    public string LogAlertPeriod { get; set; } =
+        MARS.Shared.Constants.Telegram.TelegramLogAlertConstants.DefaultPeriod;
+
+    /// <summary>Внутренний адрес Alertmanager для чтения активных лог-алертов.</summary>
+    public string AlertmanagerUrl { get; set; } = "http://alertmanager:9093";
+
+    /// <summary>
     /// Идентификатор приложения с my.telegram.org (<c>api_id</c>).
     /// </summary>
     /// <remarks>
