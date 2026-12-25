@@ -48,43 +48,61 @@ public static class SoundRequestPayloadMapper
 
     public static List<ProtoQueueItem> ToPayload(List<QueueItem> queue)
     {
-        return [.. queue.Select(ToPayload)];
+        return [.. queue.Select(item => ToPayload(item)!)];
     }
 
-    public static ProtoQueueItem ToPayload(QueueItem? item)
+    /// <summary>
+    /// Элемент очереди остаётся <c>null</c>, если его нет: пустой
+    /// <c>QueueItemSnapshot</c> клиент рисует как трек без названия.
+    /// </summary>
+    public static ProtoQueueItem? ToPayload(QueueItem? item)
     {
+        if (item is null)
+        {
+            return null;
+        }
+
         return new ProtoQueueItem
         {
-            Id = item?.Id.ToString() ?? string.Empty,
-            TrackId = item?.TrackId.ToString() ?? string.Empty,
-            Track = ToPayload(item?.Track),
-            QueueOrder = item?.QueueOrder ?? 0,
-            RequestedByTwitchId = item?.RequestedByTwitchId ?? string.Empty,
-            RequestedByDisplayName = item?.RequestedByDisplayName ?? string.Empty,
-            RequestedAt = item?.RequestedAt.ToString("O") ?? string.Empty,
+            Id = item.Id.ToString(),
+            TrackId = item.TrackId.ToString(),
+            Track = ToPayload(item.Track),
+            QueueOrder = item.QueueOrder,
+            RequestedByTwitchId = item.RequestedByTwitchId,
+            RequestedByDisplayName = item.RequestedByDisplayName,
+            RequestedAt = item.RequestedAt.ToString("O"),
         };
     }
 
-    public static ProtoTrackInfo ToPayload(BaseTrackInfo? track)
+    /// <summary>
+    /// Трек остаётся <c>null</c>, если его нет, иначе клиент получает пустой
+    /// <c>TrackInfo</c> с нулевой длительностью и «неизвестным исполнителем».
+    /// </summary>
+    public static ProtoTrackInfo? ToPayload(BaseTrackInfo? track)
     {
+        if (track is null)
+        {
+            return null;
+        }
+
         var info = new ProtoTrackInfo
         {
-            Id = track?.Id.ToString() ?? string.Empty,
-            TrackName = track?.TrackName ?? string.Empty,
-            DurationSeconds = (long)(track?.Duration.TotalSeconds ?? 0),
-            Url = track?.Url.ToString() ?? string.Empty,
-            LastTimePlays = track?.LastTimePlays.ToString("O") ?? string.Empty,
-            ArtworkUrl = track?.ArtworkUrl?.ToString() ?? string.Empty,
-            VideoId = track?.VideoId ?? string.Empty,
-            MediaUrl = track?.MediaUrl ?? string.Empty,
-            MediaKind = track?.MediaKind ?? string.Empty,
-            CacheStatus = track?.CacheStatus ?? "none",
-            IsDeleted = track?.IsDeleted ?? false,
-            CreatedAt = track?.CreatedAt.ToString("O") ?? string.Empty,
-            UpdatedAt = track?.UpdatedAt.ToString("O") ?? string.Empty,
+            Id = track.Id.ToString(),
+            TrackName = track.TrackName,
+            DurationSeconds = (long)track.Duration.TotalSeconds,
+            Url = track.Url.ToString(),
+            LastTimePlays = track.LastTimePlays.ToString("O"),
+            ArtworkUrl = track.ArtworkUrl?.ToString() ?? string.Empty,
+            VideoId = track.VideoId ?? string.Empty,
+            MediaUrl = track.MediaUrl ?? string.Empty,
+            MediaKind = track.MediaKind ?? string.Empty,
+            CacheStatus = track.CacheStatus,
+            IsDeleted = track.IsDeleted,
+            CreatedAt = track.CreatedAt.ToString("O"),
+            UpdatedAt = track.UpdatedAt.ToString("O"),
         };
 
-        info.Authors.AddRange(track?.Authors ?? []);
+        info.Authors.AddRange(track.Authors ?? []);
 
         return info;
     }
