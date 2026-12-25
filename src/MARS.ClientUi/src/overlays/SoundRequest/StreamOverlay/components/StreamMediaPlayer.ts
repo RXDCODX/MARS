@@ -10,7 +10,7 @@ export interface StreamMediaPlayerView {
   width: string | number;
   height: string | number;
   style?: CSSProperties;
-  /** По умолчанию contain; cover растягивает кадр на оставшееся место без полос. */
+  /** По умолчанию fill; cover сохраняет пропорции с обрезкой, contain — без обрезки. */
   objectFit?: CSSProperties["objectFit"];
 }
 
@@ -80,7 +80,7 @@ export class StreamMediaPlayer {
     this.video.preload = "auto";
     this.video.style.width = "100%";
     this.video.style.height = "100%";
-    this.video.style.objectFit = "contain";
+    this.video.style.objectFit = "fill";
     this.video.style.display = "block";
 
     if (playerDebugEnabled()) {
@@ -358,7 +358,7 @@ export class StreamMediaPlayer {
     const signature = [
       view.width,
       view.height,
-      view.objectFit ?? "contain",
+      view.objectFit ?? "fill",
       JSON.stringify(view.style ?? {}),
     ].join("|");
 
@@ -370,7 +370,7 @@ export class StreamMediaPlayer {
     this.diagnostics?.log("state:view", {
       width: view.width,
       height: view.height,
-      objectFit: view.objectFit ?? "contain",
+      objectFit: view.objectFit ?? "fill",
       style: view.style ?? null,
     });
 
@@ -379,7 +379,7 @@ export class StreamMediaPlayer {
       typeof view.width === "number" ? `${view.width}px` : view.width;
     style.height =
       typeof view.height === "number" ? `${view.height}px` : view.height;
-    style.objectFit = view.objectFit ?? "contain";
+    style.objectFit = view.objectFit ?? "fill";
     if (view.style) {
       Object.assign(style, view.style);
     }
