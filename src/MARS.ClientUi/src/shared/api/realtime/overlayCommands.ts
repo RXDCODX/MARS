@@ -11,7 +11,7 @@ import type { AdhdLayoutConfigDto } from "@/shared/api/types/data-contracts";
  */
 export type OverlayHubCommands = {
   MuteAll: {
-    args: [excludedProcessNames?: string[]];
+    args: [];
     result: void;
   };
   UnmuteSessions: {

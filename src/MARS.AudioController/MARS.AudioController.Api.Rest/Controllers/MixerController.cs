@@ -26,8 +26,9 @@ public class MixerController(
     {
         try
         {
-            var excludedProcessNames =
-                request?.ExcludedProcessNames ?? configuration.Value.DefaultExcludedProcessNames;
+            var excludedProcessNames = request?.ExcludedProcessNames is { Count: > 0 } names
+                ? names
+                : configuration.Value.DefaultExcludedProcessNames;
 
             var mutedProcessNames = await audioMixerService.MuteAsync(
                 excludedProcessNames,

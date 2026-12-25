@@ -54,15 +54,15 @@ public class AlertsHub(
     /// Глушит звук на всех подписанных сервисах одновременно: микшер приложений
     /// (AudioController), TTS и плеер SoundRequest.
     /// </summary>
-    /// <param name="excludedProcessNames">
-    /// Список имён процессов-исключений. Пустой массив означает значения по
-    /// умолчанию из конфигурации AudioController (OBS и его браузерные источники).
-    /// </param>
-    public async Task MuteAll(string[]? excludedProcessNames = null)
+    /// <remarks>
+    /// Метод намеренно без параметров: SignalR не поддерживает необязательные
+    /// аргументы, и вызов без аргументов при сигнатуре <c>MuteAll(string[]? = null)</c>
+    /// отклонялся протоколом ещё до входа в метод. Исключения микшера
+    /// (OBS и его браузерные источники) берутся из конфигурации AudioController.
+    /// </remarks>
+    public async Task MuteAll()
     {
-        var names = excludedProcessNames ?? Array.Empty<string>();
-
-        await soundMuteCoordinator.MuteAsync(names);
+        await soundMuteCoordinator.MuteAsync();
     }
 
     /// <summary>

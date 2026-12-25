@@ -65,18 +65,6 @@
         "tags": [
           "OverlayHub"
         ],
-        "parameters": [
-          {
-            "name": "excludedProcessNames",
-            "in": "query",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ],
         "responses": { }
       }
     },

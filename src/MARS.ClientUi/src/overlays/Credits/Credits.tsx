@@ -103,6 +103,12 @@ const NameRow: React.FC<{ follower: FollowerInfo }> = ({ follower }) => {
   );
 };
 
+const logHubInvokeError =
+  (method: string) =>
+  (error: unknown): void => {
+    console.error(`Ошибка вызова ${method}:`, error);
+  };
+
 const Credits: React.FC = () => {
   const api = useMemo(() => new RxdcodxViewers(), []);
   const twitchUsersApi = useMemo(() => new TwitchUsers(), []);
@@ -443,7 +449,7 @@ const Credits: React.FC = () => {
 
     // Останавливаем музыку и размьючиваем
     stopAndCleanupAudio();
-    invoke("UnmuteSessions");
+    void invoke("UnmuteSessions").catch(logHubInvokeError("UnmuteSessions"));
   }, [controls, isAnimating, waitImagesLoaded, stopAndCleanupAudio]);
 
   // Обработчик SignalR события Credits — показать экран и запустить титры после затемнения
@@ -461,6 +467,10 @@ const Credits: React.FC = () => {
       // Выбираем случайный фон
       selectRandomBackground();
 
+      // Глушим звук до выбора трека: сбой загрузки музыки не должен оставлять
+      // звук приложений включённым.
+      void invoke("MuteAll").catch(logHubInvokeError("MuteAll"));
+
       // Выбираем следующий трек (теперь async)
       stopAndCleanupAudio();
 
@@ -469,7 +479,6 @@ const Credits: React.FC = () => {
           selectedTrackUrlReference.current = nextUrl;
           if (nextUrl) {
             try {
-              invoke("MuteAll");
               await playSelectedTrack(nextUrl);
             } catch {
               // ignore
@@ -516,7 +525,7 @@ const Credits: React.FC = () => {
         fadeTimeoutReference.current = null;
       }
       stopAndCleanupAudio();
-      invoke("UnmuteSessions");
+      void invoke("UnmuteSessions").catch(logHubInvokeError("UnmuteSessions"));
     },
     [stopAndCleanupAudio]
   );

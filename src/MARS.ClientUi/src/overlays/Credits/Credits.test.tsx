@@ -140,6 +140,8 @@ describe("Credits behavior", () => {
     frames = [];
 
     mocks.viewers.mockResolvedValue(ok([]));
+    mocks.invoke.mockReset();
+    mocks.invoke.mockResolvedValue(undefined);
     mocks.controls.set.mockResolvedValue(undefined);
     mocks.controls.start.mockResolvedValue(undefined);
     mocks.controls.stop.mockResolvedValue(undefined);
@@ -435,6 +437,42 @@ describe("Credits behavior", () => {
 
     expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
     setOverlayAdapter(null);
+  });
+
+  it("mutes sessions even when the music track cannot be selected", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    const getItem = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("storage unavailable");
+      });
+
+    await startCredits();
+    await flushMicrotasks();
+
+    expect(mocks.invoke).toHaveBeenCalledWith("MuteAll");
+    getItem.mockRestore();
+  });
+
+  it("logs MuteAll rejection instead of swallowing it", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    mocks.invoke.mockImplementation((method: string) =>
+      method === "MuteAll"
+        ? Promise.reject(new Error("hub rejected"))
+        : Promise.resolve(undefined)
+    );
+
+    await startCredits();
+    await flushMicrotasks();
+
+    expect(consoleError).toHaveBeenCalledWith(
+      "Ошибка вызова MuteAll:",
+      expect.any(Error)
+    );
+    consoleError.mockRestore();
   });
 
   // The first dynamic import of a mocked mp3 needs real event-loop turns;
