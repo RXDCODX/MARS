@@ -2,9 +2,9 @@ using System.Text;
 using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Entitys;
 using MARS.Discord.Integration.Tests.Fakes;
+using MARS.Discord.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using Microsoft.Extensions.DependencyInjection;
-using ProtoDiscord = MARS.Shared.Contracts.Discord.Control;
 
 namespace MARS.Discord.Integration.Tests;
 
@@ -26,13 +26,13 @@ public sealed class DiscordInteractionDeliveryGrpcTests
         var client = provider.GetRequiredService<IMarsGrpcClient>();
 
         var result = await client.Discord.DeliverInteractionResponseAsync(
-            new ProtoDiscord.DiscordInteractionResponseRequest
+            new DiscordInteractionDeliveryRequest
             {
                 CorrelationId = correlationId,
                 Text = "ответ команды",
                 Attachments =
                 {
-                    new ProtoDiscord.DiscordInteractionAttachment
+                    new DiscordInteractionDeliveryAttachment
                     {
                         Url = "https://example.test/file.mp3",
                         FileName = "file.mp3",
@@ -45,7 +45,7 @@ public sealed class DiscordInteractionDeliveryGrpcTests
             cancellationToken
         );
 
-        Assert.Equal(ProtoDiscord.DiscordInteractionDeliveryStatus.Delivered, result.Status);
+        Assert.Equal(DiscordInteractionDeliveryStatus.Delivered, result);
         Assert.Equal(["ответ команды"], session.EditedTexts);
         var followup = Assert.Single(session.Followups);
         Assert.Equal("file.mp3", followup.FileName);
@@ -67,7 +67,7 @@ public sealed class DiscordInteractionDeliveryGrpcTests
         var client = provider.GetRequiredService<IMarsGrpcClient>();
 
         var result = await client.Discord.DeliverInteractionResponseAsync(
-            new ProtoDiscord.DiscordInteractionResponseRequest
+            new DiscordInteractionDeliveryRequest
             {
                 CorrelationId = "missing-correlation",
                 Text = "ответ",
@@ -75,7 +75,7 @@ public sealed class DiscordInteractionDeliveryGrpcTests
             cancellationToken
         );
 
-        Assert.Equal(ProtoDiscord.DiscordInteractionDeliveryStatus.NotFound, result.Status);
+        Assert.Equal(DiscordInteractionDeliveryStatus.NotFound, result);
         Assert.Empty(host.Gateway.SentMessages);
     }
 
@@ -95,15 +95,11 @@ public sealed class DiscordInteractionDeliveryGrpcTests
         var client = provider.GetRequiredService<IMarsGrpcClient>();
 
         var result = await client.Discord.DeliverInteractionResponseAsync(
-            new ProtoDiscord.DiscordInteractionResponseRequest
-            {
-                CorrelationId = correlationId,
-                Text = "ответ",
-            },
+            new DiscordInteractionDeliveryRequest { CorrelationId = correlationId, Text = "ответ" },
             cancellationToken
         );
 
-        Assert.Equal(ProtoDiscord.DiscordInteractionDeliveryStatus.Failed, result.Status);
+        Assert.Equal(DiscordInteractionDeliveryStatus.Failed, result);
         Assert.Empty(host.Gateway.SentMessages);
     }
 

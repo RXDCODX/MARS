@@ -48,14 +48,48 @@ internal sealed class DiscordApi(GrpcClientFactory clientFactory) : IDiscordApi
             .SendFileAsync(request, cancellationToken: cancellationToken);
     }
 
-    public async Task<ProtoDiscord.DiscordInteractionResponseResult> DeliverInteractionResponseAsync(
-        ProtoDiscord.DiscordInteractionResponseRequest request,
+    public async Task<DiscordInteractionDeliveryStatus> DeliverInteractionResponseAsync(
+        DiscordInteractionDeliveryRequest request,
         CancellationToken cancellationToken = default
     )
     {
-        return await clientFactory
+        var protoRequest = new ProtoDiscord.DiscordInteractionResponseRequest
+        {
+            CorrelationId = request.CorrelationId,
+            Text = request.Text,
+        };
+
+        if (request.Attachments is { Count: > 0 })
+        {
+            foreach (var attachment in request.Attachments)
+            {
+                protoRequest.Attachments.Add(
+                    new ProtoDiscord.DiscordInteractionAttachment
+                    {
+                        Url = attachment.Url,
+                        FileName = attachment.FileName,
+                        MimeType = attachment.MimeType,
+                        Caption = attachment.Caption,
+                        MediaKind = attachment.MediaKind,
+                    }
+                );
+            }
+        }
+
+        var result = await clientFactory
             .CreateClient<ProtoDiscord.DiscordMessageService.DiscordMessageServiceClient>("Discord")
-            .DeliverInteractionResponseAsync(request, cancellationToken: cancellationToken)
+            .DeliverInteractionResponseAsync(protoRequest, cancellationToken: cancellationToken)
             .ResponseAsync;
+
+        return result.Status switch
+        {
+            ProtoDiscord.DiscordInteractionDeliveryStatus.Delivered =>
+                DiscordInteractionDeliveryStatus.Delivered,
+            ProtoDiscord.DiscordInteractionDeliveryStatus.NotFound =>
+                DiscordInteractionDeliveryStatus.NotFound,
+            ProtoDiscord.DiscordInteractionDeliveryStatus.Failed =>
+                DiscordInteractionDeliveryStatus.Failed,
+            _ => DiscordInteractionDeliveryStatus.Unspecified,
+        };
     }
 }

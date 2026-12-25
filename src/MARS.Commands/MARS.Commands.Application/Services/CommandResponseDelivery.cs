@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
 using MARS.Commands.Application.Services.Entitys;
+using MARS.Discord.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Shared.Contracts.Twitch.Control;
 using Microsoft.Extensions.Logging;
@@ -212,7 +213,7 @@ public sealed class CommandResponseDelivery(
         CancellationToken cancellationToken
     )
     {
-        var request = new ProtoDiscord.DiscordInteractionResponseRequest
+        var request = new DiscordInteractionDeliveryRequest
         {
             CorrelationId = payload.InteractionCorrelationId!,
             Text = payload.Text ?? string.Empty,
@@ -223,7 +224,7 @@ public sealed class CommandResponseDelivery(
             foreach (var attachment in payload.Attachments)
             {
                 request.Attachments.Add(
-                    new ProtoDiscord.DiscordInteractionAttachment
+                    new DiscordInteractionDeliveryAttachment
                     {
                         Url = attachment.Url,
                         FileName = attachment.FileName ?? string.Empty,
@@ -237,12 +238,12 @@ public sealed class CommandResponseDelivery(
 
         try
         {
-            var result = await grpcClient.Discord.DeliverInteractionResponseAsync(
+            var status = await grpcClient.Discord.DeliverInteractionResponseAsync(
                 request,
                 cancellationToken
             );
 
-            return result.Status == ProtoDiscord.DiscordInteractionDeliveryStatus.Delivered;
+            return status == DiscordInteractionDeliveryStatus.Delivered;
         }
         catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
         {

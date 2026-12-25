@@ -2,6 +2,7 @@ using System.Text.Json;
 using Grpc.Core;
 using MARS.Commands.Application.Services;
 using MARS.Commands.Application.Services.Entitys;
+using MARS.Discord.Models;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Discord;
 using MARS.Platform.Infrastructure.Grpc.Telegram;
@@ -293,7 +294,7 @@ public sealed class CommandResponseDeliveryTests
         discord
             .Setup(client =>
                 client.DeliverInteractionResponseAsync(
-                    It.Is<ProtoDiscord.DiscordInteractionResponseRequest>(request =>
+                    It.Is<DiscordInteractionDeliveryRequest>(request =>
                         request.CorrelationId == "corr-1"
                         && request.Text == "ответ"
                         && request.Attachments.Count == 1
@@ -306,12 +307,7 @@ public sealed class CommandResponseDeliveryTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(
-                new ProtoDiscord.DiscordInteractionResponseResult
-                {
-                    Status = ProtoDiscord.DiscordInteractionDeliveryStatus.Delivered,
-                }
-            );
+            .ReturnsAsync(DiscordInteractionDeliveryStatus.Delivered);
 
         await new CommandResponseDelivery(grpc.Object).SendAsync(
             InteractionPayload(),
@@ -346,16 +342,11 @@ public sealed class CommandResponseDeliveryTests
         discord
             .Setup(client =>
                 client.DeliverInteractionResponseAsync(
-                    It.IsAny<ProtoDiscord.DiscordInteractionResponseRequest>(),
+                    It.IsAny<DiscordInteractionDeliveryRequest>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(
-                new ProtoDiscord.DiscordInteractionResponseResult
-                {
-                    Status = ProtoDiscord.DiscordInteractionDeliveryStatus.NotFound,
-                }
-            );
+            .ReturnsAsync(DiscordInteractionDeliveryStatus.NotFound);
         discord
             .Setup(client =>
                 client.SendMessageAsync("42", It.IsAny<string>(), It.IsAny<CancellationToken>())
@@ -377,7 +368,7 @@ public sealed class CommandResponseDeliveryTests
         discord.Verify(
             client =>
                 client.DeliverInteractionResponseAsync(
-                    It.Is<ProtoDiscord.DiscordInteractionResponseRequest>(request =>
+                    It.Is<DiscordInteractionDeliveryRequest>(request =>
                         request.CorrelationId == "corr-expired"
                         && request.Text == "ответ"
                         && !request.Text.Contains("<@99>", StringComparison.Ordinal)
@@ -397,7 +388,7 @@ public sealed class CommandResponseDeliveryTests
         discord
             .Setup(client =>
                 client.DeliverInteractionResponseAsync(
-                    It.IsAny<ProtoDiscord.DiscordInteractionResponseRequest>(),
+                    It.IsAny<DiscordInteractionDeliveryRequest>(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -431,16 +422,11 @@ public sealed class CommandResponseDeliveryTests
         discord
             .Setup(client =>
                 client.DeliverInteractionResponseAsync(
-                    It.IsAny<ProtoDiscord.DiscordInteractionResponseRequest>(),
+                    It.IsAny<DiscordInteractionDeliveryRequest>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(
-                new ProtoDiscord.DiscordInteractionResponseResult
-                {
-                    Status = ProtoDiscord.DiscordInteractionDeliveryStatus.Failed,
-                }
-            );
+            .ReturnsAsync(DiscordInteractionDeliveryStatus.Failed);
         discord
             .Setup(client =>
                 client.SendFileAsync(
