@@ -12,6 +12,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `sr-state-driven-player/`    | Пульт и primary-оверлей SR: свой media-движок, пауза/продолжение без перезагрузки буфера, перемотка и прогресс без рывков                                          |
 | `storybook-emoji-particles/` | Storybook-история EmojiParticlesEffect с эмодзи 7TV, BTTV, FFZ и Twitch                                                                                            |
 | `soundcloud-support/`        | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                                  |
+| `steam-friend-invite/`       | Страница `/steam`: кнопка «Пригласить» у цели «Не в друзьях», состояние загрузки и тосты успеха/ошибки                                                              |
 | `yandex-music-support/`      | Обложка Яндекс.Музыки вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                               |
 | `tekken/`                    | Оверлей и админка Tekken 8                                                                                                                                         |
 | `tekken-rank-overlay/`       | Оверлей прогресса ранга Tekken 8: GoD V, TGS, GoD ∞, ранг ниже TGS, ошибки, скрытие и адаптив 1920×1080/1280×720/360×800                                           |
