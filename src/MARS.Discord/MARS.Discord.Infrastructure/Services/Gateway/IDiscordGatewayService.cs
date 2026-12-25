@@ -131,7 +131,8 @@ public interface IDiscordGatewayService
     /// <summary>
     /// Сообщения канала: последние <paramref name="limit"/> или, если
     /// <paramref name="afterMessageId"/> задан, следующие за ним. Новые первыми,
-    /// как их отдаёт Discord. Пустой список, если клиент ещё не подключён.
+    /// как их отдаёт Discord. Если клиент ещё не подключён, бросает исключение:
+    /// пустой список нельзя отличить от канала без сообщений.
     /// </summary>
     Task<IReadOnlyList<DiscordHistoryMessage>> GetChannelMessagesAsync(
         ulong channelId,

@@ -747,7 +747,9 @@ public class DiscordGatewayService(
             var client = await EnsureConnectedAsync(cancellationToken);
             if (client is null)
             {
-                return result;
+                throw new DiscordGatewayUnavailableException(
+                    "Discord клиент недоступен для чтения истории канала"
+                );
             }
 
             var channel = await client.GetChannelAsync(channelId);
@@ -1301,6 +1303,7 @@ public class DiscordGatewayService(
         CancellationToken cancellationToken
     )
     {
+        ResetSamplingBaseline(client);
         var sinceVersion = _livenessSignal.Version;
 
         try
@@ -1442,7 +1445,7 @@ public class DiscordGatewayService(
             cancellationToken.ThrowIfCancellationRequested();
 
             var observedVersion = _livenessSignal.Version;
-            if (observedVersion > sinceVersion)
+            if (observedVersion > sinceVersion && IsSessionAlive(client))
             {
                 return true;
             }
@@ -1490,20 +1493,23 @@ public class DiscordGatewayService(
         try
         {
             // Реальный публичный REST Discord: GET /users/@me с bot-токеном.
-            using var timeoutCts = new CancellationTokenSource(
-                ReliabilityOptions.TokenCheckTimeout,
-                _timeProvider
-            );
-            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                timeoutCts.Token
-            );
-            await WaitWithTimeoutAsync(
-                client.VerifyTokenAsync(probeCts.Token),
-                ReliabilityOptions.TokenCheckTimeout,
-                "REST-проверка токена",
-                cancellationToken
-            );
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            try
+            {
+                await WaitWithTimeoutAsync(
+                    client.VerifyTokenAsync(probeCts.Token),
+                    ReliabilityOptions.TokenCheckTimeout,
+                    "REST-проверка токена",
+                    cancellationToken
+                );
+            }
+            catch (TimeoutException)
+            {
+                // Общий HttpClient без собственного таймаута: отменяем запрос
+                // явно, иначе он останется висеть фоновой задачей.
+                await probeCts.CancelAsync();
+                throw;
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

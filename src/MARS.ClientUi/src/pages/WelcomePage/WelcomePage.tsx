@@ -91,8 +91,6 @@ const DISCORD_GATEWAY_STATES: Record<
 };
 
 const DISCORD_DISCONNECT_REASONS: Record<string, string> = {
-  "socket-closed": "соединение закрыто",
-  zombied: "нет ответа на heartbeat",
   "heartbeat-timeout": "heartbeat не приходил",
   "session-not-connected": "сессия gateway не активна",
   "token-unauthorized": "токен Discord отклонён",
