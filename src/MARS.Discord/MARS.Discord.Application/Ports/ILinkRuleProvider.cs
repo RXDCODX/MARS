@@ -12,4 +12,11 @@ public interface ILinkRuleProvider
     /// реализация возвращает последний удачный снимок или пустой набор.
     /// </summary>
     Task<LinkRulesView> GetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Загрузка правил для догона: отличает недоступность источника от
+    /// штатного пустого или выключенного набора. <c>null</c> — правила
+    /// получить не удалось, и повторять попытку должен вызывающий.
+    /// </summary>
+    Task<LinkRulesView?> TryLoadAsync(CancellationToken cancellationToken = default);
 }

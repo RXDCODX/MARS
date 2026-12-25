@@ -35,10 +35,13 @@ public sealed class DiscordLinkRuleReplacer(
     internal static readonly TimeSpan BackfillWindow = TimeSpan.FromHours(72);
 
     private static readonly TimeSpan BackfillChannelDelay = TimeSpan.FromMilliseconds(300);
-    private static readonly TimeSpan ConnectionPollInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SeenLifetime = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan SeenCleanupInterval = TimeSpan.FromMinutes(1);
+
+    internal TimeSpan ConnectionPollInterval { get; set; } = TimeSpan.FromSeconds(1);
+    internal TimeSpan RulesRetryInitialDelay { get; set; } = TimeSpan.FromSeconds(1);
+    internal TimeSpan RulesRetryMaxDelay { get; set; } = TimeSpan.FromSeconds(60);
 
     private readonly ConcurrentDictionary<
         (ulong ChannelId, ulong MessageId),
@@ -115,11 +118,21 @@ public sealed class DiscordLinkRuleReplacer(
         CancellationToken cancellationToken
     )
     {
-        var view = await ruleProvider.GetAsync(cancellationToken);
+        var view = await LoadRulesForBackfillAsync(cancellationToken);
+
+        if (!view.MasterEnabled || view.Rules.Count == 0)
+        {
+            logger.LogInformation(
+                "Правила замены ссылок загружены, но пусты или выключены — догон сообщений не требуется"
+            );
+        }
+
         IReadOnlyList<ulong> guildTextChannelIds = [];
 
         if (NeedsGuildTextChannels(view))
         {
+            await WaitForConnectionAsync(cancellationToken);
+
             try
             {
                 var options = await gatewayService.ListGuildTextChannelsAsync(cancellationToken);
@@ -153,6 +166,7 @@ public sealed class DiscordLinkRuleReplacer(
                 await Task.Delay(BackfillChannelDelay, timeProvider, cancellationToken);
             }
 
+            await WaitForConnectionAsync(cancellationToken);
             scanned++;
 
             try
@@ -245,6 +259,84 @@ public sealed class DiscordLinkRuleReplacer(
         );
 
         return report;
+    }
+
+    /// <summary>
+    /// Ждёт недоступные правила замены ссылок с ограниченным backoff, пока
+    /// MARS.Settings не ответит успешно или хост не остановится.
+    /// </summary>
+    private async Task<LinkRulesView> LoadRulesForBackfillAsync(CancellationToken cancellationToken)
+    {
+        var attempt = 0;
+        var delay = TimeSpan.FromTicks(
+            Math.Min(RulesRetryInitialDelay.Ticks, RulesRetryMaxDelay.Ticks)
+        );
+        var failureLogged = false;
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await WaitForConnectionAsync(cancellationToken);
+            attempt++;
+
+            var view = await ruleProvider.TryLoadAsync(cancellationToken);
+            if (view is not null)
+            {
+                if (attempt > 1)
+                {
+                    logger.LogInformation(
+                        "Правила замены ссылок для догона получены с попытки {Attempt}",
+                        attempt
+                    );
+                }
+
+                return view;
+            }
+
+            logger.LogWarning(
+                "Правила замены ссылок недоступны для догона сообщений (попытка {Attempt}); повтор через {DelaySeconds} с",
+                attempt,
+                delay.TotalSeconds
+            );
+
+            if (!failureLogged)
+            {
+                failureLogged = true;
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "link-rules",
+                        Action = "discord-backfill-rules-unavailable",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        Level = BusinessActivityLevel.Error,
+                        ActorType = "service",
+                        ActorDisplayName = "MARS.Discord",
+                        Platform = "Discord",
+                        SubjectType = "link-rules",
+                        Summary = "не удалось загрузить правила замены ссылок для догона сообщений",
+                    }
+                );
+            }
+
+            await Task.Delay(delay, timeProvider, cancellationToken);
+            delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, RulesRetryMaxDelay.Ticks));
+        }
+    }
+
+    private async Task WaitForConnectionAsync(CancellationToken cancellationToken)
+    {
+        var warned = false;
+
+        while (!gatewayService.IsConnected)
+        {
+            if (!warned)
+            {
+                warned = true;
+                logger.LogWarning("Догон сообщений замены ссылок ожидает подключения Discord");
+            }
+
+            await Task.Delay(ConnectionPollInterval, timeProvider, cancellationToken);
+        }
     }
 
     /// <summary>
