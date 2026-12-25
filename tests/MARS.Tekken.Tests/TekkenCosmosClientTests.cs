@@ -195,17 +195,19 @@ public sealed class TekkenCosmosClientTests
     }
 
     [Fact]
-    public async Task GetOwnSummary_UsesOpcode100AndParsesCharacterBattleList()
+    public async Task GetFriendCharacterRank_UsesSeasonFrom100AndFriendsLeaderboard2700()
     {
         var summaryJson =
-            "{\"polarisId\":\"2MB5qq2YQ7N8\",\"playerName\":\"RXDCODX\",\"charaBattleList\":["
-            + "{\"charaId\":\"chr_0046\",\"rank\":30,\"rankPoint\":288690},"
-            + "{\"charaId\":\"chr_0029\",\"rank\":34,\"rankPoint\":356305},"
-            + "{\"charaId\":\"\"}"
+            "{\"polarisId\":\"2MB5qq2YQ7N8\",\"playerName\":\"tekken_fanat\",\"seasonId\":3,\"charaBattleList\":[]}";
+        var leaderboardJson =
+            "{\"rankingList\":["
+            + "{\"playerName\":\"HowCarried.EWHK\",\"polarisId\":\"5T6rA5EggAyn\",\"score\":355000,\"rank\":34,\"charaId\":\"chr_0018\"},"
+            + "{\"playerName\":\"RXDCODX\",\"polarisId\":\"2jDRYgYEBjH4\",\"score\":346110,\"rank\":33,\"charaId\":\"chr_0018\"}"
             + "]}";
         var handler = new QueueHandler(
             EncodeAuth("s1", "backend"),
-            EncodeRun(0, "s2", summaryJson)
+            EncodeRun(0, "s2", summaryJson),
+            EncodeRun(0, "s3", leaderboardJson)
         );
         var client = new TekkenCosmosClient(
             new SingleClientFactory(handler),
@@ -215,26 +217,77 @@ public sealed class TekkenCosmosClientTests
             NullLogger<TekkenCosmosClient>.Instance
         );
 
-        var summary = await client.GetOwnSummaryAsync(
+        var character = await client.GetFriendCharacterRankAsync(
             "76561198065669924",
+            "2jDRYgYEBjH4",
+            "chr_0018",
             TestContext.Current.CancellationToken
         );
 
-        Assert.Equal("2MB5qq2YQ7N8", summary.PolarisId);
-        Assert.Equal(2, summary.Characters.Count);
-        Assert.Equal(new TekkenCharacterRank("chr_0046", 30, 288_690), summary.Characters[0]);
-        Assert.Equal(new TekkenCharacterRank("chr_0029", 34, 356_305), summary.Characters[1]);
+        Assert.Equal(new TekkenCharacterRank("chr_0018", 33, 346_110), character);
 
-        var envelope = Assert.IsType<List<object?>>(MsgPackCodec.Decode(handler.Bodies[1], out _));
-        var call = Assert.IsType<List<object?>>(envelope[1]);
-        var payload = (string)Assert.IsType<List<object?>>(envelope[1])[1]!;
+        var summaryEnvelope = Assert.IsType<List<object?>>(
+            MsgPackCodec.Decode(handler.Bodies[1], out _)
+        );
+        var summaryCall = Assert.IsType<List<object?>>(summaryEnvelope[1]);
+        var summaryPayload = (string)Assert.IsType<List<object?>>(summaryEnvelope[1])[1]!;
 
-        Assert.Equal(100L, call[0]);
-        Assert.Contains("\"areaId\":\"6\"", payload, StringComparison.Ordinal);
-        Assert.Contains("\"language\":\"ru\"", payload, StringComparison.Ordinal);
-        Assert.Contains("\"place\":\"5\"", payload, StringComparison.Ordinal);
-        Assert.Contains("\"version\":30310", payload, StringComparison.Ordinal);
-        Assert.Contains("\"pUserId\":\"76561198065669924\"", payload, StringComparison.Ordinal);
+        Assert.Equal(100L, summaryCall[0]);
+        Assert.Contains("\"areaId\":\"6\"", summaryPayload, StringComparison.Ordinal);
+        Assert.Contains("\"language\":\"ru\"", summaryPayload, StringComparison.Ordinal);
+        Assert.Contains("\"place\":\"5\"", summaryPayload, StringComparison.Ordinal);
+        Assert.Contains("\"version\":30310", summaryPayload, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"pUserId\":\"76561198065669924\"",
+            summaryPayload,
+            StringComparison.Ordinal
+        );
+
+        var leaderboardEnvelope = Assert.IsType<List<object?>>(
+            MsgPackCodec.Decode(handler.Bodies[2], out _)
+        );
+        var leaderboardCall = Assert.IsType<List<object?>>(leaderboardEnvelope[1]);
+        var leaderboardPayload = (string)Assert.IsType<List<object?>>(leaderboardEnvelope[1])[1]!;
+
+        Assert.Equal(2700L, leaderboardCall[0]);
+        Assert.Contains("\"leaderboardType\":2", leaderboardPayload, StringComparison.Ordinal);
+        Assert.Contains("\"seasonId\":\"3\"", leaderboardPayload, StringComparison.Ordinal);
+        Assert.Contains("\"upperRanking\":1", leaderboardPayload, StringComparison.Ordinal);
+        Assert.Contains("\"platformFlag\":false", leaderboardPayload, StringComparison.Ordinal);
+        Assert.Contains("\"charaId\":\"chr_0018\"", leaderboardPayload, StringComparison.Ordinal);
+        Assert.Contains("\"seasonFlag\":true", leaderboardPayload, StringComparison.Ordinal);
+        Assert.Contains("\"friendFlag\":true", leaderboardPayload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetFriendCharacterRank_WhenTargetNotInRanking_ReturnsNull()
+    {
+        var summaryJson = "{\"seasonId\":3}";
+        var leaderboardJson =
+            "{\"rankingList\":["
+            + "{\"playerName\":\"HowCarried.EWHK\",\"polarisId\":\"5T6rA5EggAyn\",\"score\":355000,\"rank\":34,\"charaId\":\"chr_0018\"}"
+            + "]}";
+        var handler = new QueueHandler(
+            EncodeAuth("s1", "backend"),
+            EncodeRun(0, "s2", summaryJson),
+            EncodeRun(0, "s3", leaderboardJson)
+        );
+        var client = new TekkenCosmosClient(
+            new SingleClientFactory(handler),
+            new FixedTickets(),
+            new PrefixProtector(),
+            new ConnectionRepository(),
+            NullLogger<TekkenCosmosClient>.Instance
+        );
+
+        var character = await client.GetFriendCharacterRankAsync(
+            "76561198065669924",
+            "2jDRYgYEBjH4",
+            "chr_0018",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Null(character);
     }
 
     [Fact]

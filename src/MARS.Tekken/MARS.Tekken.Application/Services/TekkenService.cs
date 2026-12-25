@@ -23,8 +23,6 @@ public sealed class TekkenService(
     private static readonly TimeSpan StatsWindow = TimeSpan.FromHours(24);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
 
-    private sealed record SelectedCharacter(string CharaId, int Rank, int RankPoint);
-
     public async Task<TekkenStatusDto> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         var settings = await repository.GetSettingsAsync(cancellationToken);
@@ -608,24 +606,28 @@ public sealed class TekkenService(
             return profile;
         }
 
-        var selected = await TryGetCharacterFromOwnSummaryAsync(
+        var selected = await TryGetCharacterFromFriendLeaderboardAsync(
             target,
             profile,
             lastCharaId,
             cancellationToken
         );
 
-        return selected is null
-            ? profile
-            : profile with
-            {
-                MainCharaId = selected.CharaId,
-                MainCharaRank = selected.Rank,
-                MainCharaRankPoint = selected.RankPoint,
-            };
+        if (selected is null)
+        {
+            // Игрок не в друзьях у аккаунта сессии или у него нет очков за персонажа.
+            return profile;
+        }
+
+        return profile with
+        {
+            MainCharaId = lastCharaId,
+            MainCharaRank = selected.Rank,
+            MainCharaRankPoint = selected.RankPoint,
+        };
     }
 
-    private async Task<SelectedCharacter?> TryGetCharacterFromOwnSummaryAsync(
+    private async Task<TekkenCharacterRank?> TryGetCharacterFromFriendLeaderboardAsync(
         TrackedTarget target,
         TekkenProfile profile,
         string charaId,
@@ -639,11 +641,14 @@ public sealed class TekkenService(
             return null;
         }
 
-        TekkenOwnSummary summary;
-
         try
         {
-            summary = await api.GetOwnSummaryAsync(pUserId, cancellationToken);
+            return await api.GetFriendCharacterRankAsync(
+                pUserId,
+                target.PolarisId,
+                charaId,
+                cancellationToken
+            );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -653,28 +658,12 @@ public sealed class TekkenService(
         {
             logger.LogWarning(
                 ex,
-                "Не удалось получить сводку персонажей Tekken для {PolarisId}",
+                "Не удалось получить очки персонажа {CharaId} из лидерборда друзей для {PolarisId}",
+                charaId,
                 target.PolarisId
             );
             return null;
         }
-
-        if (!string.Equals(summary.PolarisId, target.PolarisId, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var character = summary.Characters.FirstOrDefault(item =>
-            string.Equals(item.CharaId, charaId, StringComparison.Ordinal)
-        );
-
-        return character is { Rank: not null, RankPoint: not null }
-            ? new SelectedCharacter(
-                character.CharaId,
-                character.Rank.Value,
-                character.RankPoint.Value
-            )
-            : null;
     }
 
     private static void ApplyProfile(TrackedTarget target, TekkenProfile profile)

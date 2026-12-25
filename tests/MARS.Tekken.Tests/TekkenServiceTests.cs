@@ -71,21 +71,15 @@ public sealed class TekkenServiceTests
         Assert.Equal(2, fixture.Repository.Battles.Count);
         Assert.Empty(fixture.Repository.PointChanges);
         Assert.Equal(200_000, fixture.Repository.Target!.BaselineRankPoint);
-        Assert.Equal(0, fixture.Api.OwnSummaryCalls);
+        Assert.Equal(0, fixture.Api.LeaderboardCalls);
     }
 
     [Fact]
-    public async Task Poll_UsesLatestBattleCharacterFromOwnSummary()
+    public async Task Poll_UsesLatestBattleCharacterRankFromFriendsLeaderboard()
     {
         var fixture = new Fixture();
         fixture.Api.Profile = Profile("RXDCODX", 34, 356_305, "chr_0029");
-        fixture.Api.OwnSummary = new TekkenOwnSummary(
-            "2MB5qq2YQ7N8",
-            [
-                new TekkenCharacterRank("chr_0029", 34, 356_305),
-                new TekkenCharacterRank("chr_0046", 30, 288_690),
-            ]
-        );
+        fixture.Api.LeaderboardRank = new TekkenCharacterRank("chr_0046", 30, 288_690);
         await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
         fixture.Clock.Advance(TimeSpan.FromSeconds(45));
         fixture.Api.History =
@@ -105,8 +99,9 @@ public sealed class TekkenServiceTests
         Assert.Equal("chr_0046", target.BaselineCharaId);
         Assert.Equal(288_690, target.BaselineRankPoint);
         Assert.Empty(fixture.Repository.PointChanges);
-        Assert.Equal(1, fixture.Api.OwnSummaryCalls);
-        Assert.Equal("76561198000000000", fixture.Api.LastSummaryPUserId);
+        Assert.Equal(1, fixture.Api.LeaderboardCalls);
+        Assert.Equal("chr_0046", fixture.Api.LastLeaderboardCharaId);
+        Assert.Equal("76561198000000000", fixture.Api.LastLeaderboardPUserId);
         Assert.Contains(
             fixture.Activity.Entries,
             entry => entry.Action == "character-changed" && entry.Metadata?["current"] == "chr_0046"
@@ -126,10 +121,7 @@ public sealed class TekkenServiceTests
     {
         var fixture = new Fixture();
         fixture.Api.Profile = Profile("RXDCODX", 34, 356_305, "chr_0029");
-        fixture.Api.OwnSummary = new TekkenOwnSummary(
-            "2MB5qq2YQ7N8",
-            [new TekkenCharacterRank("chr_0046", 30, 288_690)]
-        );
+        fixture.Api.LeaderboardRank = new TekkenCharacterRank("chr_0046", 30, 288_690);
         fixture.Api.History = [Battle("b0", Start.AddHours(-1), true, "chr_0046")];
         await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
 
@@ -143,10 +135,7 @@ public sealed class TekkenServiceTests
             Battle("b0", Start.AddHours(-1), true, "chr_0046"),
             Battle("b1", Start.AddMinutes(-1), true, "chr_0046"),
         ];
-        fixture.Api.OwnSummary = new TekkenOwnSummary(
-            "2MB5qq2YQ7N8",
-            [new TekkenCharacterRank("chr_0046", 30, 288_700)]
-        );
+        fixture.Api.LeaderboardRank = new TekkenCharacterRank("chr_0046", 30, 288_700);
 
         await fixture.Service.PollAsync(TestContext.Current.CancellationToken);
 
@@ -162,12 +151,12 @@ public sealed class TekkenServiceTests
     }
 
     [Fact]
-    public async Task Poll_FallsBackToProfileWhenOwnSummaryUnavailable()
+    public async Task Poll_FallsBackToProfileWhenFriendsLeaderboardUnavailable()
     {
         var fixture = new Fixture();
         fixture.Api.Profile = Profile("RXDCODX", 34, 356_305, "chr_0029");
         fixture.Api.History = [Battle("b1", Start.AddHours(-1), true, "chr_0046")];
-        fixture.Api.OwnSummaryThrow = new TekkenApiException("Нет связи с Tekken API.");
+        fixture.Api.LeaderboardThrow = new TekkenApiException("Нет связи с Tekken API.");
 
         await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
 
@@ -176,41 +165,39 @@ public sealed class TekkenServiceTests
         Assert.Equal("Leroy Smith", target.MainCharaName);
         Assert.Equal(34, target.MainCharaRank);
         Assert.Equal(356_305, target.MainCharaRankPoint);
-        Assert.Equal(1, fixture.Api.OwnSummaryCalls);
+        Assert.Equal(1, fixture.Api.LeaderboardCalls);
     }
 
     [Fact]
-    public async Task Poll_FallsBackToProfileWhenOwnSummaryBelongsToAnotherPolaris()
+    public async Task Poll_FallsBackToProfileWhenTargetIsNotFriend()
     {
         var fixture = new Fixture();
         fixture.Api.Profile = Profile("RXDCODX", 34, 356_305, "chr_0029");
         fixture.Api.History = [Battle("b1", Start.AddHours(-1), true, "chr_0046")];
-        fixture.Api.OwnSummary = new TekkenOwnSummary(
-            "OTHERPLAYER01",
-            [new TekkenCharacterRank("chr_0046", 30, 288_690)]
-        );
+        fixture.Api.LeaderboardRank = null;
 
         await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
 
-        Assert.Equal("chr_0029", fixture.Repository.Target!.MainCharaId);
-        Assert.Equal(356_305, fixture.Repository.Target.MainCharaRankPoint);
+        var target = fixture.Repository.Target!;
+        Assert.Equal("chr_0029", target.MainCharaId);
+        Assert.Equal(356_305, target.MainCharaRankPoint);
+        Assert.Equal(1, fixture.Api.LeaderboardCalls);
     }
 
     [Fact]
-    public async Task Poll_FallsBackToProfileWhenOwnSummaryHasNoLastCharacter()
+    public async Task Poll_UsesProfileWithoutLeaderboardWhenLastCharacterIsMain()
     {
         var fixture = new Fixture();
         fixture.Api.Profile = Profile("RXDCODX", 34, 356_305, "chr_0029");
-        fixture.Api.History = [Battle("b1", Start.AddHours(-1), true, "chr_0046")];
-        fixture.Api.OwnSummary = new TekkenOwnSummary(
-            "2MB5qq2YQ7N8",
-            [new TekkenCharacterRank("chr_0029", 34, 356_305)]
-        );
+        fixture.Api.History = [Battle("b1", Start.AddHours(-1), true, "chr_0029")];
 
         await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
 
-        Assert.Equal("chr_0029", fixture.Repository.Target!.MainCharaId);
-        Assert.Equal(356_305, fixture.Repository.Target.MainCharaRankPoint);
+        var target = fixture.Repository.Target!;
+        Assert.Equal("chr_0029", target.MainCharaId);
+        Assert.Equal(34, target.MainCharaRank);
+        Assert.Equal(356_305, target.MainCharaRankPoint);
+        Assert.Equal(0, fixture.Api.LeaderboardCalls);
     }
 
     [Fact]
@@ -219,16 +206,13 @@ public sealed class TekkenServiceTests
         var fixture = new Fixture();
         fixture.Api.Profile = Profile("RXDCODX", 34, 356_305, "chr_0029");
         fixture.Api.History = [Battle("old", Start.AddHours(-25), true, "chr_0046")];
-        fixture.Api.OwnSummary = new TekkenOwnSummary(
-            "2MB5qq2YQ7N8",
-            [new TekkenCharacterRank("chr_0046", 30, 288_690)]
-        );
+        fixture.Api.LeaderboardRank = new TekkenCharacterRank("chr_0046", 30, 288_690);
 
         await fixture.Service.ConfirmAsync("2MB5qq2YQ7N8", TestContext.Current.CancellationToken);
 
         Assert.Equal("chr_0029", fixture.Repository.Target!.MainCharaId);
         Assert.Equal(34, fixture.Repository.Target.MainCharaRank);
-        Assert.Equal(0, fixture.Api.OwnSummaryCalls);
+        Assert.Equal(0, fixture.Api.LeaderboardCalls);
     }
 
     [Fact]
@@ -584,13 +568,15 @@ public sealed class TekkenServiceTests
 
         public int ResolveCalls { get; private set; }
 
-        public int OwnSummaryCalls { get; private set; }
+        public int LeaderboardCalls { get; private set; }
 
-        public string? LastSummaryPUserId { get; private set; }
+        public string? LastLeaderboardPUserId { get; private set; }
 
-        public TekkenOwnSummary OwnSummary { get; set; } = new("2MB5qq2YQ7N8", []);
+        public string? LastLeaderboardCharaId { get; private set; }
 
-        public Exception? OwnSummaryThrow { get; set; }
+        public TekkenCharacterRank? LeaderboardRank { get; set; }
+
+        public Exception? LeaderboardThrow { get; set; }
 
         public string UserId { get; set; } = "017104210405202738";
 
@@ -643,20 +629,23 @@ public sealed class TekkenServiceTests
             return Task.FromResult(History);
         }
 
-        public Task<TekkenOwnSummary> GetOwnSummaryAsync(
+        public Task<TekkenCharacterRank?> GetFriendCharacterRankAsync(
             string pUserId,
+            string polarisId,
+            string charaId,
             CancellationToken cancellationToken = default
         )
         {
-            OwnSummaryCalls++;
-            LastSummaryPUserId = pUserId;
+            LeaderboardCalls++;
+            LastLeaderboardPUserId = pUserId;
+            LastLeaderboardCharaId = charaId;
 
-            if (OwnSummaryThrow is not null)
+            if (LeaderboardThrow is not null)
             {
-                throw OwnSummaryThrow;
+                throw LeaderboardThrow;
             }
 
-            return Task.FromResult(OwnSummary);
+            return Task.FromResult(LeaderboardRank);
         }
     }
 

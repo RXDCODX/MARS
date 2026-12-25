@@ -24,11 +24,14 @@ public interface ITekkenApiClient
     );
 
     /// <summary>
-    /// Своя сводка владельца сессии (opcode 100) с рангами и очками всех
-    /// персонажей. Для чужого игрока API возвращает сводку владельца сессии.
+    /// Ранг и очки конкретного персонажа из лидерборда друзей (opcode 2700,
+    /// <c>friendFlag=true</c>). Игрок должен быть в друзьях у аккаунта
+    /// Cosmos-сессии, иначе возвращается <c>null</c>.
     /// </summary>
-    Task<TekkenOwnSummary> GetOwnSummaryAsync(
+    Task<TekkenCharacterRank?> GetFriendCharacterRankAsync(
         string pUserId,
+        string polarisId,
+        string charaId,
         CancellationToken cancellationToken = default
     );
 }
