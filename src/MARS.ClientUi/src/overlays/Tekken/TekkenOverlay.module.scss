@@ -424,7 +424,7 @@
 
 .card[data-variant="rails"] .value {
   color: #fafafa;
-  font-size: clamp(56px, 27cqmin, 220px);
+  font-size: clamp(44px, 20cqmin, 200px);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 0.95;
@@ -469,7 +469,7 @@
 .card[data-variant="neon"] .stage {
   grid-template:
     "wins balance" minmax(0, 1fr)
-    "losses balance" minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+    "losses balance" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(8px, 1.6cqmin, 24px);
   padding: clamp(10px, 2.4cqmin, 32px);
 }
@@ -535,7 +535,7 @@
   .card[data-variant="arena"] .stage {
     grid-template:
       "wins losses" minmax(0, 1fr)
-      "balance balance" minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+      "balance balance" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .card[data-variant="duel"] .value {
@@ -557,7 +557,7 @@
   .card[data-variant="bulletin"] .stage {
     grid-template:
       "wins losses" minmax(0, 1fr)
-      "balance balance" minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+      "balance balance" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .card[data-variant="bulletin"] .losses {
