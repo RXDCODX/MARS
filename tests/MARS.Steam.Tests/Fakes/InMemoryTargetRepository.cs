@@ -19,7 +19,7 @@ internal sealed class InMemoryTargetRepository : ISteamTargetRepository
     {
         OnListEnabled?.Invoke();
 
-        return Task.FromResult<IReadOnlyList<SteamTarget>>(Items);
+        return Task.FromResult<IReadOnlyList<SteamTarget>>([.. Items]);
     }
 
     public Task<SteamTarget?> GetAsync(long id, CancellationToken cancellationToken = default) =>

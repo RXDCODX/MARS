@@ -1,4 +1,5 @@
 using MARS.Shared.Constants.Steam;
+using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
@@ -351,6 +352,54 @@ public sealed class SteamPresenceWorkerTests
     }
 
     [Fact]
+    public async Task RealProcessorAndWorkerPublishEachLobbyTransitionOnce()
+    {
+        _targets.Items.Add(
+            new SteamTarget
+            {
+                Id = 1,
+                StreamerId = 1,
+                SteamId64 = "76561197960287930",
+                AppIds = [730],
+                Streamer = new SteamStreamer { Id = 1, TwitchLogin = "streamer" },
+            }
+        );
+        _session.AddFriend("76561197960287930");
+        var processor = new SteamPresenceProcessor(
+            _targets,
+            new StubMessageSender(),
+            new StubAppNameResolver(),
+            new StubLobbyDetails(),
+            new InMemoryOutboundRateLimiter(),
+            _activity,
+            _time,
+            new RecordingLogger<SteamPresenceProcessor>()
+        );
+        var worker = Worker(processor);
+        var ct = TestContext.Current.CancellationToken;
+
+        _session.Presences = [new SteamPresence("76561197960287930", 730, "55")];
+        await worker.PollTickAsync(ct);
+
+        Assert.Single(_notifier.States);
+        Assert.Equal(SteamTargetStatus.InLobby, _notifier.States[0].Status);
+
+        _time.Now = _time.Now.AddSeconds(30);
+        _session.Presences = [new SteamPresence("76561197960287930", 0, null)];
+        await worker.PollTickAsync(ct);
+
+        Assert.Equal(2, _notifier.States.Count);
+        Assert.Equal(SteamTargetStatus.NotInLobby, _notifier.States[1].Status);
+
+        _time.Now = _time.Now.AddSeconds(30);
+        _session.Presences = [new SteamPresence("76561197960287930", 730, "56")];
+        await worker.PollTickAsync(ct);
+
+        Assert.Equal(3, _notifier.States.Count);
+        Assert.Equal(SteamTargetStatus.InLobby, _notifier.States[2].Status);
+    }
+
+    [Fact]
     public async Task ExecuteLoopRunsUntilStopped()
     {
         var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -372,12 +421,12 @@ public sealed class SteamPresenceWorkerTests
         Assert.False(_connectionState.Connected);
     }
 
-    private SteamPresenceWorker Worker() =>
+    private SteamPresenceWorker Worker(ISteamPresenceProcessor? processor = null) =>
         new(
             _session,
             _accounts,
             _targets,
-            _processor,
+            processor ?? _processor,
             new SteamTargetStateFactory(_session),
             _notifier,
             _connectionState,
@@ -385,6 +434,44 @@ public sealed class SteamPresenceWorkerTests
             _activity,
             _logger
         );
+
+    private sealed class StubMessageSender : ISteamMessageSender
+    {
+        public Task<bool?> IsUserInVoiceAsync(
+            string guildId,
+            string discordUserId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<bool?>(false);
+
+        public Task SendDiscordAsync(
+            string channelId,
+            string message,
+            CancellationToken cancellationToken = default
+        ) => Task.CompletedTask;
+
+        public Task SendTwitchAsync(
+            string twitchLogin,
+            string message,
+            CancellationToken cancellationToken = default
+        ) => Task.CompletedTask;
+    }
+
+    private sealed class StubAppNameResolver : ISteamAppNameResolver
+    {
+        public Task<string?> ResolveAsync(
+            int appId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<string?>("Counter-Strike 2");
+    }
+
+    private sealed class StubLobbyDetails : ISteamLobbyDetailsProvider
+    {
+        public Task<SteamLobbyDetails?> GetAsync(
+            int appId,
+            string lobbyId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<SteamLobbyDetails?>(null);
+    }
 
     private static SteamTarget Target() =>
         new()
