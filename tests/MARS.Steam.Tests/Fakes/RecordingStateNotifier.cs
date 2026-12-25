@@ -10,12 +10,16 @@ internal sealed class RecordingStateNotifier : ISteamStateNotifier
 
     public List<SteamAccountDto> Accounts { get; } = [];
 
+    /// <summary>Вызывается после записи дельты: тест может отменить токен.</summary>
+    public Action? OnTargetState { get; set; }
+
     public Task TargetStateChangedAsync(
         SteamTargetStateDto state,
         CancellationToken cancellationToken = default
     )
     {
         States.Add(state);
+        OnTargetState?.Invoke();
 
         return Task.CompletedTask;
     }

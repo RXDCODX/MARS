@@ -22,6 +22,7 @@ public sealed class SteamPresenceWorker(
     ISteamAccountRepository accounts,
     ISteamTargetRepository targets,
     ISteamPresenceProcessor processor,
+    ISteamTargetStateFactory states,
     ISteamStateNotifier notifier,
     SteamConnectionState connectionState,
     TimeProvider timeProvider,
@@ -41,6 +42,8 @@ public sealed class SteamPresenceWorker(
     /// </summary>
     private const string SessionReplacedMessage =
         "Сессия Steam заменена входом с того же аккаунта в другом месте. Войдите заново или остановите второй стенд.";
+
+    private readonly Dictionary<long, string> _publishedTargetStates = [];
 
     private string? _rejectedToken;
     private string? _lastAttemptToken;
@@ -174,36 +177,82 @@ public sealed class SteamPresenceWorker(
 
     private async Task PollAsync(CancellationToken stoppingToken)
     {
+        // Новый цикл подключения: после реконнекта публикуем актуальные статусы заново.
+        _publishedTargetStates.Clear();
         using var timer = new PeriodicTimer(PollInterval);
 
         do
         {
-            if (!session.IsConnected)
-            {
-                // Обрыв соединения не виден в presence: без этой проверки цикл
-                // опрашивал бы кэш и молчал, пока сервис не остановят.
-                if (session.IsSessionReplaced)
-                {
-                    throw new SessionReplacedException();
-                }
-
-                throw new InvalidOperationException("Соединение со Steam потеряно.");
-            }
-
-            var enabled = await targets.ListEnabledAsync(stoppingToken);
-
-            if (enabled.Count > 0)
-            {
-                var steamIds = enabled
-                    .Select(target => target.SteamId64)
-                    .Distinct(StringComparer.Ordinal)
-                    .ToArray();
-
-                var presences = await session.RequestPresenceAsync(steamIds, stoppingToken);
-
-                await processor.ProcessAsync(enabled, presences, stoppingToken);
-            }
+            await PollTickAsync(stoppingToken);
         } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    internal async Task PollTickAsync(CancellationToken stoppingToken)
+    {
+        if (!session.IsConnected)
+        {
+            // Обрыв соединения не виден в presence: без этой проверки цикл
+            // опрашивал бы кэш и молчал, пока сервис не остановят.
+            if (session.IsSessionReplaced)
+            {
+                throw new SessionReplacedException();
+            }
+
+            throw new InvalidOperationException("Соединение со Steam потеряно.");
+        }
+
+        var enabled = await targets.ListEnabledAsync(stoppingToken);
+
+        if (enabled.Count == 0)
+        {
+            _publishedTargetStates.Clear();
+
+            return;
+        }
+
+        var steamIds = enabled
+            .Select(target => target.SteamId64)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        var presences = await session.RequestPresenceAsync(steamIds, stoppingToken);
+
+        await processor.ProcessAsync(enabled, presences, stoppingToken);
+        await PublishTargetStatesAsync(enabled, stoppingToken);
+    }
+
+    private async Task PublishTargetStatesAsync(
+        IReadOnlyList<SteamTarget> targetsToPublish,
+        CancellationToken cancellationToken
+    )
+    {
+        var active = new HashSet<long>();
+
+        foreach (var target in targetsToPublish)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var state = states.Create(target);
+            active.Add(state.TargetId);
+
+            if (
+                _publishedTargetStates.TryGetValue(state.TargetId, out var previousStatus)
+                && string.Equals(previousStatus, state.Status, StringComparison.Ordinal)
+            )
+            {
+                continue;
+            }
+
+            await notifier.TargetStateChangedAsync(state, cancellationToken);
+            _publishedTargetStates[state.TargetId] = state.Status;
+        }
+
+        foreach (
+            var targetId in _publishedTargetStates.Keys.Where(id => !active.Contains(id)).ToArray()
+        )
+        {
+            _publishedTargetStates.Remove(targetId);
+        }
     }
 
     private async Task ReportLoggedOnAsync(
