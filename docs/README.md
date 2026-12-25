@@ -108,7 +108,9 @@
 
 | Документ | Назначение |
 |---|---|
+| [Discord Gateway: переподключение и диагностика](services/discord-gateway.md) | Супервизор подключения бота к Discord, watchdog, переподключение, статус в API и панели |
 | [Lavalink — аудио-узел Discord](services/lavalink.md) | Релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
+| [Slash-команды Discord и ответы в interaction](services/discord-commands.md) | Публикация меню по гильдиям, вызов команд, корреляция и доставка ответа в interaction с fallback в канал |
 | [Как получить токен для синхронизации хранилища](services/media-storage-git-token.md) | Git-токен для `MARS.MediaStorage`, права, проверка и отзыв |
 | [Локальный каталог MediaStorage: путь, URL и Git](services/media-storage-local-path.md) | Настройка локального расположения файлов, проверка при старте и Git-синхронизация |
 | [UI хранилища Media Storage](services/media-storage-ui.md) | Razor-страница хранилища: хостинг, взаимодействие, безопасность, контейнеры и API |

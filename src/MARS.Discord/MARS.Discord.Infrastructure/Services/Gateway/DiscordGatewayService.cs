@@ -1,8 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
+using DSharpPlus.Exceptions;
 using DSharpPlus.Net.Abstractions;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
@@ -17,10 +20,16 @@ namespace MARS.Discord.Infrastructure.Services.Gateway;
 public class DiscordGatewayService(
     IOptions<DiscordConfig> configuration,
     IBusinessActivityLogger businessActivity,
-    ILogger<DiscordGatewayService> logger
+    ILogger<DiscordGatewayService> logger,
+    TimeProvider? timeProvider = null
 ) : IDiscordGatewayService, IDiscordGatewayStatus, IHostedService
 {
     private readonly DiscordConfig _configuration = configuration.Value;
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly DiscordGatewayStatusTracker _statusTracker = new(
+        timeProvider ?? TimeProvider.System,
+        new DiscordGatewayReliabilityOptions()
+    );
     private readonly List<Func<DiscordClient, MessageCreatedEventArgs, Task>> _messageHandlers = [];
     private readonly List<
         Func<DiscordClient, VoiceStateUpdatedEventArgs, Task>
@@ -32,12 +41,62 @@ public class DiscordGatewayService(
         Func<DiscordClient, ComponentInteractionCreatedEventArgs, Task>
     > _componentInteractionHandlers = [];
     private static readonly TimeSpan VoiceJoinTimeout = TimeSpan.FromSeconds(20);
+    private static readonly Regex SecretValuePattern = new(
+        @"(?i)((?:token|access_token|refresh_token|interaction_token)=)[^&\s""']+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
+    private static readonly Regex BotSecretPattern = new(
+        @"(?i)((?:Bot|Bearer)\s+)[A-Za-z0-9._\-]{10,}",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant
+    );
     private readonly Lock _handlersLock = new();
-    private readonly SemaphoreSlim _connectLock = new(1, 1);
     private readonly VoiceJoinCoordinator _voiceJoinCoordinator = new();
+    private readonly Lock _lifecycleLock = new();
+    private readonly Lock _sampleLock = new();
+    private readonly Lock _recoveryFlagsLock = new();
+    private readonly SemaphoreSlim _stopGate = new(1, 1);
+    private readonly DiscordGatewayRecoverySequence _recoverySequence = new(logger);
+    private readonly DiscordGatewaySignal _wakeSignal = new();
+    private readonly DiscordGatewaySignal _livenessSignal = new();
+    private readonly DiscordGatewaySignal _stateSignal = new();
+    private volatile IDiscordGatewayClient? _client;
+    private CancellationTokenSource? _supervisorCancellation;
+    private Task? _supervisorTask;
+    private bool _stopping;
+    private int? _sampledLatencyMs;
+    private long _sampledReceivedFrames = -1;
+    private DateTimeOffset? _nextTokenCheckAtUtc;
+    private bool _forceRebuildOnRecovery;
 
-    public bool IsConnected { get; private set; }
-    public DiscordClient? Client { get; private set; }
+    internal DiscordGatewayReliabilityOptions ReliabilityOptions => _statusTracker.Options;
+
+    internal IDiscordGatewayClientFactory? ClientFactory { get; set; }
+
+    internal bool IsSupervisorRunning
+    {
+        get
+        {
+            lock (_lifecycleLock)
+            {
+                return _supervisorTask is { IsCompleted: false };
+            }
+        }
+    }
+
+    public bool IsConnected =>
+        _statusTracker.IsConnected && _client is { } client && IsSessionAlive(client);
+
+    public DiscordClient? Client => IsConnected ? _client?.Client : null;
+
+    public DiscordGatewayStatusSnapshot GetGatewayStatus()
+    {
+        var snapshot = _statusTracker.Snapshot;
+        var isConnected =
+            snapshot.State == DiscordGatewayConnectionState.Connected
+            && _client is { } client
+            && IsSessionAlive(client);
+        return snapshot with { IsConnected = isConnected };
+    }
 
     public ulong? GetUserVoiceChannelId(ulong userId)
     {
@@ -149,7 +208,9 @@ public class DiscordGatewayService(
 
         if (guildId == 0 || channelId == 0)
         {
-            logger.LogWarning(
+            LogGateway(
+                LogLevel.Warning,
+                null,
                 "Вход в голосовой канал пропущен: некорректные GuildId={GuildId} или ChannelId={ChannelId}",
                 guildId,
                 channelId
@@ -168,7 +229,9 @@ public class DiscordGatewayService(
         var client = await EnsureConnectedAsync(cancellationToken);
         if (client is null)
         {
-            logger.LogWarning(
+            LogGateway(
+                LogLevel.Warning,
+                null,
                 "Вход в голосовой канал {ChannelId} гильдии {GuildId} невозможен: Discord клиент недоступен",
                 channelId,
                 guildId
@@ -209,7 +272,9 @@ public class DiscordGatewayService(
                     break;
 
                 case VoiceJoinCoordinator.VoiceJoinStatus.Rejected:
-                    logger.LogWarning(
+                    LogGateway(
+                        LogLevel.Warning,
+                        null,
                         "Вход в канал {ChannelId} гильдии {GuildId} отклонён: уже ожидается вход в другой канал этой гильдии",
                         channelId,
                         guildId
@@ -225,7 +290,9 @@ public class DiscordGatewayService(
                     break;
 
                 case VoiceJoinCoordinator.VoiceJoinStatus.TimedOut:
-                    logger.LogWarning(
+                    LogGateway(
+                        LogLevel.Warning,
+                        null,
                         "Discord не подтвердил вход бота в голосовой канал {ChannelId} гильдии {GuildId} за {TimeoutSeconds} с",
                         channelId,
                         guildId,
@@ -248,7 +315,8 @@ public class DiscordGatewayService(
         }
         catch (Exception ex)
         {
-            logger.LogError(
+            LogGateway(
+                LogLevel.Error,
                 ex,
                 "Ошибка входа бота в голосовой канал {ChannelId} гильдии {GuildId}",
                 channelId,
@@ -278,6 +346,16 @@ public class DiscordGatewayService(
         Exception? exception = null
     )
     {
+        var metadata = new Dictionary<string, string?>
+        {
+            ["guildId"] = guildId?.ToString(),
+            ["reason"] = reason,
+        };
+        if (exception is not null)
+        {
+            metadata["error"] = DescribeException(exception);
+        }
+
         var activity = new BusinessActivity
         {
             Category = "discord-voice",
@@ -293,24 +371,10 @@ public class DiscordGatewayService(
             SubjectType = "voice-channel",
             SubjectId = subjectId.ToString(),
             Summary = summary,
-            Metadata =
-                guildId is null && reason is null
-                    ? null
-                    : new Dictionary<string, string?>
-                    {
-                        ["guildId"] = guildId?.ToString(),
-                        ["reason"] = reason,
-                    },
+            Metadata = metadata,
         };
 
-        if (exception is null)
-        {
-            businessActivity.Log(activity);
-        }
-        else
-        {
-            businessActivity.Log(activity, exception);
-        }
+        businessActivity.Log(activity);
     }
 
     public void ClearVoiceSessionCache(ulong guildId) =>
@@ -359,42 +423,115 @@ public class DiscordGatewayService(
         }
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public Task StartAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_configuration.Token))
         {
-            logger.LogWarning("Discord token не задан, интеграция Discord отключена");
+            LogGateway(
+                LogLevel.Warning,
+                null,
+                "Discord token не задан, интеграция Discord отключена"
+            );
+            _statusTracker.RecordTokenInvalid(
+                "token-missing",
+                "Токен Discord не задан в конфигурации"
+            );
+            LogBotActivity(
+                "token-invalid",
+                BusinessActivityOutcome.Failed,
+                "токен Discord не задан",
+                new Dictionary<string, string?> { ["reason"] = "token-missing" }
+            );
+            SignalStateChanged();
+            return Task.CompletedTask;
         }
-        else
-        {
-            await EnsureConnectedAsync(cancellationToken);
-        }
+
+        StartSupervisor();
+        return Task.CompletedTask;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (Client is not null)
+        await _stopGate.WaitAsync(CancellationToken.None);
+        try
         {
-            try
+            CancellationTokenSource? supervisorCancellation;
+            Task? supervisorTask;
+
+            lock (_lifecycleLock)
             {
-                await Client.DisconnectAsync();
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Ошибка при отключении Discord клиента");
-            }
-            finally
-            {
-                IsConnected = false;
-                Client = null;
-                _voiceJoinCoordinator.ClearAllSessions();
+                _stopping = true;
+                supervisorCancellation = _supervisorCancellation;
+                supervisorTask = _supervisorTask;
             }
 
-            LogBotActivity(
-                "disconnected",
-                BusinessActivityOutcome.Succeeded,
-                "отключился от Discord"
-            );
+            if (supervisorCancellation is not null)
+            {
+                try
+                {
+                    await supervisorCancellation.CancelAsync();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Параллельный Stop уже освободил CTS; задача всё равно дожидается ниже.
+                }
+                SignalWake();
+            }
+
+            if (supervisorTask is not null)
+            {
+                try
+                {
+                    // Дожидаемся именно захваченную задачу: только после её выхода
+                    // можно очищать ссылку на клиент, иначе новый супервизор
+                    // останется без клиента или продолжит работать после Stop.
+                    await supervisorTask;
+                }
+                catch (OperationCanceledException)
+                {
+                    // Штатная отмена фонового цикла при остановке хоста.
+                }
+                catch (Exception exception)
+                {
+                    LogGateway(
+                        LogLevel.Warning,
+                        exception,
+                        "Ошибка остановки супервизора Discord gateway"
+                    );
+                }
+            }
+
+            lock (_lifecycleLock)
+            {
+                _supervisorCancellation = null;
+                _supervisorTask = null;
+            }
+            supervisorCancellation?.Dispose();
+
+            var client = _client;
+            if (client is not null)
+            {
+                await DisposeClientAsync(client);
+                ClearClientReference(client);
+                _voiceJoinCoordinator.ClearAllSessions();
+
+                LogBotActivity(
+                    "disconnected",
+                    BusinessActivityOutcome.Succeeded,
+                    "отключился от Discord"
+                );
+            }
+
+            _statusTracker.RecordStopped();
+            SignalStateChanged();
+        }
+        finally
+        {
+            lock (_lifecycleLock)
+            {
+                _stopping = false;
+            }
+            _stopGate.Release();
         }
     }
 
@@ -433,12 +570,15 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(
+                LogGateway(
+                    LogLevel.Error,
                     ex,
                     "Ошибка отправки сообщения в Discord канал {ChannelId}",
                     channelId
                 );
-                result = DiscordOperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
+                result = DiscordOperationResult.Bad(
+                    $"Ошибка Discord отправки: {DescribeException(ex)}"
+                );
             }
         }
         else
@@ -488,13 +628,16 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(
+                LogGateway(
+                    LogLevel.Error,
                     ex,
                     "Ошибка отправки ответа в Discord канал {ChannelId} на сообщение {MessageId}",
                     channelId,
                     replyToMessageId
                 );
-                result = DiscordOperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
+                result = DiscordOperationResult.Bad(
+                    $"Ошибка Discord отправки: {DescribeException(ex)}"
+                );
             }
         }
         else
@@ -543,7 +686,8 @@ public class DiscordGatewayService(
             }
             catch (DSharpPlus.Exceptions.UnauthorizedException ex)
             {
-                logger.LogWarning(
+                LogGateway(
+                    LogLevel.Warning,
                     ex,
                     "Нет прав на удаление сообщения {MessageId} в Discord канале {ChannelId}",
                     messageId,
@@ -553,7 +697,8 @@ public class DiscordGatewayService(
             }
             catch (DSharpPlus.Exceptions.NotFoundException ex)
             {
-                logger.LogWarning(
+                LogGateway(
+                    LogLevel.Warning,
                     ex,
                     "Сообщение {MessageId} в Discord канале {ChannelId} уже отсутствует",
                     messageId,
@@ -563,13 +708,16 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(
+                LogGateway(
+                    LogLevel.Error,
                     ex,
                     "Ошибка удаления сообщения {MessageId} в Discord канале {ChannelId}",
                     messageId,
                     channelId
                 );
-                result = DiscordOperationResult.Bad($"Ошибка Discord удаления: {ex.Message}");
+                result = DiscordOperationResult.Bad(
+                    $"Ошибка Discord удаления: {DescribeException(ex)}"
+                );
             }
         }
         else
@@ -599,7 +747,9 @@ public class DiscordGatewayService(
             var client = await EnsureConnectedAsync(cancellationToken);
             if (client is null)
             {
-                return result;
+                throw new DiscordGatewayUnavailableException(
+                    "Discord клиент недоступен для чтения истории канала"
+                );
             }
 
             var channel = await client.GetChannelAsync(channelId);
@@ -656,7 +806,8 @@ public class DiscordGatewayService(
         catch (Exception ex)
         {
             // Не глотаем: догон не должен отвечать вслепую, если историю прочитать нельзя.
-            logger.LogWarning(
+            LogGateway(
+                LogLevel.Warning,
                 ex,
                 "Не удалось прочитать историю Discord канала {ChannelId}",
                 channelId
@@ -725,7 +876,12 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Не удалось получить каналы гильдии {GuildId}", guild.Id);
+                LogGateway(
+                    LogLevel.Warning,
+                    ex,
+                    "Не удалось получить каналы гильдии {GuildId}",
+                    guild.Id
+                );
                 continue;
             }
 
@@ -798,8 +954,15 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Ошибка отправки файла в Discord канал {ChannelId}", channelId);
-                result = DiscordOperationResult.Bad($"Ошибка Discord отправки: {ex.Message}");
+                LogGateway(
+                    LogLevel.Error,
+                    ex,
+                    "Ошибка отправки файла в Discord канал {ChannelId}",
+                    channelId
+                );
+                result = DiscordOperationResult.Bad(
+                    $"Ошибка Discord отправки: {DescribeException(ex)}"
+                );
             }
         }
         else
@@ -812,79 +975,952 @@ public class DiscordGatewayService(
 
     public async Task<DiscordClient?> EnsureConnectedAsync(
         CancellationToken cancellationToken = default
+    ) => (await EnsureConnectedClientAsync(cancellationToken))?.Client;
+
+    internal async Task<IDiscordGatewayClient?> EnsureConnectedClientAsync(
+        CancellationToken cancellationToken = default
     )
     {
-        DiscordClient? result = Client;
-
-        if (result is null)
+        if (string.IsNullOrWhiteSpace(_configuration.Token))
         {
-            await _connectLock.WaitAsync(cancellationToken);
+            return null;
+        }
+
+        if (IsStopping)
+        {
+            return null;
+        }
+
+        if (IsConnected && _client is { } connected)
+        {
+            return connected;
+        }
+
+        // Невалидный/отсутствующий токен — не ждём таймаута: восстановление
+        // продолжается в фоне, а вызывающий получает null и не висит.
+        if (_statusTracker.Snapshot.State == DiscordGatewayConnectionState.Faulted)
+        {
+            return null;
+        }
+
+        if (!StartSupervisor())
+        {
+            return null;
+        }
+
+        var deadline = _timeProvider.GetUtcNow() + ReliabilityOptions.EnsureConnectedTimeout;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var observedVersion = _stateSignal.Version;
+
+            if (IsStopping)
+            {
+                return null;
+            }
+
+            if (IsConnected && _client is { } client)
+            {
+                return client;
+            }
+
+            var snapshot = _statusTracker.Snapshot;
+            if (snapshot.State == DiscordGatewayConnectionState.Faulted)
+            {
+                return null;
+            }
+
+            var remaining = deadline - _timeProvider.GetUtcNow();
+            if (remaining <= TimeSpan.Zero)
+            {
+                LogGateway(
+                    LogLevel.Warning,
+                    null,
+                    "Discord клиент не подключился за {Timeout}: состояние {State}",
+                    ReliabilityOptions.EnsureConnectedTimeout,
+                    snapshot.State
+                );
+                return null;
+            }
+
+            await _stateSignal.WaitAsync(
+                observedVersion,
+                remaining,
+                _timeProvider,
+                cancellationToken
+            );
+        }
+    }
+
+    private bool IsStopping
+    {
+        get
+        {
+            lock (_lifecycleLock)
+            {
+                return _stopping;
+            }
+        }
+    }
+
+    private bool StartSupervisor()
+    {
+        lock (_lifecycleLock)
+        {
+            if (_stopping)
+            {
+                return false;
+            }
+
+            if (_supervisorTask is not null)
+            {
+                return true;
+            }
+
+            var cancellation = new CancellationTokenSource();
+            var token = cancellation.Token;
+            _supervisorCancellation = cancellation;
+            _supervisorTask = Task.Run(() => RunSupervisorAsync(token));
+            return true;
+        }
+    }
+
+    private async Task RunSupervisorAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var wakeVersion = _wakeSignal.Version;
             try
             {
-                result = Client;
-                if (result is null)
+                var snapshot = _statusTracker.Snapshot;
+
+                if (snapshot.State == DiscordGatewayConnectionState.Connected)
                 {
-                    var intents =
-                        DiscordIntents.Guilds
-                        | DiscordIntents.GuildMessages
-                        | DiscordIntents.MessageContents
-                        | DiscordIntents.GuildVoiceStates;
+                    if (_client is { } client && IsSessionAlive(client))
+                    {
+                        SampleClientLiveness(client);
 
-                    var builder = DiscordClientBuilder
-                        .CreateDefault(_configuration.Token, intents)
-                        .ConfigureEventHandlers(events =>
+                        if (_statusTracker.IsHeartbeatTimedOut())
                         {
-                            events.HandleMessageCreated(HandleMessageCreatedAsync);
-                            events.HandleVoiceStateUpdated(HandleVoiceStateUpdatedAsync);
-                            events.HandleVoiceServerUpdated(HandleVoiceServerUpdatedAsync);
-                            events.HandleInteractionCreated(HandleInteractionCreatedAsync);
-                            events.HandleComponentInteractionCreated(
-                                HandleComponentInteractionCreatedAsync
+                            MarkConnectionLost(
+                                client,
+                                "heartbeat-timeout",
+                                "heartbeat не приходил дольше допустимого интервала",
+                                tokenInvalid: false,
+                                forceRebuild: false
                             );
-                        })
-                        .SetLogLevel(LogLevel.Information);
+                            continue;
+                        }
 
-                    result = builder.Build();
-                    await result.ConnectAsync();
+                        await CheckTokenIfDueAsync(client, cancellationToken);
+                        if (
+                            _statusTracker.Snapshot.State == DiscordGatewayConnectionState.Connected
+                        )
+                        {
+                            await WaitForWakeOrDelayAsync(
+                                wakeVersion,
+                                ReliabilityOptions.WatchdogPollInterval,
+                                cancellationToken
+                            );
+                        }
 
-                    Client = result;
-                    IsConnected = true;
+                        continue;
+                    }
 
-                    logger.LogInformation("Discord клиент подключен");
-                    LogBotActivity(
-                        "connected",
-                        BusinessActivityOutcome.Succeeded,
-                        "подключился к Discord"
-                    );
+                    if (_client is { } lostClient)
+                    {
+                        MarkConnectionLost(
+                            lostClient,
+                            "session-not-connected",
+                            "соединение gateway не активно",
+                            tokenInvalid: false,
+                            forceRebuild: false
+                        );
+                    }
+                    else if (
+                        _statusTracker.RecordConnectionLost(
+                            "session-not-connected",
+                            "клиент отсутствует",
+                            tokenInvalid: false
+                        )
+                    )
+                    {
+                        SignalStateChanged();
+                    }
+
+                    continue;
                 }
+
+                var nextAttempt = _statusTracker.Snapshot.NextReconnectAtUtc;
+                if (nextAttempt is { } next)
+                {
+                    var delay = next - _timeProvider.GetUtcNow();
+                    if (delay > TimeSpan.Zero)
+                    {
+                        await WaitForWakeOrDelayAsync(wakeVersion, delay, cancellationToken);
+                        continue;
+                    }
+                }
+
+                await AttemptConnectionAsync(cancellationToken);
             }
-            catch
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                // ignore
+                break;
             }
-            finally
+            catch (Exception exception)
             {
-                _connectLock.Release();
+                var error = DescribeException(exception);
+                LogGateway(
+                    LogLevel.Error,
+                    exception,
+                    "Ошибка супервизора Discord gateway: {Error}",
+                    error
+                );
+                _statusTracker.RecordAttemptFailed(error, tokenInvalid: false);
+                SignalStateChanged();
+            }
+        }
+    }
+
+    private async Task AttemptConnectionAsync(CancellationToken cancellationToken)
+    {
+        var snapshot = _statusTracker.Snapshot;
+        var existing = _client;
+        var initialAttempt =
+            existing is null && snapshot.State == DiscordGatewayConnectionState.Disconnected;
+        var hadConnectedBefore = snapshot.LastConnectedAtUtc is not null;
+
+        bool forceRebuild;
+        lock (_recoveryFlagsLock)
+        {
+            forceRebuild = _forceRebuildOnRecovery;
+            _forceRebuildOnRecovery = false;
+        }
+
+        if (initialAttempt)
+        {
+            _statusTracker.BeginInitialConnect();
+            SignalStateChanged();
+            LogGateway(LogLevel.Information, null, "Discord gateway: подключаюсь");
+            LogBotActivity(
+                "connect-attempt",
+                BusinessActivityOutcome.Accepted,
+                "подключаюсь к Discord"
+            );
+        }
+        else
+        {
+            _statusTracker.BeginReconnectAttempt();
+            SignalStateChanged();
+            var attempt = _statusTracker.Snapshot.ReconnectAttempts;
+            LogGateway(
+                LogLevel.Warning,
+                null,
+                "Discord gateway: попытка переподключения #{Attempt}",
+                attempt
+            );
+            LogBotActivity(
+                "reconnect-attempt",
+                BusinessActivityOutcome.Accepted,
+                "попытка переподключения к Discord",
+                new Dictionary<string, string?>
+                {
+                    ["attempt"] = attempt.ToString(CultureInfo.InvariantCulture),
+                }
+            );
+        }
+
+        var recovered = await _recoverySequence.RecoverAsync(
+            hasExistingClient: existing is not null,
+            forceRebuild,
+            trySoftReconnect: _ => TrySoftReconnectAsync(existing!, cancellationToken),
+            disposeExisting: () => CleanupFailedClientAsync(existing!),
+            rebuildAndConnect: async token =>
+            {
+                var client = BuildClient();
+                SetClientForConnect(client);
+                return await TryConnectNewClientAsync(client, token);
+            },
+            cancellationToken
+        );
+
+        if (recovered && _client is { } establishedClient)
+        {
+            OnConnectionEstablished(establishedClient, hadConnectedBefore);
+        }
+    }
+
+    private IDiscordGatewayClient BuildClient()
+    {
+        if (ClientFactory is not null)
+        {
+            return ClientFactory.Create();
+        }
+
+        return new DSharpPlusGatewayClient(BuildDiscordClient(), _configuration.Token);
+    }
+
+    private DiscordClient BuildDiscordClient()
+    {
+        var intents =
+            DiscordIntents.Guilds
+            | DiscordIntents.GuildMessages
+            | DiscordIntents.MessageContents
+            | DiscordIntents.GuildVoiceStates;
+
+        var builder = DiscordClientBuilder
+            .CreateDefault(_configuration.Token, intents)
+            .ConfigureEventHandlers(events =>
+            {
+                events.HandleMessageCreated(HandleMessageCreatedAsync);
+                events.HandleVoiceStateUpdated(HandleVoiceStateUpdatedAsync);
+                events.HandleVoiceServerUpdated(HandleVoiceServerUpdatedAsync);
+                events.HandleInteractionCreated(HandleInteractionCreatedAsync);
+                events.HandleComponentInteractionCreated(HandleComponentInteractionCreatedAsync);
+
+                // В DSharpPlus 5.0.0-nightly-02624 HandleSocketOpened/HandleSocketClosed/
+                // HandleZombied объявлены, но библиотека их не диспатчит; живость
+                // подтверждают SessionCreated/SessionResumed и опрос супервизора.
+                events.HandleSessionCreated(HandleSessionCreatedAsync);
+                events.HandleSessionResumed(HandleSessionResumedAsync);
+            })
+            .SetLogLevel(LogLevel.Information);
+
+        return builder.Build();
+    }
+
+    private void SetClientForConnect(IDiscordGatewayClient client)
+    {
+        _client = client;
+        _nextTokenCheckAtUtc = null;
+        ResetSamplingBaseline(client);
+    }
+
+    private async Task<bool> TrySoftReconnectAsync(
+        IDiscordGatewayClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        ResetSamplingBaseline(client);
+        var sinceVersion = _livenessSignal.Version;
+
+        try
+        {
+            var reconnectTask = client.ReconnectAsync();
+            _ = ObserveBackgroundTaskAsync(reconnectTask, "ReconnectAsync");
+        }
+        catch (Exception exception)
+        {
+            LogGateway(
+                LogLevel.Warning,
+                exception,
+                "Discord gateway: ReconnectAsync не запустился"
+            );
+            return false;
+        }
+
+        return await WaitForLivenessAsync(
+            client,
+            sinceVersion,
+            ReliabilityOptions.ReconnectTimeout,
+            cancellationToken,
+            acceptCurrentSessionAlive: false
+        );
+    }
+
+    private async Task<bool> TryConnectNewClientAsync(
+        IDiscordGatewayClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        var sinceVersion = _livenessSignal.Version;
+
+        try
+        {
+            await WaitWithTimeoutAsync(
+                client.ConnectAsync(),
+                ReliabilityOptions.ConnectTimeout,
+                "ConnectAsync",
+                cancellationToken
+            );
+
+            if (
+                !await WaitForLivenessAsync(
+                    client,
+                    sinceVersion,
+                    ReliabilityOptions.ConnectConfirmationTimeout,
+                    cancellationToken,
+                    acceptCurrentSessionAlive: true
+                )
+            )
+            {
+                throw new TimeoutException(
+                    $"Discord не подтвердил готовность gateway за {ReliabilityOptions.ConnectConfirmationTimeout.TotalSeconds:0.#} с"
+                );
+            }
+
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await CleanupFailedClientAsync(client);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            var tokenInvalid = IsUnauthorized(exception);
+            var error = DescribeException(exception);
+            await CleanupFailedClientAsync(client);
+
+            LogGateway(
+                LogLevel.Error,
+                exception,
+                "Не удалось подключиться к Discord gateway: {Error}",
+                error
+            );
+            _statusTracker.RecordAttemptFailed(error, tokenInvalid);
+            LogBotActivity(
+                tokenInvalid ? "token-invalid" : "connect-failed",
+                BusinessActivityOutcome.Failed,
+                tokenInvalid ? "Discord отклонил токен бота" : "не удалось подключиться к Discord",
+                new Dictionary<string, string?> { ["error"] = error }
+            );
+            SignalStateChanged();
+            return false;
+        }
+    }
+
+    private async Task CleanupFailedClientAsync(IDiscordGatewayClient client)
+    {
+        await DisposeClientAsync(client);
+        ClearClientReference(client);
+        _voiceJoinCoordinator.ClearAllSessions();
+    }
+
+    private void OnConnectionEstablished(IDiscordGatewayClient client, bool hadConnectedBefore)
+    {
+        if (!ReferenceEquals(client, _client))
+        {
+            return;
+        }
+
+        var latency = client.ReadLatencyMs();
+        ResetSamplingBaseline(client);
+        _voiceJoinCoordinator.ClearAllSessions();
+        _statusTracker.MarkConnected(latency);
+        _nextTokenCheckAtUtc = _timeProvider.GetUtcNow() + ReliabilityOptions.TokenCheckInterval;
+
+        LogGateway(
+            LogLevel.Information,
+            null,
+            "Discord клиент {Action}",
+            hadConnectedBefore ? "переподключён" : "подключён"
+        );
+        LogBotActivity(
+            hadConnectedBefore ? "reconnected" : "connected",
+            BusinessActivityOutcome.Succeeded,
+            hadConnectedBefore ? "восстановил подключение к Discord" : "подключился к Discord",
+            new Dictionary<string, string?>
+            {
+                ["latencyMs"] = latency?.ToString(CultureInfo.InvariantCulture),
+            }
+        );
+        SignalStateChanged();
+    }
+
+    private async Task<bool> WaitForLivenessAsync(
+        IDiscordGatewayClient client,
+        long sinceVersion,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        bool acceptCurrentSessionAlive
+    )
+    {
+        var deadline = _timeProvider.GetUtcNow() + timeout;
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var observedVersion = _livenessSignal.Version;
+            if (observedVersion > sinceVersion && IsSessionAlive(client))
+            {
+                return true;
+            }
+
+            if (acceptCurrentSessionAlive && IsSessionAlive(client))
+            {
+                SampleClientLiveness(client);
+                return true;
+            }
+
+            var remaining = deadline - _timeProvider.GetUtcNow();
+            if (remaining <= TimeSpan.Zero)
+            {
+                return false;
+            }
+
+            var wait =
+                remaining < ReliabilityOptions.WatchdogPollInterval
+                    ? remaining
+                    : ReliabilityOptions.WatchdogPollInterval;
+
+            await _livenessSignal.WaitAsync(
+                observedVersion,
+                wait,
+                _timeProvider,
+                cancellationToken
+            );
+            SampleClientLiveness(client);
+        }
+    }
+
+    private async Task CheckTokenIfDueAsync(
+        IDiscordGatewayClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = _timeProvider.GetUtcNow();
+        if (_nextTokenCheckAtUtc is { } next && now < next)
+        {
+            return;
+        }
+
+        _nextTokenCheckAtUtc = now + ReliabilityOptions.TokenCheckInterval;
+
+        try
+        {
+            // Реальный публичный REST Discord: GET /users/@me с bot-токеном.
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            try
+            {
+                await WaitWithTimeoutAsync(
+                    client.VerifyTokenAsync(probeCts.Token),
+                    ReliabilityOptions.TokenCheckTimeout,
+                    "REST-проверка токена",
+                    cancellationToken
+                );
+            }
+            catch (TimeoutException)
+            {
+                // Общий HttpClient без собственного таймаута: отменяем запрос
+                // явно, иначе он останется висеть фоновой задачей.
+                await probeCts.CancelAsync();
+                throw;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            LogGateway(
+                LogLevel.Warning,
+                null,
+                "REST-проверка токена Discord не завершилась за {Timeout}",
+                ReliabilityOptions.TokenCheckTimeout
+            );
+        }
+        catch (Exception exception) when (IsUnauthorized(exception))
+        {
+            LogGateway(
+                LogLevel.Warning,
+                exception,
+                "Discord отклонил токен при REST-проверке (401)"
+            );
+            if (ReferenceEquals(client, _client))
+            {
+                MarkConnectionLost(
+                    client,
+                    "token-unauthorized",
+                    "Discord отклонил токен бота при REST-проверке (401 Unauthorized)",
+                    tokenInvalid: true,
+                    forceRebuild: true
+                );
+            }
+        }
+        catch (TimeoutException exception)
+        {
+            LogGateway(
+                LogLevel.Warning,
+                exception,
+                "REST-проверка токена Discord не завершилась за {Timeout}",
+                ReliabilityOptions.TokenCheckTimeout
+            );
+        }
+        catch (Exception exception)
+        {
+            LogGateway(
+                LogLevel.Warning,
+                exception,
+                "REST-проверка токена Discord не удалась; gateway не пересоздаётся"
+            );
+        }
+    }
+
+    private void MarkConnectionLost(
+        IDiscordGatewayClient client,
+        string reason,
+        string? error,
+        bool tokenInvalid,
+        bool forceRebuild
+    )
+    {
+        if (!ReferenceEquals(client, _client))
+        {
+            return;
+        }
+
+        var detail = SanitizeDetail(error);
+        if (!_statusTracker.RecordConnectionLost(reason, detail, tokenInvalid))
+        {
+            return;
+        }
+
+        if (forceRebuild)
+        {
+            lock (_recoveryFlagsLock)
+            {
+                _forceRebuildOnRecovery = true;
             }
         }
 
-        return result;
+        _voiceJoinCoordinator.ClearAllSessions();
+        LogGateway(
+            LogLevel.Warning,
+            null,
+            "Discord gateway: соединение потеряно ({Reason}): {Error}",
+            reason,
+            detail
+        );
+        LogBotActivity(
+            tokenInvalid ? "token-invalid" : "connection-lost",
+            BusinessActivityOutcome.Failed,
+            tokenInvalid ? "Discord отклонил токен бота" : "соединение с Discord потеряно",
+            new Dictionary<string, string?> { ["reason"] = reason, ["error"] = detail }
+        );
+        SignalWake();
+        SignalStateChanged();
     }
 
-    private void LogBotActivity(string action, BusinessActivityOutcome outcome, string summary) =>
-        businessActivity.Log(
-            new BusinessActivity
-            {
-                Category = "discord-bot",
-                Action = action,
-                Outcome = outcome,
-                ActorType = "service",
-                ActorDisplayName = "MARS.Discord",
-                Platform = "Discord",
-                SubjectType = "discord-bot",
-                Summary = summary,
-            }
+    private void RecordClientAlive(DiscordClient discordClient, string source)
+    {
+        if (_client is not { } client || !ReferenceEquals(client.Client, discordClient))
+        {
+            return;
+        }
+
+        RecordClientAlive(client, source);
+    }
+
+    private void RecordClientAlive(IDiscordGatewayClient client, string source)
+    {
+        if (!ReferenceEquals(client, _client))
+        {
+            return;
+        }
+
+        var latency = client.ReadLatencyMs();
+        _statusTracker.RecordHeartbeat(latency);
+        SignalLiveness();
+        LogGateway(
+            LogLevel.Debug,
+            null,
+            "Discord gateway: подтверждение жизни ({Source}), ping={LatencyMs} мс",
+            source,
+            latency
         );
+    }
+
+    private Task HandleSessionCreatedAsync(DiscordClient client, SessionCreatedEventArgs args)
+    {
+        RecordClientAlive(client, "session-created");
+        return Task.CompletedTask;
+    }
+
+    private Task HandleSessionResumedAsync(DiscordClient client, SessionResumedEventArgs args)
+    {
+        RecordClientAlive(client, "session-resumed");
+        return Task.CompletedTask;
+    }
+
+    private bool SampleClientLiveness(IDiscordGatewayClient client)
+    {
+        var latency = client.ReadLatencyMs();
+        var received = client.ReadReceivedFrames();
+        bool changed;
+
+        lock (_sampleLock)
+        {
+            changed = latency != _sampledLatencyMs || received != _sampledReceivedFrames;
+            if (!changed)
+            {
+                return false;
+            }
+
+            _sampledLatencyMs = latency;
+            _sampledReceivedFrames = received;
+        }
+
+        _statusTracker.RecordHeartbeat(latency);
+        SignalLiveness();
+        return true;
+    }
+
+    private void ResetSamplingBaseline(IDiscordGatewayClient client)
+    {
+        lock (_sampleLock)
+        {
+            _sampledLatencyMs = client.ReadLatencyMs();
+            _sampledReceivedFrames = client.ReadReceivedFrames();
+        }
+    }
+
+    private void SignalWake() => _wakeSignal.Signal();
+
+    private void SignalStateChanged() => _stateSignal.Signal();
+
+    private void SignalLiveness() => _livenessSignal.Signal();
+
+    private async Task WaitForWakeOrDelayAsync(
+        long observedVersion,
+        TimeSpan delay,
+        CancellationToken cancellationToken
+    )
+    {
+        if (delay <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        await _wakeSignal.WaitAsync(observedVersion, delay, _timeProvider, cancellationToken);
+    }
+
+    private async Task WaitWithTimeoutAsync(
+        Task task,
+        TimeSpan timeout,
+        string operation,
+        CancellationToken cancellationToken
+    )
+    {
+        using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var delayTask = Task.Delay(timeout, _timeProvider, waitCts.Token);
+        var completed = await Task.WhenAny(task, delayTask);
+        if (completed == delayTask)
+        {
+            _ = ObserveBackgroundTaskAsync(task, operation);
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new TimeoutException(
+                $"Операция Discord {operation} не завершилась за {timeout.TotalSeconds:0.#} с"
+            );
+        }
+
+        await waitCts.CancelAsync();
+        await task;
+    }
+
+    private async Task DisposeClientAsync(IDiscordGatewayClient client)
+    {
+        try
+        {
+            await client.DisconnectAsync().WaitAsync(ReliabilityOptions.ShutdownTimeout);
+        }
+        catch (TimeoutException)
+        {
+            LogGateway(
+                LogLevel.Warning,
+                null,
+                "Отключение Discord клиента не завершилось за {Timeout}",
+                ReliabilityOptions.ShutdownTimeout
+            );
+        }
+        catch (Exception exception)
+        {
+            LogGateway(LogLevel.Warning, exception, "Ошибка отключения Discord клиента");
+        }
+
+        try
+        {
+            await Task.Run(client.Dispose).WaitAsync(ReliabilityOptions.ShutdownTimeout);
+        }
+        catch (TimeoutException)
+        {
+            LogGateway(
+                LogLevel.Warning,
+                null,
+                "Освобождение Discord клиента не завершилось за {Timeout}",
+                ReliabilityOptions.ShutdownTimeout
+            );
+        }
+        catch (Exception exception)
+        {
+            LogGateway(LogLevel.Warning, exception, "Ошибка освобождения Discord клиента");
+        }
+    }
+
+    private void ClearClientReference(IDiscordGatewayClient client)
+    {
+        if (!ReferenceEquals(_client, client))
+        {
+            return;
+        }
+
+        _client = null;
+        lock (_sampleLock)
+        {
+            _sampledLatencyMs = null;
+            _sampledReceivedFrames = -1;
+        }
+    }
+
+    private async Task ObserveBackgroundTaskAsync(Task task, string operation)
+    {
+        try
+        {
+            await task;
+        }
+        catch (Exception exception)
+        {
+            LogGateway(
+                LogLevel.Warning,
+                exception,
+                "Фоновая операция Discord {Operation} завершилась ошибкой",
+                operation
+            );
+        }
+    }
+
+    private static bool IsSessionAlive(IDiscordGatewayClient client)
+    {
+        try
+        {
+            return client.IsSessionConnected;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsUnauthorized(Exception exception) =>
+        exception is UnauthorizedException
+        || exception.InnerException is UnauthorizedException
+        || exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized }
+        || exception.InnerException
+            is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized };
+
+    private string DescribeException(Exception exception)
+    {
+        var parts = new List<string>();
+        for (
+            var current = exception;
+            current is not null && parts.Count < 4;
+            current = current.InnerException
+        )
+        {
+            var message = SanitizeDetail(current.Message);
+            var typeName = current.GetType().Name;
+            parts.Add(message is null ? typeName : $"{typeName}: {message}");
+        }
+
+        return SanitizeDetail(string.Join(" -> ", parts)) ?? exception.GetType().Name;
+    }
+
+    private string? SanitizeDetail(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var text = value.Trim();
+        if (!string.IsNullOrWhiteSpace(_configuration.Token))
+        {
+            text = text.Replace(_configuration.Token, "***", StringComparison.Ordinal);
+        }
+
+        text = SecretValuePattern.Replace(text, "$1***");
+        text = BotSecretPattern.Replace(text, "$1***");
+
+        return text.Length <= 300 ? text : text[..300];
+    }
+
+    private void LogGateway(
+        LogLevel level,
+        Exception? exception,
+        string message,
+        params object?[] args
+    )
+    {
+        if (!logger.IsEnabled(level))
+        {
+            return;
+        }
+
+        var extra = exception is null ? 0 : 1;
+        var values = new object?[args.Length + extra];
+        for (var index = 0; index < args.Length; index++)
+        {
+            values[index] = SanitizeLogValue(args[index]);
+        }
+
+        if (exception is not null)
+        {
+            values[^1] = DescribeException(exception);
+            message += " [Exception: {ExceptionDetail}]";
+        }
+
+        logger.Log(level, null, message, values);
+    }
+
+    private object? SanitizeLogValue(object? value) =>
+        value switch
+        {
+            null => null,
+            string text => SanitizeDetail(text),
+            Exception exception => DescribeException(exception),
+            _ => value,
+        };
+
+    private void LogBotActivity(
+        string action,
+        BusinessActivityOutcome outcome,
+        string summary,
+        IReadOnlyDictionary<string, string?>? metadata = null,
+        Exception? exception = null
+    )
+    {
+        if (exception is not null)
+        {
+            var details = metadata is null
+                ? new Dictionary<string, string?>()
+                : new Dictionary<string, string?>(metadata);
+            details["error"] = DescribeException(exception);
+            metadata = details;
+        }
+
+        var activity = new BusinessActivity
+        {
+            Category = "discord-bot",
+            Action = action,
+            Outcome = outcome,
+            Level =
+                outcome == BusinessActivityOutcome.Failed
+                    ? BusinessActivityLevel.Error
+                    : BusinessActivityLevel.Information,
+            ActorType = "service",
+            ActorDisplayName = "MARS.Discord",
+            Platform = "Discord",
+            SubjectType = "discord-bot",
+            Summary = summary,
+            Metadata = metadata,
+        };
+
+        businessActivity.Log(activity);
+    }
 
     private async Task HandleMessageCreatedAsync(DiscordClient client, MessageCreatedEventArgs args)
     {
@@ -903,7 +1939,7 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Ошибка обработки MessageCreated обработчиком");
+                LogGateway(LogLevel.Error, ex, "Ошибка обработки MessageCreated обработчиком");
             }
         }
     }
@@ -930,7 +1966,7 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Ошибка обработки VoiceStateUpdated обработчиком");
+                LogGateway(LogLevel.Error, ex, "Ошибка обработки VoiceStateUpdated обработчиком");
             }
         }
     }
@@ -965,7 +2001,7 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Ошибка обработки InteractionCreated обработчиком");
+                LogGateway(LogLevel.Error, ex, "Ошибка обработки InteractionCreated обработчиком");
             }
         }
     }
@@ -990,7 +2026,11 @@ public class DiscordGatewayService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Ошибка обработки ComponentInteractionCreated обработчиком");
+                LogGateway(
+                    LogLevel.Error,
+                    ex,
+                    "Ошибка обработки ComponentInteractionCreated обработчиком"
+                );
             }
         }
     }

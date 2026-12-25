@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MARS.Discord\MARS.Discord.Host\MARS.Discord.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Commands\MARS.Commands.Application\MARS.Commands.Application.csproj" />
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>
 </Project>

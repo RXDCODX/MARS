@@ -120,7 +120,10 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 
@@ -142,6 +145,14 @@ public sealed class CommandResponseDelivery(
     )
     {
         if (!ulong.TryParse(payload.ReplyTo, out var channelId))
+        {
+            return;
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(payload.InteractionCorrelationId)
+            && await TrySendDiscordInteractionAsync(payload, cancellationToken)
+        )
         {
             return;
         }
@@ -185,12 +196,63 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 
         var text = ApplyMention(payload.Text, BuildMention(payload), DiscordMaxLength);
         await grpcClient.Discord.SendMessageAsync(channelId.ToString(), text, cancellationToken);
+    }
+
+    private async Task<bool> TrySendDiscordInteractionAsync(
+        CommandResponsePayload payload,
+        CancellationToken cancellationToken
+    )
+    {
+        var request = new ProtoDiscord.DiscordInteractionResponseRequest
+        {
+            CorrelationId = payload.InteractionCorrelationId!,
+            Text = payload.Text ?? string.Empty,
+        };
+
+        if (payload.Attachments is { Count: > 0 })
+        {
+            foreach (var attachment in payload.Attachments)
+            {
+                request.Attachments.Add(
+                    new ProtoDiscord.DiscordInteractionAttachment
+                    {
+                        Url = attachment.Url,
+                        FileName = attachment.FileName ?? string.Empty,
+                        MimeType = attachment.MimeType ?? string.Empty,
+                        Caption = attachment.Caption ?? string.Empty,
+                        MediaKind = (int)attachment.Kind,
+                    }
+                );
+            }
+        }
+
+        try
+        {
+            var result = await grpcClient.Discord.DeliverInteractionResponseAsync(
+                request,
+                cancellationToken
+            );
+
+            return result.Status == ProtoDiscord.DiscordInteractionDeliveryStatus.Delivered;
+        }
+        catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Interaction мог истечь или MARS.Discord недоступен — ответ уйдёт в канал.
+            logger?.LogDebug(
+                "Interaction delivery failed; falling back to channel message ({Status})",
+                ex.StatusCode
+            );
+            return false;
+        }
     }
 
     private async Task SendDiscordAttachmentAsync(
@@ -215,7 +277,10 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 
@@ -288,8 +353,8 @@ public sealed class CommandResponseDelivery(
                 {
                     // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
                     logger?.LogDebug(
-                        ex,
-                        "Reply delivery failed; falling back to non-reply message"
+                        "Reply delivery failed; falling back to non-reply message ({Status})",
+                        ex.StatusCode
                     );
                 }
             }
@@ -339,7 +404,10 @@ public sealed class CommandResponseDelivery(
             catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 // Ожидаемый best-effort fallback: reply недоступен, пробуем обычную отправку.
-                logger?.LogDebug(ex, "Reply delivery failed; falling back to non-reply message");
+                logger?.LogDebug(
+                    "Reply delivery failed; falling back to non-reply message ({Status})",
+                    ex.StatusCode
+                );
             }
         }
 

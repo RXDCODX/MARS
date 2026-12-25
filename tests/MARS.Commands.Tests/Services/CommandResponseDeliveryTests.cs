@@ -8,6 +8,7 @@ using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Platform.Infrastructure.Grpc.Twitch;
 using MARS.Shared.Contracts.Twitch.Control;
 using Moq;
+using ProtoDiscord = MARS.Shared.Contracts.Discord.Control;
 
 namespace MARS.Commands.Tests.Services;
 
@@ -284,6 +285,207 @@ public sealed class CommandResponseDeliveryTests
     }
 
     [Fact]
+    public async Task DiscordInteractionDeliveryIsUsedForSlashResponse()
+    {
+        var grpc = new Mock<IMarsGrpcClient>();
+        var discord = new Mock<IDiscordApi>();
+        grpc.SetupGet(client => client.Discord).Returns(discord.Object);
+        discord
+            .Setup(client =>
+                client.DeliverInteractionResponseAsync(
+                    It.Is<ProtoDiscord.DiscordInteractionResponseRequest>(request =>
+                        request.CorrelationId == "corr-1"
+                        && request.Text == "ответ"
+                        && request.Attachments.Count == 1
+                        && request.Attachments[0].Url == "https://example.test/file"
+                        && request.Attachments[0].FileName == "file.txt"
+                        && request.Attachments[0].MimeType == "text/plain"
+                        && request.Attachments[0].Caption == "подпись"
+                        && request.Attachments[0].MediaKind == 3
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new ProtoDiscord.DiscordInteractionResponseResult
+                {
+                    Status = ProtoDiscord.DiscordInteractionDeliveryStatus.Delivered,
+                }
+            );
+
+        await new CommandResponseDelivery(grpc.Object).SendAsync(
+            InteractionPayload(),
+            TestContext.Current.CancellationToken
+        );
+
+        discord.Verify(
+            client =>
+                client.SendMessageAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+        discord.Verify(
+            client =>
+                client.SendFileAsync(
+                    It.IsAny<ProtoDiscord.DiscordFileSendRequest>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task DiscordInteractionNotFoundFallsBackToChannelWithoutMentionInInteraction()
+    {
+        var grpc = new Mock<IMarsGrpcClient>();
+        var discord = new Mock<IDiscordApi>();
+        grpc.SetupGet(client => client.Discord).Returns(discord.Object);
+        discord
+            .Setup(client =>
+                client.DeliverInteractionResponseAsync(
+                    It.IsAny<ProtoDiscord.DiscordInteractionResponseRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new ProtoDiscord.DiscordInteractionResponseResult
+                {
+                    Status = ProtoDiscord.DiscordInteractionDeliveryStatus.NotFound,
+                }
+            );
+        discord
+            .Setup(client =>
+                client.SendMessageAsync("42", It.IsAny<string>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(Task.CompletedTask);
+
+        await new CommandResponseDelivery(grpc.Object).SendAsync(
+            Payload("Discord", "42", null, "ответ", "99", "user") with
+            {
+                InteractionCorrelationId = "corr-expired",
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        discord.Verify(
+            client => client.SendMessageAsync("42", "<@99> ответ", It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        discord.Verify(
+            client =>
+                client.DeliverInteractionResponseAsync(
+                    It.Is<ProtoDiscord.DiscordInteractionResponseRequest>(request =>
+                        request.CorrelationId == "corr-expired"
+                        && request.Text == "ответ"
+                        && !request.Text.Contains("<@99>", StringComparison.Ordinal)
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task DiscordInteractionRpcFailureFallsBackToChannel()
+    {
+        var grpc = new Mock<IMarsGrpcClient>();
+        var discord = new Mock<IDiscordApi>();
+        grpc.SetupGet(client => client.Discord).Returns(discord.Object);
+        discord
+            .Setup(client =>
+                client.DeliverInteractionResponseAsync(
+                    It.IsAny<ProtoDiscord.DiscordInteractionResponseRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new RpcException(new Status(StatusCode.Unavailable, "discord down")));
+        discord
+            .Setup(client =>
+                client.SendMessageAsync("42", It.IsAny<string>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(Task.CompletedTask);
+
+        await new CommandResponseDelivery(grpc.Object).SendAsync(
+            Payload("Discord", "42", null, "ответ", "99", "user") with
+            {
+                InteractionCorrelationId = "corr-1",
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        discord.Verify(
+            client => client.SendMessageAsync("42", "<@99> ответ", It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task DiscordInteractionFailureFallsBackToChannelFiles()
+    {
+        var grpc = new Mock<IMarsGrpcClient>();
+        var discord = new Mock<IDiscordApi>();
+        grpc.SetupGet(client => client.Discord).Returns(discord.Object);
+        discord
+            .Setup(client =>
+                client.DeliverInteractionResponseAsync(
+                    It.IsAny<ProtoDiscord.DiscordInteractionResponseRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new ProtoDiscord.DiscordInteractionResponseResult
+                {
+                    Status = ProtoDiscord.DiscordInteractionDeliveryStatus.Failed,
+                }
+            );
+        discord
+            .Setup(client =>
+                client.SendFileAsync(
+                    It.IsAny<ProtoDiscord.DiscordFileSendRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(Task.CompletedTask);
+
+        var payload = Payload("Discord", "42", null, "ответ", "99", "user") with
+        {
+            InteractionCorrelationId = "corr-1",
+            Attachments =
+            [
+                new CommandAttachment(
+                    CommandAttachmentKind.File,
+                    "https://example.test/file",
+                    "подпись",
+                    "file.txt",
+                    "text/plain"
+                ),
+            ],
+        };
+
+        await new CommandResponseDelivery(grpc.Object).SendAsync(
+            payload,
+            TestContext.Current.CancellationToken
+        );
+
+        discord.Verify(
+            client =>
+                client.SendFileAsync(
+                    It.Is<ProtoDiscord.DiscordFileSendRequest>(request =>
+                        request.ChannelId == "42"
+                        && request.FileUrl == "https://example.test/file"
+                        && request.Caption == "<@99> подпись"
+                        && request.ReplyToMessageId == 0
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
     public void OldPayloadWithoutCallerFieldsDeserializes()
     {
         var payload = JsonSerializer.Deserialize<CommandResponsePayload>(
@@ -294,6 +496,41 @@ public sealed class CommandResponseDeliveryTests
         Assert.Null(payload.CallerId);
         Assert.Null(payload.CallerUserName);
         Assert.Null(payload.CallerDisplayName);
+        Assert.Null(payload.InteractionCorrelationId);
+    }
+
+    [Fact]
+    public void CorrelationSurvivesPayloadSerialization()
+    {
+        var payload = Payload("Discord", "42", null, "ответ", "99", "user") with
+        {
+            InteractionCorrelationId = "corr-1",
+        };
+
+        var restored = JsonSerializer.Deserialize<CommandResponsePayload>(
+            JsonSerializer.Serialize(payload)
+        );
+
+        Assert.NotNull(restored);
+        Assert.Equal("corr-1", restored.InteractionCorrelationId);
+    }
+
+    private static CommandResponsePayload InteractionPayload()
+    {
+        return Payload("Discord", "42", null, "ответ", "99", "user") with
+        {
+            InteractionCorrelationId = "corr-1",
+            Attachments =
+            [
+                new CommandAttachment(
+                    CommandAttachmentKind.File,
+                    "https://example.test/file",
+                    "подпись",
+                    "file.txt",
+                    "text/plain"
+                ),
+            ],
+        };
     }
 
     private static CommandResponsePayload Payload(

@@ -1,6 +1,7 @@
 using MARS.Discord.Infrastructure.Services.LinkRules;
 using MARS.Platform.Infrastructure.Grpc;
 using MARS.Platform.Infrastructure.Grpc.Settings;
+using MARS.Shared.Kernel.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -70,6 +71,103 @@ public class GrpcLinkRuleProviderTests
         Assert.False(view.MasterEnabled);
         Assert.Empty(view.Rules);
     }
+
+    [Fact]
+    public async Task FailureIsNotCachedAsEmptySuccess()
+    {
+        var (provider, api, _) = Create();
+        api.SetupSequence(client => client.GetLinkRulesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("gRPC недоступен"))
+            .ReturnsAsync(new LinkRulesSnapshot(true, [Rule()]));
+
+        var failed = await provider.GetAsync(TestContext.Current.CancellationToken);
+        var recovered = await provider.GetAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(failed.Rules);
+        Assert.Equal("https://fixupx.example/$1", Assert.Single(recovered.Rules).Replacement);
+        api.Verify(
+            client => client.GetLinkRulesAsync(It.IsAny<CancellationToken>()),
+            Times.Exactly(2)
+        );
+    }
+
+    [Fact]
+    public async Task TryLoadReturnsNullWhenSourceUnavailable()
+    {
+        var (provider, api, _) = Create();
+        api.Setup(client => client.GetLinkRulesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("gRPC недоступен"));
+
+        var view = await provider.TryLoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(view);
+    }
+
+    [Fact]
+    public async Task TryLoadDoesNotFallBackToStaleCachedSnapshot()
+    {
+        var (provider, api, time) = Create();
+        api.SetupSequence(client => client.GetLinkRulesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LinkRulesSnapshot(true, [Rule()]))
+            .ThrowsAsync(new InvalidOperationException("gRPC недоступен"));
+
+        var cached = await provider.GetAsync(TestContext.Current.CancellationToken);
+        time.UtcNow = time.UtcNow.AddSeconds(46);
+
+        var loaded = await provider.TryLoadAsync(TestContext.Current.CancellationToken);
+        var liveFallback = await provider.GetAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(loaded);
+        Assert.Same(cached, liveFallback);
+    }
+
+    [Fact]
+    public async Task TryLoadReturnsLoadedEmptySnapshot()
+    {
+        var (provider, api, _) = Create();
+        api.Setup(client => client.GetLinkRulesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LinkRulesSnapshot(false, []));
+
+        var view = await provider.TryLoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(view);
+        Assert.False(view.MasterEnabled);
+        Assert.Empty(view.Rules);
+    }
+
+    [Fact]
+    public async Task TryLoadRefreshesSnapshotForBackfill()
+    {
+        var (provider, api, _) = Create();
+        api.SetupSequence(client => client.GetLinkRulesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("gRPC недоступен"))
+            .ReturnsAsync(new LinkRulesSnapshot(true, [Rule()]));
+
+        var failed = await provider.TryLoadAsync(TestContext.Current.CancellationToken);
+        var loaded = await provider.TryLoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(failed);
+        Assert.NotNull(loaded);
+        Assert.Single(loaded.Rules);
+        api.Verify(
+            client => client.GetLinkRulesAsync(It.IsAny<CancellationToken>()),
+            Times.Exactly(2)
+        );
+    }
+
+    private static LinkRuleDefinition Rule() =>
+        new(
+            Guid.NewGuid(),
+            0,
+            true,
+            @"https?://(?:www\.)?twitter\.com/(\S+)",
+            "https://fixupx.example/$1",
+            LinkRuleAction.Reply,
+            LinkRulePlatform.Discord,
+            LinkRuleChatScope.All,
+            false,
+            []
+        );
 
     private static (
         GrpcLinkRuleProvider Provider,

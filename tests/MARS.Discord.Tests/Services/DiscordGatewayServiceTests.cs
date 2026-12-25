@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using DSharpPlus;
 using DSharpPlus.EventArgs;
@@ -8,6 +9,7 @@ using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Shared.Kernel.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -62,6 +64,23 @@ public class DiscordGatewayServiceTests
 
         Assert.False(_service.IsConnected);
         Assert.Null(_service.Client);
+
+        var status = _service.GetGatewayStatus();
+        Assert.Equal(DiscordGatewayConnectionState.Faulted, status.State);
+        Assert.Equal("token-missing", status.LastDisconnectReason);
+        Assert.NotNull(status.LastError);
+        _activities.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "discord-bot"
+                        && entry.Action == "token-invalid"
+                        && entry.Outcome == BusinessActivityOutcome.Failed
+                    )
+                ),
+            Times.Once
+        );
+        Assert.Null(await _service.EnsureConnectedAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -297,6 +316,585 @@ public class DiscordGatewayServiceTests
         Assert.False(DiscordGatewayService.IsOwnReply([History(2, reference: 1, own: false)], 1));
     }
 
+    [Fact]
+    public async Task ImmediateStopAfterStartIsSafeAndStopsSupervisor()
+    {
+        var connectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        factory.CreateClient = () =>
+            new FakeDiscordGatewayClient { ConnectHandler = _ => connectGate.Task };
+
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        await service.StopAsync(TestContext.Current.CancellationToken);
+        connectGate.TrySetCanceled(TestContext.Current.CancellationToken);
+
+        Assert.False(service.IsSupervisorRunning);
+        Assert.False(service.IsConnected);
+        Assert.All(factory.Created, client => Assert.True(client.Disposed));
+        Assert.True(factory.Created.Count <= 1);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.True(factory.Created.Count <= 1);
+    }
+
+    [Fact]
+    public async Task RepeatedStartAndStopKeepsSingleSupervisor()
+    {
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        await service.StartAsync(ct);
+        await Task.Delay(50, ct);
+
+        Assert.Single(factory.Created);
+        var first = factory.Created[0];
+
+        await service.StopAsync(ct);
+        Assert.False(service.IsSupervisorRunning);
+        Assert.True(first.Disposed);
+        await service.StopAsync(ct);
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        Assert.Equal(2, factory.Created.Count);
+        await service.StopAsync(ct);
+        Assert.False(service.IsSupervisorRunning);
+    }
+
+    [Fact]
+    public async Task EnsureConnectedDuringStopDoesNotStartSecondSupervisor()
+    {
+        var connectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var disconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        factory.CreateClient = () =>
+            new FakeDiscordGatewayClient
+            {
+                ConnectHandler = _ => connectGate.Task,
+                DisconnectHandler = _ => disconnectGate.Task,
+            };
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => factory.Created.Count == 1);
+
+        var stopTask = service.StopAsync(ct);
+        var result = await service.EnsureConnectedAsync(ct);
+        disconnectGate.TrySetResult();
+        connectGate.TrySetCanceled(ct);
+        await stopTask;
+
+        Assert.Null(result);
+        Assert.Single(factory.Created);
+        Assert.False(service.IsSupervisorRunning);
+    }
+
+    [Fact]
+    public async Task EnsureConnectedReturnsConnectedClient()
+    {
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        var ct = TestContext.Current.CancellationToken;
+
+        var client = await service.EnsureConnectedClientAsync(ct);
+
+        Assert.NotNull(client);
+        Assert.Same(factory.Created.Single(), client);
+        Assert.True(service.IsConnected);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task EnsureConnectedTimesOutWithoutConnection()
+    {
+        var connectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        factory.CreateClient = () =>
+            new FakeDiscordGatewayClient { ConnectHandler = _ => connectGate.Task };
+        service.ReliabilityOptions.EnsureConnectedTimeout = TimeSpan.FromMilliseconds(50);
+        var ct = TestContext.Current.CancellationToken;
+
+        var client = await service
+            .EnsureConnectedClientAsync(ct)
+            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        Assert.Null(client);
+        Assert.False(service.IsConnected);
+        connectGate.TrySetCanceled(ct);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task SupervisorDetectsSessionLossAndReconnectsUsingRealSignals()
+    {
+        var reconnectStarted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        var client = factory.Created.Single();
+        client.ReconnectHandler = async self =>
+        {
+            reconnectStarted.TrySetResult();
+            await reconnectGate.Task;
+            self.IsSessionConnected = true;
+            self.LatencyMs = 30;
+            self.EventsReceived++;
+        };
+
+        client.IsSessionConnected = false;
+
+        await WaitUntilAsync(() =>
+            service.GetGatewayStatus() is { State: DiscordGatewayConnectionState.Reconnecting }
+        );
+        Assert.Equal("session-not-connected", service.GetGatewayStatus().LastDisconnectReason);
+        await reconnectStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.False(service.IsConnected);
+        reconnectGate.TrySetResult();
+
+        await WaitUntilAsync(() => service.IsConnected);
+        Assert.Equal(1, client.ReconnectCalls);
+        Assert.Equal(DiscordGatewayConnectionState.Connected, service.GetGatewayStatus().State);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task WatchdogDetectsHeartbeatTimeoutByPolling()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.HeartbeatInterval = TimeSpan.FromMilliseconds(50);
+            options.MissedHeartbeatsBeforeReconnect = 2;
+            options.WatchdogPollInterval = TimeSpan.FromMilliseconds(20);
+            options.ReconnectTimeout = TimeSpan.FromSeconds(5);
+        });
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        var client = factory.Created.Single();
+        client.ReconnectHandler = _ => reconnectGate.Task;
+
+        await WaitUntilAsync(() =>
+            service.GetGatewayStatus()
+                is {
+                    State: DiscordGatewayConnectionState.Reconnecting,
+                    LastDisconnectReason: "heartbeat-timeout"
+                }
+        );
+
+        await service.StopAsync(ct);
+        reconnectGate.TrySetCanceled(ct);
+        Assert.False(service.IsSupervisorRunning);
+    }
+
+    [Fact]
+    public async Task TokenCheckUnauthorizedMovesGatewayToFaultedWithRebuild()
+    {
+        var created = 0;
+        var (service, factory) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.TokenCheckInterval = TimeSpan.Zero;
+            options.InitialReconnectDelay = TimeSpan.FromSeconds(5);
+        });
+        factory.CreateClient = () =>
+        {
+            var client = new FakeDiscordGatewayClient();
+            if (Interlocked.Increment(ref created) == 1)
+            {
+                client.VerifyTokenHandler = (_, _) =>
+                    throw new HttpRequestException(
+                        "401 Unauthorized",
+                        null,
+                        HttpStatusCode.Unauthorized
+                    );
+            }
+            else
+            {
+                client.ConnectHandler = _ =>
+                    throw new HttpRequestException(
+                        "401 Unauthorized",
+                        null,
+                        HttpStatusCode.Unauthorized
+                    );
+            }
+
+            return client;
+        };
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() =>
+            service.GetGatewayStatus()
+                is {
+                    State: DiscordGatewayConnectionState.Faulted,
+                    LastDisconnectReason: "token-unauthorized"
+                }
+            && factory.Created.Count >= 2
+            && factory.Created[0].Disposed
+        );
+
+        Assert.True(factory.Created[0].VerifyTokenCalls >= 1);
+        Assert.True(factory.Created[0].Disposed);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task TokenCheckNetworkErrorDoesNotRebuildOrDisconnect()
+    {
+        var verifyCalls = 0;
+        var verifyAttempted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.TokenCheckInterval = TimeSpan.FromMilliseconds(100);
+        });
+        factory.CreateClient = () =>
+            new FakeDiscordGatewayClient
+            {
+                VerifyTokenHandler = (_, _) =>
+                {
+                    Interlocked.Increment(ref verifyCalls);
+                    verifyAttempted.TrySetResult();
+                    throw new HttpRequestException("network down");
+                },
+            };
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        await verifyAttempted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        await Task.Delay(50, ct);
+
+        Assert.Single(factory.Created);
+        Assert.True(service.IsConnected);
+        Assert.Equal(DiscordGatewayConnectionState.Connected, service.GetGatewayStatus().State);
+        Assert.Equal(0, factory.Created[0].ReconnectCalls);
+        Assert.Equal(0, factory.Created[0].DisposeCalls);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task ConnectFailureSanitizesTokenInLogsAndActivities()
+    {
+        const string token = "super.secret.bot-token-1234567890";
+        var logger = new RecordingLogger<DiscordGatewayService>();
+        var activities = new Mock<IBusinessActivityLogger>();
+        var factory = new FakeDiscordGatewayClientFactory();
+        factory.CreateClient = () =>
+            new FakeDiscordGatewayClient
+            {
+                ConnectHandler = _ =>
+                    throw new HttpRequestException(
+                        $"boom {token} https://discord.com/api/v10?token={token}"
+                    ),
+            };
+        var service = new DiscordGatewayService(
+            Options.Create(new DiscordConfig { Token = token }),
+            activities.Object,
+            logger
+        )
+        {
+            ClientFactory = factory,
+        };
+        UseFastOptions(service.ReliabilityOptions);
+        service.ReliabilityOptions.InitialReconnectDelay = TimeSpan.FromSeconds(5);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.GetGatewayStatus().LastError is not null);
+
+        Assert.NotEmpty(logger.Entries);
+        Assert.All(
+            logger.Entries,
+            entry =>
+            {
+                Assert.DoesNotContain(token, entry.Message, StringComparison.Ordinal);
+                Assert.Null(entry.Exception);
+            }
+        );
+        Assert.All(
+            activities
+                .Invocations.Where(invocation =>
+                    invocation.Method.Name == nameof(IBusinessActivityLogger.Log)
+                    && invocation.Arguments.Count > 0
+                )
+                .Select(invocation => (BusinessActivity)invocation.Arguments[0]),
+            activity =>
+            {
+                Assert.DoesNotContain(token, activity.Summary, StringComparison.Ordinal);
+                if (activity.Metadata is not null)
+                {
+                    Assert.All(
+                        activity.Metadata.Values,
+                        value =>
+                            Assert.DoesNotContain(
+                                token,
+                                value ?? string.Empty,
+                                StringComparison.Ordinal
+                            )
+                    );
+                }
+            }
+        );
+        activities.Verify(
+            loggerMock => loggerMock.Log(It.IsAny<BusinessActivity>(), It.IsAny<Exception>()),
+            Times.Never
+        );
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task ChannelMessagesThrowWhenGatewayUnavailable()
+    {
+        await Assert.ThrowsAsync<DiscordGatewayUnavailableException>(() =>
+            _service.GetChannelMessagesAsync(10, 0, 50, TestContext.Current.CancellationToken)
+        );
+    }
+
+    [Fact]
+    public async Task SoftReconnectIgnoresMetricChangeBeforeReconnectStart()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, _) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.ReconnectTimeout = TimeSpan.FromMilliseconds(100);
+        });
+        var client = new FakeDiscordGatewayClient
+        {
+            LatencyMs = 25,
+            EventsReceived = 1,
+            ReconnectHandler = _ => reconnectGate.Task,
+        };
+        InvokePrivate(service, "ResetSamplingBaseline", client);
+
+        // Изменение, случившееся после прошлого опроса, но до старта reconnect.
+        client.LatencyMs = 40;
+        client.EventsReceived = 5;
+
+        var result = await InvokePrivateAsync<bool>(
+            service,
+            "TrySoftReconnectAsync",
+            client,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result);
+        Assert.Equal(1, client.ReconnectCalls);
+        reconnectGate.TrySetCanceled(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SoftReconnectRequiresSessionAliveEvenWhenMetricsChange()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, _) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.ReconnectTimeout = TimeSpan.FromMilliseconds(100);
+        });
+        var client = new FakeDiscordGatewayClient
+        {
+            LatencyMs = 25,
+            EventsReceived = 1,
+            IsSessionConnected = false,
+            ReconnectHandler = self =>
+            {
+                self.LatencyMs = 40;
+                self.EventsReceived += 5;
+                return reconnectGate.Task;
+            },
+        };
+        InvokePrivate(service, "ResetSamplingBaseline", client);
+
+        var result = await InvokePrivateAsync<bool>(
+            service,
+            "TrySoftReconnectAsync",
+            client,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result);
+        Assert.Equal(1, client.ReconnectCalls);
+        reconnectGate.TrySetCanceled(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SoftReconnectWithoutSessionLivenessDoesNotMarkConnected()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.ReconnectTimeout = TimeSpan.FromSeconds(5);
+        });
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        var client = factory.Created.Single();
+        client.ReconnectHandler = self =>
+        {
+            self.LatencyMs = 40;
+            self.EventsReceived += 5;
+            return reconnectGate.Task;
+        };
+
+        client.IsSessionConnected = false;
+        await WaitUntilAsync(() => client.ReconnectCalls == 1);
+        await Task.Delay(100, ct);
+
+        var snapshot = service.GetGatewayStatus();
+        Assert.NotEqual(DiscordGatewayConnectionState.Connected, snapshot.State);
+        Assert.Equal(1, client.ReconnectCalls);
+        Assert.Equal(1, snapshot.ReconnectAttempts);
+        Assert.True(snapshot.LastConnectedAtUtc is not null);
+
+        reconnectGate.TrySetCanceled(ct);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task TokenCheckTimeoutCancelsHungRequest()
+    {
+        var tokenObserved = new TaskCompletionSource<CancellationToken>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.TokenCheckInterval = TimeSpan.FromMilliseconds(100);
+            options.TokenCheckTimeout = TimeSpan.FromMilliseconds(50);
+        });
+        factory.CreateClient = () =>
+            new FakeDiscordGatewayClient
+            {
+                VerifyTokenHandler = async (_, token) =>
+                {
+                    tokenObserved.TrySetResult(token);
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                },
+            };
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        var token = await tokenObserved.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        await WaitUntilAsync(() => token.IsCancellationRequested);
+
+        Assert.True(service.IsConnected);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task InitialConnectFailureCountsAttemptAndUsesOneSecondBackoff()
+    {
+        var time = new ManualTimeProvider();
+        var factory = new FakeDiscordGatewayClientFactory(() =>
+            new FakeDiscordGatewayClient
+            {
+                ConnectHandler = _ => throw new HttpRequestException("network down"),
+            }
+        );
+        var service = new DiscordGatewayService(
+            Options.Create(new DiscordConfig { Token = "test-token" }),
+            Mock.Of<IBusinessActivityLogger>(),
+            NullLogger<DiscordGatewayService>.Instance,
+            time
+        )
+        {
+            ClientFactory = factory,
+        };
+        service.ReliabilityOptions.WatchdogPollInterval = TimeSpan.FromMilliseconds(10);
+        service.ReliabilityOptions.InitialReconnectDelay = TimeSpan.FromSeconds(1);
+        service.ReliabilityOptions.MaxReconnectDelay = TimeSpan.FromSeconds(60);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.GetGatewayStatus().LastError is not null);
+        var snapshot = service.GetGatewayStatus();
+
+        Assert.Equal(1, snapshot.ReconnectAttempts);
+        Assert.Equal(TimeSpan.FromSeconds(1), snapshot.NextReconnectAtUtc!.Value - time.UtcNow);
+        await service.StopAsync(ct);
+    }
+
+    private static (
+        DiscordGatewayService Service,
+        FakeDiscordGatewayClientFactory Factory
+    ) CreateWithFake(
+        Action<DiscordGatewayReliabilityOptions>? configureOptions = null,
+        IBusinessActivityLogger? activities = null,
+        ILogger<DiscordGatewayService>? logger = null,
+        TimeProvider? timeProvider = null
+    )
+    {
+        var factory = new FakeDiscordGatewayClientFactory();
+        var service = new DiscordGatewayService(
+            Options.Create(new DiscordConfig { Token = "test-token" }),
+            activities ?? Mock.Of<IBusinessActivityLogger>(),
+            logger ?? NullLogger<DiscordGatewayService>.Instance,
+            timeProvider
+        )
+        {
+            ClientFactory = factory,
+        };
+        configureOptions?.Invoke(service.ReliabilityOptions);
+        return (service, factory);
+    }
+
+    private static void UseFastOptions(DiscordGatewayReliabilityOptions options)
+    {
+        options.WatchdogPollInterval = TimeSpan.FromMilliseconds(10);
+        options.ConnectTimeout = TimeSpan.FromMilliseconds(500);
+        options.ConnectConfirmationTimeout = TimeSpan.FromMilliseconds(500);
+        options.ReconnectTimeout = TimeSpan.FromMilliseconds(500);
+        options.EnsureConnectedTimeout = TimeSpan.FromMilliseconds(500);
+        options.InitialReconnectDelay = TimeSpan.FromMilliseconds(10);
+        options.TokenCheckInterval = TimeSpan.FromMinutes(10);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(5));
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("Условие не наступило за отведённое время.");
+            }
+
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
+
     private static DiscordHistoryMessage History(ulong id, ulong? reference, bool own = true) =>
         new(
             id,
@@ -324,6 +922,25 @@ public class DiscordGatewayServiceTests
             typeof(DiscordGatewayService)
                 .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(_service, [null, null])!;
+
+    private static void InvokePrivate(
+        DiscordGatewayService service,
+        string method,
+        params object?[] arguments
+    ) =>
+        typeof(DiscordGatewayService)
+            .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(service, arguments);
+
+    private static Task<T> InvokePrivateAsync<T>(
+        DiscordGatewayService service,
+        string method,
+        params object?[] arguments
+    ) =>
+        (Task<T>)
+            typeof(DiscordGatewayService)
+                .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(service, arguments)!;
 
     private static DiscordGatewayService Create(
         string token,

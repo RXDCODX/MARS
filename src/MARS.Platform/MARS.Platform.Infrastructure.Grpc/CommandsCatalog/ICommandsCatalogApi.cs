@@ -13,6 +13,18 @@ public interface ICommandsCatalogApi
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// Каталог команд для меню Discord. <paramref name="isAdmin"/> запрашивает
+    /// администраторские команды вместе с обычными: у Discord нет отдельного
+    /// меню для администраторов, они скрываются правами приложения.
+    /// </summary>
+    Task<DiscordCommandsResponse> GetDiscordCommandsAsync(
+        string userId,
+        bool isAdmin,
+        IReadOnlyList<string> roles,
+        CancellationToken cancellationToken = default
+    );
+
     Task<InlineCommandsResponse> SearchInlineCommandsAsync(
         string userId,
         bool isAdmin,

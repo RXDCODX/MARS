@@ -208,5 +208,8 @@ public class DiscordLinkRuleLifecycleTests
     {
         public Task<LinkRulesView> GetAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(view);
+
+        public Task<LinkRulesView?> TryLoadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<LinkRulesView?>(view);
     }
 }

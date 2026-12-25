@@ -23,4 +23,9 @@ public interface IDiscordApi
         ProtoDiscord.DiscordFileSendRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<ProtoDiscord.DiscordInteractionResponseResult> DeliverInteractionResponseAsync(
+        ProtoDiscord.DiscordInteractionResponseRequest request,
+        CancellationToken cancellationToken = default
+    );
 }

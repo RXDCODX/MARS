@@ -34,9 +34,8 @@ public class DiscordPlayRequestService(
     );
 
     private bool _isHandlerRegistered;
-    private bool _isSlashCommandRegistered;
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public Task StartAsync(CancellationToken cancellationToken)
     {
         if (!_isHandlerRegistered)
         {
@@ -47,11 +46,7 @@ public class DiscordPlayRequestService(
             _isHandlerRegistered = true;
         }
 
-        if (!_isSlashCommandRegistered)
-        {
-            await RegisterSlashCommandsAsync(cancellationToken);
-            _isSlashCommandRegistered = true;
-        }
+        return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -606,93 +601,6 @@ public class DiscordPlayRequestService(
         {
             businessActivity.Log(activity, exception);
         }
-    }
-
-    private async Task RegisterSlashCommandsAsync(CancellationToken cancellationToken)
-    {
-        var client = await gatewayService.EnsureConnectedAsync(cancellationToken);
-
-        if (client is not null)
-        {
-            var playCommand = BuildPlayCommand();
-
-            foreach (var guild in client.Guilds.Values)
-            {
-                try
-                {
-                    var existingCommands = await guild.GetApplicationCommandsAsync(false);
-                    var existingPlayCommand = existingCommands.FirstOrDefault(command =>
-                        command.Name.Equals(PlayCommandName, StringComparison.OrdinalIgnoreCase)
-                    );
-
-                    if (existingPlayCommand is null)
-                    {
-                        await guild.CreateApplicationCommandAsync(playCommand);
-                    }
-                    else if (!IsSamePlayCommand(existingPlayCommand))
-                    {
-                        await client.DeleteGuildApplicationCommandAsync(
-                            guild.Id,
-                            existingPlayCommand.Id
-                        );
-                        await guild.CreateApplicationCommandAsync(playCommand);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(
-                        ex,
-                        "Не удалось зарегистрировать slash-команду /play для guild {GuildId}",
-                        guild.Id
-                    );
-                }
-            }
-        }
-    }
-
-    private static DiscordApplicationCommand BuildPlayCommand()
-    {
-        var queryOption = new DiscordApplicationCommandOption(
-            QueryOptionName,
-            "Поисковый запрос или ссылка YouTube (параметр можно не указывать)",
-            DiscordApplicationCommandOptionType.String,
-            false
-        );
-        var result = new DiscordApplicationCommand(
-            PlayCommandName,
-            "Поиск трека или прямая загрузка по YouTube-ссылке",
-            [queryOption]
-        );
-
-        return result;
-    }
-
-    private static bool IsSamePlayCommand(DiscordApplicationCommand command)
-    {
-        var result = false;
-
-        if (command.Name.Equals(PlayCommandName, StringComparison.OrdinalIgnoreCase))
-        {
-            // Options у команды без параметров равен null, а не пустому списку:
-            // без проверки первая же такая команда в guild роняла бы регистрацию,
-            // и /play просто не появлялся бы в чате.
-            var option = command.Options?.FirstOrDefault();
-            result =
-                command
-                    is {
-                        Description: "Поиск трека или прямая загрузка по YouTube-ссылке",
-                        Options.Count: 1
-                    }
-                && option is not null
-                && option
-                    is {
-                        Name: QueryOptionName,
-                        Type: DiscordApplicationCommandOptionType.String,
-                        Required: false
-                    };
-        }
-
-        return result;
     }
 
     private static DiscordPlaySelectionSession CreateSession(

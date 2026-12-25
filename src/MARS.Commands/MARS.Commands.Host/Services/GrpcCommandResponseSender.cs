@@ -35,6 +35,9 @@ public sealed class GrpcCommandResponseSender(IMarsGrpcClient grpcClient) : ICom
             CallerDisplayName = string.IsNullOrWhiteSpace(payload.CallerDisplayName)
                 ? execution.CallerDisplayName
                 : payload.CallerDisplayName,
+            InteractionCorrelationId = string.IsNullOrWhiteSpace(payload.InteractionCorrelationId)
+                ? execution.InteractionCorrelationId
+                : payload.InteractionCorrelationId,
         };
 
         await new CommandResponseDelivery(grpcClient).SendAsync(payload, cancellationToken);

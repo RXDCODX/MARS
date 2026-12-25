@@ -24,6 +24,8 @@ public sealed class CommandExecution
 
     public string? SourceMessageId { get; set; }
 
+    public string? InteractionCorrelationId { get; set; }
+
     public bool IsAdmin { get; set; }
 
     public string InputHash { get; set; } = string.Empty;

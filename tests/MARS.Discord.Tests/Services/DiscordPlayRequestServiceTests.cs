@@ -265,106 +265,6 @@ public class DiscordPlayRequestServiceTests
     }
 
     /// <summary>
-    /// Slash-команда сравнивается с зарегистрированной: перерегистрация без
-    /// изменений создавала бы вторую команду и ловила 500 в чате.
-    /// </summary>
-    [Fact]
-    public void BuiltPlayCommandMatchesItself()
-    {
-        var command = BuildPlayCommand();
-
-        Assert.True(IsSamePlayCommand(command));
-        Assert.Equal("play", command.Name);
-    }
-
-    [Fact]
-    public void CommandWithDifferentNameIsNotTheSame()
-    {
-        var command = new DiscordApplicationCommand("other", "описание");
-
-        Assert.False(IsSamePlayCommand(command));
-    }
-
-    [Fact]
-    public void CommandWithChangedDescriptionNeedsReregistration()
-    {
-        var command = new DiscordApplicationCommand(
-            "play",
-            "старое описание",
-            [
-                new DiscordApplicationCommandOption(
-                    "query",
-                    "старый текст",
-                    DiscordApplicationCommandOptionType.String,
-                    false
-                ),
-            ]
-        );
-
-        Assert.False(IsSamePlayCommand(command));
-    }
-
-    [Fact]
-    public void CommandWithChangedOptionNeedsReregistration()
-    {
-        var command = new DiscordApplicationCommand(
-            "play",
-            "Поиск трека или прямая загрузка по YouTube-ссылке",
-            [
-                new DiscordApplicationCommandOption(
-                    "query",
-                    "текст",
-                    DiscordApplicationCommandOptionType.Integer,
-                    false
-                ),
-            ]
-        );
-
-        Assert.False(IsSamePlayCommand(command));
-    }
-
-    [Fact]
-    public void CommandWithChangedOptionCountNeedsReregistration()
-    {
-        var command = new DiscordApplicationCommand(
-            "play",
-            "Поиск трека или прямая загрузка по YouTube-ссылке",
-            [
-                new DiscordApplicationCommandOption(
-                    "query",
-                    "текст",
-                    DiscordApplicationCommandOptionType.String,
-                    false
-                ),
-                new DiscordApplicationCommandOption(
-                    "extra",
-                    "лишний",
-                    DiscordApplicationCommandOptionType.String,
-                    false
-                ),
-            ]
-        );
-
-        Assert.False(IsSamePlayCommand(command));
-    }
-
-    /// <summary>
-    /// У команды без параметров <c>Options</c> равен null, а не пустому списку.
-    /// Раньше такая команда роняла регистрацию /play на guild, и команда просто
-    /// не появлялась в чате.
-    /// </summary>
-    [Fact]
-    public void CommandWithoutOptionsIsNotTheSame()
-    {
-        var command = new DiscordApplicationCommand(
-            "play",
-            "Поиск трека или прямая загрузка по YouTube-ссылке"
-        );
-
-        Assert.False(IsSamePlayCommand(command));
-    }
-
-    /// <summary>
     /// Сессия выбора — то, что переживает между сообщением и выбором трека, и
     /// она обязана протухать: иначе старый dropdown принимал бы выбор час спустя.
     /// </summary>
@@ -404,15 +304,13 @@ public class DiscordPlayRequestServiceTests
 
     /// <summary>
     /// Старт подписывается на обработчики ровно один раз: повторная подписка
-    /// привела бы к двум ответам на одну команду.
+    /// привела бы к двум ответам на одну команду. Регистрацию slash-команд
+    /// теперь ведёт общий публикатор, поэтому /play к Discord здесь не ходит.
     /// </summary>
     [Fact]
     public async Task HandlersAreRegisteredOnlyOnce()
     {
         var gateway = new Mock<IDiscordGatewayService>();
-        gateway
-            .Setup(instance => instance.EnsureConnectedAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync((DiscordClient?)null);
         var service = Service(gateway.Object);
 
         await service.StartAsync(TestContext.Current.CancellationToken);
@@ -442,7 +340,7 @@ public class DiscordPlayRequestServiceTests
         );
         gateway.Verify(
             instance => instance.EnsureConnectedAsync(It.IsAny<CancellationToken>()),
-            Times.Once
+            Times.Never
         );
     }
 
@@ -506,12 +404,6 @@ public class DiscordPlayRequestServiceTests
             Duration = duration,
             Authors = ["автор"],
         };
-
-    private static DiscordApplicationCommand BuildPlayCommand() =>
-        Invoke<DiscordApplicationCommand>(Private("BuildPlayCommand"), []);
-
-    private static bool IsSamePlayCommand(DiscordApplicationCommand command) =>
-        Invoke<bool>(Private("IsSamePlayCommand"), [command]);
 
     private static MethodInfo Private(string name) =>
         typeof(DiscordPlayRequestService).GetMethod(
