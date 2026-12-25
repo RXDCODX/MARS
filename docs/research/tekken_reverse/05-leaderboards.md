@@ -89,6 +89,38 @@
 - в выдаче топа — 25 записей; для друзей — все друзья;
 - своей записи в `rankingList` нет — свои поля берутся из 2701.
 
+## Очки персонажа друга ✅
+
+Проверено живым захватом и probe 25.12.2026: для друга `2700` с `leaderboardType=2`,
+`friendFlag=true`, `seasonId` из `100`, `upperRanking=1`, `charaId=<персонаж>` возвращает
+его `score` (очки ранга) и `rank` (тир ранга) в `rankingList[]`.
+
+Запрос:
+
+```text
+[ 2700, "{\"leaderboardType\":2,\"seasonId\":\"3\",\"upperRanking\":1,\"platformFlag\":false,\"charaId\":\"chr_0018\",\"seasonFlag\":true,\"friendFlag\":true}" ]
+```
+
+Ответ (сокращён):
+
+```json
+{
+  "rankingList": [
+    { "index": 1, "ranking": 601, "playerName": "HowCarried.EWHK", "polarisId": "5T6rA5EggAyn",
+      "score": 355000, "rank": 34, "charaId": "chr_0018" },
+    { "index": 2, "ranking": 663, "playerName": "RXDCODX", "polarisId": "2jDRYgYEBjH4",
+      "score": 346110, "rank": 33, "charaId": "chr_0018" }
+  ]
+}
+```
+
+- `score` — очки ранга, `rank` — тир ранга, `ranking` — место в мировом лидерборде;
+- выдача — все друзья с очками за персонажа (при `charaId=""` — по одному на друга, его основной персонаж);
+- выборка «Друзья» объединяет Tekken-друзей (`1600`) и платформенных друзей (`1608`);
+- нужна дружба: у аккаунта Cosmos-сессии и игрока (`102` → `1602`, принять → `1605`);
+- если игрока нет в списке друзей или у него нет очков за персонажа, записи в `rankingList` нет.
+  Для не-друга `2700` с `friendFlag=false` показывает только глобальный топ (по 25 записей), не игрока.
+
 ## Пагинация ✅
 
 `upperRanking` — **стартовая позиция (1-based)** в таблице:

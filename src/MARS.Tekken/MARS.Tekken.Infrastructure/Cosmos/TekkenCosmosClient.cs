@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -113,9 +114,34 @@ public sealed class TekkenCosmosClient(
         return ParseHistory(data, polarisId);
     }
 
-    public async Task<TekkenOwnSummary> GetOwnSummaryAsync(
+    public async Task<TekkenCharacterRank?> GetFriendCharacterRankAsync(
         string pUserId,
+        string polarisId,
+        string charaId,
         CancellationToken cancellationToken = default
+    )
+    {
+        var seasonId = await GetCurrentSeasonIdAsync(pUserId, cancellationToken);
+        var payload = JsonSerializer.Serialize(
+            new
+            {
+                leaderboardType = 2,
+                seasonId,
+                upperRanking = 1,
+                platformFlag = false,
+                charaId,
+                seasonFlag = true,
+                friendFlag = true,
+            }
+        );
+        var data = await RunAsync(2700, payload, cancellationToken);
+
+        return ParseFriendCharacterRank(data, polarisId, charaId);
+    }
+
+    private async Task<string> GetCurrentSeasonIdAsync(
+        string pUserId,
+        CancellationToken cancellationToken
     )
     {
         var payload = JsonSerializer.Serialize(
@@ -130,7 +156,11 @@ public sealed class TekkenCosmosClient(
         );
         var data = await RunAsync(100, payload, cancellationToken);
 
-        return ParseOwnSummary(data);
+        using var document = TekkenJson.Parse(data);
+        var seasonId = TekkenJson.GetInt(document.RootElement, "seasonId");
+
+        return seasonId?.ToString(CultureInfo.InvariantCulture)
+            ?? throw new TekkenApiException("Cosmos API не вернул сезон для лидерборда.");
     }
 
     private async Task<string> RunAsync(
@@ -397,37 +427,44 @@ public sealed class TekkenCosmosClient(
         );
     }
 
-    private static TekkenOwnSummary ParseOwnSummary(string json)
+    private static TekkenCharacterRank? ParseFriendCharacterRank(
+        string json,
+        string polarisId,
+        string charaId
+    )
     {
         using var document = TekkenJson.Parse(json);
-        var root = document.RootElement;
-        var characters = new List<TekkenCharacterRank>();
 
         if (
-            root.TryGetProperty("charaBattleList", out var list)
-            && list.ValueKind == JsonValueKind.Array
+            !document.RootElement.TryGetProperty("rankingList", out var list)
+            || list.ValueKind != JsonValueKind.Array
         )
         {
-            foreach (var item in list.EnumerateArray())
-            {
-                var charaId = TekkenJson.GetString(item, "charaId");
-
-                if (string.IsNullOrWhiteSpace(charaId))
-                {
-                    continue;
-                }
-
-                characters.Add(
-                    new TekkenCharacterRank(
-                        charaId,
-                        TekkenJson.GetInt(item, "rank"),
-                        TekkenJson.GetInt(item, "rankPoint")
-                    )
-                );
-            }
+            return null;
         }
 
-        return new TekkenOwnSummary(TekkenJson.GetString(root, "polarisId"), characters);
+        foreach (var item in list.EnumerateArray())
+        {
+            if (
+                !string.Equals(
+                    TekkenJson.GetString(item, "polarisId"),
+                    polarisId,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                continue;
+            }
+
+            var rank = TekkenJson.GetInt(item, "rank");
+            var score = TekkenJson.GetInt(item, "score");
+
+            return rank is not null && score is not null
+                ? new TekkenCharacterRank(charaId, rank, score)
+                : null;
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<TekkenBattleRecord> ParseHistory(string json, string polarisId)

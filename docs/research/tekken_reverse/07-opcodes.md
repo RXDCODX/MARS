@@ -28,8 +28,10 @@
 | 1500 | `{}` | `followList` |
 | 1600 | `{}` | `friendList` |
 | 1601 | `{}` | `applyingFriendList` |
-| 1604 | `{}` | `awaitingFriendList` |
-| 1608 | `{"token":"<steamId>"}` | `pFriendList` |
+| 1602 | `{"targetUserId","socialRequestSource":2,"battleType":-1,"commentBoardDetailSetting":""}` | отправить заявку в друзья: `targetUserId` — внутренний `userId` из 102; у получателя заявка видна в `1604` с `friendStatus=4` (проверено 25.12.2026) |
+| 1604 | `{}` | `awaitingFriendList` (входящие заявки) |
+| 1605 | `{"targetUserId","socialRequestSource":2}` | принять входящую заявку: игрок переходит в `1600 friendList` с `friendStatus=2` (проверено 25.12.2026) |
+| 1608 | `{"token":"<steamId>"}` | `pFriendList` (платформенные/Steam-друзья; `token` фактически игнорируется) |
 | 1701 | `{}` | `blockList` |
 | 1800 | `{}` | `rivalUserId, userListData` |
 | 2300 | `{"place":"5"}` | `infoList` (новости) |
@@ -51,8 +53,10 @@ get_env_v3, get_tracking_num, auth) — они идут на REST-пути `/000
 
 - **601** — профиль любого игрока (по `userId` или `polarisId`).
 - **2600** — история боёв любого игрока по `polarisId`; пустой `polarisId` = своя.
-- **2700/2701** — лидерборды.
-- **100** — только свои данные: `pUserId` игнорируется (проверено 14.12.2026).
+- **2700/2701** — лидерборды. `2700` с `friendFlag=true`, `leaderboardType=2` и `charaId` отдаёт
+  ранг и очки персонажа для друзей (см. `05-leaderboards.md`); для чужого игрока вне друзей — только 601.
+- **100** — только свои данные: `pUserId` игнорируется (проверено 14.12.2026). Из ответа `100`
+  полезен общий `seasonId` для запросов `2700`.
 - Ошибка в `opcode_scan.csv` старого репозитория: для payload `{"areaId":"6",...}` указан опкод `88`,
   тогда как декодированный MessagePack даёт `100`. Верить только сырым объектам/потокам.
 
