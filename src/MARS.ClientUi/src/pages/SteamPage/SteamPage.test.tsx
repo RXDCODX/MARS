@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import toast from "react-hot-toast";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
   SteamAccountDto,
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   createTarget: vi.fn(),
   updateTarget: vi.fn(),
   deleteTarget: vi.fn(),
+  inviteTarget: vi.fn(),
   resolve: vi.fn(),
   startQr: vi.fn(),
   pollQr: vi.fn(),
@@ -44,6 +46,7 @@ vi.mock("@/shared/api/steam", () => ({
     createTarget: mocks.createTarget,
     updateTarget: mocks.updateTarget,
     deleteTarget: mocks.deleteTarget,
+    inviteTarget: mocks.inviteTarget,
     resolve: mocks.resolve,
     startQr: mocks.startQr,
     pollQr: mocks.pollQr,
@@ -128,6 +131,10 @@ const resetStore = () => {
     loginStatus: null,
   });
 };
+
+afterEach(() => {
+  toast.remove();
+});
 
 describe("SteamPage", () => {
   beforeEach(() => {
@@ -257,6 +264,7 @@ describe("SteamPage (таблицы, модалки, удаление, обно�
     mocks.createTarget.mockResolvedValue(target);
     mocks.updateTarget.mockResolvedValue(target);
     mocks.deleteTarget.mockResolvedValue(undefined);
+    mocks.inviteTarget.mockResolvedValue("Запрос в друзья отправлен.");
   });
 
   it("повтор после ошибки загрузки восстанавливает страницу", async () => {
@@ -496,6 +504,88 @@ describe("SteamPage (таблицы, модалки, удаление, обно�
         target.id,
         expect.objectContaining({ steamId64: target.steamId64 })
       );
+    });
+  });
+
+  it("скрывает кнопку «Пригласить» для статусов «в лобби» и «не в лобби»", async () => {
+    mocks.getState.mockResolvedValue([{ ...state, status: "в лобби" }]);
+    const first = renderPage();
+    expect(await screen.findByText("В лобби")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Пригласить" })
+    ).not.toBeInTheDocument();
+    first.unmount();
+
+    resetStore();
+    mocks.getState.mockResolvedValue([{ ...state, status: "не в лобби" }]);
+    renderPage();
+    expect(await screen.findByText("Не в лобби")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Пригласить" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("приглашает цель со статусом «не в друзьях» и показывает текст сервиса", async () => {
+    mocks.getState.mockResolvedValue([{ ...state, status: "не в друзьях" }]);
+    mocks.inviteTarget.mockResolvedValue("Цель уже в друзьях.");
+    renderPage();
+
+    const button = await screen.findByRole("button", { name: "Пригласить" });
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(mocks.inviteTarget).toHaveBeenCalledWith(target.id);
+    });
+    const toastText = await screen.findByText("Цель уже в друзьях.");
+    expect(toastText.closest('[class*="hotToastSuccess"]')).not.toBeNull();
+  });
+
+  it("показывает тост ошибки, если приглашение не отправлено", async () => {
+    mocks.getState.mockResolvedValue([{ ...state, status: "не в друзьях" }]);
+    mocks.inviteTarget.mockRejectedValue(new Error("Бот не авторизован"));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Пригласить" }));
+
+    const toastText = await screen.findByText("Бот не авторизован");
+    expect(toastText.closest('[class*="hotToastError"]')).not.toBeNull();
+  });
+
+  it("показывает запасной текст ошибки приглашения", async () => {
+    mocks.getState.mockResolvedValue([{ ...state, status: "не в друзьях" }]);
+    mocks.inviteTarget.mockRejectedValue(undefined);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Пригласить" }));
+
+    const toastText = await screen.findByText(
+      "Не удалось отправить запрос в друзья"
+    );
+    expect(toastText.closest('[class*="hotToastError"]')).not.toBeNull();
+  });
+
+  it("блокирует кнопку «Пригласить» на время запроса", async () => {
+    mocks.getState.mockResolvedValue([{ ...state, status: "не в друзьях" }]);
+    const { promise, resolve } = Promise.withResolvers<string>();
+    mocks.inviteTarget.mockReturnValue(promise);
+    renderPage();
+
+    const button = await screen.findByRole("button", { name: "Пригласить" });
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(button).toBeDisabled();
+    });
+    expect(button).toHaveClass("ant-btn-loading");
+    fireEvent.click(button);
+    expect(mocks.inviteTarget).toHaveBeenCalledTimes(1);
+
+    resolve("Запрос в друзья отправлен.");
+    expect(
+      await screen.findByText("Запрос в друзья отправлен.")
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(button).not.toBeDisabled();
     });
   });
 });

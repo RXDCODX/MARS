@@ -40,6 +40,11 @@ export interface TargetStatus {
   tooltip?: string;
 }
 
+/** Цель не в друзьях у бот-аккаунта — ей можно отправить приглашение. */
+export function isTargetNotFriends(status: string | undefined): boolean {
+  return status?.trim().toLowerCase() === "не в друзьях";
+}
+
 /**
  * Подпись живого состояния цели.
  *
@@ -63,7 +68,7 @@ export function describeTargetStatus(status: string | undefined): TargetStatus {
     return { text: "Не в лобби", color: "default" };
   }
 
-  if (normalized === "не в друзьях") {
+  if (isTargetNotFriends(status)) {
     return {
       text: "Не в друзьях",
       color: "warning",

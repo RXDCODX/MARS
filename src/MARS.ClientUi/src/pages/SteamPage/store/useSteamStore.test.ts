@@ -25,6 +25,7 @@ vi.mock("@/shared/api/steam", () => ({
     createTarget: vi.fn(),
     updateTarget: vi.fn(),
     deleteTarget: vi.fn(),
+    inviteTarget: vi.fn(),
     getState: vi.fn(),
   },
 }));
@@ -326,5 +327,93 @@ describe("useSteamStore", () => {
     await expect(
       useSteamStore.getState().resolve("https://steamcommunity.com/id/pyro")
     ).resolves.toBe(target.steamId64);
+  });
+
+  it("отправляет приглашение в друзья", async () => {
+    api.inviteTarget.mockResolvedValue("Запрос в друзья отправлен.");
+
+    await expect(useSteamStore.getState().inviteTarget(10)).resolves.toBe(
+      "Запрос в друзья отправлен."
+    );
+    expect(api.inviteTarget).toHaveBeenCalledWith(10);
+  });
+
+  it("перечитывает состояния целей после create/update/delete", async () => {
+    useSteamStore.setState({ streamers: [streamer] });
+    api.createTarget.mockResolvedValue({ ...target, id: 11 });
+    api.getState.mockResolvedValueOnce([state]);
+
+    await useSteamStore.getState().createTarget(1, {
+      steamId64: target.steamId64,
+      isEnabled: true,
+      sendNonJoinableLobbies: true,
+    });
+
+    expect(api.getState).toHaveBeenCalledTimes(1);
+    expect(useSteamStore.getState().targetStates).toEqual({ 10: state });
+
+    const updatedState = { ...state, status: "не в друзьях" };
+    api.updateTarget.mockResolvedValue({ ...target, isEnabled: false });
+    api.getState.mockResolvedValueOnce([updatedState]);
+
+    await useSteamStore.getState().updateTarget(10, {
+      steamId64: target.steamId64,
+      isEnabled: false,
+      sendNonJoinableLobbies: true,
+    });
+
+    expect(api.getState).toHaveBeenCalledTimes(2);
+    expect(useSteamStore.getState().targetStates).toEqual({ 10: updatedState });
+
+    api.deleteTarget.mockResolvedValue(undefined);
+    api.getState.mockResolvedValueOnce([]);
+
+    await useSteamStore.getState().deleteTarget(10);
+
+    expect(api.getState).toHaveBeenCalledTimes(3);
+    expect(useSteamStore.getState().targetStates).toEqual({});
+  });
+
+  it("сохраняет мутацию, если перечитывание состояний упало", async () => {
+    useSteamStore.setState({
+      streamers: [streamer],
+      targetStates: { 10: state },
+    });
+    const created = { ...target, id: 11 };
+    api.createTarget.mockResolvedValue(created);
+    api.getState.mockRejectedValue(new Error("хаб недоступен"));
+
+    await expect(
+      useSteamStore.getState().createTarget(1, {
+        steamId64: target.steamId64,
+        isEnabled: true,
+        sendNonJoinableLobbies: true,
+      })
+    ).resolves.toEqual(created);
+
+    expect(
+      useSteamStore.getState().streamers[0].targets.map(t => t.id)
+    ).toEqual([10, 11]);
+    expect(useSteamStore.getState().targetStates).toEqual({ 10: state });
+
+    api.updateTarget.mockResolvedValue({ ...target, isEnabled: false });
+    await expect(
+      useSteamStore.getState().updateTarget(10, {
+        steamId64: target.steamId64,
+        isEnabled: false,
+        sendNonJoinableLobbies: true,
+      })
+    ).resolves.toEqual({ ...target, isEnabled: false });
+    expect(useSteamStore.getState().streamers[0].targets[0].isEnabled).toBe(
+      false
+    );
+
+    api.deleteTarget.mockResolvedValue(undefined);
+    await expect(useSteamStore.getState().deleteTarget(11)).resolves.toBe(
+      undefined
+    );
+    expect(
+      useSteamStore.getState().streamers[0].targets.map(t => t.id)
+    ).toEqual([10]);
   });
 });

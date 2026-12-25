@@ -16,6 +16,7 @@ import {
   guardHint,
   isDiscordUserId,
   isSteamId64,
+  isTargetNotFriends,
   parseAppIds,
   parseGuardMessage,
 } from "./steamUi";
@@ -142,6 +143,20 @@ describe("describeTargetStatus", () => {
 
   it("без состояния — нет данных", () => {
     expect(describeTargetStatus(undefined).text).toBe("Нет данных");
+  });
+});
+
+describe("isTargetNotFriends", () => {
+  it("узнаёт статус «не в друзьях» без учёта регистра и пробелов", () => {
+    expect(isTargetNotFriends("не в друзьях")).toBe(true);
+    expect(isTargetNotFriends("  Не В Друзьях  ")).toBe(true);
+  });
+
+  it("не срабатывает для других статусов и пустого значения", () => {
+    expect(isTargetNotFriends("в лобби")).toBe(false);
+    expect(isTargetNotFriends("не в лобби")).toBe(false);
+    expect(isTargetNotFriends("")).toBe(false);
+    expect(isTargetNotFriends(undefined)).toBe(false);
   });
 });
 
