@@ -109,6 +109,7 @@ public sealed class SteamControllerLoginTests
             Mock.Of<ISteamStreamerRepository>(),
             Mock.Of<ISteamTargetRepository>(),
             Mock.Of<ISteamProfileResolver>(),
+            Mock.Of<ISteamSession>(),
             TimeProvider.System,
             new RecordingActivityLogger(),
             NullLogger<SteamSettingsService>.Instance

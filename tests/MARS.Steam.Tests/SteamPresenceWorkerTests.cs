@@ -1,4 +1,7 @@
+using MARS.Shared.Constants.Steam;
+using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
+using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
 using MARS.Steam.Infrastructure.Steam;
 using MARS.Steam.Infrastructure.Workers;
@@ -253,6 +256,150 @@ public sealed class SteamPresenceWorkerTests
     }
 
     [Fact]
+    public async Task FirstTickPublishesTargetState()
+    {
+        _targets.Items.Add(Target());
+
+        await Worker().PollTickAsync(TestContext.Current.CancellationToken);
+
+        var state = Assert.Single(_notifier.States);
+        Assert.Equal(1, state.TargetId);
+        Assert.Equal(SteamTargetStatus.NotFriend, state.Status);
+    }
+
+    [Fact]
+    public async Task TargetAcceptedFriendPublishesNewState()
+    {
+        _targets.Items.Add(Target());
+        var worker = Worker();
+
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+        _session.AddFriend("76561197960287930");
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, _notifier.States.Count);
+        Assert.Equal(SteamTargetStatus.NotFriend, _notifier.States[0].Status);
+        Assert.Equal(SteamTargetStatus.NotInLobby, _notifier.States[1].Status);
+    }
+
+    [Fact]
+    public async Task UnchangedStatusIsNotRepublishedOnNextTick()
+    {
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        var worker = Worker();
+
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        var state = Assert.Single(_notifier.States);
+        Assert.Equal(SteamTargetStatus.NotInLobby, state.Status);
+    }
+
+    [Fact]
+    public async Task RemovedTargetIsNotPublishedAndRepublishesAfterReturn()
+    {
+        _targets.Items.Add(Target());
+        var worker = Worker();
+
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+        _targets.Items.Clear();
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(_notifier.States);
+
+        _targets.Items.Add(Target());
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, _notifier.States.Count);
+    }
+
+    [Fact]
+    public async Task ReconnectRepublishesTargetStates()
+    {
+        _accounts.Account = new SteamAccount
+        {
+            Id = 1,
+            AccountName = "mars",
+            RefreshToken = "token",
+        };
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        var worker = Worker();
+
+        using var first = new CancellationTokenSource();
+        _notifier.OnTargetState = first.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            worker.RunOnceAsync(first.Token)
+        );
+
+        Assert.Single(_notifier.States);
+
+        _session.IsConnected = true;
+        using var second = new CancellationTokenSource();
+        _notifier.OnTargetState = second.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            worker.RunOnceAsync(second.Token)
+        );
+
+        Assert.Equal(2, _notifier.States.Count);
+        Assert.All(
+            _notifier.States,
+            state => Assert.Equal(SteamTargetStatus.NotInLobby, state.Status)
+        );
+    }
+
+    [Fact]
+    public async Task RealProcessorAndWorkerPublishEachLobbyTransitionOnce()
+    {
+        _targets.Items.Add(
+            new SteamTarget
+            {
+                Id = 1,
+                StreamerId = 1,
+                SteamId64 = "76561197960287930",
+                AppIds = [730],
+                Streamer = new SteamStreamer { Id = 1, TwitchLogin = "streamer" },
+            }
+        );
+        _session.AddFriend("76561197960287930");
+        var processor = new SteamPresenceProcessor(
+            _targets,
+            new StubMessageSender(),
+            new StubAppNameResolver(),
+            new StubLobbyDetails(),
+            new InMemoryOutboundRateLimiter(),
+            _activity,
+            _time,
+            new RecordingLogger<SteamPresenceProcessor>()
+        );
+        var worker = Worker(processor);
+        var ct = TestContext.Current.CancellationToken;
+
+        _session.Presences = [new SteamPresence("76561197960287930", 730, "55")];
+        await worker.PollTickAsync(ct);
+
+        Assert.Single(_notifier.States);
+        Assert.Equal(SteamTargetStatus.InLobby, _notifier.States[0].Status);
+
+        _time.Now = _time.Now.AddSeconds(30);
+        _session.Presences = [new SteamPresence("76561197960287930", 0, null)];
+        await worker.PollTickAsync(ct);
+
+        Assert.Equal(2, _notifier.States.Count);
+        Assert.Equal(SteamTargetStatus.NotInLobby, _notifier.States[1].Status);
+
+        _time.Now = _time.Now.AddSeconds(30);
+        _session.Presences = [new SteamPresence("76561197960287930", 730, "56")];
+        await worker.PollTickAsync(ct);
+
+        Assert.Equal(3, _notifier.States.Count);
+        Assert.Equal(SteamTargetStatus.InLobby, _notifier.States[2].Status);
+    }
+
+    [Fact]
     public async Task ExecuteLoopRunsUntilStopped()
     {
         var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -274,16 +421,64 @@ public sealed class SteamPresenceWorkerTests
         Assert.False(_connectionState.Connected);
     }
 
-    private SteamPresenceWorker Worker() =>
+    private SteamPresenceWorker Worker(ISteamPresenceProcessor? processor = null) =>
         new(
             _session,
             _accounts,
             _targets,
-            _processor,
+            processor ?? _processor,
+            new SteamTargetStateFactory(_session),
             _notifier,
             _connectionState,
             _time,
             _activity,
             _logger
         );
+
+    private sealed class StubMessageSender : ISteamMessageSender
+    {
+        public Task<bool?> IsUserInVoiceAsync(
+            string guildId,
+            string discordUserId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<bool?>(false);
+
+        public Task SendDiscordAsync(
+            string channelId,
+            string message,
+            CancellationToken cancellationToken = default
+        ) => Task.CompletedTask;
+
+        public Task SendTwitchAsync(
+            string twitchLogin,
+            string message,
+            CancellationToken cancellationToken = default
+        ) => Task.CompletedTask;
+    }
+
+    private sealed class StubAppNameResolver : ISteamAppNameResolver
+    {
+        public Task<string?> ResolveAsync(
+            int appId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<string?>("Counter-Strike 2");
+    }
+
+    private sealed class StubLobbyDetails : ISteamLobbyDetailsProvider
+    {
+        public Task<SteamLobbyDetails?> GetAsync(
+            int appId,
+            string lobbyId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<SteamLobbyDetails?>(null);
+    }
+
+    private static SteamTarget Target() =>
+        new()
+        {
+            Id = 1,
+            StreamerId = 1,
+            SteamId64 = "76561197960287930",
+            AppIds = [730],
+        };
 }

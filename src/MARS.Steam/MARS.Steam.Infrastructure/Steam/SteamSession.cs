@@ -31,6 +31,7 @@ public sealed class SteamSession
     private static readonly TimeSpan LogonTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan LobbyTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan TicketTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan FriendInviteTimeout = TimeSpan.FromSeconds(10);
     private readonly SemaphoreSlim _ticketGate = new(1, 1);
 
     // Протоколы не ограничиваем: SteamDirectory больше не выдаёт TCP-серверы,
@@ -47,6 +48,12 @@ public sealed class SteamSession
         ulong,
         TaskCompletionSource<CMsgClientMMSLobbyData>
     > LobbyWaiters = new();
+
+    /// <summary>Ожидающие FriendAddedCallback: ключ — SteamID64 цели.</summary>
+    internal readonly ConcurrentDictionary<
+        ulong,
+        TaskCompletionSource<SteamFriendInviteResult>
+    > FriendInviteWaiters = new();
 
     /// <summary>Текущее соединение; внутреннее — чтобы тесты подставляли клиент без сети.</summary>
     internal SteamClient? Client;
@@ -148,8 +155,8 @@ public sealed class SteamSession
         _friendsListSubscription = callbacks.Subscribe<SteamFriends.FriendsListCallback>(_ =>
             RefreshFriends()
         );
-        _friendAddedSubscription = callbacks.Subscribe<SteamFriends.FriendAddedCallback>(_ =>
-            RefreshFriends()
+        _friendAddedSubscription = callbacks.Subscribe<SteamFriends.FriendAddedCallback>(callback =>
+            OnFriendAdded(callback.Result, callback.SteamID.ConvertToUInt64())
         );
         _loggedOffSubscription = callbacks.Subscribe<SteamUser.LoggedOffCallback>(callback =>
             OnLoggedOff(callback.Result)
@@ -399,6 +406,138 @@ public sealed class SteamSession
         }
     }
 
+    public async Task<SteamFriendInviteResult> InviteFriendAsync(
+        string steamId64,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var client = Client;
+        var friends = client?.GetHandler<SteamFriends>();
+
+        if (client is null || !IsConnected || friends is null)
+        {
+            return SteamFriendInviteResult.Failed(
+                "MARS.Steam не подключён к Steam, запрос в друзья не отправлен."
+            );
+        }
+
+        return await InviteFriendCoreAsync(friends, steamId64, cancellationToken);
+    }
+
+    internal async Task<SteamFriendInviteResult> InviteFriendCoreAsync(
+        SteamFriends friends,
+        string steamId64,
+        CancellationToken cancellationToken = default,
+        TimeSpan? timeout = null
+    )
+    {
+        if (!ulong.TryParse(steamId64, out var raw) || !IsSteamId64(steamId64))
+        {
+            return SteamFriendInviteResult.Failed("Некорректный SteamID64 цели.");
+        }
+
+        if (Friends.IsFriend(raw))
+        {
+            return SteamFriendInviteResult.Ok("Цель уже в друзьях.");
+        }
+
+        var waiter = new TaskCompletionSource<SteamFriendInviteResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var existing = FriendInviteWaiters.GetOrAdd(raw, waiter);
+
+        if (!ReferenceEquals(existing, waiter))
+        {
+            return await WaitForFriendInviteAsync(
+                raw,
+                existing,
+                timeout ?? FriendInviteTimeout,
+                cancellationToken
+            );
+        }
+
+        try
+        {
+            friends.AddFriend(new SteamID(raw));
+
+            return await WaitForFriendInviteAsync(
+                raw,
+                waiter,
+                timeout ?? FriendInviteTimeout,
+                cancellationToken
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Не удалось отправить запрос в друзья Steam {SteamId64}",
+                steamId64
+            );
+
+            return SteamFriendInviteResult.Failed(
+                "Не удалось отправить запрос в друзья: Steam недоступен."
+            );
+        }
+        finally
+        {
+            if (
+                FriendInviteWaiters.TryRemove(
+                    new KeyValuePair<ulong, TaskCompletionSource<SteamFriendInviteResult>>(
+                        raw,
+                        waiter
+                    )
+                )
+            )
+            {
+                waiter.TrySetResult(
+                    SteamFriendInviteResult.Failed(
+                        "Steam не подтвердил запрос в друзья за 10 секунд (таймаут)."
+                    )
+                );
+            }
+        }
+    }
+
+    internal async Task<SteamFriendInviteResult> WaitForFriendInviteAsync(
+        ulong steamId,
+        TaskCompletionSource<SteamFriendInviteResult> waiter,
+        TimeSpan timeout,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await waiter.Task.WaitAsync(timeout, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogDebug(
+                "Steam не ответил на запрос в друзья {SteamId} за {Seconds} с",
+                steamId,
+                timeout.TotalSeconds
+            );
+
+            return SteamFriendInviteResult.Failed(
+                "Steam не подтвердил запрос в друзья за 10 секунд (таймаут)."
+            );
+        }
+        catch (OperationCanceledException)
+        {
+            return SteamFriendInviteResult.Failed(
+                "MARS.Steam не подключён к Steam, запрос в друзья не отправлен."
+            );
+        }
+    }
+
     public async Task DisconnectAsync()
     {
         _pumpCancellation?.Cancel();
@@ -444,6 +583,13 @@ public sealed class SteamSession
         }
 
         LobbyWaiters.Clear();
+
+        foreach (var waiter in FriendInviteWaiters.Values)
+        {
+            waiter.TrySetCanceled();
+        }
+
+        FriendInviteWaiters.Clear();
     }
 
     /// <summary>
@@ -523,6 +669,31 @@ public sealed class SteamSession
             : SteamLogonResult.Failed(message);
     }
 
+    internal static SteamFriendInviteResult MapFriendInviteResult(EResult result) =>
+        result switch
+        {
+            EResult.OK => SteamFriendInviteResult.Ok("Запрос в друзья отправлен."),
+            EResult.DuplicateRequest => SteamFriendInviteResult.Ok(
+                "Запрос в друзья уже отправлен."
+            ),
+            EResult.LimitedUserAccount => SteamFriendInviteResult.Failed(
+                "Не удалось отправить запрос в друзья: аккаунт Steam ограничен."
+            ),
+            EResult.AccountLimitExceeded => SteamFriendInviteResult.Failed(
+                "Не удалось отправить запрос в друзья: исчерпан лимит аккаунта Steam на друзей и запросы."
+            ),
+            EResult.RateLimitExceeded => SteamFriendInviteResult.Failed(
+                "Steam ограничил частоту запросов в друзья, попробуйте позже."
+            ),
+            EResult.Blocked or EResult.Ignored => SteamFriendInviteResult.Failed(
+                "Пользователь заблокировал или игнорирует запросы в друзья."
+            ),
+            EResult.Timeout => SteamFriendInviteResult.Failed(
+                "Steam не ответил на запрос в друзья (таймаут)."
+            ),
+            _ => SteamFriendInviteResult.Failed($"Steam отклонил запрос в друзья: {result}."),
+        };
+
     internal async Task PumpAsync(CallbackManager callbacks, CancellationToken cancellationToken)
     {
         try
@@ -569,6 +740,16 @@ public sealed class SteamSession
         }
     }
 
+    internal void OnFriendAdded(EResult result, ulong steamId)
+    {
+        if (FriendInviteWaiters.TryRemove(steamId, out var waiter))
+        {
+            waiter.TrySetResult(MapFriendInviteResult(result));
+        }
+
+        RefreshFriends();
+    }
+
     /// <summary>
     /// Запоминает причину выхода из Steam: конфликт сессий означает, что
     /// переподключаться нельзя до нового входа.
@@ -577,4 +758,7 @@ public sealed class SteamSession
     {
         _sessionReplaced = result is EResult.LoggedInElsewhere or EResult.LogonSessionReplaced;
     }
+
+    private static bool IsSteamId64(string? value) =>
+        value is { Length: 17 } && value.All(char.IsAsciiDigit);
 }

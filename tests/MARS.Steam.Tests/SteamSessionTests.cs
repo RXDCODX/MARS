@@ -278,6 +278,179 @@ public sealed class SteamSessionTests
     }
 
     [Fact]
+    public async Task InviteFriendWithoutConnectionFails()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        var result = await session.InviteFriendAsync(
+            "76561197960287930",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result.Success);
+        Assert.Contains(
+            "MARS.Steam не подключён к Steam",
+            result.Message,
+            StringComparison.Ordinal
+        );
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Fact]
+    public async Task InviteFriendRejectsMalformedSteamId()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        var result = await session.InviteFriendCoreAsync(
+            CreateFriends(),
+            "12345",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result.Success);
+        Assert.Contains("SteamID64", result.Message, StringComparison.Ordinal);
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Fact]
+    public async Task InviteFriendSkipsExistingFriend()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        session.Friends.Replace([SteamId]);
+
+        var result = await session.InviteFriendCoreAsync(
+            CreateFriends(),
+            "76561197960287930",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(result.Success);
+        Assert.Contains("уже в друзьях", result.Message, StringComparison.Ordinal);
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Theory]
+    [InlineData(EResult.OK, true, "отправлен")]
+    [InlineData(EResult.DuplicateRequest, true, "уже отправлен")]
+    [InlineData(EResult.LimitedUserAccount, false, "ограничен")]
+    [InlineData(EResult.AccountLimitExceeded, false, "лимит")]
+    [InlineData(EResult.RateLimitExceeded, false, "частот")]
+    [InlineData(EResult.Blocked, false, "заблокировал")]
+    [InlineData(EResult.Ignored, false, "игнорирует")]
+    [InlineData(EResult.Timeout, false, "таймаут")]
+    [InlineData(EResult.Fail, false, "Fail")]
+    public void FriendInviteResultIsMapped(EResult result, bool success, string fragment)
+    {
+        var mapped = SteamSession.MapFriendInviteResult(result);
+
+        Assert.Equal(success, mapped.Success);
+        Assert.Contains(fragment, mapped.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task FriendAddedCallbackCompletesInviteWaiterAndClearsIt()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var waiter = new TaskCompletionSource<SteamFriendInviteResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        session.FriendInviteWaiters[SteamId] = waiter;
+
+        session.OnFriendAdded(EResult.OK, SteamId);
+
+        var result = await waiter.Task.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(result.Success);
+        Assert.Contains("отправлен", result.Message, StringComparison.Ordinal);
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Fact]
+    public async Task ConcurrentInvitesShareSingleWaiter()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var friends = CreateFriends();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var first = session.InviteFriendCoreAsync(
+            friends,
+            "76561197960287930",
+            cancellationToken,
+            TimeSpan.FromSeconds(5)
+        );
+        var second = session.InviteFriendCoreAsync(
+            friends,
+            "76561197960287930",
+            cancellationToken,
+            TimeSpan.FromSeconds(5)
+        );
+
+        Assert.Single(session.FriendInviteWaiters);
+
+        session.OnFriendAdded(EResult.OK, SteamId);
+
+        var results = await Task.WhenAll(first, second);
+
+        Assert.All(results, result => Assert.True(result.Success));
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Fact]
+    public async Task InviteFriendTimeoutFailsAndClearsWaiter()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        var result = await session.InviteFriendCoreAsync(
+            CreateFriends(),
+            "76561197960287930",
+            TestContext.Current.CancellationToken,
+            TimeSpan.FromMilliseconds(30)
+        );
+
+        Assert.False(result.Success);
+        Assert.Contains("таймаут", result.Message, StringComparison.Ordinal);
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Fact]
+    public async Task InviteFriendCancellationThrowsAndClearsWaiter()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var friends = CreateFriends();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            session.InviteFriendCoreAsync(
+                friends,
+                "76561197960287930",
+                cancellation.Token,
+                TimeSpan.FromSeconds(5)
+            )
+        );
+
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Fact]
+    public async Task DisconnectCancelsPendingInviteWaiter()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var waiter = new TaskCompletionSource<SteamFriendInviteResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        session.FriendInviteWaiters[SteamId] = waiter;
+
+        await session.DisconnectAsync();
+
+        Assert.True(waiter.Task.IsCanceled);
+        Assert.Empty(session.FriendInviteWaiters);
+    }
+
+    [Fact]
     public async Task PumpStopsWhenTokenIsCancelled()
     {
         var client = new SteamClient(
@@ -292,5 +465,16 @@ public sealed class SteamSessionTests
         cancellation.Cancel();
 
         await session.PumpAsync(callbacks, cancellation.Token);
+    }
+
+    private static SteamFriends CreateFriends()
+    {
+        var client = new SteamClient(
+            SteamConfiguration.Create(configurator =>
+                configurator.WithProtocolTypes(ProtocolTypes.Tcp)
+            )
+        );
+
+        return client.GetHandler<SteamFriends>()!;
     }
 }

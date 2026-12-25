@@ -3,6 +3,7 @@ using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
 using MARS.Steam.Tests.Fakes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MARS.Steam.Tests;
@@ -16,6 +17,7 @@ public sealed class SteamSettingsServiceTests
     private readonly InMemoryStreamerRepository _streamers = new();
     private readonly InMemoryTargetRepository _targets = new();
     private readonly StubProfileResolver _profiles = new();
+    private readonly FakeSteamSession _session = new();
     private readonly RecordingActivityLogger _activity = new();
 
     [Fact]
@@ -332,6 +334,263 @@ public sealed class SteamSettingsServiceTests
     }
 
     [Fact]
+    public async Task CreateTargetSchedulesBackgroundInviteEvenWhenDisabled()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = Service();
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            cancellationToken
+        );
+
+        var created = await service.CreateTargetAsync(
+            streamer.Id,
+            new SteamTargetRequest("76561197960287930", IsEnabled: false),
+            cancellationToken
+        );
+
+        Assert.True(created.Success);
+        Assert.Equal(
+            "76561197960287930",
+            await _session.FirstInviteCall.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                cancellationToken
+            )
+        );
+        await WaitForActivityAsync(
+            entry =>
+                entry.Action == "target-friend-invite"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded,
+            cancellationToken
+        );
+    }
+
+    [Fact]
+    public async Task UpdateTargetInvitesOnlyWhenSteamIdChanges()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            cancellationToken
+        );
+        var target = await _targets.AddAsync(
+            new SteamTarget
+            {
+                StreamerId = streamer.Id,
+                SteamId64 = "76561197960287930",
+                AppIds = [730],
+            },
+            cancellationToken
+        );
+        var service = Service();
+
+        var sameId = await service.UpdateTargetAsync(
+            target.Id,
+            new SteamTargetRequest(
+                "76561197960287930",
+                DiscordUserId: "user",
+                AppIds: [570],
+                IsEnabled: false
+            ),
+            cancellationToken
+        );
+
+        Assert.True(sameId.Success);
+
+        var changed = await service.UpdateTargetAsync(
+            target.Id,
+            new SteamTargetRequest(
+                "76561197960287931",
+                DiscordUserId: "user",
+                AppIds: [570],
+                IsEnabled: false
+            ),
+            cancellationToken
+        );
+
+        Assert.True(changed.Success);
+        Assert.Equal(
+            "76561197960287931",
+            await _session.FirstInviteCall.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                cancellationToken
+            )
+        );
+        Assert.Equal(["76561197960287931"], _session.InviteFriendCalls);
+    }
+
+    [Fact]
+    public async Task AutoInviteOfflineDoesNotBreakTargetCreation()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        _session.InviteFriendResult = SteamFriendInviteResult.Failed(
+            "MARS.Steam не подключён к Steam, запрос в друзья не отправлен."
+        );
+        var service = Service();
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            cancellationToken
+        );
+
+        var created = await service.CreateTargetAsync(
+            streamer.Id,
+            new SteamTargetRequest("76561197960287930"),
+            cancellationToken
+        );
+
+        Assert.True(created.Success);
+        await _session.FirstInviteCall.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        await WaitForActivityAsync(
+            entry =>
+                entry.Action == "target-friend-invite"
+                && entry.Outcome == BusinessActivityOutcome.Rejected,
+            cancellationToken
+        );
+    }
+
+    [Fact]
+    public async Task AutoInviteExceptionDoesNotBreakTargetUpdate()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            cancellationToken
+        );
+        var target = await _targets.AddAsync(
+            new SteamTarget { StreamerId = streamer.Id, SteamId64 = "76561197960287930" },
+            cancellationToken
+        );
+        _session.InviteFriendException = new InvalidOperationException("Steam недоступен");
+        var service = Service();
+
+        var updated = await service.UpdateTargetAsync(
+            target.Id,
+            new SteamTargetRequest("76561197960287931"),
+            cancellationToken
+        );
+
+        Assert.True(updated.Success);
+        await _session.FirstInviteCall.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        await WaitForActivityAsync(
+            entry =>
+                entry.Action == "target-friend-invite"
+                && entry.Outcome == BusinessActivityOutcome.Failed,
+            cancellationToken
+        );
+    }
+
+    [Fact]
+    public async Task CreateTargetDoesNotWaitForSlowInvite()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var gate = new TaskCompletionSource<SteamFriendInviteResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        _session.OnInviteFriend = (_, _) => gate.Task;
+        var service = Service();
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            cancellationToken
+        );
+
+        var created = await service.CreateTargetAsync(
+            streamer.Id,
+            new SteamTargetRequest("76561197960287930"),
+            cancellationToken
+        );
+
+        Assert.True(created.Success);
+        Assert.False(gate.Task.IsCompleted);
+
+        gate.TrySetResult(SteamFriendInviteResult.Ok("Запрос в друзья отправлен."));
+        await WaitForActivityAsync(
+            entry =>
+                entry.Action == "target-friend-invite"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded,
+            cancellationToken
+        );
+    }
+
+    [Fact]
+    public async Task AutoInviteCancellationDoesNotBreakTargetCreation()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        _session.OnInviteFriend = (_, _) =>
+            Task.FromException<SteamFriendInviteResult>(
+                new OperationCanceledException("Steam не ответил")
+            );
+        var service = Service();
+        var streamer = await _streamers.AddAsync(
+            new SteamStreamer { TwitchLogin = "streamer" },
+            cancellationToken
+        );
+
+        var created = await service.CreateTargetAsync(
+            streamer.Id,
+            new SteamTargetRequest("76561197960287930"),
+            cancellationToken
+        );
+
+        Assert.True(created.Success);
+        await WaitForActivityAsync(
+            entry =>
+                entry.Action == "target-friend-invite"
+                && entry.Outcome == BusinessActivityOutcome.Failed
+                && entry.ActorType == "system",
+            cancellationToken
+        );
+    }
+
+    [Fact]
+    public async Task InviteTargetLogsSessionExceptionAsFailure()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var target = await _targets.AddAsync(
+            new SteamTarget { StreamerId = 1, SteamId64 = "76561197960287930" },
+            cancellationToken
+        );
+        _session.InviteFriendException = new InvalidOperationException("Steam недоступен");
+        var logger = new RecordingLogger<SteamSettingsService>();
+
+        var result = await Service(logger: logger).InviteTargetAsync(target.Id, cancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("Не удалось отправить запрос в друзья.", result.ErrorMessage);
+        var entry = Assert.Single(_activity.Entries, item => item.Action == "target-friend-invite");
+        Assert.Equal(BusinessActivityOutcome.Failed, entry.Outcome);
+        Assert.Equal(BusinessActivityLevel.Error, entry.Level);
+        Assert.Equal("admin", entry.ActorType);
+        Assert.Equal("1", entry.SubjectId);
+        Assert.Contains(logger.Levels, level => level == LogLevel.Warning);
+        Assert.Contains(
+            logger.Messages,
+            message =>
+                message.Contains(
+                    "Не удалось отправить запрос в друзья Steam для цели",
+                    StringComparison.Ordinal
+                )
+        );
+    }
+
+    [Fact]
+    public async Task InviteTargetPropagatesCancellation()
+    {
+        var target = await _targets.AddAsync(
+            new SteamTarget { StreamerId = 1, SteamId64 = "76561197960287930" },
+            TestContext.Current.CancellationToken
+        );
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        _session.OnInviteFriend = (_, token) => Task.FromCanceled<SteamFriendInviteResult>(token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Service().InviteTargetAsync(target.Id, cancellation.Token)
+        );
+
+        Assert.DoesNotContain(_activity.Entries, entry => entry.Action == "target-friend-invite");
+    }
+
+    [Fact]
     public async Task DeleteTargetReportsMissing()
     {
         var service = Service();
@@ -358,18 +617,34 @@ public sealed class SteamSettingsServiceTests
         );
     }
 
+    private async Task WaitForActivityAsync(
+        Func<BusinessActivity, bool> predicate,
+        CancellationToken cancellationToken
+    )
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+
+        while (!_activity.Entries.Any(predicate))
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Фоновая активность не появилась за 5 секунд.");
+            await Task.Delay(10, cancellationToken);
+        }
+    }
+
     private SteamSettingsService Service(
         MARS.Steam.Application.Ports.ISteamStreamerRepository? streamers = null,
-        MARS.Steam.Application.Ports.ISteamTargetRepository? targets = null
+        MARS.Steam.Application.Ports.ISteamTargetRepository? targets = null,
+        ILogger<SteamSettingsService>? logger = null
     ) =>
         new(
             _accounts,
             streamers ?? _streamers,
             targets ?? _targets,
             _profiles,
+            _session,
             new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)),
             _activity,
-            NullLogger<SteamSettingsService>.Instance
+            logger ?? NullLogger<SteamSettingsService>.Instance
         );
 
     /// <summary>Репозиторий, у которого чтение находит строку, а запись — уже нет.</summary>

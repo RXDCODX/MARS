@@ -62,5 +62,14 @@ public interface ISteamSession
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// Отправляет запрос в друзья от имени вошедшего аккаунта и ждёт исход от
+    /// Steam. Повторный вызов для того же SteamID не шлёт запрос второй раз.
+    /// </summary>
+    Task<SteamFriendInviteResult> InviteFriendAsync(
+        string steamId64,
+        CancellationToken cancellationToken = default
+    );
+
     Task DisconnectAsync();
 }

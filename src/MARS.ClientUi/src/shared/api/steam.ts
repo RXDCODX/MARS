@@ -306,6 +306,19 @@ export class SteamApi extends HttpClient<unknown> {
     });
   };
 
+  inviteTarget = async (
+    id: number,
+    parameters: RequestParameters = {}
+  ): Promise<string> =>
+    unwrap(
+      await this.request<OperationResult<string>, unknown>({
+        path: `/api/Steam/targets/${id}/invite-friend`,
+        method: "POST",
+        format: "json",
+        ...parameters,
+      })
+    );
+
   getState = async (
     parameters: RequestParameters = {}
   ): Promise<SteamTargetStateDto[]> =>

@@ -261,8 +261,6 @@ public sealed class SteamPresenceProcessorTests
                 AppNames,
                 Lobby,
                 new InMemoryOutboundRateLimiter(),
-                Notifier,
-                new SteamTargetStateFactory(Session),
                 Activity,
                 Time,
                 Logger
@@ -270,17 +268,6 @@ public sealed class SteamPresenceProcessorTests
         }
 
         public RecordingLogger<SteamPresenceProcessor> Logger { get; } = new();
-
-        public FakeSteamSession Session { get; } = CreateSession();
-
-        private static FakeSteamSession CreateSession()
-        {
-            var session = new FakeSteamSession();
-            session.AddFriend(SteamId);
-            session.AddFriend("76561197960287931");
-
-            return session;
-        }
 
         public SteamTarget Target { get; }
 
@@ -291,8 +278,6 @@ public sealed class SteamPresenceProcessorTests
         public FakeAppNames AppNames { get; } = new();
 
         public FakeLobbyDetails Lobby { get; } = new();
-
-        public FakeNotifier Notifier { get; } = new();
 
         public RecordingActivityLogger Activity { get; } = new();
 
@@ -412,33 +397,31 @@ public sealed class SteamPresenceProcessorTests
         }
     }
 
-    private sealed class FakeNotifier : ISteamStateNotifier
-    {
-        public List<SteamTargetStateDto> States { get; } = [];
-
-        public Task TargetStateChangedAsync(
-            SteamTargetStateDto state,
-            CancellationToken cancellationToken = default
-        )
-        {
-            States.Add(state);
-
-            return Task.CompletedTask;
-        }
-
-        public Task AccountStatusChangedAsync(
-            SteamAccountDto account,
-            CancellationToken cancellationToken = default
-        ) => Task.CompletedTask;
-    }
-
     private sealed class RecordingActivityLogger : IBusinessActivityLogger
     {
-        public List<BusinessActivity> Entries { get; } = [];
+        private readonly object _lock = new();
+        private readonly List<BusinessActivity> _entries = [];
 
-        public void Log(BusinessActivity activity) => Entries.Add(activity);
+        public IReadOnlyList<BusinessActivity> Entries
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return [.. _entries];
+                }
+            }
+        }
 
-        public void Log(BusinessActivity activity, Exception exception) => Entries.Add(activity);
+        public void Log(BusinessActivity activity)
+        {
+            lock (_lock)
+            {
+                _entries.Add(activity);
+            }
+        }
+
+        public void Log(BusinessActivity activity, Exception exception) => Log(activity);
     }
 
     private sealed class StubTimeProvider : TimeProvider
