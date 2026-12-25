@@ -7,16 +7,16 @@
 `DiscordGatewayService` держит одно фоновое супервизирование подключения:
 
 1. Явные состояния: `Disconnected`, `Connecting`, `Connected`, `Reconnecting`, `Faulted` (невалидный или отсутствующий токен).
-2. При обрыве (`SocketClosed`, `Zombied`, провал watchdog или REST-проверки токена) сервис фиксирует причину, сбрасывает `IsConnected`, очищает кэш голосовых сессий `VoiceJoinCoordinator` и сразу запускает восстановление.
-3. Сначала вызывается штатный `DiscordClient.ReconnectAsync()`; успехом считается свежее подтверждение жизни (событие сессии/сокета или изменение метрик gateway) за `ReconnectTimeout`. Если подтверждения нет за таймаут, старый клиент освобождается и создаётся заново с теми же intents и обработчиками.
-4. Неудачные попытки повторяются бесконечно с экспоненциальной задержкой `1, 2, 4, 8, 16, 32, 60, 60…` секунд. Успешное подключение сбрасывает счётчик попыток.
-5. `EnsureConnectedAsync` возвращает только живой клиент, сериализует ожидание через супервизор, уважает `CancellationToken` и ограничен `EnsureConnectedTimeout`.
+2. В используемой версии DSharpPlus (`5.0.0-nightly-02624`) события `HandleSocketOpened`, `HandleSocketClosed` и `HandleZombied` объявлены, но библиотека их не диспатчит; `HeartbeatedEventArgs` также устарел и не вызывается. Поэтому сервис не опирается на них. Живость подтверждают реально доставляемые библиотекой события `SessionCreated`/`SessionResumed` и периодический опрос супервизора (по умолчанию раз в 2 с) по `AllShardsConnected`, `GetConnectionLatency` и `GetGatewayMetrics().EventsReceived`.
+3. Обрыв фиксируется по реальным сигналам: `AllShardsConnected == false` на очередном опросе (`session-not-connected`), отсутствие свежего подтверждения жизни дольше двух интервалов heartbeat (`heartbeat-timeout`, по умолчанию `2 × 41,25 с`), либо `401 Unauthorized` на REST-проверке токена (`token-unauthorized`). После фиксации сбрасывается `IsConnected`, очищается кэш голосовых сессий `VoiceJoinCoordinator` и запускается восстановление.
+4. Сначала вызывается штатный `DiscordClient.ReconnectAsync()`; успехом считается свежее подтверждение жизни (событие сессии или изменение метрик/латентности gateway) за `ReconnectTimeout`. Если подтверждения нет за таймаут, старый клиент освобождается и создаётся заново с теми же intents и обработчиками.
+5. Неудачные попытки повторяются бесконечно с экспоненциальной задержкой `1, 2, 4, 8, 16, 32, 60, 60…` секунд. Неудачная начальная попытка подключения тоже считается первой попыткой и даёт задержку 1 с; успешное подключение сбрасывает счётчик попыток.
+6. `EnsureConnectedAsync` возвращает только живой клиент, ограничен `EnsureConnectedTimeout` и `CancellationToken`. Ожидания состояния и сигналов живости/пробуждения версионные: версия читается до проверки условия, поэтому событие между проверкой и ожиданием не теряется до таймаута.
+7. Супервизор всегда один: `StartSupervisor` не создаёт второй цикл, `StopAsync` выставляет флаг остановки, отменяет и дожидается захваченную задачу и только потом освобождает её клиент. Во время остановки новый супервизор и `EnsureConnectedAsync` не стартуют.
 
-Watchdog считает сессию мёртвой, если с последнего подтверждённого heartbeat прошло больше двух интервалов Discord (по умолчанию `2 × 41,25 с`). В используемой версии DSharpPlus `HeartbeatedEventArgs` помечен как устаревший и не вызывается, поэтому живость подтверждается `SessionCreated`/`SessionResumed`, `SocketOpened` и опросом `GetConnectionLatency`/`GetGatewayMetrics`.
+REST-проверка токена выполняется раз в `TokenCheckInterval` точным запросом `GET https://discord.com/api/v10/users/@me` с заголовком `Authorization: Bot <token>`; ответ `401`/`Unauthorized` переводит gateway в `Faulted` и запускает восстановление с пересозданием клиента. Сетевые ошибки, таймауты и прочие HTTP-статусы проверки только логируются и не пересоздают клиент.
 
-REST-проверка токена выполняется раз в `TokenCheckInterval` через публичный REST-вызов DSharpPlus; ответ `401`/`Unauthorized` переводит gateway в `Faulted` и запускает восстановление. Сетевые ошибки и таймауты проверки только логируются и не пересоздают клиент.
-
-Успешное подключение, обрыв, попытка переподключения, ошибка и невалидный токен пишутся в бизнес-активности (`Category = "discord-bot"`), без токена.
+Успешное подключение, обрыв, попытка переподключения, ошибка и невалидный токен пишутся в бизнес-активности (`Category = "discord-bot"`), без токена. Сообщения, URI и описания исключений централизованно санитизируются перед логированием и записью в `LastError`/метаданные активностей; сырые объекты исключений DSharpPlus в лог и активности не передаются.
 
 ## Диагностика
 
@@ -29,8 +29,8 @@ REST-проверка токена выполняется раз в `TokenCheckI
 ## Проверка
 
 ```powershell
-dotnet test tests/MARS.Discord.Tests/MARS.Discord.Tests.csproj -c Release -- --filter-class "*DiscordGateway*" --filter-class "*DiscordController*"
-dotnet test tests/MARS.Twitch.Tests/MARS.Twitch.Tests.csproj -c Release -- --filter-class "*DiscordStatusClientTests*" --filter-class "*ServerStats*"
+dotnet test tests/MARS.Discord.Tests/MARS.Discord.Tests.csproj -c Release -- --filter-class "*DiscordGateway*" --filter-class "*DSharpPlusGatewayClient*"
+dotnet test tests/MARS.Twitch.Tests/MARS.Twitch.Tests.csproj -c Release -- --filter-class "*DiscordStatusClient*" --filter-class "*ServerStats*"
 ```
 
 ```bash
