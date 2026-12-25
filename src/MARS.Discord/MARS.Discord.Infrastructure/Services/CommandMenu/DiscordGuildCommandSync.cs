@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.Net.Models;
@@ -127,6 +128,7 @@ public sealed class DiscordGuildCommandSync : IDiscordGuildCommandSync
         );
     }
 
+    [ExcludeFromCodeCoverage]
     private sealed class DSharpPlusGuildCommandApi : IGuildCommandApi
     {
         public Task<IReadOnlyList<DiscordApplicationCommand>> GetApplicationCommandsAsync(

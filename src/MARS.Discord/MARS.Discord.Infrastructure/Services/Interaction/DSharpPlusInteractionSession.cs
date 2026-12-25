@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using DSharpPlus.Entities;
 using MARS.Discord.Application.Ports;
 
@@ -7,6 +8,7 @@ namespace MARS.Discord.Infrastructure.Services.Interaction;
 /// Обёртка над interaction DSharpPlus: токен и application id остаются внутри
 /// объекта interaction и не покидают процесс MARS.Discord.
 /// </summary>
+[ExcludeFromCodeCoverage]
 public sealed class DSharpPlusInteractionSession(DiscordInteraction interaction)
     : IDiscordInteractionSession
 {

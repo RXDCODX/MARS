@@ -30,8 +30,6 @@ internal sealed class DiscordGatewayStatusTracker(
 
     public bool IsConnected => Snapshot.State == DiscordGatewayConnectionState.Connected;
 
-    public TimeSpan ReconnectDelay(int attempt) => options.GetReconnectDelay(attempt);
-
     public void BeginInitialConnect()
     {
         lock (_lock)

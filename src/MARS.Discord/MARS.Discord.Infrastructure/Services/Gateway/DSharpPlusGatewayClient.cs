@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Headers;
 using DSharpPlus;
@@ -8,6 +9,7 @@ namespace MARS.Discord.Infrastructure.Services.Gateway;
 /// Продакшен-адаптер DSharpPlus для супервизора gateway. REST-проверка токена
 /// идёт точным запросом <c>GET /users/@me</c> с bot-авторизацией.
 /// </summary>
+[ExcludeFromCodeCoverage]
 internal sealed class DSharpPlusGatewayClient(
     DiscordClient client,
     string token,
