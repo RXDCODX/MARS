@@ -374,6 +374,156 @@ public class DiscordLinkRuleBackfillTests
     }
 
     [Fact]
+    public async Task RunBackfillWaitsLongerThanOldConnectionTimeoutThenBackfills()
+    {
+        var context = new Harness(View(Rule()));
+        context.IsConnected = false;
+        context.MessagesByChannel[ChannelId] = [History(MessageId)];
+
+        var run = context.Replacer.RunBackfillWhenConnectedAsync(
+            TestContext.Current.CancellationToken
+        );
+        await WaitUntilAsync(() => context.HasWaitingForConnectionLog);
+        context.Clock.UtcNow += TimeSpan.FromMinutes(6);
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+
+        Assert.False(run.IsCompleted);
+        context.IsConnected = true;
+        await run;
+
+        context.VerifyReply();
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-completed"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task RunBackfillCancelledWhileWaitingForConnectionDoesNotReportSuccess()
+    {
+        var context = new Harness(View(Rule()));
+        context.IsConnected = false;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken
+        );
+
+        var run = context.Replacer.RunBackfillWhenConnectedAsync(cts.Token);
+        await WaitUntilAsync(() => context.HasWaitingForConnectionLog);
+        await cts.CancelAsync();
+        await run;
+
+        Assert.True(run.IsCompletedSuccessfully);
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-completed"
+                        || entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Never
+        );
+        Assert.DoesNotContain(
+            context.Logger.Entries,
+            entry => entry.Message.Contains("завершён", StringComparison.Ordinal)
+        );
+        context.VerifyNothing();
+    }
+
+    [Fact]
+    public async Task StopCancelsWaitingBackfillAndIsIdempotent()
+    {
+        var context = new Harness(View(Rule()));
+        context.IsConnected = false;
+        context.MessagesByChannel[ChannelId] = [History(MessageId)];
+
+        await context.Replacer.StartAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => context.HasWaitingForConnectionLog);
+        await context
+            .Replacer.StopAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        await context.Replacer.StopAsync(TestContext.Current.CancellationToken);
+
+        context.IsConnected = true;
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+
+        context.VerifyNothing();
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-completed"
+                        || entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task ReReadsChannelAfterDisconnectDuringBackfill()
+    {
+        var context = new Harness(View(Rule()));
+        context.MessagesByChannel[ChannelId] = [History(MessageId)];
+        context.UnavailableOnce = true;
+
+        var backfill = context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => context.HasWaitingForConnectionLog);
+        Assert.False(backfill.IsCompleted);
+
+        context.IsConnected = true;
+        var report = await backfill;
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
+        Assert.Equal(2, context.GetMessagesCalls);
+        context.VerifyReply();
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-completed"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task ChannelFailureLogsSanitizedErrorWithoutRawException()
+    {
+        const string secret = "super.secret-token-1234567890";
+        var context = new Harness(View(Rule()));
+        context.ChannelFailure = ChannelId;
+        context.ChannelFailureMessage =
+            $"Request https://discord.com/api/v10?token={secret} failed";
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 0, 0), report);
+        Assert.All(
+            context.Logger.Entries,
+            entry =>
+            {
+                Assert.Null(entry.Exception);
+                Assert.DoesNotContain(secret, entry.Message, StringComparison.Ordinal);
+            }
+        );
+        Assert.Contains(
+            context.Logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains(nameof(HttpRequestException), StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
     public async Task WaitsForUnavailableRulesThenBackfillsMessage()
     {
         var provider = StubLinkRuleProvider.Sequence(null, null, View(Rule()));
@@ -725,11 +875,26 @@ public class DiscordLinkRuleBackfillTests
                 )
                 .Returns(
                     (ulong channelId, ulong _, int _, CancellationToken _) =>
-                        Task.FromResult<IReadOnlyList<DiscordHistoryMessage>>(
-                            channelId == ChannelFailure ? throw new HttpRequestException("boom")
-                            : MessagesByChannel.TryGetValue(channelId, out var messages) ? messages
-                            : []
-                        )
+                    {
+                        Interlocked.Increment(ref _getMessagesCalls);
+                        if (UnavailableOnce && Interlocked.Exchange(ref _unavailableThrown, 1) == 0)
+                        {
+                            IsConnected = false;
+                            return Task.FromException<IReadOnlyList<DiscordHistoryMessage>>(
+                                new DiscordGatewayUnavailableException("Discord клиент недоступен")
+                            );
+                        }
+
+                        return channelId == ChannelFailure
+                            ? Task.FromException<IReadOnlyList<DiscordHistoryMessage>>(
+                                new HttpRequestException(ChannelFailureMessage)
+                            )
+                            : Task.FromResult<IReadOnlyList<DiscordHistoryMessage>>(
+                                MessagesByChannel.TryGetValue(channelId, out var messages)
+                                    ? messages
+                                    : []
+                            );
+                    }
                 );
             Gateway
                 .Setup(gateway =>
@@ -817,6 +982,20 @@ public class DiscordLinkRuleBackfillTests
         public bool HasOwnReplyFailure { get; set; }
 
         public ulong? ChannelFailure { get; set; }
+
+        public string ChannelFailureMessage { get; set; } = "boom";
+
+        public bool UnavailableOnce { get; set; }
+
+        public int GetMessagesCalls => Volatile.Read(ref _getMessagesCalls);
+
+        public bool HasWaitingForConnectionLog =>
+            Logger.Entries.Any(entry =>
+                entry.Message.Contains("ожидает подключения Discord", StringComparison.Ordinal)
+            );
+
+        private int _getMessagesCalls;
+        private int _unavailableThrown;
 
         public void VerifyReply() =>
             Gateway.Verify(

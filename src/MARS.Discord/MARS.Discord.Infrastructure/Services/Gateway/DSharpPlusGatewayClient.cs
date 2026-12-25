@@ -14,7 +14,7 @@ internal sealed class DSharpPlusGatewayClient(
     HttpClient? httpClient = null
 ) : IDiscordGatewayClient
 {
-    internal const string UsersMeUrl = "https://discord.com/api/v10/users/@me";
+    private const string UsersMeUrl = "https://discord.com/api/v10/users/@me";
 
     private static readonly HttpClient SharedHttpClient = new()
     {

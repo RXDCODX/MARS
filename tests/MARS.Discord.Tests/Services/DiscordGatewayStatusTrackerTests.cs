@@ -101,7 +101,7 @@ public class DiscordGatewayStatusTrackerTests
         Assert.False(tracker.IsHeartbeatTimedOut());
 
         tracker.MarkConnected(10);
-        tracker.RecordConnectionLost("socket-closed", "closed", tokenInvalid: false);
+        tracker.RecordConnectionLost("session-not-connected", "closed", tokenInvalid: false);
         _time.UtcNow = _time.UtcNow.AddHours(1);
         Assert.False(tracker.IsHeartbeatTimedOut());
     }
@@ -113,16 +113,24 @@ public class DiscordGatewayStatusTrackerTests
         tracker.MarkConnected(20);
         _time.UtcNow = _time.UtcNow.AddSeconds(5);
 
-        var first = tracker.RecordConnectionLost("socket-closed", "код 1006", tokenInvalid: false);
+        var first = tracker.RecordConnectionLost(
+            "session-not-connected",
+            "код 1006",
+            tokenInvalid: false
+        );
         _time.UtcNow = _time.UtcNow.AddSeconds(5);
-        var duplicate = tracker.RecordConnectionLost("zombied", "failures=5", tokenInvalid: false);
+        var duplicate = tracker.RecordConnectionLost(
+            "heartbeat-timeout",
+            "failures=5",
+            tokenInvalid: false
+        );
 
         Assert.True(first);
         Assert.False(duplicate);
         var snapshot = tracker.Snapshot;
         Assert.Equal(DiscordGatewayConnectionState.Reconnecting, snapshot.State);
         Assert.False(snapshot.IsConnected);
-        Assert.Equal("socket-closed", snapshot.LastDisconnectReason);
+        Assert.Equal("session-not-connected", snapshot.LastDisconnectReason);
         Assert.Equal("код 1006", snapshot.LastError);
         Assert.Equal(_time.UtcNow, snapshot.LastDisconnectedAtUtc!.Value.AddSeconds(5));
         Assert.Equal(0, snapshot.ReconnectAttempts);
@@ -227,7 +235,7 @@ public class DiscordGatewayStatusTrackerTests
     {
         var tracker = CreateTracker();
         tracker.MarkConnected(10);
-        tracker.RecordConnectionLost("socket-closed", "closed", tokenInvalid: false);
+        tracker.RecordConnectionLost("session-not-connected", "closed", tokenInvalid: false);
         tracker.BeginReconnectAttempt();
         tracker.RecordAttemptFailed("network down", tokenInvalid: false);
 
@@ -240,7 +248,7 @@ public class DiscordGatewayStatusTrackerTests
         Assert.Equal(0, snapshot.ReconnectAttempts);
         Assert.Null(snapshot.NextReconnectAtUtc);
         Assert.Null(snapshot.LastError);
-        Assert.Equal("socket-closed", snapshot.LastDisconnectReason);
+        Assert.Equal("session-not-connected", snapshot.LastDisconnectReason);
         Assert.Equal(_time.UtcNow, snapshot.LastConnectedAtUtc);
         Assert.Equal(25, snapshot.LastHeartbeatLatencyMs);
     }
@@ -250,7 +258,7 @@ public class DiscordGatewayStatusTrackerTests
     {
         var tracker = CreateTracker();
         tracker.MarkConnected(10);
-        tracker.RecordConnectionLost("socket-closed", "closed", tokenInvalid: false);
+        tracker.RecordConnectionLost("session-not-connected", "closed", tokenInvalid: false);
         tracker.BeginReconnectAttempt();
         tracker.RecordAttemptFailed("network down", tokenInvalid: false);
 

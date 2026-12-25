@@ -666,6 +666,154 @@ public class DiscordGatewayServiceTests
     }
 
     [Fact]
+    public async Task ChannelMessagesThrowWhenGatewayUnavailable()
+    {
+        await Assert.ThrowsAsync<DiscordGatewayUnavailableException>(() =>
+            _service.GetChannelMessagesAsync(10, 0, 50, TestContext.Current.CancellationToken)
+        );
+    }
+
+    [Fact]
+    public async Task SoftReconnectIgnoresMetricChangeBeforeReconnectStart()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, _) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.ReconnectTimeout = TimeSpan.FromMilliseconds(100);
+        });
+        var client = new FakeDiscordGatewayClient
+        {
+            LatencyMs = 25,
+            EventsReceived = 1,
+            ReconnectHandler = _ => reconnectGate.Task,
+        };
+        InvokePrivate(service, "ResetSamplingBaseline", client);
+
+        // Изменение, случившееся после прошлого опроса, но до старта reconnect.
+        client.LatencyMs = 40;
+        client.EventsReceived = 5;
+
+        var result = await InvokePrivateAsync<bool>(
+            service,
+            "TrySoftReconnectAsync",
+            client,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result);
+        Assert.Equal(1, client.ReconnectCalls);
+        reconnectGate.TrySetCanceled(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SoftReconnectRequiresSessionAliveEvenWhenMetricsChange()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, _) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.ReconnectTimeout = TimeSpan.FromMilliseconds(100);
+        });
+        var client = new FakeDiscordGatewayClient
+        {
+            LatencyMs = 25,
+            EventsReceived = 1,
+            IsSessionConnected = false,
+            ReconnectHandler = self =>
+            {
+                self.LatencyMs = 40;
+                self.EventsReceived += 5;
+                return reconnectGate.Task;
+            },
+        };
+        InvokePrivate(service, "ResetSamplingBaseline", client);
+
+        var result = await InvokePrivateAsync<bool>(
+            service,
+            "TrySoftReconnectAsync",
+            client,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(result);
+        Assert.Equal(1, client.ReconnectCalls);
+        reconnectGate.TrySetCanceled(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SoftReconnectWithoutSessionLivenessDoesNotMarkConnected()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.ReconnectTimeout = TimeSpan.FromSeconds(5);
+        });
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        var client = factory.Created.Single();
+        client.ReconnectHandler = self =>
+        {
+            self.LatencyMs = 40;
+            self.EventsReceived += 5;
+            return reconnectGate.Task;
+        };
+
+        client.IsSessionConnected = false;
+        await WaitUntilAsync(() => client.ReconnectCalls == 1);
+        await Task.Delay(100, ct);
+
+        var snapshot = service.GetGatewayStatus();
+        Assert.NotEqual(DiscordGatewayConnectionState.Connected, snapshot.State);
+        Assert.Equal(1, client.ReconnectCalls);
+        Assert.Equal(1, snapshot.ReconnectAttempts);
+        Assert.True(snapshot.LastConnectedAtUtc is not null);
+
+        reconnectGate.TrySetCanceled(ct);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task TokenCheckTimeoutCancelsHungRequest()
+    {
+        var tokenObserved = new TaskCompletionSource<CancellationToken>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(options =>
+        {
+            UseFastOptions(options);
+            options.TokenCheckInterval = TimeSpan.FromMilliseconds(100);
+            options.TokenCheckTimeout = TimeSpan.FromMilliseconds(50);
+        });
+        factory.CreateClient = () =>
+            new FakeDiscordGatewayClient
+            {
+                VerifyTokenHandler = async (_, token) =>
+                {
+                    tokenObserved.TrySetResult(token);
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                },
+            };
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        var token = await tokenObserved.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        await WaitUntilAsync(() => token.IsCancellationRequested);
+
+        Assert.True(service.IsConnected);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
     public async Task InitialConnectFailureCountsAttemptAndUsesOneSecondBackoff()
     {
         var time = new ManualTimeProvider();
@@ -774,6 +922,25 @@ public class DiscordGatewayServiceTests
             typeof(DiscordGatewayService)
                 .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(_service, [null, null])!;
+
+    private static void InvokePrivate(
+        DiscordGatewayService service,
+        string method,
+        params object?[] arguments
+    ) =>
+        typeof(DiscordGatewayService)
+            .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(service, arguments);
+
+    private static Task<T> InvokePrivateAsync<T>(
+        DiscordGatewayService service,
+        string method,
+        params object?[] arguments
+    ) =>
+        (Task<T>)
+            typeof(DiscordGatewayService)
+                .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(service, arguments)!;
 
     private static DiscordGatewayService Create(
         string token,
