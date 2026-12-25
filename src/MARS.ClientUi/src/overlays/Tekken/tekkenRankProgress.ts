@@ -8,7 +8,7 @@ import {
   type TekkenRank,
 } from "./tekkenRanks";
 
-export type TekkenRankOverlayMode = "progress" | "max" | "below-tgs";
+export type TekkenOverlayMode = "progress" | "max" | "below-tgs";
 
 export interface ResolvedTekkenRank {
   rank: TekkenRank | null;
@@ -17,7 +17,7 @@ export interface ResolvedTekkenRank {
 }
 
 export interface TekkenRankProgressView {
-  mode: TekkenRankOverlayMode;
+  mode: TekkenOverlayMode;
   points: number | null;
   formattedPoints: string;
   rankId: number | null;
