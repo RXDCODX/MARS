@@ -94,6 +94,21 @@ describe("TekkenOverlay", () => {
     expect(screen.queryByTestId("tekken-overlay")).toBeNull();
   });
 
+  it("ничего не рендерит без статистики и ошибки", () => {
+    const { container } = render(
+      <TekkenOverlayCard
+        data={{
+          ...trackingData,
+          stats: null,
+          errorMessage: null,
+        }}
+      />
+    );
+
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByTestId("tekken-overlay")).toBeNull();
+  });
+
   it("показывает победы, винрейт, поражения и баланс без удалённых данных", () => {
     render(<TekkenOverlayCard data={trackingData} />);
 

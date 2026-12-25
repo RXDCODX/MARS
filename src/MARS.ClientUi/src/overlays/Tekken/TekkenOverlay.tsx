@@ -45,7 +45,8 @@ interface TekkenOverlayCardProps {
  */
 export const TekkenOverlayCard = ({ data }: TekkenOverlayCardProps) => {
   const { isTracking, target, stats, errorMessage } = data;
-  const isVisible = (isTracking && target !== null) || Boolean(errorMessage);
+  const isVisible =
+    (isTracking && target !== null && stats !== null) || Boolean(errorMessage);
 
   if (!isVisible) {
     return null;
