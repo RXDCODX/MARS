@@ -333,7 +333,7 @@ public sealed class SteamSessionTests
     [InlineData(EResult.OK, true, "отправлен")]
     [InlineData(EResult.DuplicateRequest, true, "уже отправлен")]
     [InlineData(EResult.LimitedUserAccount, false, "ограничен")]
-    [InlineData(EResult.AccountLimitExceeded, false, "ограничен")]
+    [InlineData(EResult.AccountLimitExceeded, false, "лимит")]
     [InlineData(EResult.RateLimitExceeded, false, "частот")]
     [InlineData(EResult.Blocked, false, "заблокировал")]
     [InlineData(EResult.Ignored, false, "игнорирует")]

@@ -676,10 +676,12 @@ public sealed class SteamSession
             EResult.DuplicateRequest => SteamFriendInviteResult.Ok(
                 "Запрос в друзья уже отправлен."
             ),
-            EResult.LimitedUserAccount or EResult.AccountLimitExceeded =>
-                SteamFriendInviteResult.Failed(
-                    "Не удалось отправить запрос в друзья: аккаунт Steam ограничен."
-                ),
+            EResult.LimitedUserAccount => SteamFriendInviteResult.Failed(
+                "Не удалось отправить запрос в друзья: аккаунт Steam ограничен."
+            ),
+            EResult.AccountLimitExceeded => SteamFriendInviteResult.Failed(
+                "Не удалось отправить запрос в друзья: исчерпан лимит аккаунта Steam на друзей и запросы."
+            ),
             EResult.RateLimitExceeded => SteamFriendInviteResult.Failed(
                 "Steam ограничил частоту запросов в друзья, попробуйте позже."
             ),
