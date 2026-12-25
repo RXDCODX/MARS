@@ -29,6 +29,36 @@ internal sealed class FakeSteamSession : ISteamSession
     /// <summary>Сколько раз воркер пытался войти.</summary>
     public int LogOnCalls { get; private set; }
 
+    public SteamFriendInviteResult InviteFriendResult { get; set; } =
+        SteamFriendInviteResult.Ok("Запрос в друзья отправлен.");
+
+    public Exception? InviteFriendException { get; set; }
+
+    /// <summary>Подмена поведения инвайта: ожидание, исключение и т. п.</summary>
+    public Func<
+        string,
+        CancellationToken,
+        Task<SteamFriendInviteResult>
+    >? OnInviteFriend { get; set; }
+
+    private readonly object _inviteLock = new();
+    private readonly List<string> _inviteFriendCalls = [];
+
+    public IReadOnlyList<string> InviteFriendCalls
+    {
+        get
+        {
+            lock (_inviteLock)
+            {
+                return [.. _inviteFriendCalls];
+            }
+        }
+    }
+
+    /// <summary>Сигнал о первом вызове инвайта без опроса.</summary>
+    public TaskCompletionSource<string> FirstInviteCall { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public void AddFriend(string steamId64) => _friends.Add(steamId64);
 
     public bool IsFriend(string steamId64) => _friends.Contains(steamId64);
@@ -55,6 +85,31 @@ internal sealed class FakeSteamSession : ISteamSession
         string lobbyId,
         CancellationToken cancellationToken = default
     ) => Task.FromResult<SteamLobbyDetails?>(null);
+
+    public Task<SteamFriendInviteResult> InviteFriendAsync(
+        string steamId64,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_inviteLock)
+        {
+            _inviteFriendCalls.Add(steamId64);
+        }
+
+        FirstInviteCall.TrySetResult(steamId64);
+
+        if (OnInviteFriend is not null)
+        {
+            return OnInviteFriend(steamId64, cancellationToken);
+        }
+
+        if (InviteFriendException is not null)
+        {
+            throw InviteFriendException;
+        }
+
+        return Task.FromResult(InviteFriendResult);
+    }
 
     public Task DisconnectAsync()
     {

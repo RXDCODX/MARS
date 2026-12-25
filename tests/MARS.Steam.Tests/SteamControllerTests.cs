@@ -19,6 +19,7 @@ public sealed class SteamControllerTests
     private readonly InMemoryStreamerRepository _streamers = new();
     private readonly InMemoryTargetRepository _targets = new();
     private readonly StubProfileResolver _profiles = new();
+    private readonly FakeSteamSession _session = new();
     private readonly FakeSteamLoginSession _login = new();
     private readonly StubStatusService _status = new();
 
@@ -176,6 +177,62 @@ public sealed class SteamControllerTests
     }
 
     [Fact]
+    public async Task InviteFriendReturnsSessionOutcomeText()
+    {
+        _targets.Items.Add(
+            new SteamTarget
+            {
+                Id = 1,
+                StreamerId = 1,
+                SteamId64 = "76561197960287930",
+            }
+        );
+        _session.InviteFriendResult = SteamFriendInviteResult.Ok("Цель уже в друзьях.");
+        var controller = Controller();
+
+        var value = ReadValue<string>(await controller.InviteFriend(1, Token));
+
+        Assert.True(value.Success);
+        Assert.Equal("Цель уже в друзьях.", value.Result);
+        Assert.Equal(["76561197960287930"], _session.InviteFriendCalls);
+    }
+
+    [Fact]
+    public async Task InviteFriendReturnsSessionFailure()
+    {
+        _targets.Items.Add(
+            new SteamTarget
+            {
+                Id = 1,
+                StreamerId = 1,
+                SteamId64 = "76561197960287930",
+            }
+        );
+        _session.InviteFriendResult = SteamFriendInviteResult.Failed(
+            "MARS.Steam не подключён к Steam, запрос в друзья не отправлен."
+        );
+        var controller = Controller();
+
+        var value = ReadValue<string>(await controller.InviteFriend(1, Token));
+
+        Assert.False(value.Success);
+        Assert.Equal(_session.InviteFriendResult.Message, value.ErrorMessage);
+        Assert.Null(value.Result);
+    }
+
+    [Fact]
+    public async Task InviteFriendFailsWhenTargetIsMissing()
+    {
+        var controller = Controller();
+
+        var value = ReadValue<string>(await controller.InviteFriend(42, Token));
+
+        Assert.False(value.Success);
+        Assert.Equal("Цель не найдена.", value.ErrorMessage);
+        Assert.Empty(_session.InviteFriendCalls);
+    }
+
+    [Fact]
     public async Task StateReturnsTargetStates()
     {
         _status.Snapshot = new SteamSnapshotDto(
@@ -206,6 +263,7 @@ public sealed class SteamControllerTests
                 _streamers,
                 _targets,
                 _profiles,
+                _session,
                 TimeProvider.System,
                 new RecordingActivityLogger(),
                 NullLogger<SteamSettingsService>.Instance
