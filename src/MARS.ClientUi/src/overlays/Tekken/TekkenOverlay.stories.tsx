@@ -87,7 +87,6 @@ const belowTgs = rankData({
 
 const statsMissing = rankData({
   stats: null,
-  errorMessage: "Статистика матчей временно недоступна",
 });
 
 const errorWithData = rankData({
@@ -411,9 +410,7 @@ export const StatsMissing: Story = {
     expect(
       canvasElement.querySelector('[data-testid="tekken-rank-bar"]')
     ).not.toBeNull();
-    expect(
-      canvasElement.querySelector('[role="alert"]')?.textContent
-    ).toContain("Статистика матчей временно недоступна");
+    expect(canvasElement.querySelector('[role="alert"]')).toBeNull();
   },
 };
 
@@ -507,9 +504,57 @@ export const NarrowPortrait: Story = {
     const cardRect = card.getBoundingClientRect();
 
     expect(Math.round(overlayRect.width)).toBe(360);
+    expect(Math.round(overlayRect.height)).toBe(800);
     expect(cardRect.left).toBeGreaterThanOrEqual(overlayRect.left);
     expect(cardRect.right).toBeLessThanOrEqual(overlayRect.right);
     expect(cardRect.top).toBeGreaterThanOrEqual(overlayRect.top);
     expect(cardRect.bottom).toBeLessThanOrEqual(overlayRect.bottom);
+
+    const stats = canvasElement.querySelector(
+      '[data-testid="tekken-stats"]'
+    ) as HTMLElement;
+    const rows = [...stats.querySelectorAll("dl")];
+    const plates = [...stats.querySelectorAll("dl > div")];
+    const labels = [...stats.querySelectorAll("dt")];
+    const values = [...stats.querySelectorAll("dd")];
+
+    expect(rows).toHaveLength(2);
+    expect(plates).toHaveLength(5);
+    expect(labels.map(label => label.textContent)).toEqual([
+      "ПОБЕДЫ",
+      "ВИНРЕЙТ",
+      "ПОРАЖЕНИЯ",
+      "ЗАРАБОТАНО",
+      "ПОТЕРЯНО",
+    ]);
+    expect(values.map(value => value.textContent)).toEqual([
+      "12",
+      "75%",
+      "4",
+      "+150",
+      "−40",
+    ]);
+
+    for (const element of [...plates, ...labels, ...values]) {
+      expect(element.clientWidth).toBeGreaterThan(0);
+      expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
+    }
+
+    for (const plate of plates) {
+      const plateRect = plate.getBoundingClientRect();
+      const children = [...plate.querySelectorAll("dt, dd")];
+
+      expect(plateRect.left).toBeGreaterThanOrEqual(overlayRect.left);
+      expect(plateRect.right).toBeLessThanOrEqual(overlayRect.right);
+
+      for (const child of children) {
+        const childRect = child.getBoundingClientRect();
+
+        expect(childRect.left).toBeGreaterThanOrEqual(plateRect.left - 2);
+        expect(childRect.right).toBeLessThanOrEqual(plateRect.right + 2);
+        expect(childRect.top).toBeGreaterThanOrEqual(plateRect.top - 2);
+        expect(childRect.bottom).toBeLessThanOrEqual(plateRect.bottom + 2);
+      }
+    }
   },
 };

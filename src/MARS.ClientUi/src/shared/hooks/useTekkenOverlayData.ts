@@ -5,11 +5,10 @@ import { messageOf } from "@/shared/types/OperationResult";
 
 export const TEKKEN_OVERLAY_POLL_INTERVAL_MS = 10_000;
 
-/** Данные оверлея видимы, если идёт слежение с данными или есть ошибка. */
+/** Данные оверлея видимы, если идёт слежение с выбранной целью или есть ошибка. */
 export function isTekkenOverlayVisible(data: TekkenOverlayDto): boolean {
   return (
-    (data.isTracking && data.target !== null && data.stats !== null) ||
-    Boolean(data.errorMessage)
+    (data.isTracking && data.target !== null) || Boolean(data.errorMessage)
   );
 }
 

@@ -83,7 +83,7 @@
   max-width: 100%;
   margin: 0;
   color: rgb(203 213 225 / 82%);
-  font-size: clamp(7px, 1.28cqw, 14px);
+  font-size: clamp(9px, 1.28cqw, 14px);
   font-weight: 600;
   letter-spacing: 0.08em;
   line-height: 1.1;
@@ -95,7 +95,7 @@
 .statValue {
   max-width: 100%;
   margin: 0;
-  font-size: clamp(14px, 3.1cqw, 34px);
+  font-size: clamp(16px, 3.1cqw, 34px);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: 0.01em;

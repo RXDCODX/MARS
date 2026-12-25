@@ -219,16 +219,11 @@ describe("TekkenOverlay", () => {
     expect(screen.getByTestId("tekken-points-lost")).toHaveTextContent("0");
   });
 
-  it("оставляет пять плашек с прочерками, если статистики нет, а ранг есть", () => {
-    render(
-      <TekkenOverlayCard
-        data={rankData({
-          stats: null,
-          errorMessage: "Статистика матчей временно недоступна",
-        })}
-      />
-    );
+  it("без ошибки показывает пять плашек с прочерками, если статистики нет, а ранг есть", () => {
+    render(<TekkenOverlayCard data={rankData({ stats: null })} />);
 
+    const root = screen.getByTestId("tekken-overlay");
+    expect(root).toHaveAttribute("data-state", "rank");
     expect(screen.getByTestId("tekken-wins")).toHaveTextContent("—");
     expect(screen.getByTestId("tekken-winrate")).toHaveTextContent("—");
     expect(screen.getByTestId("tekken-losses")).toHaveTextContent("—");
@@ -240,9 +235,7 @@ describe("TekkenOverlay", () => {
     expect(screen.getByTestId("tekken-rank-current-name")).toHaveTextContent(
       "God of Destruction V"
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Статистика матчей временно недоступна"
-    );
+    expect(screen.queryByRole("alert")).toBeNull();
     expectNoBalanceBlock();
   });
 

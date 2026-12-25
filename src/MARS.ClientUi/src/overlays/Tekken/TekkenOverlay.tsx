@@ -5,14 +5,13 @@ import {
 } from "@/shared/hooks/useTekkenOverlayData";
 import { formatSignedPoints } from "@/shared/utils/tekken-ui";
 
+import styles from "./TekkenOverlay.module.scss";
 import {
   characterIconUrl,
   isPortraitCharacterIcon,
   rankIconUrl,
 } from "./tekkenRankAssets";
 import { buildTekkenRankProgress } from "./tekkenRankProgress";
-
-import styles from "./TekkenOverlay.module.scss";
 
 function formatWinrate(wins: number, losses: number): string {
   const total = wins + losses;
@@ -29,14 +28,14 @@ function formatLostPoints(value: number): string {
   return value > 0 ? `−${value}` : "0";
 }
 
-interface StatPlateProps {
+interface StatPlateProperties {
   label: string;
   value: string;
   testId: string;
   toneClass: string;
 }
 
-function StatPlate({ label, value, testId, toneClass }: StatPlateProps) {
+function StatPlate({ label, value, testId, toneClass }: StatPlateProperties) {
   return (
     <div className={`${styles.statPlate} ${toneClass}`}>
       <dt className={styles.statLabel}>{label}</dt>
@@ -47,7 +46,7 @@ function StatPlate({ label, value, testId, toneClass }: StatPlateProps) {
   );
 }
 
-interface TekkenOverlayCardProps {
+interface TekkenOverlayCardProperties {
   data: TekkenOverlayDto;
 }
 
@@ -55,7 +54,7 @@ interface TekkenOverlayCardProps {
  * Объединённый оверлей Tekken 8 для OBS: прозрачный фон, статистика матчей
  * сверху и прогресс ранга с иконкой персонажа ниже.
  */
-export const TekkenOverlayCard = ({ data }: TekkenOverlayCardProps) => {
+export const TekkenOverlayCard = ({ data }: TekkenOverlayCardProperties) => {
   if (!isTekkenOverlayVisible(data)) {
     return null;
   }
