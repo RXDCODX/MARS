@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TekkenOverlayDto } from "@/shared/api/tekken";
@@ -19,7 +13,12 @@ vi.mock("@/shared/api/tekken", () => ({
   },
 }));
 
-import TekkenOverlay, { TekkenOverlayCard } from "./TekkenOverlay";
+import TekkenOverlay, {
+  DEFAULT_TEKKEN_OVERLAY_VARIANT,
+  parseTekkenOverlayVariant,
+  TEKKEN_OVERLAY_VARIANTS,
+  TekkenOverlayCard,
+} from "./TekkenOverlay";
 
 const trackingData: TekkenOverlayDto = {
   isTracking: true,
@@ -58,13 +57,25 @@ const idleData: TekkenOverlayDto = {
   lastSuccessAtUtc: null,
 };
 
+function withBalance(pointsBalance: number): TekkenOverlayDto {
+  return {
+    ...trackingData,
+    stats: {
+      ...trackingData.stats!,
+      pointsBalance,
+    },
+  };
+}
+
 describe("TekkenOverlay", () => {
   beforeEach(() => {
     mocks.getOverlay.mockReset();
+    window.history.replaceState({}, "", "/");
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    window.history.replaceState({}, "", "/");
   });
 
   it("ничего не рендерит, когда слежение не ведётся", async () => {
@@ -79,33 +90,51 @@ describe("TekkenOverlay", () => {
     expect(screen.queryByTestId("tekken-overlay")).toBeNull();
   });
 
-  it("показывает статистику, ранг и время обновления", async () => {
-    mocks.getOverlay.mockResolvedValue(trackingData);
+  it("показывает победы, поражения и баланс без удалённых данных", () => {
+    render(<TekkenOverlayCard data={trackingData} />);
 
-    render(<TekkenOverlay />);
+    const root = screen.getByTestId("tekken-overlay");
+    expect(root).toHaveAttribute("data-variant", "arena");
+    expect(root).toHaveAttribute("data-state", "stats");
+    expect(root).toHaveAttribute("data-balance", "positive");
+    expect(root).toHaveAttribute("aria-label", "Статистика Tekken 8");
 
-    expect(await screen.findByTestId("tekken-overlay")).toBeInTheDocument();
-    expect(screen.getByText("KazuyaMain")).toBeInTheDocument();
     expect(screen.getByText("Победы")).toBeInTheDocument();
-    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByTestId("tekken-wins")).toHaveTextContent("12");
     expect(screen.getByText("Поражения")).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("Получено")).toBeInTheDocument();
-    expect(screen.getByText("+150")).toBeInTheDocument();
-    expect(screen.getByText("Потеряно")).toBeInTheDocument();
-    expect(screen.getByText("-40")).toBeInTheDocument();
+    expect(screen.getByTestId("tekken-losses")).toHaveTextContent("4");
     expect(screen.getByText("Баланс")).toBeInTheDocument();
-    expect(screen.getByText("+110")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Kazuya Mishima · Tekken God · 1200 очк\./)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Обновлено:/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("img", { name: "Аватар KazuyaMain" })
-    ).toHaveAttribute("src", "https://example.test/kazuya.png");
+    expect(screen.getByTestId("tekken-balance")).toHaveTextContent("+110");
+
+    expect(screen.queryByText("KazuyaMain")).toBeNull();
+    expect(screen.queryByText("Steam")).toBeNull();
+    expect(screen.queryByText(/Получено/)).toBeNull();
+    expect(screen.queryByText(/Потеряно/)).toBeNull();
+    expect(screen.queryByText(/Обновлено/)).toBeNull();
+    expect(document.querySelector("img")).toBeNull();
   });
 
-  it("остаётся видимой при ошибке и показывает последние данные и текст ошибки", () => {
+  it.each([
+    ["positive", 110, "+110", "Положительный баланс"],
+    ["negative", -120, "-120", "Отрицательный баланс"],
+    ["neutral", 0, "0", "Нулевой баланс"],
+  ] as const)(
+    "передаёт состояние баланса %s в атрибуты и полосу",
+    (sign, pointsBalance, formatted, barLabel) => {
+      render(<TekkenOverlayCard data={withBalance(pointsBalance)} />);
+
+      const root = screen.getByTestId("tekken-overlay");
+      expect(root).toHaveAttribute("data-balance", sign);
+      expect(screen.getByTestId("tekken-balance")).toHaveTextContent(formatted);
+
+      const bar = screen.getByTestId("tekken-balance-bar");
+      expect(bar).toHaveAttribute("data-balance", sign);
+      expect(bar).toHaveAttribute("role", "img");
+      expect(bar).toHaveAttribute("aria-label", barLabel);
+    }
+  );
+
+  it("при ошибке с последними данными сохраняет числа и полосу", () => {
     render(
       <TekkenOverlayCard
         data={{
@@ -115,50 +144,83 @@ describe("TekkenOverlay", () => {
       />
     );
 
-    expect(screen.getByText("KazuyaMain")).toBeInTheDocument();
-    expect(screen.getByText("12")).toBeInTheDocument();
+    const root = screen.getByTestId("tekken-overlay");
+    expect(root).toHaveAttribute("data-state", "stats-error");
+    expect(screen.getByTestId("tekken-wins")).toHaveTextContent("12");
+    expect(screen.getByTestId("tekken-losses")).toHaveTextContent("4");
+    expect(screen.getByTestId("tekken-balance")).toHaveTextContent("+110");
+    expect(screen.getByTestId("tekken-balance-bar")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "MARS.Steam не подключён"
     );
   });
 
-  it("показывает карточку ошибки, даже если цели и статистики ещё нет", () => {
+  it("показывает только компактную ошибку, если статистики ещё нет", () => {
     render(
       <TekkenOverlayCard
         data={{ ...idleData, errorMessage: "Нет доступа к Tekken 8" }}
       />
     );
 
-    expect(screen.getByTestId("tekken-overlay")).toBeInTheDocument();
+    const root = screen.getByTestId("tekken-overlay");
+    expect(root).toHaveAttribute("data-state", "error-only");
+    expect(root).not.toHaveAttribute("data-balance");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Нет доступа к Tekken 8"
     );
+    expect(screen.queryByTestId("tekken-wins")).toBeNull();
+    expect(screen.queryByTestId("tekken-losses")).toBeNull();
+    expect(screen.queryByTestId("tekken-balance")).toBeNull();
+    expect(screen.queryByTestId("tekken-balance-bar")).toBeNull();
   });
 
-  it("для консоли показывает запасной аватар с платформой и переживает ошибку картинки", () => {
-    const consoleData: TekkenOverlayDto = {
-      ...trackingData,
-      target: {
-        ...trackingData.target!,
-        avatarUrl: null,
-        platform: 2,
-        platformLabel: "PlayStation 5",
-      },
-    };
+  it("разбирает варианты и откатывается на arena", () => {
+    expect(TEKKEN_OVERLAY_VARIANTS).toEqual([
+      "arena",
+      "duel",
+      "bulletin",
+      "rails",
+      "neon",
+    ]);
+    expect(DEFAULT_TEKKEN_OVERLAY_VARIANT).toBe("arena");
 
-    const { rerender } = render(<TekkenOverlayCard data={consoleData} />);
+    for (const variant of TEKKEN_OVERLAY_VARIANTS) {
+      expect(parseTekkenOverlayVariant(variant)).toBe(variant);
+    }
 
-    expect(
-      screen.getByRole("img", { name: "Аватар KazuyaMain, PlayStation 5" })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: "Аватар KazuyaMain" })).toBeNull();
+    expect(parseTekkenOverlayVariant(null)).toBe("arena");
+    expect(parseTekkenOverlayVariant(undefined)).toBe("arena");
+    expect(parseTekkenOverlayVariant("")).toBe("arena");
+    expect(parseTekkenOverlayVariant("unknown")).toBe("arena");
+    expect(parseTekkenOverlayVariant("DUEL")).toBe("duel");
+  });
 
-    rerender(<TekkenOverlayCard data={trackingData} />);
-    fireEvent.error(screen.getByRole("img", { name: "Аватар KazuyaMain" }));
+  it("берёт вариант из ?variant= и поддерживает variant напрямую", async () => {
+    mocks.getOverlay.mockResolvedValue(trackingData);
+    window.history.replaceState({}, "", "/tekken-overlay?variant=duel");
 
-    expect(
-      screen.getByRole("img", { name: "Аватар KazuyaMain, Steam" })
-    ).toBeInTheDocument();
+    const { unmount } = render(<TekkenOverlay />);
+
+    expect(await screen.findByTestId("tekken-overlay")).toHaveAttribute(
+      "data-variant",
+      "duel"
+    );
+    unmount();
+
+    window.history.replaceState({}, "", "/tekken-overlay?variant=unknown");
+    const { unmount: unmountUnknown } = render(<TekkenOverlay />);
+
+    expect(await screen.findByTestId("tekken-overlay")).toHaveAttribute(
+      "data-variant",
+      "arena"
+    );
+    unmountUnknown();
+
+    render(<TekkenOverlayCard data={trackingData} variant="neon" />);
+    expect(screen.getByTestId("tekken-overlay")).toHaveAttribute(
+      "data-variant",
+      "neon"
+    );
   });
 
   it("опрашивает API каждые 10 секунд и сохраняет данные при ошибке запроса", async () => {
@@ -183,6 +245,7 @@ describe("TekkenOverlay", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "сервер недоступен"
     );
-    expect(screen.getByText("KazuyaMain")).toBeInTheDocument();
+    expect(screen.getByTestId("tekken-wins")).toHaveTextContent("12");
+    expect(screen.getByTestId("tekken-balance")).toHaveTextContent("+110");
   });
 });

@@ -1,172 +1,632 @@
 .card {
+  --balance-color: #f8fafc;
+  --bar-color: #94a3b8;
+
   position: fixed;
-  top: 16px;
-  right: 16px;
+  inset: 0;
   z-index: 10;
   box-sizing: border-box;
-  width: min(320px, calc(100vw - 32px));
-  padding: 14px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 12px;
-  background: rgb(8 10 14 / 86%);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
-  color: #f8fafc;
-  font-family: Bahnschrift, "Segoe UI", sans-serif;
-  line-height: 1.25;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  container-type: size;
   pointer-events: none;
   user-select: none;
+  background: #0b0d11;
+  color: #f7f4ec;
+  font-family: Bahnschrift, "Segoe UI", sans-serif;
+  line-height: 1;
 }
 
-.identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.card[data-balance="positive"] {
+  --balance-color: var(--balance-positive, #86efac);
+  --bar-color: var(--bar-positive, #22c55e);
+}
+
+.card[data-balance="negative"] {
+  --balance-color: var(--balance-negative, #fca5a5);
+  --bar-color: var(--bar-negative, #ef4444);
+}
+
+.card[data-balance="neutral"] {
+  --balance-color: var(--balance-neutral, #f8fafc);
+  --bar-color: var(--bar-neutral, #94a3b8);
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   min-width: 0;
+  min-height: 0;
 }
 
-.avatar {
-  display: inline-flex;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgb(255 255 255 / 20%);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 10%);
-  color: #e2e8f0;
-  object-fit: cover;
-  overflow: hidden;
-
-  svg {
-    width: 55%;
-    height: 55%;
-  }
-}
-
-.identityText {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
+.stage {
+  display: grid;
   min-width: 0;
-  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
 }
 
-.name {
-  overflow: hidden;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.subline {
-  overflow: hidden;
-  color: #cbd5e1;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.platform {
-  flex: 0 0 auto;
-  padding: 3px 6px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 14%);
-  color: #e2e8f0;
-  font-size: 10px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.record {
+.metric {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: rgb(255 255 255 / 8%);
-}
-
-.recordSide {
-  display: flex;
-  flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  justify-content: center;
+  gap: clamp(4px, 1cqmin, 14px);
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
 }
 
-.recordLabel {
-  color: #cbd5e1;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+.label {
+  margin: 0;
+  font-size: clamp(12px, 2.2cqmin, 28px);
+  line-height: 1.1;
 }
 
-.recordValue {
-  color: #fff;
-  font-size: 25px;
+.value {
+  margin: 0;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   line-height: 1;
 }
 
-.recordDash {
-  color: #94a3b8;
-  font-size: 20px;
-  font-weight: 700;
+.balance .value {
+  color: var(--balance-color);
 }
 
-.points {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin: 10px 0 0;
-
-  div {
-    min-width: 0;
-  }
-
-  dt {
-    color: #cbd5e1;
-    font-size: 10px;
-  }
-
-  dd {
-    margin: 2px 0 0;
-    color: #fff;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-  }
-}
-
-.positive {
-  color: #86efac !important;
-}
-
-.negative {
-  color: #fca5a5 !important;
+.bar {
+  width: 100%;
+  min-width: 0;
+  background: var(--bar-color, #94a3b8);
 }
 
 .error {
-  margin: 10px 0 0;
-  padding: 7px 9px;
+  box-sizing: border-box;
+  place-self: center center;
+  min-width: 0;
+  max-width: min(560px, calc(100% - clamp(16px, 4cqmin, 48px)));
+  margin: 0;
+  padding: clamp(6px, 1.2cqmin, 14px) clamp(10px, 2cqmin, 24px);
   border: 1px solid rgb(252 165 165 / 45%);
-  border-radius: 8px;
-  background: rgb(127 29 29 / 72%);
+  border-radius: clamp(6px, 1cqmin, 14px);
+  background: rgb(127 29 29 / 82%);
   color: #fee2e2;
-  font-size: 11px;
+  font-size: clamp(11px, 1.7cqmin, 19px);
+  line-height: 1.35;
+  text-align: center;
   overflow-wrap: anywhere;
 }
 
-.updated {
+.card[data-state="stats-error"] .error {
+  margin: clamp(4px, 0.8cqmin, 12px) 0;
+}
+
+.card[data-state="error-only"] .frame {
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  padding: clamp(12px, 4cqmin, 40px);
+}
+
+.card[data-state="error-only"] .error {
+  max-width: min(560px, 100%);
+  font-size: clamp(14px, 2.2cqmin, 24px);
+}
+
+/* arena */
+
+.card[data-variant="arena"] {
+  --balance-positive: #86efac;
+  --balance-negative: #fca5a5;
+  --balance-neutral: #f8fafc;
+  --bar-positive: #22c55e;
+  --bar-negative: #ef4444;
+  --bar-neutral: #94a3b8;
+
+  background: radial-gradient(circle at 50% 40%, #141018 0%, #0b0d11 72%);
+  color: #f7f4ec;
+}
+
+.card[data-variant="arena"] .stage {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: "wins balance losses";
+  gap: clamp(8px, 1.8cqmin, 28px);
+  padding: clamp(10px, 2.4cqmin, 32px);
+}
+
+.card[data-variant="arena"] .metric {
+  padding: clamp(8px, 1.6cqmin, 24px);
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: clamp(12px, 2.2cqmin, 32px);
+  background: #151b26;
+}
+
+.card[data-variant="arena"] .wins {
+  grid-area: wins;
+}
+
+.card[data-variant="arena"] .losses {
+  grid-area: losses;
+}
+
+.card[data-variant="arena"] .balance {
+  grid-area: balance;
+  border-color: #ff6a3d;
+  background: #2a1b17;
+}
+
+.card[data-variant="arena"] .label {
+  color: #b8c0cd;
+  font-size: clamp(12px, 2.6cqmin, 30px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.card[data-variant="arena"] .value {
+  color: #f7f4ec;
+  font-size: clamp(64px, 26cqmin, 220px);
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+.card[data-variant="arena"] .balance .value {
+  color: var(--balance-color);
+  font-size: clamp(36px, 10cqmin, 104px);
+}
+
+.card[data-variant="arena"] .bar {
+  height: clamp(10px, 2cqmin, 24px);
+}
+
+/* duel */
+
+.card[data-variant="duel"] {
+  --balance-positive: #86efac;
+  --balance-negative: #fca5a5;
+  --balance-neutral: #f8fafc;
+  --bar-positive: #22c55e;
+  --bar-negative: #ef4444;
+  --bar-neutral: #94a3b8;
+
+  background: linear-gradient(90deg, #0f1720 0 50%, #1e1115 50% 100%);
+  color: #f6f1e7;
+}
+
+.card[data-variant="duel"][data-state="error-only"] {
+  background: #0f141a;
+}
+
+.card[data-variant="duel"] .stage {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "wins losses";
+  padding: clamp(12px, 3cqmin, 40px);
+}
+
+.card[data-variant="duel"] .stage::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: clamp(2px, 0.4cqmin, 5px);
+  background: #e3a44b;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.card[data-variant="duel"] .wins,
+.card[data-variant="duel"] .losses {
+  position: relative;
+  padding: clamp(12px, 3cqmin, 40px);
+}
+
+.card[data-variant="duel"] .wins {
+  grid-area: wins;
+  align-items: flex-start;
+}
+
+.card[data-variant="duel"] .losses {
+  grid-area: losses;
+  align-items: flex-end;
+}
+
+.card[data-variant="duel"] .wins .label,
+.card[data-variant="duel"] .losses .label {
+  position: absolute;
+  top: clamp(12px, 3cqmin, 40px);
+}
+
+.card[data-variant="duel"] .wins .label {
+  left: clamp(12px, 3cqmin, 40px);
+}
+
+.card[data-variant="duel"] .losses .label {
+  right: clamp(12px, 3cqmin, 40px);
+}
+
+.card[data-variant="duel"] .label {
+  color: #f6f1e7;
+  font-size: clamp(12px, 2.4cqmin, 30px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.card[data-variant="duel"] .value {
+  color: #f6f1e7;
+  font-size: clamp(64px, 34cqmin, 250px);
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+}
+
+.card[data-variant="duel"] .balance {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(10px, 2.6cqmin, 34px);
+  z-index: 1;
+  width: max-content;
+  max-width: min(86cqw, calc(100% - clamp(16px, 4cqmin, 48px)));
+  padding: clamp(8px, 1.6cqmin, 22px) clamp(14px, 3cqmin, 36px);
+  border: 1px solid #e3a44b;
+  border-radius: clamp(8px, 1.4cqmin, 18px);
+  background: #080a0d;
+  gap: clamp(2px, 0.6cqmin, 8px);
+  transform: translateX(-50%);
+}
+
+.card[data-variant="duel"] .balance .label {
+  position: static;
+  color: #e3a44b;
+}
+
+.card[data-variant="duel"] .balance .value {
+  color: var(--balance-color);
+  font-size: clamp(32px, 8.5cqmin, 96px);
+}
+
+.card[data-variant="duel"] .bar {
+  height: clamp(12px, 1.8cqmin, 20px);
+}
+
+/* bulletin */
+
+.card[data-variant="bulletin"] {
+  --balance-positive: #15803d;
+  --balance-negative: #b91c1c;
+  --balance-neutral: #16130f;
+  --bar-positive: #15803d;
+  --bar-negative: #b91c1c;
+  --bar-neutral: #6b7280;
+
+  background: #f3eee3;
+  color: #16130f;
+}
+
+.card[data-variant="bulletin"] .stage {
+  grid-template:
+    "wins balance" minmax(0, 1fr)
+    "losses balance" minmax(0, 1fr) / 5fr 7fr;
+}
+
+.card[data-variant="bulletin"] .metric {
+  align-items: flex-start;
+  gap: clamp(4px, 1cqmin, 14px);
+  padding: clamp(12px, 3cqmin, 44px);
+}
+
+.card[data-variant="bulletin"] .wins {
+  grid-area: wins;
+  border-right: 1px solid rgb(22 19 15 / 18%);
+  border-bottom: 1px solid rgb(22 19 15 / 18%);
+}
+
+.card[data-variant="bulletin"] .losses {
+  grid-area: losses;
+  border-right: 1px solid rgb(22 19 15 / 18%);
+}
+
+.card[data-variant="bulletin"] .balance {
+  grid-area: balance;
+}
+
+.card[data-variant="bulletin"] .label {
+  color: #5a5348;
+  font-size: clamp(12px, 2.4cqmin, 28px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.card[data-variant="bulletin"] .value {
+  color: #16130f;
+  font-family: Cambria, Georgia, "Times New Roman", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: clamp(52px, 19cqmin, 150px);
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+.card[data-variant="bulletin"] .balance .value {
+  color: var(--balance-color);
+  font-size: clamp(64px, 29cqmin, 240px);
+}
+
+.card[data-variant="bulletin"] .bar {
+  height: clamp(10px, 2cqmin, 22px);
+}
+
+.card[data-variant="bulletin"] .error {
+  border-color: #b91c1c;
+  background: #fbe9e7;
+  color: #7f1d1d;
+}
+
+/* rails */
+
+.card[data-variant="rails"] {
+  --balance-positive: #4ade80;
+  --balance-negative: #f87171;
+  --balance-neutral: #e4e4e7;
+  --bar-positive: #4ade80;
+  --bar-negative: #f87171;
+  --bar-neutral: #a1a1aa;
+
+  background: #050607;
+  color: #fafafa;
+  font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
+}
+
+.card[data-variant="rails"] .stage {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: "wins losses balance";
+}
+
+.card[data-variant="rails"] .metric {
+  padding: clamp(10px, 2.4cqmin, 32px);
+}
+
+.card[data-variant="rails"] .wins {
+  grid-area: wins;
+}
+
+.card[data-variant="rails"] .losses {
+  grid-area: losses;
+  border-left: 1px solid #27272a;
+}
+
+.card[data-variant="rails"] .balance {
+  grid-area: balance;
+  border-left: 1px solid #27272a;
+}
+
+.card[data-variant="rails"] .label {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(6px, 1.2cqmin, 14px);
+  color: #a1a1aa;
+  font-size: clamp(12px, 2.2cqmin, 26px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.card[data-variant="rails"] .label::before {
+  content: "";
   display: block;
-  margin-top: 8px;
-  color: #94a3b8;
-  font-size: 10px;
-  text-align: right;
+  width: clamp(16px, 2.4cqmin, 36px);
+  height: clamp(2px, 0.4cqmin, 5px);
+  background: #d4ff3f;
+}
+
+.card[data-variant="rails"] .value {
+  color: #fafafa;
+  font-size: clamp(56px, 27cqmin, 220px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.card[data-variant="rails"] .balance .value {
+  color: var(--balance-color);
+}
+
+.card[data-variant="rails"] .bar {
+  height: clamp(8px, 1.6cqmin, 18px);
+}
+
+.card[data-variant="rails"] .error {
+  border-color: #7f1d1d;
+  background: #2a0b0e;
+  color: #fecaca;
+}
+
+/* neon */
+
+.card[data-variant="neon"] {
+  --balance-positive: #fde047;
+  --balance-negative: #fde047;
+  --balance-neutral: #fde047;
+  --bar-positive: #4ade80;
+  --bar-negative: #fb7185;
+  --bar-neutral: #a1a1aa;
+
+  background-color: #0a0618;
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgb(255 255 255 / 3%) 0 1px,
+      transparent 1px 10px
+    ),
+    radial-gradient(circle at 15% 15%, rgb(34 211 238 / 18%), transparent 45%),
+    radial-gradient(circle at 85% 85%, rgb(232 121 249 / 18%), transparent 45%);
+  color: #f8fafc;
+}
+
+.card[data-variant="neon"] .stage {
+  grid-template:
+    "wins balance" minmax(0, 1fr)
+    "losses balance" minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.6cqmin, 24px);
+  padding: clamp(10px, 2.4cqmin, 32px);
+}
+
+.card[data-variant="neon"] .metric {
+  gap: clamp(4px, 1cqmin, 16px);
+}
+
+.card[data-variant="neon"] .wins {
+  grid-area: wins;
+}
+
+.card[data-variant="neon"] .losses {
+  grid-area: losses;
+}
+
+.card[data-variant="neon"] .balance {
+  grid-area: balance;
+}
+
+.card[data-variant="neon"] .label {
+  color: #67e8f9;
+  font-size: clamp(12px, 2.4cqmin, 30px);
+  letter-spacing: 0.16em;
+  text-shadow: 0 0 clamp(6px, 1.2cqmin, 16px) rgb(103 232 249 / 65%);
+  text-transform: uppercase;
+}
+
+.card[data-variant="neon"] .value {
+  font-size: clamp(48px, 17cqmin, 140px);
+  line-height: 0.95;
+  text-shadow: 0 0 clamp(8px, 1.8cqmin, 24px) rgb(103 232 249 / 55%);
+}
+
+.card[data-variant="neon"] .wins .value {
+  color: #f8fafc;
+}
+
+.card[data-variant="neon"] .losses .value {
+  color: #f0abfc;
+  text-shadow: 0 0 clamp(8px, 1.8cqmin, 24px) rgb(240 171 252 / 60%);
+}
+
+.card[data-variant="neon"] .balance .value {
+  color: #fde047;
+  font-size: clamp(64px, 25cqmin, 220px);
+  text-shadow: 0 0 clamp(10px, 2.2cqmin, 30px) rgb(253 224 71 / 55%);
+}
+
+.card[data-variant="neon"] .bar {
+  height: clamp(10px, 1.8cqmin, 22px);
+}
+
+.card[data-variant="neon"] .error {
+  border-color: #f0abfc;
+  background: #160a26;
+  color: #f5d0fe;
+}
+
+/* container queries: square */
+
+@container (max-aspect-ratio: 1 / 1) {
+  .card[data-variant="arena"] .stage {
+    grid-template:
+      "wins losses" minmax(0, 1fr)
+      "balance balance" minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+  }
+
+  .card[data-variant="duel"] .value {
+    font-size: clamp(44px, 26cqmin, 170px);
+  }
+
+  .card[data-variant="duel"] .label {
+    font-size: clamp(10px, 2cqmin, 20px);
+  }
+
+  .card[data-variant="duel"] .balance {
+    max-width: 86cqw;
+  }
+
+  .card[data-variant="duel"] .balance .value {
+    font-size: clamp(28px, 7.5cqmin, 72px);
+  }
+
+  .card[data-variant="bulletin"] .stage {
+    grid-template:
+      "wins losses" minmax(0, 1fr)
+      "balance balance" minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+  }
+
+  .card[data-variant="bulletin"] .losses {
+    border-right: 0;
+    border-bottom: 1px solid rgb(22 19 15 / 18%);
+  }
+
+  .card[data-variant="rails"] .stage {
+    grid-template:
+      "wins" minmax(0, 1fr)
+      "losses" minmax(0, 1fr)
+      "balance" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .card[data-variant="rails"] .metric {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(8px, 2cqmin, 24px);
+    padding: clamp(8px, 2cqmin, 24px) clamp(14px, 4cqmin, 44px);
+    border-bottom: 1px solid #27272a;
+    border-left: 0;
+  }
+
+  .card[data-variant="rails"] .balance {
+    border-bottom: 0;
+  }
+
+  .card[data-variant="rails"] .value {
+    font-size: clamp(32px, 11cqmin, 96px);
+    text-align: right;
+  }
+
+  .card[data-variant="neon"] .stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "balance balance"
+      "wins losses";
+  }
+}
+
+/* container queries: narrow */
+
+@container (max-aspect-ratio: 3 / 4) {
+  .card[data-variant="arena"] .stage {
+    grid-template:
+      "wins" minmax(0, 1fr)
+      "losses" minmax(0, 1fr)
+      "balance" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .card[data-variant="bulletin"] .stage {
+    grid-template:
+      "wins" minmax(0, 1fr)
+      "losses" minmax(0, 1fr)
+      "balance" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .card[data-variant="bulletin"] .wins,
+  .card[data-variant="bulletin"] .losses {
+    border-right: 0;
+    border-bottom: 1px solid rgb(22 19 15 / 18%);
+  }
+
+  .card[data-variant="bulletin"] .balance {
+    border-bottom: 0;
+  }
+
+  .card[data-variant="neon"] .stage {
+    grid-template: "balance" 1.35fr "wins" 1fr "losses" 1fr / minmax(0, 1fr);
+  }
 }
